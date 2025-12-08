@@ -507,14 +507,15 @@ class OdooReplication(models.AbstractModel):
         UPDATE res_users set write_date='2000-01-01' WHERE id<=5;
         """)
 
-        language = self.env['res.lang'].search([('code', '=', 'ar_001')])
+        lang_model = self.env['res.lang'].sudo()
+        language = lang_model.search([('code', '=', 'ar_001')], limit=1)
 
         if not language:
-            # If the language is not found, install it
-            self.env['res.lang'].load_lang('ar_001')
+            # Activate existing language if available, otherwise create it.
+            language = lang_model._activate_lang('ar_001') or lang_model._create_lang('ar_001')
 
-        # Activate the language
-        language.write({'active': True})
+        if language:
+            language.write({'active': True})
 
     def add_res_company_rel_for_all_users(self):
         cr = self.env.cr
