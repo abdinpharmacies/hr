@@ -223,15 +223,9 @@
             <field name="name">ab_hr.view_employee_form_spec</field>
             <field name="model">ab_hr_employee</field>
             <field name="inherit_id" ref="ab_hr.ab_hr_employee_view_form"/>
-            <field name="groups_id"
-                   eval="[
-                       (4, ref('ab_hr.group_ab_hr_personnel_spec')),
-                       (4, ref('ab_hr.group_ab_hr_co')),
-                       (4, ref('ab_hr.group_ab_hr_payroll_specialist'))
-                   ]"/>
             <field name="arch" type="xml">
                 <xpath expr="//page[@name='job_occupied']" position="after">
-                    <page string="Documents">
+                    <page string="Documents" groups="ab_hr.group_ab_hr_personnel_spec,ab_hr.group_ab_hr_co,ab_hr.group_ab_hr_payroll_specialist">
                         <group>
                             <div class="text-right">
                                 <label for="is_docs_complete" string="Is Documents Complete"/>
@@ -244,7 +238,7 @@
                                    nolabel="1" readonly="1"/>
                         </group>
                     </page>
-                    <page string="Insurance Info">
+                    <page string="Insurance Info" groups="ab_hr.group_ab_hr_personnel_spec,ab_hr.group_ab_hr_co,ab_hr.group_ab_hr_payroll_specialist">
                         <field name="insurance_info_ids"/>
                     </page>
                 </xpath>
@@ -258,14 +252,9 @@
             <field name="name">ab_hr.view_employee_form_history</field>
             <field name="model">ab_hr_employee</field>
             <field name="inherit_id" ref="ab_hr.ab_hr_employee_view_form"/>
-            <field name="groups_id"
-                   eval="[
-                       (4, ref('ab_hr.group_ab_hr_co')),
-                       (4, ref('ab_hr.group_ab_hr_payroll_specialist'))
-                   ]"/>
             <field name="arch" type="xml">
                 <xpath expr="//page[@name='job_occupied']" position="after">
-                    <page string="History">
+                    <page string="History" groups="ab_hr.group_ab_hr_co,ab_hr.group_ab_hr_payroll_specialist">
                         <field name="emp_history_ids"
                                context="{'allow_edit': '1'}"
                                readonly="1">

@@ -95,13 +95,9 @@
             <field name="name">ab_hr_job_occupied_form_inherit</field>
             <field name="model">ab_hr_job_occupied</field>
             <field name="inherit_id" ref="ab_hr_job_occupied_form"/>
-            <field name="groups_id"
-                   eval="[
-                       (4, ref('ab_hr.group_ab_hr_co')),
-                   ]"/>
             <field name="arch" type="xml">
                 <xpath expr="//notebook" position="inside">
-                    <page string="History">
+                    <page string="History" groups="ab_hr.group_ab_hr_co">
                         <field name="history_ids" readonly="1"/>
                     </page>
                 </xpath>

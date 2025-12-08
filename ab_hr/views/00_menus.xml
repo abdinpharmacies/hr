@@ -8,11 +8,8 @@
                 id="menu_root"
                 name="HR"
                 web_icon="ab_hr,static/description/icon.png"
-                sequence="75"/>
-
-        <record model="ir.ui.menu" id="menu_root">
-            <field name="groups_id" eval="[(4,ref('ab_hr.group_ab_hr_basic_data'))]"/>
-        </record>
+                sequence="75"
+                groups="ab_hr.group_ab_hr_basic_data"/>
 
 
         <!--############################## MENUS ############################-->
