@@ -48,13 +48,12 @@ class AbAnnouncement(models.Model):
                 raise ValidationError(_("Type must be notices and warnings."))
 
     def name_get(self):
-        trans_mo = self.env['ir.translation'].sudo()
+        selection_labels = dict(self._fields['announcement_type']._description_selection(self.env))
 
         res = []
         for rec in self:
             number = f"({rec.number})" if rec.title == 'decree' else ""
-            announcement_type = dict(trans_mo.get_field_selection(rec._name, 'announcement_type')).get(
-                rec.announcement_type)
+            announcement_type = selection_labels.get(rec.announcement_type, rec.announcement_type)
 
             res.append((rec.id, f"{announcement_type} {number}"))
         return res

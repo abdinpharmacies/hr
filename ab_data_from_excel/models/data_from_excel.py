@@ -13,9 +13,9 @@ class DataFromExcel(models.AbstractModel):
 
     def data_from_excel(self, model_name, x2many_field, excel_data, update_only=False):
         def get_fld_strings(model_name, field_name):
-            user_lang = self.env['ir.translation'].get_field_string(model_name)[field_name].lower()
-            en_lang = self.env['ir.translation'].with_context(lang='en').get_field_string(model_name)[
-                field_name].lower()
+            model = self.env[model_name]
+            user_lang = model.fields_get([field_name])[field_name]['string'].lower()
+            en_lang = model.with_context(lang='en_US').fields_get([field_name])[field_name]['string'].lower()
             FieldPossible = namedtuple('FieldPossible', 'field_name, user_lang, en_lang')
             return FieldPossible(field_name, user_lang, en_lang)
 

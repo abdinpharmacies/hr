@@ -20,17 +20,16 @@ class QueryXLS(models.AbstractModel, ExtraParams):
         title = objs[0].explain
         rows = []
         headers = []
-        flds = objs[0].sal_ids.fields_get()
+        sal_model = objs[0].sal_ids
+        flds = sal_model.fields_get()
+        flds_ar = sal_model.with_context(lang='ar_001').fields_get()
         all_headers = {k: v['string'] for k, v in flds.items()}
         targ_headers = ['id', 'status', 'accid', 'employee_id', 'job_id', 'user_line_owner',
                         'territory', 'workplace', 'hr_name_entry', 'store_id', 'due_date', 'section', 'section_type',
                         'section_value']
         for header in targ_headers:
             org_header = all_headers[header]
-            translated_header = self.env['ir.translation'].sudo().search([('src', '=', org_header),
-                                                                          ('lang', '=', 'ar_001'),
-                                                                          ('value', '!=', ''),
-                                                                          ], limit=1).value
+            translated_header = flds_ar.get(header, {}).get('string')
 
             if translated_header:
                 headers.append(translated_header)
