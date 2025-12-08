@@ -29,31 +29,31 @@
                                 string="Push to E-Plus"
                                 class="btn-success"
                                 confirm="Are you sure you want to push this return to E-Plus?"
-                                attrs="{'invisible': [('status', '=', 'saved')]}"/>
+                                invisible="status == 'saved'"/>
                     </header>
 
                     <sheet>
                         <field name="status" invisible="1"/>
                         <widget name="web_ribbon" title="Pre-Pending" bg_color="bg-info"
-                                attrs="{'invisible': [('status', '!=', 'prepending')]}"/>
+                                invisible="status != 'prepending'"/>
 
                         <widget name="web_ribbon" title="Saved" bg_color="bg-info"
-                                attrs="{'invisible': [('status', '!=', 'saved')]}"/>
+                                invisible="status != 'saved'"/>
 
                         <group>
                             <group>
-                                <field name="store_id" attrs="{'readonly':[('status', '=', 'saved')]}"/>
-                                <field name="origin_header_id" attrs="{'readonly':[('status', '=', 'saved')]}"/>
+                                <field name="store_id" readonly="status == 'saved'"/>
+                                <field name="origin_header_id" readonly="status == 'saved'"/>
                                 <button name="action_load_lines"
                                         type="object"
                                         string="Load Lines"
                                         class="btn-primary"
-                                        attrs="{'invisible': [('status', '=', 'saved')]}"/>
+                                        invisible="status == 'saved'"/>
                                 <button name="action_clear_lines"
                                         type="object"
                                         string="Clear Lines"
                                         class="btn-danger"
-                                        attrs="{'invisible': [('status', '=', 'saved')]}"/>
+                                        invisible="status == 'saved'"/>
 
                             </group>
                             <group>

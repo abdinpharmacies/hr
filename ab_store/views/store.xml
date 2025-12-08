@@ -111,13 +111,13 @@
                                         type="object"
                                         groups="base.group_system"
                                         string="Include"
-                                        attrs="{'invisible': [('include', '=', True)]}"
+                                        invisible="include == True"
                                         class="btn-success"/>
                                 <button name="btn_include_exclude"
                                         type="object"
                                         groups="base.group_system"
                                         string="Exclude"
-                                        attrs="{'invisible': [('include', '=', False)]}"
+                                        invisible="include == False"
                                         class="btn-danger"/>
                             </list>
                         </field>

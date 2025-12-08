@@ -10,7 +10,7 @@
                 <group>
                     <group string="IDLE TIMER">
                         <field name="enable_idle" />
-                        <field name="idle_time" widget="float_time"  attrs="{'invisible': [('enable_idle', '=', False)]}"/>
+                        <field name="idle_time" widget="float_time"  invisible="enable_idle == False"/>
                     </group>
                 </group>
             </xpath>

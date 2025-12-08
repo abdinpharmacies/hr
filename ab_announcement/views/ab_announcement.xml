@@ -28,7 +28,7 @@
                     <sheet>
                         <field name="is_posted" invisible="1"/>
                         <widget name="web_ribbon" title="Posted" bg_color="bg-success"
-                                attrs="{'invisible': [('is_posted', '=', False)]}"/>
+                                invisible="is_posted == False"/>
 
                         <group>
                             <field name="title"/>
@@ -37,7 +37,7 @@
                             <field name="release_date"/>
                             <field name="announcement_type"/>
                             <field name="number"
-                                   attrs="{'invisible':[('title','!=','decree')]}"/>
+                                   invisible="title != 'decree'"/>
                             <field name="send_attachment" widget="boolean_toggle"/>
 
                             <field name="announcement_link" invisible="1"/>

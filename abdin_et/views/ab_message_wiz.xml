@@ -14,7 +14,7 @@
                     <footer>
                         <button string="OK" type="object" class="btn-primary" name="fn_method"/>
                         <button string="Cancel" class="btn-secondary" special="cancel"
-                                attrs="{'invisible': [('mode', '==', False)]}"/>
+                                invisible="mode == False"/>
                     </footer>
 
 

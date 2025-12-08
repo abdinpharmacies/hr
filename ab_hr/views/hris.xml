@@ -84,15 +84,10 @@
                             <field name="status"/>
                             <field name="attachment"/>
                             <field name="exclusion_reason_id"
-                                   attrs="{
-                                       'invisible':[('status','not in',['temp_excluded','excluded'])],
-                                       'required':[('status','in',['temp_excluded','excluded'])],
-                                       }"/>
+                                   invisible="status not in ['temp_excluded', 'excluded']" required="status in ['temp_excluded', 'excluded']"/>
                             <field name="received_date"/>
                             <field name="expiry_date"
-                                   attrs="{
-                                       'required':[('status','=','temp_excluded')],
-                                       }"/>
+                                   required="status == 'temp_excluded'"/>
                         </group>
                     </sheet>
                     <footer>

@@ -31,7 +31,7 @@
                                 <!-- Reason per line -->
                                 <field name="unavailable_reason"/>
                                 <field name="unavailable_reason_other"
-                                       attrs="{'invisible': [('unavailable_reason', '!=', 'other')]}"/>
+                                       invisible="unavailable_reason != 'other'"/>
                             </list>
                         </field>
                     </group>

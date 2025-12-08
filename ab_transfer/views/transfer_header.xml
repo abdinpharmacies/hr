@@ -8,13 +8,13 @@
                 <form string="ab_transfer_header_form">
                     <header class="w-100">
                         <button string="Send" type="object" name="btn_send_transfer" class="btn-info"
-                                attrs="{'invisible':[('status','!=','prepending')]}"/>
+                                invisible="status != 'prepending'"/>
                         <button string="Receive" type="object" name="btn_receive_transfer" class="btn-success"
-                                attrs="{'invisible':[('status','!=','pending')]}"/>
+                                invisible="status != 'pending'"/>
                         <button string="Rejected All" type="object" name="btn_rejected_all_quantity" class="btn-danger"
-                                attrs="{'invisible':[('status','!=','pending')]}"/>
+                                invisible="status != 'pending'"/>
                         <button string="Receive Rejected Quantity" type="object" name="btn_receive_rejected_quantity"
-                                class="btn-warning" attrs="{'invisible':[('status','!=','rejected')]}"/>
+                                class="btn-warning" invisible="status != 'rejected'"/>
                     </header>
                     <sheet>
                         <div class="oe_button_box" name="button_box">
@@ -50,19 +50,19 @@
                             </button>
                         </div>
                         <widget name="web_ribbon" title="Saved" bg_color="bg-success"
-                                attrs="{'invisible': [('status', '!=', 'saved')]}"/>
+                                invisible="status != 'saved'"/>
                         <widget name="web_ribbon" title="Pending" bg_color="bg-info"
-                                attrs="{'invisible': [('status', '!=', 'pending')]}"/>
+                                invisible="status != 'pending'"/>
                         <widget name="web_ribbon" title="Rejected" bg_color="bg-danger"
-                                attrs="{'invisible': [('status', '!=', 'rejected')]}"/>
+                                invisible="status != 'rejected'"/>
                         <group col="4">
-                            <field name="store_id" attrs="{'readonly':[('number_of_products','&gt;',0)]}"
+                            <field name="store_id" readonly="number_of_products > 0"
                                    domain="[('id','!=',to_store_id)]"/>
-                            <field name="to_store_id" attrs="{'readonly':[('status','!=','prepending')]}"
+                            <field name="to_store_id" readonly="status != 'prepending'"
                                    domain="[('id','!=',store_id)]"/>
-                            <field name="transmitted_by" attrs="{'readonly':[('status','!=','prepending')]}"/>
+                            <field name="transmitted_by" readonly="status != 'prepending'"/>
                             <field name="delivery_id"
-                                   attrs="{'readonly':[('status','!=','prepending')],'invisible': [('transmitted_by', '!=', 'delivery')]}"/>
+                                   readonly="status != 'prepending'" invisible="transmitted_by != 'delivery'"/>
                         </group>
                         <field name="status" invisible="1" readonly="0"/>
                         <field name="store_id" invisible="1" readonly="0"/>
@@ -70,12 +70,12 @@
                             <page string="Transfer Detail">
                                 <field name="line_ids"
                                        context="{'tree_view_ref':'ab_transfer.ab_transfer_line_view_tree'}"
-                                       attrs="{'readonly':[('status','in',['saved','rejected'])]}"/>
+                                       readonly="status in ['saved', 'rejected']"/>
                             </page>
                             <page string="Description">
                                 <group>
                                     <field name="description" nolabel="1" placeholder="Write your feedback here"
-                                           attrs="{'readonly':[('status','!=','prepending')]}"/>
+                                           readonly="status != 'prepending'"/>
                                 </group>
                             </page>
                         </notebook>

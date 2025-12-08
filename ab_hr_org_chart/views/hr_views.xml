@@ -21,7 +21,7 @@
 
                 <button name="btn_show_org_chart" type="object"
                         class="oe_stat_button" icon="fa-2x fa-sitemap"
-                        attrs="{'invisible':[('id','=',False)]}">
+                        invisible="id == False">
                 </button>
 
             </xpath>

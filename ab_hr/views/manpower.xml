@@ -80,7 +80,7 @@
                     />
                     <field name="can_access_history" invisible="1"/>
                     <button name="btn_history_detail"
-                            attrs="{'invisible':[('can_access_history','=',False)]}"
+                            invisible="can_access_history == False"
                             groups="ab_hr.group_ab_hr_recruiter"
                             type="object" string="History"/>
                 </list>
