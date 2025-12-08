@@ -6,9 +6,15 @@
             <field name="sequence" eval="1"/>
         </record>
 
+        <record id="privilege_ab_inventory_adjust" model="res.groups.privilege">
+            <field name="name">Adjustment Inventory Eplus</field>
+            <field name="category_id" ref="category_ab_inventory_adjust"/>
+            <field name="sequence" eval="10"/>
+        </record>
+
         <record id="group_ab_inventory_adjust_user" model="res.groups">
             <field name="name">Adjustment Inventory Eplus</field>
-            <field name="category_xmlid">ab_inventory_adjust.category_ab_inventory_adjust</field>
+            <field name="privilege_id" ref="privilege_ab_inventory_adjust"/>
         </record>
 
         <record id="base.group_system" model="res.groups">
