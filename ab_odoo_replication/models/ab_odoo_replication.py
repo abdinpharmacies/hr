@@ -1,0 +1,596 @@
+# -*- coding: utf-8 -*-
+import datetime
+import math
+import re
+from odoo import models, SUPERUSER_ID
+from odoo.exceptions import UserError
+from odoo.osv import expression
+from odoo.tools import config
+from odoo.addons.ab_odoo_connect import OdooConnectionSingleton
+import logging
+from typing import List, Dict
+from psycopg2.errors import ForeignKeyViolation
+
+_logger = logging.getLogger(__name__)
+
+
+# -------------------------------
+# Helper: parse FK violation text
+# -------------------------------
+def _parse_missing_fk(error_msg):
+    """
+    Parse messages like:
+    'Key (product_id)=(90062) is not present in table "ab_product".'
+    Returns (missing_id:int, table_name:str) or (None, None)
+    """
+    pattern = r'\((\d+)\)\s+is not present in table "([^"]+)"'
+    m = re.search(pattern, error_msg)
+    if not m:
+        return None, None
+
+    missing_id_str, table_name = m.groups()
+    try:
+        missing_id = int(missing_id_str)
+    except ValueError:
+        return None, None
+
+    return missing_id, table_name
+
+
+class OdooReplication(models.AbstractModel):
+    _name = 'ab_odoo_replication'
+    _description = 'ab_odoo_replication'
+
+    _group_xml_ids = []
+
+    class ReplShare:
+        model_name = ""
+        table_name = ""
+        conn = None  # type: OdooConnectionSingleton
+        has_main_rec_id = False
+        missing_many2one_flds = None  # type: list
+        fld__type_rel_dict = None  # type: dict
+
+    def eval_val(self, fld, val, rec_id):
+        fld__type_rel_dict = self.ReplShare.fld__type_rel_dict
+        ttype = fld__type_rel_dict[fld][0]
+        rel_model = fld__type_rel_dict[fld][1]  # None if not relation field (not many2one)
+        if type(val) == list and ttype == 'many2one':
+            m2o_rec_id = val and val[0]
+            if m2o_rec_id:
+                m2o_mo = self.env[rel_model]
+                if hasattr(m2o_mo, 'main_rec_id'):
+                    m2o_rec = m2o_mo.with_context(active_test=False).search([
+                        ('main_rec_id', '=', m2o_rec_id)
+                    ], limit=1)
+                else:
+                    m2o_rec = m2o_mo.with_context(active_test=False).search([
+                        ('id', '=', m2o_rec_id)
+                    ])
+                if m2o_rec:
+                    return m2o_rec.id
+                else:
+                    self.ReplShare.missing_many2one_flds.append((rel_model, fld, m2o_rec_id, rec_id))
+                    return None
+            else:
+                return None
+        elif not ttype == 'boolean' and not val:
+            return None
+        else:
+            return val
+
+    def _fix_users_and_partners_write_date(self):
+        if self.env['res.users'].sudo().with_context(active_test=False).search([('write_date', '>', '1999-01-01')]):
+            self.env.cr.execute("""
+            UPDATE res_users set write_date='1999-01-01' where  write_date!='1999-01-01';
+            UPDATE res_partner set write_date='1999-01-01' where write_date!='1999-01-01';        
+            """)
+            self.env.cr.commit()
+
+    def replicate_model(self, model_name: str, limit=10000, commit=True, extra_fields=None,
+                        replicate_all=False, extra_domain=None):
+
+        # conn now
+        conn = OdooConnectionSingleton(self.env)
+        table_name = model_name.replace('.', '_')
+        has_main_rec_id = hasattr(self.env[model_name], 'main_rec_id')
+
+        # initiate ReplShare attributes
+        self.ReplShare.conn = conn
+        self.ReplShare.model_name = model_name
+        self.ReplShare.table_name = table_name
+        self.ReplShare.has_main_rec_id = has_main_rec_id
+        self.ReplShare.missing_many2one_flds = []
+
+        # fix write_date for base users/partners
+        self._fix_users_and_partners_write_date()
+
+        extra_fields = extra_fields or {}
+
+        # Base domain (حسب آخر write_date في الداتابيز المحلية + extra_domain)
+        base_domain = self._get_target_rpc_domain(replicate_all, extra_domain)
+
+        # تقريب لعدد الأجزاء – استخدامه فقط في الـ log
+        server_updates_count = self._get_server_updates_count(base_domain)
+        if not server_updates_count:
+            return
+
+        parts = math.ceil(server_updates_count / float(limit)) if limit else 1
+
+        # used for many2many groups_id
+        if model_name == 'res.users' and extra_fields and 'groups_id' in extra_fields:
+            group_xml_ids = self.get_matching_xml_gid_list()
+            self._group_xml_ids.extend(group_xml_ids)
+
+        # تجهيز الفيلدز المشتركة بين repldb و remotedb
+        repldb_flds__name_type_rel = self._get_repldb_flds__name_type_rel()
+        repldb_flds_set = {row[0] for row in repldb_flds__name_type_rel}
+        remotedb_flds_set = self._get_remotedb_flds_set()
+
+        # get shared - intersection - fields between repldb and remotedb
+        fields_to_get = list((repldb_flds_set & remotedb_flds_set) | extra_fields.keys())
+
+        self.ReplShare.fld__type_rel_dict = {
+            row[0]: (row[1], row[2])
+            for row in repldb_flds__name_type_rel
+            if row[0] in fields_to_get
+        }
+
+        # 🔑 مفاتيح الـ seek pagination
+        last_write_date = None
+        last_id = 0
+
+        processed = 0
+        part = 0
+
+        init_server_updates = [0]
+        while True:
+            # Build incremental domain based on آخر record اتعمله replicate في الـ run ده
+            if last_write_date is None:
+                domain = base_domain
+            else:
+                incr_domain = [
+                    '|',
+                    ('write_date', '>', last_write_date),
+                    '&', ('write_date', '=', last_write_date), ('id', '>', last_id),
+                ]
+                domain = expression.AND([base_domain, incr_domain])
+
+            # مفيش offset خالص – دايمًا 0
+            server_updates = self._get_server_updates(domain, fields_to_get, 0, limit)
+
+            if not server_updates or server_updates[0] == init_server_updates[0]:
+                break  # مفيش records كمان بنفس الشروط
+            if part > (parts + 1):
+                _logger.warning("Parts exceeded + 1")
+                break
+
+            init_server_updates = server_updates
+
+            part += 1
+            msg = f'### Replicating {model_name} Part {part}/{parts}'
+
+            for rec in server_updates:  # type: dict
+                processed += 1
+                if processed % 100 == 0:
+                    _logger.info(f"{msg} , --- record {processed}/{server_updates_count}")
+
+                self._replicate_main_fields(rec)
+
+                if model_name == 'res.users':
+                    self._replicate_password(rec)
+
+                self._replicate_extra_fields(extra_fields, rec)
+
+            # commit batch لو طلبت
+            if commit:
+                self.env.cr.commit()
+
+            # تحديث آخر write_date و id طبقًا لآخر record في الـ batch
+            last = server_updates[-1]
+            last_write_date = last.get('write_date')
+            last_id = last.get('id', 0)
+
+        # بعد ما نخلص كل الـ batches
+        self._replicate_missing_many2one()
+
+    def _get_remotedb_flds_set(self):
+        conn = self.ReplShare.conn
+        model_name = self.ReplShare.model_name
+        fields_info = conn.execute_kw(
+            model_name, 'fields_get',
+            [],
+            {'attributes': ['type']}
+        )
+
+        return set(fields_info.keys())
+
+    def _get_server_updates_count(self, domain):
+        conn = self.ReplShare.conn
+        model_name = self.ReplShare.model_name
+
+        return conn.execute_kw(
+            model_name, 'search_count',
+            [domain],
+            {
+                'context': {'active_test': False}  # Include non-active records
+            }
+        )
+
+    def _replicate_password(self, rec):
+        conn = self.ReplShare.conn
+        user_id = rec.get('id', 0)
+        try:
+            if user_id <= 6:
+                return
+            encrypted_password = conn.execute_kw(
+                'res.users', 'get_encrypted_password',
+                [user_id, config.get('xmlrpc_pass')]
+            )
+        except Exception as ex:
+            raise UserError(repr(ex))
+
+        if encrypted_password:
+            user = self.env['res.users'].sudo().browse(user_id)
+            if user.password != encrypted_password:
+                self.env.cr.execute("UPDATE res_users set password = %s WHERE id = %s",
+                                    (encrypted_password, user_id))
+
+    def _get_server_updates(self, domain, fields_to_get, offset, limit) -> List[Dict]:
+        conn = self.ReplShare.conn
+        model_name = self.ReplShare.model_name
+
+        return conn.execute_kw(
+            model_name, 'search_read',
+            [domain],
+            {
+                'fields': fields_to_get,
+                'order': 'write_date, id',
+                'offset': offset,
+                'limit': limit,
+                'context': {'active_test': False}  # Include non-active records
+            }
+        )
+
+    def _get_target_rpc_domain(self, replicate_all=False, extra_domain=None):
+        model_name = self.ReplShare.model_name
+        domain = []
+        last_rec = self.env[model_name].with_user(SUPERUSER_ID).with_context(active_test=False).search(
+            domain, order="write_date desc", limit=1)
+        last_recs = self.env[model_name].with_user(SUPERUSER_ID).with_context(active_test=False).search(
+            [('write_date', '=', last_rec.write_date)])
+        if replicate_all:
+            max_write_date = datetime.datetime(year=1999, month=1, day=1, hour=0, minute=0, second=0)
+        else:
+            max_write_date = last_rec.write_date
+            if not max_write_date:
+                max_write_date = datetime.datetime(year=1999, month=1, day=1, hour=0, minute=0, second=0)
+
+        extra_domain = extra_domain or []
+        already_replicated_ids = last_recs.ids
+        if model_name == 'res.users':
+            already_replicated_ids.extend(range(1, 6))
+        if model_name == 'res.partner':
+            already_replicated_ids.extend(range(1, 7))
+
+        domain = [('write_date', '>=', max_write_date), ('id', 'not in', already_replicated_ids)] + extra_domain
+        return domain
+
+    def _get_repldb_flds__name_type_rel(self):
+        model_name = self.ReplShare.model_name
+
+        # get fields to replicate
+        self.env.cr.execute(f"""
+                        SELECT name, ttype,relation FROM ir_model_fields 
+                        WHERE model=%s 
+                        AND (store=true AND ttype NOT IN ('binary','many2many','one2many')) 
+                        AND name not in 
+                        ('last_update_date',
+                        'message_main_attachment_id')
+                    """, (model_name,))
+        return self.env.cr.fetchall()
+
+    def _replicate_main_fields(self, rec):
+        """
+            Replicates main fields from a remote record to the local database, handling plain fields
+            and many2one relationships.
+
+            @param rec: Record data as received from the remote database. This includes all fields,
+                        including many2one fields.
+            @type rec: dict
+
+            @return: None
+        """
+        model_name = self.ReplShare.model_name
+        table_name = self.ReplShare.table_name
+        has_main_rec_id = self.ReplShare.has_main_rec_id
+        rec_id = rec.get('id', 0)
+
+        rec = {fld: self.eval_val(fld, val, rec_id) for fld, val in rec.items()
+               if fld in self.ReplShare.fld__type_rel_dict and fld not in {'create_uid', 'write_uid'}
+               }
+        model = self.env[model_name].sudo()
+        domain = [('main_rec_id', '=', rec.get('id', 0))] if has_main_rec_id else [('id', '=', rec.get('id', 0))]
+        existing_rec = model.with_context(active_test=False).search(domain)
+
+        # if fld_name != 'id' to remove id from update_str sql
+        update_str = ','.join(f"{fld_name}=%s" for fld_name in rec if fld_name != 'id')
+
+        insert_str = ','.join(k for k in rec)
+        vals_tuple = tuple(val for val in rec.values())
+
+        if model_name == 'res.users' and rec.get('id') <= 5:
+            return
+        if model_name == 'res.partner' and rec.get('id') <= 6:
+            return
+
+        # update is the same for both has_main_rec_id and exact_copy models
+        if existing_rec:
+            # remove fetched server id from values
+            vals_tuple = vals_tuple[1:]
+            sql = f"""UPDATE {table_name}
+                      SET {update_str}
+                      WHERE id=%s"""
+            self.env.cr.execute(sql, vals_tuple + (existing_rec.id,))
+        # create for has_main_rec_id
+        elif has_main_rec_id:
+            rec.update({"main_rec_id": rec['id']})
+            res = model.create(rec)
+            create_date = rec.get('create_date')
+            write_date = rec.get('write_date')
+            create_uid = False  # rec.get('create_uid')
+            write_uid = False  # rec.get('write_uid')
+            sql = f"""UPDATE {table_name}
+                      SET create_date=%s, write_date=%s, create_uid=%s, write_uid=%s
+                      WHERE id=%s"""
+            self.env.cr.execute(sql, (create_date, write_date, create_uid, write_uid, res.id,))
+
+        # create for exact_copy models
+        else:
+            sql = f"""
+               INSERT INTO {table_name}({insert_str})
+               VALUES ({','.join(['%s'] * len(rec))})"""
+            self.env.cr.execute(sql, vals_tuple)
+        # last_record = model.with_context(active_test=False).search([], limit=1, order='write_date DESC, id DESC')
+        # self.env['ab_odoo_replication_log'].sudo().create({
+        #     'model_name': model_name,
+        #     'last_write_date': last_record.get('write_date'),
+        #     'last_id': last_record.get('id')
+        # })
+
+    def _replicate_extra_fields(self, extra_fields, rec):
+        for fld, ttype in extra_fields.items():
+            if ttype == 'binary':
+                self._replicate_binary_field(fld, rec)
+            elif ttype == 'many2many':
+                self._replicate_many2many_field(fld, rec)
+
+    def _replicate_binary_field(self, fld, rec):
+        model_name = self.ReplShare.model_name
+
+        rec_id = rec.get('id', 0)
+        datas = rec.get(fld)
+        if datas:
+            attachment_mo = self.env['ir.attachment'].sudo()
+            att = attachment_mo.search([
+                ('res_field', '=', fld),
+                ('res_model', '=', model_name),
+                ('res_id', '=', rec_id),
+            ])
+
+            if att:
+                att.write({'datas': datas})
+            else:
+                # Create an attachment in Odoo, storing the binary PDF data
+                attachment_id = self.env['ir.attachment'].create({
+                    'name': fld,
+                    'type': 'binary',
+                    'datas': datas,
+                    'res_model': model_name,
+                    'res_field': fld,
+                    'res_id': rec_id,
+                })
+
+    def _filter_existing_ids(self, model_name, ids_list):
+        """
+        Return only IDs that actually exist in the given model.
+        """
+        if not ids_list:
+            return []
+
+        model = self.env[model_name].with_context(active_test=False).sudo()
+        existing = model.search([('id', 'in', ids_list)])
+        return existing.ids
+
+    def _replicate_many2many_field(self, fld, rec):
+        try:
+            model_name = self.ReplShare.model_name
+
+            self = self.with_context(replication=True)
+            model = self.env[model_name].with_context(active_test=False).sudo()
+            rec_id = rec.get('id', 0)
+            other_ids = rec.get(fld)
+
+            if model_name == 'res.users' and fld == 'groups_id':
+                # {group['module']}.{group['name'] --> base.group_user, ab_hr.group_basic_data , ... etc
+                other_xml_ids = [self.env.ref(f"{group['module']}.{group['name']}").id
+                                 for group in self._group_xml_ids
+                                 if group['res_id'] in other_ids]
+
+                model.browse(rec_id).write({fld: [(6, 0, other_xml_ids)]})
+
+            else:
+                related_model = model._fields[fld].comodel_name
+
+                # Filter only existing IDs
+                safe_ids = self._filter_existing_ids(related_model, other_ids)
+
+                if len(safe_ids) != len(other_ids):
+                    missing = set(other_ids) - set(safe_ids)
+                    self.replicate_model(related_model, replicate_all=True, extra_domain=[('id', 'in', list(missing))])
+
+                # Write safely without FK errors
+                model.browse(rec_id).write({fld: [(6, 0, other_ids)]})
+
+        except ForeignKeyViolation as e:
+            msg = str(e)
+            missing_id, table_name = _parse_missing_fk(msg)
+            msg += f"\n\n{table_name}: {missing_id}"
+            raise UserError(msg)
+
+    def _replicate_missing_many2one(self):
+        model_name = self.ReplShare.model_name
+        table_name = self.ReplShare.table_name
+
+        """
+        self.ReplShare.missing_many2one_flds is a list of tuples:
+        [(missing_model, missing_field, many2one_rec_id, rec_id)]
+          missing: means not replicated
+          missing_model: refers to many2one model
+          missing_field: refers to many2one field
+          many2one_rec_id: many2one field value (e.g account_id=23)
+          rec_id: record id that has many2one field (e.g ab_accounting_je_line(1000))
+        """
+
+        # internal means 'many2one model' is same as 'target replicated model' (e.g parent_id)
+        # if internal, then replicate immediately
+        internal_many2one_flds = [(item[1], item[2], item[3])
+                                  for item in self.ReplShare.missing_many2one_flds
+                                  if item[0] == model_name]
+        # external means 'many2one model' is another model
+        # if external, then this means we need to replicate entire many2one model (e.g Wrong Replication Order)
+        external_many2one_flds = [(item[1], item[2], item[3], item[0])
+                                  for item in self.ReplShare.missing_many2one_flds
+                                  if item[0] != model_name]
+        # Replicating Internal Many2one fields
+        for many2one_name, many2one_value, rec_id in internal_many2one_flds:
+            if many2one_name in {'create_uid', 'write_uid'}:
+                continue
+            self.env.cr.execute(f"""UPDATE {table_name} SET {many2one_name} = %s WHERE id = %s
+                """, (many2one_value, rec_id))
+        self.env.cr.execute(f"""SELECT setval ('{table_name}_id_seq', (SELECT MAX (id) FROM {table_name})+1);""")
+
+        self.env.cr.commit()
+
+        # Getting external not replicated many2one models.
+        missing_models = {item[0] for item in self.ReplShare.missing_many2one_flds if item[0] != model_name}
+
+        # Replicate external not replicated many2one models manually
+        #  to make many2one record id available (existed)
+        for mo in missing_models:
+            self.replicate_model(mo)
+
+        # Now we can update external many2one field, after many2one model was replicated.
+        for many2one_name, many2one_value, rec_id, m2o_model_name in external_many2one_flds:
+            model = self.env[m2o_model_name].sudo()
+            if hasattr(model, 'main_rec_id'):
+                rec = model.with_context(active_test=False).search([('main_rec_id', '=', rec_id)], limit=1)
+                rec_id = rec.id
+
+            Many2oneFld = model._fields.get(many2one_name)
+            if Many2oneFld:
+                related_model = Many2oneFld.comodel_name
+
+                # Filter only existing IDs
+                safe_ids = self._filter_existing_ids(related_model, [many2one_value])
+
+                if many2one_value not in safe_ids:
+                    self.replicate_model(related_model, replicate_all=True,
+                                         extra_domain=[('id', 'in', [many2one_value])])
+
+            self.env.cr.execute(f"""UPDATE {table_name} SET {many2one_name} = %s where id=%s
+                """, (many2one_value, rec_id))
+
+    def init(self):
+        self.env.cr.execute("""
+        UPDATE res_partner set write_date='2000-01-01' WHERE id<=6;
+        UPDATE res_users set write_date='2000-01-01' WHERE id<=5;
+        """)
+
+        language = self.env['res.lang'].search([('code', '=', 'ar_001')])
+
+        if not language:
+            # If the language is not found, install it
+            self.env['res.lang'].load_lang('ar_001')
+
+        # Activate the language
+        language.write({'active': True})
+
+    def add_res_company_rel_for_all_users(self):
+        cr = self.env.cr
+        users = self.env['res.users'].sudo().with_context(active_test=False).search([])
+        cr.execute("select user_id from res_company_users_rel")
+
+        already_added_ids = {row[0] for row in cr.fetchall()}
+        for user in users:
+            if user.id not in already_added_ids:
+                try:
+                    cr.execute(f"""
+                    insert into res_company_users_rel(cid,user_id)
+                    VALUES (1,{user.id}) 
+                    """)
+                except Exception as ex:
+                    _logger.warning(f'already created for this user{user.id}')
+
+        # self.env['res.company'].sudo().write({'user_ids': [(6, 0, users.ids)]})
+
+        # self.env['res.company'].sudo().user_ids = users
+        cr.commit()
+
+    def get_matching_xml_gid_list(self):
+        conn = self.ReplShare.conn
+
+        groups_id = self.env['res.groups'].search([]).ids
+
+        xml_ids = self.env['ir.model.data'].search([
+            ('res_id', 'in', groups_id),
+            ('model', '=', 'res.groups'),
+        ])
+        domain = []
+        for group in xml_ids:
+            domain = expression.OR([
+                domain,
+                [['module', '=', group.module], ['name', '=', group.name]]]
+            )
+
+        # get updates_count
+        group_xml_ids = conn.execute_kw('ir.model.data', 'search_read',
+                                        [domain],
+                                        {
+                                            'fields': ['module', 'name', 'res_id'],
+                                            'order': 'write_date, id',
+                                            'context': {'active_test': False}  # Include non-active records
+                                        }
+                                        )
+
+        return group_xml_ids
+
+    # def _get_m2o_val(self, model_name, m2o_name, rec_id):
+    #     model = self.env[model_name].sudo().with_context(active_test=False)
+    #     m2o_rec = model.search([()])
+    #     if hasattr(m2o_rec, 'main_rec_id'):
+    #         m2o_val = m2o_rec.main_rec_id
+    #         if not m2o_val:
+    #             raise False
+    #     else:
+    #         m2o_val = m2o_rec.id
+    #     return m2o_val
+
+    def send_message_repl_channel(self):
+        # 1. Get the "General" channel
+        repl_channel = self.env.ref('ab_odoo_replication.ab_odoo_replication_channel')
+
+        # # 2. (Optional) Ensure internal users are subscribed
+        # internal_users = self.env['res.users'].search([('share', '=', False)])
+        # partner_ids = internal_users.mapped('partner_id.id')
+        # general_channel.write({
+        #     'channel_partner_ids': [(4, pid) for pid in partner_ids]
+        # })
+
+        # 3. Post the message to the channel
+        repl_channel.message_post(
+            body="<b>📢 Internal Notification:</b> New policy update is available.",
+            message_type="comment",
+            subtype_xmlid="mail.mt_comment",
+            author_id=self.env.user.partner_id.id
+        )

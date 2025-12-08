@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ab_hr_fingerprint_device_form_view" model="ir.ui.view">
+        <field name="name">ab_hr_fingerprint_device_form</field>
+        <field name="model">ab_hr_fingerprint_device</field>
+        <field name="arch" type="xml">
+            <form string="fingerprint Device">
+                <header>
+                    <button name="sync_attendance" type="object" string="Download Data" class="oe_highlight"
+                            icon="fa-download " confirm="Are you sure you want to do this?" />
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name" />
+                        <h1>
+                            <field name="name" placeholder="Machine IP"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="port"/>
+                            <field name="connection_password"/>
+                        </group>
+                        <group>
+                            <field name="store_id"/>
+                            <field name="serial_number"/>
+                            <field name="last_sync"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="ab_hr_fingerprint_device_tree_view" model="ir.ui.view">
+        <field name="name">ab_hr_fingerprint_device_tree</field>
+        <field name="model">ab_hr_fingerprint_device</field>
+        <field name="arch" type="xml">
+            <tree string="fingerprint Machine">
+                <field name="name" placeholder="Machine IP"/>
+                <field name="port"/>
+                <field name="store_id"/>
+                <field name="serial_number"/>
+                <field name="last_sync"/>
+            </tree>
+        </field>
+    </record>
+    <record id="ab_hr_fingerprint_device_action" model="ir.actions.act_window">
+        <field name="name">ab_hr_fingerprint_device_action</field>
+        <field name="res_model">ab_hr_fingerprint_device</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+    <menuitem id="ab_fingerprint_menu" parent="ab_hr.menu_root" sequence="50" name="Finger Print Data" />
+    <menuitem id="ab_hr_fingerprint_device_menu" parent="ab_fingerprint_menu"  name="Device Configuration" action="ab_hr_fingerprint_device_action" sequence="1"/>
+</odoo>

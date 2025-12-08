@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_ab_hr_attendance_log,access_ab_hr_attendance_log,model_ab_hr_attendance_log,base.group_system,1,1,1,1
+access_ab_hr_fingerprint_device,access_ab_hr_fingerprint_device,model_ab_hr_fingerprint_device,base.group_system,1,1,1,1
+access_ab_hr_attendance_view,access_ab_hr_attendance_view,model_ab_hr_attendance_view,base.group_system,1,1,1,1
+

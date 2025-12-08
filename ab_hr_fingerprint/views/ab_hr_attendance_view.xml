@@ -1,0 +1,23 @@
+<odoo>
+    <record id="view_ab_attendance_tree" model="ir.ui.view">
+        <field name="name">ab.attendance.view.tree</field>
+        <field name="model">ab_hr_attendance_view</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="employee_name"/>
+                <field name="store_name"/>
+                <field name="check_in_time"/>
+                <field name="check_out_time"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="ab_hr_attendance_view_action" model="ir.actions.act_window">
+        <field name="name">Attendance View</field>
+        <field name="res_model">ab_hr_attendance_view</field>
+        <field name="view_mode">tree</field>
+    </record>
+
+    <menuitem id="ab_hr_attendance_view_menu" name="Attendance View"
+              parent="ab_fingerprint_menu" action="ab_hr_attendance_view_action"/>
+</odoo>

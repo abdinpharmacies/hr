@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ab_hr_attendance_log_tree_view" model="ir.ui.view">
+        <field name="name">ab_hr_attendance_log_tree</field>
+        <field name="model">ab_hr_attendance_log</field>
+        <field name="arch" type="xml">
+            <tree string="Attendance">
+                <field name="employee_id"/>
+                <field name="store_id"/>
+                <field name="check_time"/>
+                <field name="check_type"/>
+                <field name="device_serial"/>
+                <field name="repl_db"/>
+                <field name="repl_rec_id"/>
+            </tree>
+        </field>
+    </record>
+    <record id="action_ab_hr_attendance_log" model="ir.actions.act_window">
+        <field name="name">action_ab_hr_attendance_log</field>
+        <field name="res_model">ab_hr_attendance_log</field>
+        <field name="view_mode">tree</field>
+    </record>
+    <menuitem id="ab_hr_attendance_log_menu" name="Attendance log" action="action_ab_hr_attendance_log" parent="ab_fingerprint_menu" sequence="2"/>
+</odoo>
