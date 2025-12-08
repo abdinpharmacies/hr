@@ -66,7 +66,7 @@
                     <field name="id"/>
                     <field name="active"/>
                     <templates>
-                        <t t-name="kanban-box">
+                        <t t-name="card">
                             <div class="oe_kanban_global_click o_kanban_record_has_image_fill o_hr_kanban_record">
                                 <div class="d-flex flex-column justify-content-between w-100">
                                     <div class="d-flex justify-content-between">
