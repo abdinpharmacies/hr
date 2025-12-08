@@ -5,7 +5,7 @@
     'website': "https://www.abdinpharmacies.com",
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
-    'version': '0.1',
+    'version': '19.0.1.0.0',
     'application': False,
     'depends': ['base', 'mail'],
     'data': [
@@ -13,4 +13,5 @@
         'security/ir.model.access.csv',
         'views/costcenter.xml',
     ],
+    'installable': True,
 }

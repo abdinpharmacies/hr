@@ -1,5 +1,6 @@
 {
     'name': 'Abdin Adjustment Inventory Eplus',
+    'version': '19.0.1.0.0',
     'license': 'LGPL-3',
     'depends': ['base', 'ab_product', 'ab_store', 'ab_eplus_connect', 'ab_eplus_replication', 'ab_hr'],
     'category': 'AbdinSupplyChain',

@@ -2,7 +2,7 @@
 {
     'name': 'HR Org Chart',
     'category': 'Hidden',
-    'version': '1.0',
+    'version': '19.0.1.0.0',
     'description':
         """
 Org Chart Widget for HR
@@ -33,4 +33,5 @@ This module extend the employee form with a organizational chart.
         ],
     },
     'license': 'LGPL-3',
+    'installable': True,
 }

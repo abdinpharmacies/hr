@@ -5,10 +5,11 @@
     'author': "Abdin",
     'website': "http://www.abdinpharmacies.com",
     'category': 'AbdinSupplyChain',
-    'version': '0.1',
+    'version': '19.0.1.0.0',
     'depends': ['base'],
     'data': [
         'security/ir.model.access.csv',
         'views/views.xml',
     ],
+    'installable': True,
 }

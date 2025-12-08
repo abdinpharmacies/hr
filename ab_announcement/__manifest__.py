@@ -1,5 +1,6 @@
 {
     'name': 'Announcements',
+    'version': '19.0.1.0.0',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'application': True,
@@ -14,6 +15,7 @@
     ],
     'assets': {
         'web.assets_backend': [
-            '/ab_announcement/static/src/scss/announcement.scss']}
+            '/ab_announcement/static/src/scss/announcement.scss']},
 
+    'installable': True,
 }

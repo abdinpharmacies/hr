@@ -1,5 +1,6 @@
 {
     'name': 'Abdin Transfer',
+    'version': '19.0.1.0.0',
     'license': 'LGPL-3',
     'application': True,
     'depends': ['base', 'ab_store', 'mail', 'web_domain_field', 'ab_product', 'ab_employee', 'ab_inventory'],
@@ -9,4 +10,5 @@
              'views/transfer_header.xml',
              ],
 
+    'installable': True,
 }

@@ -1,7 +1,7 @@
 # -*- encoding: utf-8 -*-
 {
     'name': "Abdin JS",
-    'version': '13.0.0.4',
+    'version': '19.0.1.0.0',
     'summary': 'abdin_js.',
     'category': 'Abdin',
     'description': """By installing this module, user can see row number in Odoo backend tree view. 

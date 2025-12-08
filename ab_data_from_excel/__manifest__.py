@@ -1,6 +1,6 @@
 {
     'name': 'Data From Excel',
-    'version': '0.1',
+    'version': '19.0.1.0.0',
     'summary': 'AbstractModel to enter data from excel on a button click',
     'description': 'AbstractModel to enter data from excel on a button click',
     'category': 'Abdin Tools',
@@ -8,4 +8,5 @@
     'license': 'LGPL-3',
     'depends': ['base'],
     'data': [],
+    'installable': True,
 }

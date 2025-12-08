@@ -1,6 +1,6 @@
 {
     'name': 'ab_eplus_connect',
-    'version': '13.0.1',
+    'version': '19.0.1.0.0',
     'summary': 'Connect to eplus db',
     'description': 'Connect to eplus db',
     'category': 'abdin',

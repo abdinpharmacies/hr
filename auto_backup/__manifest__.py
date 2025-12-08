@@ -19,7 +19,7 @@
     'author': "Yenthe Van Ginneken",
     'website': "http://www.odoo.yenthevg.com",
     'category': 'Administration',
-    'version': '15.0.0.1',
+    'version': '19.0.1.0.0',
     'installable': True,
     'license': 'LGPL-3',
 

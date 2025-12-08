@@ -6,7 +6,7 @@
     """,
     'author': "Emad Abdin",
     'category': 'Abdin',
-    'version': '0.1',
+    'version': '19.0.1.0.0',
     'depends': ["web"],
     'assets': {
         'web.assets_backend': [
@@ -24,4 +24,5 @@
     ],
     'support': 'emadco88@gmail.com',
     'license': 'LGPL-3',
+    'installable': True,
 }
