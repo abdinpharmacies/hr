@@ -32,5 +32,5 @@ class ResUsers(models.Model):
         ], 
         string="Chatter Position",
         default='side',
-        required=True,
+        required=False,
     )

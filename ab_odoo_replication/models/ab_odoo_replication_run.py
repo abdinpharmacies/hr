@@ -19,8 +19,9 @@ class OdooReplicationRun(models.AbstractModel):
         self.replicate_model('ab_hr_job')
         self.replicate_model('ab_hr_department')
         self.replicate_model('ab_hr_employee')
+        self.replicate_model('ab_hr_job_occupied')
 
-        self.replicate_model('ab_customer', commit=True)
+        self.replicate_model('ab_customer')
 
         # Group (3)
         self.replicate_model('ab_product_company')
@@ -34,9 +35,9 @@ class OdooReplicationRun(models.AbstractModel):
         self.replicate_model('ab_uom')
 
         # Group (5)
-        self.replicate_model('ab_product_card', commit=True)
-        self.replicate_model('ab_product', commit=True)
-        self.replicate_model('ab_product_barcode', limit=10000, commit=True,
+        self.replicate_model('ab_product_card')
+        self.replicate_model('ab_product')
+        self.replicate_model('ab_product_barcode', limit=10000, 
                              extra_fields={'product_ids': 'many2many'})
 
         # self.replicate_model('ab_product_source', extra_domain=[('no_delete', '=', True)])

@@ -33,5 +33,5 @@ class ResUsers(models.Model):
         ], 
         string="Sidebar Type",
         default='large',
-        required=True,
+        required=False,
     )

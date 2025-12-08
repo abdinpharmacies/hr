@@ -32,5 +32,4 @@ class ResUsers(models.Model):
         ], 
         string="Dialog Size",
         default='minimize',
-        required=True,
     )

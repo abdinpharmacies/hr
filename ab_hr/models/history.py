@@ -88,9 +88,7 @@ class EmployeeHistory(models.Model):
 
     payroll_action_month = fields.Char(store=True)
 
-    is_applied = fields.Boolean(default=False,
-                                readonly=lambda self: not self.user.has_group('ab_hr.group_ab_hr_payroll_specialist'),
-                                tracking=True)
+    is_applied = fields.Boolean(default=False, tracking=True)
     alt_job_id = fields.Many2one('ab_hr_emp_history', string='Alternative Job')
     history_diff = fields.Integer(compute='_compute_history_diff')
     start_fir_date = fields.Date(store=True, string='Start Firing Date')

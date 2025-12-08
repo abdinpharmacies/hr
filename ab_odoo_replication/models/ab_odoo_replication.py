@@ -517,22 +517,6 @@ class OdooReplication(models.AbstractModel):
         if language:
             language.write({'active': True})
 
-        # self._ensure_replication_channel()
-
-    # def _ensure_replication_channel(self):
-    #     """Create the notification channel if it does not exist (Odoo 19 compatible)."""
-    #     Channel = self.env['mail.channel'].sudo()
-    #     base_group_user = self.env.ref('base.group_user')
-    #     channel = Channel.search([('name', '=', 'Main Server Notifications')], limit=1)
-    #     if not channel:
-    #         Channel.create({
-    #             'name': 'Main Server Notifications',
-    #             'description': 'This channel is used for system-wide server alerts and replication issues.',
-    #             'public': 'groups',
-    #             'group_public_id': base_group_user.id,
-    #             'group_ids': [(6, 0, [base_group_user.id])],
-    #         })
-
     def add_res_company_rel_for_all_users(self):
         cr = self.env.cr
         users = self.env['res.users'].sudo().with_context(active_test=False).search([])
