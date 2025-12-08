@@ -6,12 +6,12 @@
             <field name="name">ab_inventory_action_view_tree</field>
             <field name="model">ab_inventory_action</field>
             <field name="arch" type="xml">
-                <tree string="ab_inventory_action_tree" multi_edit="1">
+                <list string="ab_inventory_action_tree" multi_edit="1">
                     <field name="name" optional="show"/>
                     <field name="set_status" optional="show"/>
                     <field name="store_direction" optional="show"/>
                     <field name="active" optional="show"/>
-                </tree>
+                </list>
             </field>
         </record>
 
@@ -57,7 +57,7 @@
             <field name="name">Ab inventory action</field>
             <field name="type">ir.actions.act_window</field>
             <field name="res_model">ab_inventory_action</field>
-            <field name="view_mode">tree,form,pivot</field>
+            <field name="view_mode">list,form,pivot</field>
         </record>
 
         <menuitem id="ab_inventory_action_menu"

@@ -5,13 +5,13 @@
             <field name="name">ab_hr_department_view_tree</field>
             <field name="model">ab_hr_department</field>
             <field name="arch" type="xml">
-                <tree string="ab_hr_department_tree" multi_edit="1">
+                <list string="ab_hr_department_tree" multi_edit="1">
                     <field name="name"/>
                     <field name="manager_id" optional="show"/>
                     <field name="parent_id" optional="show"/>
                     <field name="store_id" optional="hide"/>
                     <field name="job_title_ids" optional="show" widget="many2many_tags"/>
-                </tree>
+                </list>
             </field>
         </record>
 
@@ -36,11 +36,11 @@
                         <notebook>
                             <page string="Operation Manpower">
                                 <field name="manpower_ids" readonly="1">
-                                    <tree>
+                                    <list>
                                         <field name="job_title"/>
                                         <field name="territory"/>
                                         <field name="op_manpower"/>
-                                    </tree>
+                                    </list>
                                 </field>
                             </page>
                             <page string="Occupied Jobs">
@@ -78,7 +78,7 @@
             <field name="name">Departments</field>
             <field name="type">ir.actions.act_window</field>
             <field name="res_model">ab_hr_department</field>
-            <field name="view_mode">tree,form,pivot</field>
+            <field name="view_mode">list,form,pivot</field>
         </record>
 
         <menuitem id="ab_hr_department_menu"

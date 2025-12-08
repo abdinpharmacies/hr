@@ -6,7 +6,7 @@
             <field name="model">ab_inventory</field>
             <field name="mode">primary</field>
             <field name="arch" type="xml">
-                <tree editable="bottom" decoration-success="status=='saved'" decoration-info="status=='pending_main'" decoration-bf="status=='pending_store'">
+                <list editable="bottom" decoration-success="status=='saved'" decoration-info="status=='pending_main'" decoration-bf="status=='pending_store'">
                     <field name="product_id"/>
                     <field name="qty_in_source_unit"/>
                     <field name="uom_id"/>
@@ -51,20 +51,20 @@
                             attrs="{'invisible': ['|', ('is_store__eq__to_store', '!=', True), ('status', '!=', 'pending_store')]}"/>
 
 
-                </tree>
+                </list>
             </field>
         </record>
         <record id="ab_inventory_header_view_tree" model="ir.ui.view">
             <field name="name">ab_inventory_header_view_tree</field>
             <field name="model">ab_inventory_header</field>
             <field name="arch" type="xml">
-                <tree string="ab_inventory_header_tree" multi_edit="1">
+                <list string="ab_inventory_header_tree" multi_edit="1">
                     <field name="header_ref" optional="show"/>
                     <field name="store_id" optional="show"/>
                     <field name="to_store_id" optional="show"/>
                     <field name="pending_main_count" class="text-center h6" optional="show" decoration-info="pending_main_count&gt;0"/>
                     <field name="pending_store_count" class="text-center h6" optional="show" decoration-success="pending_store_count&gt;0"/>
-                </tree>
+                </list>
             </field>
         </record>
 
@@ -137,7 +137,7 @@
             <field name="name">Pending Inventory</field>
             <field name="type">ir.actions.act_window</field>
             <field name="res_model">ab_inventory_header</field>
-            <field name="view_mode">tree,form,pivot</field>
+            <field name="view_mode">list,form,pivot</field>
         </record>
 
         <menuitem id="ab_inventory_header_menu" name="Pending Inventory" groups="base.group_system" parent="menu_root" action="ab_inventory_header_action" sequence="100"/>

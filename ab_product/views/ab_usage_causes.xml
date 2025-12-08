@@ -7,9 +7,9 @@
             <field name="model">ab_usage_causes</field>
             <field name="arch"
                    type="xml">
-                <tree string="">
+                <list string="">
                     <field name="name" />
-                </tree>
+                </list>
             </field>
         </record>
         <record id="ab_usage_causes_view_form"
@@ -41,7 +41,7 @@
                 model="ir.actions.act_window">
             <field name="name">Usage Causes</field>
             <field name="res_model">ab_usage_causes</field>
-            <field name="view_mode">tree,form</field>
+            <field name="view_mode">list,form</field>
         </record>
     </data>
 </odoo>

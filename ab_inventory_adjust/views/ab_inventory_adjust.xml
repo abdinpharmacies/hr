@@ -5,7 +5,7 @@
             <field name="name">ab_inventory_adjust_header.view.tree</field>
             <field name="model">ab_inventory_adjust_header</field>
             <field name="arch" type="xml">
-                <tree>
+                <list>
                     <field name="store_id"/>
                     <field name="price_difference" decoration-danger="price_difference &lt; 0"
                            decoration-success="price_difference > 0" decoration-muted="price_difference == 0"/>
@@ -14,7 +14,7 @@
                            decoration-success="status=='done'"/>
                     <field name="write_uid" widget="many2one_avatar"/>
                     <field name="write_date"/>
-                </tree>
+                </list>
             </field>
         </record>
         <record id="ab_inventory_adjust_header_view_form" model="ir.ui.view">
@@ -80,7 +80,7 @@
                                 <group>
                                     <field name="product_ids" attrs="{'readonly':[('status','=','done')]}"
                                            nolabel="1">
-                                        <tree editable="bottom">
+                                        <list editable="bottom">
                                             <field name="code"/>
                                             <field name="product_id" options="{'no_create': True}"/>
                                             <field name="price_count"
@@ -91,7 +91,7 @@
                                             <field name="adjusted_before" decoration-danger="adjusted_before"/>
                                             <field name="inv_qty"/>
                                             <field name="act_qty"/>
-                                        </tree>
+                                        </list>
                                     </field>
                                 </group>
                                 <div>
@@ -103,7 +103,7 @@
                                 <group>
                                     <field name="line_ids"
                                            attrs="{'readonly':[('status','=','done')]}" nolabel="1">
-                                        <tree editable="bottom" delete="0" create="0">
+                                        <list editable="bottom" delete="0" create="0">
                                             <field name="product_id" readonly="1" optional="show" class="text-right"/>
                                             <field name="c_id" readonly="1" string="C ID" optional="show"/>
                                             <field name="qty" readonly="1" string="Old Qty" optional="show"/>
@@ -114,7 +114,7 @@
                                             <field name="itm_expiry_date" readonly="1" string="Expiry Date"
                                                    optional="show"/>
 
-                                        </tree>
+                                        </list>
                                     </field>
                                 </group>
 
@@ -151,7 +151,7 @@
         <record id="ab_inventory_adjust_header_action" model="ir.actions.act_window">
             <field name="name">Inventory</field>
             <field name="res_model">ab_inventory_adjust_header</field>
-            <field name="view_mode">tree,form</field>
+            <field name="view_mode">list,form</field>
         </record>
         <menuitem id="ab_inventory_adjust_header_menu" name="Adjustment Eplus Inventory"
                   action="ab_inventory_adjust_header_action" parent="menu_root"

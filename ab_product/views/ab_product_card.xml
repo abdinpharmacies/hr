@@ -6,7 +6,7 @@
             <field name="name">ab_product_card_view_tree</field>
             <field name="model">ab_product_card</field>
             <field name="arch" type="xml">
-                <tree string="ab_product_card_tree">
+                <list string="ab_product_card_tree">
                     <field name="is_favorite" widget="priority" nolabel="1"/>
                     <field name="name"/>
                     <!--                    <field name="product_ids" widget="many2many_tags" />-->
@@ -33,7 +33,7 @@
                     <field name="create_date" optional="hide"/>
                     <field name="write_uid" optional="hide"/>
                     <field name="write_date" optional="hide"/>
-                </tree>
+                </list>
             </field>
         </record>
         <!-- odoo_form -->
@@ -84,7 +84,7 @@
                             </page>
                             <page string="Sub Products">
                                 <field name="product_ids">
-                                    <tree editable="bottom">
+                                    <list editable="bottom">
                                         <field name="id"/>
                                         <field name="unit_l_id" string="Large Unit"/>
                                         <field name="unit_m_id" string="Medium Unit"
@@ -96,7 +96,7 @@
                                         <field name="tag_ids" widget="many2many_tags"/>
                                         <field name="barcode_ids" widget="many2many_tags"/>
                                         <field name="code"/>
-                                    </tree>
+                                    </list>
                                 </field>
                             </page>
                             <page string="Description">
@@ -113,7 +113,7 @@
             <field name="name">Product</field>
             <field name="type">ir.actions.act_window</field>
             <field name="res_model">ab_product_card</field>
-            <field name="view_mode">tree,form</field>
+            <field name="view_mode">list,form</field>
         </record>
     </data>
 </odoo>

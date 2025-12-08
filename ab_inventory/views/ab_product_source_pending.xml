@@ -5,7 +5,7 @@
             <field name="name">ab_product_source_pending_view_tree</field>
             <field name="model">ab_product_source_pending</field>
             <field name="arch" type="xml">
-                <tree string="ab_product_source_pending_tree" multi_edit="1">
+                <list string="ab_product_source_pending_tree" multi_edit="1">
                     <field name="id" optional="show"/>
                     <field name="source_id" optional="show"/>
                     <field name="qty" optional="show"/>
@@ -16,7 +16,7 @@
                     <field name="uom_id" optional="show"/>
                     <field name="unit_cost" optional="show"/>
                     <field name="unit_taxes_value" optional="show"/>
-                </tree>
+                </list>
             </field>
         </record>
 
@@ -71,7 +71,7 @@
             <field name="name">Ab product source pending</field>
             <field name="type">ir.actions.act_window</field>
             <field name="res_model">ab_product_source_pending</field>
-            <field name="view_mode">tree,form,pivot</field>
+            <field name="view_mode">list,form,pivot</field>
         </record>
         
 

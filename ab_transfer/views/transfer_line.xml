@@ -5,7 +5,7 @@
             <field name="name">ab_transfer_line_view_tree</field>
             <field name="model">ab_transfer_line</field>
             <field name="arch" type="xml">
-                <tree editable="bottom" string="ab_transfer_line_view_tree">
+                <list editable="bottom" string="ab_transfer_line_view_tree">
                     <field name="header_status" invisible="1"/>
                     <field name="source_id_domain" invisible="1"/>
                     <field name="uom_id_domain" invisible="1"/>
@@ -26,14 +26,14 @@
                     <field name="qty_rejected" width="75px" attrs="{'readonly':[('header_status','!=','pending')]}"/>
                     <field name="rejected_reason" width="75px"
                            attrs="{'readonly':['|',('header_status','!=','pending'),('qty_rejected','=',0)], 'required':[('qty_rejected','!=',0)]}"/>
-                </tree>
+                </list>
             </field>
         </record>
         <record id="ab_transfer_line_action" model="ir.actions.act_window">
             <field name="name">ab_transfer_line</field>
             <field name="type">ir.actions.act_window</field>
             <field name="res_model">ab_transfer_line</field>
-            <field name="view_mode">tree,form</field>
+            <field name="view_mode">list,form</field>
         </record>
     </data>
 </odoo>

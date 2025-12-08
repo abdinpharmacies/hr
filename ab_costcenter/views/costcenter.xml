@@ -6,7 +6,7 @@
             <field name="name">Cost Centers</field>
             <field name="model">ab_costcenter</field>
             <field name="arch" type="xml">
-                <tree>
+                <list>
                     <field name="code"/>
                     <field name="name"/>
                     <field name="mobile_phone" optional="show"/>
@@ -25,7 +25,7 @@
                     <field name="create_date" optional="hide"/>
                     <field name="write_uid" optional="hide"/>
                     <field name="write_date" optional="hide"/>
-                </tree>
+                </list>
             </field>
         </record>
 
@@ -83,7 +83,7 @@
         <record model="ir.actions.act_window" id="ab_costcenter_action">
             <field name="name">Cost Centers</field>
             <field name="res_model">ab_costcenter</field>
-            <field name="view_mode">tree,form</field>
+            <field name="view_mode">list,form</field>
         </record>
 
     </data>

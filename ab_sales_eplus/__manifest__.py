@@ -21,9 +21,9 @@
     ],
     'assets': {
         'web.assets_backend': [
-            'ab_sales_eplus/static/src/js/datalist_widget.js',
-            'ab_sales_eplus/static/src/js/ab_sales_renderer_list.js',
-            'ab_sales_eplus/static/src/js/many2one_search_more_f1.js',
+            # 'ab_sales_eplus/static/src/js/datalist_widget.js',
+            # 'ab_sales_eplus/static/src/js/ab_sales_renderer_list.js',
+            # 'ab_sales_eplus/static/src/js/many2one_search_more_f1.js',
         ],
     },
 

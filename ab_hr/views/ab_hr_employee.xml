@@ -105,7 +105,7 @@
             <field name="name">ab_hr_employee_view_tree</field>
             <field name="model">ab_hr_employee</field>
             <field name="arch" type="xml">
-                <tree string="ab_hr_employee_tree">
+                <list string="ab_hr_employee_tree">
                     <field name="name" optional="show"/>
                     <field name="costcenter_id" optional="show"/>
                     <field name="mobile_phone" optional="show"/>
@@ -131,7 +131,7 @@
                     <field name="internal_working_employee" optional="show"/>
 
 
-                </tree>
+                </list>
             </field>
         </record>
 
@@ -269,7 +269,7 @@
                         <field name="emp_history_ids"
                                context="{'allow_edit': '1'}"
                                readonly="1">
-                            <tree>
+                            <list>
                                 <field name="job_id" optional="show"/>
                                 <field name="old_job_title" optional="show"/>
                                 <field name="old_workplace" optional="show"/>
@@ -284,7 +284,7 @@
                                 <field name="new_workplace" optional="show"/>
                                 <field name="workplace_region" optional="show"/>
 
-                            </tree>
+                            </list>
                         </field>
                     </page>
                 </xpath>
@@ -351,7 +351,7 @@
             <field name="name">Employees</field>
             <field name="type">ir.actions.act_window</field>
             <field name="res_model">ab_hr_employee</field>
-            <field name="view_mode">kanban,tree,form,pivot</field>
+            <field name="view_mode">kanban,list,form,pivot</field>
         </record>
 
         <menuitem id="ab_hr_employee_menu"

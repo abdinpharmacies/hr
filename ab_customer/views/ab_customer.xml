@@ -5,7 +5,7 @@
             <field name="name">ab_customer_view_tree</field>
             <field name="model">ab_customer</field>
             <field name="arch" type="xml">
-                <tree string="ab_customer_tree" multi_edit="1">
+                <list string="ab_customer_tree" multi_edit="1">
                     <field name="eplus_serial" optional="show"/>
                     <field name="code" optional="show"/>
                     <field name="name" optional="show"/>
@@ -18,7 +18,7 @@
                     <field name="write_uid" optional="hide"/>
                     <field name="write_date" optional="hide"/>
 
-                </tree>
+                </list>
             </field>
         </record>
 
@@ -176,7 +176,7 @@
                     <field name="name">Customers</field>
                     <field name="type">ir.actions.act_window</field>
                     <field name="res_model">ab_customer</field>
-                    <field name="view_mode">kanban,tree,form,pivot</field>
+                    <field name="view_mode">kanban,list,form,pivot</field>
                     <field name="context">{'from_ui': True}</field>
 
                 </record>

@@ -5,7 +5,7 @@
             <field name="name">ab_product_view_tree</field>
             <field name="model">ab_product</field>
             <field name="arch" type="xml">
-                <tree string="ab_product_tree">
+                <list string="ab_product_tree">
                     <field name="id" optional="hide"/>
                     <field name="code"/>
                     <field name="name"/>
@@ -19,7 +19,7 @@
                     <field name="tag_ids" widget="many2many_tags" optional="hide"/>
                     <field name="barcode_ids" widget="many2many_tags" optional="hide"/>
                     <field name="product_card_id" optional="hide"/>
-                </tree>
+                </list>
             </field>
         </record>
         <record id="ab_product_view_form" model="ir.ui.view">
@@ -73,7 +73,7 @@
             <field name="name">Sub Products</field>
             <field name="type">ir.actions.act_window</field>
             <field name="res_model">ab_product</field>
-            <field name="view_mode">tree,form</field>
+            <field name="view_mode">list,form</field>
         </record>
     </data>
 </odoo>

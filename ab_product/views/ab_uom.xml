@@ -7,12 +7,12 @@
             <field name="model">ab_uom</field>
             <field name="arch"
                    type="xml">
-                <tree string="ab_uom_tree"
+                <list string="ab_uom_tree"
                       editable="bottom">
                     <field name="unit_no" />
                     <field name="type_id" />
                     <field name="unit_size" />
-                </tree>
+                </list>
             </field>
         </record>
         <record id="ab_uom_view_form"

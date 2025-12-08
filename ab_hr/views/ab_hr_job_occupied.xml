@@ -6,7 +6,7 @@
             <field name="name">ab_hr_job_occupied.list</field>
             <field name="model">ab_hr_job_occupied</field>
             <field name="arch" type="xml">
-                <tree limit="100">
+                <list limit="100">
                     <field name="accid" optional="show"/>
                     <field name="employee_id" optional="show"/>
                     <field name="job_id" optional="show"/>
@@ -23,7 +23,7 @@
                     <field name="is_main_job" optional="show"/>
                     <field name="internal_working_employee" optional="show"/>
                     <field name="is_working" optional="show"/>
-                </tree>
+                </list>
             </field>
         </record>
 
@@ -33,7 +33,7 @@
             <field name="mode">primary</field>
             <field name="inherit_id" ref="ab_hr_job_occupied_list"/>
             <field name="arch" type="xml">
-                <xpath expr="//tree" position="attributes">
+                <xpath expr="//list" position="attributes">
                     <attribute name="limit">50</attribute>
                     <attribute name="editable">top</attribute>
                 </xpath>
@@ -250,7 +250,7 @@
             <field name="name">Occupied Jobs</field>
             <field name="res_model">ab_hr_job_occupied</field>
             <field name="context">{"search_default_active_jobs_only": 1}</field>
-            <field name="view_mode">kanban,tree,form,pivot,graph</field>
+            <field name="view_mode">kanban,list,form,pivot,graph</field>
         </record>
 
         <menuitem name="Occupied Jobs"

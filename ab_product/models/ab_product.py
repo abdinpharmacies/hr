@@ -8,6 +8,7 @@ import re
 class AbdinProduct(models.Model):
     _name = 'ab_product'
     _description = 'Abdin Product'
+    _inherits = {'ab_product_card': 'product_card_id'}
 
     product_card_id = fields.Many2one('ab_product_card', required=True, delegate=True, ondelete='restrict')
     product_card_name = fields.Char(related='product_card_id.name', readonly=False, string="Name")

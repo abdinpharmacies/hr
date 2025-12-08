@@ -5,7 +5,7 @@
             <field name="name">ab_product_barcode_view_tree</field>
             <field name="model">ab_product_barcode</field>
             <field name="arch" type="xml">
-                <tree string="ab_product_barcode_tree" multi_edit="1">
+                <list string="ab_product_barcode_tree" multi_edit="1">
                     <field name="name" optional="show"/>
                     <field name="product_ids" optional="show"/>
                     <field name="eplus_serial" optional="show"/>
@@ -13,7 +13,7 @@
                     <field name="create_date" optional="hide"/>
                     <field name="write_uid" optional="hide"/>
                     <field name="write_date" optional="hide"/>
-                </tree>
+                </list>
             </field>
         </record>
 
@@ -70,7 +70,7 @@
             <field name="name">Product Barcodes</field>
             <field name="type">ir.actions.act_window</field>
             <field name="res_model">ab_product_barcode</field>
-            <field name="view_mode">tree,form,pivot</field>
+            <field name="view_mode">list,form,pivot</field>
         </record>
 
     </data>

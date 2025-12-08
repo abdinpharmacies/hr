@@ -5,7 +5,7 @@
             <field name="name">store_view_tree</field>
             <field name="model">ab_store</field>
             <field name="arch" type="xml">
-                <tree string="store_tree" multi_edit="1">
+                <list string="store_tree" multi_edit="1">
                     <field name="code"/>
                     <field name="name"/>
                     <field name="allow_purchase" optional="hide"/>
@@ -22,7 +22,7 @@
                     <field name="ip4" optional="hide"/>
                     <field name="parent_id" optional="hide"/>
                     <field name="max_trans_value" optional="show"/>
-                </tree>
+                </list>
             </field>
         </record>
         <record id="store_view_form" model="ir.ui.view">
@@ -92,7 +92,7 @@
             <field name="name">store</field>
             <field name="type">ir.actions.act_window</field>
             <field name="res_model">ab_store</field>
-            <field name="view_mode">tree,form</field>
+            <field name="view_mode">list,form</field>
         </record>
 
         <record id="ab_store_form_view_inherit" model="ir.ui.view">
@@ -109,7 +109,7 @@
                 <xpath expr="//page[@name='ips']" position="inside">
                     <group>
                         <field name="store_ips" nolabel="1">
-                            <tree editable="bottom">
+                            <list editable="bottom">
                                 <field name="name"/>
                                 <field name="include"/>
                                 <button name="btn_include_exclude"
@@ -124,7 +124,7 @@
                                         string="Exclude"
                                         attrs="{'invisible': [('include', '=', False)]}"
                                         class="btn-danger"/>
-                            </tree>
+                            </list>
                         </field>
                     </group>
                 </xpath>

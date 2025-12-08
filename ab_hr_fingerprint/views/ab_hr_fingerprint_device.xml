@@ -35,19 +35,19 @@
         <field name="name">ab_hr_fingerprint_device_tree</field>
         <field name="model">ab_hr_fingerprint_device</field>
         <field name="arch" type="xml">
-            <tree string="fingerprint Machine">
+            <list string="fingerprint Machine">
                 <field name="name" placeholder="Machine IP"/>
                 <field name="port"/>
                 <field name="store_id"/>
                 <field name="serial_number"/>
                 <field name="last_sync"/>
-            </tree>
+            </list>
         </field>
     </record>
     <record id="ab_hr_fingerprint_device_action" model="ir.actions.act_window">
         <field name="name">ab_hr_fingerprint_device_action</field>
         <field name="res_model">ab_hr_fingerprint_device</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
     </record>
     <menuitem id="ab_fingerprint_menu" parent="ab_hr.menu_root" sequence="50" name="Finger Print Data" />
     <menuitem id="ab_hr_fingerprint_device_menu" parent="ab_fingerprint_menu"  name="Device Configuration" action="ab_hr_fingerprint_device_action" sequence="1"/>

@@ -6,11 +6,11 @@
             <field name="name">ab_odoo_replication_log_view_tree</field>
             <field name="model">ab_odoo_replication_log</field>
             <field name="arch" type="xml">
-                <tree string="ab_odoo_replication_log_tree" multi_edit="1">
+                <list string="ab_odoo_replication_log_tree" multi_edit="1">
                     <field name="model_name" optional="show"/>
                     <field name="last_write_date" optional="show"/>
                     <field name="last_id" optional="hide"/>
-                </tree>
+                </list>
             </field>
         </record>
 
@@ -54,7 +54,7 @@
             <field name="name">Odoo Replication Log</field>
             <field name="type">ir.actions.act_window</field>
             <field name="res_model">ab_odoo_replication_log</field>
-            <field name="view_mode">tree,form,pivot</field>
+            <field name="view_mode">list,form,pivot</field>
         </record>
 
         <menuitem id="ab_odoo_replication_log_menu"
