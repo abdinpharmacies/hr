@@ -43,17 +43,17 @@
     "auto_install": True,
 
     'web.assets_backend': [
-        'ab_hr/static/src/scss/hr.scss',
-        'ab_hr/static/src/js/chat_mixin.js',
-        'ab_hr/static/src/js/hr_employee.js',
-        'ab_hr/static/src/js/language.js',
-        'ab_hr/static/src/js/m2x_avatar_employee.js',
-        'ab_hr/static/src/js/standalone_m2o_avatar_employee.js',
-        'ab_hr/static/src/js/user_menu.js',
-        'ab_hr/static/src/models/*/*.js',
+        # 'ab_hr/static/src/scss/hr.scss',
+        # 'ab_hr/static/src/js/chat_mixin.js',
+        # 'ab_hr/static/src/js/hr_employee.js',
+        # 'ab_hr/static/src/js/language.js',
+        # 'ab_hr/static/src/js/m2x_avatar_employee.js',
+        # 'ab_hr/static/src/js/standalone_m2o_avatar_employee.js',
+        # 'ab_hr/static/src/js/user_menu.js',
+        # 'ab_hr/static/src/models/*/*.js',
     ],
     'web.assets_qweb': [
-        'ab_hr/static/src/xml/hr_templates.xml',
+        # 'ab_hr/static/src/xml/hr_templates.xml',
     ],
 
 }

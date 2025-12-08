@@ -154,9 +154,8 @@
                             <h1 class="d-flex">
                                 <field name="name" default_focus="1" placeholder="Employee's Name" required="True"/>
                                 <a title="Chat" icon="fa-comments" href="#" class="ml8 o_employee_chat_btn"
-                                   invisible="not context.get('chat_icon')"
-                                   invisible="user_id == False" role="button"><i
-                                        class="fa fa-comments"/></a>
+                                   invisible="not context.get('chat_icon') or user_id == False" role="button"><i
+                                    class="fa fa-comments"/></a>
                             </h1>
                         </div>
                         <group>
