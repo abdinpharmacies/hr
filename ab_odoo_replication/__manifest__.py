@@ -25,7 +25,6 @@ ab_odoo_replication    """,
     'data': [
         'security/ir.model.access.csv',
         # 'data/queue_job_record.xml',
-        'data/channel_replication.xml',
         'views/cron_ab_odoo_replication.xml',
         'views/ab_odoo_replication.xml',
     ],
