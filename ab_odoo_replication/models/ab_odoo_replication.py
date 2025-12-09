@@ -541,28 +541,48 @@ class OdooReplication(models.AbstractModel):
     def get_matching_xml_gid_list(self):
         conn = self.ReplShare.conn
 
-        groups_id = self.env['res.groups'].search([]).ids
+        # 1) كل الجروبات الموجودة في الـ DB الحالي
+        groups = self.env['res.groups'].search([])
+        if not groups:
+            return []
 
+        # 2) الـ xml_ids المقابلة للجروبات في ir.model.data (على نفس الـ DB)
         xml_ids = self.env['ir.model.data'].search([
-            ('res_id', 'in', groups_id),
+            ('res_id', 'in', groups.ids),
             ('model', '=', 'res.groups'),
         ])
-        domain = []
-        for group in xml_ids:
-            domain = expression.OR([
-                domain,
-                [['module', '=', group.module], ['name', '=', group.name]]]
-            )
+        if not xml_ids:
+            return []
 
-        # get updates_count
-        group_xml_ids = conn.execute_kw('ir.model.data', 'search_read',
-                                        [domain],
-                                        {
-                                            'fields': ['module', 'name', 'res_id'],
-                                            'order': 'write_date, id',
-                                            'context': {'active_test': False}  # Include non-active records
-                                        }
-                                        )
+        # 3) جهّز list من الـ clauses اللي هنـ OR بينها
+        # كل عنصر فيها هو دومين AND عادي: [('module', '=', ...), ('name', '=', ...)]
+        clauses = []
+        for data in xml_ids:
+            clauses.append([
+                ('module', '=', data.module),
+                ('name', '=', data.name),
+            ])
+
+        if not clauses:
+            return []
+
+        # 4) ابني دومين الـ OR بالشكل اللي Odoo يتوقعه:
+        #   ['|', cond1, cond2]  أو  ['|', cond1, ['|', cond2, cond3]] ... وهكذا
+        domain = clauses[0]
+        for extra in clauses[1:]:
+            domain = ['|'] + domain + extra
+
+        # 5) نبعته للـ remote Odoo عن طريق XML-RPC
+        group_xml_ids = conn.execute_kw(
+            'ir.model.data',
+            'search_read',
+            [domain],
+            {
+                'fields': ['module', 'name', 'res_id'],
+                'order': 'write_date, id',
+                'context': {'active_test': False},  # Include non-active records
+            }
+        )
 
         return group_xml_ids
 
