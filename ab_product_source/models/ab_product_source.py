@@ -34,29 +34,37 @@ class AbdinProductsSource(models.Model):
     source_model = fields.Char(index=True)
     no_delete = fields.Boolean(default=False)
 
-    def name_get(self):
-        res = []
+    @api.depends_context('source_name')
+    @api.depends(
+        'product_id.name',
+        'exp_date',
+        'price',
+        'uom_id.unit_size',
+        'product_id.unit_l_id.unit_no',
+        'product_id.unit_m_id.unit_no',
+        'product_id.unit_s_id.unit_no',
+    )
+    def _compute_display_name(self):
         source_name = self.env.context.get('source_name')
         for rec in self:
             source_format = f"{rec.product_id.name} [{rec.id}]"
             if source_name == 'exp_date':
                 source_format = f"{rec.exp_date} ({rec.convert_price(unit_size='large')} L.E.)"
-            res.append((rec.id, source_format))
-        return res
+            rec.display_name = source_format
 
     @api.model
-    def _name_search(self, name, args=None, operator='ilike', limit=100, name_get_uid=None):
-        args = args or []
-        # products = self.env['ab_product']
+    def _search_display_name(self, operator, value):
+        name = value or ''
         pattern = r"\*|  "
         new_name = re.sub(pattern, "%", name) + '%'
-        domain = [('product_id.name', '=ilike', new_name)] + args
+        domain = [('product_id.name', '=ilike', new_name)]
         if name:
             product_ids = self.search(
-                ['|', ('product_id.barcode_ids', '=ilike', name), ('product_id.code', '=ilike', name)])
+                ['|', ('product_id.barcode_ids', '=ilike', name), ('product_id.code', '=ilike', name)]
+            )
             if product_ids:
-                domain = [('product_id.id', 'in', product_ids.ids)] + args
-        return self._search(domain, limit=limit, access_rights_uid=name_get_uid)
+                domain = [('product_id.id', 'in', product_ids.ids)]
+        return domain
 
     def _compute_unit_cost(self):
         for rec in self:

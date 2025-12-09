@@ -78,25 +78,22 @@ class AbdinInventory(models.Model):
             else:
                 rec.source_id_balance = 0.0
 
-    def name_get(self):
-        res = []
+    @api.depends('source_id.exp_date', 'source_id.price', 'source_id.uom_id.unit_size', 'source_id.uom_id.unit_no')
+    def _compute_display_name(self):
         for rec in self:
             price_large_unit = rec._get_price_large_unit()
             exp_date = rec.source_id.exp_date or "No Exp-Date"
-            res.append(
-                (rec.id,
-                 f'{exp_date}_ {price_large_unit} EGP',
-                 )
-            )
-        return res
+            rec.display_name = f'{exp_date}_ {price_large_unit} EGP'
 
     def _get_price_large_unit(self):
-        price_large_unit = 0.0
+        self.ensure_one()
+        if not self.source_id or not self.source_id.uom_id:
+            return 0.0
         if self.source_id.uom_id.unit_size == 'large':
-            price_large_unit = self.source_id.price
-        elif self.source_id.uom_id.unit_size in ['medium', 'small']:
-            price_large_unit = self.source_id.price * self.source_id.uom_id.unit_no
-        return price_large_unit
+            return self.source_id.price
+        if self.source_id.uom_id.unit_size in ['medium', 'small']:
+            return self.source_id.price * self.source_id.uom_id.unit_no
+        return 0.0
 
     @api.model
     def create(self, vals):

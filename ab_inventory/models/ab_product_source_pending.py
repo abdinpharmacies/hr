@@ -18,22 +18,24 @@ class AbProductSourcePending(models.Model):
     unit_cost = fields.Float(related='source_id.unit_cost')
     unit_taxes_value = fields.Float(related='source_id.unit_taxes_value')
 
-    def name_get(self):
-        return [(rec.id, f"{rec.product_id.name} [{rec.id}]") for rec in self]
+    @api.depends('product_id.name')
+    def _compute_display_name(self):
+        for rec in self:
+            rec.display_name = f"{rec.product_id.name} [{rec.id}]"
 
     @api.model
-    def _name_search(self, name, args=None, operator='ilike', limit=100, name_get_uid=None):
-        args = args or []
-        # products = self.env['ab_product']
+    def _search_display_name(self, operator, value):
+        name = value or ''
         pattern = r"\*|  "
         new_name = re.sub(pattern, "%", name) + '%'
-        domain = [('product_id.name', '=ilike', new_name)] + args
+        domain = [('product_id.name', '=ilike', new_name)]
         if name:
             product_ids = self.search(
-                ['|', ('product_id.barcode_ids', '=ilike', name), ('product_id.code', '=ilike', name)])
+                ['|', ('product_id.barcode_ids', '=ilike', name), ('product_id.code', '=ilike', name)]
+            )
             if product_ids:
-                domain = [('product_id.id', 'in', product_ids.ids)] + args
-        return self._search(domain, limit=limit, access_rights_uid=name_get_uid)
+                domain = [('product_id.id', 'in', product_ids.ids)]
+        return domain
 
     def init(self):
         self._cr.execute(f"""

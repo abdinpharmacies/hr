@@ -52,15 +52,11 @@ class ClsCostCenters(models.Model):
         return [('id', 'in', ids)]
 
     @api.model
-    def _name_search(self, name='', args=None, operator='ilike', limit=100, name_get_uid=None):
-        args = list(args or [])
-        code_args = args + [('code', '=', name), ]
-
-        ids = self._search(code_args, limit=limit, access_rights_uid=name_get_uid)
-        if not ids:
-            args += [('name', operator, name), ]
-            ids = self._search(args, limit=limit, access_rights_uid=name_get_uid)
-        return ids
+    def _search_display_name(self, operator, value):
+        code_ids = self._search([('code', '=', value)])
+        if code_ids:
+            return [('id', 'in', code_ids)]
+        return [('name', operator, value)]
 
     def write(self, vals):
         res = super(ClsCostCenters, self).write(vals)

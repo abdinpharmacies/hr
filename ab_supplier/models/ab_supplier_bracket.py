@@ -20,8 +20,7 @@ class AbSupplierBracket(models.Model):
     discount = fields.Float(digits=(5, 2))
     withdrawal_bracket = fields.Float(default=0.0, required=True)
 
-    def name_get(self):
-        res = []
+    @api.depends('supplier_id.name', 'payment_type_id.name')
+    def _compute_display_name(self):
         for rec in self:
-            res.append((rec.id, f"{rec.supplier_id.name} [{rec.payment_type_id.name}]"))
-        return res
+            rec.display_name = f"{rec.supplier_id.name} [{rec.payment_type_id.name}]"

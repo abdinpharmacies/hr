@@ -344,17 +344,14 @@ class Employees(models.Model):
         ('ab_hr_employees_employee_unique', 'check(1=1)', 'Employee CAN NOT BE DUPLICATED!')]
 
     @api.model
-    def _name_search(self, name='', args=None, operator='ilike', limit=100, name_get_uid=None):
-        args = list(args or [])
-        mod_name = get_modified_name(name)
-        args += ['|', '|',
-                 ('mod_name', operator, mod_name),
-                 ('name', operator, name),
-                 ('accid', '=ilike', name),
-                 ]
-
-        ids = self._search(args, limit=limit, access_rights_uid=name_get_uid)
-        return ids
+    def _search_display_name(self, operator, value):
+        mod_name = get_modified_name(value)
+        return [
+            '|', '|',
+            ('mod_name', operator, mod_name),
+            ('name', operator, value),
+            ('accid', '=ilike', value),
+        ]
 
     @api.model
     def default_get(self, fields_list):

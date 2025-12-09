@@ -47,16 +47,13 @@ class AbAnnouncement(models.Model):
             if rec.title == 'notice' and rec.announcement_type != 'notices_and_warnings':
                 raise ValidationError(_("Type must be notices and warnings."))
 
-    def name_get(self):
+    @api.depends('announcement_type', 'number', 'title')
+    def _compute_display_name(self):
         selection_labels = dict(self._fields['announcement_type']._description_selection(self.env))
-
-        res = []
         for rec in self:
             number = f"({rec.number})" if rec.title == 'decree' else ""
             announcement_type = selection_labels.get(rec.announcement_type, rec.announcement_type)
-
-            res.append((rec.id, f"{announcement_type} {number}"))
-        return res
+            rec.display_name = f"{announcement_type} {number}"
 
     def _compute_announcement_link(self):
         for rec in self:

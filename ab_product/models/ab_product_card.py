@@ -58,16 +58,16 @@ class AbdinProductCard(models.Model):
                                     f"Error in {not_same_type} Unit(s)"))
 
     @api.model
-    def _name_search(self, name, args=None, operator='ilike', limit=100, name_get_uid=None):
-        args = args or []
+    def _search_display_name(self, operator, value):
+        name = value or ''
         pattern = r"\*|  "
         new_name = re.sub(pattern, "%", name) + '%'
-        domain = [('name', '=ilike', new_name)] + args
+        domain = [('name', '=ilike', new_name)]
         if name:
             product_ids = self.env['ab_product'].search(
-                ['|', ('barcode_ids', '=ilike', name), ('code', '=ilike', name)])
-            product_card_ids = [
-                product.product_card_id.id for product in product_ids]
+                ['|', ('barcode_ids', '=ilike', name), ('code', '=ilike', name)]
+            )
+            product_card_ids = [product.product_card_id.id for product in product_ids]
             if product_card_ids:
-                domain = [('id', 'in', product_card_ids)] + args
-        return self._search(domain, limit=limit, access_rights_uid=name_get_uid)
+                domain = [('id', 'in', product_card_ids)]
+        return domain

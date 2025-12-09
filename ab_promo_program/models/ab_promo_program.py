@@ -153,11 +153,10 @@ class AbPromoProgram(models.Model):
         rem_pct = int(rem * 100)
         return f"Buy {buy} get {get} free and {rem_pct}% on {rule_min_qty}{suffix}"
 
-    def name_get(self):
-        res = []
+    @api.depends('name', 'rule_text')
+    def _compute_display_name(self):
         for rec in self:
-            res.append((rec.id, f"{rec.name} - {rec.rule_text}"))
-        return res
+            rec.display_name = f"{rec.name} - {rec.rule_text}"
 
     @api.constrains('rule_min_qty', 'apply_disc_on')
     def _constraint_ab_promo_program(self):

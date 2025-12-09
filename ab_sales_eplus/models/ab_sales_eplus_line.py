@@ -305,12 +305,12 @@ class AbdinSalesLines(models.Model):
 
         return [('id', 'in', uom_list)]
 
-    @api.onchange('product_id')
-    def _fetch_eplus_inventory_data(self):
-        if not self.header_id.store_id:
-            return
+    # @api.onchange('product_id')
+    # def _fetch_eplus_inventory_data(self):
+    #     if not self.header_id.store_id:
+    #         return
 
-        self._recompute_inventory_json()
+    #     self._recompute_inventory_json()
 
     def _recompute_inventory_json(self, crx=None):
         store_eplus_serial = None
@@ -427,38 +427,38 @@ class AbdinSalesLines(models.Model):
         for rec in self:
             rec.disc_percent = rec.sell_price and (rec.discount_amount / rec.sell_price) * 100 or 0.0
 
-    @api.onchange('qty_str')
-    def _onchange_qty_str(self):
-        for rec in self:
-            s = (rec.qty_str or '').strip()
-            if not s:
-                rec.qty = 0.0
-                continue
+    # @api.onchange('qty_str')
+    # def _onchange_qty_str(self):
+    #     for rec in self:
+    #         s = (rec.qty_str or '').strip()
+    #         if not s:
+    #             rec.qty = 0.0
+    #             continue
 
-            # 1) validate allowed characters
-            allowed_chars = set('0123456789.+-*/ ')
-            bad_chars = set(s) - allowed_chars
-            if bad_chars:
-                rec.qty_str = '1'
-                return {
-                    'warning': {
-                        'title': _('Invalid input'),
-                        'message': _(
-                            "Only digits and operators + - * / . are allowed.\n"
-                            "Invalid characters: %s"
-                        ) % ''.join(sorted(bad_chars))
-                    }
-                }
-            try:
-                safe_eval(s, {'__builtins__': None}, {})
-            except Exception:
-                rec.qty_str = '1'
-                return {
-                    'warning': {
-                        'title': _('Invalid expression'),
-                        'message': _('Could not evaluate expression: %s') % s
-                    }
-                }
+    #         # 1) validate allowed characters
+    #         allowed_chars = set('0123456789.+-*/ ')
+    #         bad_chars = set(s) - allowed_chars
+    #         if bad_chars:
+    #             rec.qty_str = '1'
+    #             return {
+    #                 'warning': {
+    #                     'title': _('Invalid input'),
+    #                     'message': _(
+    #                         "Only digits and operators + - * / . are allowed.\n"
+    #                         "Invalid characters: %s"
+    #                     ) % ''.join(sorted(bad_chars))
+    #                 }
+    #             }
+    #         try:
+    #             safe_eval(s, {'__builtins__': None}, {})
+    #         except Exception:
+    #             rec.qty_str = '1'
+    #             return {
+    #                 'warning': {
+    #                     'title': _('Invalid expression'),
+    #                     'message': _('Could not evaluate expression: %s') % s
+    #                 }
+    #             }
 
     @api.constrains('qty_str')
     def _check_qty_str(self):

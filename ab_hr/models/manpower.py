@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from odoo import models, fields, _
+from odoo import models, api, fields, _
 
 
 class ManPower(models.Model):
@@ -16,12 +16,13 @@ class ManPower(models.Model):
         ('ab_hr_manpower_unique', 'unique(workplace,job_title,territory)',
          'WORKPLACE/JOB_TITLE/TERRITORY CAN NOT BE DUPLICATED!')]
 
-    def name_get(self):
-        res = []
+    @api.depends('workplace.name', 'job_title.name')
+    def _compute_display_name(self):
         for rec in self:
-            res.append((rec.id, '%s/%s' % (
-                rec.workplace.name, rec.job_title.name,)))
-        return res
+            rec.display_name = '%s/%s' % (
+                rec.workplace.name or '',
+                rec.job_title.name or '',
+            )
 
 
 class ManpowerNeed(models.Model):

@@ -41,22 +41,21 @@ class EmployeeJobs(models.Model):
         selection = model.fields_get(allfields=['type'])['type']['selection']
         return selection
 
-    def name_get(self):
-        res = []
+    @api.depends('employee_id.name', 'job_id.name', 'workplace.name')
+    def _compute_display_name(self):
         for rec in self:
-            res.append((rec.id, '%s/%s/%s' % (
-                rec.employee_id.name, rec.job_id.name, rec.workplace.name,)))
-        return res
+            rec.display_name = '%s/%s/%s' % (
+                rec.employee_id.name or '',
+                rec.job_id.name or '',
+                rec.workplace.name or '',
+            )
 
     @api.model
-    def _name_search(self, name='', args=None, operator='ilike', limit=100, name_get_uid=None):
-        args = list(args or [])
-        mod_name = get_modified_name(name)
-        args += ['|', '|',
-                 ('employee_id.name', operator, name),
-                 ('job_id.name', operator, mod_name),
-                 ('id', '=ilike', name),
-                 ]
-
-        ids = self._search(args, limit=limit, access_rights_uid=name_get_uid)
-        return ids
+    def _search_display_name(self, operator, value):
+        mod_name = get_modified_name(value)
+        return [
+            '|', '|',
+            ('employee_id.name', operator, value),
+            ('job_id.name', operator, mod_name),
+            ('id', '=ilike', value),
+        ]

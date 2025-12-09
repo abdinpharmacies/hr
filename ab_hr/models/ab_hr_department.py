@@ -42,13 +42,6 @@ class Departments(models.Model):
     user_id = fields.Many2one('res.users', groups='base.group_system')
 
     @api.model
-    def _name_search(self, name='', args=None, operator='ilike', limit=100, name_get_uid=None):
-        args = list(args or [])
-        mod_name = get_modified_name(name)
-        args += ['|',
-                 ('name', operator, name),
-                 ('name', operator, mod_name),
-                 ]
-
-        ids = self._search(args, limit=limit, access_rights_uid=name_get_uid)
-        return ids
+    def _search_display_name(self, operator, value):
+        mod_name = get_modified_name(value)
+        return ['|', ('name', operator, value), ('name', operator, mod_name)]

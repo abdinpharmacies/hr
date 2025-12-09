@@ -122,14 +122,15 @@ class AbdinProduct(models.Model):
         }
 
     @api.model
-    def _name_search(self, name, args=None, operator='ilike', limit=100, name_get_uid=None):
-        args = args or []
+    def _search_display_name(self, operator, value):
+        name = value or ''
         pattern = r"\*|  "
         new_name = re.sub(pattern, "%", name) + '%'
-        domain = [('name', '=ilike', new_name)] + args
+        domain = [('name', '=ilike', new_name)]
         if name:
             product_ids = self.search(
-                ['|', ('barcode_ids', '=ilike', name), ('code', '=ilike', name)])
+                ['|', ('barcode_ids', '=ilike', name), ('code', '=ilike', name)]
+            )
             if product_ids:
-                domain = [('id', 'in', product_ids.ids)] + args
-        return self._search(domain, limit=limit, access_rights_uid=name_get_uid)
+                domain = [('id', 'in', product_ids.ids)]
+        return domain

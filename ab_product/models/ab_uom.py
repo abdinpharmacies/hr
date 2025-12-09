@@ -12,28 +12,24 @@ class AbdinUom(models.Model):
     unit_size = fields.Selection(selection=[(
         'large', 'Large'), ('medium', 'Medium'), ('small', 'Small')], required=True)
 
-    def name_get(self):
-        res = []
+    @api.depends_context('uom_only_type')
+    @api.depends('type_id.name', 'unit_no', 'unit_size')
+    def _compute_display_name(self):
         for rec in self:
             if self.env.context.get('uom_only_type', False):
                 unit_size_selection = {
                     'large': 'L', 'medium': 'M', 'small': 'S'}
-                res.append(
-                    (rec.id, f"{rec.type_id.name} ({unit_size_selection[rec.unit_size]})"))
+                rec.display_name = f"{rec.type_id.name} ({unit_size_selection[rec.unit_size]})"
             else:
-                res.append((rec.id, f"{rec.unit_no} {rec.type_id.name}"))
-
-        return res
+                rec.display_name = f"{rec.unit_no} {rec.type_id.name}"
 
     @api.model
-    def _name_search(self, name='', args=None, operator='ilike', limit=100, name_get_uid=None):
-        args = list(args or [])
-        if name != '' or operator != 'ilike':
-            name_parts = name.split(" ")
-            for part in name_parts:
-                args += ['|', ('type_id', operator, part),
-                         ('unit_no', operator, part)]
-        return self._search(args, limit=limit, access_rights_uid=name_get_uid)
+    def _search_display_name(self, operator, value):
+        domain = []
+        if value or operator != 'ilike':
+            for part in (value or '').split(" "):
+                domain += ['|', ('type_id', operator, part), ('unit_no', operator, part)]
+        return domain
 
 
 class AbdinUomType(models.Model):
