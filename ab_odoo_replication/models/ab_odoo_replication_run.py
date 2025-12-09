@@ -37,7 +37,7 @@ class OdooReplicationRun(models.AbstractModel):
         # Group (5)
         self.replicate_model('ab_product_card')
         self.replicate_model('ab_product')
-        self.replicate_model('ab_product_barcode', limit=10000, 
+        self.replicate_model('ab_product_barcode', limit=10000,
                              extra_fields={'product_ids': 'many2many'})
 
         # self.replicate_model('ab_product_source', extra_domain=[('no_delete', '=', True)])
