@@ -19,6 +19,7 @@
     ],
     'assets': {
         'web.assets_backend': [
+            'ab_sales/static/src/js/many2one_search_more_f1.js'
         ],
     },
 

@@ -1,27 +1,43 @@
 /** @odoo-module **/
 
-import relationalFields from 'web.relational_fields';
+import {AutoComplete} from "@web/core/autocomplete/autocomplete";
+import {getActiveHotkey} from "@web/core/hotkeys/hotkey_service";
+import {patch} from "@web/core/utils/patch";
+import {Many2XAutocomplete} from "@web/views/fields/relational_utils";
 
-const FieldMany2One = relationalFields.FieldMany2One;
-const FieldOne2Many = relationalFields.FieldOne2Many;
+const SEARCH_MORE_HOTKEYS = new Set(["f1", "f6"]);
 
+patch(AutoComplete, {
+    props: {
+        ...AutoComplete.props,
+        onSearchMoreHotkey: {type: Function, optional: true},
+    },
+});
 
-FieldMany2One.include({
-    /**
-     * Override keydown handler to use F1 for "Search More..."
-     */
-    _onKeydown: function (ev) {
-        // F1
-        if (ev.key === 'F6' || ev.which === 112 || ev.keyCode === 112) {
+patch(AutoComplete.prototype, {
+    async onInputKeydown(ev) {
+        const hotkey = getActiveHotkey(ev);
+        if (SEARCH_MORE_HOTKEYS.has(hotkey) && this.props.onSearchMoreHotkey) {
             ev.preventDefault();
             ev.stopPropagation();
-
-            // في العادي Search More مش بيظهر لو مفيش records
-            // لكن هنا بننده popup البحث مباشرة
-            this._searchCreatePopup("search");
-        } else {
-            // باقي السلوك الافتراضي زي ما هو
-            this._super.apply(this, arguments);
+            await this.props.onSearchMoreHotkey();
+            return;
         }
+        return super.onInputKeydown(ev);
+    },
+});
+
+patch(Many2XAutocomplete.prototype, {
+    get autoCompleteProps() {
+        return {
+            ...super.autoCompleteProps,
+            onSearchMoreHotkey: () => this.onSearchMoreHotkey(),
+        };
+    },
+
+    async onSearchMoreHotkey() {
+        const inputEl = this.autoCompleteContainer?.el?.querySelector("input");
+        const request = inputEl ? inputEl.value : "";
+        return this.onSearchMore(request);
     },
 });
