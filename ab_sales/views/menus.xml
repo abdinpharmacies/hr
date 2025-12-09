@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+
+        <menuitem id="sales_menu_root" name="Sales" sequence="4" web_icon="ab_sales_eplus,static/description/icon.png"/>
+
+
+        <menuitem id="ab_promo_program_sub_menu"
+                  name="Promotions"
+                  parent="sales_menu_root"
+                  action="ab_promo_program.ab_promo_program_action"
+                  sequence="100"/>
+
+        <menuitem id="ab_promo_program_menu"
+                  name="Promotions Programs"
+                  parent="ab_promo_program_sub_menu"
+                  action="ab_promo_program.ab_promo_program_action"
+                  sequence="100"/>
+
+        <menuitem id="ab_promo_program_wizard_menu"
+                  name="Promotions Wizard"
+                  parent="ab_promo_program_sub_menu"
+                  action="ab_promo_program.ab_promo_program_wizard_action"
+                  sequence="200"/>
+
+        <menuitem id="config_sub_menu" name="Configurations" parent="sales_menu_root" sequence="300"/>
+    </data>
+</odoo>

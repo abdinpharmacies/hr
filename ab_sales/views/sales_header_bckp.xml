@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <record id="ab_sales_eplus_header_view_tree" model="ir.ui.view">
+            <field name="name">ab_sales_eplus_header_view_tree</field>
+            <field name="model">ab_sales_eplus_header</field>
+            <field name="arch" type="xml">
+                <list string="ab_sales_eplus_header_tree" multi_edit="1">
+                    <field name="store_id" optional="show"/>
+                    <field name="store_ip" optional="show"/>
+                </list>
+            </field>
+        </record>
+
+        <record id="ab_sales_eplus_header_view_form" model="ir.ui.view">
+            <field name="name">ab_sales_eplus_header_view_form</field>
+            <field name="model">ab_sales_eplus_header</field>
+            <field name="arch" type="xml">
+                <form string="ab_sales_eplus_header_form">
+                    <sheet>
+                        <group>
+                            <field name="store_id" optional="show"/>
+                            <field name="store_ip" optional="show"/>
+                        </group>
+                        <notebook>
+                            <page name="" string="">
+                                <group>
+                                    <field name="line_ids">
+                                        <list editable="bottom">
+                                            <field name="product_id"/>
+                                        </list>
+                                    </field>
+                                </group>
+                            </page>
+                        </notebook>
+                    </sheet>
+                </form>
+            </field>
+        </record>
+        <record id="ab_sales_eplus_header_view_search" model="ir.ui.view">
+            <field name="name">ab_sales_eplus_header_view_search</field>
+            <field name="model">ab_sales_eplus_header</field>
+            <field name="arch" type="xml">
+                <search string="ab_sales_eplus_header_search">
+                    <!-- <field name=""/> -->
+                </search>
+            </field>
+        </record>
+        <record id="ab_sales_eplus_header_view_pivot" model="ir.ui.view">
+            <field name="name">ab_sales_eplus_header_view_pivot</field>
+            <field name="model">ab_sales_eplus_header</field>
+            <field name="arch" type="xml">
+                <pivot string="ab_sales_eplus_header_pivot">
+                </pivot>
+            </field>
+        </record>
+
+
+        <record id="ab_sales_eplus_header_action" model="ir.actions.act_window">
+            <field name="name">Ab sales eplus header</field>
+            <field name="type">ir.actions.act_window</field>
+            <field name="res_model">ab_sales_eplus_header</field>
+            <field name="view_mode">list,form,pivot</field>
+        </record>
+
+        <menuitem id="ab_sales_eplus_header_menu"
+                  name="Sales"
+                  parent="sales_menu_root"
+                  action="ab_sales_eplus_header_action"
+                  sequence="1"/>
+
+    </data>
+</odoo>
