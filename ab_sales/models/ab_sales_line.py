@@ -1,8 +1,7 @@
 from collections import defaultdict
-
-from odoo import api, fields, models, _
 import json
 
+from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools import html_escape, float_round
 from odoo.tools.safe_eval import safe_eval
@@ -25,39 +24,72 @@ class AbdinSalesLines(models.Model):
         help='Enter arithmetic expression, e.g. 1/3, 2.5*4, 10-3, 2*1.25',
     )
 
-    # Computed, stored, readonly float
     qty = fields.Float(
         string='Quantity',
-        digits=(18, 4),  # DB precision: 4 decimal places
+        digits=(18, 4),
         compute='_compute_qty',
         store=True,
         readonly=True,
     )
 
     header_id = fields.Many2one(
-        'ab_sales_header', required=True, ondelete='cascade')
-    inventory_json = fields.Json(store=True)
-    # exp_date = fields.Date(related='source_id.exp_date')
-    balance = fields.Float(compute='_compute_inventory_data', string='Total Balance', store=True, compute_sudo=True)
-    price = fields.Float(compute='_compute_inventory_data', store=True, compute_sudo=True)
-    available_prices = fields.Char(compute='_compute_inventory_data', store=True, compute_sudo=True)
-    available_prices_html = fields.Html(compute='_compute_available_prices_html', string="Price:Balance")
-    sell_price = fields.Float(compute='_compute_sell_price', store=True, readonly=False, default=0)
+        'ab_sales_header', required=True, ondelete='cascade'
+    )
+
+    # ✅ Changed to Json field for Odoo 17/19
+    inventory_json = fields.Json(
+        string="Inventory JSON",
+        store=True,
+        default=dict,
+        help="Structured inventory data: {'data': [...]}",
+    )
+
+    balance = fields.Float(
+        compute='_compute_inventory_data',
+        string='Total Balance',
+        store=True,
+        compute_sudo=True,
+    )
+    price = fields.Float(
+        compute='_compute_inventory_data',
+        store=True,
+        compute_sudo=True,
+    )
+    available_prices = fields.Char(
+        compute='_compute_inventory_data', store=True, compute_sudo=True
+    )
+    available_prices_html = fields.Html(
+        compute='_compute_available_prices_html',
+        string="Price:Balance",
+    )
+    sell_price = fields.Float(
+        compute='_compute_sell_price',
+        store=True,
+        readonly=False,
+        default=0,
+    )
     target_sell_price = fields.Float()
-    cost = fields.Float(compute='_compute_inventory_data', store=True, compute_sudo=True)
+    cost = fields.Float(
+        compute='_compute_inventory_data',
+        store=True,
+        compute_sudo=True,
+    )
     net_amount = fields.Float(compute='_compute_net_amount')
     discount_amount = fields.Float()
     disc_percent = fields.Float(
-        compute="_compute_discount_percentage", inverse='_compute_discount_amount')
+        compute="_compute_discount_percentage",
+        inverse='_compute_discount_amount',
+    )
     products_not_exist = fields.Boolean()
     header_status = fields.Selection(related='header_id.status')
     uom_id_domain = fields.Char(
-        compute="_compute_uom_id_domain", readonly=True, store=False)
+        compute="_compute_uom_id_domain", readonly=True, store=False
+    )
 
     inventory_table_html = fields.Html(
         string='Batches (Unique)',
         compute='_compute_inventory_table_html',
-        sanitize=True,  # آمن ويعدّي عناصر الجدول
+        sanitize=True,
         store=False,
         readonly=True,
     )
@@ -65,6 +97,7 @@ class AbdinSalesLines(models.Model):
     uom_id = fields.Many2one('ab_uom', string="UoM")
     price_subtotal = fields.Float(compute='_compute_amount', store=True)
     price_tax = fields.Float(compute='_compute_amount', store=True)
+
     unavailable_reason = fields.Selection([
         ('not_transferred', 'Not transferred yet from main store'),
         ('wrong_price', 'Wrong price in system'),
@@ -79,46 +112,59 @@ class AbdinSalesLines(models.Model):
         help="Explain in more detail if you chose 'Other'.",
     )
 
+    # ------------------------------------------------------------------ #
+    # Helpers to safely read JSON whether it is dict or legacy string
+    # ------------------------------------------------------------------ #
+    def _get_inventory_payload(self, rec):
+        """Return inventory_json as a dict; accept legacy string as well."""
+        payload = rec.inventory_json or {}
+        if isinstance(payload, str):
+            try:
+                payload = json.loads(payload or "{}")
+            except Exception:
+                payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+        return payload
+
+    # ------------------------------------------------------------------ #
+    # HTML of available prices
+    # ------------------------------------------------------------------ #
     @api.depends('inventory_json', 'product_id', 'product_id.default_price')
     def _compute_available_prices_html(self):
         for rec in self:
-            # لو مفيش برودكت أصلاً
             if not rec.product_id:
                 rec.available_prices_html = ""
                 continue
 
-            # 1) اقرأ الـ JSON بأمان
+            # 1) Read JSON safely (now native Json field)
             try:
-                payload = json.loads(rec.inventory_json or "{}")
-                rows = (payload.get("data") or []) if isinstance(payload, dict) else []
+                payload = self._get_inventory_payload(rec)
+                rows = payload.get("data") or []
             except Exception:
                 rows = []
 
-            # 2) اجمع الكميات لكل سعر
+            # 2) Aggregate qty by price
             price_qty = defaultdict(float)
             for row in rows:
                 price = row.get("price")
                 qty = row.get("qty") or 0.0
                 if price is None:
                     continue
-
-                # ✨ تجاهُل الكميات الأقل من 0.01
                 if float(qty) < 0.01:
                     continue
-
                 price_qty[price] += float(qty)
-            # 3) جهّز الـ default price
-            default_price = rec.product_id.default_price or 0.0
 
-            # لو فيه كمية للـ default price في الـ dict ناخدها ونشيلها من الباقي
+            # 3) Default price
+            default_price = rec.product_id.default_price or 0.0
             if default_price in price_qty:
                 default_qty = price_qty.pop(default_price)
             else:
                 default_qty = 0.0
+
             badges = []
 
             default_qty_txt = f"{default_qty:.3f}".rstrip('0').rstrip('.')
-
             default_price_txt = f"{default_price:.2f}".rstrip('0').rstrip('.')
             default_price_badge = 'badge-info' if default_qty else 'badge-danger'
             badges.append(
@@ -128,7 +174,7 @@ class AbdinSalesLines(models.Model):
                 "</span>"
             )
 
-            # 5) باقي الأسعار بألوان مختلفة من Bootstrap 4
+            # 4) Other prices
             color_classes = [
                 'text-success border border-success',
                 'text-info border border-info',
@@ -136,23 +182,16 @@ class AbdinSalesLines(models.Model):
                 'text-danger border border-danger',
                 'text-dark border border-dark',
             ]
-
-            # نرتب الأسعار تصاعديًّا
             other_prices = sorted(price_qty.keys())
-
             for idx, price in enumerate(other_prices):
                 qty = price_qty[price]
-
-                # تنسيق الكمية
                 if isinstance(qty, (int, float)) and float(qty).is_integer():
                     qty_txt = f"{int(qty)}"
                 else:
                     qty_txt = f"{qty:.3f}".rstrip('0').rstrip('.')
 
                 price_txt = f"{price:.2f}".rstrip('0').rstrip('.')
-
                 color_class = color_classes[idx % len(color_classes)]
-
                 badges.append(
                     f"<span class='badge badge-light {color_class}' "
                     "style='margin-right:4px; padding:3px 8px; font-size:12px;'>"
@@ -160,12 +199,13 @@ class AbdinSalesLines(models.Model):
                     "</span>"
                 )
 
-            if badges:
-                html = "<div style='display:flex;flex-wrap:wrap;gap:4px;'>" + "".join(badges) + "</div>"
-            else:
-                html = ""
-
-            rec.available_prices_html = html
+            rec.available_prices_html = (
+                "<div style='display:flex;flex-wrap:wrap;gap:4px;'>"
+                + "".join(badges)
+                + "</div>"
+                if badges
+                else ""
+            )
 
     @api.depends('qty_str')
     def _compute_qty(self):
@@ -175,10 +215,9 @@ class AbdinSalesLines(models.Model):
                 rec.qty = 0.0
                 continue
             try:
-                # we assume here that validation passed (see constraints below)
                 value = safe_eval(s, {'__builtins__': None}, {})
                 rec.qty = float_round(float(value), precision_digits=4)
-            except Exception as ex:
+            except Exception:
                 rec.qty = 0.0
 
     # ---------------------------- Amounts ---------------------------- #
@@ -187,18 +226,17 @@ class AbdinSalesLines(models.Model):
         for line in self:
             subtotal = (line.sell_price or 0.0) * (line.qty or 0.0)
             line.price_subtotal = subtotal
-
-            # @todo: tax computations
-            taxes = {'total_included': subtotal,
-                     'total_excluded': subtotal,
-                     'total_tax': 0.0}
+            taxes = {
+                'total_included': subtotal,
+                'total_excluded': subtotal,
+                'total_tax': 0.0,
+            }
             line.price_tax = taxes.get('total_tax', 0.0)
 
-    # ---------------------------- Triggers ---------------------------- #
+    # ---------------------------- Triggers --------------------------- #
     @api.model_create_multi
     def create(self, vals_list):
         recs = super().create(vals_list)
-        # Revalidate header programs after any new line
         for r in recs:
             r.header_id._auto_apply_programs()
         return recs
@@ -219,29 +257,26 @@ class AbdinSalesLines(models.Model):
     @api.depends('product_id', 'product_id.default_price')
     def _compute_sell_price(self):
         for rec in self:
-            if not rec.header_id.status == 'saved':
+            if rec.header_id.status != 'saved':
                 rec.sell_price = rec.product_id.default_price
 
+    # ------------------- Inventory table HTML ------------------------ #
     @api.depends('inventory_json')
     def _compute_inventory_table_html(self):
         for rec in self:
-            # حمّل JSON بأمان
-            items = []
             try:
-                if rec.inventory_json:
-                    data = json.loads(rec.inventory_json)
-                    items = data['data']
+                payload = self._get_inventory_payload(rec)
+                items = payload.get('data') or []
             except Exception as ex:
                 print(repr(ex))
                 items = []
 
             item_d = defaultdict(float)
             for it in items:
-                qty = it.get('qty')
+                qty = it.get('qty') or 0.0
                 price = it.get('price')
                 exp_date = it.get('exp_date')
-                exp = exp_date and exp_date.split(' ')[0]
-
+                exp = exp_date and str(exp_date).split(' ')[0]
                 item_d[(price, exp)] += qty
 
             unique_rows = [{
@@ -250,16 +285,18 @@ class AbdinSalesLines(models.Model):
                 'exp': exp,
             } for (price, exp), qty in item_d.items()]
 
-            # ترتيب اختياري: الأحدث أولاً ثم الكمية
-            unique_rows.sort(key=lambda row: (row['exp'] or '', row['qty'] or 0), reverse=True)
+            unique_rows.sort(
+                key=lambda row: (row['exp'] or '', row['qty'] or 0),
+                reverse=True,
+            )
 
-            # ابنِ الجدول
             if unique_rows:
                 tr_html = []
                 for r in unique_rows:
-                    # هروب بسيط + تنسيق الأرقام
-                    qty_txt = f"{int(r['qty'])}" if isinstance(r['qty'], (int, float)) and float(
-                        r['qty']).is_integer() else f"{r['qty']}"
+                    if isinstance(r['qty'], (int, float)) and float(r['qty']).is_integer():
+                        qty_txt = f"{int(r['qty'])}"
+                    else:
+                        qty_txt = f"{r['qty']}"
                     price_txt = f"{r['price']}"
                     exp_txt = r['exp'] or ''
                     tr_html.append(
@@ -269,10 +306,12 @@ class AbdinSalesLines(models.Model):
                         f"<td>{html_escape(qty_txt)}</td>"
                         "</tr>"
                     )
-
                 body = "".join(tr_html)
             else:
-                body = "<tr><td colspan='3' style='text-align:center;color:#888'>No data</td></tr>"
+                body = (
+                    "<tr><td colspan='3' "
+                    "style='text-align:center;color:#888'>No data</td></tr>"
+                )
 
             rec.inventory_table_html = (
                 "<table class='o_list_view table table-sm' style='width:100%;'>"
@@ -283,11 +322,16 @@ class AbdinSalesLines(models.Model):
                 "</table>"
             )
 
+    # ----------------------- E-Plus helpers -------------------------- #
     def get_store_id(self, eplus_serial):
-        return self.env['ab_store'].search([('eplus_serial', '=', eplus_serial)], limit=1).id
+        return self.env['ab_store'].search(
+            [('eplus_serial', '=', eplus_serial)], limit=1
+        ).id
 
     def get_product_id(self, eplus_serial):
-        return self.env['ab_product'].search([('eplus_serial', '=', eplus_serial)], limit=1).id
+        return self.env['ab_product'].search(
+            [('eplus_serial', '=', eplus_serial)], limit=1
+        ).id
 
     @api.depends('product_id')
     def _compute_uom_id_domain(self):
@@ -301,22 +345,14 @@ class AbdinSalesLines(models.Model):
             uom_list.append(self.product_id.unit_m_id.id)
         if self.product_id.unit_s_id.unit_no > 1:
             uom_list.append(self.product_id.unit_s_id.id)
-
         return [('id', 'in', uom_list)]
 
-    # @api.onchange('product_id')
-    # def _fetch_eplus_inventory_data(self):
-    #     if not self.header_id.store_id:
-    #         return
-
-    #     self._recompute_inventory_json()
-
+    # ---------------------- Inventory recompute ---------------------- #
     def _recompute_inventory_json(self, crx=None):
         store_eplus_serial = None
         if not self.header_id:
             return
-        if not len(self.header_id) == 1:
-            print(len(self.header_id))
+        if len(self.header_id) != 1:
             raise UserError(_("Can not get data for multiple headers"))
         if not crx:
             conn = self.header_id.get_connection()
@@ -331,35 +367,38 @@ class AbdinSalesLines(models.Model):
             odoo_eplus_serial = self.header_id.store_id.eplus_serial
 
             if store_eplus_serial != odoo_eplus_serial:
-                raise UserError(_("Current sell store is not equal ePlus DB store!\n"
-                                  "ePlus DB store is %s\n"
-                                  "with serial %s") % (
-                                    store_eplus_name,
-                                    store_eplus_serial))
+                raise UserError(_(
+                    "Current sell store is not equal ePlus DB store!\n"
+                    "ePlus DB store is %s\n"
+                    "with serial %s"
+                ) % (store_eplus_name, store_eplus_serial))
             crx = conn.cursor(as_dict=True)
+
         for line in self:
             if line.product_id:
-                crx.execute(f"""
-                            SELECT c_id source_id, 
-                           ics.itm_id product_eplus_serial, 
-                           ics.sto_id store_eplus_serial, 
-                           ics.sell_price price, 
-                           ics.itm_qty qty_in_small_unit , 
-                           ics.itm_qty / ic.itm_unit1_unit3 qty , 
-                           ics.pharm_price + sell_tax cost,
-                           ics.itm_expiry_date exp_date
-                           FROM item_class_store ics  
-                           JOIN item_catalog ic on ic.itm_id = ics.itm_id
-                           where ics.sto_id = {PARAM_STR} AND ics.itm_id = {PARAM_STR} AND ics.itm_qty > 0
-                           """,
-                            (store_eplus_serial, line.product_id.eplus_serial,))
+                crx.execute(
+                    f"""
+                        SELECT c_id source_id,
+                               ics.itm_id product_eplus_serial,
+                               ics.sto_id store_eplus_serial,
+                               ics.sell_price price,
+                               ics.itm_qty qty_in_small_unit,
+                               ics.itm_qty / ic.itm_unit1_unit3 qty,
+                               ics.pharm_price + sell_tax cost,
+                               ics.itm_expiry_date exp_date
+                        FROM item_class_store ics
+                        JOIN item_catalog ic on ic.itm_id = ics.itm_id
+                        where ics.sto_id = {PARAM_STR}
+                          AND ics.itm_id = {PARAM_STR}
+                          AND ics.itm_qty > 0
+                    """,
+                    (store_eplus_serial, line.product_id.eplus_serial,)
+                )
                 data = crx.fetchall()
                 inventory_list = []
 
                 for row in data:
-
                     qty_big = float(row['qty'])
-                    # ✨ تجاهل صفوف المخزون اللي أقل من 0.01
                     if qty_big < 0.01:
                         continue
 
@@ -377,40 +416,39 @@ class AbdinSalesLines(models.Model):
                     }
                     inventory_list.append(inventory_dict)
 
-                line.inventory_json = json.dumps({"data": inventory_list})
+                # ✅ Assign dict (Json field), not JSON string
+                line.inventory_json = {"data": inventory_list}
 
-    @api.depends('product_id', 'header_id.store_id')
+    # ---------------------- Inventory data compute ------------------- #
+    @api.depends('product_id', 'header_id.store_id', 'inventory_json')
     def _compute_inventory_data(self):
         for rec in self:
             balance = 0.0
-            price = 0
+            price = 0.0
             available_prices = ""
             cost = 0.0
-            inv_json = ""
+
             if rec.product_id:
-                inv_json = rec.inventory_json  # use rec.*, not self.*
-                payload = json.loads(inv_json or "{}")
+                payload = self._get_inventory_payload(rec)
+                rows = (payload.get("data") or []) if isinstance(payload, dict) else []
 
-                rows = payload.get("data", []) or []
-                json_prices = [str(row['price']) for row in rows]
-
-                # Add default_price to json_prices
+                json_prices = [str(row.get('price')) for row in rows if 'price' in row]
                 json_prices.append(str(rec.product_id.default_price))
+                available_prices = '  ,  '.join(sorted(set(json_prices)))
 
-                available_prices = '  ,  '.join({price for price in json_prices})
                 if rows:
-                    price = rows[0]['price']
-                    cost = rows[0]['cost']
-                for d in rows:
-                    balance += d['qty']
+                    price = rows[0].get('price', 0.0)
+                    cost = rows[0].get('cost', 0.0)
 
-                # assign (rounded if you like)
-            rec.inventory_json = inv_json
+                for d in rows:
+                    balance += d.get('qty', 0.0)
+
             rec.balance = round(balance, 3)
             rec.price = price
             rec.available_prices = available_prices
             rec.cost = cost
 
+    # ---------------------- Net & discount --------------------------- #
     @api.depends('sell_price', 'qty', 'disc_percent', 'discount_amount')
     def _compute_net_amount(self):
         for rec in self:
@@ -426,67 +464,28 @@ class AbdinSalesLines(models.Model):
         for rec in self:
             rec.disc_percent = rec.sell_price and (rec.discount_amount / rec.sell_price) * 100 or 0.0
 
-    # @api.onchange('qty_str')
-    # def _onchange_qty_str(self):
-    #     for rec in self:
-    #         s = (rec.qty_str or '').strip()
-    #         if not s:
-    #             rec.qty = 0.0
-    #             continue
-
-    #         # 1) validate allowed characters
-    #         allowed_chars = set('0123456789.+-*/ ')
-    #         bad_chars = set(s) - allowed_chars
-    #         if bad_chars:
-    #             rec.qty_str = '1'
-    #             return {
-    #                 'warning': {
-    #                     'title': _('Invalid input'),
-    #                     'message': _(
-    #                         "Only digits and operators + - * / . are allowed.\n"
-    #                         "Invalid characters: %s"
-    #                     ) % ''.join(sorted(bad_chars))
-    #                 }
-    #             }
-    #         try:
-    #             safe_eval(s, {'__builtins__': None}, {})
-    #         except Exception:
-    #             rec.qty_str = '1'
-    #             return {
-    #                 'warning': {
-    #                     'title': _('Invalid expression'),
-    #                     'message': _('Could not evaluate expression: %s') % s
-    #                 }
-    #             }
-
+    # ---------------------- Constraints ------------------------------ #
     @api.constrains('qty_str')
     def _check_qty_str(self):
         allowed_chars = set('0123456789.+-*/ ')
-
         for rec in self:
             s = (rec.qty_str or '').strip()
             if not s:
-                continue  # empty = allowed, qty will be 0.0
-
+                continue
             bad_chars = set(s) - allowed_chars
             if bad_chars:
                 raise ValidationError(_(
                     "Only digits and operators + - * / . are allowed in Qty.\n"
                     "Invalid characters: %s"
                 ) % ''.join(sorted(bad_chars)))
-
             try:
                 value = safe_eval(s, {'__builtins__': None}, {})
             except Exception:
-                raise ValidationError(
-                    _("Could not evaluate expression: %s") % s
-                )
-
+                raise ValidationError(_("Could not evaluate expression: %s") % s)
             if not isinstance(value, (int, float)):
-                raise ValidationError(
-                    _("Qty expression must evaluate to a number.")
-                )
+                raise ValidationError(_("Qty expression must evaluate to a number."))
 
+    # ---------------------- Button helpers --------------------------- #
     def btn_get_product_balance(self):
         html = self.product_id._get_all_stores_balance_html([self.product_id.eplus_serial])
         return self.ab_msg(title="Store Balances", message=html)
