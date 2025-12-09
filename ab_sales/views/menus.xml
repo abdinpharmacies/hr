@@ -2,7 +2,7 @@
 <odoo>
     <data>
 
-        <menuitem id="sales_menu_root" name="Sales" sequence="4" web_icon="ab_sales_eplus,static/description/icon.png"/>
+        <menuitem id="sales_menu_root" name="Sales" sequence="4" web_icon="ab_sales,static/description/icon.png"/>
 
 
         <menuitem id="ab_promo_program_sub_menu"

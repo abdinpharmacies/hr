@@ -282,8 +282,8 @@ def _factor_from_inventory_json(line):
 
 
 class AbdinSalesHeader(models.Model):
-    _name = 'ab_sales_eplus_header'
-    _description = 'ab_sales_eplus_header'
+    _name = 'ab_sales_header'
+    _description = 'ab_sales_header'
     _rec_name = 'id'
     _order = 'id desc'
     _inherit = ['mail.thread', 'mail.activity.mixin', 'ab_eplus_connect']
@@ -318,7 +318,7 @@ class AbdinSalesHeader(models.Model):
         default='prepending')
     is_closed = fields.Boolean()
     line_ids = fields.One2many(
-        comodel_name='ab_sales_eplus_line', inverse_name='header_id', string='details', required=False)
+        comodel_name='ab_sales_line', inverse_name='header_id', string='details', required=False)
 
     invoice_address_datalist = fields.Char(compute='_compute_invoice_address_datalist')
     eplus_serial = fields.Integer(readonly=True, copy=False, string="ePlus Serial")
@@ -695,7 +695,7 @@ class AbdinSalesHeader(models.Model):
         return {
             'name': _('Sales Return'),
             'type': 'ir.actions.act_window',
-            'res_model': 'ab_sales_eplus_return_header',
+            'res_model': 'ab_sales_return_header',
             'view_mode': 'form',
             'target': 'new',  # يفتح في popup
             'context': {

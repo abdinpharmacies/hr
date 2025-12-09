@@ -2,7 +2,7 @@ import math
 
 from odoo import fields, models, _, api
 from odoo.exceptions import UserError
-from .ab_sales_eplus_header import PARAM_STR
+from .ab_sales_header import PARAM_STR
 import logging
 
 _logger = logging.getLogger(__name__)
@@ -16,7 +16,7 @@ class AbProduct(models.Model):
     has_balance = fields.Boolean(compute='_compute_has_balance', search='_search_has_balance')
 
     def _compute_balance(self):
-        eInv = self.env['ab_sales_eplus_inventory'].sudo()
+        eInv = self.env['ab_sales_inventory'].sudo()
         for rec in self:
             rec.balance = eInv.search([('product_eplus_serial', '=', rec.eplus_serial)], limit=1).balance or 0
 
@@ -30,7 +30,7 @@ class AbProduct(models.Model):
 
         self.env.cr.execute(""" 
             select product_eplus_serial 
-            from ab_sales_eplus_inventory where balance > 0 
+            from ab_sales_inventory where balance > 0 
         """)
         eplus_serials = [row[0] for row in self.env.cr.fetchall()]
 

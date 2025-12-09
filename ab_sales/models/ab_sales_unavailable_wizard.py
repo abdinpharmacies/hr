@@ -6,7 +6,7 @@ class AbSalesUnavailableWizard(models.Model):
     _description = 'Reason for selling products without stock'
 
     header_id = fields.Many2one(
-        'ab_sales_eplus_header',
+        'ab_sales_header',
         string="Sale",
         required=True,
     )
@@ -48,7 +48,7 @@ class AbSalesUnavailableWizardLine(models.Model):
     )
 
     line_id = fields.Many2one(
-        'ab_sales_eplus_line',
+        'ab_sales_line',
         string="Sale Line",
         required=False,
     )
