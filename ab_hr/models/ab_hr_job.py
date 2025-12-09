@@ -15,6 +15,3 @@ class Job(models.Model):
     def _search_display_name(self, operator, value):
         mod_name = get_modified_name(value)
         return ['|', ('name', operator, value), ('name', operator, mod_name)]
-
-    _sql_constraints = [
-        ('ab_hr_job_unique', 'unique(name)', 'JOB CAN NOT BE DUPLICATED!')]

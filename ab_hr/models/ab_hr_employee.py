@@ -340,9 +340,6 @@ class Employees(models.Model):
                     is_docs_complete = True
             rec.is_docs_complete = is_docs_complete
 
-    _sql_constraints = [
-        ('ab_hr_employees_employee_unique', 'check(1=1)', 'Employee CAN NOT BE DUPLICATED!')]
-
     @api.model
     def _search_display_name(self, operator, value):
         mod_name = get_modified_name(value)

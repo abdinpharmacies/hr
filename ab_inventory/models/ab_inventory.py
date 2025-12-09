@@ -45,11 +45,6 @@ class AbdinInventory(models.Model):
     source_id_balance = fields.Float(compute='_compute_source_id_balance')
 
     is_store__eq__to_store = fields.Boolean(compute='_compute_is_store__eq__to_store', compute_sudo=True)
-    # UNIQUE(model_ref,res_id,store_id,status)
-    _sql_constraints = [
-        ('ab_inventory_model_ref_store_id_unique', 'Check(1=1)',
-         _('A record with this store and entry reference already exists.')),
-    ]
 
     def _compute_is_store__eq__to_store(self):
         for rec in self:

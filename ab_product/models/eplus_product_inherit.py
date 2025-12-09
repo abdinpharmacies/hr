@@ -11,9 +11,6 @@ class ProductInherit(models.Model):
 
     eplus_create_date = fields.Datetime(index=True)
 
-    _sql_constraints = [
-        ('ab_product_eplus_serial_unique', 'check(1=1)', 'ePlus Serial CAN NOT BE DUPLICATED!')]
-
     def qty_from_small(self, qty, unit_size):
         """
          :param unit_size: 'large', 'medium' or 'small'
@@ -74,6 +71,3 @@ class ProductCardInherit(models.Model):
 
     eplus_serial = fields.Integer(index=True)
     last_update_date = fields.Datetime(index=True)
-
-    _sql_constraints = [
-        ('_unique', 'check(1=1)', 'ePlus Serial CAN NOT BE DUPLICATED!')]

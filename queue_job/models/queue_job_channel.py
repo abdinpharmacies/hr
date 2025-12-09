@@ -26,10 +26,6 @@ class QueueJobChannel(models.Model):
         default=lambda self: self.env["queue.job"]._removal_interval, required=True
     )
 
-    _sql_constraints = [
-        ("name_uniq", "unique(complete_name)", "Channel complete name must be unique")
-    ]
-
     @api.depends("name", "parent_id.complete_name")
     def _compute_complete_name(self):
         for record in self:
@@ -75,9 +71,9 @@ class QueueJobChannel(models.Model):
     def write(self, values):
         for channel in self:
             if (
-                not self.env.context.get("install_mode")
-                and channel.name == "root"
-                and ("name" in values or "parent_id" in values)
+                    not self.env.context.get("install_mode")
+                    and channel.name == "root"
+                    and ("name" in values or "parent_id" in values)
             ):
                 raise exceptions.UserError(_("Cannot change the root channel"))
         return super().write(values)

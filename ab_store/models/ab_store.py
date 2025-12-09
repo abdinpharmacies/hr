@@ -32,11 +32,6 @@ class Store(models.Model):
     last_update_date = fields.Datetime()
     max_trans_value = fields.Float()
 
-    _sql_constraints = [
-        ('ab_store_name_unique', 'unique(name)', 'NAME CAN NOT BE DUPLICATED.'),
-        ('ab_store_code_unique', 'unique(code)', 'CODE CAN NOT BE DUPLICATED.'),
-    ]
-
     @api.model
     def _search_display_name(self, operator, value):
         code_ids = self._search([('code', '=', value)])

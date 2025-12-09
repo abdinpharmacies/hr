@@ -15,11 +15,6 @@ class Users(models.Model):
                                default=10,
                                help="Set Idle Time For theis User")
 
-    _sql_constraints = [
-        ('positive_idle_time', 'CHECK(idle_time >= 1)',
-         'Idle Time should be a positive number.'),
-    ]
-
     @api.model
     def auth_timeout_session_terminate(self):
         session = http.request.session

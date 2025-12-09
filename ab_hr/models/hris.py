@@ -25,9 +25,6 @@ class EmployeeDocStatus(models.Model):
     received_date = fields.Date()
     expiry_date = fields.Date()
 
-    _sql_constraints = [('ab_hr_emp_doc_status_unique', 'unique(employee_id,emp_doc_id)',
-                         'DOCUMENT CAN NOT BE DUPLICATED FOR SAME EMPLOYEE!')]
-
     def write(self, values):
         res = super().write(values)
         return res
@@ -95,9 +92,6 @@ class InsuranceInfo(models.Model):
     graduate = fields.Char(related='employee_id.graduate')
     job_title_id = fields.Many2one(related='employee_id.job_id')
     job_ids = fields.One2many(related='employee_id.job_occupied_ids', string='Jobs')
-
-    _sql_constraints = [
-        ('ab_hr_insurance_info_unique', 'unique(employee_id)', 'Insurance Info CAN NOT BE DUPLICATED!')]
 
     def action_save(self):
         self.ensure_one()

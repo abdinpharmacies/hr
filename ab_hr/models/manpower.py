@@ -12,10 +12,6 @@ class ManPower(models.Model):
     territory = fields.Selection(selection=[('1', 'North'), ('2', 'South'), ('3', 'Both')], required=True)
     op_manpower = fields.Integer(required=True, string='Default Manpower')
 
-    _sql_constraints = [
-        ('ab_hr_manpower_unique', 'unique(workplace,job_title,territory)',
-         'WORKPLACE/JOB_TITLE/TERRITORY CAN NOT BE DUPLICATED!')]
-
     @api.depends('workplace.name', 'job_title.name')
     def _compute_display_name(self):
         for rec in self:
