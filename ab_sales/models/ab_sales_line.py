@@ -36,11 +36,11 @@ class AbdinSalesLines(models.Model):
         'ab_sales_header', required=True, ondelete='cascade'
     )
 
-    # ✅ Changed to Json field for Odoo 17/19
+    # Json field نظيف – مفيش legacy strings
     inventory_json = fields.Json(
         string="Inventory JSON",
         store=True,
-        default=dict,
+        default=dict,  # => {}
         help="Structured inventory data: {'data': [...]}",
     )
 
@@ -113,21 +113,6 @@ class AbdinSalesLines(models.Model):
     )
 
     # ------------------------------------------------------------------ #
-    # Helpers to safely read JSON whether it is dict or legacy string
-    # ------------------------------------------------------------------ #
-    def _get_inventory_payload(self, rec):
-        """Return inventory_json as a dict; accept legacy string as well."""
-        payload = rec.inventory_json or {}
-        if isinstance(payload, str):
-            try:
-                payload = json.loads(payload or "{}")
-            except Exception:
-                payload = {}
-        if not isinstance(payload, dict):
-            payload = {}
-        return payload
-
-    # ------------------------------------------------------------------ #
     # HTML of available prices
     # ------------------------------------------------------------------ #
     @api.depends('inventory_json', 'product_id', 'product_id.default_price')
@@ -137,14 +122,11 @@ class AbdinSalesLines(models.Model):
                 rec.available_prices_html = ""
                 continue
 
-            # 1) Read JSON safely (now native Json field)
-            try:
-                payload = self._get_inventory_payload(rec)
-                rows = payload.get("data") or []
-            except Exception:
-                rows = []
+            payload = rec.inventory_json or {}
+            if not isinstance(payload, dict):
+                payload = {}
+            rows = payload.get("data") or []
 
-            # 2) Aggregate qty by price
             price_qty = defaultdict(float)
             for row in rows:
                 price = row.get("price")
@@ -155,7 +137,6 @@ class AbdinSalesLines(models.Model):
                     continue
                 price_qty[price] += float(qty)
 
-            # 3) Default price
             default_price = rec.product_id.default_price or 0.0
             if default_price in price_qty:
                 default_qty = price_qty.pop(default_price)
@@ -174,7 +155,6 @@ class AbdinSalesLines(models.Model):
                 "</span>"
             )
 
-            # 4) Other prices
             color_classes = [
                 'text-success border border-success',
                 'text-info border border-info',
@@ -215,8 +195,7 @@ class AbdinSalesLines(models.Model):
                 rec.qty = 0.0
                 continue
             try:
-                # NEW: let safe_eval manage env itself
-                value = safe_eval(s)  # instead of safe_eval(s, {'__builtins__': None}, {})
+                value = safe_eval(s)
                 rec.qty = float_round(float(value), precision_digits=4)
             except Exception:
                 rec.qty = 0.0
@@ -244,12 +223,10 @@ class AbdinSalesLines(models.Model):
     @api.depends('inventory_json')
     def _compute_inventory_table_html(self):
         for rec in self:
-            try:
-                payload = self._get_inventory_payload(rec)
-                items = payload.get('data') or []
-            except Exception as ex:
-                print(repr(ex))
-                items = []
+            payload = rec.inventory_json or {}
+            if not isinstance(payload, dict):
+                payload = {}
+            items = payload.get('data') or []
 
             item_d = defaultdict(float)
             for it in items:
@@ -396,7 +373,6 @@ class AbdinSalesLines(models.Model):
                     }
                     inventory_list.append(inventory_dict)
 
-                # ✅ Assign dict (Json field), not JSON string
                 line.inventory_json = {"data": inventory_list}
 
     # ---------------------- Inventory data compute ------------------- #
@@ -409,8 +385,10 @@ class AbdinSalesLines(models.Model):
             cost = 0.0
 
             if rec.product_id:
-                payload = self._get_inventory_payload(rec)
-                rows = (payload.get("data") or []) if isinstance(payload, dict) else []
+                payload = rec.inventory_json or {}
+                if not isinstance(payload, dict):
+                    payload = {}
+                rows = payload.get("data") or []
 
                 json_prices = [str(row.get('price')) for row in rows if 'price' in row]
                 json_prices.append(str(rec.product_id.default_price))
@@ -430,8 +408,9 @@ class AbdinSalesLines(models.Model):
 
     @api.onchange('product_id')
     def _onchange_product(self):
-        pass
+        # لو حابب ترجع نفس اللوجيك القديم, فعّل السطر ده:
         # self._recompute_inventory_json()
+        pass
 
     # ---------------------- Net & discount --------------------------- #
     @api.depends('sell_price', 'qty', 'disc_percent', 'discount_amount')
@@ -450,13 +429,14 @@ class AbdinSalesLines(models.Model):
             rec.disc_percent = rec.sell_price and (rec.discount_amount / rec.sell_price) * 100 or 0.0
 
     # ---------------------- Constraints ------------------------------ #
+    # لو عايز constraint شغّال، فعّل الديكوريتر ده:
     # @api.constrains('qty_str')
     def _check_qty_str(self):
         allowed_chars = set('0123456789.+-*/ ')
         for rec in self:
             s = (rec.qty_str or '').strip()
             if not s:
-                continue  # empty allowed, qty becomes 0.0
+                continue
 
             bad_chars = set(s) - allowed_chars
             if bad_chars:
@@ -466,10 +446,8 @@ class AbdinSalesLines(models.Model):
                 ) % ''.join(sorted(bad_chars)))
 
             try:
-                # NEW: no __builtins__ hacking
-                value = safe_eval(s)  # instead of safe_eval(s, {'__builtins__': None}, {})
+                value = safe_eval(s)
             except Exception as e:
-                # while debugging you can show e; later you can hide it if you prefer
                 raise ValidationError(
                     _("Could not evaluate expression: %s\nInternal error: %s") % (s, e)
                 )
