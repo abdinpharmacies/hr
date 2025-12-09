@@ -1,3 +1,6 @@
 id,name,model_id/id,group_id/id,perm_read,perm_write,perm_create,perm_unlink
 access_ab_sales_header_sys,access_ab_sales_header_sys,model_ab_sales_header,base.group_system,1,1,1,1
 access_ab_sales_line_sys,access_ab_sales_line_sys,model_ab_sales_line,base.group_system,1,1,1,1
+access_ab_product_balance_wizard_sys,access_ab_product_balance_wizard_sys,model_ab_product_balance_wizard,base.group_system,1,1,1,1
+access_ab_sales_unavailable_wizard_sys,access_ab_sales_unavailable_wizard_sys,model_ab_sales_unavailable_wizard,base.group_system,1,1,1,1
+access_ab_sales_unavailable_wizard_line_sys,access_ab_sales_unavailable_wizard_line_sys,model_ab_sales_unavailable_wizard_line,base.group_system,1,1,1,1

@@ -854,19 +854,6 @@ class AbdinSalesHeader(models.Model):
 
             remain -= take_small
 
-        # نقص مخزون عام (لو حبيت تفعل الرسالة)
-        # if (remain if allow_fraction else int(remain)) > 1e-9:
-        #     short = float(remain)
-        #     raise UserError(
-        #         _("Insufficient inventory for product %(p)s in store %(s)s "
-        #           "(short by %(short).3f small units).")
-        #         % {
-        #             "p": line.product_id.display_name,
-        #             "s": sto_eplus,
-        #             "short": short,
-        #         }
-        #     )
-
     # ----------------- Invoice address datalist ----------------- #
     @api.depends('customer_id')
     def _compute_invoice_address_datalist(self):
@@ -946,7 +933,17 @@ class AbdinSalesHeader(models.Model):
                     line_vals.append((0, 0, {
                         'line_id': line.id,
                     }))
-                # TODO: create wizard
+                return {
+                    'name': _('Sell without stock?'),
+                    'type': 'ir.actions.act_window',
+                    'res_model': 'ab_sales_unavailable_wizard',
+                    'view_mode': 'form',
+                    'target': 'new',
+                    'context': {
+                        'default_header_id': header.id,
+                        'default_line_ids': line_vals,
+                    },
+                }
 
             header.action_push_to_eplus()
 
