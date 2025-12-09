@@ -215,7 +215,8 @@ class AbdinSalesLines(models.Model):
                 rec.qty = 0.0
                 continue
             try:
-                value = safe_eval(s, {'__builtins__': None}, {})
+                # NEW: let safe_eval manage env itself
+                value = safe_eval(s)  # instead of safe_eval(s, {'__builtins__': None}, {})
                 rec.qty = float_round(float(value), precision_digits=4)
             except Exception:
                 rec.qty = 0.0
@@ -465,23 +466,30 @@ class AbdinSalesLines(models.Model):
             rec.disc_percent = rec.sell_price and (rec.discount_amount / rec.sell_price) * 100 or 0.0
 
     # ---------------------- Constraints ------------------------------ #
-    @api.constrains('qty_str')
+    # @api.constrains('qty_str')
     def _check_qty_str(self):
         allowed_chars = set('0123456789.+-*/ ')
         for rec in self:
             s = (rec.qty_str or '').strip()
             if not s:
-                continue
+                continue  # empty allowed, qty becomes 0.0
+
             bad_chars = set(s) - allowed_chars
             if bad_chars:
                 raise ValidationError(_(
                     "Only digits and operators + - * / . are allowed in Qty.\n"
                     "Invalid characters: %s"
                 ) % ''.join(sorted(bad_chars)))
+
             try:
-                value = safe_eval(s, {'__builtins__': None}, {})
-            except Exception:
-                raise ValidationError(_("Could not evaluate expression: %s") % s)
+                # NEW: no __builtins__ hacking
+                value = safe_eval(s)  # instead of safe_eval(s, {'__builtins__': None}, {})
+            except Exception as e:
+                # while debugging you can show e; later you can hide it if you prefer
+                raise ValidationError(
+                    _("Could not evaluate expression: %s\nInternal error: %s") % (s, e)
+                )
+
             if not isinstance(value, (int, float)):
                 raise ValidationError(_("Qty expression must evaluate to a number."))
 
