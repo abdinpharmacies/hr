@@ -2,7 +2,6 @@ from odoo import api, fields, models, _
 
 
 class ResUsers(models.Model):
-    _name = 'res.users'
     _inherit = 'res.users'
 
     ab_employee_ids = fields.One2many('ab_hr_employee',

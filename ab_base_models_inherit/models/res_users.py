@@ -7,7 +7,6 @@ _logger = logging.getLogger(__name__)
 
 
 class ResUsers(models.Model):
-    _name = 'res.users'
     _inherit = 'res.users'
 
     @api.model
