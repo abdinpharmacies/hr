@@ -965,14 +965,14 @@ class AbdinSalesHeader(models.Model):
             invoice_address_list.append(rec.customer_id.address)
             rec.invoice_address_datalist = json.dumps(list(set(invoice_address_list)))
 
-    # @api.onchange('customer_id')
-    # def _onchange_clear_invoice_address(self):
-    #     for rec in self:
-    #         datalist = json.loads(rec.invoice_address_datalist)
-    #         if len(datalist) == 1:
-    #             rec.invoice_address = datalist[0]
-    #         else:
-    #             rec.invoice_address = ''
+    @api.onchange('customer_id')
+    def _onchange_clear_invoice_address(self):
+        for rec in self:
+            datalist = json.loads(rec.invoice_address_datalist)
+            if len(datalist) == 1:
+                rec.invoice_address = datalist[0]
+            else:
+                rec.invoice_address = ''
 
     @api.depends('line_ids')
     def compute_totals(self):
@@ -999,14 +999,14 @@ class AbdinSalesHeader(models.Model):
             if "Adaptive Server is unavailable or does not exist" in repr(ex):
                 raise UserError(_("Server %s may be offline" % self.store_id.name))
 
-    # @api.onchange('store_id')
-    # def _onchange_store_id(self):
-    #     conn = self.get_connection()
-    #     if conn:
-    #         crx = conn.cursor()
-    #         crx.execute("select sto_id, sto_code,sto_name_ar from store where activated='1'")
-    #         self.line_ids._recompute_inventory_json()
-    #         print(crx.fetchone())
+    @api.onchange('store_id')
+    def _onchange_store_id(self):
+        conn = self.get_connection()
+        if conn:
+            crx = conn.cursor()
+            crx.execute("select sto_id, sto_code,sto_name_ar from store where activated='1'")
+            self.line_ids._recompute_inventory_json()
+            print(crx.fetchone())
 
     def unlink(self):
         for rec in self:

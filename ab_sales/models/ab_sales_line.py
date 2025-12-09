@@ -234,27 +234,6 @@ class AbdinSalesLines(models.Model):
             }
             line.price_tax = taxes.get('total_tax', 0.0)
 
-    # ---------------------------- Triggers --------------------------- #
-    @api.model_create_multi
-    def create(self, vals_list):
-        recs = super().create(vals_list)
-        for r in recs:
-            r.header_id._auto_apply_programs()
-        return recs
-
-    def write(self, vals):
-        res = super().write(vals)
-        for r in self:
-            r.header_id._auto_apply_programs()
-        return res
-
-    def unlink(self):
-        headers = self.mapped('header_id')
-        res = super().unlink()
-        for h in headers:
-            h._auto_apply_programs()
-        return res
-
     @api.depends('product_id', 'product_id.default_price')
     def _compute_sell_price(self):
         for rec in self:
@@ -448,6 +427,11 @@ class AbdinSalesLines(models.Model):
             rec.price = price
             rec.available_prices = available_prices
             rec.cost = cost
+
+    @api.onchange('product_id')
+    def _onchange_product(self):
+        pass
+        # self._recompute_inventory_json()
 
     # ---------------------- Net & discount --------------------------- #
     @api.depends('sell_price', 'qty', 'disc_percent', 'discount_amount')
