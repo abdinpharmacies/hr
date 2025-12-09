@@ -7,13 +7,13 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.tools import html_escape, float_round
 from odoo.tools.safe_eval import safe_eval
 
-from .ab_sales_eplus_header import PARAM_STR
+from .ab_sales_header import PARAM_STR
 
 
 class AbdinSalesLines(models.Model):
-    _name = 'ab_sales_eplus_line'
+    _name = 'ab_sales_line'
     _inherit = ['abdin_et.extra_tools']
-    _description = 'ab_sales_eplus_line'
+    _description = 'ab_sales_line'
     _rec_name = 'product_id'
 
     product_id = fields.Many2one('ab_product', required=True, index=True)
@@ -35,7 +35,7 @@ class AbdinSalesLines(models.Model):
     )
 
     header_id = fields.Many2one(
-        'ab_sales_eplus_header', required=True, ondelete='cascade')
+        'ab_sales_header', required=True, ondelete='cascade')
     inventory_json = fields.Text(store=True)
     # exp_date = fields.Date(related='source_id.exp_date')
     balance = fields.Float(compute='_compute_inventory_data', string='Total Balance', store=True, compute_sudo=True)

@@ -2,7 +2,7 @@
 from collections import defaultdict
 from decimal import Decimal
 from math import floor
-from .ab_sales_eplus_header import PARAM_STR
+from .ab_sales_header import PARAM_STR
 
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
@@ -13,8 +13,8 @@ _logger = logging.getLogger(__name__)
 
 
 class AbSalesEplusHeader(models.Model):
-    _name = 'ab_sales_eplus_header'
-    _inherit = ['ab_sales_eplus_header', 'abdin_et.extra_tools', 'ab_eplus_connect']
+    _name = 'ab_sales_header'
+    _inherit = ['ab_sales_header', 'abdin_et.extra_tools', 'ab_eplus_connect']
 
     # Totals (untaxed math)
     currency_id = fields.Many2one('res.currency', default=lambda s: s.env.company.currency_id.id, required=True)
@@ -25,7 +25,7 @@ class AbSalesEplusHeader(models.Model):
     # Attach programs *manually or via your own logic* (no validation layer here)
     applied_program_ids = fields.Many2many(
         comodel_name='ab_promo_program',
-        relation='ab_sales_eplus_header_promo_program_validated_rel',
+        relation='ab_sales_header_promo_program_validated_rel',
         column1='sales_header_id',
         column2='validated_promo_id',
         string="Applied Programs",
@@ -183,7 +183,7 @@ class AbSalesEplusHeader(models.Model):
                 h.applied_program_ids = [(6, 0, [])]
 
     @api.constrains('applied_program_ids', 'line_ids')
-    def _constraint_ab_sales_eplus_header(self):
+    def _constraint_ab_sales_header(self):
         for rec in self:
             def _get_code_with_padding(code):
                 return code.ljust(6, '\u2007')
