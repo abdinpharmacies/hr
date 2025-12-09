@@ -907,10 +907,7 @@ class AbdinSalesHeader(models.Model):
     def _onchange_store_id(self):
         conn = self.get_connection()
         if conn:
-            crx = conn.cursor()
-            crx.execute("select sto_id, sto_code, sto_name_ar from store where activated='1'")
             self.line_ids._recompute_inventory_json()
-            print(crx.fetchone())
 
     # ---------------------- delete / submit ---------------------- #
     def unlink(self):

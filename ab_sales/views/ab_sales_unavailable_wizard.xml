@@ -1,6 +1,5 @@
 <odoo>
     <data>
-
         <!-- Wizard Form View -->
         <record id="view_ab_sales_unavailable_wizard_form" model="ir.ui.view">
             <field name="name">ab.sales.unavailable.wizard.form</field>

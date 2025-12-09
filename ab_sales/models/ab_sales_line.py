@@ -459,3 +459,62 @@ class AbdinSalesLines(models.Model):
     def btn_get_product_balance(self):
         html = self.product_id._get_all_stores_balance_html([self.product_id.eplus_serial])
         return self.ab_msg(title="Store Balances", message=html)
+
+    @api.onchange('product_id')
+    def _onchange_product_id_recompute_inventory(self):
+        """
+        لما أغيّر الصنف:
+        - أمسح أي بيانات مخزون قديمة في السطر
+        - لو الهيدر فيه store بـ IP -> أنده على _recompute_inventory_json
+        - الكومبيوتس (balance/price/cost/available_prices/html) هتشتغل لوحدها
+        """
+        for rec in self:
+            # 1) Reset fields لو مفيش product
+            rec.inventory_json = {"data": []}
+            rec.balance = 0.0
+            rec.price = 0.0
+            rec.available_prices = ""
+            rec.cost = 0.0
+
+            if not rec.product_id:
+                # مفيش صنف، نطلع عادي
+                continue
+
+            header = rec.header_id
+            if not header:
+                # السطر لسه detached من هيدر (حالة edit غريبة) – نسكت
+                continue
+
+            if not header.store_id or not header.store_id.ip1:
+                # مافيش مخزن أو مافيش IP: نحذّر ونسيب السطر بدون مخزون
+                return {
+                    'warning': {
+                        'title': _('Missing Store'),
+                        'message': _(
+                            "Please select a Store with IP before choosing products "
+                            "so the system can fetch inventory from E-Plus."
+                        ),
+                    }
+                }
+
+            # 2) حاول تجيب المخزون من E-Plus
+            try:
+                # هننده على الميثود اللي عندك أصلاً
+                rec._recompute_inventory_json()
+                # بعد ما inventory_json يتكتب، كل الكومبيوتس المعتمدة عليه هتتحدّث أوتوماتيك.
+            except UserError as e:
+                # Errors اللي بتيجي من UserError نعرضها كتحذير
+                return {
+                    'warning': {
+                        'title': _('Inventory error'),
+                        'message': str(e),
+                    }
+                }
+            except Exception as e:
+                # أي استثناء تاني: نرجّع رسالة عامة (مفيدة في debug)
+                return {
+                    'warning': {
+                        'title': _('Inventory error'),
+                        'message': _('Error while reading inventory: %s') % e,
+                    }
+                }
