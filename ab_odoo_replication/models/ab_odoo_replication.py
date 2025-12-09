@@ -405,6 +405,7 @@ class OdooReplication(models.AbstractModel):
     def _replicate_many2many_field(self, fld, rec):
         try:
             model_name = self.ReplShare.model_name
+            local_fld = self._map_local_many2many_field(model_name, fld)
 
             self = self.with_context(replication=True)
             model = self.env[model_name].with_context(active_test=False).sudo()
@@ -417,10 +418,13 @@ class OdooReplication(models.AbstractModel):
                                  for group in self._group_xml_ids
                                  if group['res_id'] in other_ids]
 
-                model.browse(rec_id).write({fld: [(6, 0, other_xml_ids)]})
+                model.browse(rec_id).write({local_fld: [(6, 0, other_xml_ids)]})
 
             else:
-                related_model = model._fields[fld].comodel_name
+                if local_fld not in model._fields:
+                    raise UserError(f"Field '{local_fld}' does not exist on model '{model_name}'")
+
+                related_model = model._fields[local_fld].comodel_name
 
                 # Filter only existing IDs
                 safe_ids = self._filter_existing_ids(related_model, other_ids)
@@ -430,13 +434,22 @@ class OdooReplication(models.AbstractModel):
                     self.replicate_model(related_model, replicate_all=True, extra_domain=[('id', 'in', list(missing))])
 
                 # Write safely without FK errors
-                model.browse(rec_id).write({fld: [(6, 0, other_ids)]})
+                model.browse(rec_id).write({local_fld: [(6, 0, other_ids)]})
 
         except ForeignKeyViolation as e:
             msg = str(e)
             missing_id, table_name = _parse_missing_fk(msg)
             msg += f"\n\n{table_name}: {missing_id}"
             raise UserError(msg)
+
+    def _map_local_many2many_field(self, model_name, fld):
+        """
+        Map remote many2many field names to their local counterparts.
+        Needed because Odoo 19 renamed res.users.groups_id -> group_ids.
+        """
+        if model_name == 'res.users' and fld == 'groups_id':
+            return 'group_ids'
+        return fld
 
     def _replicate_missing_many2one(self):
         model_name = self.ReplShare.model_name
