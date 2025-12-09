@@ -95,7 +95,7 @@
                                        readonly="status != 'prepending'"/>
 
                                 <field name="available_program_ids"
-                                       readonly="1"
+                                       readonly="True"
                                        class="wider-label"
                                        widget="many2many_tags"/>
 
@@ -111,7 +111,7 @@
                                 <page name="current_customer" string="Current Customer"
                                       invisible="new_customer_name != False">
                                     <group>
-                                        <field name="invoice_address_datalist" invisible="1"/>
+                                        <field name="invoice_address_datalist" invisible="True"/>
                                         <field name="customer_id" readonly="status != 'prepending'"/>
                                         <field name="invoice_address" class="datalist-invoice_address_datalist"
                                                readonly="status != 'prepending'"/>
@@ -134,9 +134,9 @@
                             </notebook>
 
                         </group>
-                        <field name="store_id" invisible="1" readonly="0"/>
-                        <field name="status" invisible="1" readonly="0"/>
-                        <field name="number_of_products" invisible="1" readonly="0"/>
+                        <field name="store_id" invisible="True" readonly="False"/>
+                        <field name="status" invisible="True" readonly="False"/>
+                        <field name="number_of_products" invisible="True" readonly="False"/>
                         <div class="d-flex justify-content-between">
                             <div>
                                 <button name="btn_apply_promotion" type="object" string="Reapply Promotion"
@@ -149,16 +149,16 @@
                         </div>
                         <notebook>
                             <page string="Sales Detail">
-                                <field name="line_ids" readonly="status != 'prepending'">
+                                <field name="line_ids">
                                     <list editable="bottom">
-                                        <field name="header_status" invisible="1"/>
+                                        <field name="header_status" invisible="True"/>
                                         <field name="product_id" decoration-danger="balance==0" class="text-wrap"
                                                context="{'search_default_filter_has_balance': 1}"
                                                width="300px"
-                                               readonly="header_status in ['pending', 'saved']"/>
+                                        />
                                         <field name="product_code" width="50px" optional="show"/>
                                         <field name="qty_str" string="Quantity" width="75px"
-                                               readonly="header_status in ['pending', 'saved']"/>
+                                        />
                                         <field name="qty" optional="hide"/>
                                         <field name="inventory_json" string="Source" width="75px" optional="hide"/>
                                         <field name="cost" width="50px" optional="hide"/>
