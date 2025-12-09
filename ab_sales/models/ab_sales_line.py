@@ -36,7 +36,7 @@ class AbdinSalesLines(models.Model):
 
     header_id = fields.Many2one(
         'ab_sales_header', required=True, ondelete='cascade')
-    inventory_json = fields.Text(store=True)
+    inventory_json = fields.Json(store=True)
     # exp_date = fields.Date(related='source_id.exp_date')
     balance = fields.Float(compute='_compute_inventory_data', string='Total Balance', store=True, compute_sudo=True)
     price = fields.Float(compute='_compute_inventory_data', store=True, compute_sudo=True)
@@ -63,9 +63,8 @@ class AbdinSalesLines(models.Model):
     )
 
     uom_id = fields.Many2one('ab_uom', string="UoM")
-    price_subtotal = fields.Monetary(compute='_compute_amount', store=True)
-    price_tax = fields.Monetary(compute='_compute_amount', store=True)
-    currency_id = fields.Many2one(related='header_id.currency_id', store=True, readonly=True)
+    price_subtotal = fields.Float(compute='_compute_amount', store=True)
+    price_tax = fields.Float(compute='_compute_amount', store=True)
     unavailable_reason = fields.Selection([
         ('not_transferred', 'Not transferred yet from main store'),
         ('wrong_price', 'Wrong price in system'),

@@ -8,7 +8,6 @@
                 <form string="ab_sales_header_form">
                     <header>
                         <button name="action_submit" type="object" string="Submit" class="btn-primary"/>
-                        <button name="action_open_return_form" type="object" string="Return" class="btn-danger"/>
                     </header>
                     <sheet>
                         <div class="oe_button_box" name="button_box">
@@ -94,17 +93,6 @@
                                 <field name="description" placeholder="Write your feedback here"
                                        readonly="status != 'prepending'"/>
 
-                                <field name="available_program_ids"
-                                       readonly="True"
-                                       class="wider-label"
-                                       widget="many2many_tags"/>
-
-                                <field name="applied_program_ids"
-                                       widget="many2many_tags"
-                                       readonly="status != 'prepending'"
-                                       domain="[('id', 'in', available_program_ids)]"
-                                />
-                                <field name="need_qty_to_unlock_promo"/>
                             </group>
 
                             <notebook>
@@ -138,14 +126,6 @@
                         <field name="status" invisible="True" readonly="False"/>
                         <field name="number_of_products" invisible="True" readonly="False"/>
                         <div class="d-flex justify-content-between">
-                            <div>
-                                <button name="btn_apply_promotion" type="object" string="Reapply Promotion"
-                                        class="btn-success"/>
-                            </div>
-                            <div>
-                                <button name="btn_show_balance_for_all_stores" type="object"
-                                        string="Show Stores Balance" class="btn-success"/>
-                            </div>
                         </div>
                         <notebook>
                             <page string="Sales Detail">
@@ -170,13 +150,6 @@
                                                decoration-success="balance>0"
                                                decoration-danger="balance==0"/>
                                         <field name="net_amount" optional="show"/>
-                                        <button
-                                                icon="fa-cubes"
-                                                type="action"
-                                                name="%(action_ab_product_balance_wizard)d"
-                                                context="{'default_product_id': product_id}"
-                                                class="btn-info btn-balance-allow-new"
-                                        />
                                     </list>
                                 </field>
                             </page>
@@ -238,8 +211,6 @@
             <field name="view_mode">list,form</field>
             <field name="view_id" ref="ab_sales.ab_sales_header_view_cashier_tree"/>
         </record>
-        <menuitem id="ab_sales_header_cashier_menu" name="Bills For Cashier" parent="sales_menu_root"
-                  action="ab_sales_header_cashier_action" sequence="2"/>
         <menuitem id="ab_sales_header_menu" name="Bills" parent="sales_menu_root"
                   action="ab_sales_header_action" sequence="1"/>
     </data>

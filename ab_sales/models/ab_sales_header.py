@@ -525,8 +525,6 @@ class AbdinSalesHeader(models.Model):
         total_des_mon = totals['total_des_mon']
         total_tax = totals['total_tax']
         description = self.description or ''
-        if self.applied_program_ids:
-            description += '§§§'
         if self.new_customer_name:
             description = f"{self.new_customer_name}//{self.new_customer_phone}//{self.new_customer_address}//{description}"
 
@@ -689,27 +687,6 @@ class AbdinSalesHeader(models.Model):
                 line=line,
             )
 
-    def action_open_return_form(self):
-        """Open return header form with defaults from this header."""
-        self.ensure_one()
-        return {
-            'name': _('Sales Return'),
-            'type': 'ir.actions.act_window',
-            'res_model': 'ab_sales_return_header',
-            'view_mode': 'form',
-            'target': 'new',  # يفتح في popup
-            'context': {
-                # store_id (header) -> store_id (return)
-                'default_store_id': self.store_id.id,
-                # eplus_serial (header) -> origin_header_id (return)
-                'default_origin_header_id': self.eplus_serial,
-                'curr_target': 'new',
-            },
-        }
-
-    # -------------------------------------------------
-    # Private: sales_deliv_info insert
-    # -------------------------------------------------
     def _insert_sales_deliv_info(self, cur, sth_id, emp_code):
         """
         Delete existing delivery info for sth_id then insert a fresh row.
@@ -1003,10 +980,7 @@ class AbdinSalesHeader(models.Model):
             line.total_price = sum(rec.net_amount for rec in line.line_ids)
             line.total_cost = 0
 
-            if line.amount_total_after_promo:
-                total_net_amount = line.amount_total_after_promo
-            else:
-                total_net_amount = sum(rec.net_amount for rec in line.line_ids)
+            total_net_amount = sum(rec.net_amount for rec in line.line_ids)
 
             line.total_net_amount = total_net_amount
             line.total_discount_amount = sum(rec.discount_amount for rec in line.line_ids)
@@ -1056,18 +1030,6 @@ class AbdinSalesHeader(models.Model):
                     line_vals.append((0, 0, {
                         'line_id': line.id,
                     }))
-
-                return {
-                    'name': _('Sell without stock?'),
-                    'type': 'ir.actions.act_window',
-                    'res_model': 'ab_sales_unavailable_wizard',
-                    'view_mode': 'form',
-                    'target': 'new',
-                    'context': {
-                        'default_header_id': header.id,
-                        'default_line_ids': line_vals,
-                    },
-                }
 
             self.action_push_to_eplus()
 

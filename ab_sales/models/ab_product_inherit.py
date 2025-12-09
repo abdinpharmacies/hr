@@ -1,5 +1,3 @@
-import math
-
 from odoo import fields, models, _, api
 from odoo.exceptions import UserError
 from .ab_sales_header import PARAM_STR
