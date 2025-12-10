@@ -2,7 +2,7 @@
 import datetime
 import math
 import re
-from odoo import models, SUPERUSER_ID
+from odoo import models, SUPERUSER_ID, fields
 from odoo.exceptions import UserError
 from odoo.osv import expression
 from odoo.tools import config
@@ -158,8 +158,8 @@ class OdooReplication(models.AbstractModel):
                     ('write_date', '>', last_write_date),
                     '&', ('write_date', '=', last_write_date), ('id', '>', last_id),
                 ]
-                domain = expression.AND([base_domain, incr_domain])
-
+                domain = fields.Domain.AND([base_domain, incr_domain])
+                domain = list(domain)
             # مفيش offset خالص – دايمًا 0
             server_updates = self._get_server_updates(domain, fields_to_get, 0, limit)
 
@@ -266,7 +266,7 @@ class OdooReplication(models.AbstractModel):
         model_name = self.ReplShare.model_name
         domain = []
         last_rec = self.env[model_name].with_user(SUPERUSER_ID).with_context(active_test=False).search(
-            domain, order="write_date desc", limit=1)
+            domain, order="write_date desc, id desc", limit=1)
         last_recs = self.env[model_name].with_user(SUPERUSER_ID).with_context(active_test=False).search(
             [('write_date', '=', last_rec.write_date)])
         if replicate_all:
@@ -277,7 +277,7 @@ class OdooReplication(models.AbstractModel):
                 max_write_date = datetime.datetime(year=1999, month=1, day=1, hour=0, minute=0, second=0)
 
         extra_domain = extra_domain or []
-        already_replicated_ids = last_recs.ids
+        already_replicated_ids = []
         if model_name == 'res.users':
             already_replicated_ids.extend(range(1, 6))
         if model_name == 'res.partner':
@@ -422,8 +422,10 @@ class OdooReplication(models.AbstractModel):
                     other_xml_ids = [self.env.ref(f"{group['module']}.{group['name']}").id
                                      for group in self._group_xml_ids
                                      if group['res_id'] in other_ids]
+                    if rec_id == 19:
+                        print(other_xml_ids)
 
-                    model.browse(rec_id).write({'group_ids': [(6, 0, other_xml_ids)]})
+                    model.search([('id', '=', rec_id)]).write({'group_ids': [(6, 0, other_xml_ids)]})
 
             else:
                 related_model = model._fields[fld].comodel_name
@@ -551,48 +553,30 @@ class OdooReplication(models.AbstractModel):
     def get_matching_xml_gid_list(self):
         conn = self.ReplShare.conn
 
-        # 1) كل الجروبات الموجودة في الـ DB الحالي
-        groups = self.env['res.groups'].search([])
-        if not groups:
-            return []
+        groups_id = self.env['res.groups'].search([]).ids
 
-        # 2) الـ xml_ids المقابلة للجروبات في ir.model.data (على نفس الـ DB)
         xml_ids = self.env['ir.model.data'].search([
-            ('res_id', 'in', groups.ids),
+            ('res_id', 'in', groups_id),
             ('model', '=', 'res.groups'),
         ])
-        if not xml_ids:
-            return []
+        domain = []
+        for group in xml_ids:
+            new_condition = [['module', '=', group.module], ['name', '=', group.name]]
 
-        # 3) جهّز list من الـ clauses اللي هنـ OR بينها
-        # كل عنصر فيها هو دومين AND عادي: [('module', '=', ...), ('name', '=', ...)]
-        clauses = []
-        for data in xml_ids:
-            clauses.append([
-                ('module', '=', data.module),
-                ('name', '=', data.name),
-            ])
+            domain = list(fields.Domain.OR([
+                domain,
+                new_condition
+            ]))
 
-        if not clauses:
-            return []
-
-        # 4) ابني دومين الـ OR بالشكل اللي Odoo يتوقعه:
-        #   ['|', cond1, cond2]  أو  ['|', cond1, ['|', cond2, cond3]] ... وهكذا
-        domain = clauses[0]
-        for extra in clauses[1:]:
-            domain = ['|'] + domain + extra
-
-        # 5) نبعته للـ remote Odoo عن طريق XML-RPC
-        group_xml_ids = conn.execute_kw(
-            'ir.model.data',
-            'search_read',
-            [domain],
-            {
-                'fields': ['module', 'name', 'res_id'],
-                'order': 'write_date, id',
-                'context': {'active_test': False},  # Include non-active records
-            }
-        )
+        # get updates_count
+        group_xml_ids = conn.execute_kw('ir.model.data', 'search_read',
+                                        [domain],
+                                        {
+                                            'fields': ['module', 'name', 'res_id'],
+                                            'order': 'write_date, id',
+                                            'context': {'active_test': False}  # Include non-active records
+                                        }
+                                        )
 
         return group_xml_ids
 
