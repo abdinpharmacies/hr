@@ -105,7 +105,7 @@
             <field name="name">ab_hr_employee_view_form</field>
             <field name="model">ab_hr_employee</field>
             <field name="arch" type="xml">
-                <form string="Employee" js_class="hr_employee_form" class='o_employee_form'>
+                <form string="Employee">
                     <sheet>
                         <field name="active" invisible="1"/>
                         <widget name="web_ribbon" title="Archived" bg_color="bg-danger"
@@ -120,7 +120,7 @@
                                 <field name="name" default_focus="1" placeholder="Employee's Name" required="True"/>
                                 <a title="Chat" icon="fa-comments" href="#" class="ml8 o_employee_chat_btn"
                                    invisible="not context.get('chat_icon') or user_id == False" role="button"><i
-                                    class="fa fa-comments"/></a>
+                                        class="fa fa-comments"/></a>
                             </h1>
                         </div>
                         <group>
@@ -219,9 +219,7 @@
             <field name="arch" type="xml">
                 <xpath expr="//page[@name='job_occupied']" position="after">
                     <page string="History" groups="ab_hr.group_ab_hr_co,ab_hr.group_ab_hr_payroll_specialist">
-                        <field name="emp_history_ids"
-                               context="{'allow_edit': '1'}"
-                               readonly="1">
+                        <field name="emp_history_ids">
                             <list>
                                 <field name="job_id" optional="show"/>
                                 <field name="old_job_title" optional="show"/>

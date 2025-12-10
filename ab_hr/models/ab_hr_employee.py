@@ -287,7 +287,6 @@ class Employees(models.Model):
     def _search_is_working(self, operator, val):
         if operator not in ['=', '!='] or not isinstance(val, bool):
             raise UserError(_('Operation not supported'))
-        self.flush()
         sql = """
             select distinct employee_id from ab_hr_job_occupied job 
                 where job.termination_date is null
