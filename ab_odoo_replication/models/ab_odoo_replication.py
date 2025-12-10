@@ -82,9 +82,13 @@ class OdooReplication(models.AbstractModel):
     def _fix_users_and_partners_write_date(self):
         if self.env['res.users'].sudo().with_context(active_test=False).search([('write_date', '>', '1999-01-01')]):
             self.env.cr.execute("""
-            UPDATE res_users set write_date='1999-01-01' where  write_date!='1999-01-01';
-            UPDATE res_partner set write_date='1999-01-01' where write_date!='1999-01-01';        
-            """)
+                                UPDATE res_users
+                                set write_date='1999-01-01'
+                                where write_date != '1999-01-01';
+                                UPDATE res_partner
+                                set write_date='1999-01-01'
+                                where write_date != '1999-01-01';
+                                """)
             self.env.cr.commit()
 
     def replicate_model(self, model_name: str, limit=10000, commit=True, extra_fields=None,
@@ -171,6 +175,12 @@ class OdooReplication(models.AbstractModel):
             msg = f'### Replicating {model_name} Part {part}/{parts}'
 
             for rec in server_updates:  # type: dict
+                # Skip admin and other built-in users
+                if model_name == 'res.users' and rec.get('id') <= 5:
+                    continue
+                if model_name == 'res.partner' and rec.get('id') <= 6:
+                    continue
+
                 processed += 1
                 if processed % 100 == 0:
                     _logger.info(f"{msg} , --- record {processed}/{server_updates_count}")
@@ -319,11 +329,6 @@ class OdooReplication(models.AbstractModel):
         insert_str = ','.join(k for k in rec)
         vals_tuple = tuple(val for val in rec.values())
 
-        if model_name == 'res.users' and rec.get('id') <= 5:
-            return
-        if model_name == 'res.partner' and rec.get('id') <= 6:
-            return
-
         # update is the same for both has_main_rec_id and exact_copy models
         if existing_rec:
             # remove fetched server id from values
@@ -412,12 +417,13 @@ class OdooReplication(models.AbstractModel):
             other_ids = rec.get(fld)
 
             if model_name == 'res.users' and fld == 'groups_id':
-                # {group['module']}.{group['name'] --> base.group_user, ab_hr.group_basic_data , ... etc
-                other_xml_ids = [self.env.ref(f"{group['module']}.{group['name']}").id
-                                 for group in self._group_xml_ids
-                                 if group['res_id'] in other_ids]
+                if rec_id > 5:
+                    # {group['module']}.{group['name'] --> base.group_user, ab_hr.group_basic_data , ... etc
+                    other_xml_ids = [self.env.ref(f"{group['module']}.{group['name']}").id
+                                     for group in self._group_xml_ids
+                                     if group['res_id'] in other_ids]
 
-                model.browse(rec_id).write({fld: [(6, 0, other_xml_ids)]})
+                    model.browse(rec_id).write({'group_ids': [(6, 0, other_xml_ids)]})
 
             else:
                 related_model = model._fields[fld].comodel_name
@@ -503,16 +509,20 @@ class OdooReplication(models.AbstractModel):
 
     def init(self):
         self.env.cr.execute("""
-        UPDATE res_partner set write_date='2000-01-01' WHERE id<=6;
-        UPDATE res_users set write_date='2000-01-01' WHERE id<=5;
-        """)
+                            UPDATE res_partner
+                            set write_date='2000-01-01'
+                            WHERE id <= 6;
+                            UPDATE res_users
+                            set write_date='2000-01-01'
+                            WHERE id <= 5;
+                            """)
 
         lang_model = self.env['res.lang'].sudo()
         language = lang_model.search([('code', '=', 'ar_001')], limit=1)
 
         if not language:
             # Activate existing language if available, otherwise create it.
-            language = lang_model._activate_lang('ar_001') or lang_model._create_lang('ar_001')
+            language = lang_model._activate_lang('ar_001')
 
         if language:
             language.write({'active': True})
