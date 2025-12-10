@@ -12,14 +12,14 @@ class EmployeeHistory(models.Model):
     _order = 'action_date desc'
 
     employee_id = fields.Many2one('ab_hr_employee',
-                                  readonly=lambda self: not self.user.has_group('ab_hr.group_ab_hr_co'),
+                                  
                                   tracking=True,
                                   index=True)
     job_id = fields.Many2one('ab_hr_job_occupied', index=True)
     issue_date = fields.Date(related='job_id.issue_date')
 
     accid = fields.Char(related='employee_id.accid')
-    action_date = fields.Date(required=True, readonly=lambda self: not self.user.has_group('ab_hr.group_ab_hr_co'),
+    action_date = fields.Date(required=True,
                               tracking=True, index=True)
     is_issue_as_action = fields.Boolean(compute='_compute_is_issue_as_action', compute_sudo=True,
                                         search='_search_is_issue_as_action')
@@ -40,7 +40,7 @@ class EmployeeHistory(models.Model):
         return [('id', 'in' if val else 'not in', ids)]
 
     action_type = fields.Many2one('ab_hr_history_action_type', required=True,
-                                  readonly=lambda self: not self.user.has_group('ab_hr.group_ab_hr_co'),
+
                                   tracking=True,
                                   index=True)
 
@@ -56,35 +56,35 @@ class EmployeeHistory(models.Model):
                                     string='Workplace',
                                     required=True, store=True,
                                     default=get_default_workplace,
-                                    readonly=lambda self: not self.user.has_group('ab_hr.group_ab_hr_co'),
+
                                     tracking=True)
 
     old_job_title = fields.Many2one('ab_hr_job',
                                     string='Job Title',
                                     required=True, store=True,
                                     default=get_default_job,
-                                    readonly=lambda self: not self.user.has_group('ab_hr.group_ab_hr_co'),
+
                                     tracking=True)
 
     territory = fields.Selection(selection=[('1', 'North'), ('2', 'South'), ('3', 'Both')],
                                  tracking=True,
                                  required=True, string='Territory')
     new_workplace = fields.Many2one('ab_hr_department',
-                                    readonly=lambda self: not self.user.has_group('ab_hr.group_ab_hr_co'),
+
                                     tracking=True,
                                     string="New Workplace")
     workplace_region = fields.Many2one(related='old_workplace.workplace_region')
     parent_department_id = fields.Many2one(related='old_workplace.parent_id', string='Superior Department')
 
-    new_job_title = fields.Many2one('ab_hr_job', readonly=lambda self: not self.user.has_group('ab_hr.group_ab_hr_co'),
+    new_job_title = fields.Many2one('ab_hr_job',
                                     tracking=True,
                                     string='New Job Title')
     new_territory = fields.Selection(selection=[('1', 'North'), ('2', 'South'), ('3', 'Both')], tracking=True,
                                      string="New Territory")
 
-    attached_file = fields.Binary(readonly=lambda self: not self.user.has_group('ab_hr.group_ab_hr_co'))
+    attached_file = fields.Binary()
 
-    attached_link = fields.Char(readonly=lambda self: not self.user.has_group('ab_hr.group_ab_hr_co'))
+    attached_link = fields.Char()
 
     payroll_action_month = fields.Char(store=True)
 

@@ -31,12 +31,9 @@ class Employees(models.Model):
         string='Children')
 
     name = fields.Char(required=True)
-    costcenter_id = fields.Many2one('ab_costcenter', index=True,
-                                    readonly=lambda self: not self.user.has_group(
-                                        'ab_hr.group_ab_hr_co')
-                                    )
+    costcenter_id = fields.Many2one('ab_costcenter', index=True, )
     user_id = fields.Many2one('res.users', string='Related User',
-                              readonly=lambda self: not self.user.has_group('base.group_system'))
+                              )
     cc_id = fields.Many2one('ab_costcenter')
 
     parent_department_id = fields.Many2one(related='department_id.parent_id', string='Superior Department')
