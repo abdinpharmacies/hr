@@ -37,27 +37,27 @@ class ResUsers(models.Model):
             return getattr(hr, "remote_addr", "")
         return ""
 
-    def _check_credentials(self, password, env):
-        super(ResUsers, self)._check_credentials(password, env)
+    def _check_credentials(self, credentials, env):
+        res = super()._check_credentials(credentials, env)
 
         user = self.sudo()
 
         # never block superuser
         if user.id == 1:
-            return
+            return res
 
         # Never block superuser
         if user.has_group('base.group_system'):
-            return
+            return res
 
         # ✅ If user has the "login anywhere" group, bypass IP restriction
         if user.has_group("ab_store.ab_login_from_anywhere"):
-            return
+            return res
 
         ip = self._client_ip()
 
         if is_internal_ip(ip):
-            return
+            return res
 
         # Gather allowed IPs from ab_store.ip1
         allowed = self.env["ab_store_ip"].sudo().search([("include", "=", True)]).mapped("name")
@@ -65,3 +65,5 @@ class ResUsers(models.Model):
         # Enforce only if a list is configured
         if ip not in allowed:
             raise AccessDenied(_("Login not allowed from this IP: %s") % (ip or "unknown"))
+
+        return res
