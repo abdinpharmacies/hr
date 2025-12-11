@@ -10,6 +10,6 @@ class AbOdooReplicationLog(models.Model):
     last_id = fields.Integer()
     last_run = fields.Datetime()
 
-    _sql_constraints = [
-        ('model_name_uniq', 'unique(model_name)', 'Each model must have a single replication cursor record.')
-    ]
+    # _sql_constraints = [
+    #     ('model_name_uniq', 'unique(model_name)', 'Each model must have a single replication cursor record.')
+    # ]

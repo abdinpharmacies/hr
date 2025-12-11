@@ -2,7 +2,7 @@
 import datetime
 import math
 import re
-from odoo import models, SUPERUSER_ID, fields
+from odoo import models, fields
 from odoo.exceptions import UserError
 from odoo.tools import config
 from odoo.addons.ab_odoo_connect import OdooConnectionSingleton
@@ -110,7 +110,7 @@ class OdooReplication(models.AbstractModel):
 
         extra_fields = extra_fields or {}
 
-        # Base domain (حسب آخر write_date في الداتابيز المحلية + extra_domain)
+        # Base domain (حسب آخر write_date + extra_domain)
         base_domain = self._get_target_rpc_domain(replicate_all, extra_domain)
 
         # تقريب لعدد الأجزاء – استخدامه فقط في الـ log
@@ -122,6 +122,8 @@ class OdooReplication(models.AbstractModel):
 
         # used for many2many groups_id
         if model_name == 'res.users' and extra_fields and 'groups_id' in extra_fields:
+            # refresh group cache per run
+            self._group_xml_ids.clear()
             group_xml_ids = self.get_matching_xml_gid_list()
             self._group_xml_ids.extend(group_xml_ids)
 
@@ -140,8 +142,21 @@ class OdooReplication(models.AbstractModel):
         }
 
         # 🔑 مفاتيح الـ seek pagination
-        last_write_date = None
-        last_id = 0
+        # نبدأ من آخر نقطة تكرار محفوظة في جدول الـ log (لو متاحة)
+        if replicate_all:
+            last_write_date = None
+            last_id = 0
+        else:
+            cursor = self.env['ab_odoo_replication_log'].sudo().search(
+                [('model_name', '=', model_name)],
+                limit=1
+            )
+            if cursor and cursor.last_write_date:
+                last_write_date = cursor.last_write_date
+                last_id = cursor.last_id or 0
+            else:
+                last_write_date = None
+                last_id = 0
 
         processed = 0
         part = 0
@@ -205,6 +220,21 @@ class OdooReplication(models.AbstractModel):
         # بعد ما نخلص كل الـ batches
         self._replicate_missing_many2one()
 
+        # 🔄 تحديث كيرسور التكرار بعد انتهاء كل الـ batches
+        if last_write_date:
+            RepLog = self.env['ab_odoo_replication_log'].sudo()
+            cursor = RepLog.search([('model_name', '=', model_name)], limit=1)
+            vals = {
+                'last_write_date': last_write_date,
+                'last_id': last_id,
+                'last_run': fields.Datetime.now(),
+            }
+            if cursor:
+                cursor.write(vals)
+            else:
+                vals['model_name'] = model_name
+                RepLog.create(vals)
+
     def _get_remotedb_flds_set(self):
         conn = self.ReplShare.conn
         model_name = self.ReplShare.model_name
@@ -265,26 +295,33 @@ class OdooReplication(models.AbstractModel):
 
     def _get_target_rpc_domain(self, replicate_all=False, extra_domain=None):
         model_name = self.ReplShare.model_name
-        domain = []
-        last_rec = self.env[model_name].with_user(SUPERUSER_ID).with_context(active_test=False).search(
-            domain, order="write_date desc, id desc", limit=1)
-        last_recs = self.env[model_name].with_user(SUPERUSER_ID).with_context(active_test=False).search(
-            [('write_date', '=', last_rec.write_date)])
-        if replicate_all:
-            max_write_date = datetime.datetime(year=1999, month=1, day=1, hour=0, minute=0, second=0)
-        else:
-            max_write_date = last_rec.write_date
-            if not max_write_date:
-                max_write_date = datetime.datetime(year=1999, month=1, day=1, hour=0, minute=0, second=0)
-
         extra_domain = extra_domain or []
+
         already_replicated_ids = []
         if model_name == 'res.users':
             already_replicated_ids.extend(range(1, 6))
         if model_name == 'res.partner':
             already_replicated_ids.extend(range(1, 7))
 
-        domain = [('write_date', '>=', max_write_date), ('id', 'not in', already_replicated_ids)] + extra_domain
+        if replicate_all:
+            # start from very old date
+            max_write_date = datetime.datetime(year=1999, month=1, day=1, hour=0, minute=0, second=0)
+        else:
+            # use saved cursor if exists
+            cursor = self.env['ab_odoo_replication_log'].sudo().search(
+                [('model_name', '=', model_name)],
+                limit=1
+            )
+            if cursor and cursor.last_write_date:
+                max_write_date = cursor.last_write_date
+            else:
+                max_write_date = datetime.datetime(year=1999, month=1, day=1, hour=0, minute=0, second=0)
+
+        domain = [
+                     ('write_date', '>=', max_write_date),
+                     ('id', 'not in', already_replicated_ids),
+                 ] + extra_domain
+
         return domain
 
     def _get_repldb_flds__name_type_rel(self):
@@ -357,12 +394,6 @@ class OdooReplication(models.AbstractModel):
                INSERT INTO {table_name}({insert_str})
                VALUES ({','.join(['%s'] * len(rec))})"""
             self.env.cr.execute(sql, vals_tuple)
-        # last_record = model.with_context(active_test=False).search([], limit=1, order='write_date DESC, id DESC')
-        # self.env['ab_odoo_replication_log'].sudo().create({
-        #     'model_name': model_name,
-        #     'last_write_date': last_record.get('write_date'),
-        #     'last_id': last_record.get('id')
-        # })
 
     def _replicate_extra_fields(self, extra_fields, rec):
         for fld, ttype in extra_fields.items():
@@ -388,7 +419,7 @@ class OdooReplication(models.AbstractModel):
                 att.write({'datas': datas})
             else:
                 # Create an attachment in Odoo, storing the binary PDF data
-                attachment_id = self.env['ir.attachment'].create({
+                self.env['ir.attachment'].create({
                     'name': fld,
                     'type': 'binary',
                     'datas': datas,
@@ -419,7 +450,7 @@ class OdooReplication(models.AbstractModel):
 
             if model_name == 'res.users' and fld == 'groups_id':
                 if rec_id > 5:
-                    # {group['module']}.{group['name'] --> base.group_user, ab_hr.group_basic_data , ... etc
+                    # {group['module']}.{group['name']} --> base.group_user, ab_hr.group_basic_data, ... etc
                     other_xml_ids = [self.env.ref(f"{group['module']}.{group['name']}").id
                                      for group in self._group_xml_ids
                                      if group['res_id'] in other_ids]
@@ -543,9 +574,6 @@ class OdooReplication(models.AbstractModel):
                 except Exception as ex:
                     _logger.warning(f'already created for this user{user.id}')
 
-        # self.env['res.company'].sudo().write({'user_ids': [(6, 0, users.ids)]})
-
-        # self.env['res.company'].sudo().user_ids = users
         cr.commit()
 
     def get_matching_xml_gid_list(self):
@@ -606,32 +634,14 @@ class OdooReplication(models.AbstractModel):
 
         return matched
 
-    # def _get_m2o_val(self, model_name, m2o_name, rec_id):
-    #     model = self.env[model_name].sudo().with_context(active_test=False)
-    #     m2o_rec = model.search([()])
-    #     if hasattr(m2o_rec, 'main_rec_id'):
-    #         m2o_val = m2o_rec.main_rec_id
-    #         if not m2o_val:
-    #             raise False
-    #     else:
-    #         m2o_val = m2o_rec.id
-    #     return m2o_val
-
-    def send_message_repl_channel(self):
-        # 1. Get the "General" channel
-        repl_channel = self.env.ref('ab_odoo_replication.ab_odoo_replication_channel')
-
-        # # 2. (Optional) Ensure internal users are subscribed
-        # internal_users = self.env['res.users'].search([('share', '=', False)])
-        # partner_ids = internal_users.mapped('partner_id.id')
-        # general_channel.write({
-        #     'channel_partner_ids': [(4, pid) for pid in partner_ids]
-        # })
-
-        # 3. Post the message to the channel
-        repl_channel.message_post(
-            body="<b>📢 Internal Notification:</b> New policy update is available.",
-            message_type="comment",
-            subtype_xmlid="mail.mt_comment",
-            author_id=self.env.user.partner_id.id
-        )
+    # def send_message_repl_channel(self):
+    #     # 1. Get the "General" channel
+    #     repl_channel = self.env.ref('ab_odoo_replication.ab_odoo_replication_channel')
+    #
+    #     # 3. Post the message to the channel
+    #     repl_channel.message_post(
+    #         body="<b>📢 Internal Notification:</b> New policy update is available.",
+    #         message_type="comment",
+    #         subtype_xmlid="mail.mt_comment",
+    #         author_id=self.env.user.partner_id.id
+    #     )
