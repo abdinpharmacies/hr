@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-from odoo import fields, models, _
+from odoo import fields, models
+from odoo.tools.translate import _
 
 
 class Employee(models.Model):

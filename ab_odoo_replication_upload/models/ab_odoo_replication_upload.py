@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
-from odoo import models, fields, api, _
+from odoo import models, fields, api
+from odoo.tools.translate import _
 from odoo.exceptions import UserError
 from odoo.addons.ab_odoo_connect import OdooConnectionSingleton
 import logging

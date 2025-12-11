@@ -2,7 +2,8 @@
 import logging
 import sys
 
-from odoo import models, _, api
+from odoo import models, api
+from odoo.tools.translate import _
 from odoo.exceptions import UserError
 from .ping_host import ping
 from .check_port_mssql import is_port_open

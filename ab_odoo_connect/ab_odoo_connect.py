@@ -1,9 +1,9 @@
+from odoo.tools.translate import _
 # -*- coding: utf-8 -*-
 from time import sleep
 from xmlrpc import client
 import logging
 from odoo.exceptions import UserError
-from odoo import _
 
 _logger = logging.getLogger(__name__)
 

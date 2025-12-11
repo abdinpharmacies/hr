@@ -1,6 +1,7 @@
 from collections import defaultdict
 
-from odoo import api, fields, models, _
+from odoo import api, fields, models
+from odoo.tools.translate import _
 import json
 
 from odoo.exceptions import UserError, ValidationError

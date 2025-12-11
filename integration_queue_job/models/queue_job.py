@@ -5,7 +5,8 @@ import logging
 import random
 from datetime import datetime, timedelta
 
-from odoo import _, api, exceptions, fields, models
+from odoo import api, exceptions, fields, models
+from odoo.tools.translate import _
 from odoo.fields import Domain
 from odoo.tools import config, html_escape
 

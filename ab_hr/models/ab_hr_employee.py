@@ -2,7 +2,8 @@
 import datetime
 import itertools
 
-from odoo import models, fields, api, _
+from odoo import models, fields, api
+from odoo.tools.translate import _
 from odoo.exceptions import UserError, AccessError
 from .extra_functions import get_modified_name
 

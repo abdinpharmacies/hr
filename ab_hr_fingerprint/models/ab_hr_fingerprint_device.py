@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
-from odoo import models, fields, _
+from odoo import models, fields
+from odoo.tools.translate import _
 import pytz
 from odoo.exceptions import UserError
 from contextlib import contextmanager

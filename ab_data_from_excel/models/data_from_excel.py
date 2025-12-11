@@ -1,6 +1,7 @@
 import enum
 
-from odoo import api, fields, models, _
+from odoo import api, fields, models
+from odoo.tools.translate import _
 from collections import namedtuple
 from odoo.exceptions import ValidationError, UserError
 import csv

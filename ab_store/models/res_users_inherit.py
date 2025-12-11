@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 import ipaddress
 
-from odoo import models, _
+from odoo import models
+from odoo.tools.translate import _
 from odoo.exceptions import AccessDenied
 from odoo.http import request
 

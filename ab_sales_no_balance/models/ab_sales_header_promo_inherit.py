@@ -4,7 +4,8 @@ from decimal import Decimal
 from math import floor
 from .ab_sales_header import PARAM_STR
 
-from odoo import api, fields, models, _
+from odoo import api, fields, models
+from odoo.tools.translate import _
 from odoo.exceptions import ValidationError
 from odoo.tools.safe_eval import safe_eval
 import logging

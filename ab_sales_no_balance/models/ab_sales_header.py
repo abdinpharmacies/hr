@@ -6,7 +6,8 @@ from decimal import Decimal, ROUND_HALF_UP
 
 import json
 
-from odoo import api, fields, models, _
+from odoo import api, fields, models
+from odoo.tools.translate import _
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools import config
 

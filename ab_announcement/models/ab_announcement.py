@@ -1,4 +1,5 @@
-from odoo import api, fields, models, _
+from odoo import api, fields, models
+from odoo.tools.translate import _
 from odoo.exceptions import ValidationError
 
 
@@ -58,7 +59,8 @@ class AbAnnouncement(models.Model):
     def _compute_announcement_link(self):
         for rec in self:
             base_url = self.env['ir.config_parameter'].sudo().get_param('web.base.url')
-            rec.announcement_link = f"{base_url}/web#id={self.id}&model={self._name}&view_type=form"
+            # Use the current record id to build a stable record-specific link
+            rec.announcement_link = f"{base_url}/web#id={rec.id}&model={rec._name}&view_type=form"
 
     def _get_default_subject_body(self):
         return """<h1 class='text-center'>Title</h1>

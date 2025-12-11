@@ -1,6 +1,7 @@
 import re
 
-from odoo import api, fields, models, _
+from odoo import api, fields, models
+from odoo.tools.translate import _
 
 
 class AbProductSourcePending(models.Model):

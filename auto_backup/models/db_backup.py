@@ -6,7 +6,8 @@ import shutil
 import json
 import tempfile
 
-from odoo import models, fields, api, tools, _
+from odoo import models, fields, api, tools
+from odoo.tools.translate import _
 from odoo.exceptions import Warning, AccessDenied
 import odoo
 

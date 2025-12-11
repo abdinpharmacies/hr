@@ -1,4 +1,5 @@
-from odoo import fields, models, _, api
+from odoo import fields, models, api
+from odoo.tools.translate import _
 from odoo.exceptions import AccessError
 
 

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-from odoo import models, api, fields, _
+from odoo import models, api, fields
+from odoo.tools.translate import _
 
 
 class ManPower(models.Model):

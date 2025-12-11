@@ -1,6 +1,7 @@
 import math
 
-from odoo import fields, models, _, api
+from odoo import fields, models, api
+from odoo.tools.translate import _
 from odoo.exceptions import UserError
 from .ab_sales_header import PARAM_STR
 import logging

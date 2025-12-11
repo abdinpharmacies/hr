@@ -1,4 +1,5 @@
-from odoo import fields, models, api, _
+from odoo import fields, models, api
+from odoo.tools.translate import _
 from odoo.exceptions import UserError, ValidationError
 import datetime
 from .extra_functions import get_modified_name
