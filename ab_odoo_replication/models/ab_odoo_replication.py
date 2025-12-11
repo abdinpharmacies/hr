@@ -423,9 +423,6 @@ class OdooReplication(models.AbstractModel):
                     other_xml_ids = [self.env.ref(f"{group['module']}.{group['name']}").id
                                      for group in self._group_xml_ids
                                      if group['res_id'] in other_ids]
-                    if rec_id == 19:
-                        print(other_xml_ids)
-
                     model.search([('id', '=', rec_id)]).write({'group_ids': [(6, 0, other_xml_ids)]})
 
             else:
@@ -552,34 +549,62 @@ class OdooReplication(models.AbstractModel):
         cr.commit()
 
     def get_matching_xml_gid_list(self):
+        """
+        Get a list of ir.model.data records (from the remote server)
+        that correspond to the groups existing on the replica.
+
+        Returns a list of dicts: [{'module': ..., 'name': ..., 'res_id': ...}, ...]
+        """
         conn = self.ReplShare.conn
 
-        groups_id = self.env['res.groups'].search([]).ids
+        # 1) Get all groups in the replica and their xml_ids
+        groups = self.env['res.groups'].with_context(active_test=False).search([])
+        if not groups:
+            return []
 
-        xml_ids = self.env['ir.model.data'].search([
-            ('res_id', 'in', groups_id),
+        local_xml_ids = self.env['ir.model.data'].with_context(active_test=False).search([
+            ('res_id', 'in', groups.ids),
             ('model', '=', 'res.groups'),
         ])
-        domain = []
-        for group in xml_ids:
-            new_condition = [['module', '=', group.module], ['name', '=', group.name]]
 
-            domain = list(fields.Domain.OR([
-                domain,
-                new_condition
-            ]))
+        if not local_xml_ids:
+            return []
 
-        # get updates_count
-        group_xml_ids = conn.execute_kw('ir.model.data', 'search_read',
-                                        [domain],
-                                        {
-                                            'fields': ['module', 'name', 'res_id'],
-                                            'order': 'write_date, id',
-                                            'context': {'active_test': False}  # Include non-active records
-                                        }
-                                        )
+        # Build a set of (module, name) pairs that we actually care about
+        local_pairs = {(rec.module, rec.name) for rec in local_xml_ids}
 
-        return group_xml_ids
+        # 2) Read remote ir.model.data for res.groups in batches
+        remote_domain = [('model', '=', 'res.groups')]
+        fields_to_read = ['module', 'name', 'res_id']
+        limit = 1000
+        offset = 0
+
+        matched = []
+
+        while True:
+            batch = conn.execute_kw(
+                'ir.model.data', 'search_read',
+                [remote_domain],
+                {
+                    'fields': fields_to_read,
+                    'order': 'id',
+                    'offset': offset,
+                    'limit': limit,
+                    'context': {'active_test': False},
+                }
+            )
+
+            if not batch:
+                break
+
+            # Keep only records whose (module, name) exist locally
+            for rec in batch:
+                if (rec.get('module'), rec.get('name')) in local_pairs:
+                    matched.append(rec)
+
+            offset += limit
+
+        return matched
 
     # def _get_m2o_val(self, model_name, m2o_name, rec_id):
     #     model = self.env[model_name].sudo().with_context(active_test=False)
