@@ -10,7 +10,7 @@
             <field name="code">
 # @formatter:off
 model.replicate_model('res.partner')
-model.replicate_model('res.users')
+model.replicate_model('res.users', extra_fields={'groups_id': 'many2many'})
 model.add_res_company_rel_for_all_users()
 # Group (2)
 model.replicate_model('ab_costcenter')
@@ -37,7 +37,8 @@ model.replicate_model('ab_uom')
 # Group (5)
 model.replicate_model('ab_product_card')
 model.replicate_model('ab_product')
-model.replicate_model('ab_product_barcode', limit=10000, extra_fields={'product_ids': 'many2many'})
+model.replicate_model('ab_product_barcode', limit=10000,
+                     extra_fields={'product_ids': 'many2many'})
 
 # @formatter:on
             </field>
