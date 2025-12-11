@@ -2,7 +2,7 @@
 import datetime
 import math
 import re
-from odoo import models, fields
+from odoo import models, fields, api
 from odoo.exceptions import UserError
 from odoo.tools import config
 from odoo.addons.ab_odoo_connect import OdooConnectionSingleton
@@ -211,6 +211,11 @@ class OdooReplication(models.AbstractModel):
 
             # commit batch لو طلبت
             if commit:
+                # تحديث آخر write_date و id طبقًا لآخر record في الـ batch
+                last = server_updates[-1]
+                last_write_date = last.get('write_date')
+                last_id = last.get('id', 0)
+                self._update_replication_cursor(model_name, last_write_date, last_id)
                 self.env.cr.commit()
 
             # تحديث آخر write_date و id طبقًا لآخر record في الـ batch
@@ -223,17 +228,7 @@ class OdooReplication(models.AbstractModel):
 
         # 🔄 تحديث كيرسور التكرار بعد انتهاء كل الـ batches
         if last_write_date:
-            cursor = RepLog.search([('model_name', '=', model_name)], limit=1)
-            vals = {
-                'last_write_date': last_write_date,
-                'last_id': last_id,
-                'last_run': fields.Datetime.now(),
-            }
-            if cursor:
-                cursor.write(vals)
-            else:
-                vals['model_name'] = model_name
-                RepLog.create(vals)
+            self._update_replication_cursor(model_name, last_write_date, last_id)
 
     def _get_remotedb_flds_set(self):
         conn = self.ReplShare.conn
@@ -245,6 +240,27 @@ class OdooReplication(models.AbstractModel):
         )
 
         return set(fields_info.keys())
+
+    @api.model
+    def _update_replication_cursor(self, model_name, last_write_date, last_id):
+        """Update or create replication cursor for the given model."""
+        if not last_write_date:
+            return  # Nothing to update
+
+        RepLog = self.env['ab_odoo_replication_log'].sudo()
+
+        cursor = RepLog.search([('model_name', '=', model_name)], limit=1)
+        vals = {
+            'last_write_date': last_write_date,
+            'last_id': last_id,
+            'last_run': fields.Datetime.now(),
+        }
+
+        if cursor:
+            cursor.write(vals)
+        else:
+            vals['model_name'] = model_name
+            RepLog.create(vals)
 
     def _get_server_updates_count(self, domain):
         conn = self.ReplShare.conn
