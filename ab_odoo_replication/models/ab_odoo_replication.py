@@ -93,6 +93,7 @@ class OdooReplication(models.AbstractModel):
     def replicate_model(self, model_name: str, limit=10000, commit=True, extra_fields=None,
                         replicate_all=False, extra_domain=None):
 
+        RepLog = self.env['ab_odoo_replication_log'].sudo()
         # conn now
         conn = OdooConnectionSingleton(self.env)
         table_name = model_name.replace('.', '_')
@@ -147,7 +148,7 @@ class OdooReplication(models.AbstractModel):
             last_write_date = None
             last_id = 0
         else:
-            cursor = self.env['ab_odoo_replication_log'].sudo().search(
+            cursor = RepLog.search(
                 [('model_name', '=', model_name)],
                 limit=1
             )
@@ -222,7 +223,6 @@ class OdooReplication(models.AbstractModel):
 
         # 🔄 تحديث كيرسور التكرار بعد انتهاء كل الـ batches
         if last_write_date:
-            RepLog = self.env['ab_odoo_replication_log'].sudo()
             cursor = RepLog.search([('model_name', '=', model_name)], limit=1)
             vals = {
                 'last_write_date': last_write_date,
