@@ -4,7 +4,6 @@ import math
 import re
 from odoo import models, SUPERUSER_ID, fields
 from odoo.exceptions import UserError
-from odoo.osv import expression
 from odoo.tools import config
 from odoo.addons.ab_odoo_connect import OdooConnectionSingleton
 import logging
@@ -183,6 +182,8 @@ class OdooReplication(models.AbstractModel):
 
                 processed += 1
                 if processed % 100 == 0:
+                    if model_name == 'res.users':
+                        self.env.cr.commit()
                     _logger.info(f"{msg} , --- record {processed}/{server_updates_count}")
 
                 self._replicate_main_fields(rec)
