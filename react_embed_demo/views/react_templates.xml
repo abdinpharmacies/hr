@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <template id="react_page" name="React POS Page">
+        <t t-call="web.html_container">
+            <t t-set="title">React POS</t>
+            <t t-call-assets="web.assets_frontend"/>
+            <section class="o_container_small react-host">
+                <div class="o_row">
+                    <div class="o_col-12">
+                        <h1 class="mt-3 mb-2">React POS (Offline Assets)</h1>
+                        <p class="text-muted">
+                            React is bundled locally under <code>static/lib</code> and the app talks to
+                            Odoo over JSON routes—no external CDN.
+                        </p>
+                        <div id="react-root" class="react-root"></div>
+                        <!-- Explicit script fallback to ensure React loads even if assets bundle is cached -->
+                        <script type="text/javascript" src="/react_embed_demo/static/lib/react.production.min.js"></script>
+                        <script type="text/javascript" src="/react_embed_demo/static/lib/react-dom.production.min.js"></script>
+                        <script type="text/javascript" src="/react_embed_demo/static/react-app/main.js"></script>
+                    </div>
+                </div>
+            </section>
+        </t>
+    </template>
+</odoo>

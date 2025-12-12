@@ -6,8 +6,7 @@ import logging
 import re
 from collections import namedtuple
 
-from odoo import api, exceptions, fields, models, tools
-from odoo.tools.translate import _
+from odoo import _, api, exceptions, fields, models, tools
 
 from ..fields import JobSerialized
 

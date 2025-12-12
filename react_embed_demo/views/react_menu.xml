@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <record id="action_react_demo" model="ir.actions.act_url">
+        <field name="name">React POS</field>
+        <field name="url">/react/demo</field>
+        <field name="target">self</field>
+    </record>
+
+    <menuitem id="menu_react_root" name="React POS" parent="base.menu_custom" sequence="99"/>
+    <menuitem id="menu_react_demo" name="Open POS" parent="menu_react_root" action="action_react_demo" sequence="1"/>
+</odoo>

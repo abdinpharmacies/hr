@@ -1,0 +1,34 @@
+<section class="oe_container">
+    <div class="oe_row oe_spaced">
+        <div class="oe_span12">
+            <h2 class="oe_slogan">React POS Embed (Offline)</h2>
+            <h3 class="oe_slogan">React UI inside Odoo 19 using ab_product, ab_customer, ab_sales, ab_store</h3>
+        </div>
+    </div>
+
+    <div class="oe_row oe_spaced">
+        <div class="oe_span6">
+            <h4>What it does</h4>
+            <ul>
+                <li>Offline React + ReactDOM vendored in <code>static/lib/</code>.</li>
+                <li>POS page at <code>/react/demo</code> (menu: Custom → React POS → Open POS).</li>
+                <li>JSON endpoints to fetch products/customers/stores and to create <code>ab_sales_header</code>/<code>ab_sales_line</code>.</li>
+            </ul>
+        </div>
+        <div class="oe_span6">
+            <h4>How to use</h4>
+            <ol>
+                <li>Ensure <code>replica_addons</code> is in <code>addons_path</code> and update apps.</li>
+                <li>Install the module “React POS Embed”.</li>
+                <li>Open the menu and pick a store, optional customer, add products, edit qty/price/discount, then “Save Invoice”.</li>
+            </ol>
+        </div>
+    </div>
+
+    <div class="oe_row oe_spaced">
+        <div class="oe_span12">
+            <h4>Swap your React build</h4>
+            <p>Replace files in <code>static/react-app/</code> (entry <code>main.js</code>, optional <code>style.css</code>) and adjust manifest assets if filenames change.</p>
+        </div>
+    </div>
+</section>

@@ -2,7 +2,7 @@
 
 {
     "name": "Job Queue",
-    "version": "19.0.2.0.2",
+    "version": "18.0.2.0.2",
     "author": "Camptocamp,ACSONE SA/NV,Odoo Community Association (OCA)",
     "website": "https://github.com/OCA/queue",
     "license": "LGPL-3",
@@ -27,7 +27,7 @@
             "/queue_job/static/src/views/**/*",
         ],
     },
-    "installable": True,
+    "installable": False,
     "development_status": "Mature",
     "maintainers": ["guewen"],
     "post_init_hook": "post_init_hook",
