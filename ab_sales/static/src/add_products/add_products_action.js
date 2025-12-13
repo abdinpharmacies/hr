@@ -30,6 +30,8 @@ class AbSalesAddProductsAction extends Component {
             products: [],
             selected: new Map(), // product_id -> {product, qty}
             selectionIndex: -1,
+            qtyBuffer: "",
+            qtyBufferProductId: null,
             applying: false,
         });
 
@@ -63,26 +65,40 @@ class AbSalesAddProductsAction extends Component {
                 el.select();
             }
         }, 0);
+        this.state.selectionIndex = -1;
+        this.state.qtyBuffer = "";
+        this.state.qtyBufferProductId = null;
     }
 
     onKeydown(ev) {
         const key = ev.key;
 
-        // F2: add first product from results
+        // F2: Apply (like the Apply button)
         if (key === "F2") {
             ev.preventDefault();
             if (this.state.loading || this.state.applying) {
                 return;
             }
-            const first = (this.state.products || [])[0];
-            if (first) {
-                this.addProduct(first);
+            if (this.selectedItems.length) {
+                this.apply();
             }
             return;
         }
 
-        // Arrow navigation + Enter apply within the popup
-        if (key !== "ArrowDown" && key !== "ArrowUp" && key !== "Enter") {
+        // Arrow navigation + Enter + qty typing within the popup
+        const isDigit = key.length === 1 && key >= "0" && key <= "9";
+        const isDot = key === ".";
+        const isBackspace = key === "Backspace";
+        const isEscape = key === "Escape";
+        if (
+            key !== "ArrowDown" &&
+            key !== "ArrowUp" &&
+            key !== "Enter" &&
+            !isDigit &&
+            !isDot &&
+            !isBackspace &&
+            !isEscape
+        ) {
             return;
         }
 
@@ -99,13 +115,63 @@ class AbSalesAddProductsAction extends Component {
             return;
         }
 
+        // Quantity typing for currently selected card (when search is NOT focused)
+        if (!isSearchFocused && this.state.selectionIndex >= 0 && (isDigit || isDot || isBackspace || isEscape)) {
+            ev.preventDefault();
+            const product = products[this.state.selectionIndex];
+            if (!product) {
+                return;
+            }
+            if (isEscape) {
+                this.state.qtyBuffer = "";
+                this.state.qtyBufferProductId = null;
+                return;
+            }
+            if (isBackspace) {
+                if (this.state.qtyBufferProductId === product.id) {
+                    this.state.qtyBuffer = (this.state.qtyBuffer || "").slice(0, -1);
+                    if (!this.state.qtyBuffer) {
+                        this.state.qtyBufferProductId = null;
+                    }
+                }
+                return;
+            }
+            // digit/dot
+            if (isDot) {
+                if ((this.state.qtyBufferProductId === product.id ? this.state.qtyBuffer : "").includes(".")) {
+                    return;
+                }
+            }
+            if (this.state.qtyBufferProductId !== product.id) {
+                this.state.qtyBuffer = "";
+                this.state.qtyBufferProductId = product.id;
+            }
+            this.state.qtyBuffer = `${this.state.qtyBuffer || ""}${key}`;
+            return;
+        }
+
         if (key === "Enter") {
             if (this.state.selectionIndex >= 0) {
                 ev.preventDefault();
                 const product = products[this.state.selectionIndex];
                 if (product) {
-                    this.addProduct(product);
+                    let qty = 1;
+                    if (this.state.qtyBufferProductId === product.id && this.state.qtyBuffer) {
+                        const parsed = parseFloat(this.state.qtyBuffer);
+                        if (Number.isFinite(parsed) && parsed > 0) {
+                            qty = parsed;
+                        }
+                    }
+                    this.addProduct(product, qty);
+                    this.state.qtyBuffer = "";
+                    this.state.qtyBufferProductId = null;
                     this._focusSearchSelectAll();
+                }
+            } else if (isSearchFocused) {
+                // In search: Enter behaves like Apply (if something is selected)
+                if (this.selectedItems.length && !this.state.applying) {
+                    ev.preventDefault();
+                    this.apply();
                 }
             } else if (!isSearchFocused) {
                 ev.preventDefault();
@@ -139,10 +205,14 @@ class AbSalesAddProductsAction extends Component {
         const products = this.state.products || [];
         if (!products.length) {
             this.state.selectionIndex = -1;
+            this.state.qtyBuffer = "";
+            this.state.qtyBufferProductId = null;
             return;
         }
         const next = Math.max(-1, Math.min(index, products.length - 1));
         this.state.selectionIndex = next;
+        this.state.qtyBuffer = "";
+        this.state.qtyBufferProductId = null;
         if (next >= 0) {
             const product = products[next];
             const container = this.cardsContainerRef.el;
@@ -174,6 +244,8 @@ class AbSalesAddProductsAction extends Component {
                 limit: 60,
             });
             this.state.selectionIndex = -1;
+            this.state.qtyBuffer = "";
+            this.state.qtyBufferProductId = null;
         } catch (e) {
             this.notification.add(e?.message || "Failed to load products.", { type: "danger" });
         } finally {
@@ -191,14 +263,14 @@ class AbSalesAddProductsAction extends Component {
         }, 150);
     }
 
-    addProduct(product) {
+    addProduct(product, qty = 1) {
         const key = product.id;
         const existing = this.state.selected.get(key);
         if (existing) {
-            existing.qty += 1;
+            existing.qty += qty;
             return;
         }
-        this.state.selected.set(key, { product, qty: 1 });
+        this.state.selected.set(key, { product, qty });
     }
 
     inc(item) {
