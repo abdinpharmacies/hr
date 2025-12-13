@@ -27,19 +27,19 @@
                                             <div role="button"
                                                  style="cursor:pointer; height: 88px;"
                                                  t-att-data-product-id="p.id"
-                                                 t-att-tabindex="idx === state.selectionIndex ? 0 : -1"
-                                                 t-attf-class="card o_ab_sales_product_card #{idx === state.selectionIndex ? 'border-primary shadow-sm' : ''}"
+                                                 t-att-tabindex="idx == state.selectionIndex ? 0 : -1"
+                                                 t-attf-class="card position-relative o_ab_sales_product_card #{idx == state.selectionIndex ? 'border-primary shadow-sm' : ''}"
                                                  t-on-click="() => this.addProduct(p)">
+                                                <t t-if="idx == state.selectionIndex and state.qtyBuffer and state.qtyBufferProductId == p.id">
+                                                    <div class="position-absolute top-0 end-0 m-1 badge bg-primary">
+                                                        <t t-esc="'Qty: ' + state.qtyBuffer"/>
+                                                    </div>
+                                                </t>
                                                 <div class="card-body p-2">
                                                     <div class="fw-semibold small text-truncate" t-esc="productLabel(p)"/>
                                                     <div class="d-flex justify-content-between align-items-center mt-2">
                                                         <small class="text-muted text-truncate" t-esc="p.code || ''"/>
-                                                        <div class="d-flex gap-1 align-items-center">
-                                                            <t t-if="idx === state.selectionIndex and state.qtyBuffer and state.qtyBufferProductId === p.id">
-                                                                <span class="badge bg-primary" t-esc="'Qty: ' + state.qtyBuffer"/>
-                                                            </t>
-                                                            <span class="badge bg-light text-dark" t-esc="formatPrice(p.default_price)"/>
-                                                        </div>
+                                                        <span class="badge bg-light text-dark" t-esc="formatPrice(p.default_price)"/>
                                                     </div>
                                                 </div>
                                             </div>
