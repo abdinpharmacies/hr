@@ -2,7 +2,7 @@
 
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
-import { Component, onWillStart, useState } from "@odoo/owl";
+import { Component, onMounted, onWillStart, useRef, useState } from "@odoo/owl";
 
 class AbSalesAddProductsAction extends Component {
     static template = "ab_sales.AddProductsAction";
@@ -19,6 +19,8 @@ class AbSalesAddProductsAction extends Component {
             null;
 
         this._productSearchTimer = null;
+
+        this.searchInputRef = useRef("searchInput");
 
         this.state = useState({
             headerId,
@@ -37,6 +39,11 @@ class AbSalesAddProductsAction extends Component {
 
         onWillStart(async () => {
             await this.loadProducts("");
+        });
+
+        onMounted(() => {
+            // Let the dialog mount/render first.
+            setTimeout(() => this.searchInputRef.el?.focus(), 0);
         });
     }
 
