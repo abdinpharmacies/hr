@@ -1,0 +1,161 @@
+/** @odoo-module **/
+
+import { registry } from "@web/core/registry";
+import { useService } from "@web/core/utils/hooks";
+import { Component, onWillStart, useState } from "@odoo/owl";
+
+class AbSalesAddProductsAction extends Component {
+    static template = "ab_sales.AddProductsAction";
+
+    setup() {
+        this.orm = useService("orm");
+        this.action = useService("action");
+        this.notification = useService("notification");
+
+        const headerId =
+            this.props?.action?.context?.active_id ||
+            (this.props?.action?.context?.active_ids || [])[0] ||
+            null;
+
+        this._productSearchTimer = null;
+
+        this.state = useState({
+            headerId,
+            loading: true,
+            query: "",
+            products: [],
+            selected: new Map(), // product_id -> {product, qty}
+            applying: false,
+        });
+
+        this.addProduct = this.addProduct.bind(this);
+        this.inc = this.inc.bind(this);
+        this.dec = this.dec.bind(this);
+        this.apply = this.apply.bind(this);
+        this.back = this.back.bind(this);
+
+        onWillStart(async () => {
+            await this.loadProducts("");
+        });
+    }
+
+    formatPrice(value) {
+        const numberValue = typeof value === "number" ? value : parseFloat(value || 0);
+        if (Number.isFinite(numberValue)) {
+            return numberValue.toFixed(2);
+        }
+        return "0.00";
+    }
+
+    productLabel(p) {
+        return p.name || p.product_card_name || `${p.code || ""}`.trim() || `#${p.id}`;
+    }
+
+    async loadProducts(query) {
+        this.state.loading = true;
+        try {
+            this.state.products = await this.orm.call("ab_sales.ui_api", "search_products", [], {
+                query: query || "",
+                limit: 60,
+            });
+        } catch (e) {
+            this.notification.add(e?.message || "Failed to load products.", { type: "danger" });
+        } finally {
+            this.state.loading = false;
+        }
+    }
+
+    onSearch(ev) {
+        this.state.query = ev.target.value || "";
+        if (this._productSearchTimer) {
+            clearTimeout(this._productSearchTimer);
+        }
+        this._productSearchTimer = setTimeout(async () => {
+            await this.loadProducts(this.state.query);
+        }, 150);
+    }
+
+    addProduct(product) {
+        const key = product.id;
+        const existing = this.state.selected.get(key);
+        if (existing) {
+            existing.qty += 1;
+            return;
+        }
+        this.state.selected.set(key, { product, qty: 1 });
+    }
+
+    inc(item) {
+        item.qty += 1;
+    }
+
+    dec(item) {
+        item.qty -= 1;
+        if (item.qty <= 0) {
+            this.state.selected.delete(item.product.id);
+        }
+    }
+
+    get selectedItems() {
+        return Array.from(this.state.selected.values());
+    }
+
+    get selectedCount() {
+        let count = 0;
+        for (const item of this.state.selected.values()) {
+            count += item.qty;
+        }
+        return count;
+    }
+
+    async apply() {
+        if (!this.state.headerId) {
+            this.notification.add("No active sales header.", { type: "danger" });
+            return;
+        }
+        const items = this.selectedItems.map((i) => ({ product_id: i.product.id, qty: i.qty }));
+        if (!items.length) {
+            this.notification.add("Select at least one product.", { type: "warning" });
+            return;
+        }
+
+        this.state.applying = true;
+        try {
+            const res = await this.orm.call("ab_sales.ui_api", "apply_products", [], {
+                header_id: this.state.headerId,
+                items,
+            });
+            this.notification.add(`Added lines: ${res.created}, updated: ${res.updated}`, { type: "success" });
+            this.state.selected.clear();
+            await this.back({ reload: true });
+        } catch (e) {
+            this.notification.add(e?.message || "Failed to apply products.", { type: "danger" });
+        } finally {
+            this.state.applying = false;
+        }
+    }
+
+    async back({ reload } = { reload: false }) {
+        if (!this.state.headerId) {
+            await this.action.doAction({ type: "ir.actions.act_window_close" });
+            return;
+        }
+        await this.action.doAction(
+            {
+                type: "ir.actions.act_window",
+                res_model: "ab_sales_header",
+                res_id: this.state.headerId,
+                views: [[false, "form"]],
+                target: "current",
+            },
+            { clearBreadcrumbs: false }
+        );
+        if (reload) {
+            // Best-effort: force a reload of the current view so new lines appear immediately.
+            await this.action.doAction({ type: "ir.actions.client", tag: "reload" });
+        }
+    }
+}
+
+registry.category("actions").add("ab_sales.add_products", AbSalesAddProductsAction);
+

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_sales.AddProductsAction">
+        <div class="o_ab_sales_add_products container-fluid py-3">
+            <div class="d-flex align-items-center justify-content-between mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <button class="btn btn-outline-secondary" t-on-click="back">Back</button>
+                    <h3 class="m-0">Add Products</h3>
+                </div>
+                <button class="btn btn-primary" t-on-click="apply" t-att-disabled="state.applying || state.loading">
+                    <t t-if="state.applying">Applying…</t>
+                    <t t-else="">Apply (<t t-esc="selectedCount"/>)</t>
+                </button>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-12 col-lg-8">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="mb-2">
+                                <label class="form-label">Search</label>
+                                <input class="form-control" placeholder="Type name/code…" t-on-input="onSearch"/>
+                            </div>
+                            <t t-if="state.loading">
+                                <div class="text-muted">Loading…</div>
+                            </t>
+                            <t t-else="">
+                                <div class="row row-cols-1 row-cols-md-3 g-2" style="max-height: 65vh; overflow:auto;">
+                                    <t t-foreach="state.products" t-as="p" t-key="p.id">
+                                        <div class="col">
+                                            <div class="card h-100" role="button" style="cursor:pointer;" t-on-click="() => this.addProduct(p)">
+                                                <div class="card-body p-2">
+                                                    <div class="fw-semibold small text-truncate" t-esc="productLabel(p)"/>
+                                                    <div class="d-flex justify-content-between align-items-center mt-2">
+                                                        <small class="text-muted text-truncate" t-esc="p.code || ''"/>
+                                                        <span class="badge bg-light text-dark" t-esc="formatPrice(p.default_price)"/>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </t>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 col-lg-4">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <strong>Selected</strong>
+                                <span class="text-muted" t-esc="selectedCount"/>
+                            </div>
+                            <t t-if="!selectedItems.length">
+                                <div class="text-muted">Click products to add them.</div>
+                            </t>
+                            <t t-else="">
+                                <div class="list-group" style="max-height: 65vh; overflow:auto;">
+                                    <t t-foreach="selectedItems" t-as="it" t-key="it.product.id">
+                                        <div class="list-group-item d-flex align-items-center justify-content-between">
+                                            <div class="me-2" style="min-width: 0;">
+                                                <div class="small text-truncate" t-esc="productLabel(it.product)"/>
+                                                <small class="text-muted" t-esc="it.product.code || ''"/>
+                                            </div>
+                                            <div class="btn-group">
+                                                <button class="btn btn-outline-secondary" t-on-click="() => this.dec(it)">-</button>
+                                                <button class="btn btn-outline-secondary disabled" t-esc="it.qty"/>
+                                                <button class="btn btn-outline-secondary" t-on-click="() => this.inc(it)">+</button>
+                                            </div>
+                                        </div>
+                                    </t>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>
+

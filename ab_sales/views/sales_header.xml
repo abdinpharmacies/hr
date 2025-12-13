@@ -8,6 +8,7 @@
                 <form string="ab_sales_header_form">
                     <header>
                         <button name="action_submit" type="object" string="Submit" class="btn-primary"/>
+                        <button name="action_open_add_products" type="object" string="Add Products" class="btn-secondary"/>
                     </header>
                     <sheet>
                         <div class="oe_button_box" name="button_box">

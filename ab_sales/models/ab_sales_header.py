@@ -326,6 +326,14 @@ class AbdinSalesHeader(models.Model):
     new_customer_phone = fields.Char()
     new_customer_address = fields.Char()
 
+    def action_open_add_products(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.client",
+            "tag": "ab_sales.add_products",
+            "context": dict(self.env.context, active_id=self.id, active_ids=[self.id]),
+        }
+
     # --------------------- New customer validation --------------------- #
     def _validate_new_customer(self):
         rec = self

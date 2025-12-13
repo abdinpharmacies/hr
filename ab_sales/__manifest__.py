@@ -19,7 +19,9 @@
     ],
     'assets': {
         'web.assets_backend': [
-            'ab_sales/static/src/js/many2one_search_more_f1.js'
+            'ab_sales/static/src/js/many2one_search_more_f1.js',
+            'ab_sales/static/src/add_products/**/*.js',
+            'ab_sales/static/src/add_products/**/*.xml',
         ],
     },
 
