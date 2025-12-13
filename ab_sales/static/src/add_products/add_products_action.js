@@ -51,6 +51,20 @@ class AbSalesAddProductsAction extends Component {
         });
     }
 
+    _focusSearchSelectAll() {
+        const el = this.searchInputRef.el;
+        if (!el) {
+            return;
+        }
+        // In dialogs, focusing/selecting is sometimes ignored unless deferred.
+        setTimeout(() => {
+            el.focus();
+            if (typeof el.select === "function") {
+                el.select();
+            }
+        }, 0);
+    }
+
     onKeydown(ev) {
         const key = ev.key;
 
@@ -91,6 +105,7 @@ class AbSalesAddProductsAction extends Component {
                 const product = products[this.state.selectionIndex];
                 if (product) {
                     this.addProduct(product);
+                    this._focusSearchSelectAll();
                 }
             } else if (!isSearchFocused) {
                 ev.preventDefault();
@@ -114,7 +129,7 @@ class AbSalesAddProductsAction extends Component {
         if (this.state.selectionIndex <= 0) {
             // Back to search
             this.state.selectionIndex = -1;
-            this.searchInputRef.el?.focus();
+            this._focusSearchSelectAll();
             return;
         }
         this._setSelectionIndex(this.state.selectionIndex - 1);
