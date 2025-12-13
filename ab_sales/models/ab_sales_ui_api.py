@@ -82,6 +82,16 @@ class AbSalesUiApi(models.TransientModel):
         updated = 0
 
         existing_lines_by_product = {l.product_id.id: l for l in header.line_ids}
+        product_ids = []
+        for item in items:
+            try:
+                pid = int((item or {}).get("product_id") or 0)
+            except Exception:
+                pid = 0
+            if pid:
+                product_ids.append(pid)
+        products = self.env["ab_product"].browse(list(set(product_ids))).exists()
+        default_price_by_product = {p.id: (p.default_price or 0.0) for p in products}
 
         for item in items:
             item = item or {}
@@ -99,7 +109,10 @@ class AbSalesUiApi(models.TransientModel):
                 line = existing_lines_by_product[product_id]
                 current_qty = float(getattr(line, "qty", 0.0) or 0.0)
                 new_qty = current_qty + qty
-                write_vals = self._filter_vals("ab_sales_line", {"qty_str": str(new_qty)})
+                write_vals = {"qty_str": str(new_qty)}
+                if header.status != "saved":
+                    write_vals["sell_price"] = default_price_by_product.get(product_id, 0.0)
+                write_vals = self._filter_vals("ab_sales_line", write_vals)
                 if write_vals:
                     line.write(write_vals)
                     updated += 1
@@ -111,6 +124,8 @@ class AbSalesUiApi(models.TransientModel):
                 "product_id": product_id,
                 "qty_str": str(qty),
             }
+            if header.status != "saved":
+                create_vals["sell_price"] = default_price_by_product.get(product_id, 0.0)
             create_vals = self._filter_vals("ab_sales_line", create_vals)
             new_line = SalesLine.create(create_vals)
             created += 1
