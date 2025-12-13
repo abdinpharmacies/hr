@@ -10,6 +10,7 @@ class AbPosAction extends Component {
     setup() {
         this.orm = useService("orm");
         this.notification = useService("notification");
+        this._productSearchTimer = null;
 
         this.state = useState({
             loading: true,
@@ -67,10 +68,20 @@ class AbPosAction extends Component {
 
     async onSearchProducts(ev) {
         this.state.productQuery = ev.target.value || "";
-        this.state.products = await this.orm.call("ab_pos.api", "search_products", [], {
-            query: this.state.productQuery,
-            limit: 50,
-        });
+        if (this._productSearchTimer) {
+            clearTimeout(this._productSearchTimer);
+        }
+        this._productSearchTimer = setTimeout(async () => {
+            try {
+                const query = this.state.productQuery;
+                this.state.products = await this.orm.call("ab_pos.api", "search_products", [], {
+                    query,
+                    limit: 50,
+                });
+            } catch (e) {
+                this.notification.add(e?.message || "Failed to search products.", { type: "danger" });
+            }
+        }, 150);
     }
 
     async onSearchCustomers(ev) {

@@ -65,14 +65,19 @@
                                     <label class="form-label">Products</label>
                                     <input class="form-control" placeholder="Search product…" t-on-input="onSearchProducts"/>
                                 </div>
-                                <div class="list-group" style="max-height: 520px; overflow:auto;">
+                                <div class="row row-cols-1 row-cols-md-2 g-2" style="max-height: 520px; overflow:auto;">
                                     <t t-foreach="state.products" t-as="p" t-key="p.id">
-                                        <button type="button" class="list-group-item list-group-item-action" t-on-click="() => this.addProduct(p)">
-                                            <div class="d-flex justify-content-between">
-                                                <span t-esc="productLabel(p)"/>
-                                                <small class="text-muted" t-esc="formatPrice(p.default_price)"/>
+                                        <div class="col">
+                                            <div class="card h-100" role="button" style="cursor:pointer;" t-on-click="() => this.addProduct(p)">
+                                                <div class="card-body p-2">
+                                                    <div class="fw-semibold small text-truncate" t-esc="productLabel(p)"/>
+                                                    <div class="d-flex justify-content-between align-items-center mt-2">
+                                                        <small class="text-muted text-truncate" t-esc="p.code || ''"/>
+                                                        <span class="badge bg-light text-dark" t-esc="formatPrice(p.default_price)"/>
+                                                    </div>
+                                                </div>
                                             </div>
-                                        </button>
+                                        </div>
                                     </t>
                                 </div>
                             </div>
