@@ -151,8 +151,11 @@ class AbSalesAddProductsAction extends Component {
             });
             this.notification.add(`Added lines: ${res.created}, updated: ${res.updated}`, { type: "success" });
             this.state.selected.clear();
-            const actionService = this.action;
-            await actionService.doAction({ type: "ir.actions.act_window_close" });
+            if (this.env.dialogData?.close) {
+                await this.env.dialogData.close({ ab_sales_refresh: true });
+            } else {
+                await this.action.doAction({ type: "ir.actions.act_window_close" });
+            }
         } catch (e) {
             this.notification.add(e?.message || "Failed to apply products.", { type: "danger" });
         } finally {

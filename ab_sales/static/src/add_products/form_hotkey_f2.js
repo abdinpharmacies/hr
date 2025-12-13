@@ -16,6 +16,14 @@ patch(FormController.prototype, {
         });
     },
 
+    async _abSalesReloadIfRequested(closeParams) {
+        if (!closeParams?.ab_sales_refresh) {
+            return;
+        }
+        // reload current record so new lines appear
+        await this.model.load();
+    },
+
     async _abSalesOnKeydown(ev) {
         if (ev.key !== "F2") {
             return;
@@ -52,9 +60,23 @@ patch(FormController.prototype, {
                 resId,
                 resIds: [resId],
                 context: this.props.context,
+                onClose: (closeParams) => this._abSalesReloadIfRequested(closeParams),
             });
         } finally {
             this._abSalesF2Busy = false;
         }
+    },
+
+    async beforeExecuteActionButton(clickParams) {
+        // Ensure Add Products opened from the form button reloads the record only
+        // when the dialog is closed after applying.
+        if (
+            clickParams?.type === "object" &&
+            clickParams?.name === "action_open_add_products" &&
+            clickParams?.resModel === "ab_sales_header"
+        ) {
+            clickParams.onClose = (closeParams) => this._abSalesReloadIfRequested(closeParams);
+        }
+        return super.beforeExecuteActionButton(...arguments);
     },
 });
