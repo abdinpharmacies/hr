@@ -21,7 +21,7 @@
                                 <input class="form-control" placeholder="Type name/code…" t-on-input="onSearch" t-ref="searchInput"/>
                             </div>
                             <div class="position-relative flex-grow-1" style="min-height: 0;">
-                                <div class="row row-cols-1 row-cols-md-2 g-2 h-100 overflow-auto">
+                                <div class="row row-cols-1 row-cols-md-2 g-2 h-100 overflow-auto align-items-start align-content-start">
                                     <t t-foreach="state.products" t-as="p" t-key="p.id">
                                         <div class="col">
                                             <div class="card" role="button" style="cursor:pointer; height: 88px;" t-on-click="() => this.addProduct(p)">

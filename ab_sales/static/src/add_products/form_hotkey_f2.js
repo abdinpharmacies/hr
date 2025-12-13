@@ -9,10 +9,14 @@ patch(FormController.prototype, {
     setup() {
         super.setup(...arguments);
         this.abSalesAddProductsNotification = useService("notification");
-        useExternalListener(window, "keydown", (ev) => this._abSalesOnKeydown(ev));
+        this._abSalesF2Busy = false;
+        useExternalListener(window, "keydown", (ev) => {
+            // don't block the UI thread; ignore returned promise
+            this._abSalesOnKeydown(ev);
+        });
     },
 
-    _abSalesOnKeydown(ev) {
+    async _abSalesOnKeydown(ev) {
         if (ev.key !== "F2") {
             return;
         }
@@ -22,24 +26,35 @@ patch(FormController.prototype, {
         if (this.props.resModel !== "ab_sales_header") {
             return;
         }
-        const resId = this.model?.root?.resId;
-        if (!resId) {
-            this.abSalesAddProductsNotification.add("Save the record first.", { type: "warning" });
-            return;
-        }
 
         ev.preventDefault();
         ev.stopPropagation();
         ev.stopImmediatePropagation();
 
-        this.actionService.doActionButton({
-            type: "object",
-            name: "action_open_add_products",
-            resModel: "ab_sales_header",
-            resId,
-            resIds: [resId],
-            context: this.props.context,
-        });
+        if (this._abSalesF2Busy) {
+            return;
+        }
+        this._abSalesF2Busy = true;
+        try {
+            let resId = this.model?.root?.resId;
+            if (!resId) {
+                const saved = await this.saveButtonClicked({}); // save & stay on form
+                resId = this.model?.root?.resId;
+                if (!saved || !resId) {
+                    return;
+                }
+            }
+
+            await this.actionService.doActionButton({
+                type: "object",
+                name: "action_open_add_products",
+                resModel: "ab_sales_header",
+                resId,
+                resIds: [resId],
+                context: this.props.context,
+            });
+        } finally {
+            this._abSalesF2Busy = false;
+        }
     },
 });
-
