@@ -77,6 +77,7 @@ class AbSalesUiApi(models.TransientModel):
             raise UserError(_("Invalid items payload."))
 
         SalesLine = self.env["ab_sales_line"]
+        lines_to_recompute = SalesLine.browse()
         created = 0
         updated = 0
 
@@ -102,6 +103,7 @@ class AbSalesUiApi(models.TransientModel):
                 if write_vals:
                     line.write(write_vals)
                     updated += 1
+                    lines_to_recompute |= line
                 continue
 
             create_vals = {
@@ -110,8 +112,12 @@ class AbSalesUiApi(models.TransientModel):
                 "qty_str": str(qty),
             }
             create_vals = self._filter_vals("ab_sales_line", create_vals)
-            SalesLine.create(create_vals)
+            new_line = SalesLine.create(create_vals)
             created += 1
+            lines_to_recompute |= new_line
+
+        # Recompute inventory JSON after applying products (if supported by the model).
+        if lines_to_recompute and hasattr(lines_to_recompute, "_recompute_inventory_json"):
+            lines_to_recompute._recompute_inventory_json()
 
         return {"created": created, "updated": updated}
-
