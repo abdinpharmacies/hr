@@ -21,10 +21,15 @@
                                 <input class="form-control" placeholder="Type name/code…" t-on-input="onSearch" t-ref="searchInput"/>
                             </div>
                             <div class="position-relative flex-grow-1" style="min-height: 0;">
-                                <div class="row row-cols-1 row-cols-md-2 g-2 h-100 overflow-auto align-items-start align-content-start">
-                                    <t t-foreach="state.products" t-as="p" t-key="p.id">
+                                <div class="row row-cols-1 g-2 h-100 overflow-auto align-items-start align-content-start" t-ref="cardsContainer">
+                                    <t t-foreach="state.products" t-as="p" t-key="p.id" t-foreach-index="idx">
                                         <div class="col">
-                                            <div class="card" role="button" style="cursor:pointer; height: 88px;" t-on-click="() => this.addProduct(p)">
+                                            <div role="button"
+                                                 style="cursor:pointer; height: 88px;"
+                                                 t-att-data-product-id="p.id"
+                                                 t-att-tabindex="idx === state.selectionIndex ? 0 : -1"
+                                                 t-attf-class="card o_ab_sales_product_card #{idx === state.selectionIndex ? 'border-primary shadow-sm' : ''}"
+                                                 t-on-click="() => this.addProduct(p)">
                                                 <div class="card-body p-2">
                                                     <div class="fw-semibold small text-truncate" t-esc="productLabel(p)"/>
                                                     <div class="d-flex justify-content-between align-items-center mt-2">

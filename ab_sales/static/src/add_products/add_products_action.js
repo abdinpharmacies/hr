@@ -21,6 +21,7 @@ class AbSalesAddProductsAction extends Component {
         this._productSearchTimer = null;
 
         this.searchInputRef = useRef("searchInput");
+        this.cardsContainerRef = useRef("cardsContainer");
 
         this.state = useState({
             headerId,
@@ -28,6 +29,7 @@ class AbSalesAddProductsAction extends Component {
             query: "",
             products: [],
             selected: new Map(), // product_id -> {product, qty}
+            selectionIndex: -1,
             applying: false,
         });
 
@@ -50,16 +52,90 @@ class AbSalesAddProductsAction extends Component {
     }
 
     onKeydown(ev) {
-        if (ev.key !== "F2") {
+        const key = ev.key;
+
+        // F2: add first product from results
+        if (key === "F2") {
+            ev.preventDefault();
+            if (this.state.loading || this.state.applying) {
+                return;
+            }
+            const first = (this.state.products || [])[0];
+            if (first) {
+                this.addProduct(first);
+            }
             return;
         }
-        ev.preventDefault();
+
+        // Arrow navigation + Enter apply within the popup
+        if (key !== "ArrowDown" && key !== "ArrowUp" && key !== "Enter") {
+            return;
+        }
+
+        // Ignore Enter in the search field (allow default) if nothing is selected
+        // to avoid blocking form submission behavior in some environments.
+        const activeEl = document.activeElement;
+        const isSearchFocused = activeEl === this.searchInputRef.el;
+
         if (this.state.loading || this.state.applying) {
             return;
         }
-        const first = (this.state.products || [])[0];
-        if (first) {
-            this.addProduct(first);
+        const products = this.state.products || [];
+        if (!products.length) {
+            return;
+        }
+
+        if (key === "Enter") {
+            if (this.state.selectionIndex >= 0) {
+                ev.preventDefault();
+                const product = products[this.state.selectionIndex];
+                if (product) {
+                    this.addProduct(product);
+                }
+            } else if (!isSearchFocused) {
+                ev.preventDefault();
+            }
+            return;
+        }
+
+        // ArrowDown / ArrowUp
+        ev.preventDefault();
+
+        if (key === "ArrowDown") {
+            if (this.state.selectionIndex < 0) {
+                this._setSelectionIndex(0);
+            } else {
+                this._setSelectionIndex(Math.min(this.state.selectionIndex + 1, products.length - 1));
+            }
+            return;
+        }
+
+        // ArrowUp
+        if (this.state.selectionIndex <= 0) {
+            // Back to search
+            this.state.selectionIndex = -1;
+            this.searchInputRef.el?.focus();
+            return;
+        }
+        this._setSelectionIndex(this.state.selectionIndex - 1);
+    }
+
+    _setSelectionIndex(index) {
+        const products = this.state.products || [];
+        if (!products.length) {
+            this.state.selectionIndex = -1;
+            return;
+        }
+        const next = Math.max(-1, Math.min(index, products.length - 1));
+        this.state.selectionIndex = next;
+        if (next >= 0) {
+            const product = products[next];
+            const container = this.cardsContainerRef.el;
+            if (container && product) {
+                const card = container.querySelector(`[data-product-id="${product.id}"]`);
+                card?.scrollIntoView?.({ block: "nearest" });
+                card?.focus?.();
+            }
         }
     }
 
@@ -82,6 +158,7 @@ class AbSalesAddProductsAction extends Component {
                 query: query || "",
                 limit: 60,
             });
+            this.state.selectionIndex = -1;
         } catch (e) {
             this.notification.add(e?.message || "Failed to load products.", { type: "danger" });
         } finally {
