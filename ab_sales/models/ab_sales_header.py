@@ -331,7 +331,14 @@ class AbdinSalesHeader(models.Model):
         return {
             "type": "ir.actions.client",
             "tag": "ab_sales.add_products",
-            "context": dict(self.env.context, active_id=self.id, active_ids=[self.id]),
+            "name": _("Add Products"),
+            "target": "new",
+            "context": dict(
+                self.env.context,
+                active_id=self.id,
+                active_ids=[self.id],
+                dialog_size="large",
+            ),
         }
 
     # --------------------- New customer validation --------------------- #

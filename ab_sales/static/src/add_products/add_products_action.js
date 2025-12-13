@@ -6,6 +6,7 @@ import { Component, onWillStart, useState } from "@odoo/owl";
 
 class AbSalesAddProductsAction extends Component {
     static template = "ab_sales.AddProductsAction";
+    static target = "new";
 
     setup() {
         this.orm = useService("orm");
@@ -127,7 +128,9 @@ class AbSalesAddProductsAction extends Component {
             });
             this.notification.add(`Added lines: ${res.created}, updated: ${res.updated}`, { type: "success" });
             this.state.selected.clear();
-            await this.back({ reload: true });
+            const actionService = this.action;
+            await actionService.doAction({ type: "ir.actions.act_window_close" });
+            await actionService.doAction({ type: "ir.actions.client", tag: "reload" });
         } catch (e) {
             this.notification.add(e?.message || "Failed to apply products.", { type: "danger" });
         } finally {
@@ -135,27 +138,9 @@ class AbSalesAddProductsAction extends Component {
         }
     }
 
-    async back({ reload } = { reload: false }) {
-        if (!this.state.headerId) {
-            await this.action.doAction({ type: "ir.actions.act_window_close" });
-            return;
-        }
-        await this.action.doAction(
-            {
-                type: "ir.actions.act_window",
-                res_model: "ab_sales_header",
-                res_id: this.state.headerId,
-                views: [[false, "form"]],
-                target: "current",
-            },
-            { clearBreadcrumbs: false }
-        );
-        if (reload) {
-            // Best-effort: force a reload of the current view so new lines appear immediately.
-            await this.action.doAction({ type: "ir.actions.client", tag: "reload" });
-        }
+    async back() {
+        await this.action.doAction({ type: "ir.actions.act_window_close" });
     }
 }
 
 registry.category("actions").add("ab_sales.add_products", AbSalesAddProductsAction);
-
