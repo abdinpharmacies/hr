@@ -2,7 +2,7 @@
 
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
-import { Component, onMounted, onWillStart, useRef, useState } from "@odoo/owl";
+import { Component, onMounted, onWillStart, useExternalListener, useRef, useState } from "@odoo/owl";
 
 class AbSalesAddProductsAction extends Component {
     static template = "ab_sales.AddProductsAction";
@@ -37,6 +37,8 @@ class AbSalesAddProductsAction extends Component {
         this.apply = this.apply.bind(this);
         this.back = this.back.bind(this);
 
+        useExternalListener(window, "keydown", (ev) => this.onKeydown(ev));
+
         onWillStart(async () => {
             await this.loadProducts("");
         });
@@ -45,6 +47,20 @@ class AbSalesAddProductsAction extends Component {
             // Let the dialog mount/render first.
             setTimeout(() => this.searchInputRef.el?.focus(), 0);
         });
+    }
+
+    onKeydown(ev) {
+        if (ev.key !== "F2") {
+            return;
+        }
+        ev.preventDefault();
+        if (this.state.loading || this.state.applying) {
+            return;
+        }
+        const first = (this.state.products || [])[0];
+        if (first) {
+            this.addProduct(first);
+        }
     }
 
     formatPrice(value) {
@@ -137,7 +153,6 @@ class AbSalesAddProductsAction extends Component {
             this.state.selected.clear();
             const actionService = this.action;
             await actionService.doAction({ type: "ir.actions.act_window_close" });
-            await actionService.doAction({ type: "ir.actions.client", tag: "reload" });
         } catch (e) {
             this.notification.add(e?.message || "Failed to apply products.", { type: "danger" });
         } finally {

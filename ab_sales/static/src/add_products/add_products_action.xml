@@ -10,7 +10,6 @@
                         <t t-else="">Apply (<t t-esc="selectedCount"/>)</t>
                     </button>
                 </div>
-                <button class="btn btn-outline-secondary" t-on-click="back">Close</button>
             </div>
 
             <div class="row g-3">
@@ -25,7 +24,7 @@
                                 <div class="row row-cols-1 row-cols-md-2 g-2 h-100 overflow-auto">
                                     <t t-foreach="state.products" t-as="p" t-key="p.id">
                                         <div class="col">
-                                            <div class="card h-100" role="button" style="cursor:pointer;" t-on-click="() => this.addProduct(p)">
+                                            <div class="card" role="button" style="cursor:pointer; height: 88px;" t-on-click="() => this.addProduct(p)">
                                                 <div class="card-body p-2">
                                                     <div class="fw-semibold small text-truncate" t-esc="productLabel(p)"/>
                                                     <div class="d-flex justify-content-between align-items-center mt-2">
