@@ -31,9 +31,13 @@
                                                  t-attf-class="card position-relative o_ab_sales_product_card #{idx == state.selectionIndex ? 'border-primary shadow-sm' : ''}"
                                                  t-on-click="() => this.addProduct(p)">
                                                 <t t-if="idx == state.selectionIndex and state.qtyBuffer and state.qtyBufferProductId == p.id">
-                                                    <div class="position-absolute top-0 end-0 m-1 badge bg-primary">
+                                                    <span class="position-absolute top-0 end-0 m-1 badge bg-primary" style="z-index:2;">
                                                         <t t-esc="'Qty: ' + state.qtyBuffer"/>
-                                                    </div>
+                                                    </span>
+                                                    <span class="position-absolute top-50 start-50 translate-middle fw-bold text-primary"
+                                                          style="z-index:1; opacity:0.14; font-size:34px; pointer-events:none;">
+                                                        <t t-esc="state.qtyBuffer"/>
+                                                    </span>
                                                 </t>
                                                 <div class="card-body p-2">
                                                     <div class="fw-semibold small text-truncate" t-esc="productLabel(p)"/>
