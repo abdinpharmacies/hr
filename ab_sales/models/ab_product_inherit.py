@@ -142,10 +142,24 @@ class AbProduct(models.Model):
             max_qty = max([q for _, __, q in prod_rows] or [0.0]) or 0.0
 
             table_rows = []
+            cur_area_key = None
             for store_serial, store_area, qty in prod_rows:
                 store_code, store_name = store_map.get(store_serial, ("", "—"))  # store_code unused (intentionally)
                 store_name = html_escape(store_name or "—")
-                store_area = html_escape(store_area or "—")
+                area_key = (store_area or "—")
+                store_area = html_escape(area_key)
+
+                if cur_area_key is not None and area_key != cur_area_key:
+                    table_rows.append(
+                        """
+                        <tr>
+                            <td colspan="2" class="py-0">
+                                <hr class="my-2"/>
+                            </td>
+                        </tr>
+                        """
+                    )
+                cur_area_key = area_key
                 pct = 0
                 if max_qty > 0:
                     pct = max(2, int(round((qty / max_qty) * 100)))
