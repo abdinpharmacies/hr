@@ -202,7 +202,10 @@ class AbSalesAddProductsAction extends Component {
                     this.addProduct(product, qty);
                     this.state.qtyBuffer = "";
                     this.state.qtyBufferProductId = null;
-                    this._focusSearchSelectAll();
+                    // Keep the selection on the product card; go back to search only on ArrowUp.
+                    const container = this.cardsContainerRef.el;
+                    const card = container?.querySelector?.(`[data-product-id="${product.id}"]`);
+                    card?.focus?.();
                 }
             } else if (!isSearchFocused) {
                 ev.preventDefault();
