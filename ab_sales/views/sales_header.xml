@@ -8,6 +8,12 @@
                 <form string="ab_sales_header_form">
                     <header>
                         <button name="action_submit" type="object" string="Submit" class="btn-primary"/>
+                        <button name="%(ab_sales.ab_sales_return_header_action_new)d"
+                                type="action"
+                                string="Return"
+                                class="btn-danger"
+                                context="{'default_store_id': store_id, 'default_origin_header_id': eplus_serial, 'dialog_size': 'large'}"
+                                invisible="status != 'saved' or not eplus_serial"/>
                         <button name="action_open_add_products" type="object" string="Add Products"
                                 class="btn-secondary" data-hotkey="f2"/>
                     </header>

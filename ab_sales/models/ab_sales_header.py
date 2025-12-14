@@ -341,6 +341,27 @@ class AbdinSalesHeader(models.Model):
             ),
         }
 
+    def action_open_sales_return(self):
+        self.ensure_one()
+        if not self.store_id:
+            raise UserError(_("Please select a Store first."))
+        if not self.eplus_serial:
+            raise UserError(_("Please Submit this invoice first."))
+
+        action = self.env.ref('ab_sales.ab_sales_return_header_action').read()[0]
+        action.update({
+            'name': _("Sales Return"),
+            'view_mode': 'form',
+            'views': [(self.env.ref('ab_sales.ab_sales_return_header_view_form').id, 'form')],
+            'target': 'new',
+            'context': dict(
+                self.env.context,
+                default_store_id=self.store_id.id,
+                default_origin_header_id=int(self.eplus_serial),
+            ),
+        })
+        return action
+
     # --------------------- New customer validation --------------------- #
     def _validate_new_customer(self):
         rec = self
