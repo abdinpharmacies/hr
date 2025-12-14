@@ -54,7 +54,7 @@ class InventoryEplus(models.Model):
                         if not inv_line:
                             inv_line = eInv.create({'product_eplus_serial': prod_eplus_ser, 'balance': balance})
 
-                        if math.isclose(balance, inv_line.balance, abs_tol=0.01):
+                        if not math.isclose(balance, inv_line.balance, abs_tol=0.01):
                             inv_line.write({'balance': balance})
 
                     self.search([('product_eplus_serial', 'not in', has_bal_list)]).write({'balance': 0})
