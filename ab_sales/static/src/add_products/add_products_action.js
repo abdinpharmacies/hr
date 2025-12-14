@@ -27,6 +27,7 @@ class AbSalesAddProductsAction extends Component {
             headerId,
             loading: true,
             query: "",
+            hasBalanceOnly: true,
             products: [],
             selected: new Map(), // product_id -> {product, qty}
             selectionIndex: -1,
@@ -41,6 +42,7 @@ class AbSalesAddProductsAction extends Component {
         this.apply = this.apply.bind(this);
         this.back = this.back.bind(this);
         this.onSearchKeydown = this.onSearchKeydown.bind(this);
+        this.onHasBalanceChange = this.onHasBalanceChange.bind(this);
 
         // Hotkey -> handler mapping (keep current behavior).
         this.shortcutHandlers = new Map([
@@ -327,6 +329,14 @@ class AbSalesAddProductsAction extends Component {
         return "0.00";
     }
 
+    formatQty(value) {
+        const numberValue = typeof value === "number" ? value : parseFloat(value || 0);
+        if (Number.isFinite(numberValue)) {
+            return numberValue.toFixed(2);
+        }
+        return "0.00";
+    }
+
     productLabel(p) {
         return p.name || p.product_card_name || `${p.code || ""}`.trim() || `#${p.id}`;
     }
@@ -337,6 +347,8 @@ class AbSalesAddProductsAction extends Component {
             this.state.products = await this.orm.call("ab_sales_ui_api", "search_products", [], {
                 query: query || "",
                 limit: 60,
+                has_balance: this.state.hasBalanceOnly,
+                header_id: this.state.headerId,
             });
             this.state.selectionIndex = -1;
             this.state.qtyBuffer = "";
@@ -356,6 +368,11 @@ class AbSalesAddProductsAction extends Component {
         this._productSearchTimer = setTimeout(async () => {
             await this.loadProducts(this.state.query);
         }, 150);
+    }
+
+    async onHasBalanceChange(ev) {
+        this.state.hasBalanceOnly = !!ev.target.checked;
+        await this.loadProducts(this.state.query);
     }
 
     addProduct(product, qty = 1) {

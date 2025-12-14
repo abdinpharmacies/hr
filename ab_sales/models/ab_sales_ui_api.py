@@ -11,6 +11,72 @@ class AbSalesUiApi(models.TransientModel):
     create_date = fields.Datetime(readonly=True)
 
     @api.model
+    def _inventory_balance_by_serial(self, product_serials, store_id=None):
+        """
+        Return dict: {product_eplus_serial: balance}
+
+        Prefers store-specific balances when present, otherwise falls back to
+        store_id IS NULL (global) balances.
+        """
+        if not product_serials:
+            return {}
+
+        if "ab_sales_inventory" not in self.env.registry:
+            return {}
+
+        product_serials = [int(s) for s in product_serials if s]
+        if not product_serials:
+            return {}
+
+        store_id = int(store_id) if store_id else None
+
+        if store_id:
+            self.env.cr.execute(
+                """
+                SELECT product_eplus_serial, balance, store_id
+                FROM ab_sales_inventory
+                WHERE product_eplus_serial = ANY(%s)
+                  AND (store_id = %s OR store_id IS NULL)
+                """,
+                (product_serials, store_id),
+            )
+        else:
+            self.env.cr.execute(
+                """
+                SELECT product_eplus_serial, balance, store_id
+                FROM ab_sales_inventory
+                WHERE product_eplus_serial = ANY(%s)
+                  AND store_id IS NULL
+                """,
+                (product_serials,),
+            )
+
+        by_serial_global = {}
+        by_serial_store = {}
+        for serial, balance, inv_store_id in self.env.cr.fetchall():
+            serial = int(serial or 0)
+            if not serial:
+                continue
+            bal = float(balance or 0.0)
+            if inv_store_id:
+                by_serial_store[serial] = max(by_serial_store.get(serial, 0.0), bal)
+            else:
+                by_serial_global[serial] = max(by_serial_global.get(serial, 0.0), bal)
+
+        out = dict(by_serial_global)
+        out.update(by_serial_store)
+        return out
+
+    @api.model
+    def _store_id_from_header(self, header_id):
+        if not header_id:
+            return None
+        if "ab_sales_header" not in self.env.registry:
+            return None
+        header = self.env["ab_sales_header"].browse(int(header_id)).exists()
+        return header.store_id.id if header and header.store_id else None
+
+    @api.model
     def _require_models(self, *model_names):
         missing = [m for m in model_names if m not in self.env.registry]
         if missing:
@@ -48,7 +114,7 @@ class AbSalesUiApi(models.TransientModel):
         return {key: value for key, value in (vals or {}).items() if key in model_fields}
 
     @api.model
-    def search_products(self, query="", limit=60):
+    def search_products(self, query="", limit=60, has_balance=True, header_id=None):
         self._require_models("ab_product")
         Product = self.env["ab_product"]
         domain = [("active", "=", True), ("allow_sale", "=", True)]
@@ -59,9 +125,69 @@ class AbSalesUiApi(models.TransientModel):
         domain = self._safe_domain("ab_product", domain)
         fields_list = self._safe_fields(
             "ab_product",
-            ["name", "product_card_name", "code", "default_price", "allow_sell_fraction"],
+            [
+                "name",
+                "product_card_name",
+                "code",
+                "default_price",
+                "allow_sell_fraction",
+                "eplus_serial",
+            ],
         )
-        return Product.search_read(domain, fields_list, limit=limit, order="name")
+
+        limit = int(limit or 60)
+        want_balance_only = bool(has_balance)
+
+        # Avoid using ab_product.has_balance search method because it may generate
+        # a very large IN-domain. Instead, fetch in chunks and filter using
+        # ab_sales_inventory balances.
+        chunk_size = max(200, limit * 4)
+        offset = 0
+        out = []
+        seen_ids = set()
+
+        store_id = self._store_id_from_header(header_id)
+
+        while len(out) < limit:
+            rows = Product.search_read(domain, fields_list, limit=chunk_size, offset=offset, order="name")
+            if not rows:
+                break
+
+            serials = []
+            for r in rows:
+                try:
+                    serials.append(int(r.get("eplus_serial") or 0))
+                except Exception:
+                    serials.append(0)
+
+            balance_by_serial = self._inventory_balance_by_serial(serials, store_id=store_id)
+
+            for r in rows:
+                rid = r.get("id")
+                if not rid or rid in seen_ids:
+                    continue
+
+                serial = 0
+                try:
+                    serial = int(r.get("eplus_serial") or 0)
+                except Exception:
+                    serial = 0
+
+                balance = float(balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
+                r["balance"] = balance
+                r["has_balance"] = bool(balance > 0)
+
+                if want_balance_only and not r["has_balance"]:
+                    continue
+
+                seen_ids.add(rid)
+                out.append(r)
+                if len(out) >= limit:
+                    break
+
+            offset += chunk_size
+
+        return out[:limit]
 
     @api.model
     def apply_products(self, header_id, items):
