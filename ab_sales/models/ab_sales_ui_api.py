@@ -6,7 +6,7 @@ from odoo.exceptions import UserError
 
 class AbSalesUiApi(models.TransientModel):
     _name = "ab_sales_ui_api"
-    _description = "Ab Sales UI API"
+    _description = "Sales UI API"
 
     create_date = fields.Datetime(readonly=True)
 
@@ -52,9 +52,10 @@ class AbSalesUiApi(models.TransientModel):
         self._require_models("ab_product")
         Product = self.env["ab_product"]
         domain = [("active", "=", True), ("allow_sale", "=", True)]
-        query = (query or "").strip()
+        query = (query or "")
+        query = query.replace("*", "%").replace(" ", "%") + "%"
         if query:
-            domain = ["|", ("name", "ilike", query), ("code", "ilike", query)] + domain
+            domain = ["|", ("name", "=ilike", query), ("code", "ilike", query)] + domain
         domain = self._safe_domain("ab_product", domain)
         fields_list = self._safe_fields(
             "ab_product",
