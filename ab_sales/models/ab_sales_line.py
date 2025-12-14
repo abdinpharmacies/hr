@@ -148,10 +148,9 @@ class AbdinSalesLines(models.Model):
 
             default_qty_txt = f"{default_qty:.3f}".rstrip('0').rstrip('.')
             default_price_txt = f"{default_price:.2f}".rstrip('0').rstrip('.')
-            default_price_badge = 'badge-info' if default_qty else 'badge-danger'
+            default_price_badge = 'text-bg-info' if default_qty else 'text-bg-danger'
             badges.append(
-                f"<span class='badge {default_price_badge} text-light' "
-                "style='margin-right:4px; padding:3px 8px; font-size:12px; font-weight:600;'>"
+                f"<span class='badge {default_price_badge} fw-semibold px-2 py-1'>"
                 f"{html_escape(default_price_txt)} : {html_escape(default_qty_txt)}"
                 "</span>"
             )
@@ -174,14 +173,13 @@ class AbdinSalesLines(models.Model):
                 price_txt = f"{price:.2f}".rstrip('0').rstrip('.')
                 color_class = color_classes[idx % len(color_classes)]
                 badges.append(
-                    f"<span class='badge badge-light {color_class}' "
-                    "style='margin-right:4px; padding:3px 8px; font-size:12px;'>"
+                    f"<span class='badge bg-light {color_class} px-2 py-1'>"
                     f"{html_escape(price_txt)} : {html_escape(qty_txt)}"
                     "</span>"
                 )
 
             rec.available_prices_html = (
-                "<div style='display:flex;flex-wrap:wrap;gap:4px;'>"
+                "<div class='d-flex flex-wrap gap-1'>"
                 + "".join(badges)
                 + "</div>"
                 if badges
