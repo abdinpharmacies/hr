@@ -8,7 +8,8 @@
                 <form string="ab_sales_header_form">
                     <header>
                         <button name="action_submit" type="object" string="Submit" class="btn-primary"/>
-                        <button name="action_open_add_products" type="object" string="Add Products" class="btn-secondary" data-hotkey="f2"/>
+                        <button name="action_open_add_products" type="object" string="Add Products"
+                                class="btn-secondary" data-hotkey="f2"/>
                     </header>
                     <sheet>
                         <div class="oe_button_box" name="button_box">
@@ -95,33 +96,33 @@
                                        readonly="status != 'prepending'"/>
 
                             </group>
-
-                            <notebook>
-                                <page name="current_customer" string="Current Customer"
-                                      invisible="new_customer_name != False">
-                                    <group>
-                                        <field name="invoice_address_datalist" invisible="True"/>
-                                        <field name="customer_id" readonly="status != 'prepending'"/>
-                                        <field name="invoice_address" class="datalist-invoice_address_datalist"
-                                               readonly="status != 'prepending'"/>
-                                        <field name="customer_address"/>
-                                        <field name="customer_mobile"/>
-                                        <field name="customer_phone"/>
-                                        <field name="customer_code"/>
-                                    </group>
-                                </page>
-                                <page name="new_customer" string="New Customer">
-                                    <group>
-                                        <field name="new_customer_name" string="Name"
-                                               readonly="status != 'prepending'"/>
-                                        <field name="new_customer_phone" string="Phone"
-                                               readonly="status != 'prepending'"/>
-                                        <field name="new_customer_address" string="Address"
-                                               readonly="status != 'prepending'"/>
-                                    </group>
-                                </page>
-                            </notebook>
-
+                            <group>
+                                <notebook>
+                                    <page name="current_customer" string="Current Customer"
+                                          invisible="new_customer_name != False">
+                                        <group>
+                                            <field name="invoice_address_datalist" invisible="True"/>
+                                            <field name="customer_id" readonly="status != 'prepending'"/>
+                                            <field name="invoice_address" class="datalist-invoice_address_datalist"
+                                                   readonly="status != 'prepending'"/>
+                                            <field name="customer_address"/>
+                                            <field name="customer_mobile"/>
+                                            <field name="customer_phone"/>
+                                            <field name="customer_code"/>
+                                        </group>
+                                    </page>
+                                    <page name="new_customer" string="New Customer">
+                                        <group>
+                                            <field name="new_customer_name" string="Name"
+                                                   readonly="status != 'prepending'"/>
+                                            <field name="new_customer_phone" string="Phone"
+                                                   readonly="status != 'prepending'"/>
+                                            <field name="new_customer_address" string="Address"
+                                                   readonly="status != 'prepending'"/>
+                                        </group>
+                                    </page>
+                                </notebook>
+                            </group>
                         </group>
                         <field name="store_id" invisible="True" readonly="False"/>
                         <field name="status" invisible="True" readonly="False"/>
@@ -150,7 +151,8 @@
                                                decoration-success="balance>0"
                                                decoration-danger="balance==0"/>
                                         <field name="net_amount" optional="show"/>
-                                        <button name="btn_get_product_balance" type="object" icon="fa-cubes" class="btn-primary"/>
+                                        <button name="btn_get_product_balance" type="object" icon="fa-cubes"
+                                                class="btn-primary"/>
                                     </list>
                                 </field>
                             </page>
