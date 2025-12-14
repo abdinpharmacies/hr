@@ -238,46 +238,60 @@ class AbSalesHeaderPromo(models.Model):
         Ignores taxes. Supports:
           - on_order:        pct * subtotal(product)
           - specific_products: pct * subtotal(product) (only if product in specific list)
+          - fixed_price:     if current unit price > fixed_price:
+                                discount += (current_price - fixed_price) * qty
           - cheapest_product: pct * cheapest_unit(product), gated by qty >= need
         """
         self.ensure_one()
         pct = max(0.0, min(program.disc_percent or 0.0, 100.0)) / 100.0
-        if pct <= 0.0:
+        if pct <= 0.0 and program.apply_disc_on != 'fixed_price':
+            # في fixed_price إحنا بنستخدم fixed_price مش disc_percent
             return 0.0
 
         scope = self._program_discount_products(program)
         if not scope or product not in scope:
             return 0.0
-        # @todo: السماح فقط بخصم قطعة إضافية لكل قطعة أساسية
+
+        # ------------------------------
+        # 1) نسبة على إجمالي الطلب / أصناف محددة
+        # ------------------------------
         if program.apply_disc_on in ('on_order', 'specific_products'):
             base = self._subtotal_for_product(product)
             return base * pct
 
-            # 2) Fixed-price case (per-unit cap down to fixed_price)
+        # ------------------------------
+        # 2) Fixed-price case
+        #    لو سعر الوحدة الحالي > fixed_price:
+        #       discount += (current_price - fixed_price) * qty
+        # ------------------------------
         if program.apply_disc_on == 'fixed_price':
             fp = float(program.fixed_price or 0.0)
             if fp <= 0.0:
-                return 0.0  # nothing to cap down to
+                return 0.0  # مفيش سعر مستهدف ننزل له
 
             discount = 0.0
-            # Use your own helper if you have it; otherwise filter lines here:
-            lines = self.line_ids.filtered(lambda l: l.product_id == product and (l.qty or 0) > 0)
-            for l in lines:
-                unit = float(l.sell_price or 0.0)
-                qty = float(l.qty or 0.0)  # supports decimal quantities
-                if unit > fp and qty > 0:
-                    discount += (unit - fp) * qty  # per-unit reduction * qty
+
+            # نعدّي على كل السطور لنفس الـ product في الطلب
+            for line in self.line_ids:
+                if line.product_id != product:
+                    continue
+
+                qty = float(line.qty or 0.0)
+                if qty <= 0:
+                    continue
+
+                current_price = float(line.sell_price or 0.0)
+                if current_price > fp:
+                    # الخصم = فرق السعر لكل وحدة * الكمية
+                    discount += (current_price - fp) * qty
+
             return discount
 
+        # ------------------------------
+        # 3) Buy-N get cheapest (cheapest_product)
+        # ------------------------------
         if program.apply_disc_on == 'cheapest_product':
             # Generalized “Buy (N-1) get 1” based on sorted units:
-            # 1) build units across scope, sorted by price desc
-            # 2) free every N-th unit (1-based)
-            # 3) return only THIS product's share to avoid double counting
-            scope = self._program_discount_products(program)
-            if not scope:
-                return 0.0
-
             need = program.rule_min_qty
             if need < 1:
                 need = 1
