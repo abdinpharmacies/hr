@@ -517,6 +517,15 @@ class AbdinSalesReturnHeader(models.Model):
         if total <= 0:
             raise UserError(_("Please enter a positive return quantity on at least one line."))
 
+        target = self.env.context.get('curr_target') or 'current'
+        return {
+            'type': 'ir.actions.act_window',
+            'res_model': 'ab_sales_return_header',
+            'view_mode': 'form',
+            'res_id': self.id,
+            'target': target,
+        }
+
     # ------------------ connection ------------------
 
     def get_connection(self):

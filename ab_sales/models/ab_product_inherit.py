@@ -14,10 +14,24 @@ class AbProduct(models.Model):
     balance = fields.Float(compute='_compute_balance')
     has_balance = fields.Boolean(compute='_compute_has_balance', search='_search_has_balance')
 
+    def action_get_pos_products_exist(self, pos_id):
+        self.env.cr.execute("""
+                            select product_eplus_serial
+                            from ab_sales_inventory
+                            where balance > 0
+                              and store_id = %s
+                            """, (pos_id,))
+        eplus_serials = [row[0] for row in self.env.cr.fetchall()]
+
+        return [('eplus_serial', 'in', eplus_serials)]
+
     def _compute_balance(self):
         eInv = self.env['ab_sales_inventory'].sudo()
         for rec in self:
-            rec.balance = eInv.search([('product_eplus_serial', '=', rec.eplus_serial)], limit=1).balance or 0
+            rec.balance = eInv.search([
+                ('product_eplus_serial', '=', rec.eplus_serial),
+                ('store_id', '=', False),
+            ], limit=1).balance or 0
 
     def _compute_has_balance(self):
         for rec in self:
@@ -27,10 +41,12 @@ class AbProduct(models.Model):
         if operator not in ['=', '!='] or not isinstance(val, bool):
             raise UserError(_('Operation not supported'))
 
-        self.env.cr.execute(""" 
-            select product_eplus_serial 
-            from ab_sales_inventory where balance > 0 
-        """)
+        self.env.cr.execute("""
+                            select product_eplus_serial
+                            from ab_sales_inventory
+                            where balance > 0
+                              and store_id is null
+                            """)
         eplus_serials = [row[0] for row in self.env.cr.fetchall()]
 
         if operator != '=':  # that means it is '!='

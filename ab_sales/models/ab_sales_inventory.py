@@ -15,6 +15,7 @@ class InventoryEplus(models.Model):
     _description = 'ab_sales_inventory'
 
     product_eplus_serial = fields.Integer(index=True)
+    store_id = fields.Many2one('ab_store', index=True)
     balance = fields.Float()
 
     def btn_update_balance_total(self):
