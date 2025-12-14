@@ -375,6 +375,8 @@ class AbdinSalesHeader(models.Model):
                     raise ValidationError("Address must be at least 2 characters long.")
             else:
                 raise ValidationError("Address is required.")
+            return True
+        return False
 
     @api.model
     def _to_2dec(self, val):
@@ -427,7 +429,10 @@ class AbdinSalesHeader(models.Model):
             rec.line_ids._recompute_inventory_json()
 
             rec._validate_before_push()
-            rec._validate_new_customer()
+            is_new_customer = rec._validate_new_customer()
+            if is_new_customer:
+                # remove current customer field
+                rec.customer_id = False
 
             totals = rec._compute_header_numbers()
             emp_code = rec._get_emp_costcenter_or_1()
