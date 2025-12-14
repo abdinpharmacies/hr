@@ -1,3 +1,4 @@
+I will give you my session context, take it as reference for current session:
 {
   "project": {
     "type": "Odoo Development",
