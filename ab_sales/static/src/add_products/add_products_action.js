@@ -225,14 +225,12 @@ class AbSalesAddProductsAction extends Component {
             return;
         }
 
-        // ArrowUp
-        if (this.state.selectionIndex <= 0) {
-            // Back to search
-            this.state.selectionIndex = -1;
+        // ArrowUp: always go back to search (standard "back to filter" behavior)
+        if (this.state.selectionIndex >= 0 && !isSearchFocused) {
             this._focusSearchSelectAll();
             return;
         }
-        this._setSelectionIndex(this.state.selectionIndex - 1);
+        // If already in the search input, let the browser handle it.
     }
 
     _setSelectionIndex(index) {
