@@ -42,6 +42,14 @@ class AbSalesAddProductsAction extends Component {
         this.back = this.back.bind(this);
         this.onSearchKeydown = this.onSearchKeydown.bind(this);
 
+        // Hotkey -> handler mapping (keep current behavior).
+        this.shortcutHandlers = new Map([
+            ["F2", this._onHotkeyF2.bind(this)],
+            ["ArrowDown", this._onHotkeyArrowDown.bind(this)],
+            ["ArrowUp", this._onHotkeyArrowUp.bind(this)],
+            ["Enter", this._onHotkeyEnter.bind(this)],
+        ]);
+
         useExternalListener(window, "keydown", (ev) => this.onKeydown(ev));
 
         onWillStart(async () => {
@@ -71,6 +79,161 @@ class AbSalesAddProductsAction extends Component {
         this.state.qtyBufferProductId = null;
     }
 
+    _selectPreviousCard() {
+        const products = this.state.products || [];
+        if (!products.length) {
+            return;
+        }
+        if (this.state.selectionIndex <= 0) {
+            this._focusSearchSelectAll();
+            return;
+        }
+        this._setSelectionIndex(this.state.selectionIndex - 1);
+    }
+
+    _selectNextCard() {
+        const products = this.state.products || [];
+        if (!products.length) {
+            return;
+        }
+        if (this.state.selectionIndex < 0) {
+            this._setSelectionIndex(0);
+            return;
+        }
+        this._setSelectionIndex(Math.min(this.state.selectionIndex + 1, products.length - 1));
+    }
+
+    _applyOrder() {
+        if (this.state.loading || this.state.applying) {
+            return;
+        }
+        if (!this.selectedItems.length) {
+            return;
+        }
+        this.apply();
+    }
+
+    _getSelectedProduct(products) {
+        if (this.state.selectionIndex < 0) {
+            return null;
+        }
+        return (products || [])[this.state.selectionIndex] || null;
+    }
+
+    _consumeQtyForProduct(product) {
+        let qty = 1;
+        if (this.state.qtyBufferProductId === product.id && this.state.qtyBuffer) {
+            const parsed = parseFloat(this.state.qtyBuffer);
+            if (Number.isFinite(parsed) && parsed > 0) {
+                qty = parsed;
+            }
+        }
+        this.state.qtyBuffer = "";
+        this.state.qtyBufferProductId = null;
+        return qty;
+    }
+
+    _isQtyInputKey(key) {
+        const isDigit = key.length === 1 && key >= "0" && key <= "9";
+        return isDigit || key === "." || key === "Backspace" || key === "Escape";
+    }
+
+    _handleQtyInputKey(ev, key, products, isSearchFocused) {
+        if (isSearchFocused) {
+            return false;
+        }
+        if (this.state.selectionIndex < 0) {
+            return false;
+        }
+        if (!this._isQtyInputKey(key)) {
+            return false;
+        }
+        const product = this._getSelectedProduct(products);
+        if (!product) {
+            return true;
+        }
+
+        ev.preventDefault();
+
+        if (key === "Escape") {
+            this.state.qtyBuffer = "";
+            this.state.qtyBufferProductId = null;
+            return true;
+        }
+        if (key === "Backspace") {
+            if (this.state.qtyBufferProductId === product.id) {
+                this.state.qtyBuffer = (this.state.qtyBuffer || "").slice(0, -1);
+                if (!this.state.qtyBuffer) {
+                    this.state.qtyBufferProductId = null;
+                }
+            }
+            return true;
+        }
+        if (key === ".") {
+            if ((this.state.qtyBufferProductId === product.id ? this.state.qtyBuffer : "").includes(".")) {
+                return true;
+            }
+        }
+
+        if (this.state.qtyBufferProductId !== product.id) {
+            this.state.qtyBuffer = "";
+            this.state.qtyBufferProductId = product.id;
+        }
+        this.state.qtyBuffer = `${this.state.qtyBuffer || ""}${key}`;
+        return true;
+    }
+
+    _onHotkeyF2(ev, { isSearchFocused } = {}) {
+        ev.preventDefault();
+        if (this.state.loading || this.state.applying) {
+            return;
+        }
+        if (this.state.selectionIndex >= 0 && !isSearchFocused) {
+            this._focusSearchSelectAll();
+            return;
+        }
+        this._applyOrder();
+    }
+
+    _onHotkeyArrowDown(ev, { isSearchFocused } = {}) {
+        if (isSearchFocused) {
+            return;
+        }
+        ev.preventDefault();
+        this._selectNextCard();
+    }
+
+    _onHotkeyArrowUp(ev, { isSearchFocused } = {}) {
+        if (isSearchFocused) {
+            return;
+        }
+        ev.preventDefault();
+        this._selectPreviousCard();
+    }
+
+    _onHotkeyEnter(ev, { isSearchFocused, products } = {}) {
+        if (isSearchFocused) {
+            ev.preventDefault();
+            this._applyOrder();
+            return;
+        }
+        if (this.state.selectionIndex < 0) {
+            return;
+        }
+        ev.preventDefault();
+        const product = this._getSelectedProduct(products);
+        if (!product) {
+            return;
+        }
+        const qty = this._consumeQtyForProduct(product);
+        this.addProduct(product, qty);
+
+        // Keep focus on the card; go back to search only on ArrowUp/F2.
+        const container = this.cardsContainerRef.el;
+        const card = container?.querySelector?.(`[data-product-id="${product.id}"]`);
+        card?.focus?.();
+    }
+
     onSearchKeydown(ev) {
         const key = ev.key;
         if (this.state.loading || this.state.applying) {
@@ -81,9 +244,7 @@ class AbSalesAddProductsAction extends Component {
         if (key === "Enter") {
             ev.preventDefault();
             ev.stopPropagation();
-            if (this.selectedItems.length) {
-                this.apply();
-            }
+            this._applyOrder();
             return;
         }
 
@@ -93,7 +254,7 @@ class AbSalesAddProductsAction extends Component {
             if (products.length) {
                 ev.preventDefault();
                 ev.stopPropagation();
-                this._setSelectionIndex(0);
+                this._selectNextCard();
             }
             return;
         }
@@ -111,136 +272,28 @@ class AbSalesAddProductsAction extends Component {
     onKeydown(ev) {
         const key = ev.key;
 
-        const activeEl = document.activeElement;
-        const isSearchFocused = activeEl === this.searchInputRef.el;
-
-        // F2:
-        // - if a product card is selected -> go back to search (select all)
-        // - otherwise -> Apply (like the Apply button)
-        if (key === "F2") {
-            ev.preventDefault();
-            if (this.state.loading || this.state.applying) {
-                return;
-            }
-            if (this.state.selectionIndex >= 0 && !isSearchFocused) {
-                this._focusSearchSelectAll();
-                return;
-            }
-            if (this.selectedItems.length) {
-                this.apply();
-            }
-            return;
-        }
-
-        // Arrow navigation + Enter + qty typing within the popup
-        const isDigit = key.length === 1 && key >= "0" && key <= "9";
-        const isDot = key === ".";
-        const isBackspace = key === "Backspace";
-        const isEscape = key === "Escape";
-        if (
-            key !== "ArrowDown" &&
-            key !== "ArrowUp" &&
-            key !== "Enter" &&
-            !isDigit &&
-            !isDot &&
-            !isBackspace &&
-            !isEscape
-        ) {
-            return;
-        }
-
-        // Search input handles its own keydown.
-        if (isSearchFocused) {
-            return;
-        }
-
         if (this.state.loading || this.state.applying) {
             return;
         }
+
+        const isSearchFocused = document.activeElement === this.searchInputRef.el;
         const products = this.state.products || [];
-        if (!products.length) {
+
+        // Search input handles its own keydown for typing/navigation.
+        // Exception: F2 is intentionally handled globally.
+        if (isSearchFocused && key !== "F2") {
             return;
         }
 
-        // Quantity typing for currently selected card (when search is NOT focused)
-        if (!isSearchFocused && this.state.selectionIndex >= 0 && (isDigit || isDot || isBackspace || isEscape)) {
-            ev.preventDefault();
-            const product = products[this.state.selectionIndex];
-            if (!product) {
-                return;
-            }
-            if (isEscape) {
-                this.state.qtyBuffer = "";
-                this.state.qtyBufferProductId = null;
-                return;
-            }
-            if (isBackspace) {
-                if (this.state.qtyBufferProductId === product.id) {
-                    this.state.qtyBuffer = (this.state.qtyBuffer || "").slice(0, -1);
-                    if (!this.state.qtyBuffer) {
-                        this.state.qtyBufferProductId = null;
-                    }
-                }
-                return;
-            }
-            // digit/dot
-            if (isDot) {
-                if ((this.state.qtyBufferProductId === product.id ? this.state.qtyBuffer : "").includes(".")) {
-                    return;
-                }
-            }
-            if (this.state.qtyBufferProductId !== product.id) {
-                this.state.qtyBuffer = "";
-                this.state.qtyBufferProductId = product.id;
-            }
-            this.state.qtyBuffer = `${this.state.qtyBuffer || ""}${key}`;
+        if (this._handleQtyInputKey(ev, key, products, isSearchFocused)) {
             return;
         }
 
-        if (key === "Enter") {
-            if (this.state.selectionIndex >= 0) {
-                ev.preventDefault();
-                const product = products[this.state.selectionIndex];
-                if (product) {
-                    let qty = 1;
-                    if (this.state.qtyBufferProductId === product.id && this.state.qtyBuffer) {
-                        const parsed = parseFloat(this.state.qtyBuffer);
-                        if (Number.isFinite(parsed) && parsed > 0) {
-                            qty = parsed;
-                        }
-                    }
-                    this.addProduct(product, qty);
-                    this.state.qtyBuffer = "";
-                    this.state.qtyBufferProductId = null;
-                    // Keep the selection on the product card; go back to search only on ArrowUp.
-                    const container = this.cardsContainerRef.el;
-                    const card = container?.querySelector?.(`[data-product-id="${product.id}"]`);
-                    card?.focus?.();
-                }
-            } else if (!isSearchFocused) {
-                ev.preventDefault();
-            }
+        const handler = this.shortcutHandlers.get(key);
+        if (!handler) {
             return;
         }
-
-        // ArrowDown / ArrowUp
-        ev.preventDefault();
-
-        if (key === "ArrowDown") {
-            if (this.state.selectionIndex < 0) {
-                this._setSelectionIndex(0);
-            } else {
-                this._setSelectionIndex(Math.min(this.state.selectionIndex + 1, products.length - 1));
-            }
-            return;
-        }
-
-        // ArrowUp: normal navigation; if already on first card -> go back to search
-        if (this.state.selectionIndex <= 0) {
-            this._focusSearchSelectAll();
-            return;
-        }
-        this._setSelectionIndex(this.state.selectionIndex - 1);
+        handler(ev, { isSearchFocused, products });
     }
 
     _setSelectionIndex(index) {
