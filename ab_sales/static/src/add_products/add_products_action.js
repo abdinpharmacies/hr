@@ -270,7 +270,7 @@ class AbSalesAddProductsAction extends Component {
     async loadProducts(query) {
         this.state.loading = true;
         try {
-            this.state.products = await this.orm.call("ab_sales.ui_api", "search_products", [], {
+            this.state.products = await this.orm.call("ab_sales_ui_api", "search_products", [], {
                 query: query || "",
                 limit: 60,
             });
@@ -340,7 +340,7 @@ class AbSalesAddProductsAction extends Component {
 
         this.state.applying = true;
         try {
-            const res = await this.orm.call("ab_sales.ui_api", "apply_products", [], {
+            const res = await this.orm.call("ab_sales_ui_api", "apply_products", [], {
                 header_id: this.state.headerId,
                 items,
             });

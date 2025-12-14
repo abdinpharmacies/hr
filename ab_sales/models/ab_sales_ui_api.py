@@ -5,7 +5,7 @@ from odoo.exceptions import UserError
 
 
 class AbSalesUiApi(models.TransientModel):
-    _name = "ab_sales.ui_api"
+    _name = "ab_sales_ui_api"
     _description = "Ab Sales UI API"
 
     create_date = fields.Datetime(readonly=True)
