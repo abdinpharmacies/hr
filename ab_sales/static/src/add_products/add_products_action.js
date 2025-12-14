@@ -111,10 +111,19 @@ class AbSalesAddProductsAction extends Component {
     onKeydown(ev) {
         const key = ev.key;
 
-        // F2: Apply (like the Apply button)
+        const activeEl = document.activeElement;
+        const isSearchFocused = activeEl === this.searchInputRef.el;
+
+        // F2:
+        // - if a product card is selected -> go back to search (select all)
+        // - otherwise -> Apply (like the Apply button)
         if (key === "F2") {
             ev.preventDefault();
             if (this.state.loading || this.state.applying) {
+                return;
+            }
+            if (this.state.selectionIndex >= 0 && !isSearchFocused) {
+                this._focusSearchSelectAll();
                 return;
             }
             if (this.selectedItems.length) {
@@ -140,9 +149,10 @@ class AbSalesAddProductsAction extends Component {
             return;
         }
 
-        // Note: search input handles its own keydown to avoid global hotkeys eating characters.
-        const activeEl = document.activeElement;
-        const isSearchFocused = activeEl === this.searchInputRef.el;
+        // Search input handles its own keydown.
+        if (isSearchFocused) {
+            return;
+        }
 
         if (this.state.loading || this.state.applying) {
             return;
@@ -225,12 +235,12 @@ class AbSalesAddProductsAction extends Component {
             return;
         }
 
-        // ArrowUp: always go back to search (standard "back to filter" behavior)
-        if (this.state.selectionIndex >= 0 && !isSearchFocused) {
+        // ArrowUp: normal navigation; if already on first card -> go back to search
+        if (this.state.selectionIndex <= 0) {
             this._focusSearchSelectAll();
             return;
         }
-        // If already in the search input, let the browser handle it.
+        this._setSelectionIndex(this.state.selectionIndex - 1);
     }
 
     _setSelectionIndex(index) {
