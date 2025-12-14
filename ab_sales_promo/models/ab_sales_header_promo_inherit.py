@@ -16,6 +16,12 @@ class AbSalesHeaderPromo(models.Model):
     _name = 'ab_sales_header'
     _inherit = ['ab_sales_header', 'abdin_et.extra_tools']
 
+    def _get_sales_trans_h_notice(self):
+        description = super()._get_sales_trans_h_notice()
+        if self.applied_program_ids:
+            description += '§§§'
+        return description
+
     # Totals (untaxed math)
     currency_id = fields.Many2one('res.currency', default=lambda s: s.env.company.currency_id.id, required=True)
     amount_untaxed = fields.Monetary(compute='_compute_amounts', store=True)
