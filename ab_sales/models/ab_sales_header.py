@@ -526,6 +526,10 @@ class AbdinSalesHeader(models.Model):
     # -------------------------------------------------
     # Private helpers
     # -------------------------------------------------
+    def _get_sales_trans_h_notice(self):
+        self.ensure_one()
+        return self.description or ''
+
     def _insert_sales_trans_h(self, cur, totals, emp_code, pc_name, bill_typ):
         no_of_items = int(totals['no_of_items'])
         total_bill = totals['total_bill']
@@ -536,7 +540,7 @@ class AbdinSalesHeader(models.Model):
         total_dis_per = totals['total_dis_per']
         total_des_mon = totals['total_des_mon']
         total_tax = totals['total_tax']
-        description = self.description or ''
+        description = self._get_sales_trans_h_notice()
         if self.new_customer_name:
             description = f"{self.new_customer_name}//{self.new_customer_phone}//{self.new_customer_address}//{description}"
 
