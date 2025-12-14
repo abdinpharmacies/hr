@@ -2,8 +2,7 @@
 import math
 from typing import Literal
 
-from odoo import api, fields, models
-from odoo.tools.translate import _
+from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 import decimal
 import logging
@@ -26,7 +25,7 @@ def _to_native(v):
 
 
 class AbdinSalesReturnHeader(models.Model):
-    _name = 'ab_sales_return_header'
+    _name = 'ab_sales_eplus_return_header'
     _description = 'E-Plus Sales Return Header'
     _inherit = ['mail.thread', 'mail.activity.mixin', 'ab_eplus_connect']
     _rec_name = 'id'
@@ -60,7 +59,7 @@ class AbdinSalesReturnHeader(models.Model):
         default='prepending')
 
     line_ids = fields.One2many(
-        'ab_sales_return_line',
+        'ab_sales_eplus_return_line',
         'header_id',
         string="Return Lines",
     )
@@ -135,7 +134,7 @@ class AbdinSalesReturnHeader(models.Model):
         - لو الهيدر لسه جديد (لسه متسجلش في DB):
             -> يملا line_ids بواحد2متعدد في الذاكرة فقط (commands)
         - لو الهيدر محفوظ:
-            -> يعمل search/write/create على ab_sales_return_line فعلياً
+            -> يعمل search/write/create على ab_sales_eplus_return_line فعلياً
         """
         self.ensure_one()
         if not self.origin_header_id:
@@ -147,7 +146,7 @@ class AbdinSalesReturnHeader(models.Model):
         if self.line_ids:
             if self.line_ids[0].sth_id != self.origin_header_id:
                 raise UserError(_("You try to call another Invoice, Please clear the old one!"))
-        ReturnLine = self.env['ab_sales_return_line'].sudo()
+        ReturnLine = self.env['ab_sales_eplus_return_line'].sudo()
         Product = self.env['ab_product'].sudo()
 
         conn = self.get_connection()
@@ -233,7 +232,7 @@ class AbdinSalesReturnHeader(models.Model):
             target = self.env.context.get('curr_target') or 'current'
             return {
                 'type': 'ir.actions.act_window',
-                'res_model': 'ab_sales_return_header',
+                'res_model': 'ab_sales_eplus_return_header',
                 'view_mode': 'form',
                 'res_id': self.id,
                 'target': target,
@@ -267,7 +266,7 @@ class AbdinSalesReturnHeader(models.Model):
             elif invoice_status == 'Pending':
                 raise UserError(_("Invoice is Pending. Save it first!"))
 
-            emp_id = 1  # TODO: خليه dynamic حسب المستخدم
+            emp_id = 3817  # TODO: خليه dynamic حسب المستخدم
             fcs_id = 1  # TODO: خليه إعداد من الأودو
             pc_name = self.env.user.login or 'ODOO'
 

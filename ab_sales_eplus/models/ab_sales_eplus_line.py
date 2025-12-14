@@ -1,20 +1,19 @@
 from collections import defaultdict
 
-from odoo import api, fields, models
-from odoo.tools.translate import _
+from odoo import api, fields, models, _
 import json
 
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools import html_escape, float_round
 from odoo.tools.safe_eval import safe_eval
 
-from .ab_sales_header import PARAM_STR
+from .ab_sales_eplus_header import PARAM_STR
 
 
 class AbdinSalesLines(models.Model):
-    _name = 'ab_sales_line'
+    _name = 'ab_sales_eplus_line'
     _inherit = ['abdin_et.extra_tools']
-    _description = 'ab_sales_line'
+    _description = 'ab_sales_eplus_line'
     _rec_name = 'product_id'
 
     product_id = fields.Many2one('ab_product', required=True, index=True)
@@ -36,16 +35,16 @@ class AbdinSalesLines(models.Model):
     )
 
     header_id = fields.Many2one(
-        'ab_sales_header', required=True, ondelete='cascade')
+        'ab_sales_eplus_header', required=True, ondelete='cascade')
     inventory_json = fields.Text(store=True)
     # exp_date = fields.Date(related='source_id.exp_date')
-    balance = fields.Float(compute='_compute_inventory_data', string='Total Balance', store=True, compute_sudo=True)
-    price = fields.Float(compute='_compute_inventory_data', store=True, compute_sudo=True)
-    available_prices = fields.Char(compute='_compute_inventory_data', store=True, compute_sudo=True)
+    balance = fields.Float(compute='_compute_inventory_data', string='Total Balance', store=True)
+    price = fields.Float(compute='_compute_inventory_data')
+    available_prices = fields.Char(compute='_compute_inventory_data')
     available_prices_html = fields.Html(compute='_compute_available_prices_html', string="Price:Balance")
     sell_price = fields.Float(compute='_compute_sell_price', store=True, readonly=False, default=0)
     target_sell_price = fields.Float()
-    cost = fields.Float(compute='_compute_inventory_data', store=True, compute_sudo=True)
+    cost = fields.Float(compute='_compute_inventory_data')
     net_amount = fields.Float(compute='_compute_net_amount')
     discount_amount = fields.Float()
     disc_percent = fields.Float(
@@ -306,12 +305,12 @@ class AbdinSalesLines(models.Model):
 
         return [('id', 'in', uom_list)]
 
-    # @api.onchange('product_id')
-    # def _fetch_eplus_inventory_data(self):
-    #     if not self.header_id.store_id:
-    #         return
+    @api.onchange('product_id')
+    def _fetch_eplus_inventory_data(self):
+        if not self.header_id.store_id:
+            return
 
-    #     self._recompute_inventory_json()
+        self._recompute_inventory_json()
 
     def _recompute_inventory_json(self, crx=None):
         store_eplus_serial = None
@@ -428,38 +427,38 @@ class AbdinSalesLines(models.Model):
         for rec in self:
             rec.disc_percent = rec.sell_price and (rec.discount_amount / rec.sell_price) * 100 or 0.0
 
-    # @api.onchange('qty_str')
-    # def _onchange_qty_str(self):
-    #     for rec in self:
-    #         s = (rec.qty_str or '').strip()
-    #         if not s:
-    #             rec.qty = 0.0
-    #             continue
+    @api.onchange('qty_str')
+    def _onchange_qty_str(self):
+        for rec in self:
+            s = (rec.qty_str or '').strip()
+            if not s:
+                rec.qty = 0.0
+                continue
 
-    #         # 1) validate allowed characters
-    #         allowed_chars = set('0123456789.+-*/ ')
-    #         bad_chars = set(s) - allowed_chars
-    #         if bad_chars:
-    #             rec.qty_str = '1'
-    #             return {
-    #                 'warning': {
-    #                     'title': _('Invalid input'),
-    #                     'message': _(
-    #                         "Only digits and operators + - * / . are allowed.\n"
-    #                         "Invalid characters: %s"
-    #                     ) % ''.join(sorted(bad_chars))
-    #                 }
-    #             }
-    #         try:
-    #             safe_eval(s, {'__builtins__': None}, {})
-    #         except Exception:
-    #             rec.qty_str = '1'
-    #             return {
-    #                 'warning': {
-    #                     'title': _('Invalid expression'),
-    #                     'message': _('Could not evaluate expression: %s') % s
-    #                 }
-    #             }
+            # 1) validate allowed characters
+            allowed_chars = set('0123456789.+-*/ ')
+            bad_chars = set(s) - allowed_chars
+            if bad_chars:
+                rec.qty_str = '1'
+                return {
+                    'warning': {
+                        'title': _('Invalid input'),
+                        'message': _(
+                            "Only digits and operators + - * / . are allowed.\n"
+                            "Invalid characters: %s"
+                        ) % ''.join(sorted(bad_chars))
+                    }
+                }
+            try:
+                safe_eval(s, {'__builtins__': None}, {})
+            except Exception:
+                rec.qty_str = '1'
+                return {
+                    'warning': {
+                        'title': _('Invalid expression'),
+                        'message': _('Could not evaluate expression: %s') % s
+                    }
+                }
 
     @api.constrains('qty_str')
     def _check_qty_str(self):

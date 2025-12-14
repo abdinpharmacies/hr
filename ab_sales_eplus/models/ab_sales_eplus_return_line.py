@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-from odoo import api, fields, models
-from odoo.tools.translate import _
+from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 import decimal
 
@@ -20,12 +19,12 @@ def _to_native(v):
 
 
 class AbdinSalesReturnLine(models.Model):
-    _name = 'ab_sales_return_line'
+    _name = 'ab_sales_eplus_return_line'
     _description = 'E-Plus Sales Return Line'
     _order = 'id'
 
     header_id = fields.Many2one(
-        'ab_sales_return_header',
+        'ab_sales_eplus_return_header',
         string="Return Header",
         required=True,
         ondelete='cascade',

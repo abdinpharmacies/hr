@@ -1,5 +1,4 @@
-from odoo import api, fields, models
-from odoo.tools.translate import _
+from odoo import api, fields, models, _
 
 
 class AbSalesUnavailableWizard(models.Model):
@@ -7,7 +6,7 @@ class AbSalesUnavailableWizard(models.Model):
     _description = 'Reason for selling products without stock'
 
     header_id = fields.Many2one(
-        'ab_sales_header',
+        'ab_sales_eplus_header',
         string="Sale",
         required=True,
     )
@@ -49,7 +48,7 @@ class AbSalesUnavailableWizardLine(models.Model):
     )
 
     line_id = fields.Many2one(
-        'ab_sales_line',
+        'ab_sales_eplus_line',
         string="Sale Line",
         required=False,
     )

@@ -2,10 +2,9 @@
 from collections import defaultdict
 from decimal import Decimal
 from math import floor
-from .ab_sales_header import PARAM_STR
+from .ab_sales_eplus_header import PARAM_STR
 
-from odoo import api, fields, models
-from odoo.tools.translate import _
+from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 from odoo.tools.safe_eval import safe_eval
 import logging
@@ -14,8 +13,8 @@ _logger = logging.getLogger(__name__)
 
 
 class AbSalesEplusHeader(models.Model):
-    _name = 'ab_sales_header'
-    _inherit = ['ab_sales_header', 'abdin_et.extra_tools', 'ab_eplus_connect']
+    _name = 'ab_sales_eplus_header'
+    _inherit = ['ab_sales_eplus_header', 'abdin_et.extra_tools', 'ab_eplus_connect']
 
     # Totals (untaxed math)
     currency_id = fields.Many2one('res.currency', default=lambda s: s.env.company.currency_id.id, required=True)
@@ -26,7 +25,7 @@ class AbSalesEplusHeader(models.Model):
     # Attach programs *manually or via your own logic* (no validation layer here)
     applied_program_ids = fields.Many2many(
         comodel_name='ab_promo_program',
-        relation='ab_sales_header_promo_program_validated_rel',
+        relation='ab_sales_eplus_header_promo_program_validated_rel',
         column1='sales_header_id',
         column2='validated_promo_id',
         string="Applied Programs",
@@ -184,7 +183,7 @@ class AbSalesEplusHeader(models.Model):
                 h.applied_program_ids = [(6, 0, [])]
 
     @api.constrains('applied_program_ids', 'line_ids')
-    def _constraint_ab_sales_header(self):
+    def _constraint_ab_sales_eplus_header(self):
         for rec in self:
             def _get_code_with_padding(code):
                 return code.ljust(6, '\u2007')
@@ -233,46 +232,60 @@ class AbSalesEplusHeader(models.Model):
         Ignores taxes. Supports:
           - on_order:        pct * subtotal(product)
           - specific_products: pct * subtotal(product) (only if product in specific list)
+          - fixed_price:     if current unit price > fixed_price:
+                                discount += (current_price - fixed_price) * qty
           - cheapest_product: pct * cheapest_unit(product), gated by qty >= need
         """
         self.ensure_one()
         pct = max(0.0, min(program.disc_percent or 0.0, 100.0)) / 100.0
-        if pct <= 0.0:
+        if pct <= 0.0 and program.apply_disc_on != 'fixed_price':
+            # في fixed_price إحنا بنستخدم fixed_price مش disc_percent
             return 0.0
 
         scope = self._program_discount_products(program)
         if not scope or product not in scope:
             return 0.0
-        # @todo: السماح فقط بخصم قطعة إضافية لكل قطعة أساسية
+
+        # ------------------------------
+        # 1) نسبة على إجمالي الطلب / أصناف محددة
+        # ------------------------------
         if program.apply_disc_on in ('on_order', 'specific_products'):
             base = self._subtotal_for_product(product)
             return base * pct
 
-            # 2) Fixed-price case (per-unit cap down to fixed_price)
+        # ------------------------------
+        # 2) Fixed-price case
+        #    لو سعر الوحدة الحالي > fixed_price:
+        #       discount += (current_price - fixed_price) * qty
+        # ------------------------------
         if program.apply_disc_on == 'fixed_price':
             fp = float(program.fixed_price or 0.0)
             if fp <= 0.0:
-                return 0.0  # nothing to cap down to
+                return 0.0  # مفيش سعر مستهدف ننزل له
 
             discount = 0.0
-            # Use your own helper if you have it; otherwise filter lines here:
-            lines = self.line_ids.filtered(lambda l: l.product_id == product and (l.qty or 0) > 0)
-            for l in lines:
-                unit = float(l.sell_price or 0.0)
-                qty = float(l.qty or 0.0)  # supports decimal quantities
-                if unit > fp and qty > 0:
-                    discount += (unit - fp) * qty  # per-unit reduction * qty
+
+            # نعدّي على كل السطور لنفس الـ product في الطلب
+            for line in self.line_ids:
+                if line.product_id != product:
+                    continue
+
+                qty = float(line.qty or 0.0)
+                if qty <= 0:
+                    continue
+
+                current_price = float(line.sell_price or 0.0)
+                if current_price > fp:
+                    # الخصم = فرق السعر لكل وحدة * الكمية
+                    discount += (current_price - fp) * qty
+
             return discount
 
+        # ------------------------------
+        # 3) Buy-N get cheapest (cheapest_product)
+        # ------------------------------
         if program.apply_disc_on == 'cheapest_product':
             # Generalized “Buy (N-1) get 1” based on sorted units:
-            # 1) build units across scope, sorted by price desc
-            # 2) free every N-th unit (1-based)
-            # 3) return only THIS product's share to avoid double counting
-            scope = self._program_discount_products(program)
-            if not scope:
-                return 0.0
-
             need = program.rule_min_qty
             if need < 1:
                 need = 1

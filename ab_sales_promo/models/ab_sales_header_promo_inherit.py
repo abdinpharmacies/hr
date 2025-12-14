@@ -6,6 +6,7 @@ from odoo import api, fields, models
 from odoo.tools.translate import _
 from odoo.exceptions import ValidationError
 from odoo.tools.safe_eval import safe_eval
+from odoo.tools import float_round
 import logging
 
 _logger = logging.getLogger(__name__)
@@ -132,7 +133,14 @@ class AbSalesHeaderPromo(models.Model):
             rec.available_program_ids = [(6, 0, applicable.ids)]
 
     def btn_apply_promotion(self):
-        self._auto_apply_programs()
+        for header in self:
+            if header.status != 'prepending':
+                continue
+
+            if not header.applied_program_ids:
+                header._auto_apply_programs()
+            header._apply_promotion_to_lines()
+        return True
 
     @api.depends('line_ids', 'amount_total_after_promo')
     def compute_totals(self):
@@ -327,7 +335,11 @@ class AbSalesHeaderPromo(models.Model):
                     scope = Product.search(dom)
                 except Exception:
                     scope = Product.browse()
-            return scope or Product.browse()
+            if scope:
+                return scope
+            if program.disc_specific_product_ids:
+                return program.disc_specific_product_ids
+            return self.line_ids.mapped('product_id')
 
         # For other types, visibility == discount scope
         return self._program_discount_products(program)
@@ -343,7 +355,84 @@ class AbSalesHeaderPromo(models.Model):
                 scope = Product.search(dom)
             except Exception:
                 scope = Product.browse()  # empty
-        return scope
+        if scope:
+            return scope
+        return self.line_ids.mapped('product_id')
+
+    def _apply_promotion_to_lines(self):
+        self.ensure_one()
+
+        lines = self.line_ids
+        if not lines:
+            return
+
+        lines_missing_price = lines.filtered(lambda l: l.product_id and (l.sell_price or 0.0) <= 0.0)
+        if lines_missing_price:
+            lines_missing_price._compute_sell_price()
+
+        program = self.applied_program_ids[:1]
+        if not program:
+            lines.write({'discount_amount': 0.0})
+            return
+
+        scope = self._program_discount_products(program)
+        need_qty = float(program.rule_min_qty or 0.0)
+        if need_qty > 0 and scope:
+            total_scope_qty = sum(
+                float(l.qty or 0.0)
+                for l in lines
+                if l.product_id in scope and (l.qty or 0.0) > 0
+            )
+            if total_scope_qty + 1e-8 < need_qty:
+                lines.write({'discount_amount': 0.0})
+                raise ValidationError(_(
+                    "Promotion '%s' requires at least %s unit(s) in the invoice scope."
+                ) % (program.display_name, int(need_qty)))
+
+        discounts_by_product_id = {}
+        for product in lines.product_id:
+            discounts_by_product_id[product.id] = float(
+                self._discount_for_program_on_product(program, product) or 0.0
+            )
+
+        lines.write({'discount_amount': 0.0})
+
+        for product in lines.product_id:
+            product_lines = lines.filtered(
+                lambda l: l.product_id == product and (l.qty or 0.0) > 0 and (l.sell_price or 0.0) > 0.0
+            )
+            if not product_lines:
+                continue
+
+            product_discount_total = float(discounts_by_product_id.get(product.id, 0.0) or 0.0)
+            if product_discount_total <= 0.0:
+                continue
+
+            subtotals = {l.id: float((l.qty or 0.0) * (l.sell_price or 0.0)) for l in product_lines}
+            product_subtotal = sum(subtotals.values())
+            if product_subtotal <= 0.0:
+                continue
+
+            product_discount_total = min(product_discount_total, product_subtotal)
+
+            remaining = product_discount_total
+            line_ids = product_lines.ids
+            for idx, line in enumerate(product_lines):
+                line_subtotal = subtotals.get(line.id, 0.0)
+                if idx == len(line_ids) - 1:
+                    line_discount_total = remaining
+                else:
+                    ratio = (line_subtotal / product_subtotal) if product_subtotal else 0.0
+                    line_discount_total = float_round(product_discount_total * ratio, precision_digits=2)
+                    remaining -= line_discount_total
+
+                qty = float(line.qty or 0.0)
+                if qty <= 0.0:
+                    continue
+                unit_discount = line_discount_total / qty
+                unit_discount = min(unit_discount, float(line.sell_price or 0.0))
+                unit_discount = max(unit_discount, 0.0)
+                line.discount_amount = float_round(unit_discount, precision_digits=2)
 
     def _next_promo_suggestion(self):
         """

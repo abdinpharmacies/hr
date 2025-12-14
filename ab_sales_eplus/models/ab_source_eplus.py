@@ -1,24 +1,23 @@
 import math
 
-from odoo import fields, models, api
-from odoo.tools.translate import _
+from odoo import fields, models, _, api
 from odoo.exceptions import UserError
-from .ab_sales_header import PARAM_STR
+from .ab_sales_eplus_header import PARAM_STR
 import logging
 
 _logger = logging.getLogger(__name__)
 
 
 class InventoryEplus(models.Model):
-    _name = 'ab_sales_inventory'
+    _name = 'ab_sales_eplus_inventory'
     _inherit = ['ab_eplus_connect']
-    _description = 'ab_sales_inventory'
+    _description = 'ab_sales_eplus_inventory'
 
     product_eplus_serial = fields.Integer(index=True)
     balance = fields.Float()
 
     def btn_update_balance_total(self):
-        eInv = self.env['ab_sales_inventory'].sudo()
+        eInv = self.env['ab_sales_eplus_inventory'].sudo()
 
         stores = self.env['ab_store'].sudo().search([('allow_sale', '=', True)])
         store_eplus_serials = ','.join(map(str, stores.mapped('eplus_serial')))

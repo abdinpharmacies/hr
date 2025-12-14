@@ -33,7 +33,7 @@ ListRenderer.include({
         const record = data.find(rec => rec.id === rowId);
 
         if (!record) {
-            console.warn('ab_sales: no record found for rowId', rowId);
+            console.warn('ab_sales_eplus: no record found for rowId', rowId);
             return;
         }
 
@@ -67,7 +67,7 @@ ListRenderer.include({
 
         // Open wizard by XMLID, with product in context
         this.trigger_up('do_action', {
-            action: 'ab_sales.action_ab_product_balance_wizard',
+            action: 'ab_sales_eplus.action_ab_product_balance_wizard',
             options: {
                 additional_context: {
                     default_product_id: productId,

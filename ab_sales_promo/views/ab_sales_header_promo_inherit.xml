@@ -21,7 +21,8 @@
                 <xpath expr="//form/sheet/div[hasclass('d-flex') and hasclass('justify-content-between')]" position="inside">
                     <div>
                         <button name="btn_apply_promotion" type="object" string="Reapply Promotion"
-                                class="btn-success"/>
+                                class="btn-success"
+                                invisible="status != 'prepending'"/>
                     </div>
                     <div>
                         <button name="btn_show_balance_for_all_stores" type="object"
