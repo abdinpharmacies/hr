@@ -20,6 +20,7 @@
                             <div class="mb-2">
                                 <label class="form-label">Search</label>
                                 <input class="form-control" placeholder="Type name/code…" t-on-input="onSearch"
+                                       t-on-keydown="onSearchKeydown"
                                        t-ref="searchInput"/>
                             </div>
                             <div class="position-relative flex-grow-1" style="min-height: 0;">

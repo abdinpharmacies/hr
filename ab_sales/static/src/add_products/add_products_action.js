@@ -40,6 +40,7 @@ class AbSalesAddProductsAction extends Component {
         this.dec = this.dec.bind(this);
         this.apply = this.apply.bind(this);
         this.back = this.back.bind(this);
+        this.onSearchKeydown = this.onSearchKeydown.bind(this);
 
         useExternalListener(window, "keydown", (ev) => this.onKeydown(ev));
 
@@ -68,6 +69,43 @@ class AbSalesAddProductsAction extends Component {
         this.state.selectionIndex = -1;
         this.state.qtyBuffer = "";
         this.state.qtyBufferProductId = null;
+    }
+
+    onSearchKeydown(ev) {
+        const key = ev.key;
+        if (this.state.loading || this.state.applying) {
+            return;
+        }
+
+        // Enter in search behaves like Apply
+        if (key === "Enter") {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (this.selectedItems.length) {
+                this.apply();
+            }
+            return;
+        }
+
+        // ArrowDown from search selects first card
+        if (key === "ArrowDown") {
+            const products = this.state.products || [];
+            if (products.length) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this._setSelectionIndex(0);
+            }
+            return;
+        }
+
+        // Prevent global hotkeys from eating digits while typing in the search input.
+        // Allow browser/editor shortcuts (ctrl/cmd/alt combos).
+        if (ev.ctrlKey || ev.metaKey || ev.altKey) {
+            return;
+        }
+        if ((key && key.length === 1) || key === "Backspace" || key === "Delete") {
+            ev.stopPropagation();
+        }
     }
 
     onKeydown(ev) {
@@ -102,8 +140,7 @@ class AbSalesAddProductsAction extends Component {
             return;
         }
 
-        // Ignore Enter in the search field (allow default) if nothing is selected
-        // to avoid blocking form submission behavior in some environments.
+        // Note: search input handles its own keydown to avoid global hotkeys eating characters.
         const activeEl = document.activeElement;
         const isSearchFocused = activeEl === this.searchInputRef.el;
 
@@ -166,12 +203,6 @@ class AbSalesAddProductsAction extends Component {
                     this.state.qtyBuffer = "";
                     this.state.qtyBufferProductId = null;
                     this._focusSearchSelectAll();
-                }
-            } else if (isSearchFocused) {
-                // In search: Enter behaves like Apply (if something is selected)
-                if (this.selectedItems.length && !this.state.applying) {
-                    ev.preventDefault();
-                    this.apply();
                 }
             } else if (!isSearchFocused) {
                 ev.preventDefault();
