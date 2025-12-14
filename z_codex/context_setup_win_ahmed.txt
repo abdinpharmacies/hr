@@ -7,10 +7,10 @@ I will give you my session context, take it as reference for current session:
   },
   "paths": {
     "odoo_source": "./server/odoo",
-    "python": "./Python312/python.exe",
+    "python": "./python/python.exe",
     "addons": "./replica_addons",
-    "config_file": "./config/replica19.conf",
-    "log_file": "./replica19.log",
+    "config_file": "./config/odoo.conf",
+    "log_file": "./odoo.log",
     "codex_previous_sessions": "./replica_addons/z_codex/"
   },
   "environment": {
