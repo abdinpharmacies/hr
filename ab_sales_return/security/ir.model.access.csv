@@ -1,6 +1,0 @@
-id,name,model_id/id,group_id/id,perm_read,perm_write,perm_create,perm_unlink
-access_ab_sales_return_header_sys,access_ab_sales_return_header_sys,model_ab_sales_return_header,base.group_system,1,1,1,1
-access_ab_sales_return_line_sys,access_ab_sales_return_line_sys,model_ab_sales_return_line,base.group_system,1,1,1,1
-
-access_ab_sales_return_header_sales_manager,access_ab_sales_return_header_sales_manager,model_ab_sales_return_header,ab_sales.group_ab_sales_manager,1,1,1,1
-access_ab_sales_return_line_sales_manager,access_ab_sales_return_line_sales_manager,model_ab_sales_return_line,ab_sales.group_ab_sales_manager,1,1,1,1

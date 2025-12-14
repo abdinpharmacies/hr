@@ -2,8 +2,6 @@
 from collections import defaultdict
 from decimal import Decimal
 from math import floor
-from .ab_sales_header import PARAM_STR
-
 from odoo import api, fields, models
 from odoo.tools.translate import _
 from odoo.exceptions import ValidationError
@@ -13,9 +11,9 @@ import logging
 _logger = logging.getLogger(__name__)
 
 
-class AbSalesEplusHeader(models.Model):
+class AbSalesHeaderPromo(models.Model):
     _name = 'ab_sales_header'
-    _inherit = ['ab_sales_header', 'abdin_et.extra_tools', 'ab_eplus_connect']
+    _inherit = ['ab_sales_header', 'abdin_et.extra_tools']
 
     # Totals (untaxed math)
     currency_id = fields.Many2one('res.currency', default=lambda s: s.env.company.currency_id.id, required=True)
@@ -85,14 +83,6 @@ class AbSalesEplusHeader(models.Model):
         'applied_program_ids.disc_specific_product_ids',
         'line_ids.product_id', 'line_ids.sell_price', 'line_ids.qty',
     )
-    @api.depends(
-        'amount_total',
-        'applied_program_ids',
-        'applied_program_ids.disc_percent',
-        'applied_program_ids.apply_disc_on',
-        'applied_program_ids.disc_specific_product_ids',
-        'line_ids.product_id', 'line_ids.sell_price', 'line_ids.qty',
-    )
     def _compute_promo_totals(self):
         for h in self:
             total_discount = 0.0
@@ -143,6 +133,13 @@ class AbSalesEplusHeader(models.Model):
 
     def btn_apply_promotion(self):
         self._auto_apply_programs()
+
+    @api.depends('line_ids', 'amount_total_after_promo')
+    def compute_totals(self):
+        super().compute_totals()
+        for header in self:
+            if header.amount_total_after_promo:
+                header.total_net_amount = header.amount_total_after_promo
 
     def _auto_apply_programs(self):
         """
