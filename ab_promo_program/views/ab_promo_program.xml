@@ -20,7 +20,6 @@
                     <field name="rule_min_qty" optional="show"/>
                     <field name="rule_same_reward_qty" optional="show"/>
                     <field name="product_ids" optional="show"/>
-                    <field name="product_ids" optional="show"/>
                     <field name="disc_percent" optional="show"/>
                     <field name="apply_disc_on" optional="show"/>
                     <field name="disc_specific_product_ids" optional="show"/>
@@ -54,8 +53,6 @@
                         </group>
                         <group string="Product and Customer Domains">
                             <field name="rule_products_domain" class="wider-label"/>
-                            <field name="product_ids" widget="many2many_tags"/>
-
                             <field name="partner_domain"/>
                             <field name="partner_ids" widget="many2many_tags"/>
                         </group>
@@ -80,6 +77,11 @@
                             <field name="currency_id"/>
                             <field name="rule_same_reward_qty"/>
                         </group>
+                        <notebook>
+                            <page name="Products" string="Products">
+                                <field name="product_ids"/>
+                            </page>
+                        </notebook>
                     </sheet>
                 </form>
             </field>

@@ -102,6 +102,7 @@ class AbPromoProgram(models.Model):
             rule_min_qty = rec.rule_min_qty
             rule_min_amount = rec.rule_min_amount
             disc_perc = rec.disc_percent
+            fixed_price = rec.fixed_price
 
             rule_min_amount_msg = (_("- with min amount %s %s -") % (rule_min_amount, rec.currency_id.symbol)
                                    if rule_min_amount else "")
@@ -110,6 +111,9 @@ class AbPromoProgram(models.Model):
             elif rec.apply_disc_on == 'on_order':
                 rec.rule_text = _(
                     f"Buy {rec.rule_min_qty} {rule_min_amount_msg} get {int(disc_perc)}% on ordered quantity")
+            elif rec.apply_disc_on == 'fixed_price':
+                rec.rule_text = _(
+                    f"Buy {rec.rule_min_qty} with price upto {fixed_price} LE per item.")
             else:
                 rec.rule_text = _(f"Buy {rule_min_amount_msg} get {int(disc_perc)}% on order")
 
