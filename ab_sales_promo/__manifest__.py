@@ -6,6 +6,7 @@
     'application': False,
     'depends': ['ab_sales', 'ab_promo_program'],
     'data': [
+        'views/menus.xml',
         'views/ab_sales_header_promo_inherit.xml',
     ],
     'installable': True,

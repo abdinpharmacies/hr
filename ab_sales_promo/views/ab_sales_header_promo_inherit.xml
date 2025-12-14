@@ -18,7 +18,7 @@
                     <field name="need_qty_to_unlock_promo"/>
                 </xpath>
 
-                <xpath expr="//form/sheet/div[@class='d-flex justify-content-between']" position="inside">
+                <xpath expr="//form/sheet/div[hasclass('d-flex') and hasclass('justify-content-between')]" position="inside">
                     <div>
                         <button name="btn_apply_promotion" type="object" string="Reapply Promotion"
                                 class="btn-success"/>
@@ -32,4 +32,3 @@
         </record>
     </data>
 </odoo>
-
