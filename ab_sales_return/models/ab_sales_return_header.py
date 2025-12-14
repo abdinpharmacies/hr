@@ -267,7 +267,7 @@ class AbdinSalesReturnHeader(models.Model):
             elif invoice_status == 'Pending':
                 raise UserError(_("Invoice is Pending. Save it first!"))
 
-            emp_id = 1  # TODO: خليه dynamic حسب المستخدم
+            emp_id = 3817  # TODO: خليه dynamic حسب المستخدم
             fcs_id = 1  # TODO: خليه إعداد من الأودو
             pc_name = self.env.user.login or 'ODOO'
 
