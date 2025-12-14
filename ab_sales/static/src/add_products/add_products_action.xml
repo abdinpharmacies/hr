@@ -92,10 +92,17 @@
                                                             <small class="text-muted">LE</small>
                                                         </div>
                                                         <div class="d-inline-flex align-items-center gap-1">
-                                                            <i t-attf-class="#{(p.balance || 0) > 0 ? 'fa fa-cubes text-success' : 'fa fa-cubes text-muted'}"
-                                                               aria-hidden="true" title="Balance"/>
-                                                            <span t-attf-class="#{(p.balance || 0) > 0 ? 'fw-semibold text-success' : 'text-muted'}"
-                                                                  t-esc="formatQty(p.balance || 0)"/>
+                                                            <button type="button"
+                                                                    class="btn p-0 border-0 bg-transparent d-inline-flex align-items-center gap-1 o_ab_sales_balance_btn"
+                                                                    t-on-click.stop="() => this.openStoresBalance(p)"
+                                                                    title="Balance">
+                                                                <span style="cursor:pointer;"
+                                                                      t-attf-class="#{(p.balance || 0) > 0 ? 'fw-semibold text-success' : 'text-muted'}"
+                                                                      t-esc="formatQty(p.balance || 0)"/>
+                                                                <i style="cursor:pointer;"
+                                                                   t-attf-class="#{(p.balance || 0) > 0 ? 'fa fa-cubes text-success' : 'fa fa-cubes text-muted'}"
+                                                                   aria-hidden="true"/>
+                                                            </button>
                                                         </div>
                                                     </div>
                                                 </div>

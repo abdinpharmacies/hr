@@ -2,6 +2,7 @@
 
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
+import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 import { Component, onMounted, onWillStart, useExternalListener, useRef, useState } from "@odoo/owl";
 
 class AbSalesAddProductsAction extends Component {
@@ -11,6 +12,7 @@ class AbSalesAddProductsAction extends Component {
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
+        this.dialog = useService("dialog");
         this.notification = useService("notification");
 
         const headerId =
@@ -322,23 +324,40 @@ class AbSalesAddProductsAction extends Component {
     }
 
     formatPrice(value) {
-        const numberValue = typeof value === "number" ? value : parseFloat(value || 0);
-        if (Number.isFinite(numberValue)) {
-            return numberValue.toFixed(2);
-        }
-        return "0.00";
+        return this._formatCompactNumber(value, 2);
     }
 
     formatQty(value) {
-        const numberValue = typeof value === "number" ? value : parseFloat(value || 0);
-        if (Number.isFinite(numberValue)) {
-            return numberValue.toFixed(2);
+        return this._formatCompactNumber(value, 2);
+    }
+
+    _formatCompactNumber(value, decimals = 2) {
+        const numberValue = typeof value === "number" ? value : parseFloat(value ?? 0);
+        if (!Number.isFinite(numberValue)) {
+            return "0";
         }
-        return "0.00";
+        const fixed = numberValue.toFixed(decimals);
+        // Remove trailing zeros and a trailing dot: 1.00 -> 1, 1.50 -> 1.5
+        return fixed.replace(/(?:\.0+|(\.\d*?)0+)$/, "$1");
     }
 
     productLabel(p) {
         return p.name || p.product_card_name || `${p.code || ""}`.trim() || `#${p.id}`;
+    }
+
+    async openStoresBalance(product) {
+        if (!product?.id) {
+            return;
+        }
+        this.dialog.add(FormViewDialog, {
+            resModel: "ab_product_balance_wizard",
+            title: "Store Balances",
+            context: {
+                default_product_id: product.id,
+            },
+            readonly: true,
+            size: "lg",
+        });
     }
 
     async loadProducts(query) {
