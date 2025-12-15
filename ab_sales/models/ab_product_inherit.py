@@ -132,36 +132,78 @@ class AbProduct(models.Model):
             total_qty = sum(q for _, __, q in prod_rows)
             max_qty = max([q for _, __, q in prod_rows] or [0.0]) or 0.0
 
-            table_rows = []
-            cur_area_key = None
-            row_index = 0
+            raw_rows = []
             for store_serial, store_area, qty in prod_rows:
                 store_code, store_name = store_map.get(store_serial, ("", "—"))  # store_code unused (intentionally)
                 store_name = store_name or "—"
                 area_key = (store_area or "—")
                 store_area = area_key
 
-                area_break_before = False
-                if cur_area_key is not None and area_key != cur_area_key:
-                    area_break_before = True
-                cur_area_key = area_key
-
                 pct = 0
                 if max_qty > 0:
                     pct = max(2, int(round((qty / max_qty) * 100)))
                     pct = min(100, pct)
 
-                table_rows.append(
+                raw_rows.append(
                     {
-                        "key": f"{prod_serial}-{store_serial}-{row_index}",
                         "store_name": store_name,
                         "store_area": store_area,
                         "qty": _fmt_qty(qty),
                         "pct": int(pct),
-                        "area_break_before": bool(area_break_before),
                     }
                 )
-                row_index += 1
+
+            # Build 2-column rows, inserting <hr/> between areas (and never pairing across areas).
+            table_rows_2col = []
+            last_area = None
+            pending_left = None
+            row_index = 0
+            for r in raw_rows:
+                area = r["store_area"]
+                if last_area is not None and area != last_area:
+                    if pending_left:
+                        table_rows_2col.append(
+                            {
+                                "key": f"{prod_serial}-pair-{row_index}",
+                                "type": "pair",
+                                "left": pending_left,
+                                "right": None,
+                            }
+                        )
+                        row_index += 1
+                        pending_left = None
+                    table_rows_2col.append(
+                        {
+                            "key": f"{prod_serial}-hr-{row_index}",
+                            "type": "hr",
+                        }
+                    )
+                    row_index += 1
+
+                last_area = area
+                if pending_left is None:
+                    pending_left = r
+                else:
+                    table_rows_2col.append(
+                        {
+                            "key": f"{prod_serial}-pair-{row_index}",
+                            "type": "pair",
+                            "left": pending_left,
+                            "right": r,
+                        }
+                    )
+                    row_index += 1
+                    pending_left = None
+
+            if pending_left:
+                table_rows_2col.append(
+                    {
+                        "key": f"{prod_serial}-pair-{row_index}",
+                        "type": "pair",
+                        "left": pending_left,
+                        "right": None,
+                    }
+                )
 
             products.append(
                 {
@@ -169,7 +211,7 @@ class AbProduct(models.Model):
                     "code": prod_code,
                     "name": prod_name,
                     "total_qty": _fmt_qty(total_qty),
-                    "rows": table_rows,
+                    "rows": table_rows_2col,
                 }
             )
 
