@@ -24,6 +24,8 @@ I will give you my session context, take it as reference for current session:
       "./replica_addons/ab_store/",
       "./replica_addons/ab_customer/",
       "./replica_addons/ab_sales/",
+      "./replica_addons/ab_sales/",
+      "./replica_addons/ab_sales_promo/",
     ],
     "models": [
       "ab_product",
