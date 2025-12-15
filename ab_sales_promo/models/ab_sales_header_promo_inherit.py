@@ -16,9 +16,25 @@ class AbSalesHeaderPromo(models.Model):
     _name = 'ab_sales_header'
     _inherit = ['ab_sales_header', 'abdin_et.extra_tools']
 
+    def _program_is_effective(self, program):
+        """
+        If a promotion program has no configured products, treat it as inactive.
+        - For 'specific_products': requires at least one discounted product.
+        - For other types: requires explicit products or a products domain.
+        """
+        self.ensure_one()
+        if not program:
+            return False
+
+        if program.apply_disc_on == 'specific_products':
+            return bool(program.disc_specific_product_ids)
+
+        return bool(program.product_ids) or bool((program.rule_products_domain or "").strip())
+
     def _get_sales_trans_h_notice(self):
+        self.ensure_one()
         description = super()._get_sales_trans_h_notice()
-        if self.applied_program_ids:
+        if self.applied_program_ids.filtered(lambda p: self._program_is_effective(p)):
             description += '§§§'
         return description
 
@@ -94,7 +110,7 @@ class AbSalesHeaderPromo(models.Model):
         for h in self:
             total_discount = 0.0
 
-            progs = h.applied_program_ids  # already filtered by auto-apply
+            progs = h.applied_program_ids.filtered(lambda p: h._program_is_effective(p))
             products_in_order = h.line_ids.mapped('product_id')
 
             for prod in products_in_order:
@@ -143,6 +159,10 @@ class AbSalesHeaderPromo(models.Model):
             if header.status != 'prepending':
                 continue
 
+            effective_applied = header.applied_program_ids.filtered(lambda p: header._program_is_effective(p))
+            if effective_applied != header.applied_program_ids:
+                header.applied_program_ids = [(6, 0, effective_applied.ids)]
+
             if not header.applied_program_ids:
                 header._auto_apply_programs()
             header._apply_promotion_to_lines()
@@ -163,7 +183,7 @@ class AbSalesHeaderPromo(models.Model):
         غير كده: لا يطبق أي برنامج أوتوماتيك.
         """
         for h in self:
-            progs = h.available_program_ids
+            progs = h.available_program_ids.filtered(lambda p: h._program_is_effective(p))
 
             # لا أوتوماتيك لو مفيش أو أكتر من برنامج
             if len(progs) != 1:
@@ -344,6 +364,8 @@ class AbSalesHeaderPromo(models.Model):
     def _program_visibility_products(self, program):
         """Products that make this program appear as 'available'."""
         Product = self.env['ab_product']
+        if not self._program_is_effective(program):
+            return Product.browse()
 
         if program.apply_disc_on == 'specific_products':
             # Visibility is driven by trigger products (product_ids or domain),
@@ -359,13 +381,15 @@ class AbSalesHeaderPromo(models.Model):
                 return scope
             if program.disc_specific_product_ids:
                 return program.disc_specific_product_ids
-            return self.line_ids.mapped('product_id')
+            return Product.browse()
 
         # For other types, visibility == discount scope
         return self._program_discount_products(program)
 
     def _program_discount_products(self, program):
         Product = self.env['ab_product']
+        if not self._program_is_effective(program):
+            return Product.browse()
         if program.apply_disc_on == 'specific_products':
             return program.disc_specific_product_ids
         scope = program.product_ids
@@ -377,7 +401,7 @@ class AbSalesHeaderPromo(models.Model):
                 scope = Product.browse()  # empty
         if scope:
             return scope
-        return self.line_ids.mapped('product_id')
+        return Product.browse()
 
     def _apply_promotion_to_lines(self):
         self.ensure_one()
@@ -391,7 +415,9 @@ class AbSalesHeaderPromo(models.Model):
             lines_missing_price._compute_sell_price()
 
         program = self.applied_program_ids[:1]
-        if not program:
+        if not program or not self._program_is_effective(program):
+            if program:
+                self.applied_program_ids = [(6, 0, [])]
             lines.write({'discount_amount': 0.0})
             return
 
@@ -469,7 +495,7 @@ class AbSalesHeaderPromo(models.Model):
         # Current products in order
         products_in_order = self.line_ids.mapped('product_id')
 
-        for program in self.applied_program_ids:
+        for program in self.applied_program_ids.filtered(lambda p: self._program_is_effective(p)):
             # 1) Missing-quantity warning (based on DISCOUNT scope)
             disc_scope = self._program_discount_products(program)
             if disc_scope:
