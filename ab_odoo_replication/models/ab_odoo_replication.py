@@ -470,7 +470,8 @@ class OdooReplication(models.AbstractModel):
                     other_xml_ids = [self.env.ref(f"{group['module']}.{group['name']}").id
                                      for group in self._group_xml_ids
                                      if group['res_id'] in other_ids]
-                    model.search([('id', '=', rec_id)]).write({'group_ids': [(6, 0, other_xml_ids)]})
+
+                    model.search([('id', '=', rec_id)]).write({'group_ids': [(4, gid) for gid in other_xml_ids]})
 
             else:
                 related_model = model._fields[fld].comodel_name
