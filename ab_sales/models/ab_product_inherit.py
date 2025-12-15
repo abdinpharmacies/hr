@@ -215,4 +215,11 @@ class AbProduct(models.Model):
                 }
             )
 
-        return self.env["ir.qweb"]._render("ab_sales.product_store_balance_html", {"products": products})
+        single_product = len(products) == 1
+        if single_product:
+            products[0]["open"] = True
+
+        return self.env["ir.qweb"]._render(
+            "ab_sales.product_store_balance_html",
+            {"products": products, "single_product": single_product},
+        )
