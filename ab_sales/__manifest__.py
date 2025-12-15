@@ -17,6 +17,7 @@
         'views/ab_sales_inventory.xml',
         'views/ab_product_inherit.xml',
         'views/ab_product_balance_wizard.xml',
+        'views/product_store_balance_qweb.xml',
         'views/ab_sales_unavailable_wizard.xml',
     ],
     'assets': {
