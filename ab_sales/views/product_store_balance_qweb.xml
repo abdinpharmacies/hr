@@ -67,7 +67,7 @@
                                             <t t-if="row['type'] == 'hr'">
                                                 <tr>
                                                     <td colspan="2" class="py-0">
-                                                        <hr class="my-2"/>
+                                                        <hr class="my-4"/>
                                                     </td>
                                                 </tr>
                                             </t>
@@ -202,7 +202,7 @@
                                             <t t-if="row['type'] == 'hr'">
                                                 <tr>
                                                     <td colspan="2" class="py-0">
-                                                        <hr class="my-2"/>
+                                                        <hr class="my-4"/>
                                                     </td>
                                                 </tr>
                                             </t>
