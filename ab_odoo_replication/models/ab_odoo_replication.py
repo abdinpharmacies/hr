@@ -471,6 +471,7 @@ class OdooReplication(models.AbstractModel):
                                      for group in self._group_xml_ids
                                      if group['res_id'] in other_ids]
 
+                    # todo: do group remove if the 'replica group' match 'main group'
                     model.search([('id', '=', rec_id)]).write({'group_ids': [(4, gid) for gid in other_xml_ids]})
 
             else:
