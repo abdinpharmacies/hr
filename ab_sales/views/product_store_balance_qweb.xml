@@ -16,9 +16,10 @@
                     </div>
                 </div>
 
-                <t t-foreach="products" t-as="prod" t-key="prod['serial']">
-                    <div class="card shadow-sm mb-3">
-                        <div class="card-header bg-white">
+                <t t-foreach="products" t-as="prod" t-foreach-index="pidx" t-key="prod['serial']">
+                    <details class="card shadow-sm mb-3" t-att-open="pidx == 0">
+                        <summary class="card-header bg-white"
+                                 style="cursor:pointer; user-select:none; outline:none;">
                             <div class="d-flex align-items-start justify-content-between gap-3">
                                 <div class="d-flex flex-column" style="min-width: 0;">
                                     <div class="fw-bold text-truncate" t-esc="prod['name']"/>
@@ -33,13 +34,18 @@
                                         </span>
                                     </div>
                                 </div>
-                                <div class="text-end">
-                                    <div class="text-muted small mb-1">Total</div>
-                                    <span class="badge text-bg-primary px-3 py-2" style="font-size: 1rem;"
-                                          t-esc="prod['total_qty']"/>
+                                <div class="d-flex align-items-start gap-3">
+                                    <div class="text-end">
+                                        <div class="text-muted small mb-1">Total</div>
+                                        <span class="badge text-bg-primary px-3 py-2" style="font-size: 1rem;"
+                                              t-esc="prod['total_qty']"/>
+                                    </div>
+                                    <div class="text-muted pt-1" aria-hidden="true" title="Expand/collapse">
+                                        <i class="fa fa-chevron-down"/>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        </summary>
 
                         <div class="table-responsive">
                             <table class="table table-sm table-hover align-middle mb-0">
@@ -64,7 +70,7 @@
                                         <t t-if="r['area_break_before']">
                                             <tr>
                                                 <td colspan="2" class="py-0">
-                                                    <hr class="my-2"/>
+                                                    <hr class="text-danger my-5"/>
                                                 </td>
                                             </tr>
                                         </t>
@@ -82,12 +88,14 @@
                                             </td>
                                             <td class="text-end" style="width: 180px;">
                                                 <div class="d-flex flex-column align-items-end gap-1">
-                                                    <span class="badge text-bg-success px-2 py-1" style="font-size: 0.95rem;"
+                                                    <span class="badge text-bg-success px-2 py-1"
+                                                          style="font-size: 0.95rem;"
                                                           t-esc="r['qty']"/>
                                                     <div class="progress w-100" style="height: 6px; max-width: 160px;">
                                                         <div class="progress-bar bg-success" role="progressbar"
                                                              t-attf-style="width: #{r['pct']}%;"
-                                                             t-att-aria-valuenow="r['pct']" aria-valuemin="0" aria-valuemax="100"/>
+                                                             t-att-aria-valuenow="r['pct']" aria-valuemin="0"
+                                                             aria-valuemax="100"/>
                                                     </div>
                                                 </div>
                                             </td>
@@ -96,7 +104,7 @@
                                 </tbody>
                             </table>
                         </div>
-                    </div>
+                    </details>
                 </t>
             </t>
         </div>
