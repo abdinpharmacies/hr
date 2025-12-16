@@ -1101,21 +1101,6 @@ msgid "Total Balance"
 msgstr "إجمالي الرصيد"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__total_cost
-msgid "Total Cost"
-msgstr "إجمالي التكلفة"
-
-#. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__total_discount_amount
-msgid "Total Discount Amount"
-msgstr "إجمالي قيمة الخصم"
-
-#. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__total_discount_percentage
-msgid "Total Discount Percentage"
-msgstr "إجمالي نسبة الخصم"
-
-#. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__total_net_amount
 msgid "Total Net Amount"
 msgstr "إجمالي القيمة الصافية"

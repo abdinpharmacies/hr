@@ -19,18 +19,6 @@
                     </header>
                     <sheet>
                         <div class="oe_button_box" name="button_box">
-                            <button name="compute_totals" type="object" class="oe_stat_button" icon="fa-money">
-                                <div class="o_field_widget o_stat_info mr4">
-                                    <span class="o_stat_text">
-                                        Net:
-                                    </span>
-                                </div>
-                                <div class="o_field_widget o_stat_info">
-                                    <span class="o_stat_value">
-                                        <field name="total_net_amount"/>
-                                    </span>
-                                </div>
-                            </button>
                             <button name="compute_totals" type="object" class="oe_stat_button" icon="fa-dollar">
                                 <div class="o_field_widget o_stat_info mr4">
                                     <span class="o_stat_text">
@@ -43,37 +31,6 @@
                                     </span>
                                 </div>
                             </button>
-                            <button name="compute_totals" type="object" class="oe_stat_button" icon="fa-percent"
-                                    width="220px">
-                                <div class="o_field_widget o_stat_info mr4">
-                                    <span class="o_stat_text">
-                                        Percentage:
-                                    </span>
-                                    <span class="o_stat_text">
-                                        Amount:
-                                    </span>
-                                </div>
-                                <div class="o_field_widget o_stat_info">
-                                    <span class="o_stat_value">
-                                        <field name="total_discount_percentage"/>
-                                    </span>
-                                    <span class="o_stat_value">
-                                        <field name="total_discount_amount"/>
-                                    </span>
-                                </div>
-                            </button>
-                            <button name="compute_totals" type="object" class="oe_stat_button" icon="fa-truck">
-                                <div class="o_field_widget o_stat_info mr4">
-                                    <span class="o_stat_text">
-                                        Cost:
-                                    </span>
-                                </div>
-                                <div class="o_field_widget o_stat_info">
-                                    <span class="o_stat_value">
-                                        <field name="total_cost"/>
-                                    </span>
-                                </div>
-                            </button>
                             <button name="compute_totals" type="object" class="oe_stat_button" icon="fa-list-ol">
                                 <div class="o_field_widget o_stat_info mr4">
                                     <span class="o_stat_text">
@@ -83,6 +40,18 @@
                                 <div class="o_field_widget o_stat_info">
                                     <span class="o_stat_value">
                                         <field name="number_of_products"/>
+                                    </span>
+                                </div>
+                            </button>
+                            <button name="compute_totals" type="object" class="oe_stat_button" icon="fa-money">
+                                <div class="o_field_widget o_stat_info mr4">
+                                    <span class="o_stat_text">
+                                        Net:
+                                    </span>
+                                </div>
+                                <div class="o_field_widget o_stat_info">
+                                    <span class="o_stat_value">
+                                        <field name="total_net_amount"/>
                                     </span>
                                 </div>
                             </button>
@@ -177,9 +146,6 @@
                     <field name="customer_id"/>
                     <field name="number_of_products"/>
                     <field name="total_price"/>
-                    <field name="total_cost"/>
-                    <field name="total_discount_amount"/>
-                    <field name="total_discount_percentage"/>
                     <field name="total_net_amount"/>
                     <field name="status" widget="badge" decoration-info="status=='pending'"
                            decoration-warning="status=='prepending'" decoration-success="status=='saved'"/>

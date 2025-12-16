@@ -153,7 +153,7 @@ def _fifo_batches_for_line(line, store_eplus=None):
         except Exception:
             ts = datetime.max
         sid = int(r.get("source_id") or 0)
-        return (ts, sid)
+        return ts, sid
 
     same_price_rows.sort(key=fifo_key)
 
@@ -205,7 +205,7 @@ def _fifo_batches_for_line(line, store_eplus=None):
             ts = datetime.max
 
         sid = int(r.get("source_id") or 0)
-        return (p, ts, sid)
+        return p, ts, sid
 
     other_rows.sort(key=other_key)
 
@@ -296,9 +296,6 @@ class AbdinSalesHeader(models.Model):
     number_of_products = fields.Integer(compute='compute_totals')
     total_price = fields.Float(compute='compute_totals')
     total_net_amount = fields.Float(compute='compute_totals')
-    total_cost = fields.Float(compute='compute_totals')
-    total_discount_percentage = fields.Float(compute='compute_totals')
-    total_discount_amount = fields.Float(compute='compute_totals')
     description = fields.Text()
     status = fields.Selection(
         selection=[('prepending', 'PrePending'),
@@ -415,17 +412,13 @@ class AbdinSalesHeader(models.Model):
         """ يحسب الإجماليات المطلوبة لجدول الهيدر (لـ sales_trans_h). """
         total_bill = sum(line.qty * line.sell_price for line in self.line_ids)
         total_net = sum(line.net_amount for line in self.line_ids)
-        total_disc_amt = sum(line.discount_amount for line in self.line_ids)
-        total_disc_per = 0.0
-        if total_bill:
-            total_disc_per = (total_disc_amt / total_bill) * 100.0
         return {
             'no_of_items': len(self.line_ids),
             'total_bill': self._to_2dec(total_bill),
-            'total_bill_after_disc': self._to_2dec(total_net),
+            'total_bill_after_disc': self._to_2dec(total_bill),
             'total_bill_net': self._to_2dec(total_net),
-            'total_dis_per': self._to_2dec(total_disc_per),
-            'total_des_mon': self._to_2dec(total_disc_amt),
+            'total_dis_per': 0,
+            'total_des_mon': 0,
             'total_tax': 0.0,
         }
 
@@ -668,8 +661,8 @@ class AbdinSalesHeader(models.Model):
                     float(qty_to_take),
                     rec._to_2dec(batch_price),
                     rec._to_2dec(batch_cost),
-                    rec._to_2dec(line.discount_amount or 0),
-                    rec._to_2dec(line.disc_percent or 0),
+                    0,
+                    0,
                     emp_code,
                     1,
                     rec._to_2dec(line.cost or 0),
@@ -925,15 +918,9 @@ class AbdinSalesHeader(models.Model):
     def compute_totals(self):
         for header in self:
             header.total_price = sum(line.net_amount for line in header.line_ids)
-            header.total_cost = 0.0  # لو عندك تكلفة فعلية ممكن تحسبها هنا
 
             total_net_amount = sum(line.net_amount for line in header.line_ids)
             header.total_net_amount = total_net_amount
-
-            header.total_discount_amount = sum(line.discount_amount for line in header.line_ids)
-            header.total_discount_percentage = header.total_price and (
-                    header.total_discount_amount / header.total_price
-            ) * 100 or 0.0
 
             header.number_of_products = len(header.line_ids)
 

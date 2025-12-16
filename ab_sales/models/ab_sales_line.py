@@ -76,11 +76,6 @@ class AbdinSalesLines(models.Model):
         compute_sudo=True,
     )
     net_amount = fields.Float(compute='_compute_net_amount')
-    discount_amount = fields.Float()
-    disc_percent = fields.Float(
-        compute="_compute_discount_percentage",
-        inverse='_compute_discount_amount',
-    )
     products_not_exist = fields.Boolean()
     header_status = fields.Selection(related='header_id.status')
     uom_id_domain = fields.Char(
@@ -406,20 +401,10 @@ class AbdinSalesLines(models.Model):
             rec.cost = cost
 
     # ---------------------- Net & discount --------------------------- #
-    @api.depends('sell_price', 'qty', 'disc_percent', 'discount_amount')
+    @api.depends('sell_price', 'qty')
     def _compute_net_amount(self):
         for rec in self:
-            rec.net_amount = rec.qty * rec.sell_price * (100 - rec.disc_percent) / 100
-
-    @api.depends('sell_price', 'qty', 'disc_percent', 'discount_amount')
-    def _compute_discount_amount(self):
-        for rec in self:
-            rec.discount_amount = rec.disc_percent / 100 * rec.sell_price
-
-    @api.depends('sell_price', 'qty', 'disc_percent', 'discount_amount')
-    def _compute_discount_percentage(self):
-        for rec in self:
-            rec.disc_percent = rec.sell_price and (rec.discount_amount / rec.sell_price) * 100 or 0.0
+            rec.net_amount = rec.qty * rec.sell_price
 
     # ---------------------- Constraints ------------------------------ #
     # لو عايز constraint شغّال، فعّل الديكوريتر ده:
