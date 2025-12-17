@@ -64,13 +64,12 @@ patch(FormController.prototype, {
         }
         this._abSalesF2Busy = true;
         try {
-            let resId = this.model?.root?.resId;
-            if (!resId) {
-                const saved = await this.saveButtonClicked({}); // save & stay on form
-                resId = this.model?.root?.resId;
-                if (!saved || !resId) {
-                    return;
-                }
+            // Always save first so the active store (and other pending changes)
+            // are applied before opening the search window.
+            const saved = await this.saveButtonClicked({}); // save & stay on form
+            const resId = this.model?.root?.resId;
+            if (!saved || !resId) {
+                return;
             }
 
             await this.actionService.doActionButton({
