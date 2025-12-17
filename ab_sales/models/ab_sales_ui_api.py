@@ -68,11 +68,11 @@ class AbSalesUiApi(models.TransientModel):
         return out
 
     @api.model
-    def _inventory_balances_by_serial(self, product_serials, store_id=None):
+    def _inventory_total_and_pos_balances_by_serial(self, product_serials, store_id=None):
         """
         Return tuple:
-          - balance_by_serial: prefers store-specific, else global
-          - pos_balance_by_serial: store-specific only (no fallback)
+          - total_balance_by_serial: global balance (store_id IS NULL) only
+          - pos_balance_by_serial: store-specific balance only (no fallback)
         """
         if not product_serials:
             return {}, {}
@@ -92,7 +92,7 @@ class AbSalesUiApi(models.TransientModel):
                 SELECT
                     product_eplus_serial,
                     MAX(CASE WHEN store_id = %s THEN balance END) AS pos_balance,
-                    MAX(CASE WHEN store_id IS NULL THEN balance END) AS global_balance
+                    MAX(CASE WHEN store_id IS NULL THEN balance END) AS total_balance
                 FROM ab_sales_inventory
                 WHERE product_eplus_serial = ANY(%s)
                   AND balance > 0
@@ -102,19 +102,19 @@ class AbSalesUiApi(models.TransientModel):
                 (store_id, product_serials, store_id),
             )
 
-            balance_by_serial = {}
+            total_balance_by_serial = {}
             pos_balance_by_serial = {}
-            for serial, pos_balance, global_balance in self.env.cr.fetchall():
+            for serial, pos_balance, total_balance in self.env.cr.fetchall():
                 serial = int(serial or 0)
                 if not serial:
                     continue
                 pos_val = float(pos_balance or 0.0)
-                global_val = float(global_balance or 0.0)
+                total_val = float(total_balance or 0.0)
                 if pos_val > 0:
                     pos_balance_by_serial[serial] = max(pos_balance_by_serial.get(serial, 0.0), pos_val)
-                if pos_val > 0 or global_val > 0:
-                    balance_by_serial[serial] = max(balance_by_serial.get(serial, 0.0), pos_val or global_val)
-            return balance_by_serial, pos_balance_by_serial
+                if total_val > 0:
+                    total_balance_by_serial[serial] = max(total_balance_by_serial.get(serial, 0.0), total_val)
+            return total_balance_by_serial, pos_balance_by_serial
 
         # No store: global only
         self.env.cr.execute(
@@ -128,8 +128,8 @@ class AbSalesUiApi(models.TransientModel):
             """,
             (product_serials,),
         )
-        balance_by_serial = {int(serial): float(balance or 0.0) for serial, balance in self.env.cr.fetchall() if serial}
-        return balance_by_serial, {}
+        total_balance_by_serial = {int(serial): float(balance or 0.0) for serial, balance in self.env.cr.fetchall() if serial}
+        return total_balance_by_serial, {}
 
     @api.model
     def _store_id_from_header(self, header_id):
@@ -221,16 +221,25 @@ class AbSalesUiApi(models.TransientModel):
             if query_like:
                 extra_where = " AND (p.name ILIKE %s OR p.code ILIKE %s)"
                 params.extend([query_like, query_like])
+            if want_balance_only:
+                extra_where += " AND g.balance > 0"
             params.append(limit)
 
             self.env.cr.execute(
                 f"""
-                SELECT p.id, MAX(i.balance) AS pos_balance
+                SELECT
+                    p.id,
+                    MAX(i.balance) AS pos_balance,
+                    COALESCE(MAX(g.balance), 0) AS total_balance
                 FROM ab_product p
                 JOIN ab_sales_inventory i
                   ON i.product_eplus_serial = p.eplus_serial
                  AND i.store_id = %s
                  AND i.balance > 0
+                LEFT JOIN ab_sales_inventory g
+                  ON g.product_eplus_serial = p.eplus_serial
+                 AND g.store_id IS NULL
+                 AND g.balance > 0
                 WHERE p.active = TRUE
                   AND p.allow_sale = TRUE
                   {extra_where}
@@ -240,12 +249,13 @@ class AbSalesUiApi(models.TransientModel):
                 """,
                 tuple(params),
             )
-            rows = self.env.cr.fetchall()  # [(product_id, pos_balance)]
+            rows = self.env.cr.fetchall()  # [(product_id, pos_balance, total_balance)]
             if not rows:
                 return []
 
-            pos_balance_by_product_id = {int(pid): float(bal or 0.0) for pid, bal in rows if pid}
-            product_ids = [int(pid) for pid, _bal in rows if pid]
+            pos_balance_by_product_id = {int(pid): float(pos_bal or 0.0) for pid, pos_bal, _total_bal in rows if pid}
+            total_balance_by_product_id = {int(pid): float(total_bal or 0.0) for pid, _pos_bal, total_bal in rows if pid}
+            product_ids = [int(pid) for pid, _pos_bal, _total_bal in rows if pid]
             products = Product.browse(product_ids).read(fields_list)
             by_id = {p["id"]: p for p in products}
             out = []
@@ -254,10 +264,11 @@ class AbSalesUiApi(models.TransientModel):
                 if not r:
                     continue
                 pos_balance = float(pos_balance_by_product_id.get(pid, 0.0) or 0.0)
+                total_balance = float(total_balance_by_product_id.get(pid, 0.0) or 0.0)
                 r["pos_balance"] = pos_balance
                 r["has_pos_balance"] = bool(pos_balance > 0)
-                r["balance"] = pos_balance
-                r["has_balance"] = bool(pos_balance > 0)
+                r["balance"] = total_balance
+                r["has_balance"] = bool(total_balance > 0)
                 out.append(r)
             return out[:limit]
 
@@ -273,7 +284,9 @@ class AbSalesUiApi(models.TransientModel):
                 except Exception:
                     serials.append(0)
 
-            balance_by_serial, pos_balance_by_serial = self._inventory_balances_by_serial(serials, store_id=store_id)
+            total_balance_by_serial, pos_balance_by_serial = self._inventory_total_and_pos_balances_by_serial(
+                serials, store_id=store_id
+            )
 
             for r in rows:
                 rid = r.get("id")
@@ -286,10 +299,10 @@ class AbSalesUiApi(models.TransientModel):
                 except Exception:
                     serial = 0
 
-                balance = float(balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
+                total_balance = float(total_balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
                 pos_balance = float(pos_balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
-                r["balance"] = balance
-                r["has_balance"] = bool(balance > 0)
+                r["balance"] = total_balance
+                r["has_balance"] = bool(total_balance > 0)
                 r["pos_balance"] = pos_balance
                 r["has_pos_balance"] = bool(pos_balance > 0)
 
