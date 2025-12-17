@@ -16,6 +16,26 @@ patch(FormController.prototype, {
         });
     },
 
+    _abSalesGetStoreContext() {
+        const storeValue = this.model?.root?.data?.store_id;
+        let storeId = null;
+        let storeName = "";
+        if (Array.isArray(storeValue)) {
+            storeId = storeValue[0];
+            storeName = storeValue[1] || "";
+        } else if (typeof storeValue === "number") {
+            storeId = storeValue;
+        }
+        const ctx = {};
+        if (storeId) {
+            ctx.pos_store_id = storeId;
+        }
+        if (storeName) {
+            ctx.pos_store_name = storeName;
+        }
+        return ctx;
+    },
+
     async _abSalesReloadIfRequested(closeParams) {
         if (!closeParams?.ab_sales_refresh) {
             return;
@@ -59,7 +79,7 @@ patch(FormController.prototype, {
                 resModel: "ab_sales_header",
                 resId,
                 resIds: [resId],
-                context: this.props.context,
+                context: { ...(this.props.context || {}), ...this._abSalesGetStoreContext() },
                 onClose: (closeParams) => this._abSalesReloadIfRequested(closeParams),
             });
         } finally {
@@ -76,6 +96,7 @@ patch(FormController.prototype, {
             clickParams?.resModel === "ab_sales_header"
         ) {
             clickParams.onClose = (closeParams) => this._abSalesReloadIfRequested(closeParams);
+            clickParams.context = { ...(clickParams.context || {}), ...this._abSalesGetStoreContext() };
         }
         return super.beforeExecuteActionButton(...arguments);
     },

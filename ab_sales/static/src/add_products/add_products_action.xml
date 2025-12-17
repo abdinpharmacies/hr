@@ -5,6 +5,12 @@
             <div class="d-flex align-items-center justify-content-between mb-3">
                 <div class="d-flex align-items-center gap-2">
                     <h3 class="m-0">Add Products</h3>
+                    <t t-if="state.storeName">
+                        <span class="badge rounded-pill text-bg-light" t-att-title="'Current store: ' + state.storeName">
+                            <i class="fa fa-shopping-cart me-1" aria-hidden="true"/>
+                            <t t-esc="state.storeName"/>
+                        </span>
+                    </t>
                     <button class="btn btn-primary" t-on-click="apply"
                             t-att-disabled="state.applying || state.loading || !selectedItems.length">
                         <t t-if="state.applying">Applying…</t>

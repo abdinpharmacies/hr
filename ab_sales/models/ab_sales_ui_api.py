@@ -133,6 +133,16 @@ class AbSalesUiApi(models.TransientModel):
 
     @api.model
     def _store_id_from_header(self, header_id):
+        store_id = self.env.context.get("pos_store_id")
+        if isinstance(store_id, (list, tuple)):
+            store_id = store_id and store_id[0]
+        try:
+            store_id = int(store_id) if store_id else None
+        except Exception:
+            store_id = None
+        if store_id:
+            return store_id
+
         if not header_id:
             return None
         if "ab_sales_header" not in self.env.registry:

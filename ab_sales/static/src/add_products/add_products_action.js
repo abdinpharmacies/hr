@@ -19,6 +19,7 @@ class AbSalesAddProductsAction extends Component {
             this.props?.action?.context?.active_id ||
             (this.props?.action?.context?.active_ids || [])[0] ||
             null;
+        const storeName = this.props?.action?.context?.pos_store_name || "";
 
         this._productSearchTimer = null;
 
@@ -27,6 +28,7 @@ class AbSalesAddProductsAction extends Component {
 
         this.state = useState({
             headerId,
+            storeName,
             loading: true,
             query: "",
             hasBalanceOnly: true,

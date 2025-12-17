@@ -335,6 +335,8 @@ class AbdinSalesHeader(models.Model):
                 active_id=self.id,
                 active_ids=[self.id],
                 dialog_size="large",
+                pos_store_id=self.store_id.id if self.store_id else False,
+                pos_store_name=self.store_id.display_name if self.store_id else "",
             ),
         }
 
