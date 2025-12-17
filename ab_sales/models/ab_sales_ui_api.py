@@ -68,6 +68,70 @@ class AbSalesUiApi(models.TransientModel):
         return out
 
     @api.model
+    def _inventory_balances_by_serial(self, product_serials, store_id=None):
+        """
+        Return tuple:
+          - balance_by_serial: prefers store-specific, else global
+          - pos_balance_by_serial: store-specific only (no fallback)
+        """
+        if not product_serials:
+            return {}, {}
+
+        if "ab_sales_inventory" not in self.env.registry:
+            return {}, {}
+
+        product_serials = [int(s) for s in product_serials if s]
+        if not product_serials:
+            return {}, {}
+
+        store_id = int(store_id) if store_id else None
+
+        if store_id:
+            self.env.cr.execute(
+                """
+                SELECT
+                    product_eplus_serial,
+                    MAX(CASE WHEN store_id = %s THEN balance END) AS pos_balance,
+                    MAX(CASE WHEN store_id IS NULL THEN balance END) AS global_balance
+                FROM ab_sales_inventory
+                WHERE product_eplus_serial = ANY(%s)
+                  AND balance > 0
+                  AND (store_id = %s OR store_id IS NULL)
+                GROUP BY product_eplus_serial
+                """,
+                (store_id, product_serials, store_id),
+            )
+
+            balance_by_serial = {}
+            pos_balance_by_serial = {}
+            for serial, pos_balance, global_balance in self.env.cr.fetchall():
+                serial = int(serial or 0)
+                if not serial:
+                    continue
+                pos_val = float(pos_balance or 0.0)
+                global_val = float(global_balance or 0.0)
+                if pos_val > 0:
+                    pos_balance_by_serial[serial] = max(pos_balance_by_serial.get(serial, 0.0), pos_val)
+                if pos_val > 0 or global_val > 0:
+                    balance_by_serial[serial] = max(balance_by_serial.get(serial, 0.0), pos_val or global_val)
+            return balance_by_serial, pos_balance_by_serial
+
+        # No store: global only
+        self.env.cr.execute(
+            """
+            SELECT product_eplus_serial, MAX(balance) AS balance
+            FROM ab_sales_inventory
+            WHERE product_eplus_serial = ANY(%s)
+              AND store_id IS NULL
+              AND balance > 0
+            GROUP BY product_eplus_serial
+            """,
+            (product_serials,),
+        )
+        balance_by_serial = {int(serial): float(balance or 0.0) for serial, balance in self.env.cr.fetchall() if serial}
+        return balance_by_serial, {}
+
+    @api.model
     def _store_id_from_header(self, header_id):
         if not header_id:
             return None
@@ -114,14 +178,15 @@ class AbSalesUiApi(models.TransientModel):
         return {key: value for key, value in (vals or {}).items() if key in model_fields}
 
     @api.model
-    def search_products(self, query="", limit=60, has_balance=True, header_id=None):
+    def search_products(self, query="", limit=60, has_balance=True, has_pos_balance=False, header_id=None):
         self._require_models("ab_product")
         Product = self.env["ab_product"]
         domain = [("active", "=", True), ("allow_sale", "=", True)]
-        query = (query or "")
-        query = query.replace("*", "%").replace(" ", "%") + "%"
-        if query:
-            domain = ["|", ("name", "=ilike", query), ("code", "ilike", query)] + domain
+        raw_query = (query or "").strip()
+        query_like = ""
+        if raw_query:
+            query_like = raw_query.replace("*", "%").replace(" ", "%") + "%"
+            domain = ["|", ("name", "=ilike", query_like), ("code", "ilike", query_like)] + domain
         domain = self._safe_domain("ab_product", domain)
         fields_list = self._safe_fields(
             "ab_product",
@@ -137,6 +202,7 @@ class AbSalesUiApi(models.TransientModel):
 
         limit = int(limit or 60)
         want_balance_only = bool(has_balance)
+        want_pos_balance_only = bool(has_pos_balance)
 
         # Avoid using ab_product.has_balance search method because it may generate
         # a very large IN-domain. Instead, fetch in chunks and filter using
@@ -147,6 +213,53 @@ class AbSalesUiApi(models.TransientModel):
         seen_ids = set()
 
         store_id = self._store_id_from_header(header_id)
+
+        if want_pos_balance_only and store_id:
+            # Fast path: filter directly by store inventory, avoiding large offsets.
+            params = [store_id]
+            extra_where = ""
+            if query_like:
+                extra_where = " AND (p.name ILIKE %s OR p.code ILIKE %s)"
+                params.extend([query_like, query_like])
+            params.append(limit)
+
+            self.env.cr.execute(
+                f"""
+                SELECT p.id, MAX(i.balance) AS pos_balance
+                FROM ab_product p
+                JOIN ab_sales_inventory i
+                  ON i.product_eplus_serial = p.eplus_serial
+                 AND i.store_id = %s
+                 AND i.balance > 0
+                WHERE p.active = TRUE
+                  AND p.allow_sale = TRUE
+                  {extra_where}
+                GROUP BY p.id, p.name
+                ORDER BY p.name
+                LIMIT %s
+                """,
+                tuple(params),
+            )
+            rows = self.env.cr.fetchall()  # [(product_id, pos_balance)]
+            if not rows:
+                return []
+
+            pos_balance_by_product_id = {int(pid): float(bal or 0.0) for pid, bal in rows if pid}
+            product_ids = [int(pid) for pid, _bal in rows if pid]
+            products = Product.browse(product_ids).read(fields_list)
+            by_id = {p["id"]: p for p in products}
+            out = []
+            for pid in product_ids:
+                r = by_id.get(pid)
+                if not r:
+                    continue
+                pos_balance = float(pos_balance_by_product_id.get(pid, 0.0) or 0.0)
+                r["pos_balance"] = pos_balance
+                r["has_pos_balance"] = bool(pos_balance > 0)
+                r["balance"] = pos_balance
+                r["has_balance"] = bool(pos_balance > 0)
+                out.append(r)
+            return out[:limit]
 
         while len(out) < limit:
             rows = Product.search_read(domain, fields_list, limit=chunk_size, offset=offset, order="name")
@@ -160,7 +273,7 @@ class AbSalesUiApi(models.TransientModel):
                 except Exception:
                     serials.append(0)
 
-            balance_by_serial = self._inventory_balance_by_serial(serials, store_id=store_id)
+            balance_by_serial, pos_balance_by_serial = self._inventory_balances_by_serial(serials, store_id=store_id)
 
             for r in rows:
                 rid = r.get("id")
@@ -174,10 +287,15 @@ class AbSalesUiApi(models.TransientModel):
                     serial = 0
 
                 balance = float(balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
+                pos_balance = float(pos_balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
                 r["balance"] = balance
                 r["has_balance"] = bool(balance > 0)
+                r["pos_balance"] = pos_balance
+                r["has_pos_balance"] = bool(pos_balance > 0)
 
                 if want_balance_only and not r["has_balance"]:
+                    continue
+                if want_pos_balance_only and not r["has_pos_balance"]:
                     continue
 
                 seen_ids.add(rid)

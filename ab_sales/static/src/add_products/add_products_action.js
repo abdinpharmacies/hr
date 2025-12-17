@@ -30,6 +30,7 @@ class AbSalesAddProductsAction extends Component {
             loading: true,
             query: "",
             hasBalanceOnly: true,
+            hasPosBalanceOnly: true,
             products: [],
             selected: new Map(), // product_id -> {product, qty}
             selectionIndex: -1,
@@ -45,6 +46,7 @@ class AbSalesAddProductsAction extends Component {
         this.back = this.back.bind(this);
         this.onSearchKeydown = this.onSearchKeydown.bind(this);
         this.onHasBalanceChange = this.onHasBalanceChange.bind(this);
+        this.onHasPosBalanceChange = this.onHasPosBalanceChange.bind(this);
 
         // Hotkey -> handler mapping (keep current behavior).
         this.shortcutHandlers = new Map([
@@ -367,6 +369,7 @@ class AbSalesAddProductsAction extends Component {
                 query: query || "",
                 limit: 60,
                 has_balance: this.state.hasBalanceOnly,
+                has_pos_balance: this.state.hasPosBalanceOnly,
                 header_id: this.state.headerId,
             });
             this.state.selectionIndex = -1;
@@ -391,6 +394,11 @@ class AbSalesAddProductsAction extends Component {
 
     async onHasBalanceChange(ev) {
         this.state.hasBalanceOnly = !!ev.target.checked;
+        await this.loadProducts(this.state.query);
+    }
+
+    async onHasPosBalanceChange(ev) {
+        this.state.hasPosBalanceOnly = !!ev.target.checked;
         await this.loadProducts(this.state.query);
     }
 

@@ -13,6 +13,20 @@ class AbProduct(models.Model):
 
     balance = fields.Float(compute='_compute_balance')
     has_balance = fields.Boolean(compute='_compute_has_balance', search='_search_has_balance')
+    has_pos_balance = fields.Boolean(compute='_compute_has_pos_balance', search='_search_has_pos_balance')
+
+    def _context_pos_store_id(self):
+        store_id = (
+                self.env.context.get('pos_store_id')
+                or self.env.context.get('store_id')
+                or self.env.context.get('pos_id')
+        )
+        if isinstance(store_id, (list, tuple)):
+            store_id = store_id and store_id[0]
+        try:
+            return int(store_id) if store_id else False
+        except Exception:
+            return False
 
     def action_get_pos_products_exist(self, pos_id):
         self.env.cr.execute("""
@@ -37,6 +51,44 @@ class AbProduct(models.Model):
         for rec in self:
             rec.has_balance = bool(rec.balance)
 
+    def _compute_has_pos_balance(self):
+        store_id = self._context_pos_store_id()
+        if not store_id:
+            for rec in self:
+                rec.has_pos_balance = False
+            return
+
+        product_serials = []
+        for serial in self.mapped('eplus_serial'):
+            try:
+                serial_int = int(serial or 0)
+            except Exception:
+                serial_int = 0
+            if serial_int:
+                product_serials.append(serial_int)
+
+        if not product_serials:
+            for rec in self:
+                rec.has_pos_balance = False
+            return
+
+        inv_rows = self.env['ab_sales_inventory'].sudo().search_read(
+            [
+                ('store_id', '=', store_id),
+                ('product_eplus_serial', 'in', product_serials),
+                ('balance', '>', 0),
+            ],
+            ['product_eplus_serial']
+        )
+        serials_with_balance = {int(r['product_eplus_serial']) for r in inv_rows if r.get('product_eplus_serial')}
+
+        for rec in self:
+            try:
+                rec_serial = int(rec.eplus_serial or 0)
+            except Exception:
+                rec_serial = 0
+            rec.has_pos_balance = bool(rec_serial and rec_serial in serials_with_balance)
+
     def _search_has_balance(self, operator, val):
         if operator not in ['=', '!='] or not isinstance(val, bool):
             raise UserError(_('Operation not supported'))
@@ -47,6 +99,27 @@ class AbProduct(models.Model):
                             where balance > 0
                               and store_id is null
                             """)
+        eplus_serials = [row[0] for row in self.env.cr.fetchall()]
+
+        if operator != '=':  # that means it is '!='
+            val = not val
+        return [('eplus_serial', 'in' if val else 'not in', eplus_serials)]
+
+    def _search_has_pos_balance(self, operator, val):
+        if operator not in ['=', '!='] or not isinstance(val, bool):
+            raise UserError(_('Operation not supported'))
+
+        store_id = self._context_pos_store_id()
+        if not store_id:
+            # No POS/store in context: do not unexpectedly hide products.
+            return self._search_has_balance(operator, val)
+
+        self.env.cr.execute("""
+                            select product_eplus_serial
+                            from ab_sales_inventory
+                            where balance > 0
+                              and store_id = %s
+                            """, (store_id,))
         eplus_serials = [row[0] for row in self.env.cr.fetchall()]
 
         if operator != '=':  # that means it is '!='

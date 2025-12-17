@@ -23,9 +23,13 @@
             <field name="arch" type="xml">
                 <xpath expr="//field[last()]" position="after">
                     <field name="has_balance"/>
+                    <field name="has_pos_balance"/>
                     <filter name="filter_has_balance"
                             string="Has Balance"
                             domain="[('has_balance', '=',True)]"/>
+                    <filter name="filter_has_pos_balance"
+                            string="Has Store Balance"
+                            domain="[('has_pos_balance', '=',True)]"/>
                 </xpath>
 
             </field>

@@ -109,7 +109,7 @@
                                 <field name="line_ids">
                                     <list editable="bottom">
                                         <field name="product_id" decoration-danger="balance==0" class="text-wrap"
-                                               context="{'search_default_filter_has_balance': 1}"
+                                               context="{'pos_store_id': parent.store_id, 'search_default_filter_has_balance': 1, 'search_default_filter_has_pos_balance': 1}"
                                                width="300px"
                                         />
                                         <field name="product_code" width="50px" optional="show"/>
