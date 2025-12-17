@@ -28,16 +28,6 @@
                                     </span>
                                 </div>
                             </button>
-                            <button name="compute_totals" type="object" class="oe_stat_button" icon="fa-truck">
-                                <div class="o_field_widget o_stat_info mr4">
-                                    <span class="o_stat_text">Cost:</span>
-                                </div>
-                                <div class="o_field_widget o_stat_info">
-                                    <span class="o_stat_value">
-                                        <field name="total_cost"/>
-                                    </span>
-                                </div>
-                            </button>
                             <button name="compute_totals" type="object" class="oe_stat_button" icon="fa-list-ol">
                                 <div class="o_field_widget o_stat_info mr4">
                                     <span class="o_stat_text">Product:</span>
@@ -91,7 +81,6 @@
                     <field name="store_id"/>
                     <field name="to_store_id"/>
                     <field name="total_price"/>
-                    <field name="total_cost"/>
                     <field name="number_of_products"/>
                     <field name="status" widget="badge" decoration-info="status=='pending'"
                            decoration-danger="status=='rejected'" decoration-warning="status=='prepending'"

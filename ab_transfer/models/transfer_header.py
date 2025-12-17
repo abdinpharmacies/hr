@@ -13,7 +13,6 @@ class TransferHeader(models.Model):
     store_id = fields.Many2one('ab_store', required=True)
     to_store_id = fields.Many2one('ab_store', required=True)
     total_price = fields.Float(compute='compute_totals')
-    total_cost = fields.Float(compute='compute_totals')
     number_of_products = fields.Integer(compute='compute_totals')
     description = fields.Text()
     status = fields.Selection(
@@ -100,7 +99,6 @@ class TransferHeader(models.Model):
     def compute_totals(self):
         for line in self:
             line.total_price = sum(rec.line_price for rec in line.line_ids)
-            line.total_cost = sum(rec.line_cost for rec in line.line_ids)
             line.number_of_products = len(line.line_ids)
 
     @api.onchange('store_id')
