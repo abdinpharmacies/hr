@@ -11,6 +11,7 @@
                     <field name="origin_header_id" optional="show"/>
                     <field name="status" optional="show"/>
                     <field name="total_return_value" optional="show"/>
+                    <field name="total_sales_net" optional="show"/>
                 </list>
             </field>
         </record>
@@ -59,6 +60,7 @@
                             <group>
                                 <field name="total_return_qty" readonly="1"/>
                                 <field name="total_return_value" readonly="1"/>
+                                <field name="total_sales_net" readonly="1"/>
                                 <field name="sales_return_id" readonly="1"/>
                                 <field name="f_transaction_id" readonly="1"/>
                             </group>

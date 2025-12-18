@@ -85,6 +85,8 @@ class AbdinSalesReturnHeader(models.Model):
         help="Primary key from F_Transaction_Header table."
     )
 
+    total_sales_net = fields.Float(readonly=True)
+
     notes = fields.Text(string="Notes")
 
     # ------------------------ helpers ------------------------
@@ -159,6 +161,13 @@ class AbdinSalesReturnHeader(models.Model):
 
         try:
             cur = conn.cursor()
+
+            cur.execute(f"""
+                select total_bill_net from sales_trans_h where sth_id = {PARAM_STR}
+                """, sth_id)
+            total_bill_net = cur.fetchone()[0]
+            self.total_sales_net = total_bill_net
+
             # سطور الفاتورة من B-Connect
             cur.execute(f"""
                 SELECT std_id, itm_id, c_id, qnty, itm_sell, itm_cost, itm_back, itm_nexist
@@ -201,10 +210,7 @@ class AbdinSalesReturnHeader(models.Model):
                 eplus_lines.append(vals)
 
         finally:
-            try:
-                conn.close()
-            except Exception as ex:
-                _logger.info(repr(ex))
+            pass
 
             # هل السجل محفوظ فعليًا في DB؟
             # is_saved = bool(self._origin and self._origin.id)
@@ -216,28 +222,29 @@ class AbdinSalesReturnHeader(models.Model):
             #     self.line_ids = commands
             #     return eplus_lines
             # ---------- حالة الهيدر المحفوظ ----------
-            for vals in eplus_lines:
-                existing = ReturnLine.search([
-                    ('sth_id', '=', vals['sth_id']),
-                    ('std_id', '=', vals['std_id']),
-                    ('header_id', '=', self.id),
-                ], limit=1)
+        for vals in eplus_lines:
+            existing = ReturnLine.search([
+                ('sth_id', '=', vals['sth_id']),
+                ('std_id', '=', vals['std_id']),
+                ('header_id', '=', self.id),
+            ], limit=1)
 
-                vals_db = dict(vals, header_id=self.id)  # هنا لازم نحط header_id
+            vals_db = dict(vals, header_id=self.id)  # هنا لازم نحط header_id
 
-                if existing:
-                    existing.write(vals_db)
-                else:
-                    ReturnLine.create(vals_db)
+            if existing:
+                existing.write(vals_db)
+            else:
+                ReturnLine.create(vals_db)
 
-            target = self.env.context.get('curr_target') or 'current'
-            return {
-                'type': 'ir.actions.act_window',
-                'res_model': 'ab_sales_return_header',
-                'view_mode': 'form',
-                'res_id': self.id,
-                'target': target,
-            }
+        target = self.env.context.get('curr_target') or 'current'
+
+        return {
+            'type': 'ir.actions.act_window',
+            'res_model': 'ab_sales_return_header',
+            'view_mode': 'form',
+            'res_id': self.id,
+            'target': target,
+        }
 
     def action_push_to_eplus_return(self):
         """
@@ -252,6 +259,9 @@ class AbdinSalesReturnHeader(models.Model):
         self._validate_return()
         if not self.line_ids:
             raise UserError(_("No lines to return."))
+
+        total_sold_qty = sum(self.line_ids.mapped('qty_sold'))
+        total_return_qty = sum(self.line_ids.mapped('qty_to_return'))
 
         conn = self.get_connection()
         if not conn:
@@ -285,27 +295,27 @@ class AbdinSalesReturnHeader(models.Model):
 
                 # UPDATE sales_trans_d
                 cur.execute(f"""
-                        UPDATE sales_trans_d
-                           SET itm_back = ISNULL(itm_back, 0) + {PARAM_STR},
-                               itm_back_tax = 0.0000,
-                               itm_tax = 0.0000,
-                               itm_unit = 1,
-                               itm_back_price = {PARAM_STR},
-                               itm_sell = {PARAM_STR},
-                               itm_cost = {PARAM_STR},
-                               itm_aver_cost = {PARAM_STR},
-                               sec_update_uid = {PARAM_STR},
-                               sec_update_date = GETDATE(),
-                               std_r_itm_purchase_unit = 1,
-                               std_r_itm_unit1_unit2 = 1,
-                               std_r_itm_unit1_unit3 = 1,
-                               std_r_itm_stock = 11.000000,
-                               itm_nexist = 0
-                         WHERE sth_id = {PARAM_STR}
-                           AND itm_id = {PARAM_STR}
-                           AND c_id = {PARAM_STR}
-                           AND std_id = {PARAM_STR}
-                    """, (
+                            UPDATE sales_trans_d
+                               SET itm_back = ISNULL(itm_back, 0) + {PARAM_STR},
+                                   itm_back_tax = 0.0000,
+                                   itm_tax = 0.0000,
+                                   itm_unit = 1,
+                                   itm_back_price = {PARAM_STR},
+                                   itm_sell = {PARAM_STR},
+                                   itm_cost = {PARAM_STR},
+                                   itm_aver_cost = {PARAM_STR},
+                                   sec_update_uid = {PARAM_STR},
+                                   sec_update_date = GETDATE(),
+                                   std_r_itm_purchase_unit = 1,
+                                   std_r_itm_unit1_unit2 = 1,
+                                   std_r_itm_unit1_unit3 = 1,
+                                   std_r_itm_stock = 11.000000,
+                                   itm_nexist = 0
+                             WHERE sth_id = {PARAM_STR}
+                               AND itm_id = {PARAM_STR}
+                               AND c_id = {PARAM_STR}
+                               AND std_id = {PARAM_STR}
+                        """, (
                     q_back,
                     float(line.sell_price or 0.0),
                     float(line.sell_price or 0.0),
@@ -320,17 +330,17 @@ class AbdinSalesReturnHeader(models.Model):
 
                 # UPDATE Item_Class_Store (زيادة رصيد)
                 cur.execute(f"""
-                        UPDATE Item_Class_Store
-                           SET itm_qty = itm_qty + (
-                                   {PARAM_STR} * 
-                                   (SELECT itm_unit1_unit3 FROM Item_catalog WHERE itm_id = {PARAM_STR})
-                               ),
-                               sec_update_uid = {PARAM_STR},
-                               sec_update_date = GETDATE()
-                         WHERE itm_id = {PARAM_STR}
-                           AND c_id = {PARAM_STR}
-                           AND sto_id = {PARAM_STR}
-                    """, (
+                            UPDATE Item_Class_Store
+                               SET itm_qty = itm_qty + (
+                                       {PARAM_STR} * 
+                                       (SELECT itm_unit1_unit3 FROM Item_catalog WHERE itm_id = {PARAM_STR})
+                                   ),
+                                   sec_update_uid = {PARAM_STR},
+                                   sec_update_date = GETDATE()
+                             WHERE itm_id = {PARAM_STR}
+                               AND c_id = {PARAM_STR}
+                               AND sto_id = {PARAM_STR}
+                        """, (
                     q_back,
                     int(line.itm_eplus_id),
                     int(emp_id),
@@ -344,15 +354,15 @@ class AbdinSalesReturnHeader(models.Model):
 
             # 2) INSERT INTO sales_return
             cur.execute(f"""
-                    INSERT INTO sales_return (
-                        sth_id, returned_items_no, returned_items_value,
-                        new_items_no, new_items_value,
-                        sec_insert_uid, sth_extra_expenses_back, total_back_tax
-                    )
-                    VALUES ({PARAM_STR}, {PARAM_STR}, {PARAM_STR},
-                            0, 0,
-                            {PARAM_STR}, 0.0000, 0.0000);
-                """, (
+                        INSERT INTO sales_return (
+                            sth_id, returned_items_no, returned_items_value,
+                            new_items_no, new_items_value,
+                            sec_insert_uid, sth_extra_expenses_back, total_back_tax
+                        )
+                        VALUES ({PARAM_STR}, {PARAM_STR}, {PARAM_STR},
+                                0, 0,
+                                {PARAM_STR}, 0.0000, 0.0000);
+                    """, (
                 int(sth_id),
                 total_qty,
                 total_value,
@@ -362,65 +372,69 @@ class AbdinSalesReturnHeader(models.Model):
             sr_id = self._get_identity(cur, label="sales_return.sr_id")
             self.sales_return_id = sr_id
 
+            net_return = total_value
+            if abs(total_return_qty - total_sold_qty) < 0.01:
+                net_return = self.total_sales_net
+
             # 3) UPDATE sales_trans_h (نفس منطق السكريبت بتاعك تقريباً)
             cur.execute(f"""
-                    UPDATE sales_trans_h
-                       SET total_bill      = total_bill - {PARAM_STR},
-                           total_bill_after_disc = total_bill_after_disc - {PARAM_STR},
-                           total_bill_net  = total_bill_net - {PARAM_STR},
-                           total_des_mon   = total_des_mon - 0.00,
-                           emp_id          = {PARAM_STR},
-                           sth_back        = 1,
-                           sec_update_uid  = {PARAM_STR},
-                           sec_update_date = GETDATE(),
-                           sth_return_payment = 1
-                     WHERE sth_id = {PARAM_STR}
-                """, (
+                        UPDATE sales_trans_h
+                           SET total_bill      = total_bill - {PARAM_STR},
+                               total_bill_after_disc = total_bill_after_disc - {PARAM_STR},
+                               total_bill_net  = total_bill_net - {PARAM_STR},
+                               total_des_mon   = total_des_mon - 0.00,
+                               emp_id          = {PARAM_STR},
+                               sth_back        = 1,
+                               sec_update_uid  = {PARAM_STR},
+                               sec_update_date = GETDATE(),
+                               sth_return_payment = 1
+                         WHERE sth_id = {PARAM_STR}
+                    """, (
                 total_value,
                 total_value,
-                total_value,
+                net_return,
                 int(emp_id),
                 int(emp_id),
                 int(sth_id),
             ))
 
-            # صفر السوالب (زي السكريبت)
-            cur.execute(f"""
-                    UPDATE sales_trans_h
-                       SET total_bill_net = CASE WHEN total_bill_net < 0 THEN 0 ELSE total_bill_net END,
-                           total_bill_after_disc = CASE 
-                            WHEN total_bill_after_disc < 0 THEN 0 
-                            ELSE total_bill_after_disc END,
-                           total_des_mon = CASE WHEN total_des_mon < 0 THEN 0 ELSE total_des_mon END,
-                           sth_extra_expenses_back = 0.0000
-                     WHERE sth_id = {PARAM_STR}
-                """, (int(sth_id),))
+            # # صفر السوالب (زي السكريبت)
+            # cur.execute(f"""
+            #         UPDATE sales_trans_h
+            #            SET total_bill_net = CASE WHEN total_bill_net < 0 THEN 0 ELSE total_bill_net END,
+            #                total_bill_after_disc = CASE
+            #                 WHEN total_bill_after_disc < 0 THEN 0
+            #                 ELSE total_bill_after_disc END,
+            #                total_des_mon = CASE WHEN total_des_mon < 0 THEN 0 ELSE total_des_mon END,
+            #                sth_extra_expenses_back = 0.0000
+            #          WHERE sth_id = {PARAM_STR}
+            #     """, (int(sth_id),))
 
             # 4) Update F_Cash_Store + F_Transaction_Header + sales_return_payment (تبسيط للآن)
             cur.execute(f"""
-                    UPDATE F_Cash_Store
-                       SET fcs_current_balance = fcs_current_balance - {PARAM_STR}
-                     WHERE fcs_id = {PARAM_STR}
-                """, (total_value, int(fcs_id)))
+                        UPDATE F_Cash_Store
+                           SET fcs_current_balance = fcs_current_balance - {PARAM_STR}
+                         WHERE fcs_id = {PARAM_STR}
+                    """, (net_return, int(fcs_id)))
 
             note = f"مرتجع بيع على فاتورة رقم {sth_id}"
             cur.execute(f"""
-                    INSERT INTO F_Transaction_Header (
-                        fh_trans_type, fh_trans_type2, fh_code,
-                        fh_value, fh_From_type, fh_from_id,
-                        fh_to_type, fh_to_id, fh_notes,
-                        sec_insert_uid, fh_actual_date,
-                        fh_computer, fh_actual_cashier_id,
-                        fh_form_type, fh_sto_id, fh_cost_sto_id
-                    )
-                    VALUES (1, 2, '', {PARAM_STR},
-                            '3', {PARAM_STR},
-                            '1', 0, {PARAM_STR},
-                            {PARAM_STR}, GETDATE(),
-                            {PARAM_STR}, {PARAM_STR},
-                            2, {PARAM_STR}, 0);
-                """, (
-                total_value,
+                        INSERT INTO F_Transaction_Header (
+                            fh_trans_type, fh_trans_type2, fh_code,
+                            fh_value, fh_From_type, fh_from_id,
+                            fh_to_type, fh_to_id, fh_notes,
+                            sec_insert_uid, fh_actual_date,
+                            fh_computer, fh_actual_cashier_id,
+                            fh_form_type, fh_sto_id, fh_cost_sto_id
+                        )
+                        VALUES (1, 2, '', {PARAM_STR},
+                                '3', {PARAM_STR},
+                                '1', 0, {PARAM_STR},
+                                {PARAM_STR}, GETDATE(),
+                                {PARAM_STR}, {PARAM_STR},
+                                2, {PARAM_STR}, 0);
+                    """, (
+                net_return,
                 int(fcs_id),
                 note,
                 int(emp_id),
@@ -435,31 +449,31 @@ class AbdinSalesReturnHeader(models.Model):
             # update fh_code = fh_id
             if fh_id:
                 cur.execute("""
-                        UPDATE F_Transaction_Header
-                           SET fh_code = fh_id
-                         WHERE fh_id = %d
-                    """ % fh_id)
+                            UPDATE F_Transaction_Header
+                               SET fh_code = fh_id
+                             WHERE fh_id = %d
+                        """ % fh_id)
 
             # sales_return_payment
             if sr_id:
                 cur.execute(f"""
-                        INSERT INTO sales_return_payment (
-                            srp_sto_id, srp_sr_id, srp_sr_type,
-                            srp_pt_id, srp_fcs_id,
-                            srp_value, srp_version,
-                            srp_pc_name, srp_insert_uid
-                        )
-                        VALUES (
-                            {PARAM_STR}, {PARAM_STR}, 2,
-                            1, {PARAM_STR},
-                            {PARAM_STR}, '13.0.92',
-                            {PARAM_STR}, {PARAM_STR}
-                        )
-                    """, (
+                            INSERT INTO sales_return_payment (
+                                srp_sto_id, srp_sr_id, srp_sr_type,
+                                srp_pt_id, srp_fcs_id,
+                                srp_value, srp_version,
+                                srp_pc_name, srp_insert_uid
+                            )
+                            VALUES (
+                                {PARAM_STR}, {PARAM_STR}, 2,
+                                1, {PARAM_STR},
+                                {PARAM_STR}, '13.0.92',
+                                {PARAM_STR}, {PARAM_STR}
+                            )
+                        """, (
                     int(self.sto_eplus_serial or 0),
                     sr_id,
                     int(fcs_id),
-                    -total_value,
+                    -net_return,
                     pc_name,
                     int(emp_id),
                 ))
@@ -474,11 +488,8 @@ class AbdinSalesReturnHeader(models.Model):
                 _logger.warning(repr(e2))
             raise UserError(_("E-Plus return push failed: %s") % repr(ex))
         finally:
-            try:
-                conn.close()
-            except Exception as e3:
-                _logger.warning(repr(e3))
-                pass
+            pass
+
 
     def _validate_return(self):
         """Validate quantities before push (بدون تنفيذ SQL لسه)."""
@@ -527,13 +538,11 @@ class AbdinSalesReturnHeader(models.Model):
         }
 
     # ------------------ connection ------------------
-
     def get_connection(self):
         """Return real pyodbc connection, not context manager."""
         store_ip = self.store_id.ip1
         if self.store_id and not store_ip:
             raise UserError("No IP for this store")
-
         try:
             cm = self.connect_eplus(
                 server=store_ip,
