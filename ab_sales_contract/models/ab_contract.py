@@ -14,6 +14,14 @@ class CustomerContracts(models.Model):
     max_bill_value = fields.Float()
     paid_percentage = fields.Float()
     paid_amount = fields.Float()
+    copay_calc_mode = fields.Selection(
+        selection=[
+            ("before_discount", "Copay Before Discount"),
+            ("after_discount", "Copay After Discount"),
+        ],
+        string="Copay Calculation Mode",
+        help="Controls whether copay is calculated before or after applying the contract discount.",
+    )
     discount_percentage_rule = fields.Selection(
         [('0', 'Person'), ('1', 'Company'), ('2', 'All')], default='1')
     # extra_discount = fields.Integer()
@@ -33,3 +41,4 @@ class CustomerContracts(models.Model):
             args = [('name', operator, name),
                     ] + args
         return self._search(args, limit=limit, access_rights_uid=name_get_uid)
+
