@@ -323,6 +323,16 @@ class AbdinSalesHeader(models.Model):
     new_customer_phone = fields.Char()
     new_customer_address = fields.Char()
 
+    notice_header_ids = fields.One2many('ab_sales_return_header',
+                                        compute='_compute_notice_header_ids')
+
+    def _compute_notice_header_ids(self):
+        """
+        I want to get ab_sales_return_header if origin_header_id = eplus_serial
+        and also add sales_header_id to ab_sales_return_header, as inverse_name
+        to link returns with sales
+        """
+
     def action_open_add_products(self):
         self.ensure_one()
         return {
@@ -441,82 +451,82 @@ class AbdinSalesHeader(models.Model):
     # Public: push entrypoint
     # -------------------------------------------------
     def action_push_to_eplus(self):
-        for rec in self:
-            rec.line_ids._recompute_inventory_json()
+        self.ensure_one()
+        self.line_ids._recompute_inventory_json()
 
-            rec._validate_before_push()
-            is_new_customer = rec._validate_new_customer()
-            if is_new_customer:
-                # remove current customer field
-                rec.customer_id = False
+        self._validate_before_push()
+        is_new_customer = self._validate_new_customer()
+        if is_new_customer:
+            # remove current customer field
+            self.customer_id = False
 
-            totals = rec._compute_header_numbers()
-            emp_code = rec._get_emp_costcenter_or_1()
-            pc_name = rec._get_pc_name()
+        totals = self._compute_header_numbers()
+        emp_code = self._get_emp_costcenter_or_1()
+        pc_name = self._get_pc_name()
 
-            bill_typ = 4 if rec.customer_id or rec.new_customer_name else 1
+        bill_typ = 4 if self.customer_id or self.new_customer_name else 1
 
-            conn = rec.get_connection()
-            if not conn:
-                raise UserError(_("Connection to E-Plus failed."))
+        conn = self.get_connection()
+        if not conn:
+            raise UserError(_("Connection to E-Plus failed."))
 
+        try:
+            cur = conn.cursor()
+
+            # 1) Header
+            sth_id = self._insert_sales_trans_h(
+                cur=cur,
+                totals=totals,
+                emp_code=emp_code,
+                pc_name=pc_name,
+                bill_typ=bill_typ,
+            )
+
+            # 2) Details
+            lines_count = self._insert_sales_trans_d(
+                cur=cur,
+                sth_id=sth_id,
+                emp_code=emp_code,
+            )
+
+            if not lines_count:
+                raise UserError("BConnect Error no lines_count!\nContact Abdin Support.")
+
+            cur.execute(
+                f"UPDATE sales_trans_h SET no_of_items = {PARAM_STR} WHERE sth_id = {PARAM_STR}",
+                (int(lines_count or 0), int(sth_id),)
+            )
+
+            # 3) Inventory consumption / updates
+            self._update_item_class_store(cur=cur)
+            if self.customer_id:
+                self._insert_sales_deliv_info(cur, sth_id, emp_code)
+
+            conn.commit()
+            self.sudo().write({
+                'eplus_serial': sth_id,
+                'status': 'saved',
+                'push_state': 'success',
+                'push_message': _("Pushed to E-Plus successfully (sth_id=%s).") % sth_id,
+            })
+
+        except Exception as ex:
             try:
-                cur = conn.cursor()
-
-                # 1) Header
-                sth_id = rec._insert_sales_trans_h(
-                    cur=cur,
-                    totals=totals,
-                    emp_code=emp_code,
-                    pc_name=pc_name,
-                    bill_typ=bill_typ,
-                )
-
-                # 2) Details
-                lines_count = rec._insert_sales_trans_d(
-                    cur=cur,
-                    sth_id=sth_id,
-                    emp_code=emp_code,
-                )
-
-                if not lines_count:
-                    raise UserError("BConnect Error no lines_count!\nContact Abdin Support.")
-
-                cur.execute(
-                    f"UPDATE sales_trans_h SET no_of_items = {PARAM_STR} WHERE sth_id = {PARAM_STR}",
-                    (int(lines_count or 0), int(sth_id),)
-                )
-
-                # 3) Inventory consumption / updates
-                rec._update_item_class_store(cur=cur)
-                if rec.customer_id:
-                    rec._insert_sales_deliv_info(cur, sth_id, emp_code)
-
-                conn.commit()
-                rec.sudo().write({
-                    'eplus_serial': sth_id,
-                    'status': 'saved',
-                    'push_state': 'success',
-                    'push_message': _("Pushed to E-Plus successfully (sth_id=%s).") % sth_id,
-                })
-
-            except Exception as ex:
-                try:
-                    conn.rollback()
-                except Exception:
-                    pass
-                msg = repr(ex)
-                rec.sudo().write({
-                    'push_state': 'error',
-                    'push_message': msg,
-                })
-                raise UserError(_("E-Plus push failed: %s") % msg)
-            finally:
-                try:
-                    rec.line_ids._recompute_inventory_json()
-                    self.env.cr.commit()
-                except Exception:
-                    pass
+                conn.rollback()
+            except Exception:
+                pass
+            msg = repr(ex)
+            self.sudo().write({
+                'push_state': 'error',
+                'push_message': msg,
+            })
+            raise UserError(_("E-Plus push failed: %s") % msg)
+        finally:
+            try:
+                self.line_ids._recompute_inventory_json()
+                self.env.cr.commit()
+            except Exception:
+                pass
 
     # -------------------------------------------------
     # Private helpers
@@ -673,7 +683,7 @@ class AbdinSalesHeader(models.Model):
                     0,
                 )
                 if qty_to_take < 0.0001:
-                     continue
+                    continue
                 cur.execute(insert_d_sql, params_d)
                 std_id += 1
                 lines_count += 1
