@@ -672,6 +672,8 @@ class AbdinSalesHeader(models.Model):
                     0,
                     0,
                 )
+                if qty_to_take < 0.0001:
+                     continue
                 cur.execute(insert_d_sql, params_d)
                 std_id += 1
                 lines_count += 1
