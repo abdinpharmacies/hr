@@ -54,7 +54,6 @@ class AbHrWebsiteApplication(http.Controller):
             if k in post:
                 vals[k] = post.get(k)
 
-        # ints
         int_fields = ['governorate_id', 'city_id', 'nationality', 'required_job', 'expected_salary']
         for f in int_fields:
             if vals.get(f):
@@ -63,17 +62,14 @@ class AbHrWebsiteApplication(http.Controller):
                 except Exception:
                     vals[f] = False
 
-        # bools
         bool_fields = ['bconnect_experience', 'morning', 'evening', 'after_midnight']
         for f in bool_fields:
             vals[f] = True if post.get(f) in ('on', 'true', 'True', '1') else False
 
-        # ✅ default nationality = Egypt if not provided
         if not vals.get('nationality'):
             egypt = env['res.country'].sudo().search([('code', '=', 'EG')], limit=1)
             vals['nationality'] = egypt.id if egypt else False
 
-        # ✅ Required fields (match your model required=True)
         required_fields = [
             'name', 'national_identity', 'birth_date', 'gender',
             'governorate_id', 'city_id', 'address', 'religion',
@@ -84,14 +80,12 @@ class AbHrWebsiteApplication(http.Controller):
             if not vals.get(rf):
                 return request.redirect('/jobs/apply?error=Missing%20required%20field:%20' + rf)
 
-        # ✅ Military status: required for male only
         if vals.get('gender') == 'male' and not vals.get('military_status'):
             return request.redirect('/jobs/apply?error=Missing%20required%20field:%20military_status')
 
         if vals.get('gender') == 'female' and not vals.get('military_status'):
             vals['military_status'] = 'unrequired'
 
-        # Experience commands
         exp_commands = []
         exp_company = request.httprequest.form.getlist('exp_company[]')
         exp_title = request.httprequest.form.getlist('exp_title[]')
@@ -111,7 +105,6 @@ class AbHrWebsiteApplication(http.Controller):
                     'salary': exp_salary[i] if i < len(exp_salary) else False,
                 }))
 
-        # Course commands
         course_commands = []
         c_spec = request.httprequest.form.getlist('course_specialty[]')
         c_org = request.httprequest.form.getlist('course_org[]')
