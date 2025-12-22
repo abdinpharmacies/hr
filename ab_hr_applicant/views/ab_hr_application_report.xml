@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+
+        <!-- QWEB TEMPLATE -->
+        <template id="report_ab_hr_application">
+            <t t-call="web.html_container">
+                <t t-call="web.external_layout">
+                    <t t-foreach="docs" t-as="o">
+                        <div class="page">
+                            <h2 style="text-align:center;">Job Application Form</h2>
+                            <hr/>
+
+                            <table class="table table-sm">
+                                <tr>
+                                    <th>Name</th>
+                                    <td><t t-esc="o.name"/></td>
+                                    <th>National ID</th>
+                                    <td><t t-esc="o.national_identity"/></td>
+                                </tr>
+                                <tr>
+                                    <th>Application Type</th>
+                                    <td><t t-esc="o.type_of_form"/></td>
+                                    <th>Required Job</th>
+                                    <td><t t-esc="o.required_job.name"/></td>
+                                </tr>
+                                <tr>
+                                    <th>Expected Salary</th>
+                                    <td><t t-esc="o.expected_salary"/></td>
+                                    <th>Bconnect Experience</th>
+                                    <td><t t-esc="'Yes' if o.bconnect_experience else 'No'"/></td>
+                                </tr>
+                            </table>
+
+                            <h4>Work Shifts</h4>
+                            <ul>
+                                <li t-if="o.morning">Morning</li>
+                                <li t-if="o.evening">Evening</li>
+                                <li t-if="o.after_midnight">After Midnight</li>
+                            </ul>
+
+                            <h4>Personal Information</h4>
+                            <table class="table table-sm">
+                                <tr>
+                                    <th>Birth Date</th>
+                                    <td><t t-esc="o.birth_date"/></td>
+                                    <th>Gender</th>
+                                    <td><t t-esc="o.gender"/></td>
+                                </tr>
+                                <tr>
+                                    <th>Religion</th>
+                                    <td><t t-esc="o.religion"/></td>
+                                    <th>Marital Status</th>
+                                    <td><t t-esc="o.marital_status"/></td>
+                                </tr>
+                                <tr>
+                                    <th>Military Status</th>
+                                    <td colspan="3"><t t-esc="o.military_status"/></td>
+                                </tr>
+                            </table>
+
+                            <h4>Contact Information</h4>
+                            <table class="table table-sm">
+                                <tr>
+                                    <th>Mobile</th>
+                                    <td><t t-esc="o.mobile"/></td>
+                                    <th>Telephone</th>
+                                    <td><t t-esc="o.telephone"/></td>
+                                </tr>
+                                <tr>
+                                    <th>Email</th>
+                                    <td><t t-esc="o.email"/></td>
+                                    <th>Address</th>
+                                    <td><t t-esc="o.address"/></td>
+                                </tr>
+                                <tr>
+                                    <th>Governorate</th>
+                                    <td><t t-esc="o.governorate_id.name"/></td>
+                                    <th>City</th>
+                                    <td><t t-esc="o.city_id.name"/></td>
+                                </tr>
+                            </table>
+
+                            <h4>Education</h4>
+                            <table class="table table-sm">
+                                <tr>
+                                    <th>Qualification</th>
+                                    <td><t t-esc="o.qualification"/></td>
+                                    <th>Nationality</th>
+                                    <td><t t-esc="o.nationality.name"/></td>
+                                </tr>
+                                <tr>
+                                    <th>Graduate Date</th>
+                                    <td colspan="3"><t t-esc="o.graduate_date"/></td>
+                                </tr>
+                            </table>
+
+                            <h4>Previous Experience</h4>
+                            <table class="table table-bordered">
+                                <thead>
+                                    <tr>
+                                        <th>Company</th>
+                                        <th>Job Title</th>
+                                        <th>From</th>
+                                        <th>To</th>
+                                        <th>Reason</th>
+                                        <th>Salary</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="o.experience_ids" t-as="exp">
+                                        <td><t t-esc="exp.company_name"/></td>
+                                        <td><t t-esc="exp.job_title"/></td>
+                                        <td><t t-esc="exp.starting_date"/></td>
+                                        <td><t t-esc="exp.ending_date"/></td>
+                                        <td><t t-esc="exp.reason_for_leaving"/></td>
+                                        <td><t t-esc="exp.salary"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                            <h4>Training Courses</h4>
+                            <table class="table table-bordered">
+                                <thead>
+                                    <tr>
+                                        <th>Specialty</th>
+                                        <th>Organization</th>
+                                        <th>Period</th>
+                                        <th>Grade</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="o.trainingcourses_ids" t-as="c">
+                                        <td><t t-esc="c.specialty"/></td>
+                                        <td><t t-esc="c.organization"/></td>
+                                        <td><t t-esc="c.time_period"/></td>
+                                        <td><t t-esc="c.grade"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+
+                        </div>
+                    </t>
+                </t>
+            </t>
+        </template>
+
+        <!-- REPORT ACTION -->
+        <record id="action_report_ab_hr_application" model="ir.actions.report">
+            <field name="name">Application Form</field>
+            <field name="model">ab_hr_application</field>
+            <field name="report_type">qweb-pdf</field>
+            <field name="report_name">ab_hr_applicant.report_ab_hr_application</field>
+            <field name="report_file">ab_hr_applicant.report_ab_hr_application</field>
+            <field name="print_report_name">'Application - %s' % (object.name)</field>
+        </record>
+
+    </data>
+</odoo>

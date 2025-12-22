@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+
+        <template id="website_apply_form" name="Job Application Form">
+            <t t-call="website.layout">
+                <div class="container my-5">
+                    <div class="row justify-content-center">
+                        <div class="col-lg-9">
+
+                            <div class="mb-4">
+                                <h2 class="mb-1">Job Application</h2>
+                                <div class="text-muted">Fill in the form below to submit your application.</div>
+                            </div>
+
+                            <t t-if="error">
+                                <div class="alert alert-danger">
+                                    <t t-esc="error"/>
+                                </div>
+                            </t>
+
+                            <form action="/jobs/apply/submit" method="post" class="card p-4 shadow-sm">
+                                <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
+
+                                <div class="row g-3">
+
+                                    <div class="col-md-8">
+                                        <label class="form-label">Full Name *</label>
+                                        <input class="form-control" name="name" required="required"/>
+                                    </div>
+
+                                    <div class="col-md-4">
+                                        <label class="form-label">National ID *</label>
+                                        <input class="form-control" name="national_identity" required="required"/>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label class="form-label">Mobile *</label>
+                                        <input class="form-control" name="mobile" required="required"/>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label class="form-label">Email</label>
+                                        <input class="form-control" name="email" type="email"/>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Birth Date *</label>
+                                        <input type="date" class="form-control" name="birth_date" required="required"/>
+                                    </div>
+
+                                    <div class="col-md-4">
+                                        <label class="form-label">Gender *</label>
+                                        <select class="form-select" name="gender" id="gender_select" required="required">
+                                            <option value="">Choose...</option>
+                                            <option value="male">Male</option>
+                                            <option value="female">Female</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-4">
+                                        <label class="form-label">Military Status *</label>
+                                        <select class="form-select" name="military_status" id="military_status_select" required="required">
+                                            <option value="">Choose...</option>
+                                            <option value="perform">Perform</option>
+                                            <option value="did_not_perform">Did not perform</option>
+                                            <option value="delayed">Delayed</option>
+                                            <option value="exempt">Exempt</option>
+                                            <option value="unrequired">Unrequired</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-4">
+                                        <label class="form-label">Religion *</label>
+                                        <select class="form-select" name="religion" required="required">
+                                            <option value="">Choose...</option>
+                                            <option value="muslim">Muslim</option>
+                                            <option value="christian">Christian</option>
+                                            <option value="jewish">Jewish</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-4">
+                                        <label class="form-label">Marital Status *</label>
+                                        <select class="form-select" name="marital_status" required="required">
+                                            <option value="">Choose...</option>
+                                            <option value="single">Single</option>
+                                            <option value="married">Married</option>
+                                            <option value="divorced">Divorced</option>
+                                            <option value="widower">Widower</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-4">
+                                        <label class="form-label">Qualification *</label>
+                                        <input class="form-control" name="qualification" required="required"/>
+                                    </div>
+
+                                    <div class="col-md-4">
+                                        <label class="form-label">Graduate Date *</label>
+                                        <input type="date" class="form-control" name="graduate_date" required="required"/>
+                                    </div>
+
+                                    <!-- nationality hidden => Egypt -->
+                                    <input type="hidden" name="nationality" t-att-value="egypt.id"/>
+
+                                    <div class="col-md-4">
+                                        <label class="form-label">Type *</label>
+                                        <select class="form-select" name="type_of_form" required="required">
+                                            <option value="">Choose...</option>
+                                            <option value="recruit">Recruit</option>
+                                            <option value="training">Training</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-5">
+                                        <label class="form-label">Required Job *</label>
+                                        <select class="form-select" name="required_job" required="required">
+                                            <option value="">Choose...</option>
+                                            <t t-foreach="jobs" t-as="j">
+                                                <option t-att-value="j.id">
+                                                    <t t-esc="j.name"/>
+                                                </option>
+                                            </t>
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-3">
+                                        <label class="form-label">Expected Salary *</label>
+                                        <input type="number" class="form-control" name="expected_salary" required="required"/>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label class="form-label">Governorate *</label>
+                                        <select class="form-select" name="governorate_id" id="gov_select" required="required">
+                                            <option value="">Choose...</option>
+                                            <t t-foreach="govs" t-as="g">
+                                                <option t-att-value="g.id">
+                                                    <t t-esc="g.name"/>
+                                                </option>
+                                            </t>
+                                        </select>
+                                    </div>
+
+                                    <div class="col-md-6">
+                                        <label class="form-label">City *</label>
+                                        <select class="form-select" name="city_id" id="city_select" required="required">
+                                            <option value="">Choose governorate first...</option>
+                                        </select>
+                                    </div>
+
+                                    <div class="col-12">
+                                        <label class="form-label">Address *</label>
+                                        <input class="form-control" name="address" required="required"/>
+                                    </div>
+
+
+                                    <div class="col-12 mt-3">
+                                        <h5 class="mb-2">Work Shifts</h5>
+                                        <div class="d-flex flex-wrap gap-3">
+                                            <label class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="morning" checked="checked"/>
+                                                <span class="form-check-label">Morning</span>
+                                            </label>
+                                            <label class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="evening" checked="checked"/>
+                                                <span class="form-check-label">Evening</span>
+                                            </label>
+                                            <label class="form-check">
+                                                <input class="form-check-input" type="checkbox" name="after_midnight" checked="checked"/>
+                                                <span class="form-check-label">After Midnight</span>
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    <!-- Experience -->
+                                    <div class="col-12 mt-4">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <h5 class="mb-2">Experience</h5>
+                                            <button type="button" class="btn btn-outline-primary btn-sm" id="add_exp">Add</button>
+                                        </div>
+
+                                        <div id="exp_container" class="mt-2">
+                                            <div class="row g-2 exp_row border rounded p-2 mb-2">
+                                                <div class="col-md-4">
+                                                    <input class="form-control" name="exp_company[]" placeholder="Company"/>
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <input class="form-control" name="exp_title[]" placeholder="Job Title"/>
+                                                </div>
+                                                <div class="col-md-2">
+                                                    <input type="date" class="form-control" name="exp_from[]" placeholder="From (YYYY-MM-DD)"/>
+                                                </div>
+                                                <div class="col-md-2">
+                                                    <input type="date" class="form-control" name="exp_to[]" placeholder="To (YYYY-MM-DD)"/>
+                                                </div>
+                                                <div class="col-md-1 d-grid">
+                                                    <button type="button" class="btn btn-outline-danger remove_row">X</button>
+                                                </div>
+                                                <div class="col-12">
+                                                    <input class="form-control" name="exp_reason[]" placeholder="Reason for leaving"/>
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <input class="form-control" name="exp_salary[]" placeholder="Salary"/>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Courses -->
+                                    <div class="col-12 mt-4">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <h5 class="mb-2">Courses</h5>
+                                            <button type="button" class="btn btn-outline-primary btn-sm" id="add_course">Add</button>
+                                        </div>
+
+                                        <div id="course_container" class="mt-2">
+                                            <div class="row g-2 course_row border rounded p-2 mb-2">
+                                                <div class="col-md-4">
+                                                    <input class="form-control" name="course_specialty[]" placeholder="Specialty"/>
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <input class="form-control" name="course_org[]" placeholder="Organization"/>
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <input class="form-control" name="course_period[]" placeholder="Period"/>
+                                                </div>
+                                                <div class="col-md-1 d-grid">
+                                                    <button type="button" class="btn btn-outline-danger remove_row">X</button>
+                                                </div>
+                                                <div class="col-md-3">
+                                                    <input class="form-control" name="course_grade[]" placeholder="Grade"/>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-12 mt-4">
+                                        <button class="btn btn-primary btn-lg w-100" type="submit">
+                      Submit Application
+                                        </button>
+                                    </div>
+
+                                </div>
+                            </form>
+
+                        </div>
+                    </div>
+                </div>
+            </t>
+        </template>
+
+        <template id="website_apply_thanks" name="Application Thanks">
+            <t t-call="website.layout">
+                <div class="container my-5">
+                    <div class="row justify-content-center">
+                        <div class="col-lg-8">
+                            <div class="alert alert-success shadow-sm">
+                تم استلام طلبك بنجاح ✅                                <br/>
+                شكراً لتقديمك، سيتم مراجعة البيانات والتواصل معك.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </t>
+        </template>
+
+    </data>
+</odoo>

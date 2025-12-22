@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <record id="ab_hr_application_list_view" model="ir.ui.view">
+            <field name="name">ab.hr.application.list</field>
+            <field name="model">ab_hr_application</field>
+            <field name="arch" type="xml">
+                <list>
+                    <field name="name"/>
+                    <field name="required_job"/>
+                    <field name="mobile"/>
+                    <field name="governorate_id"/>
+                    <field name="city_id"/>
+                    <field name="type_of_form"/>
+                    <field name="expected_salary"/>
+                </list>
+            </field>
+        </record>
+
+        <record id="ab_hr_application_form_view" model="ir.ui.view">
+            <field name="name">ab.hr.application.form</field>
+            <field name="model">ab_hr_application</field>
+            <field name="arch" type="xml">
+                <form string="Application">
+                    <sheet>
+
+                        <widget name="web_ribbon" title="Accepted-Job Offer" bg_color="text-bg-success" attrs="{'invisible': [('last_action', '!=', '1')]}"/>
+
+                        <widget name="web_ribbon" title="Training" bg_color="text-bg-info" attrs="{'invisible': [('last_action', '!=', '4')]}"/>
+
+                        <widget name="web_ribbon" title="Rejected" bg_color="text-bg-danger" attrs="{'invisible': [('last_action', '!=', '6')]}"/>
+
+                        <field name="last_action" invisible="1"/>
+
+                        <div class="oe_title">
+                            <h1 class="d-flex align-items-center gap-2">
+                                <field name="name" placeholder="Full name (4 parts)" class="o_text_overflow"/>
+                            </h1>
+                            <div class="text-muted">
+                                <span class="me-2">National ID:</span>
+                                <field name="national_identity" class="oe_inline"/>
+                            </div>
+                        </div>
+
+                        <group>
+                            <group string="Application">
+                                <field name="type_of_form"/>
+                                <field name="required_job"/>
+                                <field name="expected_salary"/>
+                                <field name="bconnect_experience"/>
+                            </group>
+
+                            <group string="Work Shifts">
+                                <div class="o_row">
+                                    <field name="morning"/>
+                                    <field name="evening"/>
+                                    <field name="after_midnight"/>
+                                </div>
+                            </group>
+                        </group>
+
+                        <notebook>
+
+                            <page string="Personal">
+                                <group>
+                                    <group string="Identity">
+                                        <field name="birth_date"/>
+                                        <field name="gender"/>
+                                        <field name="religion"/>
+                                        <field name="marital_status"/>
+                                        <field name="military_status"/>
+                                    </group>
+
+                                    <group string="Contact">
+                                        <field name="mobile"/>
+                                        <field name="telephone"/>
+                                        <field name="email" widget="email"/>
+                                        <field name="address"/>
+                                        <field name="governorate_id"/>
+                                        <field name="city_id" domain="[('state_id','=',governorate_id)]"/>
+                                    </group>
+                                </group>
+
+                                <group string="Education">
+                                    <field name="qualification"/>
+                                    <field name="nationality"/>
+                                    <field name="graduate_date"/>
+                                </group>
+                            </page>
+
+                            <page string="Experience">
+                                <field name="experience_ids">
+                                    <list editable="bottom">
+                                        <field name="company_name"/>
+                                        <field name="job_title"/>
+                                        <field name="stating_date"/>
+                                        <field name="ending_date"/>
+                                        <field name="reason_for_leaving"/>
+                                        <field name="salary"/>
+                                    </list>
+                                </field>
+                            </page>
+
+                            <page string="Courses">
+                                <field name="trainingcourses_ids">
+                                    <list editable="bottom">
+                                        <field name="specialty"/>
+                                        <field name="organization"/>
+                                        <field name="time_period"/>
+                                        <field name="grade"/>
+                                    </list>
+                                </field>
+                            </page>
+
+                            <page string="Interviews">
+                                <field name="Interviews_ids">
+                                    <list editable="bottom">
+                                        <field name="interviewer"/>
+                                        <field name="interview_date"/>
+                                        <field name="active"/>
+                                        <field name="action"/>
+
+                                        <field name="branch" attrs="{'invisible': [('action', 'not in', ('1','4','8','9'))],
+                                               'required': [('action', 'in', ('1','4','8','9'))]}"/>
+
+                                        <field name="stating_date" attrs="{'invisible': [('action', 'not in', ('4','8','9'))],
+                                               'required': [('action', 'in', ('4','8','9'))]}"/>
+
+                                        <field name="ending_date" attrs="{'invisible': [('action', 'not in', ('4','8','9'))],
+                                               'required': [('action', 'in', ('4','8','9'))]}"/>
+
+                                        <field name="from_hour" widget="float_time" attrs="{'invisible': [('action', 'not in', ('4','8','9'))],
+                                               'required': [('action', 'in', ('4','8','9'))]}"/>
+
+                                        <field name="to_hour" widget="float_time" attrs="{'invisible': [('action', 'not in', ('4','8','9'))],
+                                               'required': [('action', 'in', ('4','8','9'))]}"/>
+                                    </list>
+                                </field>
+                            </page>
+
+                        </notebook>
+                    </sheet>
+
+                    <chatter/>
+                </form>
+            </field>
+        </record>
+        <record id="ab_hr_application_kanban_view" model="ir.ui.view">
+            <field name="name">ab.hr.application.kanban</field>
+            <field name="model">ab_hr_application</field>
+            <field name="arch" type="xml">
+                <kanban class="o_kanban_small_column">
+                    <field name="name"/>
+                    <field name="required_job"/>
+                    <field name="mobile"/>
+                    <field name="email"/>
+                    <field name="last_action"/>
+
+                    <templates>
+                        <t t-name="kanban-box">
+                            <div class="oe_kanban_global_click o_kanban_card">
+                                <div class="o_kanban_card_header">
+                                    <strong class="o_kanban_record_title">
+                                        <field name="name"/>
+                                    </strong>
+                                    <div class="text-muted">
+                                        <field name="required_job"/>
+                                    </div>
+                                </div>
+
+                                <div class="o_kanban_card_content mt-2">
+                                    <div t-if="record.mobile.value">
+                                        <i class="fa fa-phone me-1"/>
+                                        <t t-esc="record.mobile.value"/>
+                                    </div>
+                                    <div t-if="record.email.value">
+                                        <i class="fa fa-envelope me-1"/>
+                                        <t t-esc="record.email.value"/>
+                                    </div>
+                                </div>
+                            </div>
+                        </t>
+                    </templates>
+                </kanban>
+            </field>
+        </record>
+        <record id="ab_hr_application_action" model="ir.actions.act_window">
+            <field name="name">Applications</field>
+            <field name="res_model">ab_hr_application</field>
+            <field name="view_mode">list,form,kanban,graph,pivot</field>
+        </record>
+        <menuitem id="ab_hr_application_menu" name="Applications" parent="ab_hr.menu_root" action="ab_hr_application_action"/>
+    </data>
+</odoo>

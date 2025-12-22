@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_ab_hr_applicant,access_ab_hr_applicant,model_ab_hr_application,base.group_system,1,1,1,1
+access_ab_hr_course,access_ab_hr_course,model_ab_hr_course,base.group_system,1,1,1,1
+access_ab_hr_experience,access_ab_hr_experience,model_ab_hr_experience,base.group_system,1,1,1,1
+access_ab_hr_interviews,access_ab_hr_interviews,model_ab_hr_interviews,base.group_system,1,1,1,1
