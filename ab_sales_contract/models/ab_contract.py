@@ -8,8 +8,6 @@ class CustomerContracts(models.Model):
     _name = 'ab_contract'
     _description = 'ab_contract'
 
-    customer_id = fields.Many2one('ab_customer')
-    customer_type = fields.Selection(related='customer_id.customer_type')
     name = fields.Char()
     max_bill_value = fields.Float()
     paid_percentage = fields.Float()

@@ -8,6 +8,18 @@ class AbSalesHeaderContract(models.Model):
     _inherit = "ab_sales_header"
 
     contract_id = fields.Many2one("ab_contract", string="Contract")
+    customer_contract_id = fields.Many2one(
+        "ab_contract",
+        related="customer_id.contract_id",
+        string="Customer Contract",
+        readonly=True,
+    )
+    customer_parent_contract_id = fields.Many2one(
+        "ab_contract",
+        related="customer_id.parent_id.contract_id",
+        string="Parent Customer Contract",
+        readonly=True,
+    )
 
     # Stored totals for clarity on the header.
     discount = fields.Float(
@@ -57,13 +69,13 @@ class AbSalesHeaderContract(models.Model):
             if customer.parent_id and customer.parent_id.contract_id:
                 allowed_contract_ids.add(customer.parent_id.contract_id.id)
 
-            # If customer has an explicit contract assignment, enforce it.
-            if allowed_contract_ids and contract.id not in allowed_contract_ids:
-                raise ValidationError(_("This contract is not allowed for the selected customer."))
+            # Contract is linked only via `ab_customer.contract_id` (or parent).
+            # If the customer has no linked contract, prevent applying one on the invoice.
+            if not allowed_contract_ids:
+                raise ValidationError(_("This customer has no linked contract to apply."))
 
-            # Additionally, prevent mismatching contract owner when present.
-            if contract.customer_id and contract.customer_id not in (customer, customer.parent_id):
-                raise ValidationError(_("This contract is not linked to the selected customer."))
+            if contract.id not in allowed_contract_ids:
+                raise ValidationError(_("This contract is not linked/allowed for the selected customer."))
 
     @api.constrains("contract_id", "customer_id")
     def _check_ab_contract_allowed(self):
@@ -215,8 +227,18 @@ class AbSalesHeaderContract(models.Model):
     @api.onchange("contract_id", "customer_id")
     def _onchange_ab_contract_recompute(self):
         for header in self:
-            if header.contract_id:
-                header._ab_contract_validate()
+            if header.customer_id and header.contract_id:
+                # Soft enforcement in UI: if contract doesn't match customer linkage, clear it.
+                allowed_contract_ids = set()
+                if header.customer_id.contract_id:
+                    allowed_contract_ids.add(header.customer_id.contract_id.id)
+                if header.customer_id.parent_id and header.customer_id.parent_id.contract_id:
+                    allowed_contract_ids.add(header.customer_id.parent_id.contract_id.id)
+
+                if allowed_contract_ids and header.contract_id.id not in allowed_contract_ids:
+                    header.contract_id = False
+                else:
+                    header._ab_contract_validate()
             header._ab_contract_recompute_lines()
 
     # -------------------------------------------------------------------------
@@ -224,6 +246,7 @@ class AbSalesHeaderContract(models.Model):
     # -------------------------------------------------------------------------
     @api.depends(
         "contract_id",
+        "contract_id.max_bill_value",
         "line_ids.ab_contract_discount_amount",
         "line_ids.ab_contract_net_amount",
         "line_ids.ab_customer_amount",
@@ -235,9 +258,19 @@ class AbSalesHeaderContract(models.Model):
         for rec in self:
             if rec.contract_id:
                 rec.discount = sum(rec.line_ids.mapped("ab_contract_discount_amount"))
-                rec.total_after_discount = sum(rec.line_ids.mapped("ab_contract_net_amount"))
-                rec.cust_pay = sum(rec.line_ids.mapped("ab_customer_amount"))
-                rec.company_pay = sum(rec.line_ids.mapped("ab_company_amount"))
+                total_after_discount = sum(rec.line_ids.mapped("ab_contract_net_amount"))
+                cust_pay = sum(rec.line_ids.mapped("ab_customer_amount"))
+                company_pay = sum(rec.line_ids.mapped("ab_company_amount"))
+
+                cap = float(rec.contract_id.max_bill_value or 0.0)
+                if cap > 0.0 and total_after_discount > cap:
+                    overage = total_after_discount - cap
+                    cust_pay += overage  # customer pays any amount above the cap
+                    company_pay = max(0.0, total_after_discount - cust_pay)  # company limited to cap - cust_pay
+
+                rec.total_after_discount = total_after_discount
+                rec.cust_pay = cust_pay
+                rec.company_pay = company_pay
             else:
                 gross_total = sum(
                     float(l.qty or 0.0) * float(l.sell_price or 0.0) for l in rec.line_ids
