@@ -22,6 +22,7 @@ def _to_native(v):
 class AbdinSalesReturnLine(models.Model):
     _name = 'ab_sales_return_line'
     _description = 'E-Plus Sales Return Line'
+    _inherit = ['ab_product_qty']
     _order = 'id'
 
     header_id = fields.Many2one(
@@ -33,6 +34,13 @@ class AbdinSalesReturnLine(models.Model):
 
     sale_line_id = fields.Integer(
         string="Original Line (optional)",
+    )
+
+    qty_str = fields.Char(
+        string='Qty',
+        required=True,
+        default='0',
+        help='Enter arithmetic expression, e.g. 1/3, 2.5*4, 10-3, 2*1.25',
     )
 
     product_id = fields.Many2one(
@@ -87,13 +95,13 @@ class AbdinSalesReturnLine(models.Model):
 
     itm_nexist = fields.Boolean(default=False, readonly=True, )
 
-    @api.depends('qty_to_return', 'sell_price')
+    @api.depends('qty', 'sell_price')
     def _compute_line_value(self):
         for rec in self:
-            rec.line_value = (rec.qty_to_return or 0.0) * (rec.sell_price or 0.0)
+            rec.line_value = (rec.qty or 0.0) * (rec.sell_price or 0.0)
 
-    @api.constrains('qty_to_return', 'max_returnable_qty')
+    @api.constrains('qty', 'max_returnable_qty')
     def _check_qty_limits(self):
         for rec in self:
-            if rec.qty_to_return < 0:
+            if rec.qty < 0:
                 raise UserError(_("Return quantity cannot be negative."))

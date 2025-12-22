@@ -83,7 +83,8 @@
                                             <!-- كميات -->
                                             <field name="qty_sold" force_save="1"/>
                                             <field name="max_returnable_qty" force_save="1"/>
-                                            <field name="qty_to_return" force_save="1"/>
+                                            <field name="qty_str" force_save="1"/>
+                                            <field name="qty" force_save="1" optional="hide"/>
 
                                             <!-- أسعار -->
                                             <field name="sell_price" force_save="1"/>

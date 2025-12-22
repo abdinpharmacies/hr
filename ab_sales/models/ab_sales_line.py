@@ -12,7 +12,7 @@ from .ab_sales_header import PARAM_STR
 
 class AbdinSalesLines(models.Model):
     _name = 'ab_sales_line'
-    _inherit = ['abdin_et.extra_tools', 'ab_product_qty']
+    _inherit = [ 'ab_product_qty', 'abdin_et.extra_tools']
     _description = 'ab_sales_line'
     _rec_name = 'product_id'
 

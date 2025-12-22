@@ -102,14 +102,14 @@ class AbdinSalesReturnHeader(models.Model):
             return int(row[0])
         raise UserError(_("Could not retrieve %s from E-Plus (@@IDENTITY is NULL).") % label)
 
-    @api.depends('line_ids.qty_to_return', 'line_ids.sell_price')
+    @api.depends('line_ids.qty', 'line_ids.sell_price')
     def _compute_totals(self):
         for rec in self:
             qty = 0.0
             val = 0.0
             for line in rec.line_ids:
-                qty += line.qty_to_return or 0.0
-                val += (line.qty_to_return or 0.0) * (line.sell_price or 0.0)
+                qty += line.qty or 0.0
+                val += (line.qty or 0.0) * (line.sell_price or 0.0)
             rec.total_return_qty = qty
             rec.total_return_value = val
 
@@ -261,7 +261,7 @@ class AbdinSalesReturnHeader(models.Model):
             raise UserError(_("No lines to return."))
 
         total_sold_qty = sum(self.line_ids.mapped('qty_sold'))
-        total_return_qty = sum(self.line_ids.mapped('qty_to_return'))
+        total_return_qty = sum(self.line_ids.mapped('qty'))
 
         conn = self.get_connection()
         if not conn:
@@ -284,12 +284,12 @@ class AbdinSalesReturnHeader(models.Model):
             total_qty = 0.0
             total_value = 0.0
 
-            # 1) تحديث sales_trans_d + Item_Class_Store لكل سطر فيه qty_to_return
+            # 1) تحديث sales_trans_d + Item_Class_Store لكل سطر فيه qty
             for line in self.line_ids:
-                if line.qty_to_return <= 0:
+                if line.qty <= 0:
                     continue
 
-                q_back = float(line.qty_to_return or 0.0)
+                q_back = float(line.qty or 0.0)
                 total_qty += q_back
                 total_value += q_back * float(line.sell_price or 0.0)
 
@@ -502,28 +502,28 @@ class AbdinSalesReturnHeader(models.Model):
         total = 0.0
         # for line in self.line_ids:
         #     if line.itm_nexist:
-        #         if not math.isclose(line.qty_to_return, line.qty_sold):
+        #         if not math.isclose(line.qty, line.qty_sold):
         #             raise UserError(_("Product is sold without balance.\nMust be returned completely!"))
         for line in self.line_ids:
             if line.itm_nexist:
                 # نطبّق الشرط بس لو في كمية فعلاً هتترجع
-                if line.qty_to_return and not math.isclose(line.qty_to_return, line.qty_sold):
+                if line.qty and not math.isclose(line.qty, line.qty_sold):
                     raise UserError(_(
                         "Product '%s' is sold without balance.\nMust be returned completely!"
                     ) % (line.product_id.display_name or ''))
 
-            if line.qty_to_return < 0:
+            if line.qty < 0:
                 raise UserError(
                     _("Return quantity cannot be negative for product %s.")
                     % (line.product_id.display_name or line.itm_eplus_id)
                 )
-            if line.qty_to_return > line.max_returnable_qty:
+            if line.qty > line.max_returnable_qty:
                 raise UserError(
                     _("Return qty for product %s exceeds allowed max (%s).")
                     % (line.product_id.display_name or line.itm_eplus_id,
                        line.max_returnable_qty)
                 )
-            total += line.qty_to_return or 0.0
+            total += line.qty or 0.0
 
         if total <= 0:
             raise UserError(_("Please enter a positive return quantity on at least one line."))
