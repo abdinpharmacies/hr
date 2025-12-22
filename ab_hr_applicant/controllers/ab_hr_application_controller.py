@@ -164,7 +164,7 @@ class AbHrWebsiteApplication(http.Controller):
                 'ab_hr_applicant.website_apply_form',
                 {
                     'error': str(e),
-                    'post': post,   # 👈 كده البيانات مش هتتمسح
+                    'post': post,
                     'jobs': jobs,
                     'govs': govs,
                     'cities': cities,
