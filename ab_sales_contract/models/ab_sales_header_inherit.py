@@ -192,14 +192,15 @@ class AbSalesHeaderContract(models.Model):
             gross = d["gross"]
             discount_pct = d["discount_pct"]
 
+            # Discount always applied on gross
+            discount_amount = gross * (discount_pct / 100.0)
+            net = gross - discount_amount
+
             if mode == "before_discount":
+                # Copay computed on gross, discount still on gross (matches provided examples)
                 customer_amount = gross * (effective_copay_pct / 100.0)
-                remaining = gross - customer_amount
-                discount_amount = remaining * (discount_pct / 100.0)
-                net = gross - discount_amount
             else:
-                discount_amount = gross * (discount_pct / 100.0)
-                net = gross - discount_amount
+                # Copay computed after discount
                 customer_amount = net * (effective_copay_pct / 100.0)
 
             customer_amount = max(0.0, min(net, customer_amount))
@@ -259,14 +260,19 @@ class AbSalesHeaderContract(models.Model):
             if rec.contract_id:
                 rec.discount = sum(rec.line_ids.mapped("ab_contract_discount_amount"))
                 total_after_discount = sum(rec.line_ids.mapped("ab_contract_net_amount"))
-                cust_pay = sum(rec.line_ids.mapped("ab_customer_amount"))
-                company_pay = sum(rec.line_ids.mapped("ab_company_amount"))
+                base_cust_pay = sum(rec.line_ids.mapped("ab_customer_amount"))
+                base_company_pay = sum(rec.line_ids.mapped("ab_company_amount"))
 
                 cap = float(rec.contract_id.max_bill_value or 0.0)
                 if cap > 0.0 and total_after_discount > cap:
                     overage = total_after_discount - cap
-                    cust_pay += overage  # customer pays any amount above the cap
-                    company_pay = max(0.0, total_after_discount - cust_pay)  # company limited to cap - cust_pay
+                    # Customer pays their base copay + any amount above the cap
+                    cust_pay = base_cust_pay + overage
+                    # Company pays up to the cap minus the base customer copay share
+                    company_pay = max(0.0, cap - base_cust_pay)
+                else:
+                    cust_pay = base_cust_pay
+                    company_pay = base_company_pay
 
                 rec.total_after_discount = total_after_discount
                 rec.cust_pay = cust_pay
