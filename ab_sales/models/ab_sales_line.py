@@ -12,26 +12,12 @@ from .ab_sales_header import PARAM_STR
 
 class AbdinSalesLines(models.Model):
     _name = 'ab_sales_line'
-    _inherit = ['abdin_et.extra_tools']
+    _inherit = ['abdin_et.extra_tools', 'ab_product_qty']
     _description = 'ab_sales_line'
     _rec_name = 'product_id'
 
     product_id = fields.Many2one('ab_product', required=True, index=True)
     product_code = fields.Char(related='product_id.code', string='Code')
-    qty_str = fields.Char(
-        string='Qty',
-        required=True,
-        default='1',
-        help='Enter arithmetic expression, e.g. 1/3, 2.5*4, 10-3, 2*1.25',
-    )
-
-    qty = fields.Float(
-        string='Quantity',
-        digits=(18, 4),
-        compute='_compute_qty',
-        store=True,
-        readonly=True,
-    )
 
     header_id = fields.Many2one(
         'ab_sales_header', required=True, ondelete='cascade'
@@ -180,19 +166,6 @@ class AbdinSalesLines(models.Model):
                 if badges
                 else ""
             )
-
-    @api.depends('qty_str')
-    def _compute_qty(self):
-        for rec in self:
-            s = (rec.qty_str or '').strip()
-            if not s:
-                rec.qty = 0.0
-                continue
-            try:
-                value = safe_eval(s)
-                rec.qty = float_round(float(value), precision_digits=4)
-            except Exception:
-                rec.qty = 0.0
 
     # ---------------------------- Amounts ---------------------------- #
     @api.depends('sell_price', 'qty')
@@ -405,33 +378,6 @@ class AbdinSalesLines(models.Model):
     def _compute_net_amount(self):
         for rec in self:
             rec.net_amount = rec.qty * rec.sell_price
-
-    # ---------------------- Constraints ------------------------------ #
-    # لو عايز constraint شغّال، فعّل الديكوريتر ده:
-    # @api.constrains('qty_str')
-    def _check_qty_str(self):
-        allowed_chars = set('0123456789.+-*/ ')
-        for rec in self:
-            s = (rec.qty_str or '').strip()
-            if not s:
-                continue
-
-            bad_chars = set(s) - allowed_chars
-            if bad_chars:
-                raise ValidationError(_(
-                    "Only digits and operators + - * / . are allowed in Qty.\n"
-                    "Invalid characters: %s"
-                ) % ''.join(sorted(bad_chars)))
-
-            try:
-                value = safe_eval(s)
-            except Exception as e:
-                raise ValidationError(
-                    _("Could not evaluate expression: %s\nInternal error: %s") % (s, e)
-                )
-
-            if not isinstance(value, (int, float)):
-                raise ValidationError(_("Qty expression must evaluate to a number."))
 
     # ---------------------- Button helpers --------------------------- #
     def btn_get_product_balance(self):
