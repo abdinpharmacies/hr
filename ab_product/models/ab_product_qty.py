@@ -3,7 +3,7 @@ from odoo.tools.safe_eval import safe_eval
 from odoo.tools import float_round
 
 
-class AbProductQty(models.Model):
+class AbProductQty(models.AbstractModel):
     _name = 'ab_product_qty'
     _description = 'ab_product_qty'
 
@@ -23,15 +23,15 @@ class AbProductQty(models.Model):
     )
 
 
-@api.depends('qty_str')
-def _compute_qty(self):
-    for rec in self:
-        s = (rec.qty_str or '').strip()
-        if not s:
-            rec.qty = 0.0
-            continue
-        try:
-            value = safe_eval(s)
-            rec.qty = float_round(float(value), precision_digits=4)
-        except Exception:
-            rec.qty = 0.0
+    @api.depends('qty_str')
+    def _compute_qty(self):
+        for rec in self:
+            s = (rec.qty_str or '').strip()
+            if not s:
+                rec.qty = 0.0
+                continue
+            try:
+                value = safe_eval(s)
+                rec.qty = float_round(float(value), precision_digits=4)
+            except Exception:
+                rec.qty = 0.0
