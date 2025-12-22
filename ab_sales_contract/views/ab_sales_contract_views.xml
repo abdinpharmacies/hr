@@ -40,6 +40,7 @@
                     <field name="paid_amount"/>
                     <field name="copay_calc_mode"/>
                     <field name="discount_percentage_rule"/>
+                    <field name="max_company_to_pay"/>
                 </list>
             </field>
         </record>
@@ -60,6 +61,7 @@
                                 <field name="paid_amount"/>
                                 <field name="copay_calc_mode"/>
                                 <field name="discount_percentage_rule"/>
+                                <field name="max_company_to_pay"/>
                             </group>
                         </group>
                         <group string="Default Discounts">

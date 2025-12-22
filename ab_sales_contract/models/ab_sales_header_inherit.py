@@ -274,6 +274,19 @@ class AbSalesHeaderContract(models.Model):
                     cust_pay = base_cust_pay
                     company_pay = base_company_pay
 
+                company_cap = float(rec.contract_id.max_company_to_pay or 0.0)
+                if company_cap > 0.0 and company_pay > company_cap:
+                    shift = company_pay - company_cap
+                    cust_pay += shift
+                    company_pay = company_cap
+
+                # Safety: keep sums consistent with total_after_discount
+                if cust_pay + company_pay > total_after_discount:
+                    cust_pay = total_after_discount
+                    company_pay = 0.0
+                elif cust_pay + company_pay < total_after_discount:
+                    company_pay = total_after_discount - cust_pay
+
                 rec.total_after_discount = total_after_discount
                 rec.cust_pay = cust_pay
                 rec.company_pay = company_pay

@@ -20,6 +20,10 @@ class CustomerContracts(models.Model):
         string="Copay Calculation Mode",
         help="Controls whether copay is calculated before or after applying the contract discount.",
     )
+    max_company_to_pay = fields.Float(
+        string="Max Company Pay",
+        help="Optional cap on the company share after discount; any excess is paid by the customer.",
+    )
     discount_percentage_rule = fields.Selection(
         [('0', 'Person'), ('1', 'Company'), ('2', 'All')], default='1')
     # extra_discount = fields.Integer()
