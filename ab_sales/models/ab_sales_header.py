@@ -343,6 +343,77 @@ class AbdinSalesHeader(models.Model):
                 order='id desc',
             )
 
+    @api.model
+    def _sanitize_id_domain(self, domain):
+        if not domain:
+            return domain
+
+        sanitized = []
+        for token in domain:
+            if token in ("|", "&", "!"):
+                sanitized.append(token)
+                continue
+
+            if isinstance(token, (list, tuple)) and len(token) >= 3:
+                field_name, op, value = token[0], token[1], token[2]
+                if field_name == "id":
+                    if op in ("in", "not in"):
+                        if isinstance(value, (list, tuple, set)):
+                            values = value
+                        else:
+                            values = [value]
+                        ids = []
+                        for v in values:
+                            try:
+                                ids.append(int(v))
+                            except Exception:
+                                continue
+                        if ids:
+                            sanitized.append((field_name, op, ids))
+                        else:
+                            sanitized.append(("id", "!=", 0) if op == "not in" else ("id", "=", 0))
+                        continue
+                    if op == "=":
+                        try:
+                            sanitized.append((field_name, op, int(value)))
+                        except Exception:
+                            sanitized.append(("id", "=", 0))
+                        continue
+                    if op == "!=":
+                        try:
+                            sanitized.append((field_name, op, int(value)))
+                        except Exception:
+                            sanitized.append(("id", "!=", 0))
+                        continue
+
+                sanitized.append(token)
+                continue
+
+            sanitized.append(token)
+        return sanitized
+
+    @api.model
+    def _search(
+        self,
+        domain,
+        offset=0,
+        limit=None,
+        order=None,
+        *,
+        active_test=True,
+        bypass_access=False,
+    ):
+        # Guard against virtual/invalid ids (e.g. "1v") injected by the client.
+        domain = self._sanitize_id_domain(domain)
+        return super()._search(
+            domain,
+            offset=offset,
+            limit=limit,
+            order=order,
+            active_test=active_test,
+            bypass_access=bypass_access,
+        )
+
     def action_open_add_products(self):
         self.ensure_one()
         return {
@@ -548,7 +619,11 @@ class AbdinSalesHeader(models.Model):
         self.ensure_one()
         rec = self
         if rec.eplus_serial:
-            return int(rec.eplus_serial)
+            try:
+                eplus_serial = int(rec.eplus_serial)
+                return eplus_serial
+            except Exception as ex:
+                pass
 
         # Use temp_col5 as an idempotency key to avoid duplicate header inserts.
         if rec.id:
