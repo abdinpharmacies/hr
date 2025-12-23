@@ -536,6 +536,26 @@ class AbdinSalesHeader(models.Model):
         return self.description or ''
 
     def _insert_sales_trans_h(self, cur, totals, emp_code, pc_name, bill_typ):
+        self.ensure_one()
+        rec = self
+        if rec.eplus_serial:
+            return int(rec.eplus_serial)
+
+        # Use temp_col5 as an idempotency key to avoid duplicate header inserts.
+        if rec.id:
+            cur.execute(
+                f"""
+                    SELECT TOP 1 sth_id
+                    FROM sales_trans_h
+                    WHERE temp_col5 = {PARAM_STR} AND sto_id = {PARAM_STR}
+                    ORDER BY sth_id DESC
+                """,
+                (int(rec.id), int(rec.store_id.eplus_serial)),
+            )
+            row = cur.fetchone()
+            if row and row[0] is not None:
+                return int(row[0])
+
         no_of_items = int(totals['no_of_items'])
         total_bill = totals['total_bill']
         total_bill_after_disc = totals['total_bill_after_disc']
@@ -548,8 +568,6 @@ class AbdinSalesHeader(models.Model):
         description = self._get_sales_trans_h_notice()
         if self.new_customer_name:
             description = f"{self.new_customer_name}//{self.new_customer_phone}//{self.new_customer_address}//{description}"
-
-        rec = self
 
         insert_h_sql = f"""
             INSERT INTO sales_trans_h (
@@ -582,7 +600,7 @@ class AbdinSalesHeader(models.Model):
             customer_serial = 0
 
         h_params = (
-            0,  # temp_col5
+            int(rec.id or 0),  # temp_col5 (odoo header id for idempotency)
             int(rec.store_id.eplus_serial),
             int(customer_serial),
             int(bill_typ),
@@ -628,6 +646,8 @@ class AbdinSalesHeader(models.Model):
             _("Failed to get new STH ID (SCOPE_IDENTITY/@@IDENTITY/IDENT_CURRENT all returned NULL). "
               "Please check that sales_trans_h.sth_id is an IDENTITY column.")
         )
+
+    ##################### End of _insert_sales_trans_h ############################
 
     def _insert_sales_trans_d(self, cur, sth_id, emp_code):
         rec = self
