@@ -10,6 +10,7 @@
                     <field name="active" optional="show"/>
                     <field name="sequence" optional="show"/>
                     <field name="company_id" optional="show"/>
+                    <field name="store_ids" optional="show"/>
                     <field name="partner_ids" optional="show"/>
                     <field name="partner_domain" optional="show"/>
                     <field name="rule_date_from" optional="show"/>
@@ -74,6 +75,7 @@
                         <group>
                             <field name="sequence"/>
                             <field name="company_id"/>
+                            <field name="store_ids" widget="many2many_tags"/>
                             <field name="currency_id"/>
                             <field name="rule_same_reward_qty"/>
                         </group>
@@ -95,6 +97,7 @@
                     <field name="active"/>
                     <field name="sequence"/>
                     <field name="company_id"/>
+                    <field name="store_ids"/>
                     <field name="partner_ids"/>
                     <field name="partner_domain"/>
                     <field name="rule_date_from"/>

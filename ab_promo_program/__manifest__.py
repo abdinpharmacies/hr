@@ -4,7 +4,7 @@
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'application': True,
-    'depends': ['base', 'ab_customer', 'ab_product'],
+    'depends': ['base', 'ab_customer', 'ab_product', 'ab_store'],
     'data': [
         'security/security_groups.xml',
         'security/record_rules.xml',

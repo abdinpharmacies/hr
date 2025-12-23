@@ -26,6 +26,14 @@ class AbPromoProgram(models.Model):
 
     # Scope / Applicability
     company_id = fields.Many2one('res.company', default=lambda self: self.env.company, index=True)
+    store_ids = fields.Many2many(
+        comodel_name='ab_store',
+        relation='ab_promo_program_store_rel',
+        column1='promo_id',
+        column2='store_id',
+        string="Stores",
+        help="Leave empty to apply to all stores."
+    )
     partner_ids = fields.Many2many('ab_customer', string="Allowed Customers")
     partner_domain = fields.Char(
         string="Partner Domain (safe_eval)",
