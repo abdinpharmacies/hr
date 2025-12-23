@@ -131,7 +131,7 @@
                                     </list>
                                 </field>
                             </page>
-                            <page string="Returns" attrs="{'invisible': [('eplus_serial', '=', False)]}">
+                            <page string="Returns" invisible="not eplus_serial">
                                 <field name="notice_header_ids" readonly="1"
                                        context="{'default_store_id': store_id, 'default_origin_header_id': eplus_serial}">
                                     <list create="0" delete="0">
@@ -156,6 +156,7 @@
             <field name="arch" type="xml">
                 <list string="ab_sales_header_tree">
                     <field name="id" class="text-muted"/>
+                    <field name="eplus_serial"/>
                     <field name="store_id"/>
                     <field name="customer_id"/>
                     <field name="number_of_products"/>
@@ -168,21 +169,6 @@
                     <field name="create_date" optional="hide"/>
                     <field name="write_uid" optional="hide"/>
                     <field name="write_date" optional="hide"/>
-                </list>
-            </field>
-        </record>
-        <record id="ab_sales_header_view_cashier_tree" model="ir.ui.view">
-            <field name="name">ab_sales_header_view_cashier_tree</field>
-            <field name="model">ab_sales_header</field>
-            <field name="arch" type="xml">
-                <list string="ab_sales_header_tree">
-                    <field name="customer_id"/>
-                    <field name="number_of_products"/>
-                    <field name="total_net_amount"/>
-                    <field name="status" widget="badge" decoration-info="status=='pending'"
-                           decoration-warning="status=='prepending'" decoration-success="status=='saved'"/>
-                    <field name="description"/>
-                    <field name="line_ids" widget="many2many_tags"/>
                 </list>
             </field>
         </record>
