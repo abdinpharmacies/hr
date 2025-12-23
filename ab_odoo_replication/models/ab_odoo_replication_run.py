@@ -11,7 +11,7 @@ class OdooReplicationRun(models.AbstractModel):
     def run_replication_schema(self):
         # Group (1)
         self.replicate_model('res.partner')
-        self.replicate_model('res.users', extra_fields={'groups_id': 'many2many'})
+        self.replicate_model('res.users', extra_fields={'group_ids': 'many2many'})
         self.add_res_company_rel_for_all_users()
         # Group (2)
         self.replicate_model('ab_costcenter')
