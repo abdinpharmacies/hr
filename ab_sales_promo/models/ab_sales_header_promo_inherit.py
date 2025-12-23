@@ -61,6 +61,7 @@ class AbSalesHeaderPromo(models.Model):
         string="Available Programs",
         compute='_compute_available_program_ids'
     )
+    promo_manual_override = fields.Boolean(default=False, copy=False)
 
     # Results
     promo_discount_amount = fields.Monetary(
@@ -166,6 +167,7 @@ class AbSalesHeaderPromo(models.Model):
         for header in self:
             if header.status != 'prepending':
                 continue
+            header.promo_manual_override = False
 
             effective_applied = header.applied_program_ids.filtered(lambda p: header._program_is_effective(p))
             if effective_applied != header.applied_program_ids:
@@ -175,6 +177,39 @@ class AbSalesHeaderPromo(models.Model):
                 header._auto_apply_programs()
             header._apply_promotion_to_lines()
         return True
+
+    def _recompute_promo_totals(self):
+        self._compute_promo_totals()
+        self.compute_totals()
+
+    @api.onchange('applied_program_ids')
+    def _onchange_applied_program_ids(self):
+        for rec in self:
+            if rec.status != 'prepending':
+                continue
+            prev_applied = rec._origin.applied_program_ids if rec._origin else rec.env['ab_promo_program']
+            if rec.applied_program_ids:
+                rec.promo_manual_override = False
+            elif prev_applied:
+                rec.promo_manual_override = True
+            rec._recompute_promo_totals()
+
+    @api.onchange('line_ids', 'line_ids.product_id', 'line_ids.qty', 'store_id')
+    def _onchange_auto_apply_single_promo(self):
+        for rec in self:
+            if rec.status != 'prepending':
+                continue
+            if rec.applied_program_ids:
+                rec._recompute_promo_totals()
+                continue
+            if rec.promo_manual_override:
+                rec._recompute_promo_totals()
+                continue
+            rec._compute_available_program_ids()
+            if len(rec.available_program_ids) != 1:
+                continue
+            rec.applied_program_ids = [(6, 0, rec.available_program_ids.ids)]
+            rec._recompute_promo_totals()
 
     @api.depends('line_ids','line_ids.qty', 'line_ids.product_id','amount_total_after_promo')
     def compute_totals(self):
