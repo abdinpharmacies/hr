@@ -171,6 +171,22 @@
                 </list>
             </field>
         </record>
+
+        <record id="ab_sales_header_view_search" model="ir.ui.view">
+            <field name="name">ab_sales_header_view_search</field>
+            <field name="model">ab_sales_header</field>
+            <field name="arch" type="xml">
+                <search string="ab_sales_header_search">
+                    <field name="store_id"/>
+                    <field name="eplus_serial"/>
+                    <field name="id"/>
+                    <field name="customer_id"/>
+                    <field name="customer_phone"/>
+                    <field name="status"/>
+                </search>
+            </field>
+        </record>
+
         <record id="ab_sales_header_action" model="ir.actions.act_window">
             <field name="name">Bills</field>
             <field name="type">ir.actions.act_window</field>
