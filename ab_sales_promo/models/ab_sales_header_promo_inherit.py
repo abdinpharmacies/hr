@@ -21,9 +21,12 @@ class AbSalesHeaderPromo(models.Model):
         If a promotion program has no configured products, treat it as inactive.
         - For 'specific_products': requires at least one discounted product.
         - For other types: requires explicit products or a products domain.
+        - If program is restricted to stores, it must match header store_id.
         """
         self.ensure_one()
         if not program:
+            return False
+        if program.store_ids and (not self.store_id or self.store_id not in program.store_ids):
             return False
 
         if program.apply_disc_on == 'specific_products':
@@ -129,7 +132,7 @@ class AbSalesHeaderPromo(models.Model):
             h.amount_total_after_promo = h.amount_total - h.promo_discount_amount
 
     # available programs -> use VISIBILITY scope
-    @api.depends('line_ids.product_id')
+    @api.depends('line_ids.product_id', 'store_id')
     def _compute_available_program_ids(self):
         Promo = self.env['ab_promo_program'].sudo()
         now = fields.Datetime.now()
@@ -139,12 +142,18 @@ class AbSalesHeaderPromo(models.Model):
                 rec.available_program_ids = [(6, 0, [])]
                 continue
 
-            promos = Promo.search([
+            domain = [
                 ('active', '=', True),
                 '|', ('company_id', '=', rec.company_id.id), ('company_id', '=', False),
                 '|', ('rule_date_from', '=', False), ('rule_date_from', '<=', now),
                 '|', ('rule_date_to', '=', False), ('rule_date_to', '>=', now),
-            ], order='sequence,id')
+            ]
+            if rec.store_id:
+                domain += ['|', ('store_ids', '=', False), ('store_ids', 'in', rec.store_id.id)]
+            else:
+                domain += [('store_ids', '=', False)]
+
+            promos = Promo.search(domain, order='sequence,id')
 
             applicable = self.env['ab_promo_program']
             for p in promos:
