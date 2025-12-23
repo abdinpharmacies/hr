@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-from collections import defaultdict
-from decimal import Decimal
+
 from math import floor
 from odoo import api, fields, models
 from odoo.tools.translate import _
@@ -177,7 +176,7 @@ class AbSalesHeaderPromo(models.Model):
             header._apply_promotion_to_lines()
         return True
 
-    @api.depends('line_ids', 'amount_total_after_promo')
+    @api.depends('line_ids','line_ids.qty', 'line_ids.product_id','amount_total_after_promo')
     def compute_totals(self):
         super().compute_totals()
         for header in self:
@@ -369,6 +368,24 @@ class AbSalesHeaderPromo(models.Model):
 
         return units
 
+    def _program_discount_products(self, program):
+        Product = self.env['ab_product']
+        if not self._program_is_effective(program):
+            return Product.browse()
+        if program.apply_disc_on == 'specific_products':
+            return program.disc_specific_product_ids
+        scope = program.product_ids
+        if not scope and program.rule_products_domain:
+            try:
+                dom = safe_eval(program.rule_products_domain, {})
+                scope = Product.search(dom)
+            except Exception:
+                scope = Product.browse()  # empty
+        if scope:
+            return scope
+        return Product.browse()
+
+
     # --- NEW: visibility scope (used by available list) ---
     def _program_visibility_products(self, program):
         """Products that make this program appear as 'available'."""
@@ -395,23 +412,6 @@ class AbSalesHeaderPromo(models.Model):
         # For other types, visibility == discount scope
         return self._program_discount_products(program)
 
-    def _program_discount_products(self, program):
-        Product = self.env['ab_product']
-        if not self._program_is_effective(program):
-            return Product.browse()
-        if program.apply_disc_on == 'specific_products':
-            return program.disc_specific_product_ids
-        scope = program.product_ids
-        if not scope and program.rule_products_domain:
-            try:
-                dom = safe_eval(program.rule_products_domain, {})
-                scope = Product.search(dom)
-            except Exception:
-                scope = Product.browse()  # empty
-        if scope:
-            return scope
-        return Product.browse()
-
     def _apply_promotion_to_lines(self):
         self.ensure_one()
 
@@ -427,7 +427,6 @@ class AbSalesHeaderPromo(models.Model):
         if not program or not self._program_is_effective(program):
             if program:
                 self.applied_program_ids = [(6, 0, [])]
-            lines.write({'discount_amount': 0.0})
             return
 
         scope = self._program_discount_products(program)
@@ -439,7 +438,6 @@ class AbSalesHeaderPromo(models.Model):
                 if l.product_id in scope and (l.qty or 0.0) > 0
             )
             if total_scope_qty + 1e-8 < need_qty:
-                lines.write({'discount_amount': 0.0})
                 raise ValidationError(_(
                     "Promotion '%s' requires at least %s unit(s) in the invoice scope."
                 ) % (program.display_name, int(need_qty)))
@@ -449,8 +447,6 @@ class AbSalesHeaderPromo(models.Model):
             discounts_by_product_id[product.id] = float(
                 self._discount_for_program_on_product(program, product) or 0.0
             )
-
-        lines.write({'discount_amount': 0.0})
 
         for product in lines.product_id:
             product_lines = lines.filtered(
@@ -484,10 +480,6 @@ class AbSalesHeaderPromo(models.Model):
                 qty = float(line.qty or 0.0)
                 if qty <= 0.0:
                     continue
-                unit_discount = line_discount_total / qty
-                unit_discount = min(unit_discount, float(line.sell_price or 0.0))
-                unit_discount = max(unit_discount, 0.0)
-                line.discount_amount = float_round(unit_discount, precision_digits=2)
 
     def _next_promo_suggestion(self):
         """
