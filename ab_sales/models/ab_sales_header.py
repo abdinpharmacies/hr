@@ -323,15 +323,23 @@ class AbdinSalesHeader(models.Model):
     new_customer_phone = fields.Char()
     new_customer_address = fields.Char()
 
-    notice_header_ids = fields.One2many('ab_sales_return_header',
-                                        compute='_compute_notice_header_ids')
+    notice_header_ids = fields.Many2many(
+        'ab_sales_return_header',
+        compute='_compute_notice_header_ids',
+        string="Returns",
+        readonly=True,
+    )
 
     def _compute_notice_header_ids(self):
-        """
-        I want to get ab_sales_return_header if origin_header_id = eplus_serial
-        and also add sales_header_id to ab_sales_return_header, as inverse_name
-        to link returns with sales
-        """
+        ReturnHeader = self.env['ab_sales_return_header']
+        for rec in self:
+            if not rec.eplus_serial:
+                rec.notice_header_ids = ReturnHeader.browse()
+                continue
+            rec.notice_header_ids = ReturnHeader.search(
+                [('origin_header_id', '=', int(rec.eplus_serial))],
+                order='id desc',
+            )
 
     def action_open_add_products(self):
         self.ensure_one()
@@ -948,7 +956,7 @@ class AbdinSalesHeader(models.Model):
                 rec.invoice_address = ''
 
     # ---------------------- compute_totals (اللي سألت عليها) ---------------------- #
-    @api.depends('line_ids')
+    @api.depends('line_ids','store_id','line_ids.product_id', 'line_ids.qty')
     def compute_totals(self):
         for header in self:
             header.total_price = sum(line.net_amount for line in header.line_ids)
