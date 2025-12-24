@@ -293,9 +293,9 @@ class AbdinSalesHeader(models.Model):
     customer_code = fields.Char(related='customer_id.code', string="Code")
 
     is_delivery = fields.Boolean()
-    number_of_products = fields.Integer(compute='compute_totals')
-    total_price = fields.Float(compute='compute_totals')
-    total_net_amount = fields.Float(compute='compute_totals')
+    number_of_products = fields.Integer(compute='compute_totals', compute_sudo=True, )
+    total_price = fields.Float(compute='compute_totals', compute_sudo=True, )
+    total_net_amount = fields.Float(compute='compute_totals', compute_sudo=True, )
     description = fields.Text()
     status = fields.Selection(
         selection=[('prepending', 'PrePending'),
@@ -311,7 +311,7 @@ class AbdinSalesHeader(models.Model):
         string='Details',
     )
 
-    invoice_address_datalist = fields.Char(compute='_compute_invoice_address_datalist')
+    invoice_address_datalist = fields.Char(compute='_compute_invoice_address_datalist', compute_sudo=True, )
     eplus_serial = fields.Integer(readonly=True, copy=False, string="ePlus Serial")
     push_state = fields.Selection(
         [('none', 'None'), ('success', 'Success'), ('error', 'Error')],
@@ -328,9 +328,11 @@ class AbdinSalesHeader(models.Model):
         compute='_compute_notice_header_ids',
         string="Returns",
         readonly=True,
+        compute_sudo=True,
     )
 
     def _compute_notice_header_ids(self):
+        self = self.sudo()
         ReturnHeader = self.env['ab_sales_return_header']
         for rec in self:
             if not rec.eplus_serial:
@@ -340,6 +342,77 @@ class AbdinSalesHeader(models.Model):
                 [('origin_header_id', '=', int(rec.eplus_serial))],
                 order='id desc',
             )
+
+    @api.model
+    def _sanitize_id_domain(self, domain):
+        if not domain:
+            return domain
+
+        sanitized = []
+        for token in domain:
+            if token in ("|", "&", "!"):
+                sanitized.append(token)
+                continue
+
+            if isinstance(token, (list, tuple)) and len(token) >= 3:
+                field_name, op, value = token[0], token[1], token[2]
+                if field_name == "id":
+                    if op in ("in", "not in"):
+                        if isinstance(value, (list, tuple, set)):
+                            values = value
+                        else:
+                            values = [value]
+                        ids = []
+                        for v in values:
+                            try:
+                                ids.append(int(v))
+                            except Exception:
+                                continue
+                        if ids:
+                            sanitized.append((field_name, op, ids))
+                        else:
+                            sanitized.append(("id", "!=", 0) if op == "not in" else ("id", "=", 0))
+                        continue
+                    if op == "=":
+                        try:
+                            sanitized.append((field_name, op, int(value)))
+                        except Exception:
+                            sanitized.append(("id", "=", 0))
+                        continue
+                    if op == "!=":
+                        try:
+                            sanitized.append((field_name, op, int(value)))
+                        except Exception:
+                            sanitized.append(("id", "!=", 0))
+                        continue
+
+                sanitized.append(token)
+                continue
+
+            sanitized.append(token)
+        return sanitized
+
+    @api.model
+    def _search(
+        self,
+        domain,
+        offset=0,
+        limit=None,
+        order=None,
+        *,
+        active_test=True,
+        bypass_access=False,
+    ):
+        # Guard against virtual/invalid ids (e.g. "1v") injected by the client.
+        domain = self._sanitize_id_domain(domain)
+        return super()._search(
+            domain,
+            offset=offset,
+            limit=limit,
+            order=order,
+            active_test=active_test,
+            bypass_access=bypass_access,
+        )
 
     def action_open_add_products(self):
         self.ensure_one()
@@ -546,7 +619,11 @@ class AbdinSalesHeader(models.Model):
         self.ensure_one()
         rec = self
         if rec.eplus_serial:
-            return int(rec.eplus_serial)
+            try:
+                eplus_serial = int(rec.eplus_serial)
+                return eplus_serial
+            except Exception as ex:
+                pass
 
         # Use temp_col5 as an idempotency key to avoid duplicate header inserts.
         if rec.id:
@@ -955,7 +1032,7 @@ class AbdinSalesHeader(models.Model):
                 rec.invoice_address = ''
 
     # ---------------------- compute_totals (اللي سألت عليها) ---------------------- #
-    @api.depends('line_ids','store_id','line_ids.product_id', 'line_ids.qty')
+    @api.depends('line_ids', 'store_id', 'line_ids.product_id', 'line_ids.qty')
     def compute_totals(self):
         for header in self:
             header.total_price = sum(line.net_amount for line in header.line_ids)

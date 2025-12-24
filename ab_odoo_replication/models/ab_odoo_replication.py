@@ -121,8 +121,8 @@ class OdooReplication(models.AbstractModel):
 
         parts = math.ceil(server_updates_count / float(limit)) if limit else 1
 
-        # used for many2many groups_id
-        if model_name == 'res.users' and extra_fields and 'groups_id' in extra_fields:
+        # used for many2many group_ids (replicating from odoo 19)
+        if model_name == 'res.users' and extra_fields and 'group_ids' in extra_fields:
             # refresh group cache per run
             self._group_xml_ids.clear()
             group_xml_ids = self.get_matching_xml_gid_list()
@@ -464,15 +464,15 @@ class OdooReplication(models.AbstractModel):
             rec_id = rec.get('id', 0)
             other_ids = rec.get(fld)
 
-            if model_name == 'res.users' and fld == 'groups_id':
+            if model_name == 'res.users' and fld == 'group_ids':
                 if rec_id > 5:
                     # {group['module']}.{group['name']} --> base.group_user, ab_hr.group_basic_data, ... etc
                     other_xml_ids = [self.env.ref(f"{group['module']}.{group['name']}").id
                                      for group in self._group_xml_ids
                                      if group['res_id'] in other_ids]
 
-                    # todo: do group remove if the 'replica group' match 'main group'
-                    model.search([('id', '=', rec_id)]).write({'group_ids': [(4, gid) for gid in other_xml_ids]})
+                    # Replace groups safely as we use Odoo 19.0 now as a replication server
+                    model.search([('id', '=', rec_id)]).write({'group_ids': [(6, 0, other_xml_ids)]})
 
             else:
                 related_model = model._fields[fld].comodel_name
