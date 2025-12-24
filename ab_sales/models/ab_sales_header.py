@@ -697,7 +697,7 @@ class AbdinSalesHeader(models.Model):
                     int(line.product_id.eplus_serial),
                     int(source_id or 0),
                     exp_date_str,
-                    float(qty_to_take),
+                    round(float(qty_to_take), 3),
                     rec._to_2dec(batch_price),
                     rec._to_2dec(batch_cost),
                     0,

@@ -52,6 +52,7 @@ class AbdinSalesReturnLine(models.Model):
 
     qty_sold = fields.Float(string="Sold Qty", readonly=True)
     max_returnable_qty = fields.Float(
+        digits=(10,4),
         string="Max Returnable",
         help="Maximum quantity allowed to be returned for this line.",
         readonly=True,
