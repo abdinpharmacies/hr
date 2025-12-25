@@ -5,7 +5,7 @@
     'summary': 'Summery',
     'description': 'Description',
     'category': 'AbdinSupplyChain',
-    'depends': ['base', 'ab_promo_program', 'queue_job'],
+    'depends': ['base', 'ab_promo_program'],
     'data': [
         'security/security_groups.xml',
         'security/ir.model.access.csv',

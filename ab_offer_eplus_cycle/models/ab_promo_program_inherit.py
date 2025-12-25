@@ -1,7 +1,7 @@
 import logging
 
 import pymssql
-from odoo import fields, models
+from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 
 CUSTOMER_OFF = 76533
@@ -18,6 +18,8 @@ class AbPromoProgram(models.Model):
             ("running", "Running"),
             ("finished", "Finished"),
         ],
+        compute="_compute_status",
+        store=True,
         default="pending",
     )
 
@@ -30,6 +32,7 @@ class AbPromoProgram(models.Model):
             charset="CP1256",
         )
 
+    @api.depends("rule_date_from", "rule_date_to")
     def _compute_status(self):
         now = fields.Datetime.now()
         for rec in self:
