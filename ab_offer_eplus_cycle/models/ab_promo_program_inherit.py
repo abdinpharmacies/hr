@@ -179,11 +179,24 @@ class AbPromoProgram(models.Model):
             target_stores = rec._normalize_stores(stores)
             rec._apply_customer_off_operation(target_stores, product_serials, action="remove")
 
-    def btn_replicate_offers(self, cron=False):
+    def cron_replicate_offers(self):
         now = fields.Datetime.now()
-        active_offers = self.search(
-            [("rule_date_from", "<=", now), ("rule_date_to", ">", now)]
+        max_log = self.env['ab_offer_log'].search([], order='logged_at DESC')
+        max_log_date = max_log.logged_at
+        domain = []
+        if max_log_date:
+            domain  = [('write_date', '>',max_log_date )]
+        updated_offers = self.search(domain)
+
+        active_offers = updated_offers.filtered(
+            # get active offers based on rule_date_from and rule_date_to
         )
+
+        inactive_offers = updated_offers.filtered(
+            # get inactive offers based on rule_date_from and rule_date_to
+        )
+
+        # Activate active offers
         for rec in self:
             stores = rec._normalize_stores()
             for store in stores:
@@ -199,15 +212,8 @@ class AbPromoProgram(models.Model):
                         rec.add_products_to_customer_off(products_to_block, stores=store)
             rec._compute_status()
 
-    def btn_end_offer(self):
-        self.rule_date_to = fields.Datetime.now()
-        self.btn_replicate_offers()
-
-    def cron_replicate_offers(self):
-        offers = self.env["ab_promo_program"].search([("status", "!=", "finished")])
-        for offer in offers:
-            offer.btn_replicate_offers()
-            offer._compute_status()
+        # Deactivate inactive offers
+        # code here
 
     def unlink(self):
         if any(record.status != "pending" for record in self):
