@@ -181,29 +181,28 @@ class AbPromoProgram(models.Model):
 
     def cron_replicate_offers(self):
         now = fields.Datetime.now()
-        max_log = self.env['ab_offer_log'].search([], order='logged_at DESC')
+        max_log = self.env['ab_offer_log'].search([], order='logged_at DESC', limit=1)
         max_log_date = max_log.logged_at
         domain = []
         if max_log_date:
             domain  = [('write_date', '>',max_log_date )]
         updated_offers = self.search(domain)
 
-        active_offers = updated_offers.filtered(
-            # get active offers based on rule_date_from and rule_date_to
-        )
-
-        inactive_offers = updated_offers.filtered(
-            # get inactive offers based on rule_date_from and rule_date_to
-        )
-
+        # active_offers = updated_offers.filtered(
+        #     # get active offers based on rule_date_from and rule_date_to
+        # )
+        #
+        # inactive_offers = updated_offers.filtered(
+        #     # get inactive offers based on rule_date_from and rule_date_to
+        # )
         # Activate active offers
-        for rec in self:
+        for rec in updated_offers:
             stores = rec._normalize_stores()
             for store in stores:
                 if rec.rule_date_from and rec.rule_date_to and rec.rule_date_from <= now < rec.rule_date_to:
                     rec.remove_products_from_customer_off(rec.product_ids, stores=store)
                 elif rec.rule_date_to and now >= rec.rule_date_to:
-                    store_active_offers = active_offers.filtered(
+                    store_active_offers = updated_offers.filtered(
                         lambda o: not o.store_ids or store in o.store_ids
                     )
                     active_products = store_active_offers.mapped("product_ids")
