@@ -490,7 +490,6 @@ class AbdinSalesReturnHeader(models.Model):
         finally:
             pass
 
-
     def _validate_return(self):
         """Validate quantities before push (بدون تنفيذ SQL لسه)."""
         if self.status == 'saved':
@@ -517,7 +516,7 @@ class AbdinSalesReturnHeader(models.Model):
                     _("Return quantity cannot be negative for product %s.")
                     % (line.product_id.display_name or line.itm_eplus_id)
                 )
-            if line.qty > line.max_returnable_qty:
+            if line.qty and line.qty > line.max_returnable_qty:
                 raise UserError(
                     _("Return qty for product %s exceeds allowed max (%s).")
                     % (line.product_id.display_name or line.itm_eplus_id,
