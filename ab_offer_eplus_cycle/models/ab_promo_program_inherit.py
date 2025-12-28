@@ -181,38 +181,46 @@ class AbPromoProgram(models.Model):
 
     def cron_replicate_offers(self):
         now = fields.Datetime.now()
-        max_log = self.env['ab_offer_log'].search([], order='logged_at DESC', limit=1)
-        max_log_date = max_log.logged_at
-        domain = []
-        if max_log_date:
-            domain  = [('write_date', '>',max_log_date )]
-        updated_offers = self.search(domain)
+        OfferLog = self.env["ab_offer_log"]
+        Store = self.env["ab_store"]
+        stores = Store.search([("active", "=", True)])
 
-        # active_offers = updated_offers.filtered(
-        #     # get active offers based on rule_date_from and rule_date_to
-        # )
-        #
-        # inactive_offers = updated_offers.filtered(
-        #     # get inactive offers based on rule_date_from and rule_date_to
-        # )
-        # Activate active offers
-        for rec in updated_offers:
-            stores = rec._normalize_stores()
-            for store in stores:
+        for store in stores:
+            last_log = OfferLog.search(
+                [("store_id", "=", store.id)],
+                order="logged_at DESC",
+                limit=1,
+            )
+            domain = []
+            if last_log.logged_at:
+                domain = [("write_date", ">", last_log.logged_at)]
+            updated_offers = self.search(domain)
+            if not updated_offers:
+                continue
+            store_offers = updated_offers.filtered(
+                lambda o: not o.store_ids or store in o.store_ids
+            )
+            if not store_offers:
+                continue
+
+            active_offers = self.search(
+                [
+                    "|",
+                    ("store_ids", "=", False),
+                    ("store_ids", "in", store.id),
+                    ("rule_date_from", "<=", now),
+                    ("rule_date_to", ">", now),
+                ]
+            )
+            active_products = active_offers.mapped("product_ids")
+            for rec in store_offers:
                 if rec.rule_date_from and rec.rule_date_to and rec.rule_date_from <= now < rec.rule_date_to:
                     rec.remove_products_from_customer_off(rec.product_ids, stores=store)
                 elif rec.rule_date_to and now >= rec.rule_date_to:
-                    store_active_offers = updated_offers.filtered(
-                        lambda o: not o.store_ids or store in o.store_ids
-                    )
-                    active_products = store_active_offers.mapped("product_ids")
                     products_to_block = rec.product_ids - active_products
                     if products_to_block:
                         rec.add_products_to_customer_off(products_to_block, stores=store)
-            rec._compute_status()
-
-        # Deactivate inactive offers
-        # code here
+            store_offers._compute_status()
 
     def unlink(self):
         if any(record.status != "pending" for record in self):
