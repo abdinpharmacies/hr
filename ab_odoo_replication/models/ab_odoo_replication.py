@@ -36,6 +36,21 @@ def _parse_missing_fk(error_msg):
     return missing_id, table_name
 
 
+def _parse_missing_column(error_msg):
+    """
+    Parse UndefinedColumn errors and return the missing column name.
+    """
+    patterns = [
+        r'UndefinedColumn: column ("?[^"]+"?\.)?"?([a-zA-Z0-9_]+)"? does not exist',
+        r'column ("?[^"]+"?\.)?"?([a-zA-Z0-9_]+)"? does not exist',
+    ]
+    for pattern in patterns:
+        match = re.search(pattern, error_msg)
+        if match:
+            return match.group(2)
+    return None
+
+
 class OdooReplication(models.AbstractModel):
     _name = 'ab_odoo_replication'
     _description = 'ab_odoo_replication'
@@ -296,18 +311,38 @@ class OdooReplication(models.AbstractModel):
     def _get_server_updates(self, domain, fields_to_get, offset, limit) -> List[Dict]:
         conn = self.ReplShare.conn
         model_name = self.ReplShare.model_name
-
-        return conn.execute_kw(
-            model_name, 'search_read',
-            [domain],
-            {
-                'fields': fields_to_get,
-                'order': 'write_date, id',
-                'offset': offset,
-                'limit': limit,
-                'context': {'active_test': False}  # Include non-active records
-            }
-        )
+        while True:
+            try:
+                records = conn.execute_kw(
+                    model_name, 'search_read',
+                    [domain],
+                    {
+                        'fields': fields_to_get,
+                        'order': 'write_date, id',
+                        'offset': offset,
+                        'limit': limit,
+                        'context': {'active_test': False}  # Include non-active records
+                    }
+                )
+                return records
+            except Exception as ex:
+                missing_field = _parse_missing_column(str(ex))
+                if not missing_field or missing_field not in fields_to_get:
+                    raise
+                fields_to_get.remove(missing_field)
+                self.ReplShare.fld__type_rel_dict.pop(missing_field, None)
+                _logger.warning(
+                    "Skipping missing remote column %s on model %s",
+                    missing_field,
+                    model_name,
+                )
+                if not fields_to_get:
+                    _logger.warning(
+                        "No fields left to fetch for model %s after removing %s",
+                        model_name,
+                        missing_field,
+                    )
+                    return []
 
     def _get_target_rpc_domain(self, replicate_all=False, extra_domain=None):
         model_name = self.ReplShare.model_name
