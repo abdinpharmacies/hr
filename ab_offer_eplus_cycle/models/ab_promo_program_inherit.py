@@ -12,17 +12,6 @@ _logger = logging.getLogger(__name__)
 class AbPromoProgram(models.Model):
     _inherit = "ab_promo_program"
 
-    status = fields.Selection(
-        selection=[
-            ("pending", "Pending"),
-            ("running", "Running"),
-            ("finished", "Finished"),
-        ],
-        compute="_compute_status",
-        store=True,
-        default="pending",
-    )
-
     def mssql_branch_connect(self, store_ip):
         return pymssql.connect(
             server=store_ip,
@@ -31,20 +20,6 @@ class AbPromoProgram(models.Model):
             database="Genius",
             charset="CP1256",
         )
-
-    @api.depends("rule_date_from", "rule_date_to")
-    def _compute_status(self):
-        now = fields.Datetime.now()
-        for rec in self:
-            if rec.rule_date_from and rec.rule_date_to:
-                if rec.rule_date_from <= now < rec.rule_date_to:
-                    rec.status = "running"
-                elif now >= rec.rule_date_to:
-                    rec.status = "finished"
-                else:
-                    rec.status = "pending"
-            else:
-                rec.status = "pending"
 
     def _normalize_products(self, products=None):
         Product = self.env["ab_product"]
