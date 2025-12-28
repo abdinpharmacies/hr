@@ -181,7 +181,7 @@ class AbPromoProgram(models.Model):
 
     def cron_replicate_offers(self):
         now = fields.Datetime.now()
-        OfferLog = self.env["ab_offer_log"]
+        OfferLog = self.env["ab_offer_log"].sudo()
         Store = self.env["ab_store"]
         stores = Store.search([("active", "=", True)])
 
