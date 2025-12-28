@@ -104,6 +104,31 @@ class AbPromoProgram(models.Model):
         store=False
     )
 
+    status = fields.Selection(
+        selection=[
+            ("pending", "Pending"),
+            ("running", "Running"),
+            ("finished", "Finished"),
+        ],
+        compute="_compute_status",
+        store=True,
+        default="pending",
+    )
+
+    @api.depends("rule_date_from", "rule_date_to")
+    def _compute_status(self):
+        now = fields.Datetime.now()
+        for rec in self:
+            if rec.rule_date_from and rec.rule_date_to:
+                if rec.rule_date_from <= now < rec.rule_date_to:
+                    rec.status = "running"
+                elif now >= rec.rule_date_to:
+                    rec.status = "finished"
+                else:
+                    rec.status = "pending"
+            else:
+                rec.status = "pending"
+
     @api.depends('rule_min_qty', 'rule_min_amount', 'disc_percent', 'apply_disc_on')
     def _compute_rule_text(self):
         for rec in self:
