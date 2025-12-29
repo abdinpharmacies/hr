@@ -7,6 +7,7 @@ from odoo.exceptions import UserError
 from odoo.tools import config
 from odoo.addons.ab_odoo_connect import OdooConnectionSingleton
 import logging
+from dataclasses import dataclass, field
 from typing import List, Dict
 from psycopg2.errors import ForeignKeyViolation
 
@@ -51,22 +52,23 @@ def _parse_missing_column(error_msg):
     return None
 
 
+@dataclass
+class ReplicationContext:
+    model_name: str
+    table_name: str
+    conn: OdooConnectionSingleton
+    has_main_rec_id: bool
+    missing_many2one_flds: List = field(default_factory=list)
+    fld__type_rel_dict: Dict = field(default_factory=dict)
+    group_xml_ids: List[Dict] = field(default_factory=list)
+
+
 class OdooReplication(models.AbstractModel):
     _name = 'ab_odoo_replication'
     _description = 'ab_odoo_replication'
 
-    _group_xml_ids = []
-
-    class ReplShare:
-        model_name = ""
-        table_name = ""
-        conn = None  # type: OdooConnectionSingleton
-        has_main_rec_id = False
-        missing_many2one_flds = None  # type: list
-        fld__type_rel_dict = None  # type: dict
-
-    def eval_val(self, fld, val, rec_id):
-        fld__type_rel_dict = self.ReplShare.fld__type_rel_dict
+    def eval_val(self, ctx, fld, val, rec_id):
+        fld__type_rel_dict = ctx.fld__type_rel_dict
         ttype = fld__type_rel_dict[fld][0]
         rel_model = fld__type_rel_dict[fld][1]  # None if not relation field (not many2one)
         if type(val) == list and ttype == 'many2one':
@@ -84,7 +86,7 @@ class OdooReplication(models.AbstractModel):
                 if m2o_rec:
                     return m2o_rec.id
                 else:
-                    self.ReplShare.missing_many2one_flds.append((rel_model, fld, m2o_rec_id, rec_id))
+                    ctx.missing_many2one_flds.append((rel_model, fld, m2o_rec_id, rec_id))
                     return None
             else:
                 return None
@@ -114,12 +116,13 @@ class OdooReplication(models.AbstractModel):
         table_name = model_name.replace('.', '_')
         has_main_rec_id = hasattr(self.env[model_name], 'main_rec_id')
 
-        # initiate ReplShare attributes
-        self.ReplShare.conn = conn
-        self.ReplShare.model_name = model_name
-        self.ReplShare.table_name = table_name
-        self.ReplShare.has_main_rec_id = has_main_rec_id
-        self.ReplShare.missing_many2one_flds = []
+        # initiate replication context
+        ctx = ReplicationContext(
+            model_name=model_name,
+            table_name=table_name,
+            conn=conn,
+            has_main_rec_id=has_main_rec_id,
+        )
 
         # fix write_date for base users/partners
         self._fix_users_and_partners_write_date()
@@ -127,10 +130,10 @@ class OdooReplication(models.AbstractModel):
         extra_fields = extra_fields or {}
 
         # Base domain (حسب آخر write_date + extra_domain)
-        base_domain = self._get_target_rpc_domain(replicate_all, extra_domain)
+        base_domain = self._get_target_rpc_domain(model_name, replicate_all, extra_domain)
 
         # تقريب لعدد الأجزاء – استخدامه فقط في الـ log
-        server_updates_count = self._get_server_updates_count(base_domain)
+        server_updates_count = self._get_server_updates_count(ctx, base_domain)
         if not server_updates_count:
             return
 
@@ -138,24 +141,22 @@ class OdooReplication(models.AbstractModel):
 
         # used for many2many group_ids (replicating from odoo 19)
         if model_name == 'res.users' and extra_fields and 'group_ids' in extra_fields:
-            # refresh group cache per run
-            self._group_xml_ids.clear()
-            group_xml_ids = self.get_matching_xml_gid_list()
-            self._group_xml_ids.extend(group_xml_ids)
+            ctx.group_xml_ids = self.get_matching_xml_gid_list(ctx)
 
         # تجهيز الفيلدز المشتركة بين repldb و remotedb
-        repldb_flds__name_type_rel = self._get_repldb_flds__name_type_rel()
+        repldb_flds__name_type_rel = self._get_repldb_flds__name_type_rel(model_name)
         repldb_flds_set = {row[0] for row in repldb_flds__name_type_rel}
-        remotedb_flds_set = self._get_remotedb_flds_set()
+        remotedb_flds_set = self._get_remotedb_flds_set(ctx)
 
         # get shared - intersection - fields between repldb and remotedb
         fields_to_get = list((repldb_flds_set & remotedb_flds_set) | extra_fields.keys())
 
-        self.ReplShare.fld__type_rel_dict = {
+        ctx.fld__type_rel_dict = {
             row[0]: (row[1], row[2])
             for row in repldb_flds__name_type_rel
             if row[0] in fields_to_get
         }
+        model = self.env[model_name].sudo()
 
         # 🔑 مفاتيح الـ seek pagination
         # نبدأ من آخر نقطة تكرار محفوظة في جدول الـ log (لو متاحة)
@@ -176,6 +177,7 @@ class OdooReplication(models.AbstractModel):
 
         processed = 0
         part = 0
+        cursor_updated = False
 
         init_server_updates = [0]
         while True:
@@ -191,7 +193,7 @@ class OdooReplication(models.AbstractModel):
                 domain = fields.Domain.AND([base_domain, incr_domain])
                 domain = list(domain)
             # مفيش offset خالص – دايمًا 0
-            server_updates = self._get_server_updates(domain, fields_to_get, 0, limit)
+            server_updates = self._get_server_updates(ctx, domain, fields_to_get, 0, limit)
 
             if not server_updates or server_updates[0] == init_server_updates[0]:
                 break  # مفيش records كمان بنفس الشروط
@@ -203,6 +205,7 @@ class OdooReplication(models.AbstractModel):
 
             part += 1
             msg = f'### Replicating {model_name} Part {part}/{parts}'
+            existing_map = self._get_existing_record_map(ctx, server_updates)
 
             for rec in server_updates:  # type: dict
                 # Skip admin and other built-in users
@@ -217,12 +220,13 @@ class OdooReplication(models.AbstractModel):
                         self.env.cr.commit()
                     _logger.info(f"{msg} , --- record {processed}/{server_updates_count}")
 
-                self._replicate_main_fields(rec)
+                existing_rec_id = existing_map.get(rec.get('id', 0))
+                self._replicate_main_fields(ctx, rec, existing_rec_id, model)
 
                 if model_name == 'res.users':
-                    self._replicate_password(rec)
+                    self._replicate_password(ctx, rec)
 
-                self._replicate_extra_fields(extra_fields, rec)
+                self._replicate_extra_fields(ctx, extra_fields, rec)
 
             # commit batch لو طلبت
             if commit:
@@ -231,6 +235,7 @@ class OdooReplication(models.AbstractModel):
                 last_write_date = last.get('write_date')
                 last_id = last.get('id', 0)
                 self._update_replication_cursor(model_name, last_write_date, last_id)
+                cursor_updated = True
                 self.env.cr.commit()
 
             # تحديث آخر write_date و id طبقًا لآخر record في الـ batch
@@ -239,15 +244,15 @@ class OdooReplication(models.AbstractModel):
             last_id = last.get('id', 0)
 
         # بعد ما نخلص كل الـ batches
-        self._replicate_missing_many2one()
+        self._replicate_missing_many2one(ctx)
 
         # 🔄 تحديث كيرسور التكرار بعد انتهاء كل الـ batches
-        if last_write_date:
+        if last_write_date and (not commit or not cursor_updated):
             self._update_replication_cursor(model_name, last_write_date, last_id)
 
-    def _get_remotedb_flds_set(self):
-        conn = self.ReplShare.conn
-        model_name = self.ReplShare.model_name
+    def _get_remotedb_flds_set(self, ctx):
+        conn = ctx.conn
+        model_name = ctx.model_name
         fields_info = conn.execute_kw(
             model_name, 'fields_get',
             [],
@@ -277,9 +282,9 @@ class OdooReplication(models.AbstractModel):
             vals['model_name'] = model_name
             RepLog.create(vals)
 
-    def _get_server_updates_count(self, domain):
-        conn = self.ReplShare.conn
-        model_name = self.ReplShare.model_name
+    def _get_server_updates_count(self, ctx, domain):
+        conn = ctx.conn
+        model_name = ctx.model_name
 
         return conn.execute_kw(
             model_name, 'search_count',
@@ -289,8 +294,8 @@ class OdooReplication(models.AbstractModel):
             }
         )
 
-    def _replicate_password(self, rec):
-        conn = self.ReplShare.conn
+    def _replicate_password(self, ctx, rec):
+        conn = ctx.conn
         user_id = rec.get('id', 0)
         try:
             if user_id <= 6:
@@ -308,9 +313,9 @@ class OdooReplication(models.AbstractModel):
                 self.env.cr.execute("UPDATE res_users set password = %s WHERE id = %s",
                                     (encrypted_password, user_id))
 
-    def _get_server_updates(self, domain, fields_to_get, offset, limit) -> List[Dict]:
-        conn = self.ReplShare.conn
-        model_name = self.ReplShare.model_name
+    def _get_server_updates(self, ctx, domain, fields_to_get, offset, limit) -> List[Dict]:
+        conn = ctx.conn
+        model_name = ctx.model_name
         while True:
             try:
                 records = conn.execute_kw(
@@ -330,7 +335,7 @@ class OdooReplication(models.AbstractModel):
                 if not missing_field or missing_field not in fields_to_get:
                     raise
                 fields_to_get.remove(missing_field)
-                self.ReplShare.fld__type_rel_dict.pop(missing_field, None)
+                ctx.fld__type_rel_dict.pop(missing_field, None)
                 _logger.warning(
                     "Skipping missing remote column %s on model %s",
                     missing_field,
@@ -344,8 +349,7 @@ class OdooReplication(models.AbstractModel):
                     )
                     return []
 
-    def _get_target_rpc_domain(self, replicate_all=False, extra_domain=None):
-        model_name = self.ReplShare.model_name
+    def _get_target_rpc_domain(self, model_name, replicate_all=False, extra_domain=None):
         extra_domain = extra_domain or []
 
         already_replicated_ids = []
@@ -375,9 +379,7 @@ class OdooReplication(models.AbstractModel):
 
         return domain
 
-    def _get_repldb_flds__name_type_rel(self):
-        model_name = self.ReplShare.model_name
-
+    def _get_repldb_flds__name_type_rel(self, model_name):
         # get fields to replicate
         self.env.cr.execute(f"""
                         SELECT name, ttype,relation FROM ir_model_fields 
@@ -389,72 +391,111 @@ class OdooReplication(models.AbstractModel):
                     """, (model_name,))
         return self.env.cr.fetchall()
 
-    def _replicate_main_fields(self, rec):
+    def _get_existing_record_map(self, ctx, records):
+        model_name = ctx.model_name
+        has_main_rec_id = ctx.has_main_rec_id
+
+        if not records:
+            return {}
+
+        remote_ids = [rec.get('id') for rec in records if rec.get('id')]
+        if not remote_ids:
+            return {}
+
+        remote_ids = list(set(remote_ids))
+        model = self.env[model_name].with_context(active_test=False).sudo()
+
+        if has_main_rec_id:
+            existing = model.search_read(
+                [('main_rec_id', 'in', remote_ids)],
+                ['id', 'main_rec_id']
+            )
+            return {
+                rec['main_rec_id']: rec['id']
+                for rec in existing
+                if rec.get('main_rec_id')
+            }
+
+        existing = model.search_read(
+            [('id', 'in', remote_ids)],
+            ['id']
+        )
+        return {rec['id']: rec['id'] for rec in existing if rec.get('id')}
+
+    def _replicate_main_fields(self, ctx, rec, existing_rec_id=None, model=None):
         """
             Replicates main fields from a remote record to the local database, handling plain fields
             and many2one relationships.
 
             @param rec: Record data as received from the remote database. This includes all fields,
                         including many2one fields.
+
             @type rec: dict
 
             @return: None
         """
-        model_name = self.ReplShare.model_name
-        table_name = self.ReplShare.table_name
-        has_main_rec_id = self.ReplShare.has_main_rec_id
+        model_name = ctx.model_name
+        table_name = ctx.table_name
+        has_main_rec_id = ctx.has_main_rec_id
         rec_id = rec.get('id', 0)
+        model = model or self.env[model_name].sudo()
 
-        rec = {fld: self.eval_val(fld, val, rec_id) for fld, val in rec.items()
-               if fld in self.ReplShare.fld__type_rel_dict and fld not in {'create_uid', 'write_uid'}
+        rec = {fld: self.eval_val(ctx, fld, val, rec_id) for fld, val in rec.items()
+               if fld in ctx.fld__type_rel_dict and fld not in {'create_uid', 'write_uid'}
                }
-        model = self.env[model_name].sudo()
-        domain = [('main_rec_id', '=', rec.get('id', 0))] if has_main_rec_id else [('id', '=', rec.get('id', 0))]
-        existing_rec = model.with_context(active_test=False).search(domain)
+        if existing_rec_id is None:
+            domain = [('main_rec_id', '=', rec.get('id', 0))] if has_main_rec_id else [('id', '=', rec.get('id', 0))]
+            existing_rec = model.with_context(active_test=False).search(domain, limit=1)
+            existing_rec_id = existing_rec.id if existing_rec else None
 
         # if fld_name != 'id' to remove id from update_str sql
-        update_str = ','.join(f"{fld_name}=%s" for fld_name in rec if fld_name != 'id')
+        update_fields = [fld_name for fld_name in rec if fld_name != 'id']
+        update_str = ','.join(f"{fld_name}=%s" for fld_name in update_fields)
 
-        insert_str = ','.join(k for k in rec)
-        vals_tuple = tuple(val for val in rec.values())
+        insert_fields = list(rec)
+        insert_str = ','.join(k for k in insert_fields)
+        insert_vals = tuple(rec[k] for k in insert_fields)
 
-        # update is the same for both has_main_rec_id and exact_copy models
-        if existing_rec:
-            # remove fetched server id from values
-            vals_tuple = vals_tuple[1:]
-            sql = f"""UPDATE {table_name}
-                      SET {update_str}
-                      WHERE id=%s"""
-            self.env.cr.execute(sql, vals_tuple + (existing_rec.id,))
-        # create for has_main_rec_id
-        elif has_main_rec_id:
-            rec.update({"main_rec_id": rec['id']})
-            res = model.create(rec)
-            create_date = rec.get('create_date')
-            write_date = rec.get('write_date')
-            create_uid = False  # rec.get('create_uid')
-            write_uid = False  # rec.get('write_uid')
-            sql = f"""UPDATE {table_name}
-                      SET create_date=%s, write_date=%s, create_uid=%s, write_uid=%s
-                      WHERE id=%s"""
-            self.env.cr.execute(sql, (create_date, write_date, create_uid, write_uid, res.id,))
+        try:
+            # update is the same for both has_main_rec_id and exact_copy models
+            if existing_rec_id:
+                update_vals = tuple(rec[fld_name] for fld_name in update_fields)
+                sql = f"""UPDATE {table_name}
+                          SET {update_str}
+                          WHERE id=%s"""
+                self.env.cr.execute(sql, update_vals + (existing_rec_id,))
+            # create for has_main_rec_id
+            elif has_main_rec_id:
+                rec.update({"main_rec_id": rec['id']})
+                res = model.create(rec)
+                create_date = rec.get('create_date')
+                write_date = rec.get('write_date')
+                create_uid = False  # rec.get('create_uid')
+                write_uid = False  # rec.get('write_uid')
+                sql = f"""UPDATE {table_name}
+                          SET create_date=%s, write_date=%s, create_uid=%s, write_uid=%s
+                          WHERE id=%s"""
+                self.env.cr.execute(sql, (create_date, write_date, create_uid, write_uid, res.id,))
 
-        # create for exact_copy models
-        else:
-            sql = f"""
-               INSERT INTO {table_name}({insert_str})
-               VALUES ({','.join(['%s'] * len(rec))})"""
-            self.env.cr.execute(sql, vals_tuple)
+            # create for exact_copy models
+            else:
+                sql = f"""
+                   INSERT INTO {table_name}({insert_str})
+                   VALUES ({','.join(['%s'] * len(rec))})"""
+                self.env.cr.execute(sql, insert_vals)
+        except Exception:
+            _logger.exception("Failed to replicate %s record %s", model_name, rec_id)
+            raise
 
-    def _replicate_extra_fields(self, extra_fields, rec):
+    def _replicate_extra_fields(self, ctx, extra_fields, rec):
         for fld, ttype in extra_fields.items():
             if ttype == 'binary':
-                self._replicate_binary_field(fld, rec)
+                self._replicate_binary_field(ctx, fld, rec)
             elif ttype == 'many2many':
-                self._replicate_many2many_field(fld, rec)
+                self._replicate_many2many_field(ctx, fld, rec)
 
-    def _replicate_binary_field(self, fld, rec):
-        model_name = self.ReplShare.model_name
+    def _replicate_binary_field(self, ctx, fld, rec):
+        model_name = ctx.model_name
 
         rec_id = rec.get('id', 0)
         datas = rec.get(fld)
@@ -490,9 +531,9 @@ class OdooReplication(models.AbstractModel):
         existing = model.search([('id', 'in', ids_list)])
         return existing.ids
 
-    def _replicate_many2many_field(self, fld, rec):
+    def _replicate_many2many_field(self, ctx, fld, rec):
         try:
-            model_name = self.ReplShare.model_name
+            model_name = ctx.model_name
 
             self = self.with_context(replication=True)
             model = self.env[model_name].with_context(active_test=False).sudo()
@@ -503,7 +544,7 @@ class OdooReplication(models.AbstractModel):
                 if rec_id > 5:
                     # {group['module']}.{group['name']} --> base.group_user, ab_hr.group_basic_data, ... etc
                     other_xml_ids = [self.env.ref(f"{group['module']}.{group['name']}").id
-                                     for group in self._group_xml_ids
+                                     for group in ctx.group_xml_ids
                                      if group['res_id'] in other_ids]
 
                     # Replace groups safely as we use Odoo 19.0 now as a replication server
@@ -525,15 +566,15 @@ class OdooReplication(models.AbstractModel):
         except ForeignKeyViolation as e:
             msg = str(e)
             missing_id, table_name = _parse_missing_fk(msg)
-            msg += f"\n\n{table_name}: {missing_id}"
+            msg += f"\\n\\n{table_name}: {missing_id}"
             raise UserError(msg)
 
-    def _replicate_missing_many2one(self):
-        model_name = self.ReplShare.model_name
-        table_name = self.ReplShare.table_name
+    def _replicate_missing_many2one(self, ctx):
+        model_name = ctx.model_name
+        table_name = ctx.table_name
 
         """
-        self.ReplShare.missing_many2one_flds is a list of tuples:
+        ctx.missing_many2one_flds is a list of tuples:
         [(missing_model, missing_field, many2one_rec_id, rec_id)]
           missing: means not replicated
           missing_model: refers to many2one model
@@ -545,12 +586,12 @@ class OdooReplication(models.AbstractModel):
         # internal means 'many2one model' is same as 'target replicated model' (e.g parent_id)
         # if internal, then replicate immediately
         internal_many2one_flds = [(item[1], item[2], item[3])
-                                  for item in self.ReplShare.missing_many2one_flds
+                                  for item in ctx.missing_many2one_flds
                                   if item[0] == model_name]
         # external means 'many2one model' is another model
         # if external, then this means we need to replicate entire many2one model (e.g Wrong Replication Order)
         external_many2one_flds = [(item[1], item[2], item[3], item[0])
-                                  for item in self.ReplShare.missing_many2one_flds
+                                  for item in ctx.missing_many2one_flds
                                   if item[0] != model_name]
         # Replicating Internal Many2one fields
         for many2one_name, many2one_value, rec_id in internal_many2one_flds:
@@ -563,7 +604,7 @@ class OdooReplication(models.AbstractModel):
         self.env.cr.commit()
 
         # Getting external not replicated many2one models.
-        missing_models = {item[0] for item in self.ReplShare.missing_many2one_flds if item[0] != model_name}
+        missing_models = {item[0] for item in ctx.missing_many2one_flds if item[0] != model_name}
 
         # Replicate external not replicated many2one models manually
         #  to make many2one record id available (existed)
@@ -629,14 +670,14 @@ class OdooReplication(models.AbstractModel):
 
         cr.commit()
 
-    def get_matching_xml_gid_list(self):
+    def get_matching_xml_gid_list(self, ctx):
         """
         Get a list of ir.model.data records (from the remote server)
         that correspond to the groups existing on the replica.
 
         Returns a list of dicts: [{'module': ..., 'name': ..., 'res_id': ...}, ...]
         """
-        conn = self.ReplShare.conn
+        conn = ctx.conn
 
         # 1) Get all groups in the replica and their xml_ids
         groups = self.env['res.groups'].with_context(active_test=False).search([])
