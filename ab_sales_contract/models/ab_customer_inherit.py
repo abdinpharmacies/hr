@@ -8,7 +8,7 @@ class Customer(models.Model):
     customer_type = fields.Selection([
         ('person', 'Person'),
         ('insurance', 'Insurance'),
-    ], required=True, default='person')
+    ], required=False, default='person')
     parent_id = fields.Many2one('ab_customer')
     max_credit = fields.Float()
     contract_id = fields.Many2one('ab_contract')
