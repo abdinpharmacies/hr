@@ -36,7 +36,7 @@ class AbPromoProgram(models.Model):
         if stores is None:
             stores = self.store_ids
             if not stores:
-                stores = Store.search([("active", "=", True)])
+                stores = Store.search([("active", "=", True),('allow_sale', '=', True)])
             return stores
         if isinstance(stores, models.BaseModel):
             return stores
@@ -132,6 +132,18 @@ class AbPromoProgram(models.Model):
                 else:
                     raise ValueError(f"Unknown action: {action}")
                 self._create_msg_log(store, reason="Customer_OFF updated.", action="success")
+            except (pymssql.InterfaceError, pymssql.OperationalError):
+                _logger.exception(
+                    "ab_offer_eplus_cycle: failed to connect to store %s for CUSTOMER_OFF %s",
+                    store.id,
+                    action,
+                )
+                self._create_msg_log(
+                    store,
+                    reason="Store connection failed.",
+                    action="connect_failed",
+                )
+                ok = False
             except Exception:
                 _logger.exception(
                     "ab_offer_eplus_cycle: failed CUSTOMER_OFF %s for store %s",
@@ -162,7 +174,10 @@ class AbPromoProgram(models.Model):
 
         for store in stores:
             last_log = OfferLog.search(
-                [("store_id", "=", store.id)],
+                [
+                    ("store_id", "=", store.id),
+                    ("msg", "not ilike", "[connect_failed]%"),
+                ],
                 order="logged_at DESC",
                 limit=1,
             )
