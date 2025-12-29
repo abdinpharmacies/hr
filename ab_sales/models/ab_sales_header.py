@@ -394,14 +394,14 @@ class AbdinSalesHeader(models.Model):
 
     @api.model
     def _search(
-        self,
-        domain,
-        offset=0,
-        limit=None,
-        order=None,
-        *,
-        active_test=True,
-        bypass_access=False,
+            self,
+            domain,
+            offset=0,
+            limit=None,
+            order=None,
+            *,
+            active_test=True,
+            bypass_access=False,
     ):
         # Guard against virtual/invalid ids (e.g. "1v") injected by the client.
         domain = self._sanitize_id_domain(domain)
@@ -774,7 +774,7 @@ class AbdinSalesHeader(models.Model):
                     int(line.product_id.eplus_serial),
                     int(source_id or 0),
                     exp_date_str,
-                    round(float(qty_to_take), 3),
+                    round(float(qty_to_take), 4),
                     rec._to_2dec(batch_price),
                     rec._to_2dec(batch_cost),
                     0,
