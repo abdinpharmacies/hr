@@ -1,8 +1,9 @@
 from math import floor
 
 from odoo import api, fields, models
+from odoo.osv import expression
 from odoo.tools.translate import _
-from odoo.exceptions import ValidationError
+from odoo.exceptions import ValidationError, UserError
 
 
 class AbPromoProgram(models.Model):
@@ -111,9 +112,40 @@ class AbPromoProgram(models.Model):
             ("finished", "Finished"),
         ],
         compute="_compute_status",
-        store=True,
-        default="pending",
+        search="_search_status",
     )
+
+    def _search_status(self, operator, value):
+        now = fields.Datetime.now()
+        value = list(value)[0]
+        domains = []
+        if value == "running":
+            domains.extend(
+                [
+                    ("rule_date_from", "!=", False),
+                    ("rule_date_to", "!=", False),
+                    ("rule_date_from", "<=", now),
+                    ("rule_date_to", ">", now),
+                ]
+            )
+        elif value == "finished":
+            domains.extend(
+                [
+                    ("rule_date_to", "!=", False),
+                    ("rule_date_to", "<=", now),
+                ]
+            )
+        else:
+            domains.extend(
+                [
+                    "|",
+                    "|",
+                    ("rule_date_from", "=", False),
+                    ("rule_date_to", "=", False),
+                    ("rule_date_from", ">", now),
+                ]
+            )
+        return domains
 
     @api.depends("rule_date_from", "rule_date_to")
     def _compute_status(self):
