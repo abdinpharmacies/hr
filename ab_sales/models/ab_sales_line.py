@@ -1,3 +1,4 @@
+import math
 from collections import defaultdict
 import json
 
@@ -12,7 +13,7 @@ from .ab_sales_header import PARAM_STR
 
 class AbdinSalesLines(models.Model):
     _name = 'ab_sales_line'
-    _inherit = [ 'ab_product_qty', 'abdin_et.extra_tools']
+    _inherit = ['ab_product_qty', 'abdin_et.extra_tools']
     _description = 'ab_sales_line'
     _rec_name = 'product_id'
 
@@ -300,6 +301,7 @@ class AbdinSalesLines(models.Model):
 
         for line in self:
             if line.product_id:
+                self._update_default_price(crx, line.product_id)
                 crx.execute(
                     f"""
                         SELECT c_id source_id,
@@ -341,6 +343,25 @@ class AbdinSalesLines(models.Model):
                     inventory_list.append(inventory_dict)
 
                 line.inventory_json = {"data": inventory_list}
+
+    def _update_default_price(self, crx, product_id):
+        prod_eplus_serial = product_id.eplus_serial
+        curr_default_price = product_id.default_price
+
+        crx.execute(
+            f"""
+                SELECT itm_def_sell_price
+                FROM item_catalog
+                WHERE itm_id = {PARAM_STR}
+            """,
+            (prod_eplus_serial,)
+        )
+        data = crx.fetchone()
+        if data:
+            itm_def_sell_price = data[0]
+            if not math.isclose(itm_def_sell_price, curr_default_price, abs_tol=0.01):
+                self.env.cr.execute("UPDATE ab_product SET default_price = %s where eplus_serial = %s",
+                                    (itm_def_sell_price, prod_eplus_serial))
 
     # ---------------------- Inventory data compute ------------------- #
     @api.depends('product_id', 'header_id.store_id', 'inventory_json')
