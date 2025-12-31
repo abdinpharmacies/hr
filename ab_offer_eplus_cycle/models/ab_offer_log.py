@@ -4,6 +4,7 @@ STATUS_SELECTION = [
     ("pending", "Pending"),
     ("running", "Running"),
     ("finished", "Finished"),
+    ("failed", "Failed"),
 ]
 
 

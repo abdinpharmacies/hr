@@ -1,7 +1,7 @@
 import logging
 
 import pymssql
-from odoo import models
+from odoo import fields, models
 from odoo.exceptions import ValidationError
 
 CUSTOMER_OFF = 76533
@@ -79,6 +79,7 @@ class AbPromoProgram(models.Model):
         values = {
             "store_id": store.id,
             "msg": msg,
+            "logged_at": fields.Datetime.now(),
         }
         if promo_program:
             values["promo_program_id"] = promo_program.id
@@ -87,9 +88,21 @@ class AbPromoProgram(models.Model):
         if event_type:
             values["event_type"] = event_type
         try:
-            self.env["ab_offer_log"].sudo().create(
-                values
-            )
+            OfferLog = self.env["ab_offer_log"].sudo()
+            last_log = False
+            if promo_program:
+                last_log = OfferLog.search(
+                    [
+                        ("store_id", "=", store.id),
+                        ("promo_program_id", "=", promo_program.id),
+                    ],
+                    order="logged_at DESC",
+                    limit=1,
+                )
+            if last_log:
+                last_log.write(values)
+            else:
+                OfferLog.create(values)
         except Exception:
             _logger.warning(
                 "ab_offer_eplus_cycle: failed to log for store %s: %s",
@@ -158,6 +171,7 @@ class AbPromoProgram(models.Model):
                     reason="Missing store IP (ip1).",
                     action="warning",
                     promo_program=promo_program,
+                    status="failed",
                     event_type=event_type,
                 )
                 ok = False
@@ -188,6 +202,7 @@ class AbPromoProgram(models.Model):
                     reason="Store connection failed.",
                     action="connect_failed",
                     promo_program=promo_program,
+                    status="failed",
                     event_type=event_type,
                 )
                 ok = False
@@ -202,6 +217,7 @@ class AbPromoProgram(models.Model):
                     reason="Customer_OFF update failed.",
                     action="danger",
                     promo_program=promo_program,
+                    status="failed",
                     event_type=event_type,
                 )
                 ok = False
@@ -261,9 +277,6 @@ class AbPromoProgram(models.Model):
             if not store_offers:
                 continue
 
-            running_products = store_offers.filtered(
-                lambda o: o.status == "running"
-            ).mapped("product_ids")
             for rec in store_offers:
                 current_status = rec.status or "pending"
                 last_log = OfferLog.search(
@@ -275,28 +288,20 @@ class AbPromoProgram(models.Model):
                     order="logged_at DESC",
                     limit=1,
                 )
-                if last_log and last_log.status == current_status:
-                    continue
+                last_status = last_log.status if last_log else None
 
                 if current_status == "running":
-                    products_to_remove = rec.product_ids - running_products
-                    if products_to_remove:
-                        rec.start_offer_for_customer_off(
-                            products_to_remove,
-                            stores=store,
-                            status=current_status,
-                            event_type="promo_deactivate",
-                        )
-                    else:
-                        rec._create_msg_log(
-                            store,
-                            reason="No products to update.",
-                            action="skip",
-                            promo_program=rec,
-                            status=current_status,
-                            event_type="promo_state_change",
-                        )
+                    if last_status == "running":
+                        continue
+                    rec.start_offer_for_customer_off(
+                        rec.product_ids,
+                        stores=store,
+                        status=current_status,
+                        event_type="promo_deactivate",
+                    )
                 else:
+                    if last_status == current_status:
+                        continue
                     rec.end_offer_for_customer_off(
                         rec.product_ids,
                         stores=store,
