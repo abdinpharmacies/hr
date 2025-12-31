@@ -30,7 +30,8 @@ Action/view mode conversion:
 ### Kanban views
 
 - Odoo 17 and 19 docs both describe the same root element: `<kanban>`.
-- No structural change documented between 17.0 and 19.0 for kanban view XML.
+- Odoo 17.0 uses <t t-name="kanban-box">
+- Odoo 19.0 uses <t t-name="card">
 
 ### `attrs` / `states` deprecation (view XML)
 
