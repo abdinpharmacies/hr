@@ -1,9 +1,8 @@
 from math import floor
 
 from odoo import api, fields, models
-from odoo.osv import expression
 from odoo.tools.translate import _
-from odoo.exceptions import ValidationError, UserError
+from odoo.exceptions import ValidationError
 
 
 class AbPromoProgram(models.Model):
@@ -117,37 +116,37 @@ class AbPromoProgram(models.Model):
 
     def _search_status(self, operator, value):
         now = fields.Datetime.now()
-        value = value
+        print(operator, value)
         domains = []
+        status_domains = {
+            "running": [
+                ("rule_date_from", "!=", False),
+                ("rule_date_to", "!=", False),
+                ("rule_date_from", "<=", now),
+                ("rule_date_to", ">", now),
+            ],
+            "finished": ['|',
+                         ("rule_date_to", "!=", False),
+                         ("rule_date_to", "<=", now),
+                         ],
+            "pending": ['|', '|',
+                        ("rule_date_from", "=", False),
+                        ("rule_date_to", "=", False),
+                        ("rule_date_from", ">", now), ]
+            ,
+        }
         if "running" in value:
-            domains.append(
-                [
-                    ("rule_date_from", "!=", False),
-                    ("rule_date_to", "!=", False),
-                    ("rule_date_from", "<=", now),
-                    ("rule_date_to", ">", now),
-                ]
-            )
-        elif "finished" in value:
-            domains.append(
-                [
-                    ("rule_date_to", "!=", False),
-                    ("rule_date_to", "<=", now),
-                ]
-            )
-        elif "pending" in value:
-            domains.append(
-                [
-                    "|",
-                    "|",
-                    ("rule_date_from", "=", False),
-                    ("rule_date_to", "=", False),
-                    ("rule_date_from", ">", now),
-                ]
-            )
-        or_domains = fields.Domain.OR(domains)
-        print(or_domains)
-        return or_domains
+            domains.append(status_domains['running'])
+        if "pending" in value:
+            domains.append(status_domains['pending'])
+        if "finished" in value:
+            domains.append(status_domains['finished'])
+
+        domains_or = fields.Domain.OR(domains)
+        if operator in fields.Domain.NEGATIVE_OPERATORS:
+            domains_or = ["!"] + domains_or
+        print(domains_or)
+        return domains_or
 
     @api.depends("rule_date_from", "rule_date_to")
     def _compute_status(self):
