@@ -145,7 +145,6 @@ class AbPromoProgram(models.Model):
         domains_or = fields.Domain.OR(domains)
         if operator in fields.Domain.NEGATIVE_OPERATORS:
             domains_or = ["!"] + domains_or
-        print(domains_or)
         return domains_or
 
     @api.depends("rule_date_from", "rule_date_to")
