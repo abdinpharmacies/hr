@@ -1,5 +1,11 @@
 from odoo import fields, models
 
+STATUS_SELECTION = [
+    ("pending", "Pending"),
+    ("running", "Running"),
+    ("finished", "Finished"),
+]
+
 
 class OfferLog(models.Model):
     _name = 'ab_offer_log'
@@ -16,6 +22,11 @@ class OfferLog(models.Model):
         ],
         default="customer_off_update",
         string="Event Type",
+    )
+    status = fields.Selection(
+        selection=STATUS_SELECTION,
+        string="Status",
+        index=True,
     )
     msg = fields.Char()
     logged_at = fields.Datetime(default=fields.Datetime.now)
