@@ -117,10 +117,10 @@ class AbPromoProgram(models.Model):
 
     def _search_status(self, operator, value):
         now = fields.Datetime.now()
-        value = list(value)[0]
+        value = value
         domains = []
-        if value == "running":
-            domains.extend(
+        if "running" in value:
+            domains.append(
                 [
                     ("rule_date_from", "!=", False),
                     ("rule_date_to", "!=", False),
@@ -128,15 +128,15 @@ class AbPromoProgram(models.Model):
                     ("rule_date_to", ">", now),
                 ]
             )
-        elif value == "finished":
-            domains.extend(
+        elif "finished" in value:
+            domains.append(
                 [
                     ("rule_date_to", "!=", False),
                     ("rule_date_to", "<=", now),
                 ]
             )
-        else:
-            domains.extend(
+        elif "pending" in value:
+            domains.append(
                 [
                     "|",
                     "|",
@@ -145,7 +145,9 @@ class AbPromoProgram(models.Model):
                     ("rule_date_from", ">", now),
                 ]
             )
-        return domains
+        or_domains = fields.Domain.OR(domains)
+        print(or_domains)
+        return or_domains
 
     @api.depends("rule_date_from", "rule_date_to")
     def _compute_status(self):
