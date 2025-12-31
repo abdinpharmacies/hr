@@ -207,7 +207,7 @@ class AbPromoProgram(models.Model):
                 ok = False
         return ok
 
-    def add_products_to_customer_off(
+    def end_offer_for_customer_off(
         self,
         products=None,
         stores=None,
@@ -226,7 +226,7 @@ class AbPromoProgram(models.Model):
                 event_type=event_type,
             )
 
-    def remove_products_from_customer_off(
+    def start_offer_for_customer_off(
         self,
         products=None,
         stores=None,
@@ -248,7 +248,7 @@ class AbPromoProgram(models.Model):
     def cron_replicate_offers(self):
         OfferLog = self.env["ab_offer_log"].sudo()
         Store = self.env["ab_store"]
-        stores = Store.search([("active", "=", True)])
+        stores = Store.search([("active", "=", True), ('allow_sale', '=', True)])
 
         for store in stores:
             store_offers = self.search(
@@ -279,16 +279,9 @@ class AbPromoProgram(models.Model):
                     continue
 
                 if current_status == "running":
-                    rec.add_products_to_customer_off(
-                        rec.product_ids,
-                        stores=store,
-                        status=current_status,
-                        event_type="promo_activate",
-                    )
-                else:
                     products_to_remove = rec.product_ids - running_products
                     if products_to_remove:
-                        rec.remove_products_from_customer_off(
+                        rec.start_offer_for_customer_off(
                             products_to_remove,
                             stores=store,
                             status=current_status,
@@ -303,6 +296,13 @@ class AbPromoProgram(models.Model):
                             status=current_status,
                             event_type="promo_state_change",
                         )
+                else:
+                    rec.end_offer_for_customer_off(
+                        rec.product_ids,
+                        stores=store,
+                        status=current_status,
+                        event_type="promo_activate",
+                    )
 
     def unlink(self):
         if any(record.status != "pending" for record in self):
