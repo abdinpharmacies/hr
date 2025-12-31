@@ -1,7 +1,7 @@
 import logging
 
 import pymssql
-from odoo import api, fields, models
+from odoo import models
 from odoo.exceptions import ValidationError
 
 CUSTOMER_OFF = 76533
@@ -64,16 +64,31 @@ class AbPromoProgram(models.Model):
             )
         return serials
 
-    def _create_msg_log(self, store, reason, action=None):
+    def _create_msg_log(
+        self,
+        store,
+        reason,
+        action=None,
+        promo_program=None,
+        status=None,
+        event_type=None,
+    ):
         if not store:
             return
         msg = reason if not action else f"[{action}] {reason}"
+        values = {
+            "store_id": store.id,
+            "msg": msg,
+        }
+        if promo_program:
+            values["promo_program_id"] = promo_program.id
+        if status:
+            values["status"] = status
+        if event_type:
+            values["event_type"] = event_type
         try:
             self.env["ab_offer_log"].sudo().create(
-                {
-                    "store_id": store.id,
-                    "msg": msg,
-                }
+                values
             )
         except Exception:
             _logger.warning(
@@ -112,16 +127,39 @@ class AbPromoProgram(models.Model):
             cursor.execute(sql, params)
             cnx.commit()
 
-    def _apply_customer_off_operation(self, stores, product_serials, action):
-        if not product_serials:
-            return False
+    def _apply_customer_off_operation(
+        self,
+        stores,
+        product_serials,
+        action,
+        promo_program=None,
+        status=None,
+        event_type=None,
+    ):
         if not stores:
             _logger.warning("ab_offer_eplus_cycle: no stores configured for CUSTOMER_OFF update.")
+            return False
+        if not product_serials:
+            for store in stores:
+                self._create_msg_log(
+                    store,
+                    reason="No products to update.",
+                    action="skip",
+                    promo_program=promo_program,
+                    status=status,
+                    event_type=event_type,
+                )
             return False
         ok = True
         for store in stores:
             if not store.ip1:
-                self._create_msg_log(store, reason="Missing store IP (ip1).", action="warning")
+                self._create_msg_log(
+                    store,
+                    reason="Missing store IP (ip1).",
+                    action="warning",
+                    promo_program=promo_program,
+                    event_type=event_type,
+                )
                 ok = False
                 continue
             try:
@@ -131,7 +169,14 @@ class AbPromoProgram(models.Model):
                     self._customer_off_remove_products(store, product_serials)
                 else:
                     raise ValueError(f"Unknown action: {action}")
-                self._create_msg_log(store, reason="Customer_OFF updated.", action="success")
+                self._create_msg_log(
+                    store,
+                    reason="Customer_OFF updated.",
+                    action="success",
+                    promo_program=promo_program,
+                    status=status,
+                    event_type=event_type,
+                )
             except (pymssql.InterfaceError, pymssql.OperationalError):
                 _logger.exception(
                     "ab_offer_eplus_cycle: failed to connect to store %s for CUSTOMER_OFF %s",
@@ -142,6 +187,8 @@ class AbPromoProgram(models.Model):
                     store,
                     reason="Store connection failed.",
                     action="connect_failed",
+                    promo_program=promo_program,
+                    event_type=event_type,
                 )
                 ok = False
             except Exception:
@@ -150,67 +197,112 @@ class AbPromoProgram(models.Model):
                     action,
                     store.id,
                 )
-                self._create_msg_log(store, reason="Customer_OFF update failed.", action="danger")
+                self._create_msg_log(
+                    store,
+                    reason="Customer_OFF update failed.",
+                    action="danger",
+                    promo_program=promo_program,
+                    event_type=event_type,
+                )
                 ok = False
         return ok
 
-    def add_products_to_customer_off(self, products=None, stores=None):
+    def add_products_to_customer_off(
+        self,
+        products=None,
+        stores=None,
+        status=None,
+        event_type=None,
+    ):
         for rec in self:
             product_serials = rec._get_product_eplus_serials(products)
             target_stores = rec._normalize_stores(stores)
-            rec._apply_customer_off_operation(target_stores, product_serials, action="add")
+            rec._apply_customer_off_operation(
+                target_stores,
+                product_serials,
+                action="add",
+                promo_program=rec,
+                status=status,
+                event_type=event_type,
+            )
 
-    def remove_products_from_customer_off(self, products=None, stores=None):
+    def remove_products_from_customer_off(
+        self,
+        products=None,
+        stores=None,
+        status=None,
+        event_type=None,
+    ):
         for rec in self:
             product_serials = rec._get_product_eplus_serials(products)
             target_stores = rec._normalize_stores(stores)
-            rec._apply_customer_off_operation(target_stores, product_serials, action="remove")
+            rec._apply_customer_off_operation(
+                target_stores,
+                product_serials,
+                action="remove",
+                promo_program=rec,
+                status=status,
+                event_type=event_type,
+            )
 
     def cron_replicate_offers(self):
-        now = fields.Datetime.now()
         OfferLog = self.env["ab_offer_log"].sudo()
         Store = self.env["ab_store"]
         stores = Store.search([("active", "=", True)])
 
         for store in stores:
-            last_log = OfferLog.search(
-                [
-                    ("store_id", "=", store.id),
-                    ("msg", "not ilike", "[connect_failed]%"),
-                ],
-                order="logged_at DESC",
-                limit=1,
-            )
-            domain = []
-            if last_log.logged_at:
-                domain = [("write_date", ">", last_log.logged_at)]
-            updated_offers = self.search(domain)
-            if not updated_offers:
-                continue
-            store_offers = updated_offers.filtered(
-                lambda o: not o.store_ids or store in o.store_ids
-            )
-            if not store_offers:
-                continue
-
-            active_offers = self.search(
+            store_offers = self.search(
                 [
                     "|",
                     ("store_ids", "=", False),
                     ("store_ids", "in", store.id),
-                    ("rule_date_from", "<=", now),
-                    ("rule_date_to", ">", now),
                 ]
             )
-            active_products = active_offers.mapped("product_ids")
+            if not store_offers:
+                continue
+
+            running_products = store_offers.filtered(
+                lambda o: o.status == "running"
+            ).mapped("product_ids")
             for rec in store_offers:
-                if rec.rule_date_from and rec.rule_date_to and rec.rule_date_from <= now < rec.rule_date_to:
-                    rec.remove_products_from_customer_off(rec.product_ids, stores=store)
-                elif rec.rule_date_to and now >= rec.rule_date_to:
-                    products_to_block = rec.product_ids - active_products
-                    if products_to_block:
-                        rec.add_products_to_customer_off(products_to_block, stores=store)
-            store_offers._compute_status()
+                current_status = rec.status or "pending"
+                last_log = OfferLog.search(
+                    [
+                        ("store_id", "=", store.id),
+                        ("promo_program_id", "=", rec.id),
+                        ("status", "!=", False),
+                    ],
+                    order="logged_at DESC",
+                    limit=1,
+                )
+                if last_log and last_log.status == current_status:
+                    continue
+
+                if current_status == "running":
+                    rec.add_products_to_customer_off(
+                        rec.product_ids,
+                        stores=store,
+                        status=current_status,
+                        event_type="promo_activate",
+                    )
+                else:
+                    products_to_remove = rec.product_ids - running_products
+                    if products_to_remove:
+                        rec.remove_products_from_customer_off(
+                            products_to_remove,
+                            stores=store,
+                            status=current_status,
+                            event_type="promo_deactivate",
+                        )
+                    else:
+                        rec._create_msg_log(
+                            store,
+                            reason="No products to update.",
+                            action="skip",
+                            promo_program=rec,
+                            status=current_status,
+                            event_type="promo_state_change",
+                        )
 
     def unlink(self):
         if any(record.status != "pending" for record in self):
