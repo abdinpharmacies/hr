@@ -16,7 +16,7 @@
                     <field name="usage_manner_id"/>
                     <field name="effective_material"/>
                     <field name="effective_material_conc" optional="hide"/>
-                    <field name="origin_id"/>
+                    <field name="origin"/>
                     <field name="allow_purchase"/>
                     <field name="allow_sale"/>
                     <field name="has_exp_date" optional="hide"/>
@@ -71,7 +71,7 @@
                                     <field name="usage_manner_id"/>
                                     <field name="effective_material"/>
                                     <field name="effective_material_conc"/>
-                                    <field name="origin_id"/>
+\                                    <field name="origin"/>
                                     <field name="has_exp_date"/>
                                     <field name="is_medicine"/>
                                     <field name="is_service"/>
