@@ -1,0 +1,7 @@
+from . import ab_sales_header_inherit
+from . import ab_sales_line_inherit
+from . import ab_customer_inherit
+from . import ab_contract
+from . import ab_contract_product_origin
+
+
