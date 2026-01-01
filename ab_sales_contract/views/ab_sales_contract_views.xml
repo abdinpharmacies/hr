@@ -10,7 +10,6 @@
             <field name="arch" type="xml">
                 <xpath expr="//page[@name='current_customer']//group//field[@name='customer_id']" position="after">
                     <field name="contract_id"
-                           domain="[('active','=',True), ('id','in',[customer_contract_id, customer_parent_contract_id])]"
                            readonly="status != 'prepending'"/>
                     <field name="discount" readonly="1" invisible="contract_id == False"/>
                     <field name="total_after_discount" readonly="1" invisible="contract_id == False"/>

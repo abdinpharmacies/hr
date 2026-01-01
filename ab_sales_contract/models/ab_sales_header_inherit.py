@@ -62,21 +62,6 @@ class AbSalesHeaderContract(models.Model):
             if not contract.active:
                 raise ValidationError(_("The selected contract is not active."))
 
-            customer = rec.customer_id
-            allowed_contract_ids = set()
-            if customer.contract_id:
-                allowed_contract_ids.add(customer.contract_id.id)
-            if customer.parent_id and customer.parent_id.contract_id:
-                allowed_contract_ids.add(customer.parent_id.contract_id.id)
-
-            # Contract is linked only via `ab_customer.contract_id` (or parent).
-            # If the customer has no linked contract, prevent applying one on the invoice.
-            if not allowed_contract_ids:
-                raise ValidationError(_("This customer has no linked contract to apply."))
-
-            if contract.id not in allowed_contract_ids:
-                raise ValidationError(_("This contract is not linked/allowed for the selected customer."))
-
     @api.constrains("contract_id", "customer_id")
     def _check_ab_contract_allowed(self):
         self._ab_contract_validate()
