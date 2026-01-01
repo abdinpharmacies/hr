@@ -116,7 +116,6 @@ class AbPromoProgram(models.Model):
 
     def _search_status(self, operator, value):
         now = fields.Datetime.now()
-        print(operator, value)
         domains = []
         status_domains = {
             "running": [
@@ -125,7 +124,7 @@ class AbPromoProgram(models.Model):
                 ("rule_date_from", "<=", now),
                 ("rule_date_to", ">", now),
             ],
-            "finished": ['|',
+            "finished": [
                          ("rule_date_to", "!=", False),
                          ("rule_date_to", "<=", now),
                          ],
