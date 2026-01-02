@@ -7,14 +7,16 @@
             <field name="arch" type="xml">
                 <form string="ab_sales_header_form">
                     <header>
-                        <button name="action_submit" type="object" string="Submit" class="btn-primary"/>
+                        <button name="action_submit" type="object" string="Submit" class="btn-primary"
+                                invisible="status == 'saved'"/>
                         <button name="action_open_sales_return"
                                 type="object"
                                 string="Return"
                                 class="btn-danger"
                                 invisible="status != 'saved' or not eplus_serial"/>
                         <button name="action_open_add_products" type="object" string="Add Products"
-                                class="btn-secondary" data-hotkey="f2"/>
+                                class="btn-secondary" data-hotkey="f2"
+                                invisible="status == 'saved'"/>
                     </header>
                     <sheet>
                         <div class="oe_button_box" name="button_box">
@@ -62,12 +64,12 @@
                         <group>
                             <group>
                                 <field name="store_id"
-                                       readonly="status != 'prepending'"/>
+                                       readonly="status == 'saved'"/>
                                 <field name="eplus_serial"/>
                                 <field name="store_code"/>
                                 <field name="store_ip"/>
                                 <field name="description" placeholder="Write your feedback here"
-                                       readonly="status != 'prepending'"/>
+                                       readonly="status == 'saved'"/>
 
                             </group>
                             <group>
@@ -76,9 +78,9 @@
                                           invisible="new_customer_name != False">
                                         <group>
                                             <field name="invoice_address_datalist" invisible="True"/>
-                                            <field name="customer_id" readonly="status != 'prepending'"/>
+                                            <field name="customer_id" readonly="status == 'saved'"/>
                                             <field name="invoice_address" class="datalist-invoice_address_datalist"
-                                                   readonly="status != 'prepending'"/>
+                                                   readonly="status == 'saved'"/>
                                             <field name="customer_address"/>
                                             <field name="customer_mobile"/>
                                             <field name="customer_phone"/>
@@ -88,11 +90,11 @@
                                     <page name="new_customer" string="New Customer">
                                         <group>
                                             <field name="new_customer_name" string="Name"
-                                                   readonly="status != 'prepending'"/>
+                                                   readonly="status == 'saved'"/>
                                             <field name="new_customer_phone" string="Phone"
-                                                   readonly="status != 'prepending'"/>
+                                                   readonly="status == 'saved'"/>
                                             <field name="new_customer_address" string="Address"
-                                                   readonly="status != 'prepending'"/>
+                                                   readonly="status == 'saved'"/>
                                         </group>
                                     </page>
                                 </notebook>
@@ -105,7 +107,7 @@
                         </div>
                         <notebook>
                             <page string="Sales Detail">
-                                <field name="line_ids">
+                                <field name="line_ids" readonly="status == 'saved'">
                                     <list editable="bottom">
                                         <field name="product_id" decoration-danger="balance==0" class="text-wrap"
                                                context="{'pos_store_id': parent.store_id, 'search_default_filter_has_balance': 1, 'search_default_filter_has_pos_balance': 1}"

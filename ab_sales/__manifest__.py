@@ -9,7 +9,7 @@
     'data': [
         'data/ir_cron.xml',
         'security/groups_sales.xml',
-        # 'security/rules_sales.xml',
+        'security/rules_sales.xml',
         'security/ir.model.access.csv',
         'views/menus.xml',
         'views/ab_sales_return.xml',
