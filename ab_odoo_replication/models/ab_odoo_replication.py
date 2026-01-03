@@ -61,6 +61,7 @@ class ReplicationContext:
     missing_many2one_flds: List = field(default_factory=list)
     fld__type_rel_dict: Dict = field(default_factory=dict)
     group_xml_ids: List[Dict] = field(default_factory=list)
+    m2o_replication_attempts: set = field(default_factory=set)
 
 
 class OdooReplication(models.AbstractModel):
@@ -71,29 +72,54 @@ class OdooReplication(models.AbstractModel):
         fld__type_rel_dict = ctx.fld__type_rel_dict
         ttype = fld__type_rel_dict[fld][0]
         rel_model = fld__type_rel_dict[fld][1]  # None if not relation field (not many2one)
-        if type(val) == list and ttype == 'many2one':
+        if isinstance(val, (list, tuple)) and ttype == 'many2one':
             m2o_rec_id = val and val[0]
             if m2o_rec_id:
-                m2o_mo = self.env[rel_model]
-                if hasattr(m2o_mo, 'main_rec_id'):
-                    m2o_rec = m2o_mo.with_context(active_test=False).search([
-                        ('main_rec_id', '=', m2o_rec_id)
-                    ], limit=1)
-                else:
-                    m2o_rec = m2o_mo.with_context(active_test=False).search([
-                        ('id', '=', m2o_rec_id)
-                    ])
-                if m2o_rec:
-                    return m2o_rec.id
-                else:
-                    ctx.missing_many2one_flds.append((rel_model, fld, m2o_rec_id, rec_id))
-                    return None
+                local_id = self._get_local_many2one_id(rel_model, m2o_rec_id)
+                if local_id:
+                    return local_id
+
+                self._ensure_many2one_record(ctx, rel_model, m2o_rec_id)
+                local_id = self._get_local_many2one_id(rel_model, m2o_rec_id)
+                if local_id:
+                    return local_id
+
+                ctx.missing_many2one_flds.append((rel_model, fld, m2o_rec_id, rec_id))
+                return None
             else:
                 return None
         elif not ttype == 'boolean' and not val:
             return None
         else:
             return val
+
+    def _get_local_many2one_id(self, rel_model, remote_id):
+        m2o_mo = self.env[rel_model].with_context(active_test=False).sudo()
+        if hasattr(m2o_mo, 'main_rec_id'):
+            domain = [('main_rec_id', '=', remote_id)]
+        else:
+            domain = [('id', '=', remote_id)]
+        m2o_rec = m2o_mo.search(domain, limit=1)
+        return m2o_rec.id if m2o_rec else None
+
+    def _ensure_many2one_record(self, ctx, rel_model, remote_id):
+        key = (rel_model, remote_id)
+        if key in ctx.m2o_replication_attempts:
+            return
+        ctx.m2o_replication_attempts.add(key)
+        try:
+            self.replicate_model(
+                rel_model,
+                replicate_all=True,
+                extra_domain=[('id', 'in', [remote_id])],
+            )
+        except Exception:
+            _logger.exception(
+                "Failed to replicate missing many2one %s(%s) while replicating %s",
+                rel_model,
+                remote_id,
+                ctx.model_name,
+            )
 
     def _fix_users_and_partners_write_date(self):
         if self.env['res.users'].sudo().with_context(active_test=False).search([('write_date', '>', '1999-01-01')]):
@@ -140,7 +166,8 @@ class OdooReplication(models.AbstractModel):
         parts = math.ceil(server_updates_count / float(limit)) if limit else 1
 
         # used for many2many group_ids (replicating from odoo 19)
-        if model_name == 'res.users' and extra_fields and 'group_ids' in extra_fields:
+        # used for many2many groups_id (replicating from odoo 15)
+        if model_name == 'res.users' and extra_fields and {'group_ids', 'groups_id'} & set(extra_fields):
             ctx.group_xml_ids = self.get_matching_xml_gid_list(ctx)
 
         # تجهيز الفيلدز المشتركة بين repldb و remotedb
@@ -539,17 +566,24 @@ class OdooReplication(models.AbstractModel):
             model = self.env[model_name].with_context(active_test=False).sudo()
             rec_id = rec.get('id', 0)
             other_ids = rec.get(fld)
-
-            if model_name == 'res.users' and fld == 'group_ids':
+            # groups_id -> Odoo 15
+            # group_ids -> Odoo 19
+            if model_name == 'res.users' and fld in ('group_ids', 'groups_id'):
                 if rec_id > 5:
                     # {group['module']}.{group['name']} --> base.group_user, ab_hr.group_basic_data, ... etc
                     other_xml_ids = [self.env.ref(f"{group['module']}.{group['name']}").id
                                      for group in ctx.group_xml_ids
                                      if group['res_id'] in other_ids]
 
-                    # Replace groups safely as we use Odoo 19.0 now as a replication server
-                    model.search([('id', '=', rec_id)]).write({'group_ids': [(6, 0, other_xml_ids)]})
+                    # Add Groups in Odoo 15.0 now as a replication server co.
+                    if fld == 'groups_id':
+                        model.search([('id', '=', rec_id)]).write({'group_ids': [
+                            (4, g) for g in other_xml_ids
+                        ]})
 
+                    # Replace Groups in Odoo 19.0 now as a replication server ctrl.
+                    if fld == 'group_ids':
+                        model.search([('id', '=', rec_id)]).write({'group_ids': [(6, 0, other_xml_ids)]})
             else:
                 related_model = model._fields[fld].comodel_name
 
