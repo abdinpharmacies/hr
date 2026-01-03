@@ -1,7 +1,10 @@
 # -*- coding: utf-8 -*-
 import datetime
+import http.client
 import math
 import re
+from time import sleep
+from xmlrpc import client as xmlrpc_client
 from odoo import models, fields, api
 from odoo.exceptions import UserError
 from odoo.tools import config
@@ -62,6 +65,7 @@ class ReplicationContext:
     fld__type_rel_dict: Dict = field(default_factory=dict)
     group_xml_ids: List[Dict] = field(default_factory=list)
     m2o_replication_attempts: set = field(default_factory=set)
+    binary_fields: set = field(default_factory=set)
 
 
 class OdooReplication(models.AbstractModel):
@@ -175,8 +179,12 @@ class OdooReplication(models.AbstractModel):
         repldb_flds_set = {row[0] for row in repldb_flds__name_type_rel}
         remotedb_flds_set = self._get_remotedb_flds_set(ctx)
 
+        binary_fields = {fld for fld, ttype in extra_fields.items() if ttype == 'binary'}
+        ctx.binary_fields = binary_fields
+        extra_fields_set = set(extra_fields.keys())
+
         # get shared - intersection - fields between repldb and remotedb
-        fields_to_get = list((repldb_flds_set & remotedb_flds_set) | extra_fields.keys())
+        fields_to_get = list((repldb_flds_set & remotedb_flds_set) | (extra_fields_set - binary_fields))
 
         ctx.fld__type_rel_dict = {
             row[0]: (row[1], row[2])
@@ -526,6 +534,8 @@ class OdooReplication(models.AbstractModel):
 
         rec_id = rec.get('id', 0)
         datas = rec.get(fld)
+        if datas is None and fld in ctx.binary_fields and rec_id:
+            datas = self._fetch_remote_binary_field(ctx, model_name, rec_id, fld)
         if datas:
             attachment_mo = self.env['ir.attachment'].sudo()
             att = attachment_mo.search([
@@ -546,6 +556,41 @@ class OdooReplication(models.AbstractModel):
                     'res_field': fld,
                     'res_id': rec_id,
                 })
+
+    def _fetch_remote_binary_field(self, ctx, model_name, rec_id, fld):
+        conn = ctx.conn
+        attempts = 3
+
+        for attempt in range(attempts):
+            try:
+                data = conn.execute_kw(
+                    model_name, 'read',
+                    [[rec_id], [fld]],
+                    {'context': {'active_test': False, 'bin_size': False}}
+                )
+                if data:
+                    return data[0].get(fld)
+                return None
+            except (http.client.IncompleteRead, xmlrpc_client.ProtocolError,
+                    xmlrpc_client.ResponseError, ValueError) as ex:
+                if attempt < attempts - 1:
+                    _logger.warning(
+                        "Retrying binary fetch for %s(%s).%s: %s",
+                        model_name,
+                        rec_id,
+                        fld,
+                        ex,
+                    )
+                    sleep(1)
+                    continue
+                _logger.warning(
+                    "Failed to fetch binary field %s for %s(%s): %s",
+                    fld,
+                    model_name,
+                    rec_id,
+                    ex,
+                )
+                return None
 
     def _filter_existing_ids(self, model_name, ids_list):
         """
