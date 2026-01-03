@@ -17,6 +17,10 @@
                         <button name="action_open_add_products" type="object" string="Add Products"
                                 class="btn-secondary" data-hotkey="f2"
                                 invisible="status == 'saved'"/>
+                        <span class="badge text-bg-success ms-2"
+                              invisible="not store_id or store_server_online == False">Connected</span>
+                        <span class="badge text-bg-danger ms-2"
+                              invisible="not store_id or store_server_online == True">Offline</span>
                     </header>
                     <sheet>
                         <div class="oe_button_box" name="button_box">
@@ -68,6 +72,7 @@
                                 <field name="eplus_serial"/>
                                 <field name="store_code"/>
                                 <field name="store_ip"/>
+                                <field name="store_server_online" invisible="True"/>
                                 <field name="description" placeholder="Write your feedback here"
                                        readonly="status == 'saved'"/>
 

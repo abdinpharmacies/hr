@@ -9,6 +9,7 @@ from odoo import api, fields, models
 from odoo.tools.translate import _
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools import config
+from odoo.addons.ab_eplus_connect.models.check_port_mssql import is_port_open
 
 PARAM_STR = '?'
 
@@ -281,6 +282,7 @@ class AbdinSalesHeader(models.Model):
     )
     store_ip = fields.Char(related='store_id.ip1')
     store_code = fields.Char(related='store_id.code', string='Store Code')
+    store_server_online = fields.Boolean(compute='_compute_store_server_online')
     company_id = fields.Many2one(
         'res.company', string='Company',
         index=True, default=lambda self: self.env.company
@@ -1056,9 +1058,20 @@ class AbdinSalesHeader(models.Model):
 
     @api.onchange('store_id')
     def _onchange_store_id(self):
-        conn = self.get_connection()
-        if conn:
-            self.line_ids._recompute_inventory_json()
+        for rec in self:
+            if not rec.store_id:
+                continue
+            if not rec.store_server_online:
+                continue
+            conn = rec.get_connection()
+            if conn:
+                rec.line_ids._recompute_inventory_json()
+
+    @api.depends('store_id', 'store_id.ip1')
+    def _compute_store_server_online(self):
+        for rec in self:
+            store_ip = rec.store_id.ip1 if rec.store_id else False
+            rec.store_server_online = bool(store_ip and is_port_open(store_ip))
 
     # ---------------------- delete / submit ---------------------- #
     def unlink(self):
