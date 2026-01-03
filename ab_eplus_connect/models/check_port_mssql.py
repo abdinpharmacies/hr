@@ -1,7 +1,7 @@
 import socket
 
 
-def is_port_open(host, port, timeout=2):
+def is_port_open(host, port=1433, timeout=2):
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.settimeout(timeout)
     try:

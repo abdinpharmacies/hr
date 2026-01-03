@@ -5,7 +5,6 @@ import sys
 from odoo import models, api
 from odoo.tools.translate import _
 from odoo.exceptions import UserError
-from .ping_host import ping
 from .check_port_mssql import is_port_open
 from contextlib import contextmanager
 from cryptography.fernet import Fernet
@@ -18,6 +17,7 @@ try:
     pymssqlProgrammingError = pymssql.ProgrammingError
 except ImportError:
     pymssqlProgrammingError = Exception
+    pymssql = None
 
 try:
     import pyodbc
@@ -25,6 +25,7 @@ try:
     pyodbcProgrammingError = pyodbc.ProgrammingError
 except ImportError:
     pyodbcProgrammingError = Exception
+    pyodbc = None
 
 
 def _get_main_server():
@@ -38,7 +39,7 @@ def _get_main_server():
 
     for value in conf_bconnect_ips:
         _logger.info(f"######## Trying IP {value} #########")
-        if ping(value):
+        if is_port_open(value, port=1433):
             SERVER = value
             return SERVER
     raise UserError(_("All BConnect Server IPs may be Offline."))
