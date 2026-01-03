@@ -9,7 +9,6 @@ from odoo import api, fields, models
 from odoo.tools.translate import _
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools import config
-from odoo.addons.ab_eplus_connect.models.check_port_mssql import is_port_open
 
 PARAM_STR = '?'
 
@@ -1051,10 +1050,11 @@ class AbdinSalesHeader(models.Model):
             raise UserError("No IP for this store")
         try:
             with self.connect_eplus(server=store_ip, autocommit=False, charset='UTF-8', param_str=PARAM_STR) as conn:
+                if not conn:
+                    raise UserError(_("Server %s is offline or too slow") % self.store_id.name)
                 return conn
-        except Exception as ex:
-            if "Adaptive Server is unavailable or does not exist" in repr(ex):
-                raise UserError(_("Server %s may be offline" % self.store_id.name))
+        except Exception:
+            raise UserError(_("Server %s is offline or too slow") % self.store_id.name)
 
     @api.onchange('store_id')
     def _onchange_store_id(self):
@@ -1071,7 +1071,19 @@ class AbdinSalesHeader(models.Model):
     def _compute_store_server_online(self):
         for rec in self:
             store_ip = rec.store_id.ip1 if rec.store_id else False
-            rec.store_server_online = bool(store_ip and is_port_open(store_ip))
+            if not store_ip:
+                rec.store_server_online = False
+                continue
+            try:
+                with rec.connect_eplus(
+                        server=store_ip,
+                        autocommit=True,
+                        charset='UTF-8',
+                        param_str=PARAM_STR,
+                ):
+                    rec.store_server_online = True
+            except Exception:
+                rec.store_server_online = False
 
     # ---------------------- delete / submit ---------------------- #
     def unlink(self):
