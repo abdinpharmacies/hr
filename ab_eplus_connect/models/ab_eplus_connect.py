@@ -2,6 +2,7 @@
 import logging
 import sys
 import time
+import threading
 
 from odoo import models, api
 from odoo.tools.translate import _
@@ -59,8 +60,10 @@ def _get_int_config(key, default):
         return default
 
 
-DEFAULT_VALIDATE_TIMEOUT = _get_int_config('bconnect_validate_timeout', 2)
+DEFAULT_VALIDATE_TIMEOUT = _get_int_config('bconnect_validate_timeout', 3)
 DEFAULT_CONNECT_TIMEOUT = _get_int_config('bconnect_connect_timeout', 5)
+DEFAULT_VALIDATE_TTL = _get_int_config('bconnect_validate_ttl', 0)
+DEFAULT_VALIDATE_FAIL_TTL = _get_int_config('bconnect_validate_fail_ttl', 10)
 
 _logger = logging.getLogger(__name__)
 
@@ -71,6 +74,7 @@ class EPlusConnect(models.AbstractModel):
 
     # Connection pool to store connections by user
     _connection_pool = {}
+    _connection_health_cache = {}
 
     def decrypt_password(self):
         encrypted_password = bytes(self.env['ir.config_parameter'].sudo().get_param("bconnect_crypt_pass"), 'utf-8')
@@ -78,15 +82,12 @@ class EPlusConnect(models.AbstractModel):
         password = cipher.decrypt(encrypted_password).decode('utf-8')
         return password
 
-    def is_connection_valid(self, conn, max_seconds=None):
-        """Check if the connection is still valid."""
-        if max_seconds is None:
-            max_seconds = DEFAULT_VALIDATE_TIMEOUT
+    def _validate_connection_now(self, conn, max_seconds):
+        ok = False
         start = time.monotonic()
         cursor = None
         prev_conn_timeout = None
         try:
-            # Perform a simple query to check if the connection is alive
             cursor = conn.cursor()
             if max_seconds and max_seconds > 0:
                 if hasattr(conn, "timeout"):
@@ -108,11 +109,12 @@ class EPlusConnect(models.AbstractModel):
                     max_seconds,
                     elapsed,
                 )
-                return False
-            return True
+                ok = False
+            else:
+                ok = True
         except Exception as ex:
             _logger.error(f"Connection validation error: {ex}")
-            return False
+            ok = False
         finally:
             if cursor:
                 try:
@@ -124,6 +126,145 @@ class EPlusConnect(models.AbstractModel):
                     conn.timeout = prev_conn_timeout
                 except Exception:
                     pass
+        return ok
+
+    def _probe_connection(self, server, db, user, password, param_str, charset, port, max_seconds):
+        if not server:
+            return False
+        if password is None:
+            password = self.decrypt_password()
+
+        ok = False
+        start = time.monotonic()
+        conn = None
+        cursor = None
+        try:
+            if param_str == '?':
+                if not pyodbc:
+                    return False
+                sqldrivers = [sqldriver for sqldriver in pyodbc.drivers() if 'SQL Server' in sqldriver]
+                if not sqldrivers:
+                    return False
+                conn = pyodbc.connect(
+                    f'Driver={sqldrivers[-1]};'
+                    f'Server={server};'
+                    f'Database={db};'
+                    f'Port={port};'
+                    'TrustServerCertificate=yes;'
+                    'MARS_Connection=yes;'
+                    f'UID={user};'
+                    f'PWD={password};'
+                    f'Connection Timeout={max_seconds or DEFAULT_VALIDATE_TIMEOUT}',
+                    autocommit=True,
+                )
+            else:
+                if not pymssql:
+                    return False
+                conn = pymssql.connect(
+                    server=server,
+                    user=user,
+                    password=password,
+                    database=db,
+                    timeout=max_seconds or DEFAULT_VALIDATE_TIMEOUT,
+                    port=str(port),
+                    appname=None,
+                    login_timeout=max_seconds or DEFAULT_VALIDATE_TIMEOUT,
+                    charset=charset,
+                    autocommit=True,
+                )
+
+            cursor = conn.cursor()
+            if max_seconds and hasattr(cursor, "timeout"):
+                try:
+                    cursor.timeout = max_seconds
+                except Exception:
+                    pass
+            cursor.execute('SELECT 1')
+            cursor.fetchone()
+
+            elapsed = time.monotonic() - start
+            ok = (not max_seconds) or elapsed <= max_seconds
+        except Exception as ex:
+            _logger.error(f"Connection probe error: {ex}")
+            ok = False
+        finally:
+            if cursor:
+                try:
+                    cursor.close()
+                except Exception:
+                    pass
+            if conn:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+        return ok
+
+    def is_connection_valid(
+        self,
+        conn,
+        max_seconds=None,
+        cache_key=None,
+        cache_ttl=None,
+        cache_fail_ttl=None,
+        use_cache=True,
+        server=None,
+        db=DB,
+        user=USER,
+        password=None,
+        param_str='%s',
+        charset='CP1256',
+        port=1433,
+    ):
+        """Check if the connection is still valid."""
+        if max_seconds is None:
+            max_seconds = DEFAULT_VALIDATE_TIMEOUT
+        if cache_ttl is None:
+            cache_ttl = DEFAULT_VALIDATE_TTL
+        if cache_fail_ttl is None:
+            cache_fail_ttl = DEFAULT_VALIDATE_FAIL_TTL
+
+        if use_cache and cache_key:
+            cached = self._connection_health_cache.get(cache_key)
+            if cached:
+                cached_until, cached_ok = cached
+                if time.monotonic() <= cached_until:
+                    return cached_ok
+                self._connection_health_cache.pop(cache_key, None)
+
+        ok = False
+        if server:
+            if max_seconds and max_seconds > 0:
+                result = {}
+
+                def _run():
+                    result["ok"] = self._probe_connection(
+                        server, db, user, password, param_str, charset, port, max_seconds
+                    )
+
+                thread = threading.Thread(target=_run, daemon=True)
+                thread.start()
+                thread.join(max_seconds)
+                if thread.is_alive():
+                    _logger.warning("Connection probe timed out after %ss", max_seconds)
+                    ok = False
+                else:
+                    ok = bool(result.get("ok", False))
+            else:
+                ok = self._probe_connection(
+                    server, db, user, password, param_str, charset, port, max_seconds
+                )
+        elif conn:
+            ok = self._validate_connection_now(conn, max_seconds)
+
+        if cache_key:
+            ttl = cache_ttl if ok else cache_fail_ttl
+            if ttl and ttl > 0:
+                self._connection_health_cache[cache_key] = (
+                    time.monotonic() + ttl,
+                    bool(ok),
+                )
+        return ok
 
     @contextmanager
     def connect_eplus(self, server=None,
@@ -153,9 +294,36 @@ class EPlusConnect(models.AbstractModel):
         if validation_timeout and connect_timeout:
             connect_timeout = min(connect_timeout, validation_timeout)
 
+        probe_password = password or self.decrypt_password()
+        probe_key = ("probe",) + user_id
+        if not self.is_connection_valid(
+            None,
+            max_seconds=validation_timeout,
+            cache_key=probe_key,
+            server=server,
+            db=db,
+            user=user,
+            password=probe_password,
+            param_str=param_str,
+            charset=charset,
+            port=port,
+        ):
+            raise UserError(_("Server %s is offline or too slow") % server)
+
         if user_id in self._connection_pool:
             conn = self._connection_pool.get(user_id)
-            if not self.is_connection_valid(conn, max_seconds=validation_timeout):
+            if not self.is_connection_valid(
+                conn,
+                max_seconds=validation_timeout,
+                cache_key=user_id,
+                server=server,
+                db=db,
+                user=user,
+                password=probe_password,
+                param_str=param_str,
+                charset=charset,
+                port=port,
+            ):
                 _logger.info(f"Connection for user {user_id} is no longer valid. Creating a new connection.")
                 self._connection_pool.pop(user_id, None)
             else:
@@ -213,7 +381,12 @@ class EPlusConnect(models.AbstractModel):
                 except Exception:
                     pass
                 raise UserError(_("Connection is too slow or unavailable."))
-            if not self.is_connection_valid(conn, max_seconds=validation_timeout):
+            if not self.is_connection_valid(
+                conn,
+                max_seconds=validation_timeout,
+                cache_key=user_id,
+                use_cache=False,
+            ):
                 self._connection_pool.pop(user_id, None)
                 try:
                     conn.close()
