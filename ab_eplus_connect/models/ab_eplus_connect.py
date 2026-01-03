@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import logging
 import sys
+import time
 
 from odoo import models, api
 from odoo.tools.translate import _
@@ -48,6 +49,18 @@ def _get_main_server():
 USER = config.get('bconnect_user')
 DB = config.get('bconnect_db')
 DECRYPTION_KEY = config.get('decryption_key')
+def _get_int_config(key, default):
+    try:
+        val = config.get(key, default)
+        if val is None:
+            return default
+        return int(val)
+    except Exception:
+        return default
+
+
+DEFAULT_VALIDATE_TIMEOUT = _get_int_config('bconnect_validate_timeout', 2)
+DEFAULT_CONNECT_TIMEOUT = _get_int_config('bconnect_connect_timeout', 5)
 
 _logger = logging.getLogger(__name__)
 
@@ -65,17 +78,52 @@ class EPlusConnect(models.AbstractModel):
         password = cipher.decrypt(encrypted_password).decode('utf-8')
         return password
 
-    def is_connection_valid(self, conn):
+    def is_connection_valid(self, conn, max_seconds=None):
         """Check if the connection is still valid."""
+        if max_seconds is None:
+            max_seconds = DEFAULT_VALIDATE_TIMEOUT
+        start = time.monotonic()
+        cursor = None
+        prev_conn_timeout = None
         try:
             # Perform a simple query to check if the connection is alive
             cursor = conn.cursor()
+            if max_seconds and max_seconds > 0:
+                if hasattr(conn, "timeout"):
+                    try:
+                        prev_conn_timeout = conn.timeout
+                        conn.timeout = max_seconds
+                    except Exception:
+                        prev_conn_timeout = None
+                if hasattr(cursor, "timeout"):
+                    try:
+                        cursor.timeout = max_seconds
+                    except Exception:
+                        pass
             cursor.execute('SELECT 1')
-            cursor.close()
+            elapsed = time.monotonic() - start
+            if max_seconds and elapsed > max_seconds:
+                _logger.warning(
+                    "Connection validation exceeded %ss (took %.2fs)",
+                    max_seconds,
+                    elapsed,
+                )
+                return False
             return True
         except Exception as ex:
             _logger.error(f"Connection validation error: {ex}")
             return False
+        finally:
+            if cursor:
+                try:
+                    cursor.close()
+                except Exception:
+                    pass
+            if prev_conn_timeout is not None and hasattr(conn, "timeout"):
+                try:
+                    conn.timeout = prev_conn_timeout
+                except Exception:
+                    pass
 
     @contextmanager
     def connect_eplus(self, server=None,
@@ -86,6 +134,8 @@ class EPlusConnect(models.AbstractModel):
                       autocommit=True,
                       port=1433,
                       propagate_error=False,
+                      validation_timeout=None,
+                      connect_timeout=None,
                       ):
         if server is None:
             server = _get_main_server()
@@ -96,9 +146,16 @@ class EPlusConnect(models.AbstractModel):
             raise UserError(_("No MSSQL at port %s") % port)
 
         user_id = (self.env.uid, server, param_str, charset)
+        if validation_timeout is None:
+            validation_timeout = DEFAULT_VALIDATE_TIMEOUT
+        if connect_timeout is None:
+            connect_timeout = DEFAULT_CONNECT_TIMEOUT
+        if validation_timeout and connect_timeout:
+            connect_timeout = min(connect_timeout, validation_timeout)
+
         if user_id in self._connection_pool:
             conn = self._connection_pool.get(user_id)
-            if not self.is_connection_valid(conn):
+            if not self.is_connection_valid(conn, max_seconds=validation_timeout):
                 _logger.info(f"Connection for user {user_id} is no longer valid. Creating a new connection.")
                 self._connection_pool.pop(user_id, None)
             else:
@@ -107,6 +164,7 @@ class EPlusConnect(models.AbstractModel):
         if user_id not in self._connection_pool:
             password = password or self.decrypt_password()
             _logger.info(f"Creating New Connection For {user_id} ...")
+            connect_started = time.monotonic()
 
             if param_str == '?':
                 backend = "pyodbc"
@@ -120,7 +178,8 @@ class EPlusConnect(models.AbstractModel):
                         'TrustServerCertificate=yes;'
                         'MARS_Connection=yes;'
                         f'UID={user};'
-                        f'PWD={password}',
+                        f'PWD={password};'
+                        f'Connection Timeout={connect_timeout}',
                         autocommit=autocommit)
                     # conn.setencoding(encoding=charset)
                     # conn.setdecoding(pyodbc.SQL_CHAR, encoding=charset)
@@ -139,13 +198,28 @@ class EPlusConnect(models.AbstractModel):
                     timeout=0,
                     port=str(port),
                     appname=None,
-                    login_timeout=10,
+                    login_timeout=connect_timeout,
                     charset=charset,
                     autocommit=autocommit)
 
             self._connection_pool[user_id] = conn
             self._attach_sql_message_logger(conn, backend)
             self._connection_pool[user_id] = conn
+            connect_elapsed = time.monotonic() - connect_started
+            if validation_timeout and connect_elapsed > validation_timeout:
+                self._connection_pool.pop(user_id, None)
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+                raise UserError(_("Connection is too slow or unavailable."))
+            if not self.is_connection_valid(conn, max_seconds=validation_timeout):
+                self._connection_pool.pop(user_id, None)
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+                raise UserError(_("Connection is too slow or unavailable."))
 
         # Use the existing connection
         conn = self._connection_pool[user_id]
