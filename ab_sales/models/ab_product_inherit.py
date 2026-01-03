@@ -140,24 +140,34 @@ class AbProduct(models.Model):
 
         prod_placeholders = ','.join(len(product_serials) * [PARAM_STR])
 
-        with self.connect_eplus(param_str=PARAM_STR, charset='CP1256') as conn:
-            with conn.cursor() as crx:
-                sql = f"""
-                    SELECT
-                        main.itm_id AS product_eplus_serial,
-                        main.sto_id AS store_eplus_serial,
-                        s.sto_tel AS store_area,
-                        SUM(CAST(main.itm_qty/ic.itm_unit1_unit3 AS decimal(18,2))) AS qty
-                    FROM Item_Class_Store main WITH (NOLOCK)
-                    JOIN item_catalog ic WITH (NOLOCK) ON main.itm_id = ic.itm_id
-                    JOIN store s on main.sto_id = s.sto_id
-                    WHERE main.itm_id IN ({prod_placeholders}) and main.sto_id in ({store_eplus_serials})
-                    GROUP BY main.itm_id, main.sto_id, s.sto_tel
-                    HAVING SUM(CAST(main.itm_qty/ic.itm_unit1_unit3 AS decimal(18,2))) > 0
-                    ORDER BY main.itm_id, s.sto_tel, qty desc                    
-                """
-                crx.execute(sql, tuple(product_serials))
-                rows = crx.fetchall()  # [(prod_serial, store_serial, qty)]
+        rows = []
+        try:
+            with self.connect_eplus(param_str=PARAM_STR, charset='CP1256') as conn:
+                if not self.is_connection_valid(conn):
+                    raise UserError(_("EPlus connection is not valid."))
+                with conn.cursor() as crx:
+                    sql = f"""
+                        SELECT
+                            main.itm_id AS product_eplus_serial,
+                            main.sto_id AS store_eplus_serial,
+                            s.sto_tel AS store_area,
+                            SUM(CAST(main.itm_qty/ic.itm_unit1_unit3 AS decimal(18,2))) AS qty
+                        FROM Item_Class_Store main WITH (NOLOCK)
+                        JOIN item_catalog ic WITH (NOLOCK) ON main.itm_id = ic.itm_id
+                        JOIN store s on main.sto_id = s.sto_id
+                        WHERE main.itm_id IN ({prod_placeholders}) and main.sto_id in ({store_eplus_serials})
+                        GROUP BY main.itm_id, main.sto_id, s.sto_tel
+                        HAVING SUM(CAST(main.itm_qty/ic.itm_unit1_unit3 AS decimal(18,2))) > 0
+                        ORDER BY main.itm_id, s.sto_tel, qty desc                    
+                    """
+                    crx.execute(sql, tuple(product_serials))
+                    rows = crx.fetchall()  # [(prod_serial, store_serial, store_area, qty)]
+        except Exception as ex:
+            _logger.warning(
+                "EPlus connection unavailable for store balances; falling back to ab_sales_inventory: %s",
+                ex,
+            )
+            rows = self._get_stores_balance_rows_from_inventory(product_serials, stores)
 
         # ---- Build lookup maps from Odoo for names by eplus_serial ----
         # product map: eplus_serial -> name
@@ -296,3 +306,61 @@ class AbProduct(models.Model):
             "ab_sales.product_store_balance_html",
             {"products": products, "single_product": single_product},
         )
+
+    def _get_stores_balance_rows_from_inventory(self, product_serials, stores):
+        serials = []
+        for serial in product_serials or []:
+            try:
+                serial_int = int(serial or 0)
+            except Exception:
+                serial_int = 0
+            if serial_int:
+                serials.append(serial_int)
+
+        if not serials or not stores:
+            return []
+
+        store_map = {store.id: store for store in stores}
+        inv_lines = self.env['ab_sales_inventory'].sudo().search_read(
+            [
+                ('store_id', 'in', stores.ids),
+                ('product_eplus_serial', 'in', serials),
+                ('balance', '>', 0),
+            ],
+            ['product_eplus_serial', 'store_id', 'balance'],
+        )
+
+        rows = []
+        for line in inv_lines:
+            store_ref = line.get('store_id') or []
+            store_id = store_ref[0] if store_ref else 0
+            store = store_map.get(store_id)
+            if not store:
+                continue
+
+            try:
+                store_serial = int(store.eplus_serial or 0)
+            except Exception:
+                store_serial = 0
+            if not store_serial:
+                continue
+
+            try:
+                prod_serial = int(line.get('product_eplus_serial') or 0)
+            except Exception:
+                prod_serial = 0
+            if not prod_serial:
+                continue
+
+            try:
+                qty = float(line.get('balance') or 0.0)
+            except Exception:
+                qty = 0.0
+            if qty <= 0.0:
+                continue
+
+            store_area = store.telephone or store.location or ""
+            rows.append((prod_serial, store_serial, store_area, qty))
+
+        rows.sort(key=lambda r: (r[0], r[2], -r[3]))
+        return rows
