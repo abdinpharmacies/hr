@@ -141,6 +141,7 @@ class AbProduct(models.Model):
         prod_placeholders = ','.join(len(product_serials) * [PARAM_STR])
 
         rows = []
+        offline_mode = False
         try:
             with self.connect_eplus(param_str=PARAM_STR, charset='CP1256') as conn:
                 if not self.is_connection_valid(conn):
@@ -168,6 +169,7 @@ class AbProduct(models.Model):
                 ex,
             )
             rows = self._get_stores_balance_rows_from_inventory(product_serials, stores)
+            offline_mode = True
 
         # ---- Build lookup maps from Odoo for names by eplus_serial ----
         # product map: eplus_serial -> name
@@ -304,7 +306,7 @@ class AbProduct(models.Model):
 
         return self.env["ir.qweb"]._render(
             "ab_sales.product_store_balance_html",
-            {"products": products, "single_product": single_product},
+            {"products": products, "single_product": single_product, "offline_mode": offline_mode},
         )
 
     def _get_stores_balance_rows_from_inventory(self, product_serials, stores):
