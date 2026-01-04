@@ -2,6 +2,22 @@
 <odoo>
     <template id="product_store_balance_html">
         <div class="o_ab_sales_balance_html" style="max-height: 70vh; overflow: auto;">
+            <t t-if="offline_mode">
+                <div class="alert alert-warning d-flex align-items-center gap-2 mb-2" role="alert">
+                    <i class="fa fa-exclamation-triangle" aria-hidden="true"/>
+                    <div>
+                        Showing balances from offline data (ab_sales_inventory). Live E-Plus connection is unavailable.
+                    </div>
+                </div>
+            </t>
+            <t t-else="">
+                <div class="alert alert-success d-flex align-items-center gap-2 mb-2" role="alert">
+                    <i class="fa fa-check-circle" aria-hidden="true"/>
+                    <div>
+                        Showing balances from online data. Live E-Plus connection is available.
+                    </div>
+                </div>
+            </t>
             <t t-if="not products">
                 <div class="alert alert-info d-flex align-items-center gap-2 m-0" role="alert">
                     <i class="fa fa-info-circle" aria-hidden="true"/>
