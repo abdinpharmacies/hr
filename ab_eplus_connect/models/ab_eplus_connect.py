@@ -279,6 +279,15 @@ class EPlusConnect(models.AbstractModel):
             "HYT00",  # timeout expired
             "HYT01",  # connection timeout
         }
+        message_snippets = {
+            "physical connection is not usable",
+            "connection is closed",
+            "connection not open",
+            "dbprocess is dead",
+            "db-lib error message 20047",
+            "connection reset",
+            "broken pipe",
+        }
         for arg in getattr(ex, "args", []):
             if isinstance(arg, (bytes, bytearray)):
                 try:
@@ -291,10 +300,9 @@ class EPlusConnect(models.AbstractModel):
                 if code in arg:
                     return True
             lowered = arg.lower()
-            if "physical connection is not usable" in lowered:
-                return True
-            if "connection is closed" in lowered or "connection not open" in lowered:
-                return True
+            for snippet in message_snippets:
+                if snippet in lowered:
+                    return True
         return False
 
     @contextmanager
@@ -392,20 +400,29 @@ class EPlusConnect(models.AbstractModel):
                     raw_conn,
                     reconnect_cb=_open_pyodbc_connection,
                     should_reconnect_cb=self._is_disconnect_error,
+                    wrap_dict_cursor=True,
                 )
             else:
                 backend = "pymssql"
-                conn = pymssql.connect(
-                    server=server,
-                    user=user,
-                    password=password,
-                    database=db,
-                    timeout=0,
-                    port=str(port),
-                    appname=None,
-                    login_timeout=connect_timeout,
-                    charset=charset,
-                    autocommit=autocommit)
+                def _open_pymssql_connection():
+                    return pymssql.connect(
+                        server=server,
+                        user=user,
+                        password=password,
+                        database=db,
+                        timeout=0,
+                        port=str(port),
+                        appname=None,
+                        login_timeout=connect_timeout,
+                        charset=charset,
+                        autocommit=autocommit)
+
+                conn = ConnectionProxy(
+                    _open_pymssql_connection(),
+                    reconnect_cb=_open_pymssql_connection,
+                    should_reconnect_cb=self._is_disconnect_error,
+                    wrap_dict_cursor=False,
+                )
 
             self._connection_pool[user_id] = conn
             self._attach_sql_message_logger(conn, backend)
@@ -570,10 +587,11 @@ class FetchAllDictCursor:
 class ConnectionProxy:
     """Expose .cursor(as_dict=True) like pymssql; supports reconnect on disconnect errors."""
 
-    def __init__(self, inner, reconnect_cb=None, should_reconnect_cb=None):
+    def __init__(self, inner, reconnect_cb=None, should_reconnect_cb=None, wrap_dict_cursor=False):
         self._cn = inner
         self._reconnect_cb = reconnect_cb
         self._should_reconnect_cb = should_reconnect_cb
+        self._wrap_dict_cursor = wrap_dict_cursor
 
     def _should_reconnect(self, ex):
         if self._should_reconnect_cb:
@@ -595,8 +613,10 @@ class ConnectionProxy:
         return False
 
     def cursor(self, *args, **kwargs):
-        as_dict = kwargs.pop("as_dict", False)
-        return ReconnectingCursor(self, args, kwargs, as_dict=as_dict)
+        as_dict = kwargs.get("as_dict", False)
+        if self._wrap_dict_cursor:
+            kwargs.pop("as_dict", None)
+        return ReconnectingCursor(self, args, kwargs, as_dict=as_dict, wrap_dict=self._wrap_dict_cursor)
 
     def __getattr__(self, name):
         return getattr(self._cn, name)
@@ -605,11 +625,12 @@ class ConnectionProxy:
 class ReconnectingCursor:
     """Retry once on disconnect errors by recreating the connection."""
 
-    def __init__(self, proxy, args, kwargs, as_dict=False):
+    def __init__(self, proxy, args, kwargs, as_dict=False, wrap_dict=False):
         self._proxy = proxy
         self._args = args
         self._kwargs = kwargs
         self._as_dict = as_dict
+        self._wrap_dict = wrap_dict
         self._c = self._make_cursor()
 
     def _make_cursor(self):
@@ -620,7 +641,9 @@ class ReconnectingCursor:
                 cur = self._proxy._cn.cursor(*self._args, **self._kwargs)
             else:
                 raise
-        return FetchAllDictCursor(cur) if self._as_dict else cur
+        if self._as_dict and self._wrap_dict:
+            return FetchAllDictCursor(cur)
+        return cur
 
     def _exec(self, method, *a, **kw):
         try:
