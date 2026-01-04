@@ -155,7 +155,7 @@ class OdooReplication(models.AbstractModel):
         )
 
         # fix write_date for base users/partners
-        self._fix_users_and_partners_write_date()
+        # self._fix_users_and_partners_write_date()
 
         extra_fields = extra_fields or {}
 
