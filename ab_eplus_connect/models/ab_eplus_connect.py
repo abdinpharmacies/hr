@@ -50,6 +50,8 @@ def _get_main_server():
 USER = config.get('bconnect_user')
 DB = config.get('bconnect_db')
 DECRYPTION_KEY = config.get('decryption_key')
+
+
 def _get_int_config(key, default):
     try:
         val = config.get(key, default)
@@ -201,20 +203,20 @@ class EPlusConnect(models.AbstractModel):
         return ok
 
     def is_connection_valid(
-        self,
-        conn,
-        max_seconds=None,
-        cache_key=None,
-        cache_ttl=None,
-        cache_fail_ttl=None,
-        use_cache=True,
-        server=None,
-        db=DB,
-        user=USER,
-        password=None,
-        param_str='%s',
-        charset='CP1256',
-        port=1433,
+            self,
+            conn,
+            max_seconds=None,
+            cache_key=None,
+            cache_ttl=None,
+            cache_fail_ttl=None,
+            use_cache=True,
+            server=None,
+            db=DB,
+            user=USER,
+            password=None,
+            param_str='%s',
+            charset='CP1256',
+            port=1433,
     ):
         """Check if the connection is still valid."""
         if max_seconds is None:
@@ -266,6 +268,35 @@ class EPlusConnect(models.AbstractModel):
                 )
         return ok
 
+    @staticmethod
+    def _is_disconnect_error(ex):
+        codes = {
+            "08S02",  # communication link failure
+            "08S01",  # communication link failure
+            "08001",  # client unable to establish connection
+            "08003",  # connection does not exist
+            "08007",  # connection failure during transaction
+            "HYT00",  # timeout expired
+            "HYT01",  # connection timeout
+        }
+        for arg in getattr(ex, "args", []):
+            if isinstance(arg, (bytes, bytearray)):
+                try:
+                    arg = arg.decode("utf-8", errors="ignore")
+                except Exception:
+                    continue
+            if not isinstance(arg, str):
+                continue
+            for code in codes:
+                if code in arg:
+                    return True
+            lowered = arg.lower()
+            if "physical connection is not usable" in lowered:
+                return True
+            if "connection is closed" in lowered or "connection not open" in lowered:
+                return True
+        return False
+
     @contextmanager
     def connect_eplus(self, server=None,
                       db=DB, user=USER,
@@ -297,25 +328,9 @@ class EPlusConnect(models.AbstractModel):
         probe_password = password or self.decrypt_password()
         probe_key = ("probe",) + user_id
         if not self.is_connection_valid(
-            None,
-            max_seconds=validation_timeout,
-            cache_key=probe_key,
-            server=server,
-            db=db,
-            user=user,
-            password=probe_password,
-            param_str=param_str,
-            charset=charset,
-            port=port,
-        ):
-            raise UserError(_("Server %s is offline or too slow") % server)
-
-        if user_id in self._connection_pool:
-            conn = self._connection_pool.get(user_id)
-            if not self.is_connection_valid(
-                conn,
+                None,
                 max_seconds=validation_timeout,
-                cache_key=user_id,
+                cache_key=probe_key,
                 server=server,
                 db=db,
                 user=user,
@@ -323,6 +338,22 @@ class EPlusConnect(models.AbstractModel):
                 param_str=param_str,
                 charset=charset,
                 port=port,
+        ):
+            raise UserError(_("Server %s is offline or too slow") % server)
+
+        if user_id in self._connection_pool:
+            conn = self._connection_pool.get(user_id)
+            if not self.is_connection_valid(
+                    conn,
+                    max_seconds=validation_timeout,
+                    cache_key=user_id,
+                    server=server,
+                    db=db,
+                    user=user,
+                    password=probe_password,
+                    param_str=param_str,
+                    charset=charset,
+                    port=port,
             ):
                 _logger.info(f"Connection for user {user_id} is no longer valid. Creating a new connection.")
                 self._connection_pool.pop(user_id, None)
@@ -336,9 +367,12 @@ class EPlusConnect(models.AbstractModel):
 
             if param_str == '?':
                 backend = "pyodbc"
-                sqldrivers = [sqldriver for sqldriver in pyodbc.drivers() if 'SQL Server' in sqldriver]
-                if sqldrivers:
-                    conn = pyodbc.connect(
+
+                def _open_pyodbc_connection():
+                    sqldrivers = [sqldriver for sqldriver in pyodbc.drivers() if 'SQL Server' in sqldriver]
+                    if not sqldrivers:
+                        raise UserError(_("No ODBC Driver for SQL Server available, Please Contact dev team."))
+                    return pyodbc.connect(
                         f'Driver={sqldrivers[-1]};'
                         f'Server={server};'
                         f'Database={db};'
@@ -349,13 +383,16 @@ class EPlusConnect(models.AbstractModel):
                         f'PWD={password};'
                         f'Connection Timeout={connect_timeout}',
                         autocommit=autocommit)
-                    # conn.setencoding(encoding=charset)
-                    # conn.setdecoding(pyodbc.SQL_CHAR, encoding=charset)
-                    # conn.setdecoding(pyodbc.SQL_WCHAR, encoding=charset)
-                    conn = ConnectionProxy(conn)
 
-                else:
-                    raise UserError(_("No ODBC Driver for SQL Server available, Please Contact dev team."))
+                raw_conn = _open_pyodbc_connection()
+                # conn.setencoding(encoding=charset)
+                # conn.setdecoding(pyodbc.SQL_CHAR, encoding=charset)
+                # conn.setdecoding(pyodbc.SQL_WCHAR, encoding=charset)
+                conn = ConnectionProxy(
+                    raw_conn,
+                    reconnect_cb=_open_pyodbc_connection,
+                    should_reconnect_cb=self._is_disconnect_error,
+                )
             else:
                 backend = "pymssql"
                 conn = pymssql.connect(
@@ -382,10 +419,10 @@ class EPlusConnect(models.AbstractModel):
                     pass
                 raise UserError(_("Connection is too slow or unavailable."))
             if not self.is_connection_valid(
-                conn,
-                max_seconds=validation_timeout,
-                cache_key=user_id,
-                use_cache=False,
+                    conn,
+                    max_seconds=validation_timeout,
+                    cache_key=user_id,
+                    use_cache=False,
             ):
                 self._connection_pool.pop(user_id, None)
                 try:
@@ -531,15 +568,92 @@ class FetchAllDictCursor:
 
 
 class ConnectionProxy:
-    """Expose .cursor(as_dict=True) like pymssql; only affects fetchall()."""
+    """Expose .cursor(as_dict=True) like pymssql; supports reconnect on disconnect errors."""
 
-    def __init__(self, inner):
+    def __init__(self, inner, reconnect_cb=None, should_reconnect_cb=None):
         self._cn = inner
+        self._reconnect_cb = reconnect_cb
+        self._should_reconnect_cb = should_reconnect_cb
+
+    def _should_reconnect(self, ex):
+        if self._should_reconnect_cb:
+            return self._should_reconnect_cb(ex)
+        return False
+
+    def _reconnect(self):
+        if not self._reconnect_cb:
+            return False
+        old_conn = self._cn
+        new_conn = self._reconnect_cb()
+        if new_conn:
+            self._cn = new_conn
+            try:
+                old_conn.close()
+            except Exception:
+                pass
+            return True
+        return False
 
     def cursor(self, *args, **kwargs):
         as_dict = kwargs.pop("as_dict", False)
-        cur = self._cn.cursor(*args, **kwargs)
-        return FetchAllDictCursor(cur) if as_dict else cur
+        return ReconnectingCursor(self, args, kwargs, as_dict=as_dict)
 
     def __getattr__(self, name):
         return getattr(self._cn, name)
+
+
+class ReconnectingCursor:
+    """Retry once on disconnect errors by recreating the connection."""
+
+    def __init__(self, proxy, args, kwargs, as_dict=False):
+        self._proxy = proxy
+        self._args = args
+        self._kwargs = kwargs
+        self._as_dict = as_dict
+        self._c = self._make_cursor()
+
+    def _make_cursor(self):
+        try:
+            cur = self._proxy._cn.cursor(*self._args, **self._kwargs)
+        except Exception as ex:
+            if self._proxy._should_reconnect(ex) and self._proxy._reconnect():
+                cur = self._proxy._cn.cursor(*self._args, **self._kwargs)
+            else:
+                raise
+        return FetchAllDictCursor(cur) if self._as_dict else cur
+
+    def _exec(self, method, *a, **kw):
+        try:
+            return getattr(self._c, method)(*a, **kw)
+        except Exception as ex:
+            if self._proxy._should_reconnect(ex):
+                _logger.warning("E-Plus connection lost; reconnecting and retrying once.")
+                if self._proxy._reconnect():
+                    self._c = self._make_cursor()
+                    return getattr(self._c, method)(*a, **kw)
+            raise
+
+    def execute(self, *a, **kw):
+        return self._exec("execute", *a, **kw)
+
+    def executemany(self, *a, **kw):
+        return self._exec("executemany", *a, **kw)
+
+    def __enter__(self):
+        enter = getattr(self._c, "__enter__", None)
+        if enter:
+            enter()
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        exit_ = getattr(self._c, "__exit__", None)
+        if exit_:
+            return exit_(exc_type, exc, tb)
+        try:
+            self._c.close()
+        except Exception:
+            pass
+        return False
+
+    def __getattr__(self, name):
+        return getattr(self._c, name)
