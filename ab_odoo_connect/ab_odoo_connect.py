@@ -18,6 +18,7 @@ class OdooConnectionSingleton:
     _user = None
     _db_name = None
     _password_param = None
+    _checking = False
 
     # must pass env ot OdooConnectionSingleton(env) (__new__ is replacement for __init__)
     def __new__(cls, env):
@@ -74,9 +75,17 @@ class OdooConnectionSingleton:
 
     def check_connection(self):
         """Check if the current connection is still valid by querying a small model."""
+        if self._checking:
+            return False
+        self._checking = True
         try:
+            if not (self._srv and self._db_name and self._user and self._password_param):
+                return False
+            proxy = self._conn
+            if not isinstance(proxy, client.ServerProxy):
+                proxy = client.ServerProxy(f"{self._srv}/xmlrpc/2/object", allow_none=True)
             # Query the 'res.partner' model for a single record and only return the 'id' field
-            result = self._conn.execute_kw(
+            result = proxy.execute_kw(
                 self._db,
                 self._uid,
                 self._password,
@@ -93,6 +102,8 @@ class OdooConnectionSingleton:
         except Exception as e:
             _logger.error(f"Connection validation failed: {e}")
             return False
+        finally:
+            self._checking = False
 
     def get_connection(self):
         """Return connection details if the connection is valid. Attempt to reconnect if not."""
