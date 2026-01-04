@@ -2,11 +2,12 @@
 import logging
 
 from odoo import api, fields, models
+from odoo.tools import config
 
 
 _logger = logging.getLogger(__name__)
 
-EPLUS_SERVER_IP = "192.168.1.12"
+EPLUS_SERVER_IP = config.get("bconnect_ip1")
 EPLUS_CONTRACT_SQL = """
 select
     case c.cust_active when 1 then 1 else 0 end as active,
@@ -15,7 +16,7 @@ select
     cc.*
 from Customer_Contracts cc
 join Customer c on cc.cc_cust_id = c.cust_id
-where c.cust_name_ar not like '%عروض%'
+where  c.cust_name_ar not like '%عروض%'
 """
 
 
@@ -29,6 +30,7 @@ def _to_bool(value):
 
 
 class AbContract(models.Model):
+    _name = 'ab_contract'
     _inherit = ["ab_contract", "ab_eplus_connect"]
 
     eplus_serial = fields.Integer(index=True)
@@ -38,11 +40,11 @@ class AbContract(models.Model):
     @api.model
     def replicate_contracts_from_eplus(self, server=EPLUS_SERVER_IP, xrows=10000):
         _logger.info("Starting ePlus contract replication from %s", server)
-        with self.connect_eplus(server=server, param_str="%s") as conn:
+        with self.connect_eplus(server=server, param_str="?") as conn:
             with conn.cursor(as_dict=True) as cr:
                 cr.execute(EPLUS_CONTRACT_SQL)
                 while True:
-                    rows = cr.fetchmany(xrows)
+                    rows = cr.fetchall()
                     if not rows:
                         break
                     self._replicate_contract_rows(rows)
