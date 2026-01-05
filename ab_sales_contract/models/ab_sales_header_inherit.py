@@ -1,3 +1,6 @@
+import logging
+import re
+
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 
@@ -7,19 +10,9 @@ from odoo.addons.ab_sales.models.ab_sales_header import _fifo_batches_for_line, 
 class AbSalesHeaderContract(models.Model):
     _inherit = "ab_sales_header"
 
+    _logger = logging.getLogger(__name__)
+
     contract_id = fields.Many2one("ab_contract", string="Contract")
-    customer_contract_id = fields.Many2one(
-        "ab_contract",
-        related="customer_id.contract_id",
-        string="Customer Contract",
-        readonly=True,
-    )
-    customer_parent_contract_id = fields.Many2one(
-        "ab_contract",
-        related="customer_id.parent_id.contract_id",
-        string="Parent Customer Contract",
-        readonly=True,
-    )
 
     # Stored totals for clarity on the header.
     discount = fields.Float(
@@ -37,13 +30,11 @@ class AbSalesHeaderContract(models.Model):
     cust_pay = fields.Float(
         string="Customer Pay",
         compute="_compute_contract_totals",
-        store=True,
         readonly=True,
     )
     company_pay = fields.Float(
         string="Company Pay",
         compute="_compute_contract_totals",
-        store=True,
         readonly=True,
     )
 
@@ -88,6 +79,138 @@ class AbSalesHeaderContract(models.Model):
         if getattr(contract, "copay_calc_mode", False):
             return contract.copay_calc_mode
         return "before_discount" if contract.discount_percentage_rule == "1" else "after_discount"
+
+    def _ab_contract_normalize_number_text(self, text):
+        if not text:
+            return ""
+        digit_map = {
+            ord("\u0660"): "0",
+            ord("\u0661"): "1",
+            ord("\u0662"): "2",
+            ord("\u0663"): "3",
+            ord("\u0664"): "4",
+            ord("\u0665"): "5",
+            ord("\u0666"): "6",
+            ord("\u0667"): "7",
+            ord("\u0668"): "8",
+            ord("\u0669"): "9",
+            ord("\u06F0"): "0",
+            ord("\u06F1"): "1",
+            ord("\u06F2"): "2",
+            ord("\u06F3"): "3",
+            ord("\u06F4"): "4",
+            ord("\u06F5"): "5",
+            ord("\u06F6"): "6",
+            ord("\u06F7"): "7",
+            ord("\u06F8"): "8",
+            ord("\u06F9"): "9",
+            ord("\u066B"): ".",
+            ord("\u066C"): ",",
+            ord("\u066A"): "%",
+        }
+        return text.translate(digit_map)
+
+    def _ab_contract_extract_pct_from_name(self, name):
+        if not name:
+            return None
+        cleaned = self._ab_contract_normalize_number_text(name.strip())
+        match = re.search(r"\((\d+(?:[.,]\d+)?)\s*%?\)\s*$", cleaned)
+        if not match:
+            match = re.search(r"(\d+(?:[.,]\d+)?)\s*%\s*$", cleaned)
+        if not match:
+            match = re.search(r"(\d+(?:[.,]\d+)?)\s*$", cleaned)
+        if not match:
+            numbers = re.findall(r"\d+(?:[.,]\d+)?", cleaned)
+            if numbers:
+                match = re.match(r"^(?P<num>.+)$", numbers[-1])
+        if not match:
+            return None
+        try:
+            num = match.group(1).replace(",", ".")
+            return float(num)
+        except (TypeError, ValueError):
+            return None
+
+    def _ab_contract_get_company_base_name(self, contract):
+        name = (contract.name or "").strip()
+        if not name:
+            return ""
+        match = re.match(r"^(.*?)\s*\([^)]*\)\s*$", name)
+        return (match.group(1).strip() if match else name)
+
+    def _ab_contract_extract_pct_from_code(self, code):
+        if not code:
+            return None
+        cleaned = self._ab_contract_normalize_number_text(code.strip())
+        match = re.search(r"(\d+(?:[.,]\d+)?)\s*$", cleaned)
+        if not match:
+            numbers = re.findall(r"\d+(?:[.,]\d+)?", cleaned)
+            if numbers:
+                match = re.match(r"^(?P<num>.+)$", numbers[-1])
+        if not match:
+            return None
+        try:
+            num = match.group(1).replace(",", ".")
+            return float(num)
+        except (TypeError, ValueError):
+            return None
+
+    def _ab_contract_get_eplus_customer_id(self, cur):
+        """
+        Resolve the contract customer directly from E-Plus when Odoo mapping is missing.
+        Returns an integer cust_id or None.
+        """
+        self.ensure_one()
+        contract = self.contract_id
+        cc_id = int(contract.eplus_serial or contract.id or 0) if contract else 0
+        if not contract or not cc_id:
+            return None
+
+        cur.execute(
+            f"SELECT cc_cust_id, cc_pay_perc FROM Customer_Contracts WHERE cc_id = {PARAM_STR}",
+            (cc_id,),
+        )
+        row = cur.fetchone()
+        if not row or not row[0]:
+            return None
+
+        parent_id = int(row[0])
+        target_pct = 0.0
+        if len(row) > 1 and row[1] is not None:
+            try:
+                target_pct = float(row[1])
+            except (TypeError, ValueError):
+                target_pct = 0.0
+        cur.execute(
+            f"""
+                SELECT cust_id, cust_name_ar, cust_code
+                FROM Customer
+                WHERE cust_parent = {PARAM_STR}
+                  AND cust_contract_id = {PARAM_STR}
+            """,
+            (parent_id, cc_id),
+        )
+        rows = cur.fetchall() or []
+
+        for cust_id, cust_name, cust_code in rows:
+            pct = self._ab_contract_extract_pct_from_code(cust_code)
+            if pct is None:
+                pct = self._ab_contract_extract_pct_from_name(cust_name)
+            if pct is None:
+                continue
+            if abs(pct - target_pct) <= 0.0001:
+                return int(cust_id)
+
+        if rows:
+            return int(rows[0][0])
+
+        return None
+
+    def _ab_contract_get_customer_eplus_id(self, cur):
+        eplus_id = self._ab_contract_get_eplus_customer_id(cur)
+        if eplus_id:
+            return int(eplus_id)
+        return None
 
     # -------------------------------------------------------------------------
     # Pricing recomputation (header + lines)
@@ -210,23 +333,6 @@ class AbSalesHeaderContract(models.Model):
 
         header.check_total_bill_vs_cust_pay()
 
-    @api.onchange("contract_id", "customer_id")
-    def _onchange_ab_contract_recompute(self):
-        for header in self:
-            if header.customer_id and header.contract_id:
-                # Soft enforcement in UI: if contract doesn't match customer linkage, clear it.
-                allowed_contract_ids = set()
-                if header.customer_id.contract_id:
-                    allowed_contract_ids.add(header.customer_id.contract_id.id)
-                if header.customer_id.parent_id and header.customer_id.parent_id.contract_id:
-                    allowed_contract_ids.add(header.customer_id.parent_id.contract_id.id)
-
-                if allowed_contract_ids and header.contract_id.id not in allowed_contract_ids:
-                    header.contract_id = False
-                else:
-                    header._ab_contract_validate()
-            header._ab_contract_recompute_lines()
-
     # -------------------------------------------------------------------------
     # Totals
     # -------------------------------------------------------------------------
@@ -265,13 +371,6 @@ class AbSalesHeaderContract(models.Model):
                     cust_pay += shift
                     company_pay = company_cap
 
-                # Safety: keep sums consistent with total_after_discount
-                if cust_pay + company_pay > total_after_discount:
-                    cust_pay = total_after_discount
-                    company_pay = 0.0
-                elif cust_pay + company_pay < total_after_discount:
-                    company_pay = total_after_discount - cust_pay
-
                 rec.total_after_discount = total_after_discount
                 rec.cust_pay = cust_pay
                 rec.company_pay = company_pay
@@ -284,12 +383,19 @@ class AbSalesHeaderContract(models.Model):
                 rec.cust_pay = 0.0
                 rec.company_pay = 0.0
 
-    @api.depends("line_ids", "line_ids.qty", "line_ids.sell_price", "line_ids.ab_contract_gross_amount", "line_ids.net_amount")
+    @api.depends(
+        "line_ids",
+        "line_ids.qty",
+        "line_ids.sell_price",
+        "line_ids.ab_contract_gross_amount",
+        "line_ids.net_amount",
+        "cust_pay",
+    )
     def compute_totals(self):
         """
         Keep existing totals, but:
         - `total_price` = gross sum (before contract discounts)
-        - `total_net_amount` = net sum (after contract discounts when contract is set)
+        - `total_net_amount` = customer share when contract is set
         """
         for header in self:
             gross_total = 0.0
@@ -297,7 +403,10 @@ class AbSalesHeaderContract(models.Model):
                 gross_total += float(line.ab_contract_gross_amount or (float(line.qty or 0.0) * float(line.sell_price or 0.0)))
 
             header.total_price = gross_total
-            header.total_net_amount = sum(header.line_ids.mapped("net_amount"))
+            if header.contract_id:
+                header.total_net_amount = float(header.cust_pay or 0.0)
+            else:
+                header.total_net_amount = sum(header.line_ids.mapped("net_amount"))
             header.number_of_products = len(header.line_ids)
 
     # -------------------------------------------------------------------------
@@ -310,7 +419,7 @@ class AbSalesHeaderContract(models.Model):
         This affects the values sent to E-Plus header columns:
         - total_bill: gross
         - total_bill_after_disc: after contract discount
-        - total_bill_net: after contract discount (current module has no taxes)
+        - total_bill_net: customer share when contract is set (current module has no taxes)
         - total_dis_per / total_des_mon: derived from gross vs after-discount totals
         """
         total_bill = sum(float(line.qty or 0.0) * float(line.sell_price or 0.0) for line in self.line_ids)
@@ -319,7 +428,7 @@ class AbSalesHeaderContract(models.Model):
             total_bill_after_disc = sum(float(line.ab_contract_net_amount or 0.0) for line in self.line_ids)
             total_des_mon = float(total_bill - total_bill_after_disc)
             total_dis_per = 0.0 if not total_bill else (total_des_mon / total_bill) * 100.0
-            total_bill_net = total_bill_after_disc
+            total_bill_net = float(self.cust_pay or 0.0)
         else:
             total_bill_after_disc = total_bill
             total_des_mon = 0.0
@@ -335,6 +444,54 @@ class AbSalesHeaderContract(models.Model):
             "total_des_mon": self._to_2dec(total_des_mon),
             "total_tax": 0.0,
         }
+
+    def _insert_sales_trans_h(self, cur, totals, emp_code, pc_name, bill_typ):
+        sth_id = super()._insert_sales_trans_h(cur, totals, emp_code, pc_name, '5')
+        if not self.contract_id:
+            return sth_id
+
+        contract = self.contract_id
+        contract_serial = getattr(contract, "eplus_serial", False) or contract.id or 0
+        try:
+            contract_serial = int(contract_serial)
+        except (TypeError, ValueError):
+            contract_serial = int(contract.id or 0)
+
+        update_sql = f"""
+            UPDATE sales_trans_h
+               SET fh_contract_id = {PARAM_STR},
+                   fh_company_part = {PARAM_STR}
+             WHERE sth_id = {PARAM_STR}
+        """
+        cur.execute(
+            update_sql,
+            (
+                contract_serial,
+                self._to_2dec(float(self.company_pay or 0.0)),
+                int(sth_id),
+            ),
+        )
+
+        contract_customer_id = self._ab_contract_get_customer_eplus_id(cur)
+        if contract_customer_id:
+            cur.execute(
+                f"UPDATE sales_trans_h SET cust_id = {PARAM_STR} WHERE sth_id = {PARAM_STR}",
+                (int(contract_customer_id), int(sth_id)),
+            )
+
+        return sth_id
+
+    def _insert_sales_deliv_info(self, cur, sth_id, emp_code):
+        super()._insert_sales_deliv_info(cur, sth_id, emp_code)
+        if not self.contract_id:
+            return
+
+        contract_customer_id = self._ab_contract_get_customer_eplus_id(cur)
+        if contract_customer_id:
+            cur.execute(
+                f"UPDATE sales_deliv_info SET cust_id = {PARAM_STR} WHERE sth_id = {PARAM_STR}",
+                (int(contract_customer_id), int(sth_id)),
+            )
 
     def _insert_sales_trans_d(self, cur, sth_id, emp_code):
         """

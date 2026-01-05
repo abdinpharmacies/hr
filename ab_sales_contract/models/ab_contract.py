@@ -35,6 +35,9 @@ class CustomerContracts(models.Model):
     special_import_product_discount = fields.Float()
     investment_product_discount = fields.Float()
     other_product_discount = fields.Float()
+    eplus_serial = fields.Integer(index=True)
+    last_update_date = fields.Datetime(index=True)
+    eplus_create_date = fields.Datetime(index=True)
 
     @api.model
     def _name_search(self, name, args=None, operator='ilike', limit=100, name_get_uid=None):

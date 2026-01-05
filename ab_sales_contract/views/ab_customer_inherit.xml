@@ -14,7 +14,6 @@
                                   <field name="customer_type"/>
                                   <field name="parent_id"/>
                                   <field name="max_credit"/>
-                                  <field name="contract_id" domain="[('active','=',True)]"/>
                                   <field name="branch_id"/>
                                   <field name="default_branch_id"/>
                                   <field name="current_points"/>
@@ -24,7 +23,6 @@
                  </xpath>
             </field>
         </record>
-
 
 
     </data>

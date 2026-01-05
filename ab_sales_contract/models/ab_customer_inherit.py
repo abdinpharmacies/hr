@@ -11,7 +11,6 @@ class Customer(models.Model):
     ], required=False, default='person')
     parent_id = fields.Many2one('ab_customer')
     max_credit = fields.Float()
-    contract_id = fields.Many2one('ab_contract')
     branch_id = fields.Many2one('ab_store')
     default_branch_id = fields.Many2one('ab_store')
     current_points = fields.Float(compute='compute_loyalty_points')
