@@ -333,6 +333,10 @@ class AbSalesHeaderContract(models.Model):
 
         header.check_total_bill_vs_cust_pay()
 
+    @api.onchange("contract_id")
+    def _onchange_contract_id(self):
+        self._ab_contract_recompute_lines()
+
     # -------------------------------------------------------------------------
     # Totals
     # -------------------------------------------------------------------------
