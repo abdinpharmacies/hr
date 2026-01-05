@@ -37,7 +37,6 @@
                     <field name="active"/>
                     <field name="paid_percentage"/>
                     <field name="paid_amount"/>
-                    <field name="copay_calc_mode"/>
                     <field name="discount_percentage_rule"/>
                     <field name="max_company_to_pay"/>
                 </list>
@@ -58,7 +57,6 @@
                             <group string="Copay">
                                 <field name="paid_percentage"/>
                                 <field name="paid_amount"/>
-                                <field name="copay_calc_mode"/>
                                 <field name="discount_percentage_rule"/>
                                 <field name="max_company_to_pay"/>
                             </group>

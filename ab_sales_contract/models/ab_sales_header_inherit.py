@@ -60,20 +60,11 @@ class AbSalesHeaderContract(models.Model):
     def _ab_contract_get_copay_mode(self, contract):
         """
         Copay mode mapping:
-
-        Primary source: `ab_contract.copay_calc_mode` (new field, explicit).
-
-        Backward-compatibility: if `copay_calc_mode` is empty, we reuse
-        `ab_contract.discount_percentage_rule` because existing code treated rule '1'
-        as "use total BEFORE discount" for copay.
-
         - '1' => copay BEFORE discount
         - otherwise => copay AFTER discount
         """
         if not contract:
             return "after_discount"
-        if getattr(contract, "copay_calc_mode", False):
-            return contract.copay_calc_mode
         return "before_discount" if contract.discount_percentage_rule == "1" else "after_discount"
 
     def _ab_contract_get_eplus_customer_id(self, cur):
