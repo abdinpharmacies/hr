@@ -1,5 +1,4 @@
 import logging
-import re
 
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
@@ -47,13 +46,10 @@ class AbSalesHeaderContract(models.Model):
             if not contract:
                 continue
 
-            if not rec.customer_id:
-                raise ValidationError(_("Please select a customer before selecting a contract."))
-
             if not contract.active:
                 raise ValidationError(_("The selected contract is not active."))
 
-    @api.constrains("contract_id", "customer_id")
+    @api.constrains("contract_id")
     def _check_ab_contract_allowed(self):
         self._ab_contract_validate()
 
@@ -80,84 +76,9 @@ class AbSalesHeaderContract(models.Model):
             return contract.copay_calc_mode
         return "before_discount" if contract.discount_percentage_rule == "1" else "after_discount"
 
-    def _ab_contract_normalize_number_text(self, text):
-        if not text:
-            return ""
-        digit_map = {
-            ord("\u0660"): "0",
-            ord("\u0661"): "1",
-            ord("\u0662"): "2",
-            ord("\u0663"): "3",
-            ord("\u0664"): "4",
-            ord("\u0665"): "5",
-            ord("\u0666"): "6",
-            ord("\u0667"): "7",
-            ord("\u0668"): "8",
-            ord("\u0669"): "9",
-            ord("\u06F0"): "0",
-            ord("\u06F1"): "1",
-            ord("\u06F2"): "2",
-            ord("\u06F3"): "3",
-            ord("\u06F4"): "4",
-            ord("\u06F5"): "5",
-            ord("\u06F6"): "6",
-            ord("\u06F7"): "7",
-            ord("\u06F8"): "8",
-            ord("\u06F9"): "9",
-            ord("\u066B"): ".",
-            ord("\u066C"): ",",
-            ord("\u066A"): "%",
-        }
-        return text.translate(digit_map)
-
-    def _ab_contract_extract_pct_from_name(self, name):
-        if not name:
-            return None
-        cleaned = self._ab_contract_normalize_number_text(name.strip())
-        match = re.search(r"\((\d+(?:[.,]\d+)?)\s*%?\)\s*$", cleaned)
-        if not match:
-            match = re.search(r"(\d+(?:[.,]\d+)?)\s*%\s*$", cleaned)
-        if not match:
-            match = re.search(r"(\d+(?:[.,]\d+)?)\s*$", cleaned)
-        if not match:
-            numbers = re.findall(r"\d+(?:[.,]\d+)?", cleaned)
-            if numbers:
-                match = re.match(r"^(?P<num>.+)$", numbers[-1])
-        if not match:
-            return None
-        try:
-            num = match.group(1).replace(",", ".")
-            return float(num)
-        except (TypeError, ValueError):
-            return None
-
-    def _ab_contract_get_company_base_name(self, contract):
-        name = (contract.name or "").strip()
-        if not name:
-            return ""
-        match = re.match(r"^(.*?)\s*\([^)]*\)\s*$", name)
-        return (match.group(1).strip() if match else name)
-
-    def _ab_contract_extract_pct_from_code(self, code):
-        if not code:
-            return None
-        cleaned = self._ab_contract_normalize_number_text(code.strip())
-        match = re.search(r"(\d+(?:[.,]\d+)?)\s*$", cleaned)
-        if not match:
-            numbers = re.findall(r"\d+(?:[.,]\d+)?", cleaned)
-            if numbers:
-                match = re.match(r"^(?P<num>.+)$", numbers[-1])
-        if not match:
-            return None
-        try:
-            num = match.group(1).replace(",", ".")
-            return float(num)
-        except (TypeError, ValueError):
-            return None
-
     def _ab_contract_get_eplus_customer_id(self, cur):
         """
-        Resolve the contract customer directly from E-Plus when Odoo mapping is missing.
+        Resolve the contract customer directly from E-Plus.
         Returns an integer cust_id or None.
         """
         self.ensure_one()
@@ -167,42 +88,20 @@ class AbSalesHeaderContract(models.Model):
             return None
 
         cur.execute(
-            f"SELECT cc_cust_id, cc_pay_perc FROM Customer_Contracts WHERE cc_id = {PARAM_STR}",
+            f"""
+                SELECT cust_id
+                FROM Customer
+                WHERE cust_parent = (
+                    SELECT cc_cust_id
+                    FROM Customer_Contracts
+                    WHERE cc_id = {PARAM_STR}
+                )
+            """,
             (cc_id,),
         )
         row = cur.fetchone()
-        if not row or not row[0]:
-            return None
-
-        parent_id = int(row[0])
-        target_pct = 0.0
-        if len(row) > 1 and row[1] is not None:
-            try:
-                target_pct = float(row[1])
-            except (TypeError, ValueError):
-                target_pct = 0.0
-        cur.execute(
-            f"""
-                SELECT cust_id, cust_name_ar, cust_code
-                FROM Customer
-                WHERE cust_parent = {PARAM_STR}
-                  AND cust_contract_id = {PARAM_STR}
-            """,
-            (parent_id, cc_id),
-        )
-        rows = cur.fetchall() or []
-
-        for cust_id, cust_name, cust_code in rows:
-            pct = self._ab_contract_extract_pct_from_code(cust_code)
-            if pct is None:
-                pct = self._ab_contract_extract_pct_from_name(cust_name)
-            if pct is None:
-                continue
-            if abs(pct - target_pct) <= 0.0001:
-                return int(cust_id)
-
-        if rows:
-            return int(rows[0][0])
+        if row and row[0]:
+            return int(row[0])
 
         return None
 
@@ -597,7 +496,7 @@ class AbSalesHeaderContract(models.Model):
 
     def write(self, vals):
         res = super().write(vals)
-        if {"contract_id", "customer_id"}.intersection(vals.keys()):
+        if "contract_id" in vals:
             for rec in self:
                 if rec.contract_id:
                     rec._ab_contract_validate()
