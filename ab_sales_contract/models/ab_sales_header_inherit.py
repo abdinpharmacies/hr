@@ -67,41 +67,6 @@ class AbSalesHeaderContract(models.Model):
             return "after_discount"
         return "before_discount" if contract.discount_percentage_rule == "1" else "after_discount"
 
-    def _ab_contract_get_eplus_customer_id(self, cur):
-        """
-        Resolve the contract customer directly from E-Plus.
-        Returns an integer cust_id or None.
-        """
-        self.ensure_one()
-        contract = self.contract_id
-        cc_id = int(contract.eplus_serial or contract.id or 0) if contract else 0
-        if not contract or not cc_id:
-            return None
-
-        cur.execute(
-            f"""
-                SELECT cust_id
-                FROM Customer
-                WHERE cust_parent = (
-                    SELECT cc_cust_id
-                    FROM Customer_Contracts
-                    WHERE cc_id = {PARAM_STR}
-                )
-            """,
-            (cc_id,),
-        )
-        row = cur.fetchone()
-        if row and row[0]:
-            return int(row[0])
-
-        return None
-
-    def _ab_contract_get_customer_eplus_id(self, cur):
-        eplus_id = self._ab_contract_get_eplus_customer_id(cur)
-        if eplus_id:
-            return int(eplus_id)
-        return None
-
     # -------------------------------------------------------------------------
     # Pricing recomputation (header + lines)
     # -------------------------------------------------------------------------
@@ -335,6 +300,7 @@ class AbSalesHeaderContract(models.Model):
 
         contract = self.contract_id
         contract_serial = getattr(contract, "eplus_serial", False) or contract.id or 0
+        contract_customer_id = contract.eplus_cust_id
         try:
             contract_serial = int(contract_serial)
         except (TypeError, ValueError):
@@ -355,7 +321,7 @@ class AbSalesHeaderContract(models.Model):
             ),
         )
 
-        contract_customer_id = self._ab_contract_get_customer_eplus_id(cur)
+
         if contract_customer_id:
             cur.execute(
                 f"UPDATE sales_trans_h SET cust_id = {PARAM_STR} WHERE sth_id = {PARAM_STR}",
@@ -369,7 +335,7 @@ class AbSalesHeaderContract(models.Model):
         if not self.contract_id:
             return
 
-        contract_customer_id = self._ab_contract_get_customer_eplus_id(cur)
+        contract_customer_id = self.contract_id.eplus_cust_id
         if contract_customer_id:
             cur.execute(
                 f"UPDATE sales_deliv_info SET cust_id = {PARAM_STR} WHERE sth_id = {PARAM_STR}",

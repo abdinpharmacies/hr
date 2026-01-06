@@ -30,6 +30,8 @@ class CustomerContracts(models.Model):
     eplus_serial = fields.Integer(index=True)
     last_update_date = fields.Datetime(index=True)
     eplus_create_date = fields.Datetime(index=True)
+    eplus_cust_code = fields.Char(readonly=True)
+    eplus_cust_id = fields.Char(readonly=True)
 
     @api.model
     def _name_search(self, name, args=None, operator='ilike', limit=100, name_get_uid=None):
