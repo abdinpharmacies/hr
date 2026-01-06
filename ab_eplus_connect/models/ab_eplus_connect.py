@@ -323,7 +323,7 @@ class EPlusConnect(models.AbstractModel):
             raise UserError(_("You pass empty server %s") % (server,))
 
         if not is_port_open(server, port):
-            raise UserError(_("No MSSQL at port %s") % port)
+            raise UserError(_("No MSSQL at ip %s port %s") % (sever, port))
 
         user_id = (self.env.uid, server, param_str, charset)
         if validation_timeout is None:
@@ -404,6 +404,7 @@ class EPlusConnect(models.AbstractModel):
                 )
             else:
                 backend = "pymssql"
+
                 def _open_pymssql_connection():
                     return pymssql.connect(
                         server=server,
