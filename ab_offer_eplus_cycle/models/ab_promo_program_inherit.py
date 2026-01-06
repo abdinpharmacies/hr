@@ -62,6 +62,20 @@ class AbPromoProgram(models.Model):
             )
 
     def _customer_off_add_products(self, store, product_serials):
+        sql, params = self._customer_off_add_query(product_serials)
+        with self.connect_eplus(store.ip1, param_str=PARAM_STR) as cnx:
+            cursor = cnx.cursor()
+            cursor.execute(sql, params)
+            cnx.commit()
+
+    def _customer_off_remove_products(self, store, product_serials):
+        sql, params = self._customer_off_remove_query(product_serials)
+        with self.connect_eplus(store.ip1, param_str=PARAM_STR) as cnx:
+            cursor = cnx.cursor()
+            cursor.execute(sql, params)
+            cnx.commit()
+
+    def _customer_off_add_query(self, product_serials):
         placeholders = ",".join([PARAM_STR] * len(product_serials))
         sql = f"""
             insert into Customer_Items (ci_cust_id, ci_itm_id, sec_insert_uid, sec_insert_date)
@@ -74,22 +88,108 @@ class AbPromoProgram(models.Model):
               )
         """
         params = (CUSTOMER_OFF,) + tuple(product_serials) + (CUSTOMER_OFF,)
-        with self.connect_eplus(store.ip1, param_str=PARAM_STR) as cnx:
-            cursor = cnx.cursor()
-            cursor.execute(sql, params)
-            cnx.commit()
+        return sql, params
 
-    def _customer_off_remove_products(self, store, product_serials):
-        placeholders = ",".join(["?"] * len(product_serials))
+    def _customer_off_remove_query(self, product_serials):
+        placeholders = ",".join([PARAM_STR] * len(product_serials))
         sql = f"""
             delete from Customer_Items
             where ci_cust_id={PARAM_STR} and ci_itm_id in ({placeholders})
         """
         params = (CUSTOMER_OFF,) + tuple(product_serials)
-        with self.connect_eplus(store.ip1, param_str=PARAM_STR) as cnx:
-            cursor = cnx.cursor()
-            cursor.execute(sql, params)
-            cnx.commit()
+        return sql, params
+
+    def _apply_customer_off_batch(self, store, offers_info, action):
+        if not offers_info:
+            return False
+
+        offers_with_serials = []
+        all_serials = []
+        for offer, status, event_type in offers_info:
+            serials = [s for s in offer.product_ids.mapped('eplus_serial') if s]
+            if not serials:
+                self._create_msg_log(
+                    store,
+                    reason="No products to update.",
+                    action="skip",
+                    promo_program=offer,
+                    status=status,
+                    event_type=event_type,
+                )
+                continue
+            offers_with_serials.append((offer, status, event_type))
+            all_serials.extend(serials)
+
+        if not all_serials:
+            return False
+        if not store.ip1:
+            for offer, status, event_type in offers_with_serials:
+                self._create_msg_log(
+                    store,
+                    reason="Missing store IP (ip1).",
+                    action="warning",
+                    promo_program=offer,
+                    status="failed",
+                    event_type=event_type,
+                )
+            return False
+
+        all_serials = list(dict.fromkeys(all_serials))
+        try:
+            if action == "add":
+                sql, params = self._customer_off_add_query(all_serials)
+            elif action == "remove":
+                sql, params = self._customer_off_remove_query(all_serials)
+            else:
+                raise ValueError(f"Unknown action: {action}")
+            with self.connect_eplus(store.ip1, param_str=PARAM_STR) as cnx:
+                cursor = cnx.cursor()
+                cursor.execute(sql, params)
+                cnx.commit()
+            for offer, status, event_type in offers_with_serials:
+                self._create_msg_log(
+                    store,
+                    reason="Customer_OFF updated.",
+                    action="success",
+                    promo_program=offer,
+                    status=status,
+                    event_type=event_type,
+                )
+            return True
+        except UserError as ex:
+            _logger.warning(
+                "ab_offer_eplus_cycle: store %s CUSTOMER_OFF %s failed: %s",
+                store.id,
+                action,
+                ex,
+            )
+            for offer, status, event_type in offers_with_serials:
+                self._create_msg_log(
+                    store,
+                    reason=str(ex),
+                    action="connect_failed",
+                    promo_program=offer,
+                    status=status,
+                    event_type=event_type,
+                )
+            return False
+        except Exception as ex:
+            _logger.error(
+                "ab_offer_eplus_cycle: unexpected error for store %s CUSTOMER_OFF %s: %r",
+                store.id,
+                action,
+                ex,
+            )
+            for offer, status, event_type in offers_with_serials:
+                self._create_msg_log(
+                    store,
+                    reason="Store connection failed.",
+                    action="connect_failed",
+                    promo_program=offer,
+                    status=status,
+                    event_type=event_type,
+                )
+            return False
 
     def _apply_customer_off_operation(
             self,
@@ -229,38 +329,39 @@ class AbPromoProgram(models.Model):
             )
             if not store_offers:
                 continue
+            last_logs = OfferLog.search(
+                [
+                    ("store_id", "=", store.id),
+                    ("promo_program_id", "in", store_offers.ids),
+                    ("status", "!=", False),
+                ],
+                order="logged_at DESC",
+            )
+            last_status_by_promo = {}
+            for log in last_logs:
+                promo_id = log.promo_program_id.id
+                if promo_id not in last_status_by_promo:
+                    last_status_by_promo[promo_id] = log.status
 
+            offers_to_start = []
+            offers_to_end = []
             for rec in store_offers:
                 current_status = rec.status or "pending"
-                last_log = OfferLog.search(
-                    [
-                        ("store_id", "=", store.id),
-                        ("promo_program_id", "=", rec.id),
-                        ("status", "!=", False),
-                    ],
-                    order="logged_at DESC",
-                    limit=1,
-                )
-                last_status = last_log.status if last_log else None
+                last_status = last_status_by_promo.get(rec.id)
 
                 if current_status == "running":
                     if last_status == "running":
                         continue
-                    rec.start_offer_for_customer_off(
-                        rec.product_ids,
-                        stores=store,
-                        status=current_status,
-                        event_type="promo_deactivate",
-                    )
+                    offers_to_start.append((rec, current_status, "promo_deactivate"))
                 else:
                     if last_status == current_status:
                         continue
-                    rec.end_offer_for_customer_off(
-                        rec.product_ids,
-                        stores=store,
-                        status=current_status,
-                        event_type="promo_activate",
-                    )
+                    offers_to_end.append((rec, current_status, "promo_activate"))
+
+            if offers_to_start:
+                self._apply_customer_off_batch(store, offers_to_start, action="remove")
+            if offers_to_end:
+                self._apply_customer_off_batch(store, offers_to_end, action="add")
 
     def unlink(self):
         if any(record.status != "pending" for record in self):
