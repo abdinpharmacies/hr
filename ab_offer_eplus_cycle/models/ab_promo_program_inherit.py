@@ -53,6 +53,7 @@ class AbPromoProgram(models.Model):
                 last_log.write(values)
             else:
                 OfferLog.create(values)
+
         except Exception as ex:
             _logger.error(repr(ex))
             _logger.warning(
@@ -60,6 +61,7 @@ class AbPromoProgram(models.Model):
                 store.id,
                 msg,
             )
+        self.env.cr.commit()
 
     def _customer_off_add_products(self, store, product_serials):
         sql, params = self._customer_off_add_query(product_serials)
