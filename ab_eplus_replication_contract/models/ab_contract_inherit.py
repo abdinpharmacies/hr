@@ -8,12 +8,33 @@ _logger = logging.getLogger(__name__)
 
 EPLUS_SERVER_IP = config.get("bconnect_ip1")
 EPLUS_CONTRACT_SQL = """
-                     select case c.cust_active when 1 then 1 else 0 end as active,
-                            c.cust_name_ar,
-                            cc.*
-                     from Customer_Contracts cc
-                              join Customer c on cc.cc_cust_id = c.cust_id
-                     where c.cust_name_ar not like '%عروض%' \
+WITH x AS (
+    SELECT
+        CASE cp.cust_active WHEN 1 THEN 1 ELSE 0 END AS active,
+        cp.cust_name_ar,
+        cp.cust_code AS parent_code,
+
+        c.cust_id AS child_cust_id,
+        c.cust_code AS child_cust_code,
+        c.cust_contract_id,
+
+        cc.*,
+
+        ROW_NUMBER() OVER (
+            PARTITION BY cc.cc_id
+            ORDER BY c.cust_id DESC   -- ← اختار مين؟ (غيّرها حسب منطقك)
+        ) AS rn
+    FROM Customer_Contracts cc
+    LEFT JOIN Customer cp
+        ON cp.cust_id = cc.cc_cust_id
+    LEFT JOIN Customer c
+        ON c.cust_parent = cp.cust_id
+       AND c.cust_contract_id = cc.cc_id
+    WHERE cp.cust_name_ar NOT LIKE '%عروض%'
+)
+SELECT *
+FROM x
+WHERE rn = 1; 
                      """
 
 
@@ -76,8 +97,10 @@ class AbContract(models.Model):
 
         return {
             "eplus_serial": row.get("cc_id"),
-            "name": f"{row.get('cust_name_ar')} - {odoo_cc_pay_perc_rule} ({row.get("cc_pay_perc")} %)",
+            "name": f"{row.get('cust_name_ar')} - {row.get('child_cust_code')} - {odoo_cc_pay_perc_rule} ({row.get("cc_pay_perc")} %)",
             "paid_percentage": row.get("cc_pay_perc"),
+            "eplus_cust_code": row.get("child_cust_code"),
+            "eplus_cust_id": row.get("child_cust_id"),
             "paid_amount": row.get("cc_pay_value"),
             "discount_percentage_rule": odoo_cc_pay_perc_rule,
             "max_company_to_pay": row.get("cc_max_bill_value"),
