@@ -1077,7 +1077,7 @@ class AbdinSalesHeader(models.Model):
             try:
                 with rec.connect_eplus(
                         server=store_ip,
-                        autocommit=True,
+                        autocommit=False,
                         charset='UTF-8',
                         param_str=PARAM_STR,
                 ):
