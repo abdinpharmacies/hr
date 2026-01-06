@@ -1,6 +1,5 @@
 import logging
 
-import pymssql
 from odoo import fields, models
 from odoo.exceptions import ValidationError
 
@@ -8,18 +7,12 @@ CUSTOMER_OFF = 76533
 
 _logger = logging.getLogger(__name__)
 
+PARAM_STR = '?'
+
 
 class AbPromoProgram(models.Model):
-    _inherit = "ab_promo_program"
-
-    def mssql_branch_connect(self, store_ip):
-        return pymssql.connect(
-            server=store_ip,
-            user="repl",
-            password="2020ePlu$@BC0nnect",
-            database="Genius",
-            charset="CP1256",
-        )
+    _name = "ab_promo_program"
+    _inherit = ["ab_promo_program", 'ab_eplus_connect']
 
     def _normalize_products(self, products=None):
         Product = self.env["ab_product"]
@@ -36,7 +29,7 @@ class AbPromoProgram(models.Model):
         if stores is None:
             stores = self.store_ids
             if not stores:
-                stores = Store.search([("active", "=", True),('allow_sale', '=', True)])
+                stores = Store.search([("active", "=", True), ('allow_sale', '=', True)])
             return stores
         if isinstance(stores, models.BaseModel):
             return stores
@@ -65,13 +58,13 @@ class AbPromoProgram(models.Model):
         return serials
 
     def _create_msg_log(
-        self,
-        store,
-        reason,
-        action=None,
-        promo_program=None,
-        status=None,
-        event_type=None,
+            self,
+            store,
+            reason,
+            action=None,
+            promo_program=None,
+            status=None,
+            event_type=None,
     ):
         if not store:
             return
@@ -111,43 +104,43 @@ class AbPromoProgram(models.Model):
             )
 
     def _customer_off_add_products(self, store, product_serials):
-        placeholders = ",".join(["%s"] * len(product_serials))
+        placeholders = ",".join([PARAM_STR] * len(product_serials))
         sql = f"""
             insert into Customer_Items (ci_cust_id, ci_itm_id, sec_insert_uid, sec_insert_date)
-            select %s, ic.itm_id, '3', getdate()
+            select {PARAM_STR}, ic.itm_id, '3', getdate()
             from Item_Catalog ic
             where ic.itm_id in ({placeholders})
               and not exists (
                   select 1 from Customer_Items ci
-                  where ci.ci_cust_id=%s and ci.ci_itm_id=ic.itm_id
+                  where ci.ci_cust_id={PARAM_STR} and ci.ci_itm_id=ic.itm_id
               )
         """
         params = (CUSTOMER_OFF,) + tuple(product_serials) + (CUSTOMER_OFF,)
-        with self.mssql_branch_connect(store.ip1) as cnx:
+        with self.connect_eplus(param_str=PARAM_STR) as cnx:
             cursor = cnx.cursor()
             cursor.execute(sql, params)
             cnx.commit()
 
     def _customer_off_remove_products(self, store, product_serials):
-        placeholders = ",".join(["%s"] * len(product_serials))
+        placeholders = ",".join(["?"] * len(product_serials))
         sql = f"""
             delete from Customer_Items
-            where ci_cust_id=%s and ci_itm_id in ({placeholders})
+            where ci_cust_id={PARAM_STR} and ci_itm_id in ({placeholders})
         """
         params = (CUSTOMER_OFF,) + tuple(product_serials)
-        with self.mssql_branch_connect(store.ip1) as cnx:
+        with self.connect_eplus(param_str=PARAM_STR) as cnx:
             cursor = cnx.cursor()
             cursor.execute(sql, params)
             cnx.commit()
 
     def _apply_customer_off_operation(
-        self,
-        stores,
-        product_serials,
-        action,
-        promo_program=None,
-        status=None,
-        event_type=None,
+            self,
+            stores,
+            product_serials,
+            action,
+            promo_program=None,
+            status=None,
+            event_type=None,
     ):
         if not stores:
             _logger.warning("ab_offer_eplus_cycle: no stores configured for CUSTOMER_OFF update.")
@@ -191,7 +184,7 @@ class AbPromoProgram(models.Model):
                     status=status,
                     event_type=event_type,
                 )
-            except (pymssql.InterfaceError, pymssql.OperationalError):
+            except Exception as ex:
                 _logger.exception(
                     "ab_offer_eplus_cycle: failed to connect to store %s for CUSTOMER_OFF %s",
                     store.id,
@@ -224,11 +217,11 @@ class AbPromoProgram(models.Model):
         return ok
 
     def end_offer_for_customer_off(
-        self,
-        products=None,
-        stores=None,
-        status=None,
-        event_type=None,
+            self,
+            products=None,
+            stores=None,
+            status=None,
+            event_type=None,
     ):
         for rec in self:
             product_serials = rec._get_product_eplus_serials(products)
@@ -243,11 +236,11 @@ class AbPromoProgram(models.Model):
             )
 
     def start_offer_for_customer_off(
-        self,
-        products=None,
-        stores=None,
-        status=None,
-        event_type=None,
+            self,
+            products=None,
+            stores=None,
+            status=None,
+            event_type=None,
     ):
         for rec in self:
             product_serials = rec._get_product_eplus_serials(products)
