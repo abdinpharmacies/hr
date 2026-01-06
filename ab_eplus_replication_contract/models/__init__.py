@@ -1,3 +1,3 @@
-from . import ab_contract
+from . import ab_contract_inherit
 
 
