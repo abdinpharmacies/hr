@@ -283,25 +283,14 @@ class AbSalesHeaderContract(models.Model):
         "line_ids.sell_price",
         "line_ids.ab_contract_gross_amount",
         "line_ids.net_amount",
+        "contract_id",
         "cust_pay",
     )
     def compute_totals(self):
-        """
-        Keep existing totals, but:
-        - `total_price` = gross sum (before contract discounts)
-        - `total_net_amount` = customer share when contract is set
-        """
+        super().compute_totals()
         for header in self:
-            gross_total = 0.0
-            for line in header.line_ids:
-                gross_total += float(line.ab_contract_gross_amount or (float(line.qty or 0.0) * float(line.sell_price or 0.0)))
-
-            header.total_price = gross_total
             if header.contract_id:
                 header.total_net_amount = float(header.cust_pay or 0.0)
-            else:
-                header.total_net_amount = sum(header.line_ids.mapped("net_amount"))
-            header.number_of_products = len(header.line_ids)
 
     # -------------------------------------------------------------------------
     # E-Plus push totals (keep DB header totals consistent when contract is set)
