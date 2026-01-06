@@ -215,7 +215,7 @@ class AbSalesHeaderPromo(models.Model):
     def compute_totals(self):
         super().compute_totals()
         for header in self:
-            if header.amount_total_after_promo:
+            if  header.applied_program_ids:
                 header.total_net_amount = header.amount_total_after_promo
 
     def _auto_apply_programs(self):
