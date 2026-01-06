@@ -101,18 +101,34 @@ class AbPromoProgram(models.Model):
         params = (CUSTOMER_OFF,) + tuple(product_serials)
         return sql, params
 
-    def _apply_customer_off_batch(self, store, offers_info, action):
+    def _apply_customer_off_batch(
+            self,
+            store,
+            offers_info,
+            action,
+            exclude_serials=None,
+            excluded_reason=None,
+    ):
         if not offers_info:
             return False
 
+        exclude_serials = set(exclude_serials or [])
         offers_with_serials = []
         all_serials = []
         for offer, status, event_type in offers_info:
-            serials = [s for s in offer.product_ids.mapped('eplus_serial') if s]
+            raw_serials = [s for s in offer.product_ids.mapped('eplus_serial') if s]
+            if exclude_serials:
+                serials = [s for s in raw_serials if s not in exclude_serials]
+            else:
+                serials = raw_serials
             if not serials:
+                if raw_serials and exclude_serials:
+                    reason = excluded_reason or "Skipped due to running offer."
+                else:
+                    reason = "No products to update."
                 self._create_msg_log(
                     store,
-                    reason="No products to update.",
+                    reason=reason,
                     action="skip",
                     promo_program=offer,
                     status=status,
@@ -331,6 +347,13 @@ class AbPromoProgram(models.Model):
             )
             if not store_offers:
                 continue
+            running_serials = set(
+                s
+                for s in store_offers.filtered(lambda o: o.status == "running")
+                .mapped("product_ids")
+                .mapped("eplus_serial")
+                if s
+            )
             last_logs = OfferLog.search(
                 [
                     ("store_id", "=", store.id),
@@ -363,7 +386,13 @@ class AbPromoProgram(models.Model):
             if offers_to_start:
                 self._apply_customer_off_batch(store, offers_to_start, action="remove")
             if offers_to_end:
-                self._apply_customer_off_batch(store, offers_to_end, action="add")
+                self._apply_customer_off_batch(
+                    store,
+                    offers_to_end,
+                    action="add",
+                    exclude_serials=running_serials,
+                    excluded_reason="Skipped due to running offer.",
+                )
 
     def unlink(self):
         if any(record.status != "pending" for record in self):
