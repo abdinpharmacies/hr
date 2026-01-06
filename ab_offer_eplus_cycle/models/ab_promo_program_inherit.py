@@ -12,50 +12,7 @@ PARAM_STR = '?'
 
 class AbPromoProgram(models.Model):
     _name = "ab_promo_program"
-    _inherit = ["ab_promo_program", 'ab_eplus_connect']
-
-    def _normalize_products(self, products=None):
-        Product = self.env["ab_product"]
-        if products is None:
-            return self.product_ids
-        if isinstance(products, models.BaseModel):
-            return products
-        if isinstance(products, (list, tuple, set)):
-            return Product.browse(list(products))
-        return Product.browse([products])
-
-    def _normalize_stores(self, stores=None):
-        Store = self.env["ab_store"]
-        if stores is None:
-            stores = self.store_ids
-            if not stores:
-                stores = Store.search([("active", "=", True), ('allow_sale', '=', True)])
-            return stores
-        if isinstance(stores, models.BaseModel):
-            return stores
-        if isinstance(stores, (list, tuple, set)):
-            return Store.browse(list(stores))
-        return Store.browse([stores])
-
-    def _get_product_eplus_serials(self, products=None):
-        products = self._normalize_products(products)
-        serials = []
-        missing = self.env["ab_product"]
-        for product in products:
-            try:
-                serial = int(product.eplus_serial or 0)
-            except Exception:
-                serial = 0
-            if serial:
-                serials.append(serial)
-            else:
-                missing |= product
-        if missing:
-            _logger.warning(
-                "ab_offer_eplus_cycle: missing eplus_serial for products %s",
-                missing.ids,
-            )
-        return serials
+    _inherit = ['ab_eplus_connect', "ab_promo_program"]
 
     def _create_msg_log(
             self,
@@ -96,7 +53,8 @@ class AbPromoProgram(models.Model):
                 last_log.write(values)
             else:
                 OfferLog.create(values)
-        except Exception:
+        except Exception as ex:
+            _logger.error(repr(ex))
             _logger.warning(
                 "ab_offer_eplus_cycle: failed to log for store %s: %s",
                 store.id,
@@ -185,6 +143,7 @@ class AbPromoProgram(models.Model):
                     event_type=event_type,
                 )
             except Exception as ex:
+                _logger.error(repr(ex))
                 _logger.exception(
                     "ab_offer_eplus_cycle: failed to connect to store %s for CUSTOMER_OFF %s",
                     store.id,
@@ -194,21 +153,6 @@ class AbPromoProgram(models.Model):
                     store,
                     reason="Store connection failed.",
                     action="connect_failed",
-                    promo_program=promo_program,
-                    status="failed",
-                    event_type=event_type,
-                )
-                ok = False
-            except Exception:
-                _logger.exception(
-                    "ab_offer_eplus_cycle: failed CUSTOMER_OFF %s for store %s",
-                    action,
-                    store.id,
-                )
-                self._create_msg_log(
-                    store,
-                    reason="Customer_OFF update failed.",
-                    action="danger",
                     promo_program=promo_program,
                     status="failed",
                     event_type=event_type,
@@ -224,8 +168,8 @@ class AbPromoProgram(models.Model):
             event_type=None,
     ):
         for rec in self:
-            product_serials = rec._get_product_eplus_serials(products)
-            target_stores = rec._normalize_stores(stores)
+            product_serials = products and products.mapped('eplus_serial')
+            target_stores = stores
             rec._apply_customer_off_operation(
                 target_stores,
                 product_serials,
@@ -243,8 +187,8 @@ class AbPromoProgram(models.Model):
             event_type=None,
     ):
         for rec in self:
-            product_serials = rec._get_product_eplus_serials(products)
-            target_stores = rec._normalize_stores(stores)
+            product_serials = products and products.mapped('eplus_serial')
+            target_stores = stores
             rec._apply_customer_off_operation(
                 target_stores,
                 product_serials,
