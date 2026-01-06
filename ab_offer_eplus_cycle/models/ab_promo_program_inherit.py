@@ -1,7 +1,7 @@
 import logging
 
 from odoo import fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import ValidationError, UserError
 
 CUSTOMER_OFF = 76533
 
@@ -142,12 +142,28 @@ class AbPromoProgram(models.Model):
                     status=status,
                     event_type=event_type,
                 )
-            except Exception as ex:
-                _logger.error(repr(ex))
-                _logger.exception(
-                    "ab_offer_eplus_cycle: failed to connect to store %s for CUSTOMER_OFF %s",
+            except UserError as ex:
+                _logger.warning(
+                    "ab_offer_eplus_cycle: store %s CUSTOMER_OFF %s failed: %s",
                     store.id,
                     action,
+                    ex,
+                )
+                self._create_msg_log(
+                    store,
+                    reason=str(ex),
+                    action="connect_failed",
+                    promo_program=promo_program,
+                    status="failed",
+                    event_type=event_type,
+                )
+                ok = False
+            except Exception as ex:
+                _logger.error(
+                    "ab_offer_eplus_cycle: unexpected error for store %s CUSTOMER_OFF %s: %r",
+                    store.id,
+                    action,
+                    ex,
                 )
                 self._create_msg_log(
                     store,
