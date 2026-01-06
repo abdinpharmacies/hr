@@ -116,7 +116,7 @@ class AbPromoProgram(models.Model):
               )
         """
         params = (CUSTOMER_OFF,) + tuple(product_serials) + (CUSTOMER_OFF,)
-        with self.connect_eplus(param_str=PARAM_STR) as cnx:
+        with self.connect_eplus(store.ip1, param_str=PARAM_STR) as cnx:
             cursor = cnx.cursor()
             cursor.execute(sql, params)
             cnx.commit()
@@ -128,7 +128,7 @@ class AbPromoProgram(models.Model):
             where ci_cust_id={PARAM_STR} and ci_itm_id in ({placeholders})
         """
         params = (CUSTOMER_OFF,) + tuple(product_serials)
-        with self.connect_eplus(param_str=PARAM_STR) as cnx:
+        with self.connect_eplus(store.ip1, param_str=PARAM_STR) as cnx:
             cursor = cnx.cursor()
             cursor.execute(sql, params)
             cnx.commit()
