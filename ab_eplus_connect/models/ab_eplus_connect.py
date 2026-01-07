@@ -325,7 +325,7 @@ class EPlusConnect(models.AbstractModel):
         if not is_port_open(server, port):
             raise UserError(_("No MSSQL at ip %s port %s") % (server, port))
 
-        user_id = (self.env.uid, server, param_str, charset)
+        user_id = (self.env.uid, server, param_str, charset, autocommit)
         if validation_timeout is None:
             validation_timeout = DEFAULT_VALIDATE_TIMEOUT
         if connect_timeout is None:
