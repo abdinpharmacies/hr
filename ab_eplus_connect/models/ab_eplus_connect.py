@@ -58,7 +58,8 @@ def _get_int_config(key, default):
         if val is None:
             return default
         return int(val)
-    except Exception:
+    except Exception as ex:
+        _logger.info(repr(ex))
         return default
 
 
@@ -84,7 +85,8 @@ class EPlusConnect(models.AbstractModel):
         password = cipher.decrypt(encrypted_password).decode('utf-8')
         return password
 
-    def _validate_connection_now(self, conn, max_seconds):
+    @staticmethod
+    def _validate_connection_now(conn, max_seconds):
         ok = False
         start = time.monotonic()
         cursor = None
@@ -96,12 +98,14 @@ class EPlusConnect(models.AbstractModel):
                     try:
                         prev_conn_timeout = conn.timeout
                         conn.timeout = max_seconds
-                    except Exception:
+                    except Exception as ex:
+                        _logger.info(repr(ex))
                         prev_conn_timeout = None
                 if hasattr(cursor, "timeout"):
                     try:
                         cursor.timeout = max_seconds
-                    except Exception:
+                    except Exception as ee:
+                        _logger.info(repr(ee))
                         pass
             cursor.execute('SELECT 1')
             elapsed = time.monotonic() - start
@@ -121,12 +125,14 @@ class EPlusConnect(models.AbstractModel):
             if cursor:
                 try:
                     cursor.close()
-                except Exception:
+                except Exception as ee:
+                    _logger.info(repr(ee))
                     pass
             if prev_conn_timeout is not None and hasattr(conn, "timeout"):
                 try:
                     conn.timeout = prev_conn_timeout
-                except Exception:
+                except Exception as ee:
+                    _logger.info(repr(ee))
                     pass
         return ok
 
@@ -179,7 +185,8 @@ class EPlusConnect(models.AbstractModel):
             if max_seconds and hasattr(cursor, "timeout"):
                 try:
                     cursor.timeout = max_seconds
-                except Exception:
+                except Exception as ee:
+                    _logger.info(repr(ee))
                     pass
             cursor.execute('SELECT 1')
             cursor.fetchone()
@@ -193,12 +200,14 @@ class EPlusConnect(models.AbstractModel):
             if cursor:
                 try:
                     cursor.close()
-                except Exception:
+                except Exception as ee:
+                    _logger.info(repr(ee))
                     pass
             if conn:
                 try:
                     conn.close()
-                except Exception:
+                except Exception as ee:
+                    _logger.info(repr(ee))
                     pass
         return ok
 
@@ -292,7 +301,8 @@ class EPlusConnect(models.AbstractModel):
             if isinstance(arg, (bytes, bytearray)):
                 try:
                     arg = arg.decode("utf-8", errors="ignore")
-                except Exception:
+                except Exception as ee:
+                    _logger.info(repr(ee))
                     continue
             if not isinstance(arg, str):
                 continue
@@ -334,6 +344,7 @@ class EPlusConnect(models.AbstractModel):
             connect_timeout = min(connect_timeout, validation_timeout)
 
         probe_password = password or self.decrypt_password()
+        # noinspection PyTypeChecker
         probe_key = ("probe",) + user_id
         if not self.is_connection_valid(
                 None,
@@ -433,7 +444,8 @@ class EPlusConnect(models.AbstractModel):
                 self._connection_pool.pop(user_id, None)
                 try:
                     conn.close()
-                except Exception:
+                except Exception as ee:
+                    _logger.info(repr(ee))
                     pass
                 raise UserError(_("Connection is too slow or unavailable."))
             if not self.is_connection_valid(
@@ -445,7 +457,8 @@ class EPlusConnect(models.AbstractModel):
                 self._connection_pool.pop(user_id, None)
                 try:
                     conn.close()
-                except Exception:
+                except Exception as ee:
+                    _logger.info(repr(ee))
                     pass
                 raise UserError(_("Connection is too slow or unavailable."))
 
@@ -468,7 +481,8 @@ class EPlusConnect(models.AbstractModel):
             # Optionally close the connection if needed (e.g., on logout)
             pass
 
-    def _format_db_error(self, ex):
+    @staticmethod
+    def _format_db_error(ex):
         parts = []
         for a in getattr(ex, "args", []):
             if isinstance(a, (bytes, bytearray)):
@@ -476,7 +490,8 @@ class EPlusConnect(models.AbstractModel):
                     try:
                         parts.append(a.decode(enc, errors="replace"))
                         break
-                    except Exception:
+                    except Exception as ee:
+                        _logger.info(repr(ee))
                         continue
                 else:
                     parts.append(repr(a))
@@ -485,15 +500,16 @@ class EPlusConnect(models.AbstractModel):
         name = ex.__class__.__name__
         return f"{name}: " + " | ".join(parts) if parts else f"{name}: {ex!r}"
 
-    def _attach_sql_message_logger(self, conn, backend):
+    @staticmethod
+    def _attach_sql_message_logger(conn, backend):
         try:
             if backend == "pymssql":
                 low = getattr(conn, "_conn", None)  # _mssql.MSSQLConnection
                 if low is not None:
                     def _msgh(msgstate, severity, srvname, procname, line, msgtext):
                         _logger.error(
-                            "MSSQL msg sev=%s state=%s proc=%s line=%s: %s",
-                            severity, msgstate, procname, line, msgtext
+                            "MSSQL msg sev=%s srvname=%s state=%s proc=%s line=%s: %s",
+                            severity, srvname, msgstate, procname, line, msgtext
                         )
 
                     low.set_msghandler(_msgh)
@@ -503,7 +519,7 @@ class EPlusConnect(models.AbstractModel):
             #         conn.setencoding("utf-8")
             #         conn.setdecoding(pyodbc.SQL_WCHAR, encoding="utf-8")
             #         conn.setdecoding(pyodbc.SQL_CHAR, encoding="utf-8")
-            #     except Exception:
+            #     except Exception as ee:
             #         pass
         except Exception as e:
             _logger.warning("Could not attach SQL message logger: %r", e)
@@ -513,6 +529,7 @@ class EPlusConnect(models.AbstractModel):
         try:
             return text.encode('cp1256', errors='replace')
         except Exception as ex:
+            _logger.info(repr(ex))
             return text
 
 
@@ -537,7 +554,8 @@ class FetchAllDictCursor:
         # Fallback: ensure cursor closes
         try:
             self._c.close()
-        except Exception:
+        except Exception as ee:
+            _logger.info(repr(ee))
             pass
         return False  # do not suppress exceptions
 
@@ -608,7 +626,8 @@ class ConnectionProxy:
             self._cn = new_conn
             try:
                 old_conn.close()
-            except Exception:
+            except Exception as ee:
+                _logger.info(repr(ee))
                 pass
             return True
         return False
@@ -672,11 +691,12 @@ class ReconnectingCursor:
     def __exit__(self, exc_type, exc, tb):
         exit_ = getattr(self._c, "__exit__", None)
         if exit_:
+            # noinspection PyArgumentList
             return exit_(exc_type, exc, tb)
         try:
             self._c.close()
-        except Exception:
-            pass
+        except Exception as ex:
+            _logger.info(repr(ex))
         return False
 
     def __getattr__(self, name):
