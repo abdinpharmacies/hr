@@ -562,6 +562,10 @@ class AbdinSalesHeader(models.Model):
                 pc_name=pc_name,
                 bill_typ=bill_typ,
             )
+            if not self._sales_trans_h_exists(cur=cur, sth_id=sth_id):
+                raise UserError(
+                    _("Header insert failed; header record not found (sth_id=%s).") % sth_id
+                )
 
             # 2) Details
             lines_count = self._insert_sales_trans_d(
@@ -615,6 +619,13 @@ class AbdinSalesHeader(models.Model):
     def _get_sales_trans_h_notice(self):
         self.ensure_one()
         return self.description or ''
+
+    def _sales_trans_h_exists(self, cur, sth_id):
+        cur.execute(
+            f"SELECT 1 FROM sales_trans_h WITH (UPDLOCK, HOLDLOCK) WHERE sth_id = {PARAM_STR}",
+            (int(sth_id),),
+        )
+        return bool(cur.fetchone())
 
     def _insert_sales_trans_h(self, cur, totals, emp_code, pc_name, bill_typ):
         self.ensure_one()
