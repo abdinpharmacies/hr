@@ -8,7 +8,7 @@
     'depends': ['base', 'ab_hr', 'ab_cities', 'website', 'mail'],
     'data': [
         'security/ir.model.access.csv',
-        'views/ab_hr_application.xml',
+        # 'views/ab_hr_application.xml',
         'views/ab_hr_application_report.xml',
         'views/website_application_templates.xml',
         'views/ab_hr_interviews.xml',
