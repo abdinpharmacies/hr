@@ -87,8 +87,8 @@ class hrabdin(models.Model):
                 raise ValidationError("Invalid Birth Date-Age Must Be Over 18 Years Old")
             if len(record.mobile) != 11:
                 raise ValidationError("Invalid mobile Number")
-            if record.expected_salary > 30000:
-                raise ValidationError("The maximum salary is 30000")
+            if record.expected_salary > 100000:
+                raise ValidationError("The maximum salary is 100000")
             if record.morning != True and record.evening != True and record.after_midnight != True:
                 raise ValidationError("Please select At least one work shift")
 

@@ -25,27 +25,26 @@
                                 <div class="row g-3">
 
                                     <div class="col-md-8">
-                                        <label class="form-label">Full Name *</label>
-                                        <input class="form-control" name="name" required="required"/>
+                                        <label class="form-label">Full Name (Arabic – 4 Words) *</label>
+                                        <input class="form-control" name="name" required="required" pattern="^([\u0600-\u06FF]+(\s+|$)){4,}$" minlength="15" maxlength="500" title="Please enter a full name in Arabic with at least 4 words" t-att-value="post.get('name') if post else ''"/>
                                     </div>
-
                                     <div class="col-md-4">
                                         <label class="form-label">National ID *</label>
-                                        <input class="form-control" name="national_identity" required="required"/>
+                                        <input name="national_identity" class="form-control" required="required" inputmode="numeric" pattern="\d{14}" minlength="14" maxlength="14" title="National ID must be exactly 14 digits"/>
                                     </div>
 
                                     <div class="col-md-6">
                                         <label class="form-label">Mobile *</label>
-                                        <input class="form-control" name="mobile" required="required"/>
+                                        <input name="mobile" class="form-control" required="required" inputmode="numeric" pattern="\d{11}" minlength="11" maxlength="11" title="Mobile number must be exactly 11 digits"/>
                                     </div>
 
                                     <div class="col-md-6">
                                         <label class="form-label">Email</label>
-                                        <input class="form-control" name="email" type="email"/>
+                                        <input class="form-control" name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" pattern="^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$" title="Please enter a valid email address" t-att-value="post.get('email') if post else ''"/>
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label">Birth Date *</label>
-                                        <input type="date" class="form-control" name="birth_date" required="required"/>
+                                        <input type="date" class="form-control" name="birth_date" required="required" t-att-max="max_birth_date" title="Age must be 18+"/>
                                     </div>
 
                                     <div class="col-md-4">
@@ -92,7 +91,7 @@
 
                                     <div class="col-md-4">
                                         <label class="form-label">Qualification *</label>
-                                        <input class="form-control" name="qualification" required="required"/>
+                                        <input class="form-control" name="qualification" pattern="^[\u0600-\u06FF\s]+$" minlength="5" maxlength="500" title="Please enter a valid Arabic qualification" required="required"/>
                                     </div>
 
                                     <div class="col-md-4">
@@ -126,7 +125,8 @@
 
                                     <div class="col-md-3">
                                         <label class="form-label">Expected Salary *</label>
-                                        <input type="number" class="form-control" name="expected_salary" required="required"/>
+                                        <input type="number" class="form-control" name="expected_salary" required="required" min="0" max="100000" step="1" title="Maximum salary allowed is 30000"/>
+
                                     </div>
 
                                     <div class="col-md-6">
@@ -150,7 +150,7 @@
 
                                     <div class="col-12">
                                         <label class="form-label">Address *</label>
-                                        <input class="form-control" name="address" required="required"/>
+                                        <input class="form-control" name="address" pattern="^[\u0600-\u06FF\s]+$" minlength="5" maxlength="500" title="Please enter a valid Arabic address" required="required"/>
                                     </div>
 
 

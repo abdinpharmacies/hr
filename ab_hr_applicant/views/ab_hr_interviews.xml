@@ -1,17 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <data>
-
         <record id="ab_hr_interviews_list_view" model="ir.ui.view">
-            <field name="name">ab.hr.interviews.list</field>
+            <field name="name">ab_hr_interviews_list</field>
             <field name="model">ab_hr_interviews</field>
             <field name="arch" type="xml">
-                <list>
+                <list string="Interviews" default_order="interview_date desc">
                     <field name="applicant_id"/>
                     <field name="interviewer_id"/>
                     <field name="interview_date"/>
-                    <field name="action"/>
-                    <field name="active"/>
+                    <field name="action" widget="badge" decoration-danger="action in ('rejected','s_list')" decoration-info="action in ('training','advanced_training','duplicated_training','re_appraisal_interview')" decoration-success="action in ('accepted_job_offer','accepted_short_list','accepted_waiting_list')" decoration-warning="action in ('archived')"/>
+                    <field name="store_id" optional="show"/>
+                    <field name="starting_date" optional="hide"/>
+                    <field name="ending_date" optional="hide"/>
+                    <field name="from_hour" widget="float_time" optional="hide"/>
+                    <field name="to_hour" widget="float_time" optional="hide"/>
+                    <field name="active" optional="hide"/>
                 </list>
             </field>
         </record>
@@ -34,10 +38,10 @@
 
                         <group>
                             <group string="Schedule">
-                                <field name="applicant_id" required="1"/>
-                                <field name="interviewer_id" required="1"/>
+                                <!-- <field name="applicant_id" required="1"/>
+                                <field name="interviewer_id" required="1"/> -->
                                 <field name="interview_date" required="1"/>
-                                <field name="active"/>
+                                <!-- <field name="active"/> -->
                             </group>
                         </group>
                         <group string="Result" invisible="1">
@@ -53,105 +57,34 @@
                 </form>
             </field>
         </record>
-
-
-        <record id="ab_hr_interviews_form_result_view" model="ir.ui.view">
-            <field name="name">ab.hr.interviews.form.result</field>
-            <field name="model">ab_hr_interviews</field>
-            <field name="arch" type="xml">
-                <form string="Interview Result">
-                    <sheet>
-
-                        <widget name="web_ribbon" title="Accepted-Job Offer" bg_color="text-bg-success" invisible="action != 'accepted_job_offer'"/>
-                        <widget name="web_ribbon" title="Accepted-Short List" bg_color="text-bg-success" invisible="action != 'accepted_short_list'"/>
-                        <widget name="web_ribbon" title="Accepted-Waiting List" bg_color="text-bg-success" invisible="action != 'accepted_waiting_list'"/>
-                        <widget name="web_ribbon" title="Training" bg_color="text-bg-info" invisible="action != 'training'"/>
-                        <widget name="web_ribbon" title="Advanced Training" bg_color="text-bg-info" invisible="action != 'advanced_training'"/>
-                        <widget name="web_ribbon" title="Duplicated Training" bg_color="text-bg-info" invisible="action != 'duplicated_training'"/>
-                        <widget name="web_ribbon" title="Re-Appraisal Interview" bg_color="text-bg-info" invisible="action != 're_appraisal_interview'"/>
-                        <widget name="web_ribbon" title="Archived" bg_color="text-bg-warning" invisible="action != 'archived'"/>
-                        <widget name="web_ribbon" title="S.List" bg_color="text-bg-danger" invisible="action != 's_list'"/>
-                        <widget name="web_ribbon" title="Rejected" bg_color="text-bg-danger" invisible="action != 'rejected'"/>
-
-                        <div class="oe_title">
-                            <h1>
-                                <field name="applicant_id" readonly="1"/>
-                            </h1>
-                            <div class="text-muted">
-                                <span class="me-2">Interview date:</span>
-                                <field name="interview_date" readonly="1" class="oe_inline"/>
-                                <span class="ms-3 me-2">Interviewer:</span>
-                                <field name="interviewer_id" readonly="1" class="oe_inline"/>
-                            </div>
-                        </div>
-
-                        <group>
-                            <group string="Result">
-                                <field name="action" required="1"/>
-                                <field name="active"/>
-                            </group>
-
-                            <group string="Training Details" invisible="action not in ('training','advanced_training','duplicated_training')">
-                                <field name="store_id" required="1"/>
-                                <field name="starting_date" required="1"/>
-                                <field name="ending_date" required="1"/>
-                                <field name="from_hour" widget="float_time" required="1"/>
-                                <field name="to_hour" widget="float_time" required="1"/>
-                            </group>
-                        </group>
-
-                    </sheet>
-                </form>
-            </field>
-        </record>
-
-
         <record id="ab_hr_interviews_action_schedule" model="ir.actions.act_window">
             <field name="name">Schedule Interviews</field>
             <field name="res_model">ab_hr_interviews</field>
             <field name="view_mode">list,form</field>
             <field name="view_id" ref="ab_hr_interviews_list_view"/>
-            <field name="domain">[('action','=',False)]</field>
+            <field name="domain">[('active','=', True)]</field>
             <field name="context">{'default_active': True}</field>
             <field name="help" type="html">
                 <p class="o_view_nocontent_smiling_face">
-          Schedule interviews for applicants.
+                    Schedule interviews for applicants.
                 </p>
             </field>
         </record>
 
-        <record id="ab_hr_interviews_action_schedule_form" model="ir.actions.act_window.view">
-            <field name="sequence" eval="1"/>
-            <field name="view_mode">form</field>
-            <field name="view_id" ref="ab_hr_interviews_form_schedule_view"/>
-            <field name="act_window_id" ref="ab_hr_interviews_action_schedule"/>
-        </record>
-
-        <record id="ab_hr_interviews_action_result" model="ir.actions.act_window">
-            <field name="name">Interview Results</field>
+        <record id="ab_hr_interviews_action_today" model="ir.actions.act_window">
+            <field name="name">Today's Interviews</field>
             <field name="res_model">ab_hr_interviews</field>
             <field name="view_mode">list,form</field>
             <field name="view_id" ref="ab_hr_interviews_list_view"/>
-            <field name="domain">[('action','=',False)]</field>
-            <field name="context">{'default_active': True}</field>
-            <field name="help" type="html">
-                <p class="o_view_nocontent_smiling_face">
-          Record interview results.
-                </p>
+            <field name="domain">
+                [ ('active','=', True), ('interview_date','&gt;=', context_today()),
+            ('interview_date','&lt;',  context_today() + relativedelta(days=1))
+                ]
             </field>
+            <field name="context">{'default_active': True}</field>
         </record>
 
-        <record id="ab_hr_interviews_action_result_form" model="ir.actions.act_window.view">
-            <field name="sequence" eval="1"/>
-            <field name="view_mode">form</field>
-            <field name="view_id" ref="ab_hr_interviews_form_result_view"/>
-            <field name="act_window_id" ref="ab_hr_interviews_action_result"/>
-        </record>
-
-
-        <menuitem id="ab_hr_interviews_menu_schedule" name="Schedule Interviews" parent="ab_hr.menu_root" action="ab_hr_interviews_action_schedule" sequence="30"/>
-
-        <menuitem id="ab_hr_interviews_menu_result" name="Interview Results" parent="ab_hr.menu_root" action="ab_hr_interviews_action_result" sequence="40"/>
-
+        <menuitem id="ab_hr_interviews_menu_schedule" name="Schedule Interviews" parent="ab_hr_application_menu" action="ab_hr_interviews_action_schedule" sequence="30"/>
+        <menuitem id="ab_hr_interviews_menu_today" name="Today's Interviews" parent="ab_hr_application_menu" action="ab_hr_interviews_action_today" sequence="35"/>
     </data>
 </odoo>

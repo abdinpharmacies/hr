@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from odoo import http
 from odoo.http import request
-from datetime import datetime
+from datetime import datetime, date
 from dateutil.relativedelta import relativedelta
 from odoo.exceptions import ValidationError
 
@@ -18,23 +18,23 @@ ALLOWED_FIELDS = {
 
 class AbHrWebsiteApplication(http.Controller):
 
-    @http.route('/jobs/apply', type='http', auth='public', website=True, csrf=True)
+    @http.route('/jobs/apply', type='http', auth='user', website=True, csrf=True)
     def apply_form(self, **kw):
         env = request.env
         jobs = env['ab_hr_job'].sudo().search([])
         egypt = env['res.country'].sudo().search([('code', '=', 'EG')], limit=1)
-
         govs = env['res.country.state'].sudo().search([('country_id', '=', egypt.id)])
-
+        max_birth_date = (date.today() - relativedelta(years=18)).isoformat()
         return request.render('ab_hr_applicant.website_apply_form', {
             'jobs': jobs,
             'govs': govs,
             'egypt': egypt,
             'error': kw.get('error'),
             'post': kw,
+            'max_birth_date': max_birth_date,
         })
 
-    @http.route('/jobs/cities_http', type='http', auth='public', website=True, methods=['GET'])
+    @http.route('/jobs/cities_http', type='http', auth='user', website=True, methods=['GET'])
     def get_cities_http(self, governorate_id=None, **kw):
         try:
             gid = int(governorate_id or 0)
@@ -45,7 +45,7 @@ class AbHrWebsiteApplication(http.Controller):
         data = [{'id': c.id, 'name': c.name} for c in cities]
         return request.make_json_response(data)
 
-    @http.route('/jobs/apply/submit', type='http', auth='public', methods=['POST'], website=True, csrf=True)
+    @http.route('/jobs/apply/submit', type='http', auth='user', methods=['POST'], website=True, csrf=True)
     def apply_submit(self, **post):
         env = request.env
 
@@ -167,6 +167,6 @@ class AbHrWebsiteApplication(http.Controller):
 
         return request.redirect('/jobs/apply/thanks')
 
-    @http.route('/jobs/apply/thanks', type='http', auth='public', website=True)
+    @http.route('/jobs/apply/thanks', type='http', auth='user', website=True)
     def apply_thanks(self, **kw):
         return request.render('ab_hr_applicant.website_apply_thanks', {})

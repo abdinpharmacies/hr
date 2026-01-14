@@ -227,6 +227,7 @@
             <field name="res_model">ab_hr_application</field>
             <field name="view_mode">list,form,kanban,graph,pivot</field>
         </record>
-        <menuitem id="ab_hr_application_menu" name="Applications" parent="ab_hr.menu_root" action="ab_hr_application_action"/>
+        <menuitem id="ab_hr_application_menu" name="Applications" parent="ab_hr.menu_root"/>
+        <menuitem id="ab_hr_application" name="Applications" parent="ab_hr_application_menu" action="ab_hr_application_action"/>
     </data>
 </odoo>
