@@ -100,15 +100,25 @@ class InventoryEplus(models.Model):
                         # do not nullify has_bal_list
                         has_bal_list.append(prod_eplus_ser)
 
-                        inv_lines = eInv.search([('product_eplus_serial', '=', prod_eplus_ser)])
+                        inv_lines = eInv.search([
+                            ('product_eplus_serial', '=', prod_eplus_ser),
+                            ('store_id', '=', False),
+                        ])
                         if not inv_lines:
-                            inv_lines = eInv.create({'product_eplus_serial': prod_eplus_ser, 'balance': balance})
+                            inv_lines = eInv.create({
+                                'product_eplus_serial': prod_eplus_ser,
+                                'store_id': False,
+                                'balance': balance,
+                            })
 
                         balances = inv_lines.mapped('balance')
                         if any(not math.isclose(balance, b, abs_tol=0.01) for b in balances):
                             inv_lines.write({'balance': balance})
 
-                    self.search([('product_eplus_serial', 'not in', has_bal_list)]).write({'balance': 0})
+                    self.search([
+                        ('product_eplus_serial', 'not in', has_bal_list),
+                        ('store_id', '=', False),
+                    ]).write({'balance': 0})
         except Exception as ex:
             _logger.error(repr(ex))
 
