@@ -590,7 +590,7 @@ class AbdinSalesHeader(models.Model):
             conn.commit()
             self.sudo().write({
                 'eplus_serial': sth_id,
-                'status': 'saved',
+                'status': 'pending',
                 'push_state': 'success',
                 'push_message': _("Pushed to E-Plus successfully (sth_id=%s).") % sth_id,
             })

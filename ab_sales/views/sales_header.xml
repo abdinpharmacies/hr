@@ -8,15 +8,15 @@
                 <form string="ab_sales_header_form">
                     <header>
                         <button name="action_submit" type="object" string="Submit" class="btn-primary"
-                                invisible="status == 'saved'"/>
+                                invisible="status in ('saved', 'pending')"/>
                         <button name="action_open_sales_return"
                                 type="object"
                                 string="Return"
                                 class="btn-danger"
-                                invisible="status != 'saved' or not eplus_serial"/>
+                                invisible="status not in ('saved', 'pending') or not eplus_serial"/>
                         <button name="action_open_add_products" type="object" string="Add Products"
                                 class="btn-secondary" data-hotkey="f2"
-                                invisible="status == 'saved'"/>
+                                invisible="status in ('saved', 'pending')"/>
                         <span class="badge text-bg-success ms-2"
                               invisible="not store_id or store_server_online == False">Connected</span>
                         <span class="badge text-bg-danger ms-2"
@@ -68,13 +68,13 @@
                         <group>
                             <group>
                                 <field name="store_id"
-                                       readonly="status == 'saved'"/>
+                                       readonly="status in ('saved', 'pending')"/>
                                 <field name="eplus_serial"/>
                                 <field name="store_code"/>
                                 <field name="store_ip"/>
                                 <field name="store_server_online" invisible="True"/>
                                 <field name="description" placeholder="Write your feedback here"
-                                       readonly="status == 'saved'"/>
+                                       readonly="status in ('saved', 'pending')"/>
 
                             </group>
                             <group>
@@ -83,9 +83,9 @@
                                           invisible="new_customer_name != False">
                                         <group>
                                             <field name="invoice_address_datalist" invisible="True"/>
-                                            <field name="customer_id" readonly="status == 'saved'"/>
+                                            <field name="customer_id" readonly="status in ('saved', 'pending')"/>
                                             <field name="invoice_address" class="datalist-invoice_address_datalist"
-                                                   readonly="status == 'saved'"/>
+                                                   readonly="status in ('saved', 'pending')"/>
                                             <field name="customer_address"/>
                                             <field name="customer_mobile"/>
                                             <field name="customer_phone"/>
@@ -95,11 +95,11 @@
                                     <page name="new_customer" string="New Customer">
                                         <group>
                                             <field name="new_customer_name" string="Name"
-                                                   readonly="status == 'saved'"/>
+                                                   readonly="status in ('saved', 'pending')"/>
                                             <field name="new_customer_phone" string="Phone"
-                                                   readonly="status == 'saved'"/>
+                                                   readonly="status in ('saved', 'pending')"/>
                                             <field name="new_customer_address" string="Address"
-                                                   readonly="status == 'saved'"/>
+                                                   readonly="status in ('saved', 'pending')"/>
                                         </group>
                                     </page>
                                 </notebook>
@@ -112,7 +112,7 @@
                         </div>
                         <notebook>
                             <page string="Sales Detail">
-                                <field name="line_ids" readonly="status == 'saved'">
+                                <field name="line_ids" readonly="status in ('saved', 'pending')">
                                     <list editable="bottom">
                                         <field name="product_id" decoration-danger="balance==0" class="text-wrap"
                                                context="{'pos_store_id': parent.store_id, 'search_default_filter_has_balance': 1, 'search_default_filter_has_pos_balance': 1}"

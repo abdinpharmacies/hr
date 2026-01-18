@@ -378,7 +378,7 @@ class AbSalesUiApi(models.TransientModel):
                 current_qty = float(getattr(line, "qty", 0.0) or 0.0)
                 new_qty = current_qty + qty
                 write_vals = {"qty_str": str(new_qty)}
-                if header.status != "saved":
+                if header.status not in ("saved", "pending"):
                     write_vals["sell_price"] = default_price_by_product.get(product_id, 0.0)
                 write_vals = self._filter_vals("ab_sales_line", write_vals)
                 if write_vals:
@@ -392,7 +392,7 @@ class AbSalesUiApi(models.TransientModel):
                 "product_id": product_id,
                 "qty_str": str(qty),
             }
-            if header.status != "saved":
+            if header.status not in ("saved", "pending"):
                 create_vals["sell_price"] = default_price_by_product.get(product_id, 0.0)
             create_vals = self._filter_vals("ab_sales_line", create_vals)
             new_line = SalesLine.create(create_vals)

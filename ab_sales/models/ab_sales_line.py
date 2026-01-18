@@ -184,7 +184,7 @@ class AbdinSalesLines(models.Model):
     @api.depends('product_id', 'product_id.default_price')
     def _compute_sell_price(self):
         for rec in self:
-            if rec.header_id.status != 'saved':
+            if rec.header_id.status not in ('saved', 'pending'):
                 rec.sell_price = rec.product_id.default_price
 
     # ------------------- Inventory table HTML ------------------------ #
