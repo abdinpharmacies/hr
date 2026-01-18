@@ -1,3 +1,4 @@
+import logging
 import math
 import re
 from datetime import datetime
@@ -11,6 +12,8 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.tools import config
 
 PARAM_STR = '?'
+
+_logger = logging.getLogger(__name__)
 
 
 def _is_int_units(x, tol_units=0.001):
@@ -1132,3 +1135,82 @@ class AbdinSalesHeader(models.Model):
             header.action_push_to_eplus()
 
         return True
+
+    @api.model
+    def cron_update_status_from_store(self):
+        """Mark pending invoices as saved once E-Plus sets sales_trans_h.sth_flag = 'C'."""
+        Header = self.env['ab_sales_header'].sudo()
+        Store = self.env['ab_store'].sudo()
+
+        pending_headers = Header.search([
+            ('status', '=', 'pending'),
+            ('eplus_serial', '!=', False),
+            ('store_id', '!=', False),
+        ])
+        if not pending_headers:
+            return
+
+        serials_by_store = {}
+        for header in pending_headers:
+            if not header.store_id:
+                continue
+            try:
+                serial = int(header.eplus_serial or 0)
+            except Exception:
+                serial = 0
+            if not serial:
+                continue
+            serials_by_store.setdefault(header.store_id.id, []).append(serial)
+
+        if not serials_by_store:
+            return
+
+        stores = Store.search([('id', 'in', list(serials_by_store.keys()))])
+        store_by_id = {s.id: s for s in stores}
+
+        def _chunks(seq, size):
+            for i in range(0, len(seq), size):
+                yield seq[i:i + size]
+
+        for store_id, serials in serials_by_store.items():
+            store = store_by_id.get(store_id)
+            if not store or not store.ip1:
+                continue
+
+            serials = list({int(s) for s in serials if s})
+            if not serials:
+                continue
+
+            try:
+                with self.connect_eplus(server=store.ip1, param_str=PARAM_STR, charset='CP1256') as conn:
+                    with conn.cursor() as crx:
+                        saved_serials = []
+                        for chunk in _chunks(serials, 2000):
+                            placeholders = ",".join([PARAM_STR] * len(chunk))
+                            sql = f"""
+                                SELECT sth_id, sth_flag
+                                FROM sales_trans_h WITH (NOLOCK)
+                                WHERE sth_id IN ({placeholders})
+                            """
+                            params = tuple(chunk)
+                            crx.execute(sql, params)
+                            for row in crx.fetchall():
+                                try:
+                                    sth_id = int(row[0])
+                                    sth_flag = (row[1] or "").strip()
+                                except Exception:
+                                    continue
+                                if sth_flag == 'C':
+                                    saved_serials.append(sth_id)
+
+                        if saved_serials:
+                            Header.search([
+                                ('status', '=', 'pending'),
+                                ('store_id', '=', store.id),
+                                ('eplus_serial', 'in', list(set(saved_serials))),
+                            ]).write({'status': 'saved'})
+            except Exception as ex:
+                _logger.error(
+                    "Pending status sync failed for store %s (ip=%s): %s",
+                    store.display_name, store.ip1, repr(ex),
+                )
