@@ -54,20 +54,6 @@ class AbSalesHeaderContract(models.Model):
         self._ab_contract_validate()
 
     # -------------------------------------------------------------------------
-    # Copay mode mapping
-    # -------------------------------------------------------------------------
-    @api.model
-    def _ab_contract_get_copay_mode(self, contract):
-        """
-        Copay mode mapping:
-        - '1' => copay BEFORE discount
-        - otherwise => copay AFTER discount
-        """
-        if not contract:
-            return "after_discount"
-        return "before_discount" if contract.discount_percentage_rule == "company" else "after_discount"
-
-    # -------------------------------------------------------------------------
     # Pricing recomputation (header + lines)
     # -------------------------------------------------------------------------
     def _ab_contract_recompute_lines(self):
@@ -114,7 +100,7 @@ class AbSalesHeaderContract(models.Model):
             return
 
         header._ab_contract_validate()
-        mode = header._ab_contract_get_copay_mode(contract)
+        discount_rule = header.contract_id.discount_percentage_rule
 
         # 1) Resolve discount percent per line (contract table -> origin defaults -> 0).
         line_data = []
@@ -132,19 +118,14 @@ class AbSalesHeaderContract(models.Model):
         paid_percentage = float(contract.paid_percentage or 0.0)
         paid_amount = float(contract.paid_amount or 0.0)
 
-        # 2) Determine effective copay percent.
+        # 2) Determine effective copay percent (based on gross).
         if paid_percentage > 0.0:
             effective_copay_pct = max(0.0, min(100.0, paid_percentage))
         elif paid_amount > 0.0:
             # Convert "fixed copay amount" into an effective percentage based on the current header lines.
             basis_total = 0.0
             for d in line_data:
-                gross = d["gross"]
-                discount_pct = d["discount_pct"]
-                if mode == "after_discount":
-                    basis_total += gross * (1.0 - (discount_pct / 100.0))
-                else:
-                    basis_total += gross
+                basis_total += d["gross"]
             effective_copay_pct = 0.0 if basis_total <= 0.0 else min(100.0, max(0.0, (paid_amount / basis_total) * 100.0))
         else:
             effective_copay_pct = 0.0
@@ -159,20 +140,26 @@ class AbSalesHeaderContract(models.Model):
             discount_amount = gross * (discount_pct / 100.0)
             net = gross - discount_amount
 
-            if mode == "before_discount":
-                # Copay computed on gross, discount still on gross (matches provided examples)
-                customer_amount = gross * (effective_copay_pct / 100.0)
-            else:
-                # Copay computed after discount
-                customer_amount = net * (effective_copay_pct / 100.0)
+            base_customer = gross * (effective_copay_pct / 100.0)
+            base_company = gross - base_customer
 
-            customer_amount = max(0.0, min(net, customer_amount))
-            company_amount = net - customer_amount
+            if discount_rule == "person":
+                customer_amount = max(0.0, base_customer - discount_amount)
+                customer_amount = min(net, customer_amount)
+                company_amount = net - customer_amount
+            elif discount_rule == "all":
+                customer_amount = max(0.0, base_customer - (discount_amount / 2.0))
+                customer_amount = min(net, customer_amount)
+                company_amount = net - customer_amount
+            else:
+                company_amount = max(0.0, base_company - discount_amount)
+                company_amount = min(net, company_amount)
+                customer_amount = net - company_amount
 
             vals = {
                 "discount": discount_pct,
                 "ab_contract_discount_source": d["discount_source"],
-                "ab_contract_copay_mode": mode,
+                "ab_contract_copay_mode": False,
                 "ab_contract_copay_percent": effective_copay_pct,
                 "ab_contract_gross_amount": gross,
                 "ab_contract_discount_amount": discount_amount,

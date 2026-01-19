@@ -17,7 +17,7 @@ class CustomerContracts(models.Model):
         help="Optional cap on the company share after discount; any excess is paid by the customer.",
     )
     discount_percentage_rule = fields.Selection(
-        [('person', 'Person'), ('company', 'Company'), ('all', 'All')], default='1')
+        [('person', 'Person'), ('company', 'Company'), ('all', 'All')], default='company')
     # extra_discount = fields.Integer()
     # contract_pay=fields.Float()
     active = fields.Boolean(default=True)
