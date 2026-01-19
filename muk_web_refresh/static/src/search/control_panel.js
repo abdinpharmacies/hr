@@ -54,7 +54,7 @@ patch(ControlPanel.prototype, {
 		);
 	},
 	checkAutoLoadAvailability() {
-		return ['kanban', 'list'].includes(this.env.config.viewType);
+		return ['kanban', 'list', 'form'].includes(this.env.config.viewType);
 	},
     getAutoLoadRefreshInterval() {
     	return this.autoLoadState.interval || DEFAULT_AUTOLOAD_INTERVAL_SECONDS;
@@ -107,6 +107,23 @@ patch(ControlPanel.prototype, {
     	return safeValue;
     },
     triggerAutoLoadRefresh() {
+		if (this.env?.config?.viewType === 'form') {
+			const model = this.env?.model;
+			if (model?.load) {
+				model.load();
+				if (typeof model.notify === 'function') {
+					model.notify();
+				}
+				return;
+			}
+			if (model?.root?.load) {
+				model.root.load();
+				if (typeof model.notify === 'function') {
+					model.notify();
+				}
+				return;
+			}
+		}
 		if (this.pagerProps?.onUpdate) {
 			this.pagerProps.onUpdate({
 				offset: this.pagerProps.offset,
