@@ -37,10 +37,15 @@ patch(FormController.prototype, {
         this._abSalesF2Busy = false;
         this._abSalesBarcodeActive = false;
         this._abSalesBarcodeBuffer = "";
-        useExternalListener(window, "keydown", (ev) => {
-            // don't block the UI thread; ignore returned promise
-            this._abSalesOnKeydown(ev);
-        });
+        useExternalListener(
+            window,
+            "keydown",
+            (ev) => {
+                // don't block the UI thread; ignore returned promise
+                this._abSalesOnKeydown(ev);
+            },
+            { capture: true }
+        );
     },
 
     _abSalesGetStoreContext() {
@@ -78,7 +83,6 @@ patch(FormController.prototype, {
         if (ev.key === "F12" && this.env?.config?.viewType === "form") {
             ev.preventDefault();
             ev.stopPropagation();
-            ev.stopImmediatePropagation();
             return;
         }
         if (ev.key !== "F2") {
@@ -148,6 +152,7 @@ patch(FormController.prototype, {
         if (ev.key === BARCODE_START_KEY) {
             ev.preventDefault();
             ev.stopPropagation();
+            ev.stopImmediatePropagation();
             this._abSalesBarcodeActive = true;
             this._abSalesBarcodeBuffer = "";
             return true;
@@ -157,6 +162,7 @@ patch(FormController.prototype, {
         }
         ev.preventDefault();
         ev.stopPropagation();
+        ev.stopImmediatePropagation();
         if (ev.key === BARCODE_END_KEY) {
             const barcode = (this._abSalesBarcodeBuffer || "").trim();
             this._abSalesResetBarcodeBuffer();
@@ -208,6 +214,7 @@ patch(FormController.prototype, {
             }
             if (products.length === 1) {
                 await this._abSalesApplyBarcodeProduct(products[0].id);
+                await this._abSalesEnsureEditMode();
                 await this._abSalesFocusQtyForProduct(products[0].id);
                 return;
             }
@@ -216,6 +223,7 @@ patch(FormController.prototype, {
                 products,
                 onSelect: async (product) => {
                     await this._abSalesApplyBarcodeProduct(product.id);
+                    await this._abSalesEnsureEditMode();
                     await this._abSalesFocusQtyForProduct(product.id);
                 },
             });
@@ -228,9 +236,10 @@ patch(FormController.prototype, {
     },
 
     async _abSalesEnsureSavedHeader() {
-        const headerId = this.model?.root?.resId;
-        if (headerId) {
-            return headerId;
+        const root = this.model?.root;
+        const needsSave = !root?.resId || root?.isDirty;
+        if (!needsSave) {
+            return root?.resId || null;
         }
         const saved = await this.saveButtonClicked({});
         if (!saved) {
@@ -279,6 +288,23 @@ patch(FormController.prototype, {
         await this.model.load();
     },
 
+    async _abSalesEnsureEditMode() {
+        const root = this.model?.root;
+        if (!root) {
+            return;
+        }
+        if (root.mode === "edit" || root.isEditing) {
+            return;
+        }
+        if (typeof root.switchMode === "function") {
+            await root.switchMode("edit");
+            return;
+        }
+        if (typeof this.editButtonClicked === "function") {
+            await this.editButtonClicked();
+        }
+    },
+
     async _abSalesFocusQtyForProduct(productId) {
         const headerId = this.model?.root?.resId;
         if (!headerId || !productId) {
@@ -297,28 +323,35 @@ patch(FormController.prototype, {
         if (!lineId) {
             return;
         }
-        setTimeout(() => {
+        const tryFocus = (attempts) => {
             const root = this.el;
             if (!root) {
                 return;
             }
             const row =
-                root.querySelector(`tr.o_data_row[data-res-id="${lineId}"]`) ||
-                root.querySelector(`tr.o_data_row[data-id="${lineId}"]`);
+                root.querySelector(`[data-res-id="${lineId}"]`) ||
+                root.querySelector(`[data-id="${lineId}"]`);
             if (!row) {
+                if (attempts > 0) {
+                    setTimeout(() => tryFocus(attempts - 1), 150);
+                }
                 return;
             }
-            const cell = row.querySelector('td[data-name="qty_str"]');
+            row.scrollIntoView?.({ block: "nearest" });
+            const cell =
+                row.querySelector('td[data-name="qty_str"]') ||
+                row.querySelector('[data-name="qty_str"]');
             if (!cell) {
                 return;
             }
             let input = cell.querySelector("input,textarea");
             if (!input) {
-                cell.click();
+                cell.dispatchEvent(new MouseEvent("click", { bubbles: true }));
                 input = cell.querySelector("input,textarea");
             }
             input?.focus?.();
             input?.select?.();
-        }, 0);
+        };
+        setTimeout(() => tryFocus(15), 0);
     },
 });
