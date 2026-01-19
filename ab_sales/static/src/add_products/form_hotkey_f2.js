@@ -3,13 +3,40 @@
 import { patch } from "@web/core/utils/patch";
 import { FormController } from "@web/views/form/form_controller";
 import { useService } from "@web/core/utils/hooks";
-import { useExternalListener } from "@odoo/owl";
+import { Component, useExternalListener } from "@odoo/owl";
+import { Dialog } from "@web/core/dialog/dialog";
+
+const BARCODE_START_KEY = "F12";
+const BARCODE_END_KEY = "Enter";
+
+class AbSalesBarcodeSelectDialog extends Component {
+    static template = "ab_sales.BarcodeSelectDialog";
+    static components = { Dialog };
+    static props = {
+        products: Array,
+        onSelect: Function,
+        close: Function,
+    };
+
+    selectProduct(product) {
+        if (this.props.onSelect) {
+            this.props.onSelect(product);
+        }
+        if (this.props.close) {
+            this.props.close();
+        }
+    }
+}
 
 patch(FormController.prototype, {
     setup() {
         super.setup(...arguments);
         this.abSalesAddProductsNotification = useService("notification");
+        this.abSalesBarcodeOrm = useService("orm");
+        this.abSalesBarcodeDialog = useService("dialog");
         this._abSalesF2Busy = false;
+        this._abSalesBarcodeActive = false;
+        this._abSalesBarcodeBuffer = "";
         useExternalListener(window, "keydown", (ev) => {
             // don't block the UI thread; ignore returned promise
             this._abSalesOnKeydown(ev);
@@ -45,6 +72,9 @@ patch(FormController.prototype, {
     },
 
     async _abSalesOnKeydown(ev) {
+        if (this._abSalesHandleBarcodeKeydown(ev)) {
+            return;
+        }
         if (ev.key !== "F2") {
             return;
         }
@@ -98,5 +128,191 @@ patch(FormController.prototype, {
             clickParams.context = { ...(clickParams.context || {}), ...this._abSalesGetStoreContext() };
         }
         return super.beforeExecuteActionButton(...arguments);
+    },
+
+    _abSalesResetBarcodeBuffer() {
+        this._abSalesBarcodeActive = false;
+        this._abSalesBarcodeBuffer = "";
+    },
+
+    _abSalesHandleBarcodeKeydown(ev) {
+        if (this.props.resModel !== "ab_sales_header") {
+            return false;
+        }
+        if (ev.key === BARCODE_START_KEY) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            this._abSalesBarcodeActive = true;
+            this._abSalesBarcodeBuffer = "";
+            return true;
+        }
+        if (!this._abSalesBarcodeActive) {
+            return false;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (ev.key === BARCODE_END_KEY) {
+            const barcode = (this._abSalesBarcodeBuffer || "").trim();
+            this._abSalesResetBarcodeBuffer();
+            if (barcode) {
+                this._abSalesHandleBarcodeScan(barcode);
+            }
+            return true;
+        }
+        if (ev.key === "Escape") {
+            this._abSalesResetBarcodeBuffer();
+            return true;
+        }
+        if (ev.key && ev.key.length === 1) {
+            this._abSalesBarcodeBuffer += ev.key;
+            return true;
+        }
+        return true;
+    },
+
+    async _abSalesHandleBarcodeScan(barcode) {
+        try {
+            if (document.body.classList.contains("modal-open")) {
+                return;
+            }
+            const status = this.model?.root?.data?.status;
+            if (status && status !== "prepending") {
+                this.abSalesAddProductsNotification.add(
+                    "Invoice is not editable.",
+                    { type: "warning" }
+                );
+                return;
+            }
+            const headerId = await this._abSalesEnsureSavedHeader();
+            if (!headerId) {
+                this.abSalesAddProductsNotification.add(
+                    "Please save the invoice before scanning.",
+                    { type: "warning" }
+                );
+                return;
+            }
+
+            const products = await this._abSalesFetchProductsForBarcode(barcode);
+            if (!products.length) {
+                this.abSalesAddProductsNotification.add(
+                    `No product found for barcode ${barcode}.`,
+                    { type: "warning" }
+                );
+                return;
+            }
+            if (products.length === 1) {
+                await this._abSalesApplyBarcodeProduct(products[0].id);
+                await this._abSalesFocusQtyForProduct(products[0].id);
+                return;
+            }
+
+            this.abSalesBarcodeDialog.add(AbSalesBarcodeSelectDialog, {
+                products,
+                onSelect: async (product) => {
+                    await this._abSalesApplyBarcodeProduct(product.id);
+                    await this._abSalesFocusQtyForProduct(product.id);
+                },
+            });
+        } catch (err) {
+            this.abSalesAddProductsNotification.add(
+                err?.message || "Barcode scan failed.",
+                { type: "danger" }
+            );
+        }
+    },
+
+    async _abSalesEnsureSavedHeader() {
+        const headerId = this.model?.root?.resId;
+        if (headerId) {
+            return headerId;
+        }
+        const saved = await this.saveButtonClicked({});
+        if (!saved) {
+            return null;
+        }
+        return this.model?.root?.resId || null;
+    },
+
+    async _abSalesFetchProductsForBarcode(barcode) {
+        const barcodeRows = await this.abSalesBarcodeOrm.searchRead(
+            "ab_product_barcode",
+            [["name", "=", barcode]],
+            ["product_ids"]
+        );
+        const productIds = new Set();
+        for (const row of barcodeRows || []) {
+            for (const pid of row.product_ids || []) {
+                productIds.add(pid);
+            }
+        }
+        if (!productIds.size) {
+            return [];
+        }
+        const products = await this.abSalesBarcodeOrm.searchRead(
+            "ab_product",
+            [["id", "in", Array.from(productIds)]],
+            ["name", "product_card_name", "code"]
+        );
+        return (products || []).map((product) => {
+            const code = product.code ? `${product.code} ` : "";
+            const name = product.name || product.product_card_name || "";
+            const label = `${code}${name}`.trim() || `#${product.id}`;
+            return { id: product.id, label };
+        });
+    },
+
+    async _abSalesApplyBarcodeProduct(productId) {
+        const headerId = this.model?.root?.resId;
+        if (!headerId || !productId) {
+            return;
+        }
+        await this.abSalesBarcodeOrm.call("ab_sales_ui_api", "apply_products", [], {
+            header_id: headerId,
+            items: [{ product_id: productId, qty: 1 }],
+        });
+        await this.model.load();
+    },
+
+    async _abSalesFocusQtyForProduct(productId) {
+        const headerId = this.model?.root?.resId;
+        if (!headerId || !productId) {
+            return;
+        }
+        const lineRows = await this.abSalesBarcodeOrm.searchRead(
+            "ab_sales_line",
+            [
+                ["header_id", "=", headerId],
+                ["product_id", "=", productId],
+            ],
+            ["id"],
+            { limit: 1, order: "id desc" }
+        );
+        const lineId = lineRows?.[0]?.id;
+        if (!lineId) {
+            return;
+        }
+        setTimeout(() => {
+            const root = this.el;
+            if (!root) {
+                return;
+            }
+            const row =
+                root.querySelector(`tr.o_data_row[data-res-id="${lineId}"]`) ||
+                root.querySelector(`tr.o_data_row[data-id="${lineId}"]`);
+            if (!row) {
+                return;
+            }
+            const cell = row.querySelector('td[data-name="qty_str"]');
+            if (!cell) {
+                return;
+            }
+            let input = cell.querySelector("input,textarea");
+            if (!input) {
+                cell.click();
+                input = cell.querySelector("input,textarea");
+            }
+            input?.focus?.();
+            input?.select?.();
+        }, 0);
     },
 });

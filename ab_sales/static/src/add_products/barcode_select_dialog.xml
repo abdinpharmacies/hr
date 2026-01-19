@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_sales.BarcodeSelectDialog">
+        <Dialog title="'Select Product'" size="'md'">
+            <div class="o_barcode_select_list d-flex flex-column gap-2">
+                <t t-if="!props.products || !props.products.length">
+                    <div class="text-muted">No matching products.</div>
+                </t>
+                <t t-foreach="props.products" t-as="product" t-key="product.id">
+                    <button
+                        type="button"
+                        class="btn btn-outline-primary w-100 text-start"
+                        t-on-click="() => this.selectProduct(product)"
+                    >
+                        <t t-esc="product.label"/>
+                    </button>
+                </t>
+            </div>
+        </Dialog>
+    </t>
+</templates>
