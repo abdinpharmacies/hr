@@ -5,6 +5,7 @@ import { FormController } from "@web/views/form/form_controller";
 import { useService } from "@web/core/utils/hooks";
 import { Component, onMounted, useExternalListener, useRef, useState } from "@odoo/owl";
 import { Dialog } from "@web/core/dialog/dialog";
+import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 
 const BARCODE_START_KEY = "F12";
 const BARCODE_END_KEY = "Enter";
@@ -40,10 +41,15 @@ class AbSalesBarcodeQtyDialog extends Component {
     };
 
     setup() {
+        this.dialog = useService("dialog");
         this.state = useState({
             value: this.props.qty ? String(this.props.qty) : "1",
         });
         this.inputRef = useRef("qtyInput");
+        this.formatPrice = this.formatPrice.bind(this);
+        this.formatQty = this.formatQty.bind(this);
+        this.productLabel = this.productLabel.bind(this);
+        this.openStoresBalance = this.openStoresBalance.bind(this);
         onMounted(() => {
             const el = this.inputRef.el;
             if (el) {
@@ -77,6 +83,42 @@ class AbSalesBarcodeQtyDialog extends Component {
         if (this.props.close) {
             this.props.close();
         }
+    }
+
+    formatPrice(value) {
+        return this._formatCompactNumber(value, 2);
+    }
+
+    formatQty(value) {
+        return this._formatCompactNumber(value, 2);
+    }
+
+    _formatCompactNumber(value, decimals = 2) {
+        const numberValue = typeof value === "number" ? value : parseFloat(value ?? 0);
+        if (!Number.isFinite(numberValue)) {
+            return "0";
+        }
+        const fixed = numberValue.toFixed(decimals);
+        return fixed.replace(/(?:\.0+|(\.\d*?)0+)$/, "$1");
+    }
+
+    productLabel(product) {
+        return product?.name || product?.product_card_name || `${product?.code || ""}`.trim() || `#${product?.id}`;
+    }
+
+    async openStoresBalance(product) {
+        if (!product?.id) {
+            return;
+        }
+        this.dialog.add(FormViewDialog, {
+            resModel: "ab_product_balance_wizard",
+            title: "Store Balances",
+            context: {
+                default_product_id: product.id,
+            },
+            readonly: true,
+            size: "lg",
+        });
     }
 }
 
@@ -223,7 +265,7 @@ patch(FormController.prototype, {
         const products = await this.abSalesBarcodeOrm.searchRead(
             "ab_product",
             [["id", "in", Array.from(productIds)]],
-            ["name", "product_card_name", "code", "eplus_serial"]
+            ["name", "product_card_name", "code", "eplus_serial", "default_price"]
         );
         const balances = await this._abSalesBarcodeFetchBalances(products);
         return (products || []).map((product) => {

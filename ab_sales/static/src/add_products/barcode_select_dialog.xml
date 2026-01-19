@@ -23,21 +23,19 @@
         <Dialog title="'Quantity'" size="'sm'">
             <div class="d-flex flex-column gap-2">
                 <t t-if="props.product">
-                    <div class="border rounded p-2 bg-light">
-                        <div class="fw-semibold text-truncate">
-                            <t t-esc="props.product.name || props.product.product_card_name || props.product.label || ''"/>
-                        </div>
-                        <div class="d-flex flex-wrap gap-2 small text-muted mt-1">
-                            <span t-if="props.product.code">
-                                Code: <t t-esc="props.product.code"/>
-                            </span>
-                            <span t-if="props.product.pos_balance !== undefined">
-                                POS: <t t-esc="props.product.pos_balance"/>
-                            </span>
-                            <span t-if="props.product.balance !== undefined">
-                                Total: <t t-esc="props.product.balance"/>
-                            </span>
-                        </div>
+                    <div class="row g-2">
+                        <t t-call="ab_sales.ProductCard">
+                            <t t-set="p" t-value="props.product"/>
+                            <t t-set="idx" t-value="0"/>
+                            <t t-set="selectionIndex" t-value="-1"/>
+                            <t t-set="qtyBuffer" t-value="''"/>
+                            <t t-set="qtyBufferProductId" t-value="false"/>
+                            <t t-set="onAdd" t-value="false"/>
+                            <t t-set="onOpenBalance" t-value="openStoresBalance"/>
+                            <t t-set="formatPrice" t-value="formatPrice"/>
+                            <t t-set="formatQty" t-value="formatQty"/>
+                            <t t-set="productLabel" t-value="productLabel"/>
+                        </t>
                     </div>
                 </t>
                 <label class="form-label m-0">Quantity</label>

@@ -57,74 +57,18 @@
                                 <div class="row row-cols-1 g-2 h-100 overflow-auto align-items-start align-content-start"
                                      t-ref="cardsContainer">
                                     <t t-foreach="state.products" t-as="p" t-key="p.id" t-foreach-index="idx">
-                                        <div class="col">
-                                            <div role="button"
-                                                 style="cursor:pointer; height: 88px;"
-                                                 t-att-data-product-id="p.id"
-                                                 t-att-tabindex="idx == state.selectionIndex ? 0 : -1"
-                                                 t-attf-class="card position-relative o_ab_sales_product_card #{idx == state.selectionIndex ? 'border-primary shadow-sm' : ''}"
-                                                 t-on-click="() => this.addProduct(p)">
-                                                <t t-if="state.qtyBufferProductId == p.id and state.qtyBuffer">
-                                                    <!-- Watermark -->
-                                                    <span class="position-absolute top-50 start-50 translate-middle fw-bold text-success"
-                                                          style="z-index:10; opacity:0.5; font-size:42px; pointer-events:none; user-select:none; line-height:1;">
-                                                        <t t-esc="state.qtyBuffer"/>
-                                                    </span>
-                                                    <!-- Qty badge (kept for reference) -->
-                                                    <!--
-                                                    <span class="position-absolute bottom-0 start-50 translate-middle-x mb-1 badge bg-danger text-white"
-                                                          style="z-index:9999; font-size:12px;">
-                                                        <t t-esc="'Qty: ' + state.qtyBuffer"/>
-                                                    </span>
-                                                    -->
-                                                </t>
-                                                <div class="card-body p-2 h-100 d-flex flex-column justify-content-between">
-                                                    <!-- Top row: code (left) / POS balance (right - placeholder) -->
-                                                    <div class="d-flex justify-content-between align-items-start">
-                                                        <div class="d-inline-flex align-items-center gap-1 text-muted"
-                                                             style="min-width: 0;">
-                                                            <i class="fa fa-barcode" aria-hidden="true"/>
-                                                            <small class="text-truncate" t-esc="p.code || ''"/>
-                                                        </div>
-                                                        <div class="d-inline-flex align-items-center gap-1 text-muted">
-                                                            <i class="fa fa-shopping-cart" aria-hidden="true" title="POS balance"/>
-                                                            <t t-if="p.pos_balance !== undefined and p.pos_balance !== null">
-                                                                <small t-esc="formatQty(p.pos_balance)"/>
-                                                            </t>
-                                                        </div>
-                                                    </div>
-
-                                                    <!-- Center: name -->
-                                                    <div class="flex-grow-1 d-flex align-items-center justify-content-center text-center px-2"
-                                                         style="min-width: 0;">
-                                                        <div class="fw-bold small text-truncate w-100"
-                                                             t-esc="productLabel(p)"/>
-                                                    </div>
-
-                                                    <!-- Bottom row: price (left) / balance (right) -->
-                                                    <div class="d-flex justify-content-between align-items-end">
-                                                        <div class="d-inline-flex align-items-center gap-1">
-                                                            <i class="fa fa-tag text-muted" aria-hidden="true" title="Price"/>
-                                                            <span class="fw-semibold" t-esc="formatPrice(p.default_price)"/>
-                                                            <small class="text-muted">LE</small>
-                                                        </div>
-                                                        <div class="d-inline-flex align-items-center gap-1">
-                                                            <button type="button"
-                                                                    class="btn p-0 border-0 bg-transparent d-inline-flex align-items-center gap-1 o_ab_sales_balance_btn"
-                                                                    t-on-click.stop="() => this.openStoresBalance(p)"
-                                                                    title="Balance">
-                                                                <span style="cursor:pointer;"
-                                                                      t-attf-class="#{(p.balance || 0) > 0 ? 'fw-semibold text-success' : 'text-muted'}"
-                                                                      t-esc="formatQty(p.balance || 0)"/>
-                                                                <i style="cursor:pointer;"
-                                                                   t-attf-class="#{(p.balance || 0) > 0 ? 'fa fa-cubes text-success' : 'fa fa-cubes text-muted'}"
-                                                                   aria-hidden="true"/>
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
+                                        <t t-call="ab_sales.ProductCard">
+                                            <t t-set="p" t-value="p"/>
+                                            <t t-set="idx" t-value="idx"/>
+                                            <t t-set="selectionIndex" t-value="state.selectionIndex"/>
+                                            <t t-set="qtyBuffer" t-value="state.qtyBuffer"/>
+                                            <t t-set="qtyBufferProductId" t-value="state.qtyBufferProductId"/>
+                                            <t t-set="onAdd" t-value="addProduct"/>
+                                            <t t-set="onOpenBalance" t-value="openStoresBalance"/>
+                                            <t t-set="formatPrice" t-value="formatPrice"/>
+                                            <t t-set="formatQty" t-value="formatQty"/>
+                                            <t t-set="productLabel" t-value="productLabel"/>
+                                        </t>
                                     </t>
                                 </div>
                                 <t t-if="state.loading">

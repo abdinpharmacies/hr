@@ -46,6 +46,10 @@ class AbSalesAddProductsAction extends Component {
         this.dec = this.dec.bind(this);
         this.apply = this.apply.bind(this);
         this.back = this.back.bind(this);
+        this.formatPrice = this.formatPrice.bind(this);
+        this.formatQty = this.formatQty.bind(this);
+        this.productLabel = this.productLabel.bind(this);
+        this.openStoresBalance = this.openStoresBalance.bind(this);
         this.onSearchKeydown = this.onSearchKeydown.bind(this);
         this.onHasBalanceChange = this.onHasBalanceChange.bind(this);
         this.onHasPosBalanceChange = this.onHasPosBalanceChange.bind(this);
