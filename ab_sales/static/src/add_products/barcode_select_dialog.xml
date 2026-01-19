@@ -21,7 +21,7 @@
 
     <t t-name="ab_sales.BarcodeQtyDialog">
         <Dialog title="'Quantity'" size="'sm'">
-            <div class="d-flex flex-column gap-2">
+            <div class="o_ab_sales_barcode_qty_dialog d-flex flex-column gap-2">
                 <t t-if="props.product">
                     <div class="row g-2">
                         <t t-call="ab_sales.ProductCard">
