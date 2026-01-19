@@ -121,14 +121,17 @@ class AbSalesHeaderContract(models.Model):
         # 2) Determine effective copay percent (based on gross).
         if paid_percentage > 0.0:
             effective_copay_pct = max(0.0, min(100.0, paid_percentage))
+            copay_source = "percentage"
         elif paid_amount > 0.0:
             # Convert "fixed copay amount" into an effective percentage based on the current header lines.
             basis_total = 0.0
             for d in line_data:
                 basis_total += d["gross"]
             effective_copay_pct = 0.0 if basis_total <= 0.0 else min(100.0, max(0.0, (paid_amount / basis_total) * 100.0))
+            copay_source = "amount"
         else:
             effective_copay_pct = 0.0
+            copay_source = "none"
 
         # 3) Apply per-line pricing.
         for d in line_data:
@@ -148,9 +151,15 @@ class AbSalesHeaderContract(models.Model):
                 customer_amount = min(net, customer_amount)
                 company_amount = net - customer_amount
             elif discount_rule == "all":
-                customer_amount = max(0.0, base_customer - (discount_amount / 2.0))
-                customer_amount = min(net, customer_amount)
-                company_amount = net - customer_amount
+                if copay_source == "percentage" and gross > 0.0:
+                    customer_discount = discount_amount * (base_customer / gross)
+                    customer_amount = max(0.0, base_customer - customer_discount)
+                    customer_amount = min(net, customer_amount)
+                    company_amount = net - customer_amount
+                else:
+                    company_amount = max(0.0, base_company - discount_amount)
+                    company_amount = min(net, company_amount)
+                    customer_amount = net - company_amount
             else:
                 company_amount = max(0.0, base_company - discount_amount)
                 company_amount = min(net, company_amount)
