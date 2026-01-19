@@ -103,7 +103,7 @@ class AbContract(models.Model):
             "eplus_cust_id": row.get("child_cust_id"),
             "paid_amount": row.get("cc_pay_value"),
             "discount_percentage_rule": odoo_cc_pay_perc_rule,
-            "max_company_to_pay": row.get("cc_max_bill_value"),
+            "max_bill_value": row.get("cc_max_bill_value"),
             "local_product_discount": row.get("cc_local_items_disc"),
             "imported_product_discount": row.get("cc_imported_items_disc"),
             "local_made_product_discount": row.get("cc_local_made_items_disc"),
