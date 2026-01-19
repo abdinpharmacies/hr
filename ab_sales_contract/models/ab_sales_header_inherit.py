@@ -65,7 +65,7 @@ class AbSalesHeaderContract(models.Model):
         """
         if not contract:
             return "after_discount"
-        return "before_discount" if contract.discount_percentage_rule == "1" else "after_discount"
+        return "before_discount" if contract.discount_percentage_rule == "company" else "after_discount"
 
     # -------------------------------------------------------------------------
     # Pricing recomputation (header + lines)
@@ -214,7 +214,7 @@ class AbSalesHeaderContract(models.Model):
                 base_company_pay = sum(rec.line_ids.mapped("ab_company_amount"))
 
                 cap = float(rec.contract_id.max_bill_value or 0.0)
-                if cap > 0.0 and total_after_discount > cap:
+                if 0.0 < cap < total_after_discount:
                     overage = total_after_discount - cap
                     # Customer pays their base copay + any amount above the cap
                     cust_pay = base_cust_pay + overage
