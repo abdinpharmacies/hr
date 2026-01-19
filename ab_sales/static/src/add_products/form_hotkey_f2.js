@@ -75,6 +75,12 @@ patch(FormController.prototype, {
         if (this._abSalesHandleBarcodeKeydown(ev)) {
             return;
         }
+        if (ev.key === "F12" && this.env?.config?.viewType === "form") {
+            ev.preventDefault();
+            ev.stopPropagation();
+            ev.stopImmediatePropagation();
+            return;
+        }
         if (ev.key !== "F2") {
             return;
         }
