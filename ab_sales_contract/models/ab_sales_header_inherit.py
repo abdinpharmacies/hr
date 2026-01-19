@@ -206,16 +206,48 @@ class AbSalesHeaderContract(models.Model):
             if rec.contract_id:
                 rec.discount = sum(rec.line_ids.mapped("ab_contract_discount_amount"))
                 total_after_discount = sum(rec.line_ids.mapped("ab_contract_net_amount"))
+                gross_total = sum(
+                    float(l.ab_contract_gross_amount or (float(l.qty or 0.0) * float(l.sell_price or 0.0)))
+                    for l in rec.line_ids
+                )
                 base_cust_pay = sum(rec.line_ids.mapped("ab_customer_amount"))
                 base_company_pay = sum(rec.line_ids.mapped("ab_company_amount"))
 
                 cap = float(rec.contract_id.max_bill_value or 0.0)
-                if 0.0 < cap < total_after_discount:
-                    overage = total_after_discount - cap
-                    # Customer pays their base copay + any amount above the cap
-                    cust_pay = base_cust_pay + overage
-                    # Company pays up to the cap minus the base customer copay share
-                    company_pay = max(0.0, cap - base_cust_pay)
+                if 0.0 < cap < gross_total:
+                    overage = gross_total - cap
+                    paid_percentage = float(rec.contract_id.paid_percentage or 0.0)
+                    paid_amount = float(rec.contract_id.paid_amount or 0.0)
+                    discount_rule = rec.contract_id.discount_percentage_rule or "company"
+
+                    if paid_percentage > 0.0:
+                        base_customer = cap * (paid_percentage / 100.0)
+                    elif paid_amount > 0.0:
+                        base_customer = min(paid_amount, cap)
+                    else:
+                        base_customer = 0.0
+
+                    base_company = cap - base_customer
+                    net_cap = cap - rec.discount
+
+                    if discount_rule == "person":
+                        cust_pay = max(0.0, base_customer - rec.discount)
+                        cust_pay = min(net_cap, cust_pay)
+                        company_pay = net_cap - cust_pay
+                    elif discount_rule == "all":
+                        if cap > 0.0:
+                            customer_discount = rec.discount * (base_customer / cap)
+                        else:
+                            customer_discount = 0.0
+                        cust_pay = max(0.0, base_customer - customer_discount)
+                        cust_pay = min(net_cap, cust_pay)
+                        company_pay = net_cap - cust_pay
+                    else:
+                        company_pay = max(0.0, base_company - rec.discount)
+                        company_pay = min(net_cap, company_pay)
+                        cust_pay = net_cap - company_pay
+
+                    cust_pay += overage
                 else:
                     cust_pay = base_cust_pay
                     company_pay = base_company_pay
