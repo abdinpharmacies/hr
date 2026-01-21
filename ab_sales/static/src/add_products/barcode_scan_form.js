@@ -2,13 +2,23 @@
 
 import { patch } from "@web/core/utils/patch";
 import { FormController } from "@web/views/form/form_controller";
-import { useService } from "@web/core/utils/hooks";
+import { useChildRef, useService } from "@web/core/utils/hooks";
 import { Component, onMounted, useExternalListener, useRef, useState } from "@odoo/owl";
 import { Dialog } from "@web/core/dialog/dialog";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 
 const BARCODE_START_KEY = "F12";
 const BARCODE_END_KEY = "Enter";
+const BARCODE_DIALOG_WIDTH = "70vw";
+
+const applyDialogWidth = (modalEl) => {
+    const dialogEl = modalEl?.querySelector?.(".modal-dialog");
+    if (!dialogEl) {
+        return;
+    }
+    dialogEl.style.width = BARCODE_DIALOG_WIDTH;
+    dialogEl.style.maxWidth = BARCODE_DIALOG_WIDTH;
+};
 
 class AbSalesBarcodeSelectDialog extends Component {
     static template = "ab_sales.BarcodeSelectDialog";
@@ -18,6 +28,13 @@ class AbSalesBarcodeSelectDialog extends Component {
         onSelect: Function,
         close: Function,
     };
+
+    setup() {
+        this.modalRef = useChildRef();
+        onMounted(() => {
+            applyDialogWidth(this.modalRef.el);
+        });
+    }
 
     selectProduct(product) {
         if (this.props.onSelect) {
@@ -46,11 +63,13 @@ class AbSalesBarcodeQtyDialog extends Component {
             value: this.props.qty ? String(this.props.qty) : "1",
         });
         this.inputRef = useRef("qtyInput");
+        this.modalRef = useChildRef();
         this.formatPrice = this.formatPrice.bind(this);
         this.formatQty = this.formatQty.bind(this);
         this.productLabel = this.productLabel.bind(this);
         this.openStoresBalance = this.openStoresBalance.bind(this);
         onMounted(() => {
+            applyDialogWidth(this.modalRef.el);
             const el = this.inputRef.el;
             if (el) {
                 el.focus();
