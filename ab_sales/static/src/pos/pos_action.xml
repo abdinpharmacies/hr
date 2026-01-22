@@ -258,6 +258,16 @@
                         </section>
                     </div>
 
+                    <section class="o_ab_sales_pos_card o_ab_sales_pos_note_card">
+                        <div class="o_ab_sales_pos_field">
+                            <label>Description</label>
+                            <textarea class="form-control"
+                                      rows="2"
+                                      t-att-value="currentBill.header.description or ''"
+                                      t-on-input="(ev) => updateHeaderField('description', ev.target.value)"/>
+                        </div>
+                    </section>
+
                     <div class="o_ab_sales_pos_layout">
                         <section class="o_ab_sales_pos_card o_ab_sales_pos_product_panel">
                             <div class="o_ab_sales_pos_product_grid">
@@ -417,53 +427,6 @@
                                 </div>
                             </div>
                         </section>
-
-                        <aside class="o_ab_sales_pos_side_panel">
-                            <section class="o_ab_sales_pos_card o_ab_sales_pos_side_card">
-                                <div class="o_ab_sales_pos_side_header o_ab_sales_pos_side_header_end">
-                                    <button class="btn btn-sm btn-link" type="button" t-on-click="toggleBillDetails">
-                                        Details
-                                    </button>
-                                </div>
-                                <div class="o_ab_sales_pos_side_summary">
-                                    <div class="o_ab_sales_pos_field">
-                                        <label>Items</label>
-                                        <div class="o_ab_sales_pos_readonly" t-esc="currentBill.number_of_products"/>
-                                    </div>
-                                    <div class="o_ab_sales_pos_field">
-                                        <label>Total Net</label>
-                                        <div class="o_ab_sales_pos_readonly" t-esc="formatPrice(currentBill.total_net_amount)"/>
-                                    </div>
-                                </div>
-                                <t t-if="state.showBillDetails">
-                                    <div class="o_ab_sales_pos_side_details">
-                                        <div class="o_ab_sales_pos_field">
-                                            <label>Description</label>
-                                            <textarea class="form-control"
-                                                      rows="3"
-                                                      t-att-value="currentBill.header.description or ''"
-                                                      t-on-input="(ev) => updateHeaderField('description', ev.target.value)"/>
-                                        </div>
-                                        <div class="o_ab_sales_pos_field">
-                                            <label>Store Code</label>
-                                            <div class="o_ab_sales_pos_readonly" t-esc="currentBill.header.store_code or '-'"/>
-                                        </div>
-                                        <div class="o_ab_sales_pos_field">
-                                            <label>Store IP</label>
-                                            <div class="o_ab_sales_pos_readonly" t-esc="currentBill.header.store_ip or '-'"/>
-                                        </div>
-                                        <div class="o_ab_sales_pos_field">
-                                            <label>E-Plus Serial</label>
-                                            <div class="o_ab_sales_pos_readonly">-</div>
-                                        </div>
-                                        <div class="o_ab_sales_pos_field">
-                                            <label>Total Price</label>
-                                            <div class="o_ab_sales_pos_readonly" t-esc="formatPrice(currentBill.total_price)"/>
-                                        </div>
-                                    </div>
-                                </t>
-                            </section>
-                        </aside>
                     </div>
                 </t>
             </main>

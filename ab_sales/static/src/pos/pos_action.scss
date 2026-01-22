@@ -281,7 +281,7 @@
 
 .o_ab_sales_pos_layout {
     display: grid;
-    grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 20px;
 }
 
@@ -366,12 +366,6 @@
     gap: 10px;
 }
 
-.o_ab_sales_pos_side_panel {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-
 .o_ab_sales_pos_side_card {
     display: flex;
     flex-direction: column;
@@ -383,10 +377,6 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-}
-
-.o_ab_sales_pos_side_header_end {
-    justify-content: flex-end;
 }
 
 .o_ab_sales_pos_side_body,
