@@ -160,11 +160,11 @@ class AbSalesPosAction extends Component {
         this.updateLineQty = this.updateLineQty.bind(this);
         this.updateLineSellPrice = this.updateLineSellPrice.bind(this);
         this.updateLineTargetPrice = this.updateLineTargetPrice.bind(this);
-        this.toggleLineDetails = this.toggleLineDetails.bind(this);
         this.loadLineDetails = this.loadLineDetails.bind(this);
         this.removeLine = this.removeLine.bind(this);
         this.submitCurrentBill = this.submitCurrentBill.bind(this);
         this.openStoresBalance = this.openStoresBalance.bind(this);
+        this.onAvailablePriceSelect = this.onAvailablePriceSelect.bind(this);
         this.formatPrice = this.formatPrice.bind(this);
         this.formatQty = this.formatQty.bind(this);
         this.productLabel = this.productLabel.bind(this);
@@ -322,7 +322,8 @@ class AbSalesPosAction extends Component {
             line.target_sell_price =
                 Number.isFinite(line.target_sell_price) ? line.target_sell_price : parseFloat(line.target_sell_price || 0) || 0;
             line.balance = Number.isFinite(line.balance) ? line.balance : parseFloat(line.balance || 0) || 0;
-            line.available_prices_html = line.available_prices_html || "";
+            line.available_prices = Array.isArray(line.available_prices) ? line.available_prices : [];
+            line.available_prices_html = "";
             line.inventory_table_html = line.inventory_table_html || "";
             line.show_details = !!line.show_details;
             line.loading_details = false;
@@ -672,7 +673,7 @@ class AbSalesPosAction extends Component {
                 cost: 0,
                 target_sell_price: 0,
                 net_amount: (product.default_price || 0) * qty,
-                available_prices_html: "",
+                available_prices: [],
                 inventory_table_html: "",
                 show_details: false,
                 loading_details: false,
@@ -909,6 +910,16 @@ class AbSalesPosAction extends Component {
         this._recomputeBill(this.currentBill);
     }
 
+    onAvailablePriceSelect(line, priceValue) {
+        const price = parseFloat(priceValue || "");
+        if (!Number.isFinite(price)) {
+            return;
+        }
+        line.sell_price = price;
+        this._recomputeLine(line);
+        this._recomputeBill(this.currentBill);
+    }
+
     removeLine(line) {
         const bill = this.currentBill;
         if (!bill) {
@@ -916,10 +927,6 @@ class AbSalesPosAction extends Component {
         }
         bill.lines = bill.lines.filter((l) => l.id !== line.id);
         this._recomputeBill(bill);
-    }
-
-    toggleLineDetails(line) {
-        line.show_details = !line.show_details;
     }
 
     async loadLineDetails(line) {
@@ -937,7 +944,7 @@ class AbSalesPosAction extends Component {
             line.balance = details.balance || 0;
             line.cost = details.cost || 0;
             line.sell_price = Number.isFinite(details.sell_price) ? details.sell_price : line.sell_price;
-            line.available_prices_html = details.available_prices_html || "";
+            line.available_prices = Array.isArray(details.available_prices) ? details.available_prices : [];
             line.inventory_table_html = details.inventory_table_html || "";
             this._recomputeLine(line);
             this._recomputeBill(this.currentBill);

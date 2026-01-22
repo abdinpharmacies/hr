@@ -53,9 +53,47 @@ class AbSalesPosApi(models.TransientModel):
             "balance": line.balance or 0.0,
             "cost": line.cost or 0.0,
             "sell_price": line.sell_price or 0.0,
-            "available_prices_html": line.available_prices_html or "",
+            "available_prices": self._available_prices_list(line),
             "inventory_table_html": line.inventory_table_html or "",
         }
+
+    @api.model
+    def _available_prices_list(self, line):
+        if not line or not line.product_id:
+            return []
+
+        payload = line.inventory_json or {}
+        if not isinstance(payload, dict):
+            payload = {}
+        rows = payload.get("data") or []
+
+        price_qty = {}
+        for row in rows:
+            price = row.get("price")
+            qty = row.get("qty") or 0.0
+            if price is None:
+                continue
+            if float(qty) < 0.01:
+                continue
+            price_qty[float(price)] = price_qty.get(float(price), 0.0) + float(qty)
+
+        default_price = float(line.product_id.default_price or 0.0)
+        default_qty = price_qty.pop(default_price, 0.0) if price_qty else 0.0
+
+        items = [{
+            "price": default_price,
+            "qty": default_qty,
+            "is_default": True,
+        }]
+
+        for price in sorted(price_qty.keys()):
+            items.append({
+                "price": price,
+                "qty": price_qty[price],
+                "is_default": False,
+            })
+
+        return items
 
     @api.model
     def pos_submit(self, payload=None, **kwargs):

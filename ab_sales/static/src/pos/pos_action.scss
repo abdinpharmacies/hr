@@ -464,11 +464,31 @@
 }
 
 .o_ab_sales_pos_lines_table {
-  border-top: 1px solid var(--pos-border);
-  padding-top: 6px;
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
+    border-top: 1px solid var(--pos-border);
+    padding-top: 6px;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+.o_ab_sales_pos_price_badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.o_ab_sales_pos_price_badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    line-height: 1.1;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.o_ab_sales_pos_price_badge .o_ab_sales_pos_badge_sep {
+    color: var(--pos-muted);
 }
 
 .o_ab_sales_pos_column_resizer {

@@ -332,6 +332,7 @@
                                             <th>Code</th>
                                             <th>Qty</th>
                                             <th>Sell Price</th>
+                                            <th>Prices</th>
                                             <th>Balance</th>
                                             <th>Net</th>
                                             <th></th>
@@ -340,7 +341,7 @@
                                     <tbody>
                                         <t t-if="!currentBill.lines.length">
                                             <tr>
-                                                <td colspan="7" class="text-center text-muted">
+                                                <td colspan="8" class="text-center text-muted">
                                                     Add products to start building the bill.
                                                 </td>
                                             </tr>
@@ -362,52 +363,33 @@
                                                            t-att-value="line.sell_price"
                                                            t-on-input="(ev) => updateLineSellPrice(line, ev.target.value)"/>
                                                 </td>
+                                                <td>
+                                                    <div class="o_ab_sales_pos_price_badges">
+                                                        <t t-if="line.available_prices and line.available_prices.length">
+                                                            <t t-foreach="line.available_prices" t-as="p" t-key="p.price">
+                                                                <button type="button"
+                                                                        class="btn btn-outline-secondary o_ab_sales_pos_price_badge"
+                                                                        t-attf-class="#{p.is_default ? 'btn-outline-primary' : 'btn-outline-secondary'}"
+                                                                        t-on-click="() => onAvailablePriceSelect(line, p.price)">
+                                                                    <span class="o_ab_sales_pos_badge_price" t-esc="formatPrice(p.price)"/>
+                                                                    <span class="o_ab_sales_pos_badge_sep">:</span>
+                                                                    <span class="o_ab_sales_pos_badge_qty" t-esc="formatQty(p.qty)"/>
+                                                                </button>
+                                                            </t>
+                                                        </t>
+                                                        <t t-else="">
+                                                            <span class="text-muted">-</span>
+                                                        </t>
+                                                    </div>
+                                                </td>
                                                 <td t-esc="formatQty(line.balance)"/>
                                                 <td t-esc="formatPrice(line.net_amount)"/>
                                                 <td class="text-end">
-                                                    <button class="btn btn-sm btn-outline-secondary"
-                                                            type="button"
-                                                            t-on-click="() => toggleLineDetails(line)">
-                                                        Details
-                                                    </button>
                                                     <button class="btn btn-sm btn-outline-danger"
                                                             type="button"
                                                             t-on-click="() => removeLine(line)">
                                                         Remove
                                                     </button>
-                                                </td>
-                                            </tr>
-                                            <tr t-if="line.show_details">
-                                                <td colspan="7">
-                                                    <div class="o_ab_sales_pos_line_details">
-                                                        <div class="o_ab_sales_pos_line_detail_card">
-                                                            <div class="label">Available Prices</div>
-                                                            <div t-if="line.available_prices_html" t-raw="line.available_prices_html"/>
-                                                            <div t-else="" class="text-muted">Not loaded.</div>
-                                                        </div>
-                                                        <div class="o_ab_sales_pos_line_detail_card">
-                                                            <div class="label">Inventory</div>
-                                                            <div t-if="line.inventory_table_html" t-raw="line.inventory_table_html"/>
-                                                            <div t-else="" class="text-muted">Not loaded.</div>
-                                                        </div>
-                                                        <div class="o_ab_sales_pos_line_detail_card">
-                                                            <div class="label">Cost</div>
-                                                            <div t-esc="formatPrice(line.cost)"/>
-                                                            <div class="label mt-2">Target Sell</div>
-                                                            <input class="form-control form-control-sm"
-                                                                   t-att-value="line.target_sell_price"
-                                                                   t-on-input="(ev) => updateLineTargetPrice(line, ev.target.value)"/>
-                                                        </div>
-                                                        <div class="o_ab_sales_pos_line_detail_card">
-                                                            <button class="btn btn-outline-primary"
-                                                                    type="button"
-                                                                    t-on-click="() => loadLineDetails(line)"
-                                                                    t-att-disabled="line.loading_details">
-                                                                <t t-if="line.loading_details">Loading...</t>
-                                                                <t t-else="">Load Details</t>
-                                                            </button>
-                                                        </div>
-                                                    </div>
                                                 </td>
                                             </tr>
                                         </t>
@@ -449,18 +431,23 @@
             <div class="d-flex flex-column gap-3">
                 <div>
                     <label class="form-label">Store</label>
-                    <select class="form-select" t-on-change="onStoreChange">
-                        <option value="">Select store</option>
-                        <t t-foreach="props.stores" t-as="store" t-key="store.id">
-                            <option t-att-value="store.id">
-                                <t t-esc="store.name"/>
-                            </option>
-                        </t>
-                    </select>
+                    <Many2One
+                        relation="'ab_store'"
+                        value="state.store"
+                        update="onStoreUpdate"
+                        domain="() => [['allow_sale', '=', true]]"
+                        placeholder="'Select store...'"
+                        canCreate="false"
+                        canCreateEdit="false"
+                        canQuickCreate="false"
+                        canOpen="false"
+                        canWrite="true"
+                        string="'Store'"
+                    />
                 </div>
                 <div class="d-flex justify-content-end gap-2">
                     <button class="btn btn-secondary" type="button" t-on-click="cancel">Cancel</button>
-                    <button class="btn btn-primary" type="button" t-on-click="confirm" t-att-disabled="!state.selectedId">
+                    <button class="btn btn-primary" type="button" t-on-click="confirm" t-att-disabled="!state.store">
                         Create
                     </button>
                 </div>
