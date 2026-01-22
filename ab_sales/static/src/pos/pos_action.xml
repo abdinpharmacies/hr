@@ -270,7 +270,7 @@
 
                     <div class="o_ab_sales_pos_layout">
                         <section class="o_ab_sales_pos_card o_ab_sales_pos_product_panel">
-                            <div class="o_ab_sales_pos_product_grid">
+                            <div class="o_ab_sales_pos_product_grid" t-ref="productGrid">
                                 <div class="o_ab_sales_pos_product_column">
                             <div class="o_ab_sales_pos_product_header">
                                 <div>
@@ -311,7 +311,7 @@
                                 </t>
                             </div>
                             <t t-if="state.productResults.length">
-                                <div class="o_ab_sales_pos_product_results row row-cols-1 row-cols-md-2 row-cols-xl-3 g-2">
+                                <div class="o_ab_sales_pos_product_results row row-cols-1 g-2">
                                     <t t-foreach="state.productResults" t-as="p" t-key="p.id">
                                         <t t-call="ab_sales.ProductCard">
                                             <t t-set="p" t-value="p"/>
@@ -329,6 +329,10 @@
                                 </div>
                             </t>
                                 </div>
+                                <div class="o_ab_sales_pos_column_resizer"
+                                     role="separator"
+                                     aria-orientation="vertical"
+                                     t-on-pointerdown="onResizeStart"/>
                                 <div class="o_ab_sales_pos_product_column o_ab_sales_pos_lines_panel">
                                     <div class="o_ab_sales_pos_lines_header">
                                         <h4>Sales Lines</h4>

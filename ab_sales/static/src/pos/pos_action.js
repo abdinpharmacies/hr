@@ -1,7 +1,7 @@
 /** @odoo-module **/
 
 import { registry } from "@web/core/registry";
-import { Component, onMounted, onWillStart, useState } from "@odoo/owl";
+import { Component, onMounted, onWillStart, useRef, useState } from "@odoo/owl";
 import { Dialog } from "@web/core/dialog/dialog";
 import { useService } from "@web/core/utils/hooks";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
@@ -123,6 +123,8 @@ class AbSalesPosAction extends Component {
             submitting: false,
         });
 
+        this.productGridRef = useRef("productGrid");
+
         this._productSearchTimer = null;
         this._customerSearchTimer = null;
 
@@ -155,6 +157,7 @@ class AbSalesPosAction extends Component {
         this.formatPrice = this.formatPrice.bind(this);
         this.formatQty = this.formatQty.bind(this);
         this.productLabel = this.productLabel.bind(this);
+        this.onResizeStart = this.onResizeStart.bind(this);
 
         onWillStart(async () => {
             await this.loadStores();
@@ -789,6 +792,45 @@ class AbSalesPosAction extends Component {
         } finally {
             this.state.submitting = false;
         }
+    }
+
+    onResizeStart(ev) {
+        const grid = this.productGridRef.el;
+        if (!grid) {
+            return;
+        }
+        ev.preventDefault();
+        const rect = grid.getBoundingClientRect();
+        const minPct = 20;
+        const maxPct = 80;
+        const rootEl = this.el || grid;
+        const onMove = (moveEv) => {
+            const clientX = moveEv.clientX;
+            if (!clientX) {
+                return;
+            }
+            const min = (minPct / 100) * rect.width;
+            const max = (maxPct / 100) * rect.width;
+            let offset = clientX - rect.left;
+            if (offset < min) {
+                offset = min;
+            }
+            if (offset > max) {
+                offset = max;
+            }
+            const pct = (offset / rect.width) * 100;
+            rootEl.style.setProperty("--pos-product-col", `${pct}%`);
+            document.body.style.cursor = "col-resize";
+        };
+        const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+            document.body.style.cursor = "";
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
     }
 }
 
