@@ -12,6 +12,7 @@
         'security/rules_sales.xml',
         'security/ir.model.access.csv',
         'views/menus.xml',
+        'views/pos_action.xml',
         'views/ab_sales_return.xml',
         'views/sales_header.xml',
         'views/ab_sales_configuration.xml',
@@ -27,6 +28,9 @@
             'ab_sales/static/src/add_products/**/*.js',
             'ab_sales/static/src/add_products/**/*.xml',
             'ab_sales/static/src/add_products/**/*.scss',
+            'ab_sales/static/src/pos/**/*.js',
+            'ab_sales/static/src/pos/**/*.xml',
+            'ab_sales/static/src/pos/**/*.scss',
         ],
     },
 

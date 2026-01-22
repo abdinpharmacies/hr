@@ -1,0 +1,91 @@
+# -*- coding: utf-8 -*-
+
+from odoo import api, models, _
+from odoo.exceptions import UserError
+
+
+class AbSalesPosApi(models.TransientModel):
+    _name = "ab_sales_pos_api"
+    _description = "Sales POS API"
+
+    @api.model
+    def _require_models(self, *model_names):
+        missing = [m for m in model_names if m not in self.env.registry]
+        if missing:
+            raise UserError(_("Missing required models: %s") % ", ".join(missing))
+
+    @api.model
+    def _filter_vals(self, model_name, vals):
+        self._require_models(model_name)
+        model_fields = self.env[model_name]._fields
+        return {key: value for key, value in (vals or {}).items() if key in model_fields}
+
+    @api.model
+    def pos_product_details(self, store_id, product_id):
+        self._require_models("ab_sales_header", "ab_sales_line", "ab_product")
+        try:
+            store_id = int(store_id)
+            product_id = int(product_id)
+        except Exception:
+            raise UserError(_("Invalid store or product."))
+        if not store_id or not product_id:
+            raise UserError(_("Store and product are required."))
+
+        header = self.env["ab_sales_header"].new({"store_id": store_id})
+        line = self.env["ab_sales_line"].new({
+            "header_id": header,
+            "product_id": product_id,
+            "qty_str": "1",
+        })
+
+        try:
+            line._recompute_inventory_json()
+        except Exception as exc:
+            raise UserError(str(exc)) from exc
+
+        line._compute_inventory_data()
+        line._compute_available_prices_html()
+        line._compute_inventory_table_html()
+        line._compute_sell_price()
+        line._compute_net_amount()
+
+        return {
+            "balance": line.balance or 0.0,
+            "cost": line.cost or 0.0,
+            "sell_price": line.sell_price or 0.0,
+            "available_prices_html": line.available_prices_html or "",
+            "inventory_table_html": line.inventory_table_html or "",
+        }
+
+    @api.model
+    def pos_submit(self, payload):
+        self._require_models("ab_sales_header", "ab_sales_line")
+        if not payload or not isinstance(payload, dict):
+            raise UserError(_("Invalid payload."))
+
+        header_vals = self._filter_vals("ab_sales_header", payload.get("header") or {})
+        line_vals = payload.get("lines") or []
+        if not header_vals.get("store_id"):
+            raise UserError(_("Store is required."))
+
+        header = self.env["ab_sales_header"].create(header_vals)
+
+        lines_to_create = []
+        for line in line_vals:
+            vals = self._filter_vals("ab_sales_line", line or {})
+            if not vals.get("product_id"):
+                continue
+            vals["header_id"] = header.id
+            vals["qty_str"] = vals.get("qty_str") or "1"
+            lines_to_create.append(vals)
+
+        if lines_to_create:
+            self.env["ab_sales_line"].create(lines_to_create)
+
+        header.action_push_to_eplus()
+
+        return {
+            "id": header.id,
+            "status": header.status,
+            "eplus_serial": header.eplus_serial,
+        }

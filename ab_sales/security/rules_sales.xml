@@ -45,5 +45,49 @@
             <field name="perm_unlink" eval="False"/>
         </record>
 
+        <record id="ab_sales_header_rule_crud_not_saved_user" model="ir.rule">
+            <field name="name">Sales Header: CRUD not saved (user)</field>
+            <field name="model_id" ref="model_ab_sales_header"/>
+            <field name="domain_force">[('status', 'not in', ['saved', 'pending'])]</field>
+            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+        <record id="ab_sales_header_rule_ro_saved_user" model="ir.rule">
+            <field name="name">Sales Header: Readonly saved (user)</field>
+            <field name="model_id" ref="model_ab_sales_header"/>
+            <field name="domain_force">[('status', 'in', ['saved', 'pending'])]</field>
+            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <record id="ab_sales_line_rule_crud_not_saved_user" model="ir.rule">
+            <field name="name">Sales Line: CRUD not saved (user)</field>
+            <field name="model_id" ref="model_ab_sales_line"/>
+            <field name="domain_force">[('header_id.status', 'not in', ['saved', 'pending'])]</field>
+            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+        <record id="ab_sales_line_rule_ro_saved_user" model="ir.rule">
+            <field name="name">Sales Line: Readonly saved (user)</field>
+            <field name="model_id" ref="model_ab_sales_line"/>
+            <field name="domain_force">[('header_id.status', 'in', ['saved', 'pending'])]</field>
+            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
     </data>
 </odoo>

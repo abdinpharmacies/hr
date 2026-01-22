@@ -1,0 +1,795 @@
+/** @odoo-module **/
+
+import { registry } from "@web/core/registry";
+import { Component, onMounted, onWillStart, useState } from "@odoo/owl";
+import { Dialog } from "@web/core/dialog/dialog";
+import { useService } from "@web/core/utils/hooks";
+import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
+import { Many2One } from "@web/views/fields/many2one/many2one";
+import { session } from "@web/session";
+
+const CACHE_PREFIX = "ab_sales_pos_cache_v1";
+const DEFAULT_QTY = "1";
+const SAFE_QTY_RE = /^[0-9+\-*/().\s]+$/;
+
+const generateId = (prefix) => {
+    const rand = Math.random().toString(36).slice(2, 8);
+    return `${prefix}_${Date.now()}_${rand}`;
+};
+
+const parseQtyExpression = (value) => {
+    const raw = String(value || "").trim();
+    if (!raw) {
+        return 0;
+    }
+    if (!SAFE_QTY_RE.test(raw)) {
+        const parsed = parseFloat(raw);
+        return Number.isFinite(parsed) ? parsed : 0;
+    }
+    try {
+        const result = Function(`"use strict"; return (${raw});`)();
+        return Number.isFinite(result) ? result : 0;
+    } catch {
+        const parsed = parseFloat(raw);
+        return Number.isFinite(parsed) ? parsed : 0;
+    }
+};
+
+class AbSalesPosStoreDialog extends Component {
+    static template = "ab_sales.PosStoreDialog";
+    static components = { Dialog };
+    static props = {
+        stores: Array,
+        onSelect: Function,
+        close: Function,
+    };
+
+    setup() {
+        this.state = useState({ selectedId: "" });
+    }
+
+    onStoreChange(ev) {
+        this.state.selectedId = ev.target.value;
+    }
+
+    confirm() {
+        const storeId = parseInt(this.state.selectedId, 10);
+        if (Number.isFinite(storeId) && this.props.onSelect) {
+            this.props.onSelect(storeId);
+        }
+        if (this.props.close) {
+            this.props.close();
+        }
+    }
+
+    cancel() {
+        if (this.props.close) {
+            this.props.close();
+        }
+    }
+}
+
+class AbSalesPosMany2One extends Component {
+    static template = "ab_sales.PosMany2One";
+    static components = { Many2One };
+    static props = {
+        relation: String,
+        value: { type: [Object, Boolean], optional: true },
+        onUpdate: Function,
+        domain: { type: Function, optional: true },
+        context: { type: Object, optional: true },
+        placeholder: { type: String, optional: true },
+        string: { type: String, optional: true },
+        canCreate: { type: Boolean, optional: true },
+        canCreateEdit: { type: Boolean, optional: true },
+        canQuickCreate: { type: Boolean, optional: true },
+        canOpen: { type: Boolean, optional: true },
+        canWrite: { type: Boolean, optional: true },
+        searchThreshold: { type: Number, optional: true },
+        searchMoreLabel: { type: String, optional: true },
+    };
+}
+
+class AbSalesPosAction extends Component {
+    static template = "ab_sales.PosAction";
+    static components = { Dialog, AbSalesPosMany2One };
+
+    setup() {
+        this.orm = useService("orm");
+        this.notification = useService("notification");
+        this.dialog = useService("dialog");
+
+        this.cacheKey = `${CACHE_PREFIX}_${session.user_id || 0}`;
+
+        this.state = useState({
+            bills: [],
+            selectedId: null,
+            stores: [],
+            storeById: {},
+            storeQuery: "",
+            storeResults: [],
+            productResults: [],
+            productQuery: "",
+            productHasBalanceOnly: true,
+            productHasPosBalanceOnly: true,
+            customerResults: [],
+            customerQuery: "",
+            showStoreDetails: false,
+            showCustomerDetails: false,
+            showBillDetails: false,
+            sidebarCollapsed: false,
+            loadingProducts: false,
+            loadingCustomers: false,
+            submitting: false,
+        });
+
+        this._productSearchTimer = null;
+        this._customerSearchTimer = null;
+
+        this.addProduct = this.addProduct.bind(this);
+        this.storeValue = this.storeValue.bind(this);
+        this.customerValue = this.customerValue.bind(this);
+        this.onStoreM2OUpdate = this.onStoreM2OUpdate.bind(this);
+        this.onCustomerM2OUpdate = this.onCustomerM2OUpdate.bind(this);
+        this.selectBill = this.selectBill.bind(this);
+        this.removeBill = this.removeBill.bind(this);
+        this.removeCurrentBill = this.removeCurrentBill.bind(this);
+        this.openNewBillDialog = this.openNewBillDialog.bind(this);
+        this.updateHeaderField = this.updateHeaderField.bind(this);
+        this.toggleStoreDetails = this.toggleStoreDetails.bind(this);
+        this.toggleCustomerDetails = this.toggleCustomerDetails.bind(this);
+        this.toggleBillDetails = this.toggleBillDetails.bind(this);
+        this.toggleSidebar = this.toggleSidebar.bind(this);
+        this.setCustomerMode = this.setCustomerMode.bind(this);
+        this.onProductSearch = this.onProductSearch.bind(this);
+        this.onProductHasBalanceChange = this.onProductHasBalanceChange.bind(this);
+        this.onProductHasPosBalanceChange = this.onProductHasPosBalanceChange.bind(this);
+        this.updateLineQty = this.updateLineQty.bind(this);
+        this.updateLineSellPrice = this.updateLineSellPrice.bind(this);
+        this.updateLineTargetPrice = this.updateLineTargetPrice.bind(this);
+        this.toggleLineDetails = this.toggleLineDetails.bind(this);
+        this.loadLineDetails = this.loadLineDetails.bind(this);
+        this.removeLine = this.removeLine.bind(this);
+        this.submitCurrentBill = this.submitCurrentBill.bind(this);
+        this.openStoresBalance = this.openStoresBalance.bind(this);
+        this.formatPrice = this.formatPrice.bind(this);
+        this.formatQty = this.formatQty.bind(this);
+        this.productLabel = this.productLabel.bind(this);
+
+        onWillStart(async () => {
+            await this.loadStores();
+            this.loadCache();
+        });
+
+        onMounted(() => {
+            if (!this.state.selectedId && this.state.bills.length) {
+                this.state.selectedId = this.state.bills[0].id;
+            }
+            this._syncInputsForBill(this.currentBill);
+        });
+    }
+
+    get currentBill() {
+        return this.state.bills.find((b) => b.id === this.state.selectedId) || null;
+    }
+
+    loadCache() {
+        try {
+            const raw = localStorage.getItem(this.cacheKey);
+            const bills = raw ? JSON.parse(raw) : [];
+            if (Array.isArray(bills)) {
+                this.state.bills = bills.map((b) => this._normalizeBill(b));
+            }
+        } catch {
+            this.state.bills = [];
+        }
+    }
+
+    _syncInputsForBill(bill) {
+        if (!bill) {
+            this.state.storeQuery = "";
+            this.state.customerQuery = "";
+            this.state.storeResults = [];
+            this.state.customerResults = [];
+            return;
+        }
+        this.state.storeQuery = bill.header.store_name || "";
+        if (bill.header.customer_mode === "new") {
+            this.state.customerQuery = "";
+        } else {
+            this.state.customerQuery = bill.header.customer_name || "";
+        }
+        this.state.storeResults = [];
+        this.state.customerResults = [];
+    }
+
+    persistCache() {
+        const payload = JSON.stringify(this.state.bills || []);
+        localStorage.setItem(this.cacheKey, payload);
+    }
+
+    async loadStores() {
+        const stores = await this.orm.searchRead(
+            "ab_store",
+            [["allow_sale", "=", true]],
+            ["name", "code", "ip1"]
+        );
+        this.state.stores = stores || [];
+        const byId = {};
+        for (const store of this.state.stores) {
+            byId[store.id] = store;
+        }
+        this.state.storeById = byId;
+    }
+
+    openNewBillDialog() {
+        if (!this.state.stores.length) {
+            this.notification.add("No stores available.", { type: "warning" });
+            return;
+        }
+        this.dialog.add(AbSalesPosStoreDialog, {
+            stores: this.state.stores,
+            onSelect: (storeId) => this.createNewBill(storeId),
+        });
+    }
+
+    createNewBill(storeId) {
+        const store = this.state.storeById[storeId];
+        if (!store) {
+            this.notification.add("Select a valid store.", { type: "warning" });
+            return;
+        }
+        const bill = {
+            id: generateId("bill"),
+            local_number: `${Date.now()}`,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            header: {
+                store_id: store.id,
+                store_name: store.name,
+                store_code: store.code,
+                store_ip: store.ip1,
+                description: "",
+                customer_id: null,
+                customer_name: "",
+                customer_address: "",
+                customer_mobile: "",
+                customer_phone: "",
+                customer_code: "",
+                invoice_address: "",
+                new_customer_name: "",
+                new_customer_phone: "",
+                new_customer_address: "",
+                customer_mode: "current",
+            },
+            lines: [],
+            number_of_products: 0,
+            total_price: 0,
+            total_net_amount: 0,
+        };
+        this.state.bills.unshift(bill);
+        this.state.selectedId = bill.id;
+        this._syncInputsForBill(bill);
+        this.persistCache();
+    }
+
+    _normalizeBill(bill) {
+        const normalized = bill || {};
+        normalized.header = normalized.header || {};
+        normalized.lines = Array.isArray(normalized.lines) ? normalized.lines : [];
+        normalized.header.customer_mode = normalized.header.customer_mode || "current";
+        normalized.header.description = normalized.header.description || "";
+        normalized.header.invoice_address = normalized.header.invoice_address || "";
+        normalized.header.new_customer_name = normalized.header.new_customer_name || "";
+        normalized.header.new_customer_phone = normalized.header.new_customer_phone || "";
+        normalized.header.new_customer_address = normalized.header.new_customer_address || "";
+        normalized.header.customer_name = normalized.header.customer_name || "";
+        normalized.header.customer_address = normalized.header.customer_address || "";
+        normalized.header.customer_mobile = normalized.header.customer_mobile || "";
+        normalized.header.customer_phone = normalized.header.customer_phone || "";
+        normalized.header.customer_code = normalized.header.customer_code || "";
+        normalized.updated_at = normalized.updated_at || new Date().toISOString();
+        normalized.local_number = normalized.local_number || String(Date.now());
+        normalized.id = normalized.id || generateId("bill");
+        for (const line of normalized.lines) {
+            line.id = line.id || generateId("line");
+            line.qty_str = line.qty_str || DEFAULT_QTY;
+            line.sell_price = Number.isFinite(line.sell_price) ? line.sell_price : parseFloat(line.sell_price || 0) || 0;
+            line.cost = Number.isFinite(line.cost) ? line.cost : parseFloat(line.cost || 0) || 0;
+            line.target_sell_price =
+                Number.isFinite(line.target_sell_price) ? line.target_sell_price : parseFloat(line.target_sell_price || 0) || 0;
+            line.balance = Number.isFinite(line.balance) ? line.balance : parseFloat(line.balance || 0) || 0;
+            line.available_prices_html = line.available_prices_html || "";
+            line.inventory_table_html = line.inventory_table_html || "";
+            line.show_details = !!line.show_details;
+            line.loading_details = false;
+            this._recomputeLine(line);
+        }
+        this._recomputeBill(normalized, { persist: false });
+        return normalized;
+    }
+
+    selectBill(billId) {
+        this.state.selectedId = billId;
+        this._syncInputsForBill(this.currentBill);
+    }
+
+    removeBill(billId) {
+        this.state.bills = this.state.bills.filter((b) => b.id !== billId);
+        if (this.state.selectedId === billId) {
+            this.state.selectedId = this.state.bills.length ? this.state.bills[0].id : null;
+        }
+        this._syncInputsForBill(this.currentBill);
+        this.persistCache();
+    }
+
+    removeCurrentBill() {
+        if (!this.currentBill) {
+            return;
+        }
+        this.removeBill(this.currentBill.id);
+    }
+
+    updateHeaderField(field, value) {
+        const bill = this.currentBill;
+        if (!bill) {
+            return;
+        }
+        bill.header[field] = value;
+        bill.updated_at = new Date().toISOString();
+        this.persistCache();
+    }
+
+    storeValue() {
+        const bill = this.currentBill;
+        if (!bill?.header?.store_id) {
+            return false;
+        }
+        return {
+            id: bill.header.store_id,
+            display_name: bill.header.store_name || "",
+        };
+    }
+
+    customerValue() {
+        const bill = this.currentBill;
+        if (!bill || bill.header.customer_mode !== "current" || !bill.header.customer_id) {
+            return false;
+        }
+        return {
+            id: bill.header.customer_id,
+            display_name: bill.header.customer_name || "",
+        };
+    }
+
+    onStoreM2OUpdate(value) {
+        const bill = this.currentBill;
+        if (!bill) {
+            return;
+        }
+        if (!value || !value.id) {
+            bill.header.store_id = null;
+            bill.header.store_name = "";
+            bill.header.store_code = "";
+            bill.header.store_ip = "";
+        } else {
+            const store = this.state.storeById[value.id];
+            bill.header.store_id = value.id;
+            bill.header.store_name = store?.name || value.display_name || "";
+            bill.header.store_code = store?.code || "";
+            bill.header.store_ip = store?.ip1 || "";
+        }
+        bill.updated_at = new Date().toISOString();
+        this.persistCache();
+    }
+
+    async onCustomerM2OUpdate(value) {
+        const bill = this.currentBill;
+        if (!bill) {
+            return;
+        }
+        if (!value || !value.id) {
+            bill.header.customer_id = null;
+            bill.header.customer_name = "";
+            bill.header.customer_address = "";
+            bill.header.customer_mobile = "";
+            bill.header.customer_phone = "";
+            bill.header.customer_code = "";
+            bill.header.invoice_address = "";
+            bill.updated_at = new Date().toISOString();
+            this.persistCache();
+            return;
+        }
+        try {
+            const [cust] = await this.orm.read("ab_customer", [value.id], [
+                "name",
+                "code",
+                "mobile_phone",
+                "work_phone",
+                "address",
+            ]);
+            bill.header.customer_id = value.id;
+            bill.header.customer_name = cust?.name || value.display_name || "";
+            bill.header.customer_address = cust?.address || "";
+            bill.header.customer_mobile = cust?.mobile_phone || "";
+            bill.header.customer_phone = cust?.work_phone || "";
+            bill.header.customer_code = cust?.code || "";
+            bill.header.invoice_address = cust?.address || "";
+            bill.header.customer_mode = "current";
+        } catch (err) {
+            this.notification.add(err?.message || "Failed to load customer.", { type: "danger" });
+        }
+        bill.updated_at = new Date().toISOString();
+        this.persistCache();
+    }
+
+    _filterStores(query) {
+        const q = (query || "").trim().toLowerCase();
+        const stores = this.state.stores || [];
+        if (!q) {
+            return stores.slice(0, 8);
+        }
+        return stores
+            .filter((store) => {
+                const name = (store.name || "").toLowerCase();
+                const code = (store.code || "").toLowerCase();
+                return name.includes(q) || code.includes(q);
+            })
+            .slice(0, 8);
+    }
+
+    toggleStoreDetails() {
+        this.state.showStoreDetails = !this.state.showStoreDetails;
+    }
+
+    toggleCustomerDetails() {
+        this.state.showCustomerDetails = !this.state.showCustomerDetails;
+    }
+
+    toggleBillDetails() {
+        this.state.showBillDetails = !this.state.showBillDetails;
+    }
+
+    toggleSidebar() {
+        this.state.sidebarCollapsed = !this.state.sidebarCollapsed;
+    }
+
+    setCustomerMode(mode) {
+        const bill = this.currentBill;
+        if (!bill) {
+            return;
+        }
+        bill.header.customer_mode = mode;
+        if (mode === "current") {
+            bill.header.new_customer_name = "";
+            bill.header.new_customer_phone = "";
+            bill.header.new_customer_address = "";
+            this.state.customerQuery = bill.header.customer_name || "";
+        } else {
+            bill.header.customer_id = null;
+            bill.header.customer_name = "";
+            bill.header.customer_address = "";
+            bill.header.customer_mobile = "";
+            bill.header.customer_phone = "";
+            bill.header.customer_code = "";
+            bill.header.invoice_address = "";
+            this.state.customerQuery = "";
+        }
+        this.state.customerResults = [];
+        bill.updated_at = new Date().toISOString();
+        this.persistCache();
+    }
+
+    onCustomerSearch(ev) {
+        this.state.customerQuery = ev.target.value || "";
+        if (this._customerSearchTimer) {
+            clearTimeout(this._customerSearchTimer);
+        }
+        const query = this.state.customerQuery.trim();
+        if (!query) {
+            this.state.customerResults = [];
+            return;
+        }
+        this._customerSearchTimer = setTimeout(async () => {
+            await this.searchCustomers(query);
+        }, 200);
+    }
+
+    async searchCustomers(query) {
+        this.state.loadingCustomers = true;
+        try {
+            const domain = [
+                "|",
+                "|",
+                ["name", "ilike", query],
+                ["mobile_phone", "ilike", query],
+                ["work_phone", "ilike", query],
+            ];
+            this.state.customerResults = await this.orm.searchRead("ab_customer", domain, [
+                "name",
+                "code",
+                "mobile_phone",
+                "work_phone",
+                "address",
+            ]);
+        } catch (err) {
+            this.notification.add(err?.message || "Failed to search customers.", { type: "danger" });
+        } finally {
+            this.state.loadingCustomers = false;
+        }
+    }
+
+    selectCustomer(cust) {
+        const bill = this.currentBill;
+        if (!bill || !cust) {
+            return;
+        }
+        bill.header.customer_id = cust.id;
+        bill.header.customer_name = cust.name || "";
+        bill.header.customer_address = cust.address || "";
+        bill.header.customer_mobile = cust.mobile_phone || "";
+        bill.header.customer_phone = cust.work_phone || "";
+        bill.header.customer_code = cust.code || "";
+        bill.header.invoice_address = cust.address || "";
+        bill.header.customer_mode = "current";
+        this.state.customerResults = [];
+        this.state.customerQuery = cust.name || "";
+        bill.updated_at = new Date().toISOString();
+        this.persistCache();
+    }
+
+    onProductHasBalanceChange(ev) {
+        this.state.productHasBalanceOnly = !!ev.target.checked;
+        if (this.state.productQuery.trim()) {
+            this.searchProducts(this.state.productQuery.trim());
+        }
+    }
+
+    onProductHasPosBalanceChange(ev) {
+        this.state.productHasPosBalanceOnly = !!ev.target.checked;
+        if (this.state.productQuery.trim()) {
+            this.searchProducts(this.state.productQuery.trim());
+        }
+    }
+
+    onProductSearch(ev) {
+        this.state.productQuery = ev.target.value || "";
+        if (this._productSearchTimer) {
+            clearTimeout(this._productSearchTimer);
+        }
+        const query = this.state.productQuery.trim();
+        if (!query) {
+            this.state.productResults = [];
+            return;
+        }
+        this._productSearchTimer = setTimeout(async () => {
+            await this.searchProducts(query);
+        }, 200);
+    }
+
+    async searchProducts(query) {
+        const bill = this.currentBill;
+        const storeId = bill?.header?.store_id || null;
+        this.state.loadingProducts = true;
+        try {
+            const ctx = storeId ? { pos_store_id: storeId } : {};
+            this.state.productResults = await this.orm.call(
+                "ab_sales_ui_api",
+                "search_products",
+                [],
+                {
+                    query,
+                    limit: 24,
+                    has_balance: this.state.productHasBalanceOnly,
+                    has_pos_balance: this.state.productHasPosBalanceOnly,
+                    context: ctx,
+                }
+            );
+        } catch (err) {
+            this.notification.add(err?.message || "Failed to search products.", { type: "danger" });
+        } finally {
+            this.state.loadingProducts = false;
+        }
+    }
+
+    addProduct(product) {
+        const bill = this.currentBill;
+        if (!bill || !product?.id) {
+            return;
+        }
+        const existing = bill.lines.find((l) => l.product_id === product.id);
+        if (existing) {
+            const currentQty = parseQtyExpression(existing.qty_str);
+            existing.qty_str = String((currentQty || 0) + 1);
+            this._recomputeLine(existing);
+        } else {
+            const line = {
+                id: generateId("line"),
+                product_id: product.id,
+                product_name: product.name || product.product_card_name || "",
+                product_code: product.code || "",
+                qty_str: DEFAULT_QTY,
+                qty: 1,
+                sell_price: product.default_price || 0,
+                balance: product.balance || 0,
+                pos_balance: product.pos_balance || 0,
+                cost: 0,
+                target_sell_price: 0,
+                net_amount: product.default_price || 0,
+                available_prices_html: "",
+                inventory_table_html: "",
+                show_details: false,
+                loading_details: false,
+            };
+            bill.lines.push(line);
+            this.loadLineDetails(line);
+        }
+        this._recomputeBill(bill);
+    }
+
+    updateLineQty(line, value) {
+        line.qty_str = value;
+        this._recomputeLine(line);
+        this._recomputeBill(this.currentBill);
+    }
+
+    updateLineSellPrice(line, value) {
+        line.sell_price = parseFloat(value || 0) || 0;
+        this._recomputeLine(line);
+        this._recomputeBill(this.currentBill);
+    }
+
+    updateLineTargetPrice(line, value) {
+        line.target_sell_price = parseFloat(value || 0) || 0;
+        this._recomputeBill(this.currentBill);
+    }
+
+    removeLine(line) {
+        const bill = this.currentBill;
+        if (!bill) {
+            return;
+        }
+        bill.lines = bill.lines.filter((l) => l.id !== line.id);
+        this._recomputeBill(bill);
+    }
+
+    toggleLineDetails(line) {
+        line.show_details = !line.show_details;
+    }
+
+    async loadLineDetails(line) {
+        const bill = this.currentBill;
+        const storeId = bill?.header?.store_id;
+        if (!storeId || !line?.product_id) {
+            return;
+        }
+        line.loading_details = true;
+        try {
+            const details = await this.orm.call("ab_sales_pos_api", "pos_product_details", [], {
+                store_id: storeId,
+                product_id: line.product_id,
+            });
+            line.balance = details.balance || 0;
+            line.cost = details.cost || 0;
+            line.sell_price = Number.isFinite(details.sell_price) ? details.sell_price : line.sell_price;
+            line.available_prices_html = details.available_prices_html || "";
+            line.inventory_table_html = details.inventory_table_html || "";
+            this._recomputeLine(line);
+            this._recomputeBill(this.currentBill);
+        } catch (err) {
+            this.notification.add(err?.message || "Failed to load line details.", { type: "danger" });
+        } finally {
+            line.loading_details = false;
+        }
+    }
+
+    _recomputeLine(line) {
+        line.qty = parseQtyExpression(line.qty_str);
+        line.net_amount = (line.qty || 0) * (line.sell_price || 0);
+    }
+
+    _recomputeBill(bill, { persist = true } = {}) {
+        if (!bill) {
+            return;
+        }
+        let total = 0;
+        for (const line of bill.lines) {
+            total += line.net_amount || 0;
+        }
+        bill.number_of_products = bill.lines.length;
+        bill.total_price = total;
+        bill.total_net_amount = total;
+        bill.updated_at = new Date().toISOString();
+        if (persist) {
+            this.persistCache();
+        }
+    }
+
+    formatPrice(value) {
+        return this._formatCompactNumber(value, 2);
+    }
+
+    formatQty(value) {
+        return this._formatCompactNumber(value, 2);
+    }
+
+    _formatCompactNumber(value, decimals = 2) {
+        const numberValue = typeof value === "number" ? value : parseFloat(value ?? 0);
+        if (!Number.isFinite(numberValue)) {
+            return "0";
+        }
+        const fixed = numberValue.toFixed(decimals);
+        return fixed.replace(/(?:\.0+|(\.\d*?)0+)$/, "$1");
+    }
+
+    formatDateTime(value) {
+        if (!value) {
+            return "-";
+        }
+        try {
+            const dt = new Date(value);
+            return `${dt.toLocaleDateString()} ${dt.toLocaleTimeString()}`;
+        } catch {
+            return value;
+        }
+    }
+
+    productLabel(product) {
+        return product.name || product.product_card_name || `${product.code || ""}`.trim() || `#${product.id}`;
+    }
+
+    openStoresBalance(product) {
+        if (!product?.id) {
+            return;
+        }
+        this.dialog.add(FormViewDialog, {
+            resModel: "ab_product_balance_wizard",
+            title: "Store Balances",
+            context: {
+                default_product_id: product.id,
+            },
+            readonly: true,
+            size: "lg",
+        });
+    }
+
+    async submitCurrentBill() {
+        const bill = this.currentBill;
+        if (!bill) {
+            return;
+        }
+        this.state.submitting = true;
+        try {
+            const header = {
+                store_id: bill.header.store_id,
+                description: bill.header.description,
+                customer_id: bill.header.customer_id,
+                invoice_address: bill.header.invoice_address,
+                new_customer_name: bill.header.new_customer_name,
+                new_customer_phone: bill.header.new_customer_phone,
+                new_customer_address: bill.header.new_customer_address,
+            };
+            const lines = bill.lines.map((line) => ({
+                product_id: line.product_id,
+                qty_str: line.qty_str || DEFAULT_QTY,
+                sell_price: line.sell_price,
+                target_sell_price: line.target_sell_price,
+            }));
+            const result = await this.orm.call("ab_sales_pos_api", "pos_submit", [], {
+                header,
+                lines,
+            });
+            this.notification.add(
+                `Submitted invoice #${result?.eplus_serial || result?.id || ""}`,
+                { type: "success" }
+            );
+            this.removeBill(bill.id);
+        } catch (err) {
+            this.notification.add(err?.message || "Submit failed.", { type: "danger" });
+        } finally {
+            this.state.submitting = false;
+        }
+    }
+}
+
+registry.category("actions").add("ab_sales.pos", AbSalesPosAction);
