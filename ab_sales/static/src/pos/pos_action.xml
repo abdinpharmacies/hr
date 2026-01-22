@@ -125,8 +125,7 @@
 
                     <div class="o_ab_sales_pos_header_row">
                         <section class="o_ab_sales_pos_card o_ab_sales_pos_side_card">
-                            <div class="o_ab_sales_pos_side_header">
-                                <h4>Store</h4>
+                            <div class="o_ab_sales_pos_inline_actions">
                                 <button class="btn btn-sm btn-link" type="button" t-on-click="toggleStoreDetails">
                                     Details
                                 </button>
@@ -135,7 +134,7 @@
                                 relation="'ab_store'"
                                 value="storeValue()"
                                 onUpdate="onStoreM2OUpdate"
-                                placeholder="'Search store...'"
+                                placeholder="'Store...'"
                                 domain="() => [['allow_sale', '=', true]]"
                                 canCreate="false"
                                 canCreateEdit="false"
@@ -159,8 +158,7 @@
                         </section>
 
                         <section class="o_ab_sales_pos_card o_ab_sales_pos_side_card">
-                            <div class="o_ab_sales_pos_side_header">
-                                <h4>Customer</h4>
+                            <div class="o_ab_sales_pos_inline_actions">
                                 <div class="o_ab_sales_pos_toggle">
                                     <button class="btn btn-sm"
                                             t-attf-class="btn-outline-secondary #{currentBill.header.customer_mode == 'current' ? 'is-active' : ''}"
@@ -173,6 +171,11 @@
                                         New
                                     </button>
                                 </div>
+                                <button class="btn btn-link btn-sm o_ab_sales_pos_details_toggle"
+                                        type="button"
+                                        t-on-click="toggleCustomerDetails">
+                                    Details
+                                </button>
                             </div>
                             <div class="o_ab_sales_pos_side_body">
                                 <t t-if="currentBill.header.customer_mode == 'current'">
@@ -180,7 +183,7 @@
                                         relation="'ab_customer'"
                                         value="customerValue()"
                                         onUpdate="onCustomerM2OUpdate"
-                                        placeholder="'Search customer...'"
+                                        placeholder="'Customer...'"
                                         domain="() => []"
                                         canCreate="false"
                                         canCreateEdit="false"
@@ -189,11 +192,6 @@
                                         canWrite="true"
                                         string="'Customer'"
                                     />
-                                    <button class="btn btn-link btn-sm o_ab_sales_pos_details_toggle"
-                                            type="button"
-                                            t-on-click="toggleCustomerDetails">
-                                        Details
-                                    </button>
                                     <t t-if="state.showCustomerDetails">
                                         <div class="o_ab_sales_pos_side_details">
                                             <div class="o_ab_sales_pos_field">
@@ -232,11 +230,6 @@
                                                t-att-value="currentBill.header.new_customer_name or ''"
                                                t-on-input="(ev) => updateHeaderField('new_customer_name', ev.target.value)"/>
                                     </div>
-                                    <button class="btn btn-link btn-sm o_ab_sales_pos_details_toggle"
-                                            type="button"
-                                            t-on-click="toggleCustomerDetails">
-                                        Details
-                                    </button>
                                     <t t-if="state.showCustomerDetails">
                                         <div class="o_ab_sales_pos_side_details">
                                             <div class="o_ab_sales_pos_field">
@@ -256,27 +249,33 @@
                                 </t>
                             </div>
                         </section>
-                    </div>
 
-                    <section class="o_ab_sales_pos_card o_ab_sales_pos_note_card">
-                        <div class="o_ab_sales_pos_field">
-                            <label>Description</label>
+                        <section class="o_ab_sales_pos_card o_ab_sales_pos_note_card">
                             <textarea class="form-control"
                                       rows="2"
+                                      placeholder="Description..."
                                       t-att-value="currentBill.header.description or ''"
                                       t-on-input="(ev) => updateHeaderField('description', ev.target.value)"/>
-                        </div>
-                    </section>
+                        </section>
+                    </div>
 
                     <div class="o_ab_sales_pos_layout">
                         <section class="o_ab_sales_pos_card o_ab_sales_pos_product_panel">
                             <div class="o_ab_sales_pos_product_grid" t-ref="productGrid">
                                 <div class="o_ab_sales_pos_product_column">
-                            <div class="o_ab_sales_pos_product_header">
-                                <div>
-                                    <h4>Product Search</h4>
-                                    <div class="o_ab_sales_pos_hint">Add items using the search results.</div>
-                                </div>
+                            <div class="o_ab_sales_pos_product_search">
+                                <label class="form-label mb-0 d-flex align-items-center gap-2" title="Search">
+                                    <i class="fa fa-search text-muted" aria-hidden="true"/>
+                                </label>
+                                <input class="form-control"
+                                       placeholder="Type name/code..."
+                                       t-att-value="state.productQuery"
+                                       t-on-keydown="onProductSearchKeydown"
+                                       t-ref="searchInput"
+                                       t-on-input="onProductSearch"/>
+                                <t t-if="state.loadingProducts">
+                                    <span class="o_ab_sales_pos_loading">Loading...</span>
+                                </t>
                                 <div class="o_ab_sales_pos_product_filters">
                                     <div class="form-check form-switch m-0">
                                         <input class="form-check-input"
@@ -297,20 +296,6 @@
                                         </label>
                                     </div>
                                 </div>
-                            </div>
-                            <div class="o_ab_sales_pos_product_search">
-                                <label class="form-label mb-0 d-flex align-items-center gap-2" title="Search">
-                                    <i class="fa fa-search text-muted" aria-hidden="true"/>
-                                </label>
-                                <input class="form-control"
-                                       placeholder="Type name/code..."
-                                       t-att-value="state.productQuery"
-                                       t-on-keydown="onProductSearchKeydown"
-                                       t-ref="searchInput"
-                                       t-on-input="onProductSearch"/>
-                                <t t-if="state.loadingProducts">
-                                    <span class="o_ab_sales_pos_loading">Loading...</span>
-                                </t>
                             </div>
                             <t t-if="state.productResults.length">
                                 <div class="o_ab_sales_pos_product_results row row-cols-1 g-2"
@@ -337,10 +322,6 @@
                                      aria-orientation="vertical"
                                      t-on-pointerdown="onResizeStart"/>
                                 <div class="o_ab_sales_pos_product_column o_ab_sales_pos_lines_panel">
-                                    <div class="o_ab_sales_pos_lines_header">
-                                        <h4>Sales Lines</h4>
-                                        <div class="o_ab_sales_pos_hint">Adjust quantities and prices.</div>
-                                    </div>
                             <div class="o_ab_sales_pos_lines_table">
                                 <table class="table table-sm align-middle">
                                     <thead>
