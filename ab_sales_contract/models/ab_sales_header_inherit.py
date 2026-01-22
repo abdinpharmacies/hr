@@ -302,7 +302,7 @@ class AbSalesHeaderContract(models.Model):
 
         if self.contract_id:
             total_bill_after_disc = sum(float(line.ab_contract_net_amount or 0.0) for line in self.line_ids)
-            total_des_mon = float(total_bill - total_bill_after_disc)
+            total_des_mon = 0
             total_dis_per = 0.0 if not total_bill else (total_des_mon / total_bill) * 100.0
             total_bill_net = float(self.cust_pay or 0.0)
         else:
@@ -415,7 +415,7 @@ class AbSalesHeaderContract(models.Model):
                 continue
 
             line_discount_pct = float(line.discount or 0.0)
-            line_discount_amount = float(line.ab_contract_discount_amount or 0.0)
+            line_discount_amount = 0 # float(line.ab_contract_discount_amount or 0.0)
 
             batch_gross_total = sum(float(qty) * float(price or 0.0) for (_, _, qty, price, _, _) in batches) or 0.0
 
