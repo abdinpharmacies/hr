@@ -11,7 +11,7 @@
 
   min-height: 100vh;
   height: 100vh;
-  margin-top: 2rem;
+  margin-top: 5rem;
   display: flex;
   background: radial-gradient(1200px 600px at 85% -10%, rgba(15, 118, 110, 0.12), transparent 60%),
   radial-gradient(900px 500px at -10% 10%, rgba(245, 158, 11, 0.12), transparent 60%),
@@ -369,6 +369,17 @@
   flex: 1;
 }
 
+.o_ab_sales_pos_search_count {
+  font-size: 12px;
+  color: var(--pos-muted);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--pos-border);
+  background: #f9fafb;
+  min-width: 36px;
+  text-align: center;
+}
+
 .o_ab_sales_pos_side_card {
   display: flex;
   flex-direction: column;
@@ -445,7 +456,11 @@
 }
 
 .o_ab_sales_pos_product_results {
-  margin-bottom: 6px;
+  margin-bottom: 0;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-right: 4px;
 }
 
 .o_ab_sales_pos_lines_table {

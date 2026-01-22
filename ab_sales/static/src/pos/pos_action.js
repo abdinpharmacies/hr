@@ -37,7 +37,7 @@ const parseQtyExpression = (value) => {
 
 class AbSalesPosStoreDialog extends Component {
     static template = "ab_sales.PosStoreDialog";
-    static components = { Dialog };
+    static components = { Dialog, Many2One };
     static props = {
         stores: Array,
         onSelect: Function,
@@ -45,17 +45,22 @@ class AbSalesPosStoreDialog extends Component {
     };
 
     setup() {
-        this.state = useState({ selectedId: "" });
+        this.state = useState({ store: false });
+        this.onStoreUpdate = this.onStoreUpdate.bind(this);
     }
 
-    onStoreChange(ev) {
-        this.state.selectedId = ev.target.value;
+    onStoreUpdate(value) {
+        if (value && value.id) {
+            this.state.store = value;
+        } else {
+            this.state.store = false;
+        }
     }
 
     confirm() {
-        const storeId = parseInt(this.state.selectedId, 10);
+        const storeId = this.state.store?.id;
         if (Number.isFinite(storeId) && this.props.onSelect) {
-            this.props.onSelect(storeId);
+            this.props.onSelect(parseInt(storeId, 10));
         }
         if (this.props.close) {
             this.props.close();

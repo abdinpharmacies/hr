@@ -58,8 +58,10 @@ class AbSalesPosApi(models.TransientModel):
         }
 
     @api.model
-    def pos_submit(self, payload):
+    def pos_submit(self, payload=None, **kwargs):
         self._require_models("ab_sales_header", "ab_sales_line")
+        if payload is None and kwargs:
+            payload = kwargs
         if not payload or not isinstance(payload, dict):
             raise UserError(_("Invalid payload."))
 

@@ -276,6 +276,8 @@
                                 <t t-if="state.loadingProducts">
                                     <span class="o_ab_sales_pos_loading">Loading...</span>
                                 </t>
+                                <span class="o_ab_sales_pos_search_count"
+                                      t-esc="state.productResults.length"/>
                                 <div class="o_ab_sales_pos_product_filters">
                                     <div class="form-check form-switch m-0">
                                         <input class="form-check-input"
