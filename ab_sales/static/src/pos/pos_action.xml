@@ -305,20 +305,23 @@
                                 <input class="form-control"
                                        placeholder="Type name/code..."
                                        t-att-value="state.productQuery"
+                                       t-on-keydown="onProductSearchKeydown"
+                                       t-ref="searchInput"
                                        t-on-input="onProductSearch"/>
                                 <t t-if="state.loadingProducts">
                                     <span class="o_ab_sales_pos_loading">Loading...</span>
                                 </t>
                             </div>
                             <t t-if="state.productResults.length">
-                                <div class="o_ab_sales_pos_product_results row row-cols-1 g-2">
-                                    <t t-foreach="state.productResults" t-as="p" t-key="p.id">
+                                <div class="o_ab_sales_pos_product_results row row-cols-1 g-2"
+                                     t-ref="cardsContainer">
+                                    <t t-foreach="state.productResults" t-as="p" t-key="p.id" t-foreach-index="idx">
                                         <t t-call="ab_sales.ProductCard">
                                             <t t-set="p" t-value="p"/>
-                                            <t t-set="idx" t-value="0"/>
-                                            <t t-set="selectionIndex" t-value="-1"/>
-                                            <t t-set="qtyBuffer" t-value="''"/>
-                                            <t t-set="qtyBufferProductId" t-value="false"/>
+                                            <t t-set="idx" t-value="idx"/>
+                                            <t t-set="selectionIndex" t-value="state.selectionIndex"/>
+                                            <t t-set="qtyBuffer" t-value="state.qtyBuffer"/>
+                                            <t t-set="qtyBufferProductId" t-value="state.qtyBufferProductId"/>
                                             <t t-set="onAdd" t-value="addProduct"/>
                                             <t t-set="onOpenBalance" t-value="openStoresBalance"/>
                                             <t t-set="formatPrice" t-value="formatPrice"/>

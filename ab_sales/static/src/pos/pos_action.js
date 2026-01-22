@@ -1,7 +1,7 @@
 /** @odoo-module **/
 
 import { registry } from "@web/core/registry";
-import { Component, onMounted, onWillStart, useRef, useState } from "@odoo/owl";
+import { Component, onMounted, onWillStart, useExternalListener, useRef, useState } from "@odoo/owl";
 import { Dialog } from "@web/core/dialog/dialog";
 import { useService } from "@web/core/utils/hooks";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
@@ -112,6 +112,9 @@ class AbSalesPosAction extends Component {
             productQuery: "",
             productHasBalanceOnly: true,
             productHasPosBalanceOnly: true,
+            selectionIndex: -1,
+            qtyBuffer: "",
+            qtyBufferProductId: null,
             customerResults: [],
             customerQuery: "",
             showStoreDetails: false,
@@ -123,6 +126,8 @@ class AbSalesPosAction extends Component {
             submitting: false,
         });
 
+        this.searchInputRef = useRef("searchInput");
+        this.cardsContainerRef = useRef("cardsContainer");
         this.productGridRef = useRef("productGrid");
 
         this._productSearchTimer = null;
@@ -144,6 +149,7 @@ class AbSalesPosAction extends Component {
         this.toggleSidebar = this.toggleSidebar.bind(this);
         this.setCustomerMode = this.setCustomerMode.bind(this);
         this.onProductSearch = this.onProductSearch.bind(this);
+        this.onProductSearchKeydown = this.onProductSearchKeydown.bind(this);
         this.onProductHasBalanceChange = this.onProductHasBalanceChange.bind(this);
         this.onProductHasPosBalanceChange = this.onProductHasPosBalanceChange.bind(this);
         this.updateLineQty = this.updateLineQty.bind(this);
@@ -158,6 +164,15 @@ class AbSalesPosAction extends Component {
         this.formatQty = this.formatQty.bind(this);
         this.productLabel = this.productLabel.bind(this);
         this.onResizeStart = this.onResizeStart.bind(this);
+        this.onKeydown = this.onKeydown.bind(this);
+
+        this.shortcutHandlers = new Map([
+            ["ArrowDown", this._onHotkeyArrowDown.bind(this)],
+            ["ArrowUp", this._onHotkeyArrowUp.bind(this)],
+            ["Enter", this._onHotkeyEnter.bind(this)],
+        ]);
+
+        useExternalListener(window, "keydown", (ev) => this.onKeydown(ev));
 
         onWillStart(async () => {
             await this.loadStores();
@@ -563,11 +578,41 @@ class AbSalesPosAction extends Component {
         const query = this.state.productQuery.trim();
         if (!query) {
             this.state.productResults = [];
+            this.state.selectionIndex = -1;
+            this.state.qtyBuffer = "";
+            this.state.qtyBufferProductId = null;
             return;
         }
         this._productSearchTimer = setTimeout(async () => {
             await this.searchProducts(query);
         }, 200);
+    }
+
+    onProductSearchKeydown(ev) {
+        const key = ev.key;
+        if (this.state.loadingProducts || this.state.submitting) {
+            return;
+        }
+        if (key === "ArrowDown") {
+            const products = this.state.productResults || [];
+            if (products.length) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this._selectNextCard();
+            }
+            return;
+        }
+        if (key === "Enter") {
+            ev.preventDefault();
+            ev.stopPropagation();
+            return;
+        }
+        if (ev.ctrlKey || ev.metaKey || ev.altKey) {
+            return;
+        }
+        if ((key && key.length === 1) || key === "Backspace" || key === "Delete") {
+            ev.stopPropagation();
+        }
     }
 
     async searchProducts(query) {
@@ -588,6 +633,9 @@ class AbSalesPosAction extends Component {
                     context: ctx,
                 }
             );
+            this.state.selectionIndex = -1;
+            this.state.qtyBuffer = "";
+            this.state.qtyBufferProductId = null;
         } catch (err) {
             this.notification.add(err?.message || "Failed to search products.", { type: "danger" });
         } finally {
@@ -595,7 +643,7 @@ class AbSalesPosAction extends Component {
         }
     }
 
-    addProduct(product) {
+    addProduct(product, qty = 1) {
         const bill = this.currentBill;
         if (!bill || !product?.id) {
             return;
@@ -603,7 +651,7 @@ class AbSalesPosAction extends Component {
         const existing = bill.lines.find((l) => l.product_id === product.id);
         if (existing) {
             const currentQty = parseQtyExpression(existing.qty_str);
-            existing.qty_str = String((currentQty || 0) + 1);
+            existing.qty_str = String((currentQty || 0) + qty);
             this._recomputeLine(existing);
         } else {
             const line = {
@@ -611,14 +659,14 @@ class AbSalesPosAction extends Component {
                 product_id: product.id,
                 product_name: product.name || product.product_card_name || "",
                 product_code: product.code || "",
-                qty_str: DEFAULT_QTY,
-                qty: 1,
+                qty_str: String(qty),
+                qty,
                 sell_price: product.default_price || 0,
                 balance: product.balance || 0,
                 pos_balance: product.pos_balance || 0,
                 cost: 0,
                 target_sell_price: 0,
-                net_amount: product.default_price || 0,
+                net_amount: (product.default_price || 0) * qty,
                 available_prices_html: "",
                 inventory_table_html: "",
                 show_details: false,
@@ -628,6 +676,215 @@ class AbSalesPosAction extends Component {
             this.loadLineDetails(line);
         }
         this._recomputeBill(bill);
+    }
+
+    _focusSearchSelectAll() {
+        const el = this.searchInputRef.el;
+        if (!el) {
+            return;
+        }
+        setTimeout(() => {
+            el.focus();
+            if (typeof el.select === "function") {
+                el.select();
+            }
+        }, 0);
+        this.state.selectionIndex = -1;
+        this.state.qtyBuffer = "";
+        this.state.qtyBufferProductId = null;
+    }
+
+    _selectPreviousCard() {
+        const products = this.state.productResults || [];
+        if (!products.length) {
+            return;
+        }
+        if (this.state.selectionIndex <= 0) {
+            this._focusSearchSelectAll();
+            return;
+        }
+        this._setSelectionIndex(this.state.selectionIndex - 1);
+    }
+
+    _selectNextCard() {
+        const products = this.state.productResults || [];
+        if (!products.length) {
+            return;
+        }
+        if (this.state.selectionIndex < 0) {
+            this._setSelectionIndex(0);
+            return;
+        }
+        this._setSelectionIndex(Math.min(this.state.selectionIndex + 1, products.length - 1));
+    }
+
+    _getSelectedProduct(products) {
+        if (this.state.selectionIndex < 0) {
+            return null;
+        }
+        return (products || [])[this.state.selectionIndex] || null;
+    }
+
+    _consumeQtyForProduct(product) {
+        let qty = 1;
+        if (this.state.qtyBufferProductId === product.id && this.state.qtyBuffer) {
+            const parsed = parseFloat(this.state.qtyBuffer);
+            if (Number.isFinite(parsed) && parsed > 0) {
+                qty = parsed;
+            }
+        }
+        this.state.qtyBuffer = "";
+        this.state.qtyBufferProductId = null;
+        return qty;
+    }
+
+    _isQtyInputKey(key) {
+        const isDigit = key.length === 1 && key >= "0" && key <= "9";
+        return isDigit || key === "." || key === "Backspace" || key === "Escape";
+    }
+
+    _handleQtyInputKey(ev, key, products, isSearchFocused) {
+        if (isSearchFocused) {
+            return false;
+        }
+        if (this.state.selectionIndex < 0) {
+            return false;
+        }
+        if (!this._isQtyInputKey(key)) {
+            return false;
+        }
+        const product = this._getSelectedProduct(products);
+        if (!product) {
+            return true;
+        }
+
+        ev.preventDefault();
+
+        if (key === "Escape") {
+            this.state.qtyBuffer = "";
+            this.state.qtyBufferProductId = null;
+            return true;
+        }
+        if (key === "Backspace") {
+            if (this.state.qtyBufferProductId === product.id) {
+                this.state.qtyBuffer = (this.state.qtyBuffer || "").slice(0, -1);
+                if (!this.state.qtyBuffer) {
+                    this.state.qtyBufferProductId = null;
+                }
+            }
+            return true;
+        }
+        if (key === ".") {
+            if ((this.state.qtyBufferProductId === product.id ? this.state.qtyBuffer : "").includes(".")) {
+                return true;
+            }
+        }
+
+        if (this.state.qtyBufferProductId !== product.id) {
+            this.state.qtyBuffer = "";
+            this.state.qtyBufferProductId = product.id;
+        }
+        this.state.qtyBuffer = `${this.state.qtyBuffer || ""}${key}`;
+        return true;
+    }
+
+    _onHotkeyArrowDown(ev, { isSearchFocused } = {}) {
+        if (isSearchFocused) {
+            return;
+        }
+        ev.preventDefault();
+        this._selectNextCard();
+    }
+
+    _onHotkeyArrowUp(ev, { isSearchFocused } = {}) {
+        if (isSearchFocused) {
+            return;
+        }
+        ev.preventDefault();
+        this._selectPreviousCard();
+    }
+
+    _onHotkeyEnter(ev, { isSearchFocused, products } = {}) {
+        if (isSearchFocused) {
+            return;
+        }
+        if (this.state.selectionIndex < 0) {
+            return;
+        }
+        ev.preventDefault();
+        const product = this._getSelectedProduct(products);
+        if (!product) {
+            return;
+        }
+        const qty = this._consumeQtyForProduct(product);
+        this.addProduct(product, qty);
+
+        const container = this.cardsContainerRef.el;
+        const card = container?.querySelector?.(`[data-product-id="${product.id}"]`);
+        card?.focus?.();
+    }
+
+    _setSelectionIndex(index) {
+        const products = this.state.productResults || [];
+        if (!products.length) {
+            this.state.selectionIndex = -1;
+            this.state.qtyBuffer = "";
+            this.state.qtyBufferProductId = null;
+            return;
+        }
+        const next = Math.max(-1, Math.min(index, products.length - 1));
+        this.state.selectionIndex = next;
+        this.state.qtyBuffer = "";
+        this.state.qtyBufferProductId = null;
+        if (next >= 0) {
+            const product = products[next];
+            const container = this.cardsContainerRef.el;
+            if (container && product) {
+                const card = container.querySelector(`[data-product-id="${product.id}"]`);
+                card?.scrollIntoView?.({ block: "nearest" });
+                card?.focus?.();
+            }
+        }
+    }
+
+    _isEditableElement(el) {
+        if (!el) {
+            return false;
+        }
+        const tag = el.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+            return true;
+        }
+        return el.isContentEditable === true;
+    }
+
+    onKeydown(ev) {
+        if (this.state.loadingProducts || this.state.submitting) {
+            return;
+        }
+        if (document.body.classList.contains("modal-open")) {
+            return;
+        }
+        const key = ev.key;
+        const isSearchFocused = document.activeElement === this.searchInputRef.el;
+        if (this._isEditableElement(document.activeElement) && !isSearchFocused) {
+            return;
+        }
+        const products = this.state.productResults || [];
+
+        if (isSearchFocused) {
+            return;
+        }
+
+        if (this._handleQtyInputKey(ev, key, products, isSearchFocused)) {
+            return;
+        }
+
+        const handler = this.shortcutHandlers.get(key);
+        if (!handler) {
+            return;
+        }
+        handler(ev, { isSearchFocused, products });
     }
 
     updateLineQty(line, value) {
