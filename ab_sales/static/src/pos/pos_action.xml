@@ -1,7 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="ab_sales.PosAction">
-        <div class="o_ab_sales_pos_app">
+        <div t-attf-class="o_ab_sales_pos_window #{state.windowMaximized ? 'is-maximized' : ''} #{state.windowMinimized ? 'is-minimized' : ''}"
+             t-att-style="windowStyle()">
+            <div class="o_ab_sales_pos_window_header" t-on-pointerdown="onWindowDragStart">
+                <div class="o_ab_sales_pos_window_title">POS Sales Desk</div>
+                <div class="o_ab_sales_pos_window_controls">
+                    <button class="btn btn-light btn-sm"
+                            type="button"
+                            title="Minimize"
+                            t-on-click="toggleWindowMinimize">
+                        <i class="fa fa-window-minimize" aria-hidden="true"/>
+                    </button>
+                    <button class="btn btn-light btn-sm"
+                            type="button"
+                            title="Maximize"
+                            t-on-click="toggleWindowMaximize">
+                        <i class="fa fa-window-maximize" aria-hidden="true"/>
+                    </button>
+                    <button class="btn btn-light btn-sm"
+                            type="button"
+                            title="Close"
+                            t-on-click="closeWindow">
+                        <i class="fa fa-times" aria-hidden="true"/>
+                    </button>
+                </div>
+            </div>
+            <div class="o_ab_sales_pos_window_body">
+                <div class="o_ab_sales_pos_app">
             <aside t-attf-class="o_ab_sales_pos_sidebar #{state.sidebarCollapsed ? 'is-collapsed' : ''}">
                 <div class="o_ab_sales_pos_sidebar_header">
                     <div class="o_ab_sales_pos_sidebar_top">
@@ -403,6 +429,10 @@
                 </t>
             </main>
         </div>
+    </div>
+    <div class="o_ab_sales_pos_window_resizer"
+         t-on-pointerdown="onWindowResizeStart"/>
+</div>
     </t>
 
     <t t-name="ab_sales.PosMany2One">

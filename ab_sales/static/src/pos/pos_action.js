@@ -11,6 +11,15 @@ import { session } from "@web/session";
 const CACHE_PREFIX = "ab_sales_pos_cache_v1";
 const DEFAULT_QTY = "1";
 const SAFE_QTY_RE = /^[0-9+\-*/().\s]+$/;
+const MIN_WINDOW_WIDTH = 720;
+const MIN_WINDOW_HEIGHT = 520;
+
+const getViewportRect = () => {
+    if (typeof window === "undefined") {
+        return { width: 1280, height: 720 };
+    }
+    return { width: window.innerWidth || 1280, height: window.innerHeight || 720 };
+};
 
 const generateId = (prefix) => {
     const rand = Math.random().toString(36).slice(2, 8);
@@ -103,8 +112,16 @@ class AbSalesPosAction extends Component {
         this.orm = useService("orm");
         this.notification = useService("notification");
         this.dialog = useService("dialog");
+        this.action = useService("action");
 
         this.cacheKey = `${CACHE_PREFIX}_${session.user_id || 0}`;
+        const viewport = getViewportRect();
+        const defaultRect = {
+            left: Math.round(viewport.width * 0.05),
+            top: Math.round(viewport.height * 0.05),
+            width: Math.round(viewport.width * 0.9),
+            height: Math.round(viewport.height * 0.9),
+        };
 
         this.state = useState({
             bills: [],
@@ -129,7 +146,14 @@ class AbSalesPosAction extends Component {
             loadingProducts: false,
             loadingCustomers: false,
             submitting: false,
+            windowRect: defaultRect,
+            windowMinimized: false,
+            windowMaximized: true,
         });
+
+        this._lastWindowRect = { ...defaultRect };
+        this._dragState = null;
+        this._resizeState = null;
 
         this.searchInputRef = useRef("searchInput");
         this.cardsContainerRef = useRef("cardsContainer");
@@ -170,6 +194,12 @@ class AbSalesPosAction extends Component {
         this.productLabel = this.productLabel.bind(this);
         this.onResizeStart = this.onResizeStart.bind(this);
         this.onKeydown = this.onKeydown.bind(this);
+        this.onWindowDragStart = this.onWindowDragStart.bind(this);
+        this.onWindowResizeStart = this.onWindowResizeStart.bind(this);
+        this.toggleWindowMinimize = this.toggleWindowMinimize.bind(this);
+        this.toggleWindowMaximize = this.toggleWindowMaximize.bind(this);
+        this.closeWindow = this.closeWindow.bind(this);
+        this.windowStyle = this.windowStyle.bind(this);
 
         this.shortcutHandlers = new Map([
             ["ArrowDown", this._onHotkeyArrowDown.bind(this)],
@@ -178,6 +208,7 @@ class AbSalesPosAction extends Component {
         ]);
 
         useExternalListener(window, "keydown", (ev) => this.onKeydown(ev));
+        useExternalListener(window, "resize", () => this._syncWindowToViewport());
 
         onWillStart(async () => {
             await this.loadStores();
@@ -189,6 +220,7 @@ class AbSalesPosAction extends Component {
                 this.state.selectedId = this.state.bills[0].id;
             }
             this._syncInputsForBill(this.currentBill);
+            this._syncWindowToViewport();
         });
     }
 
@@ -1096,6 +1128,169 @@ class AbSalesPosAction extends Component {
             window.removeEventListener("pointerup", onUp);
             window.removeEventListener("pointercancel", onUp);
             document.body.style.cursor = "";
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+    }
+
+    windowStyle() {
+        if (this.state.windowMaximized) {
+            return "";
+        }
+        const rect = this.state.windowRect;
+        if (!rect) {
+            return "";
+        }
+        if (this.state.windowMinimized) {
+            return `left:${rect.left}px; top:${rect.top}px;`;
+        }
+        return `left:${rect.left}px; top:${rect.top}px; width:${rect.width}px; height:${rect.height}px;`;
+    }
+
+    toggleWindowMinimize() {
+        if (this.state.windowMinimized) {
+            this.state.windowMinimized = false;
+            return;
+        }
+        if (this.state.windowMaximized) {
+            this.state.windowMaximized = false;
+            this.state.windowRect = { ...this._lastWindowRect };
+        }
+        this.state.windowMinimized = true;
+    }
+
+    toggleWindowMaximize() {
+        if (this.state.windowMaximized) {
+            this.state.windowMaximized = false;
+            this.state.windowMinimized = false;
+            this.state.windowRect = { ...this._lastWindowRect };
+            return;
+        }
+        const rect = this.state.windowRect;
+        if (rect) {
+            this._lastWindowRect = { ...rect };
+        }
+        this.state.windowMaximized = true;
+        this.state.windowMinimized = false;
+    }
+
+    closeWindow() {
+        this.action.doAction({ type: "ir.actions.act_window_close" });
+    }
+
+    _syncWindowToViewport() {
+        if (!this.state.windowMaximized) {
+            return;
+        }
+        const viewport = getViewportRect();
+        this.state.windowRect = {
+            left: 0,
+            top: 0,
+            width: viewport.width,
+            height: viewport.height,
+        };
+    }
+
+    onWindowDragStart(ev) {
+        if (this.state.windowMaximized) {
+            return;
+        }
+        if (ev.target?.closest?.(".o_ab_sales_pos_window_controls")) {
+            return;
+        }
+        if (ev.button !== 0) {
+            return;
+        }
+        const rect = this.state.windowRect;
+        if (!rect) {
+            return;
+        }
+        ev.preventDefault();
+        this._dragState = {
+            startX: ev.clientX,
+            startY: ev.clientY,
+            startLeft: rect.left,
+            startTop: rect.top,
+        };
+        const onMove = (moveEv) => {
+            if (!this._dragState) {
+                return;
+            }
+            const viewport = getViewportRect();
+            const nextLeft = this._dragState.startLeft + (moveEv.clientX - this._dragState.startX);
+            const nextTop = this._dragState.startTop + (moveEv.clientY - this._dragState.startY);
+            const maxLeft = Math.max(0, viewport.width - rect.width);
+            const maxTop = Math.max(0, viewport.height - rect.height);
+            this.state.windowRect = {
+                ...rect,
+                left: Math.min(Math.max(0, nextLeft), maxLeft),
+                top: Math.min(Math.max(0, nextTop), maxTop),
+            };
+            document.body.style.cursor = "move";
+        };
+        const onUp = () => {
+            this._dragState = null;
+            if (!this.state.windowMaximized) {
+                this._lastWindowRect = { ...this.state.windowRect };
+            }
+            document.body.style.cursor = "";
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+    }
+
+    onWindowResizeStart(ev) {
+        if (this.state.windowMaximized || this.state.windowMinimized) {
+            return;
+        }
+        if (ev.button !== 0) {
+            return;
+        }
+        const rect = this.state.windowRect;
+        if (!rect) {
+            return;
+        }
+        ev.preventDefault();
+        this._resizeState = {
+            startX: ev.clientX,
+            startY: ev.clientY,
+            startWidth: rect.width,
+            startHeight: rect.height,
+        };
+        const onMove = (moveEv) => {
+            if (!this._resizeState) {
+                return;
+            }
+            const viewport = getViewportRect();
+            const nextWidth = Math.min(
+                Math.max(MIN_WINDOW_WIDTH, this._resizeState.startWidth + (moveEv.clientX - this._resizeState.startX)),
+                viewport.width - rect.left
+            );
+            const nextHeight = Math.min(
+                Math.max(MIN_WINDOW_HEIGHT, this._resizeState.startHeight + (moveEv.clientY - this._resizeState.startY)),
+                viewport.height - rect.top
+            );
+            this.state.windowRect = {
+                ...rect,
+                width: nextWidth,
+                height: nextHeight,
+            };
+            document.body.style.cursor = "nwse-resize";
+        };
+        const onUp = () => {
+            this._resizeState = null;
+            if (!this.state.windowMaximized) {
+                this._lastWindowRect = { ...this.state.windowRect };
+            }
+            document.body.style.cursor = "";
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
         };
         window.addEventListener("pointermove", onMove);
         window.addEventListener("pointerup", onUp);

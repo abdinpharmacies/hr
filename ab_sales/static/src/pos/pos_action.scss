@@ -9,15 +9,115 @@
   --pos-product-col: 35%;
   --pos-divider-width: 12px;
 
-  min-height: 100vh;
-  height: 100vh;
-  margin-top: 5rem;
+  min-height: 100%;
+  height: 100%;
+  width: 100%;
+  margin-top: 0;
   display: flex;
   background: radial-gradient(1200px 600px at 85% -10%, rgba(15, 118, 110, 0.12), transparent 60%),
   radial-gradient(900px 500px at -10% 10%, rgba(245, 158, 11, 0.12), transparent 60%),
   var(--pos-bg);
   font-family: "Source Sans 3", "Segoe UI", sans-serif;
   color: #111827;
+}
+
+.o_ab_sales_pos_window {
+  position: fixed;
+  --pos-bg: #f7f4ee;
+  --pos-panel: #ffffff;
+  --pos-muted: #6b7280;
+  --pos-accent: #0f766e;
+  --pos-accent-2: #f59e0b;
+  --pos-border: #e5e7eb;
+  --pos-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+  --pos-product-col: 35%;
+  --pos-divider-width: 12px;
+  inset: 0;
+  background: var(--pos-panel);
+  border: 1px solid var(--pos-border);
+  border-radius: 16px;
+  box-shadow: var(--pos-shadow);
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.o_ab_sales_pos_window:not(.is-maximized) {
+  inset: auto;
+}
+
+.o_ab_sales_pos_window.is-minimized {
+  width: 320px;
+  height: 44px;
+}
+
+.o_ab_sales_pos_window.is-maximized {
+  border-radius: 0;
+}
+
+.o_ab_sales_pos_window_header {
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  background: #0f172a;
+  color: #fff;
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+
+.o_ab_sales_pos_window_title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.o_ab_sales_pos_window_controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.o_ab_sales_pos_window_controls .btn {
+  padding: 2px 6px;
+  line-height: 1;
+}
+
+.o_ab_sales_pos_window_body {
+  flex: 1;
+  min-height: 0;
+  background: var(--pos-panel);
+}
+
+.o_ab_sales_pos_window.is-minimized .o_ab_sales_pos_window_body {
+  display: none;
+}
+
+.o_ab_sales_pos_window_resizer {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 14px;
+  height: 14px;
+  cursor: nwse-resize;
+}
+
+.o_ab_sales_pos_window_resizer::before {
+  content: "";
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 10px;
+  height: 10px;
+  border-right: 2px solid rgba(15, 118, 110, 0.5);
+  border-bottom: 2px solid rgba(15, 118, 110, 0.5);
+}
+
+.o_ab_sales_pos_window.is-maximized .o_ab_sales_pos_window_resizer,
+.o_ab_sales_pos_window.is-minimized .o_ab_sales_pos_window_resizer {
+  display: none;
 }
 
 .o_ab_sales_pos_sidebar {
@@ -30,7 +130,7 @@
   gap: 10px;
   box-shadow: var(--pos-shadow);
   z-index: 1;
-  height: 100vh;
+  height: 100%;
   overflow: hidden;
   transition: width 180ms ease, padding 180ms ease;
 }
