@@ -285,6 +285,57 @@
                         </section>
                     </div>
 
+                    <t t-if="currentBill.promo and currentBill.promo.available.length">
+                        <div class="o_ab_sales_pos_promo_row">
+                            <section class="o_ab_sales_pos_card o_ab_sales_pos_promo_card">
+                                <div class="o_ab_sales_pos_promo_bar">
+                                    <div class="o_ab_sales_pos_promo_available">
+                                        <span class="o_ab_sales_pos_promo_label">Promotions</span>
+                                        <t t-foreach="currentBill.promo.available" t-as="promo" t-key="promo.id">
+                                            <button type="button"
+                                                    class="o_ab_sales_pos_promo_chip"
+                                                    t-attf-class="#{promo.id == currentBill.promo.applied_id ? 'is-active' : ''}"
+                                                    t-att-title="promo.rule_text or promo.display_name or promo.name"
+                                                    t-on-click="() => selectPromotion(promo)">
+                                                <span class="name" t-esc="promo.display_name or promo.name"/>
+                                                <span class="meta" t-esc="promo.rule_text or ''"/>
+                                            </button>
+                                        </t>
+                                    </div>
+                                    <div class="o_ab_sales_pos_promo_applied">
+                                        <span class="o_ab_sales_pos_promo_label">Applied</span>
+                                        <span t-attf-class="o_ab_sales_pos_promo_value #{currentBill.promo.applied_id ? 'is-active' : 'is-empty'}"
+                                              t-esc="currentBill.promo.applied_name or 'None'"/>
+                                        <button class="btn btn-outline-secondary btn-sm"
+                                                type="button"
+                                                t-on-click="clearPromotion"
+                                                t-att-disabled="!currentBill.promo.applied_id">
+                                            Clear
+                                        </button>
+                                    </div>
+                                    <t t-if="currentBill.promo.applied_id">
+                                        <div class="o_ab_sales_pos_promo_totals">
+                                            <div class="o_ab_sales_pos_promo_stat">
+                                                <span class="label">Discount</span>
+                                                <span t-esc="formatPrice(currentBill.promo.discount_amount)"/>
+                                            </div>
+                                            <div class="o_ab_sales_pos_promo_stat">
+                                                <span class="label">Total After</span>
+                                                <span t-esc="formatPrice(currentBill.promo.total_after)"/>
+                                            </div>
+                                        </div>
+                                    </t>
+                                    <t t-if="currentBill.promo.loading">
+                                        <span class="o_ab_sales_pos_loading">Loading promotions...</span>
+                                    </t>
+                                </div>
+                                <t t-if="currentBill.promo.message">
+                                    <div class="o_ab_sales_pos_promo_message" t-raw="currentBill.promo.message"/>
+                                </t>
+                            </section>
+                        </div>
+                    </t>
+
                     <div class="o_ab_sales_pos_layout">
                         <section class="o_ab_sales_pos_card o_ab_sales_pos_product_panel">
                             <div class="o_ab_sales_pos_product_grid" t-ref="productGrid">

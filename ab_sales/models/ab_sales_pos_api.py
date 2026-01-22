@@ -122,6 +122,19 @@ class AbSalesPosApi(models.TransientModel):
         if lines_to_create:
             self.env["ab_sales_line"].create(lines_to_create)
 
+        applied_program_id = payload.get("applied_program_id")
+        if applied_program_id and "applied_program_ids" in header._fields:
+            if isinstance(applied_program_id, (list, tuple)) and applied_program_id:
+                applied_program_id = applied_program_id[0]
+            try:
+                promo_id = int(applied_program_id)
+            except Exception:
+                promo_id = 0
+            if promo_id:
+                header.applied_program_ids = [(6, 0, [promo_id])]
+                if hasattr(header, "btn_apply_promotion"):
+                    header.btn_apply_promotion()
+
         header.action_push_to_eplus()
 
         return {

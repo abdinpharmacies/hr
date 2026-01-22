@@ -161,6 +161,9 @@ class AbSalesPosAction extends Component {
 
         this._productSearchTimer = null;
         this._customerSearchTimer = null;
+        this._promoTimer = null;
+        this._promoRequestId = 0;
+        this._promoDisabled = false;
 
         this.addProduct = this.addProduct.bind(this);
         this.storeValue = this.storeValue.bind(this);
@@ -200,6 +203,10 @@ class AbSalesPosAction extends Component {
         this.toggleWindowMaximize = this.toggleWindowMaximize.bind(this);
         this.closeWindow = this.closeWindow.bind(this);
         this.windowStyle = this.windowStyle.bind(this);
+        this.refreshPromotions = this.refreshPromotions.bind(this);
+        this.schedulePromoRefresh = this.schedulePromoRefresh.bind(this);
+        this.selectPromotion = this.selectPromotion.bind(this);
+        this.clearPromotion = this.clearPromotion.bind(this);
 
         this.shortcutHandlers = new Map([
             ["ArrowDown", this._onHotkeyArrowDown.bind(this)],
@@ -220,6 +227,7 @@ class AbSalesPosAction extends Component {
                 this.state.selectedId = this.state.bills[0].id;
             }
             this._syncInputsForBill(this.currentBill);
+            this.refreshPromotions(this.currentBill);
             this._syncWindowToViewport();
         });
     }
@@ -321,6 +329,7 @@ class AbSalesPosAction extends Component {
             number_of_products: 0,
             total_price: 0,
             total_net_amount: 0,
+            promo: this._defaultPromo(),
         };
         this.state.bills.unshift(bill);
         this.state.selectedId = bill.id;
@@ -328,10 +337,36 @@ class AbSalesPosAction extends Component {
         this.persistCache();
     }
 
+    _defaultPromo() {
+        return {
+            available: [],
+            applied_id: null,
+            applied_name: "",
+            message: "",
+            discount_amount: 0,
+            total_after: 0,
+            loading: false,
+        };
+    }
+
+    _normalizePromo(promo) {
+        const normalized = this._defaultPromo();
+        const raw = promo || {};
+        normalized.available = Array.isArray(raw.available) ? raw.available : [];
+        const appliedId = parseInt(raw.applied_id, 10);
+        normalized.applied_id = Number.isFinite(appliedId) ? appliedId : null;
+        normalized.applied_name = raw.applied_name || "";
+        normalized.message = raw.message || "";
+        normalized.discount_amount = parseFloat(raw.discount_amount || 0) || 0;
+        normalized.total_after = parseFloat(raw.total_after || 0) || 0;
+        return normalized;
+    }
+
     _normalizeBill(bill) {
         const normalized = bill || {};
         normalized.header = normalized.header || {};
         normalized.lines = Array.isArray(normalized.lines) ? normalized.lines : [];
+        normalized.promo = this._normalizePromo(normalized.promo);
         normalized.header.customer_mode = normalized.header.customer_mode || "current";
         normalized.header.description = normalized.header.description || "";
         normalized.header.invoice_address = normalized.header.invoice_address || "";
@@ -368,6 +403,7 @@ class AbSalesPosAction extends Component {
     selectBill(billId) {
         this.state.selectedId = billId;
         this._syncInputsForBill(this.currentBill);
+        this.refreshPromotions(this.currentBill);
     }
 
     removeBill(billId) {
@@ -376,6 +412,7 @@ class AbSalesPosAction extends Component {
             this.state.selectedId = this.state.bills.length ? this.state.bills[0].id : null;
         }
         this._syncInputsForBill(this.currentBill);
+        this.refreshPromotions(this.currentBill);
         this.persistCache();
     }
 
@@ -437,6 +474,7 @@ class AbSalesPosAction extends Component {
         }
         bill.updated_at = new Date().toISOString();
         this.persistCache();
+        this.schedulePromoRefresh(bill);
     }
 
     async onCustomerM2OUpdate(value) {
@@ -714,6 +752,7 @@ class AbSalesPosAction extends Component {
             this.loadLineDetails(line);
         }
         this._recomputeBill(bill);
+        this.schedulePromoRefresh(bill);
     }
 
     _focusSearchSelectAll() {
@@ -929,12 +968,14 @@ class AbSalesPosAction extends Component {
         line.qty_str = value;
         this._recomputeLine(line);
         this._recomputeBill(this.currentBill);
+        this.schedulePromoRefresh(this.currentBill);
     }
 
     updateLineSellPrice(line, value) {
         line.sell_price = parseFloat(value || 0) || 0;
         this._recomputeLine(line);
         this._recomputeBill(this.currentBill);
+        this.schedulePromoRefresh(this.currentBill);
     }
 
     updateLineTargetPrice(line, value) {
@@ -959,6 +1000,137 @@ class AbSalesPosAction extends Component {
         }
         bill.lines = bill.lines.filter((l) => l.id !== line.id);
         this._recomputeBill(bill);
+        this.schedulePromoRefresh(bill);
+    }
+
+    schedulePromoRefresh(bill) {
+        if (this._promoDisabled) {
+            return;
+        }
+        const target = bill || this.currentBill;
+        if (!target) {
+            return;
+        }
+        if (this._promoTimer) {
+            clearTimeout(this._promoTimer);
+        }
+        this._promoTimer = setTimeout(() => {
+            this.refreshPromotions(target);
+        }, 350);
+    }
+
+    _resetPromotions(bill) {
+        if (!bill) {
+            return;
+        }
+        bill.promo = this._defaultPromo();
+        this.persistCache();
+    }
+
+    _promoPayloadLines(bill) {
+        const lines = bill?.lines || [];
+        return lines
+            .filter((line) => line.product_id)
+            .map((line) => ({
+                product_id: line.product_id,
+                qty_str: line.qty_str || DEFAULT_QTY,
+                sell_price: line.sell_price,
+            }));
+    }
+
+    _findPromoName(promos, promoId) {
+        if (!promoId) {
+            return "";
+        }
+        const match = (promos || []).find((promo) => promo.id === promoId);
+        return match?.display_name || match?.name || "";
+    }
+
+    async refreshPromotions(bill) {
+        if (this._promoDisabled) {
+            return;
+        }
+        const target = bill || this.currentBill;
+        if (!target) {
+            return;
+        }
+        if (!target.promo) {
+            target.promo = this._defaultPromo();
+        }
+        this._promoTimer = null;
+        const storeId = target.header?.store_id;
+        const payloadLines = this._promoPayloadLines(target);
+        if (!storeId || !payloadLines.length) {
+            this._resetPromotions(target);
+            return;
+        }
+        const requestId = ++this._promoRequestId;
+        target.promo.loading = true;
+        this.persistCache();
+        try {
+            const result = await this.orm.call("ab_sales_pos_api", "pos_promotions", [], {
+                store_id: storeId,
+                lines: payloadLines,
+                applied_program_id: target.promo.applied_id || false,
+            });
+            if (requestId !== this._promoRequestId) {
+                return;
+            }
+            target.promo.available = Array.isArray(result?.available_programs) ? result.available_programs : [];
+            const appliedId = parseInt(result?.applied_program_id, 10);
+            target.promo.applied_id = Number.isFinite(appliedId) ? appliedId : null;
+            target.promo.applied_name =
+                result?.applied_program_name || this._findPromoName(target.promo.available, target.promo.applied_id);
+            target.promo.message = result?.promo_message || "";
+            target.promo.discount_amount = parseFloat(result?.promo_discount_amount || 0) || 0;
+            target.promo.total_after = parseFloat(result?.amount_total_after_promo || 0) || 0;
+        } catch (err) {
+            const message = err?.message || "";
+            if (message.includes("does not exist")) {
+                this._promoDisabled = true;
+                this._resetPromotions(target);
+            } else {
+                this.notification.add(message || "Failed to load promotions.", { type: "warning" });
+            }
+        } finally {
+            if (requestId === this._promoRequestId) {
+                target.promo.loading = false;
+                this.persistCache();
+            }
+        }
+    }
+
+    selectPromotion(program) {
+        const bill = this.currentBill;
+        if (!bill || !program) {
+            return;
+        }
+        const programId = parseInt(program.id, 10);
+        if (!Number.isFinite(programId)) {
+            return;
+        }
+        if (bill.promo.applied_id === programId) {
+            bill.promo.applied_id = null;
+            bill.promo.applied_name = "";
+        } else {
+            bill.promo.applied_id = programId;
+            bill.promo.applied_name = program.display_name || program.name || "";
+        }
+        bill.updated_at = new Date().toISOString();
+        this.persistCache();
+        this.refreshPromotions(bill);
+    }
+
+    clearPromotion() {
+        const bill = this.currentBill;
+        if (!bill) {
+            return;
+        }
+        bill.promo.applied_id = null;
+        bill.promo.applied_name = "";
+        bill.updated_at = new Date().toISOString();
+        this.persistCache();
+        this.refreshPromotions(bill);
     }
 
     async loadLineDetails(line) {
@@ -980,6 +1152,7 @@ class AbSalesPosAction extends Component {
             line.inventory_table_html = details.inventory_table_html || "";
             this._recomputeLine(line);
             this._recomputeBill(this.currentBill);
+            this.schedulePromoRefresh(this.currentBill);
         } catch (err) {
             this.notification.add(err?.message || "Failed to load line details.", { type: "danger" });
         } finally {
@@ -1082,6 +1255,7 @@ class AbSalesPosAction extends Component {
             const result = await this.orm.call("ab_sales_pos_api", "pos_submit", [], {
                 header,
                 lines,
+                applied_program_id: bill.promo?.applied_id || false,
             });
             this.notification.add(
                 `Submitted invoice #${result?.eplus_serial || result?.id || ""}`,

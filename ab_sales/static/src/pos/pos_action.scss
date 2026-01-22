@@ -397,6 +397,134 @@
   gap: 8px;
 }
 
+.o_ab_sales_pos_promo_row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.o_ab_sales_pos_promo_card {
+  padding: 10px 12px;
+}
+
+.o_ab_sales_pos_promo_bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.o_ab_sales_pos_promo_available {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1;
+}
+
+.o_ab_sales_pos_promo_label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: var(--pos-muted);
+  font-weight: 600;
+}
+
+.o_ab_sales_pos_promo_chip {
+  border: 1px solid var(--pos-border);
+  background: #fff;
+  border-radius: 12px;
+  padding: 6px 10px;
+  text-align: left;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 140px;
+  transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+  cursor: pointer;
+}
+
+.o_ab_sales_pos_promo_chip:hover {
+  transform: translateY(-1px);
+  border-color: rgba(15, 118, 110, 0.4);
+  box-shadow: 0 8px 16px rgba(15, 23, 42, 0.08);
+}
+
+.o_ab_sales_pos_promo_chip.is-active {
+  border-color: var(--pos-accent);
+  box-shadow: 0 10px 18px rgba(15, 118, 110, 0.18);
+}
+
+.o_ab_sales_pos_promo_chip .name {
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.o_ab_sales_pos_promo_chip .meta {
+  font-size: 11px;
+  color: var(--pos-muted);
+}
+
+.o_ab_sales_pos_promo_applied {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.o_ab_sales_pos_promo_value {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  border: 1px solid var(--pos-border);
+  background: #f9fafb;
+  color: var(--pos-muted);
+}
+
+.o_ab_sales_pos_promo_value.is-active {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: #047857;
+  font-weight: 600;
+}
+
+.o_ab_sales_pos_promo_totals {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.o_ab_sales_pos_promo_stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+
+.o_ab_sales_pos_promo_stat .label {
+  font-size: 10px;
+  text-transform: uppercase;
+  color: var(--pos-muted);
+  letter-spacing: 0.3px;
+}
+
+.o_ab_sales_pos_promo_message {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #b45309;
+}
+
+.o_ab_sales_pos_promo_message .h3 {
+  font-size: 12px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.o_ab_sales_pos_promo_message ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
 .o_ab_sales_pos_card {
   background: var(--pos-panel);
   border-radius: 14px;
