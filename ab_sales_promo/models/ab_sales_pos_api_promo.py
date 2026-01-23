@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 
-from odoo import api, models, _
+import re
+
+from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
 
@@ -10,6 +12,65 @@ class AbSalesPosApi(models.TransientModel):
     @api.model
     def pos_promotions(self, store_id=None, lines=None, applied_program_id=None):
         self._require_models("ab_sales_header", "ab_sales_line", "ab_promo_program")
+
+        def _safe_program_id(program):
+            program_id = getattr(program, "id", None)
+            origin = getattr(program_id, "origin", None)
+            if origin:
+                program_id = origin
+            try:
+                return int(program_id)
+            except Exception:
+                return 0
+
+        def _available_programs_for_header(header):
+            products_in_order = header.line_ids.mapped("product_id")
+            Promo = self.env["ab_promo_program"].sudo()
+            if not products_in_order:
+                return Promo.browse()
+
+            now = fields.Datetime.now()
+            domain = [
+                ("active", "=", True),
+                "|", ("company_id", "=", header.company_id.id), ("company_id", "=", False),
+                "|", ("rule_date_from", "=", False), ("rule_date_from", "<=", now),
+                "|", ("rule_date_to", "=", False), ("rule_date_to", ">=", now),
+            ]
+            if header.store_id:
+                domain += ["|", ("store_ids", "=", False), ("store_ids", "in", header.store_id.id)]
+            else:
+                domain += [("store_ids", "=", False)]
+
+            promos = Promo.search(domain, order="sequence,id")
+            applicable = Promo.browse()
+            for program in promos:
+                vis_scope = header._program_visibility_products(program)
+                if vis_scope & products_in_order:
+                    applicable |= program
+            return applicable
+
+        def _auto_apply_single_program(header, programs):
+            progs = programs.filtered(lambda p: header._program_is_effective(p))
+            if len(progs) != 1:
+                return
+            program = progs[0]
+            scope = header._program_discount_products(program)
+            need_qty = float(program.rule_min_qty or 0.0)
+            total_scope_qty = 0.0
+            if scope:
+                for line in header.line_ids:
+                    if line.product_id in scope and (line.qty or 0.0) > 0:
+                        total_scope_qty += float(line.qty or 0.0)
+            if not scope or need_qty <= 0.0 or (total_scope_qty + 1e-8 >= need_qty):
+                header.applied_program_ids = [(6, 0, [program.id])]
+            else:
+                header.applied_program_ids = [(6, 0, [])]
+
+        def _plain_message(message):
+            if not message:
+                return ""
+            no_tags = re.sub(r"<[^>]*>", " ", message)
+            return " ".join(no_tags.split())
 
         try:
             store_id = int(store_id or 0)
@@ -50,7 +111,8 @@ class AbSalesPosApi(models.TransientModel):
             "line_ids": line_commands,
         })
 
-        header._compute_available_program_ids()
+        header.line_ids._compute_qty()
+        header.line_ids._compute_amount()
 
         promo_id = None
         if applied_program_id:
@@ -61,23 +123,27 @@ class AbSalesPosApi(models.TransientModel):
             except Exception:
                 promo_id = None
 
-        if promo_id and promo_id in header.available_program_ids.ids:
+        available_programs = _available_programs_for_header(header)
+        available_ids = [_safe_program_id(program) for program in available_programs]
+        if promo_id and promo_id in available_ids:
             header.applied_program_ids = [(6, 0, [promo_id])]
             header.promo_manual_override = True
         else:
             header.applied_program_ids = [(6, 0, [])]
 
         if not header.applied_program_ids:
-            header._onchange_auto_apply_single_promo()
+            _auto_apply_single_program(header, available_programs)
 
         header._compute_amounts()
         header._compute_promo_totals()
-        header._compute_need_qty_to_unlock_promo()
+        promo_message = _plain_message(header._next_promo_suggestion())
+        if not promo_message and available_programs and not header.applied_program_ids:
+            promo_message = _("Choose manually from available promotions.")
 
-        available_programs = []
-        for program in header.available_program_ids:
-            available_programs.append({
-                "id": program.id,
+        available_programs_payload = []
+        for program in available_programs:
+            available_programs_payload.append({
+                "id": _safe_program_id(program),
                 "name": program.name,
                 "display_name": program.display_name or program.name,
                 "rule_text": program.rule_text or "",
@@ -88,10 +154,10 @@ class AbSalesPosApi(models.TransientModel):
 
         applied = header.applied_program_ids[:1]
         return {
-            "available_programs": available_programs,
-            "applied_program_id": applied.id if applied else False,
+            "available_programs": available_programs_payload,
+            "applied_program_id": _safe_program_id(applied) if applied else False,
             "applied_program_name": applied.display_name if applied else "",
-            "promo_message": header.need_qty_to_unlock_promo or "",
+            "promo_message": promo_message or "",
             "promo_discount_amount": float(header.promo_discount_amount or 0.0),
             "amount_total_after_promo": float(header.amount_total_after_promo or 0.0),
         }
