@@ -10,5 +10,12 @@
         'views/menus.xml',
         'views/ab_sales_header_promo_inherit.xml',
     ],
+    'assets': {
+        'web.assets_backend': [
+            'ab_sales_promo/static/src/pos/**/*.js',
+            'ab_sales_promo/static/src/pos/**/*.xml',
+            'ab_sales_promo/static/src/pos/**/*.scss',
+        ],
+    },
     'installable': True,
 }
