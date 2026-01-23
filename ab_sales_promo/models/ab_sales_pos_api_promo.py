@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 import re
+from math import floor
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
@@ -86,6 +87,48 @@ class AbSalesPosApi(models.TransientModel):
             no_tags = re.sub(r"<[^>]*>", " ", message)
             return " ".join(no_tags.split())
 
+        def _format_qty(value):
+            try:
+                num = float(value)
+            except Exception:
+                return str(value)
+            if num.is_integer():
+                return str(int(num))
+            return f"{num:.3f}".rstrip("0").rstrip(".")
+
+        def _missing_qty_to_next(header, program):
+            scope = header._program_discount_products(program)
+            need_qty = float(program.rule_min_qty or 0.0)
+            if not scope or need_qty <= 0.0:
+                return 0.0
+            total_scope_qty = 0.0
+            for line in header.line_ids:
+                if line.product_id in scope and (line.qty or 0.0) > 0:
+                    total_scope_qty += float(floor(line.qty or 0.0))
+            remainder = total_scope_qty % need_qty
+            if remainder <= 1e-8:
+                return 0.0
+            return need_qty - remainder
+
+        def _unlock_message(header, programs):
+            if not programs:
+                return ""
+            best = None
+            for program in programs.filtered(lambda p: header._program_is_effective(p)):
+                missing = _missing_qty_to_next(header, program)
+                if missing <= 1e-8:
+                    continue
+                if not best or missing < best["missing"]:
+                    best = {"program": program, "missing": missing}
+            if not best:
+                return ""
+            missing_txt = _format_qty(best["missing"])
+            return _(
+                "Add %(missing)s unit(s) to unlock promotion %(promo)s.",
+                missing=missing_txt,
+                promo=best["program"].display_name or best["program"].name,
+            )
+
         try:
             store_id = int(store_id or 0)
         except Exception:
@@ -154,8 +197,8 @@ class AbSalesPosApi(models.TransientModel):
         header._compute_amounts()
         header._compute_promo_totals()
         promo_message = _plain_message(header._next_promo_suggestion())
-        if not promo_message and available_programs and not header.applied_program_ids:
-            promo_message = _("Choose manually from available promotions.")
+        if not promo_message and available_programs:
+            promo_message = _unlock_message(header, available_programs)
 
         available_programs_payload = []
         for program in available_programs:
