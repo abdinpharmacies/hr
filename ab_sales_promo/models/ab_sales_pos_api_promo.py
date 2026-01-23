@@ -54,6 +54,9 @@ class AbSalesPosApi(models.TransientModel):
             if len(progs) != 1:
                 return
             program = progs[0]
+            if not _program_meets_min_qty(header, program):
+                header.applied_program_ids = [(6, 0, [])]
+                return
             scope = header._program_discount_products(program)
             need_qty = float(program.rule_min_qty or 0.0)
             total_scope_qty = 0.0
@@ -65,6 +68,17 @@ class AbSalesPosApi(models.TransientModel):
                 header.applied_program_ids = [(6, 0, [program.id])]
             else:
                 header.applied_program_ids = [(6, 0, [])]
+
+        def _program_meets_min_qty(header, program):
+            scope = header._program_discount_products(program)
+            need_qty = float(program.rule_min_qty or 0.0)
+            if not scope or need_qty <= 0.0:
+                return True
+            total_scope_qty = 0.0
+            for line in header.line_ids:
+                if line.product_id in scope and (line.qty or 0.0) > 0:
+                    total_scope_qty += float(line.qty or 0.0)
+            return bool(total_scope_qty + 1e-8 >= need_qty)
 
         def _plain_message(message):
             if not message:
@@ -125,11 +139,14 @@ class AbSalesPosApi(models.TransientModel):
 
         available_programs = _available_programs_for_header(header)
         available_ids = [_safe_program_id(program) for program in available_programs]
+        header.applied_program_ids = [(6, 0, [])]
         if promo_id and promo_id in available_ids:
-            header.applied_program_ids = [(6, 0, [promo_id])]
-            header.promo_manual_override = True
-        else:
-            header.applied_program_ids = [(6, 0, [])]
+            selected = available_programs.filtered(
+                lambda program: _safe_program_id(program) == promo_id
+            )[:1]
+            if selected and _program_meets_min_qty(header, selected):
+                header.applied_program_ids = [(6, 0, [promo_id])]
+                header.promo_manual_override = True
 
         if not header.applied_program_ids:
             _auto_apply_single_program(header, available_programs)
