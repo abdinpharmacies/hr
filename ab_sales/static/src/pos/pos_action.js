@@ -342,6 +342,8 @@ class AbSalesPosAction extends Component {
             available: [],
             applied_id: null,
             applied_name: "",
+            selected_id: null,
+            selected_name: "",
             message: "",
             discount_amount: 0,
             total_after: 0,
@@ -354,8 +356,11 @@ class AbSalesPosAction extends Component {
         const raw = promo || {};
         normalized.available = Array.isArray(raw.available) ? raw.available : [];
         const appliedId = parseInt(raw.applied_id, 10);
+        const selectedId = parseInt(raw.selected_id, 10);
         normalized.applied_id = Number.isFinite(appliedId) ? appliedId : null;
         normalized.applied_name = raw.applied_name || "";
+        normalized.selected_id = Number.isFinite(selectedId) ? selectedId : null;
+        normalized.selected_name = raw.selected_name || "";
         normalized.message = raw.message || "";
         normalized.discount_amount = parseFloat(raw.discount_amount || 0) || 0;
         normalized.total_after = parseFloat(raw.total_after || 0) || 0;
@@ -1071,16 +1076,20 @@ class AbSalesPosAction extends Component {
             const result = await this.orm.call("ab_sales_pos_api", "pos_promotions", [], {
                 store_id: storeId,
                 lines: payloadLines,
-                applied_program_id: target.promo.applied_id || false,
+                applied_program_id: target.promo.selected_id || false,
             });
             if (requestId !== this._promoRequestId) {
                 return;
             }
             target.promo.available = Array.isArray(result?.available_programs) ? result.available_programs : [];
             const appliedId = parseInt(result?.applied_program_id, 10);
+            const selectedId = parseInt(result?.selected_program_id, 10);
             target.promo.applied_id = Number.isFinite(appliedId) ? appliedId : null;
             target.promo.applied_name =
                 result?.applied_program_name || this._findPromoName(target.promo.available, target.promo.applied_id);
+            target.promo.selected_id = Number.isFinite(selectedId) ? selectedId : null;
+            target.promo.selected_name =
+                result?.selected_program_name || this._findPromoName(target.promo.available, target.promo.selected_id);
             target.promo.message = result?.promo_message || "";
             target.promo.discount_amount = parseFloat(result?.promo_discount_amount || 0) || 0;
             target.promo.total_after = parseFloat(result?.amount_total_after_promo || 0) || 0;
@@ -1109,12 +1118,16 @@ class AbSalesPosAction extends Component {
         if (!Number.isFinite(programId)) {
             return;
         }
-        if (bill.promo.applied_id === programId) {
+        if (bill.promo.selected_id === programId) {
+            bill.promo.selected_id = null;
+            bill.promo.selected_name = "";
+        } else {
+            bill.promo.selected_id = programId;
+            bill.promo.selected_name = program.display_name || program.name || "";
+        }
+        if (bill.promo.applied_id !== bill.promo.selected_id) {
             bill.promo.applied_id = null;
             bill.promo.applied_name = "";
-        } else {
-            bill.promo.applied_id = programId;
-            bill.promo.applied_name = program.display_name || program.name || "";
         }
         bill.updated_at = new Date().toISOString();
         this.persistCache();
@@ -1128,6 +1141,8 @@ class AbSalesPosAction extends Component {
         }
         bill.promo.applied_id = null;
         bill.promo.applied_name = "";
+        bill.promo.selected_id = null;
+        bill.promo.selected_name = "";
         bill.updated_at = new Date().toISOString();
         this.persistCache();
         this.refreshPromotions(bill);

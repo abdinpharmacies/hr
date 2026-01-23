@@ -40,7 +40,7 @@ export class AbSalesPosPromoPanel extends Component {
             return "Applied";
         }
         if (this.props.promo?.selected_id) {
-            return "Pending";
+            return "Needs Qty";
         }
         return "None";
     }

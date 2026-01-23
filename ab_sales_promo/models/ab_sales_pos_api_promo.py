@@ -81,12 +81,6 @@ class AbSalesPosApi(models.TransientModel):
                     total_scope_qty += float(line.qty or 0.0)
             return bool(total_scope_qty + 1e-8 >= need_qty)
 
-        def _plain_message(message):
-            if not message:
-                return ""
-            no_tags = re.sub(r"<[^>]*>", " ", message)
-            return " ".join(no_tags.split())
-
         def _format_qty(value):
             try:
                 num = float(value)
@@ -109,25 +103,6 @@ class AbSalesPosApi(models.TransientModel):
             if remainder <= 1e-8:
                 return 0.0
             return need_qty - remainder
-
-        def _unlock_message(header, programs):
-            if not programs:
-                return ""
-            best = None
-            for program in programs.filtered(lambda p: header._program_is_effective(p)):
-                missing = _missing_qty_to_next(header, program)
-                if missing <= 1e-8:
-                    continue
-                if not best or missing < best["missing"]:
-                    best = {"program": program, "missing": missing}
-            if not best:
-                return ""
-            missing_txt = _format_qty(best["missing"])
-            return _(
-                "Add %(missing)s unit(s) to unlock promotion %(promo)s.",
-                missing=missing_txt,
-                promo=best["program"].display_name or best["program"].name,
-            )
 
         try:
             store_id = int(store_id or 0)
@@ -183,11 +158,12 @@ class AbSalesPosApi(models.TransientModel):
         available_programs = _available_programs_for_header(header)
         available_ids = [_safe_program_id(program) for program in available_programs]
         header.applied_program_ids = [(6, 0, [])]
+        selected_program = self.env["ab_promo_program"].browse()
         if promo_id and promo_id in available_ids:
-            selected = available_programs.filtered(
+            selected_program = available_programs.filtered(
                 lambda program: _safe_program_id(program) == promo_id
             )[:1]
-            if selected and _program_meets_min_qty(header, selected):
+            if selected_program and _program_meets_min_qty(header, selected_program):
                 header.applied_program_ids = [(6, 0, [promo_id])]
                 header.promo_manual_override = True
 
@@ -196,9 +172,20 @@ class AbSalesPosApi(models.TransientModel):
 
         header._compute_amounts()
         header._compute_promo_totals()
-        promo_message = _plain_message(header._next_promo_suggestion())
-        if not promo_message and available_programs:
-            promo_message = _unlock_message(header, available_programs)
+        if not selected_program and len(available_programs) == 1:
+            selected_program = available_programs[:1]
+
+        promo_message = ""
+        if len(available_programs) > 1 and not selected_program:
+            promo_message = _("Choose manually from available promotions.")
+        elif selected_program:
+            missing = _missing_qty_to_next(header, selected_program)
+            if missing > 1e-8:
+                promo_message = _(
+                    "Add %(missing)s unit(s) to unlock promotion %(promo)s.",
+                    missing=_format_qty(missing),
+                    promo=selected_program.display_name or selected_program.name,
+                )
 
         available_programs_payload = []
         for program in available_programs:
@@ -217,6 +204,8 @@ class AbSalesPosApi(models.TransientModel):
             "available_programs": available_programs_payload,
             "applied_program_id": _safe_program_id(applied) if applied else False,
             "applied_program_name": applied.display_name if applied else "",
+            "selected_program_id": _safe_program_id(selected_program) if selected_program else False,
+            "selected_program_name": selected_program.display_name if selected_program else "",
             "promo_message": promo_message or "",
             "promo_discount_amount": float(header.promo_discount_amount or 0.0),
             "amount_total_after_promo": float(header.amount_total_after_promo or 0.0),
