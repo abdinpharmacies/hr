@@ -196,6 +196,7 @@ class AbSalesPosAction extends Component {
         this.formatQty = this.formatQty.bind(this);
         this.productLabel = this.productLabel.bind(this);
         this.onResizeStart = this.onResizeStart.bind(this);
+        this.onSidebarResizeStart = this.onSidebarResizeStart.bind(this);
         this.onKeydown = this.onKeydown.bind(this);
         this.onWindowDragStart = this.onWindowDragStart.bind(this);
         this.onWindowResizeStart = this.onWindowResizeStart.bind(this);
@@ -1310,6 +1311,47 @@ class AbSalesPosAction extends Component {
             }
             const pct = (offset / rect.width) * 100;
             rootEl.style.setProperty("--pos-product-col", `${pct}%`);
+            document.body.style.cursor = "col-resize";
+        };
+        const onUp = () => {
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+            document.body.style.cursor = "";
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+    }
+
+    onSidebarResizeStart(ev) {
+        if (this.state.sidebarCollapsed) {
+            return;
+        }
+        const sidebar = this.el?.querySelector?.(".o_ab_sales_pos_sidebar");
+        const rootEl = this.el?.querySelector?.(".o_ab_sales_pos_app") || this.el;
+        if (!sidebar || !rootEl) {
+            return;
+        }
+        ev.preventDefault();
+        const rect = sidebar.getBoundingClientRect();
+        const startX = ev.clientX;
+        const startWidth = rect.width;
+        const minWidth = 220;
+        const maxWidth = 420;
+        const onMove = (moveEv) => {
+            const clientX = moveEv.clientX;
+            if (!clientX) {
+                return;
+            }
+            let nextWidth = startWidth + (clientX - startX);
+            if (nextWidth < minWidth) {
+                nextWidth = minWidth;
+            }
+            if (nextWidth > maxWidth) {
+                nextWidth = maxWidth;
+            }
+            rootEl.style.setProperty("--pos-sidebar-width", `${Math.round(nextWidth)}px`);
             document.body.style.cursor = "col-resize";
         };
         const onUp = () => {

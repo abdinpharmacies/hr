@@ -8,10 +8,12 @@
   --pos-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
   --pos-product-col: 35%;
   --pos-divider-width: 12px;
+  --pos-sidebar-width: 280px;
 
   min-height: 100%;
   height: 100%;
   width: 100%;
+  min-width: 1200px;
   margin-top: 0;
   display: flex;
   background: radial-gradient(1200px 600px at 85% -10%, rgba(15, 118, 110, 0.12), transparent 60%),
@@ -32,6 +34,7 @@
   --pos-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
   --pos-product-col: 35%;
   --pos-divider-width: 12px;
+  --pos-sidebar-width: 280px;
   inset: 0;
   background: var(--pos-panel);
   border: 1px solid var(--pos-border);
@@ -89,6 +92,7 @@
   flex: 1;
   min-height: 0;
   background: var(--pos-panel);
+  overflow: auto;
 }
 
 .o_ab_sales_pos_window.is-minimized .o_ab_sales_pos_window_body {
@@ -121,7 +125,9 @@
 }
 
 .o_ab_sales_pos_sidebar {
-  width: 340px;
+  width: var(--pos-sidebar-width);
+  min-width: 220px;
+  max-width: 420px;
   background: var(--pos-panel);
   border-right: 1px solid var(--pos-border);
   padding: 14px;
@@ -214,6 +220,30 @@
   align-items: center;
 }
 
+.o_ab_sales_pos_sidebar.is-collapsed + .o_ab_sales_pos_sidebar_resizer {
+  display: none;
+}
+
+.o_ab_sales_pos_sidebar_resizer {
+  width: 10px;
+  cursor: col-resize;
+  background: transparent;
+  position: relative;
+}
+
+.o_ab_sales_pos_sidebar_resizer::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(15, 118, 110, 0.4), rgba(15, 118, 110, 0.1));
+  box-shadow: 0 0 0 1px rgba(15, 118, 110, 0.15);
+}
+
 .o_ab_sales_pos_sidebar.is-collapsed .o_ab_sales_pos_brand_text,
 .o_ab_sales_pos_sidebar.is-collapsed .o_ab_sales_pos_list,
 .o_ab_sales_pos_sidebar.is-collapsed .o_ab_sales_pos_new_text {
@@ -272,21 +302,22 @@
   font-weight: 600;
 }
 
-.o_ab_sales_pos_list_meta,
-.o_ab_sales_pos_list_stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.o_ab_sales_pos_list_rows {
+  display: flex;
+  flex-direction: column;
   gap: 6px;
-  margin-top: 6px;
+  margin-top: 8px;
   font-size: 12px;
 }
 
-.o_ab_sales_pos_list_stats {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.o_ab_sales_pos_list_row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.o_ab_sales_pos_list_meta .label,
-.o_ab_sales_pos_list_stats .label {
+.o_ab_sales_pos_list_row .label {
   display: block;
   color: var(--pos-muted);
   font-size: 11px;
@@ -295,11 +326,9 @@
 }
 
 .o_ab_sales_pos_list_desc {
-  margin-top: 6px;
-  font-size: 12px;
-  color: var(--pos-muted);
   border-top: 1px dashed var(--pos-border);
   padding-top: 6px;
+  color: var(--pos-muted);
 }
 
 .o_ab_sales_pos_main {
@@ -650,52 +679,3 @@
   color: var(--pos-muted);
 }
 
-@media (max-width: 1200px) {
-  .o_ab_sales_pos_layout {
-    grid-template-columns: 1fr;
-  }
-
-  .o_ab_sales_pos_header_row {
-    grid-template-columns: 1fr;
-  }
-
-  .o_ab_sales_pos_product_grid {
-    grid-template-columns: 1fr;
-  }
-
-  .o_ab_sales_pos_lines_panel {
-    padding-left: 0;
-    border-top: 1px solid var(--pos-border);
-    padding-top: 12px;
-  }
-
-  .o_ab_sales_pos_column_resizer {
-    display: none;
-  }
-
-  .o_ab_sales_pos_sidebar {
-    width: 280px;
-  }
-}
-
-@media (max-width: 992px) {
-  .o_ab_sales_pos_app {
-    flex-direction: column;
-  }
-
-  .o_ab_sales_pos_sidebar {
-    width: 100%;
-    flex-direction: row;
-    overflow: auto;
-    height: auto;
-  }
-
-  .o_ab_sales_pos_list {
-    flex-direction: row;
-    flex-wrap: nowrap;
-  }
-
-  .o_ab_sales_pos_list_item {
-    min-width: 260px;
-  }
-}

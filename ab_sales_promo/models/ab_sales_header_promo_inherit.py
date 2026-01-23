@@ -194,7 +194,7 @@ class AbSalesHeaderPromo(models.Model):
                 rec.promo_manual_override = True
             rec._recompute_promo_totals()
 
-    @api.onchange('line_ids', 'line_ids.product_id', 'line_ids.qty', 'store_id')
+    @api.onchange('line_ids', 'store_id')
     def _onchange_auto_apply_single_promo(self):
         for rec in self:
             if rec.status != 'prepending':
@@ -211,11 +211,18 @@ class AbSalesHeaderPromo(models.Model):
             rec.applied_program_ids = [(6, 0, rec.available_program_ids.ids)]
             rec._recompute_promo_totals()
 
-    @api.depends('line_ids','line_ids.qty', 'line_ids.product_id','amount_total_after_promo')
+    @api.depends(
+        'line_ids',
+        'line_ids.qty',
+        'line_ids.product_id',
+        'amount_total_after_promo',
+        'applied_program_ids',
+        'promo_discount_amount',
+    )
     def compute_totals(self):
         super().compute_totals()
         for header in self:
-            if  header.applied_program_ids:
+            if header.applied_program_ids:
                 header.total_net_amount = header.amount_total_after_promo
 
     def _auto_apply_programs(self):
@@ -419,7 +426,6 @@ class AbSalesHeaderPromo(models.Model):
         if scope:
             return scope
         return Product.browse()
-
 
     # --- NEW: visibility scope (used by available list) ---
     def _program_visibility_products(self, program):

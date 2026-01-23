@@ -71,37 +71,44 @@
                                     Remove
                                 </button>
                             </div>
-                            <div class="o_ab_sales_pos_list_meta">
-                                <div>
+                            <div class="o_ab_sales_pos_list_rows">
+                                <div class="o_ab_sales_pos_list_row">
                                     <span class="label">Store</span>
                                     <span t-esc="bill.header.store_name or '-'"/>
                                 </div>
-                                <div>
+                                <div class="o_ab_sales_pos_list_row">
                                     <span class="label">Customer</span>
                                     <span t-esc="bill.header.customer_name or '-'"/>
                                 </div>
-                            </div>
-                            <div class="o_ab_sales_pos_list_stats">
-                                <div>
+                                <div class="o_ab_sales_pos_list_row">
                                     <span class="label">Items</span>
                                     <span t-esc="bill.number_of_products"/>
                                 </div>
-                                <div>
+                                <div class="o_ab_sales_pos_list_row">
                                     <span class="label">Total</span>
                                     <span t-esc="formatPrice(bill.total_price)"/>
                                 </div>
-                                <div>
+                                <div class="o_ab_sales_pos_list_row">
+                                    <span class="label">Net</span>
+                                    <span t-esc="formatPrice(bill.total_net_amount)"/>
+                                </div>
+                                <div class="o_ab_sales_pos_list_row">
                                     <span class="label">Updated</span>
                                     <span t-esc="formatDateTime(bill.updated_at)"/>
                                 </div>
-                            </div>
-                            <div class="o_ab_sales_pos_list_desc">
-                                <t t-esc="bill.header.description or 'No description'"/>
+                                <div class="o_ab_sales_pos_list_row o_ab_sales_pos_list_desc">
+                                    <span class="label">Description</span>
+                                    <span t-esc="bill.header.description or 'No description'"/>
+                                </div>
                             </div>
                         </div>
                     </t>
                 </div>
             </aside>
+            <div class="o_ab_sales_pos_sidebar_resizer"
+                 role="separator"
+                 aria-orientation="vertical"
+                 t-on-pointerdown="onSidebarResizeStart"/>
 
             <main class="o_ab_sales_pos_main">
                 <t t-if="!currentBill">
@@ -133,6 +140,10 @@
                             <div class="o_ab_sales_pos_meta_block">
                                 <span class="label">Total</span>
                                 <span class="o_ab_sales_pos_readonly" t-esc="formatPrice(currentBill.total_price)"/>
+                            </div>
+                            <div class="o_ab_sales_pos_meta_block">
+                                <span class="label">Net</span>
+                                <span class="o_ab_sales_pos_readonly" t-esc="formatPrice(currentBill.total_net_amount)"/>
                             </div>
                         </div>
                         <div class="o_ab_sales_pos_top_actions">
