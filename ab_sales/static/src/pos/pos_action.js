@@ -1,7 +1,7 @@
 /** @odoo-module **/
 
 import { registry } from "@web/core/registry";
-import { Component, onMounted, onWillStart, useExternalListener, useRef, useState } from "@odoo/owl";
+import { Component, onMounted, onWillStart, onWillUnmount, useExternalListener, useRef, useState } from "@odoo/owl";
 import { Dialog } from "@web/core/dialog/dialog";
 import { useService } from "@web/core/utils/hooks";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
@@ -172,6 +172,8 @@ class AbSalesPosAction extends Component {
         this._promoTimer = null;
         this._promoRequestId = 0;
         this._promoDisabled = false;
+        this._viewportCheckTimer = null;
+        this._lastViewport = { width: 0, height: 0, ratio: 1 };
 
         this.addProduct = this.addProduct.bind(this);
         this.storeValue = this.storeValue.bind(this);
@@ -241,6 +243,31 @@ class AbSalesPosAction extends Component {
             this._syncInputsForBill(this.currentBill);
             this.refreshPromotions(this.currentBill);
             this._syncWindowToViewport();
+            const rect = getViewportRect();
+            this._lastViewport = {
+                width: rect.width,
+                height: rect.height,
+                ratio: window.devicePixelRatio || 1,
+            };
+            this._viewportCheckTimer = setInterval(() => {
+                const next = getViewportRect();
+                const ratio = window.devicePixelRatio || 1;
+                if (
+                    next.width !== this._lastViewport.width ||
+                    next.height !== this._lastViewport.height ||
+                    ratio !== this._lastViewport.ratio
+                ) {
+                    this._lastViewport = { width: next.width, height: next.height, ratio };
+                    this._syncWindowToViewport();
+                }
+            }, 250);
+        });
+
+        onWillUnmount(() => {
+            if (this._viewportCheckTimer) {
+                clearInterval(this._viewportCheckTimer);
+                this._viewportCheckTimer = null;
+            }
         });
     }
 
@@ -1449,11 +1476,15 @@ class AbSalesPosAction extends Component {
             app.style.transform = "";
             app.style.width = "";
             app.style.height = "";
+            app.style.minWidth = "";
+            app.style.minHeight = "";
             return;
         }
         app.style.transform = `scale(${scale})`;
         app.style.width = `${100 / scale}%`;
         app.style.height = `${100 / scale}%`;
+        app.style.minWidth = "0";
+        app.style.minHeight = "0";
     }
 
     onWindowDragStart(ev) {
