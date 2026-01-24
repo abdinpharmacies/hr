@@ -200,6 +200,11 @@ class AbSalesPosApi(models.TransientModel):
             })
 
         applied = header.applied_program_ids[:1]
+        total_net_amount = (
+            float(header.amount_total_after_promo or 0.0)
+            if header.applied_program_ids
+            else float(header.amount_total or 0.0)
+        )
         return {
             "available_programs": available_programs_payload,
             "applied_program_id": _safe_program_id(applied) if applied else False,
@@ -209,6 +214,7 @@ class AbSalesPosApi(models.TransientModel):
             "promo_message": promo_message or "",
             "promo_discount_amount": float(header.promo_discount_amount or 0.0),
             "amount_total_after_promo": float(header.amount_total_after_promo or 0.0),
+            "total_net_amount": total_net_amount,
         }
 
     @api.model
@@ -220,4 +226,5 @@ class AbSalesPosApi(models.TransientModel):
             "promo_message": "",
             "promo_discount_amount": 0.0,
             "amount_total_after_promo": 0.0,
+            "total_net_amount": 0.0,
         }

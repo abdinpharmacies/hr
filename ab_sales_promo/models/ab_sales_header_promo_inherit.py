@@ -111,22 +111,16 @@ class AbSalesHeaderPromo(models.Model):
     )
     def _compute_promo_totals(self):
         for h in self:
-            total_discount = 0.0
-
-            progs = h.applied_program_ids.filtered(lambda p: h._program_is_effective(p))
+            program = h.applied_program_ids.filtered(lambda p: h._program_is_effective(p))[:1]
+            program_id = getattr(program, "id", None)
+            origin = getattr(program_id, "origin", None)
+            if origin:
+                program = self.env["ab_promo_program"].browse(int(origin))
             products_in_order = h.line_ids.mapped('product_id')
-
-            for prod in products_in_order:
-                # among APPLIED programs, pick the best for THIS product
-                best = 0.0
-                best_prog = None
-                for p in progs:
-                    d = h._discount_for_program_on_product(p, prod) or 0.0
-                    if (d > best) or (d == best and best_prog and p.sequence < best_prog.sequence) or (
-                            d == best and not best_prog):
-                        best = d
-                        best_prog = p
-                total_discount += best
+            total_discount = 0.0
+            if program:
+                for prod in products_in_order:
+                    total_discount += h._discount_for_program_on_product(program, prod) or 0.0
 
             h.promo_discount_amount = min(total_discount, h.amount_total)
             h.amount_total_after_promo = h.amount_total - h.promo_discount_amount
@@ -318,6 +312,7 @@ class AbSalesHeaderPromo(models.Model):
                                 discount += (current_price - fixed_price) * qty
           - cheapest_product: pct * cheapest_unit(product), gated by qty >= need
         """
+
         self.ensure_one()
         pct = max(0.0, min(program.disc_percent or 0.0, 100.0)) / 100.0
         if pct <= 0.0 and program.apply_disc_on != 'fixed_price':
