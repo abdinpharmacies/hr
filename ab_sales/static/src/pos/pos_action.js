@@ -1419,6 +1419,7 @@ class AbSalesPosAction extends Component {
             return;
         }
         this.state.submitting = true;
+        const storeId = bill.header?.store_id;
         try {
             const header = {
                 store_id: bill.header.store_id,
@@ -1445,6 +1446,9 @@ class AbSalesPosAction extends Component {
                 {type: "success"}
             );
             this.removeBill(bill.id);
+            if (storeId) {
+                this.createNewBill(storeId);
+            }
         } catch (err) {
             this.notification.add(err?.message || "Submit failed.", {type: "danger"});
         } finally {
