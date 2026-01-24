@@ -13,6 +13,8 @@ const DEFAULT_QTY = "1";
 const SAFE_QTY_RE = /^[0-9+\-*/().\s]+$/;
 const MIN_WINDOW_WIDTH = 720;
 const MIN_WINDOW_HEIGHT = 520;
+const POS_BASE_WIDTH = 1440;
+const POS_BASE_HEIGHT = 900;
 
 const getViewportRect = () => {
     if (typeof window === "undefined") {
@@ -1411,16 +1413,33 @@ class AbSalesPosAction extends Component {
     }
 
     _syncWindowToViewport() {
-        if (!this.state.windowMaximized) {
+        const viewport = getViewportRect();
+        if (this.state.windowMaximized) {
+            this.state.windowRect = {
+                left: 0,
+                top: 0,
+                width: viewport.width,
+                height: viewport.height,
+            };
+        }
+        const app = this.el?.querySelector?.(".o_ab_sales_pos_app");
+        if (!app || !viewport.width || !viewport.height) {
             return;
         }
-        const viewport = getViewportRect();
-        this.state.windowRect = {
-            left: 0,
-            top: 0,
-            width: viewport.width,
-            height: viewport.height,
-        };
+        const scale = Math.min(
+            viewport.width / POS_BASE_WIDTH,
+            viewport.height / POS_BASE_HEIGHT,
+            1
+        );
+        if (scale >= 0.999) {
+            app.style.transform = "";
+            app.style.width = "";
+            app.style.height = "";
+            return;
+        }
+        app.style.transform = `scale(${scale})`;
+        app.style.width = `${100 / scale}%`;
+        app.style.height = `${100 / scale}%`;
     }
 
     onWindowDragStart(ev) {
