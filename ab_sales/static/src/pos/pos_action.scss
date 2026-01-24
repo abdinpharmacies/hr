@@ -93,7 +93,7 @@
   flex: 1;
   min-height: 0;
   background: var(--pos-panel);
-  overflow: auto;
+  overflow: visible;
 }
 
 .o_ab_sales_pos_window.is-minimized .o_ab_sales_pos_window_body {
@@ -371,7 +371,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  overflow: auto;
+  overflow: visible;
   min-height: 0;
 }
 
@@ -452,12 +452,17 @@
   gap: 8px;
   flex: 1;
   min-height: 0;
+  overflow: auto;
+  position: relative;
+  z-index: 1;
 }
 
 .o_ab_sales_pos_header_row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+  position: relative;
+  z-index: 5;
 }
 
 
@@ -617,6 +622,18 @@
 .o_ab_sales_pos_loading {
   color: var(--pos-muted);
   font-size: 12px;
+}
+
+.o-autocomplete--dropdown-menu.ui-autocomplete,
+.o-autocomplete--dropdown-menu.dropdown-menu,
+.ui-autocomplete.dropdown-menu {
+  z-index: 10050;
+}
+
+.o_ab_sales_pos_window .o-autocomplete--dropdown-menu.ui-autocomplete,
+.o_ab_sales_pos_window .o-autocomplete--dropdown-menu.dropdown-menu,
+.o_ab_sales_pos_window .ui-autocomplete.dropdown-menu {
+  z-index: 10050;
 }
 
 .o_ab_sales_pos_product_results {
