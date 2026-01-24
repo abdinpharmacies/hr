@@ -9,6 +9,7 @@ if (PosAction) {
     const originalDefaultPromo = PosAction.prototype._defaultPromo;
     const originalNormalizePromo = PosAction.prototype._normalizePromo;
     const originalRecomputeBill = PosAction.prototype._recomputeBill;
+    const originalAvailablePriceSelect = PosAction.prototype.onAvailablePriceSelect;
 
     patch(PosAction.prototype, {
         _defaultPromo() {
@@ -38,6 +39,12 @@ if (PosAction) {
                     this.persistCache();
                 }
             }
+        },
+        onAvailablePriceSelect(line, priceValue) {
+            if (originalAvailablePriceSelect) {
+                originalAvailablePriceSelect.call(this, line, priceValue);
+            }
+            this.schedulePromoRefresh(this.currentBill);
         },
         async refreshPromotions(bill) {
             if (this._promoDisabled) {
