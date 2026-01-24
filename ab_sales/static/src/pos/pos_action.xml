@@ -31,13 +31,7 @@
             <aside t-attf-class="o_ab_sales_pos_sidebar #{state.sidebarCollapsed ? 'is-collapsed' : ''}">
                 <div class="o_ab_sales_pos_sidebar_header">
                     <div class="o_ab_sales_pos_sidebar_top">
-                        <div class="o_ab_sales_pos_brand">
-                            <span class="o_ab_sales_pos_brand_icon">POS</span>
-                            <div class="o_ab_sales_pos_brand_text">
-                                <div class="o_ab_sales_pos_brand_title">Sales Desk</div>
-                                <div class="o_ab_sales_pos_brand_subtitle">Cached bills</div>
-                            </div>
-                        </div>
+                        <div class="o_ab_sales_pos_brand"/>
                         <button class="btn btn-light o_ab_sales_pos_collapse_btn"
                                 type="button"
                                 t-on-click="toggleSidebar"

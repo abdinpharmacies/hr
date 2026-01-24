@@ -20,6 +20,12 @@ const getViewportRect = () => {
     if (typeof window === "undefined") {
         return { width: 1280, height: 720 };
     }
+    if (window.visualViewport) {
+        return {
+            width: window.visualViewport.width || window.innerWidth || 1280,
+            height: window.visualViewport.height || window.innerHeight || 720,
+        };
+    }
     return { width: window.innerWidth || 1280, height: window.innerHeight || 720 };
 };
 
@@ -144,7 +150,7 @@ class AbSalesPosAction extends Component {
             showStoreDetails: false,
             showCustomerDetails: false,
             showBillDetails: false,
-            sidebarCollapsed: false,
+            sidebarCollapsed: true,
             loadingProducts: false,
             loadingCustomers: false,
             submitting: false,
@@ -219,6 +225,9 @@ class AbSalesPosAction extends Component {
 
         useExternalListener(window, "keydown", (ev) => this.onKeydown(ev));
         useExternalListener(window, "resize", () => this._syncWindowToViewport());
+        if (window.visualViewport) {
+            useExternalListener(window.visualViewport, "resize", () => this._syncWindowToViewport());
+        }
 
         onWillStart(async () => {
             await this.loadStores();
@@ -1426,9 +1435,14 @@ class AbSalesPosAction extends Component {
         if (!app || !viewport.width || !viewport.height) {
             return;
         }
+        app.style.transform = "";
+        app.style.width = "";
+        app.style.height = "";
+        const baseWidth = app.scrollWidth || POS_BASE_WIDTH;
+        const baseHeight = app.scrollHeight || POS_BASE_HEIGHT;
         const scale = Math.min(
-            viewport.width / POS_BASE_WIDTH,
-            viewport.height / POS_BASE_HEIGHT,
+            viewport.width / baseWidth,
+            viewport.height / baseHeight,
             1
         );
         if (scale >= 0.999) {
