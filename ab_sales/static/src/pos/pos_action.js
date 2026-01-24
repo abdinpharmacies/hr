@@ -1,24 +1,24 @@
 /** @odoo-module **/
 
-import { registry } from "@web/core/registry";
-import { Component, onMounted, onWillStart, onWillUnmount, useExternalListener, useRef, useState } from "@odoo/owl";
-import { Dialog } from "@web/core/dialog/dialog";
-import { useService } from "@web/core/utils/hooks";
-import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
-import { Many2One } from "@web/views/fields/many2one/many2one";
-import { session } from "@web/session";
+import {registry} from "@web/core/registry";
+import {Component, onMounted, onWillStart, onWillUnmount, useExternalListener, useRef, useState} from "@odoo/owl";
+import {Dialog} from "@web/core/dialog/dialog";
+import {useService} from "@web/core/utils/hooks";
+import {FormViewDialog} from "@web/views/view_dialogs/form_view_dialog";
+import {Many2One} from "@web/views/fields/many2one/many2one";
+import {session} from "@web/session";
 
 const CACHE_PREFIX = "ab_sales_pos_cache_v1";
 const DEFAULT_QTY = "1";
 const SAFE_QTY_RE = /^[0-9+\-*/().\s]+$/;
 const MIN_WINDOW_WIDTH = 720;
 const MIN_WINDOW_HEIGHT = 520;
-const POS_BASE_WIDTH = 1440;
-const POS_BASE_HEIGHT = 900;
+const POS_SCALE_BREAKPOINT = 1000;
+const POS_SCALE_VALUE = 0.8;
 
 const getViewportRect = () => {
     if (typeof window === "undefined") {
-        return { width: 1280, height: 720 };
+        return {width: 1280, height: 720};
     }
     if (window.visualViewport) {
         return {
@@ -26,7 +26,7 @@ const getViewportRect = () => {
             height: window.visualViewport.height || window.innerHeight || 720,
         };
     }
-    return { width: window.innerWidth || 1280, height: window.innerHeight || 720 };
+    return {width: window.innerWidth || 1280, height: window.innerHeight || 720};
 };
 
 const generateId = (prefix) => {
@@ -54,7 +54,7 @@ const parseQtyExpression = (value) => {
 
 class AbSalesPosStoreDialog extends Component {
     static template = "ab_sales.PosStoreDialog";
-    static components = { Dialog, Many2One };
+    static components = {Dialog, Many2One};
     static props = {
         stores: Array,
         onSelect: Function,
@@ -62,7 +62,7 @@ class AbSalesPosStoreDialog extends Component {
     };
 
     setup() {
-        this.state = useState({ store: false });
+        this.state = useState({store: false});
         this.onStoreUpdate = this.onStoreUpdate.bind(this);
     }
 
@@ -93,28 +93,28 @@ class AbSalesPosStoreDialog extends Component {
 
 class AbSalesPosMany2One extends Component {
     static template = "ab_sales.PosMany2One";
-    static components = { Many2One };
+    static components = {Many2One};
     static props = {
         relation: String,
-        value: { type: [Object, Boolean], optional: true },
+        value: {type: [Object, Boolean], optional: true},
         onUpdate: Function,
-        domain: { type: Function, optional: true },
-        context: { type: Object, optional: true },
-        placeholder: { type: String, optional: true },
-        string: { type: String, optional: true },
-        canCreate: { type: Boolean, optional: true },
-        canCreateEdit: { type: Boolean, optional: true },
-        canQuickCreate: { type: Boolean, optional: true },
-        canOpen: { type: Boolean, optional: true },
-        canWrite: { type: Boolean, optional: true },
-        searchThreshold: { type: Number, optional: true },
-        searchMoreLabel: { type: String, optional: true },
+        domain: {type: Function, optional: true},
+        context: {type: Object, optional: true},
+        placeholder: {type: String, optional: true},
+        string: {type: String, optional: true},
+        canCreate: {type: Boolean, optional: true},
+        canCreateEdit: {type: Boolean, optional: true},
+        canQuickCreate: {type: Boolean, optional: true},
+        canOpen: {type: Boolean, optional: true},
+        canWrite: {type: Boolean, optional: true},
+        searchThreshold: {type: Number, optional: true},
+        searchMoreLabel: {type: String, optional: true},
     };
 }
 
 class AbSalesPosAction extends Component {
     static template = "ab_sales.PosAction";
-    static components = { Dialog, AbSalesPosMany2One };
+    static components = {Dialog, AbSalesPosMany2One};
 
     setup() {
         this.orm = useService("orm");
@@ -159,7 +159,7 @@ class AbSalesPosAction extends Component {
             windowMaximized: true,
         });
 
-        this._lastWindowRect = { ...defaultRect };
+        this._lastWindowRect = {...defaultRect};
         this._dragState = null;
         this._resizeState = null;
 
@@ -173,7 +173,7 @@ class AbSalesPosAction extends Component {
         this._promoRequestId = 0;
         this._promoDisabled = false;
         this._viewportCheckTimer = null;
-        this._lastViewport = { width: 0, height: 0, ratio: 1 };
+        this._lastViewport = {width: 0, height: 0, ratio: 1};
 
         this.addProduct = this.addProduct.bind(this);
         this.storeValue = this.storeValue.bind(this);
@@ -214,6 +214,7 @@ class AbSalesPosAction extends Component {
         this.toggleWindowMaximize = this.toggleWindowMaximize.bind(this);
         this.closeWindow = this.closeWindow.bind(this);
         this.windowStyle = this.windowStyle.bind(this);
+        this._applyPosScale = this._applyPosScale.bind(this);
         this.refreshPromotions = this.refreshPromotions.bind(this);
         this.schedulePromoRefresh = this.schedulePromoRefresh.bind(this);
         this.selectPromotion = this.selectPromotion.bind(this);
@@ -243,6 +244,7 @@ class AbSalesPosAction extends Component {
             this._syncInputsForBill(this.currentBill);
             this.refreshPromotions(this.currentBill);
             this._syncWindowToViewport();
+            this._applyPosScale();
             const rect = getViewportRect();
             this._lastViewport = {
                 width: rect.width,
@@ -257,7 +259,7 @@ class AbSalesPosAction extends Component {
                     next.height !== this._lastViewport.height ||
                     ratio !== this._lastViewport.ratio
                 ) {
-                    this._lastViewport = { width: next.width, height: next.height, ratio };
+                    this._lastViewport = {width: next.width, height: next.height, ratio};
                     this._syncWindowToViewport();
                 }
             }, 250);
@@ -326,7 +328,7 @@ class AbSalesPosAction extends Component {
 
     openNewBillDialog() {
         if (!this.state.stores.length) {
-            this.notification.add("No stores available.", { type: "warning" });
+            this.notification.add("No stores available.", {type: "warning"});
             return;
         }
         this.dialog.add(AbSalesPosStoreDialog, {
@@ -338,7 +340,7 @@ class AbSalesPosAction extends Component {
     createNewBill(storeId) {
         const store = this.state.storeById[storeId];
         if (!store) {
-            this.notification.add("Select a valid store.", { type: "warning" });
+            this.notification.add("Select a valid store.", {type: "warning"});
             return;
         }
         const bill = {
@@ -440,7 +442,7 @@ class AbSalesPosAction extends Component {
             line.loading_details = false;
             this._recomputeLine(line);
         }
-        this._recomputeBill(normalized, { persist: false });
+        this._recomputeBill(normalized, {persist: false});
         return normalized;
     }
 
@@ -555,7 +557,7 @@ class AbSalesPosAction extends Component {
             bill.header.invoice_address = cust?.address || "";
             bill.header.customer_mode = "current";
         } catch (err) {
-            this.notification.add(err?.message || "Failed to load customer.", { type: "danger" });
+            this.notification.add(err?.message || "Failed to load customer.", {type: "danger"});
         }
         bill.updated_at = new Date().toISOString();
         this.persistCache();
@@ -651,7 +653,7 @@ class AbSalesPosAction extends Component {
                 "address",
             ]);
         } catch (err) {
-            this.notification.add(err?.message || "Failed to search customers.", { type: "danger" });
+            this.notification.add(err?.message || "Failed to search customers.", {type: "danger"});
         } finally {
             this.state.loadingCustomers = false;
         }
@@ -740,7 +742,7 @@ class AbSalesPosAction extends Component {
         const storeId = bill?.header?.store_id || null;
         this.state.loadingProducts = true;
         try {
-            const ctx = storeId ? { pos_store_id: storeId } : {};
+            const ctx = storeId ? {pos_store_id: storeId} : {};
             this.state.productResults = await this.orm.call(
                 "ab_sales_ui_api",
                 "search_products",
@@ -757,7 +759,7 @@ class AbSalesPosAction extends Component {
             this.state.qtyBuffer = "";
             this.state.qtyBufferProductId = null;
         } catch (err) {
-            this.notification.add(err?.message || "Failed to search products.", { type: "danger" });
+            this.notification.add(err?.message || "Failed to search products.", {type: "danger"});
         } finally {
             this.state.loadingProducts = false;
         }
@@ -909,7 +911,7 @@ class AbSalesPosAction extends Component {
         return true;
     }
 
-    _onHotkeyArrowDown(ev, { isSearchFocused } = {}) {
+    _onHotkeyArrowDown(ev, {isSearchFocused} = {}) {
         if (isSearchFocused) {
             return;
         }
@@ -917,7 +919,7 @@ class AbSalesPosAction extends Component {
         this._selectNextCard();
     }
 
-    _onHotkeyArrowUp(ev, { isSearchFocused } = {}) {
+    _onHotkeyArrowUp(ev, {isSearchFocused} = {}) {
         if (isSearchFocused) {
             return;
         }
@@ -925,7 +927,7 @@ class AbSalesPosAction extends Component {
         this._selectPreviousCard();
     }
 
-    _onHotkeyEnter(ev, { isSearchFocused, products } = {}) {
+    _onHotkeyEnter(ev, {isSearchFocused, products} = {}) {
         if (isSearchFocused) {
             return;
         }
@@ -962,7 +964,7 @@ class AbSalesPosAction extends Component {
             const container = this.cardsContainerRef.el;
             if (container && product) {
                 const card = container.querySelector(`[data-product-id="${product.id}"]`);
-                card?.scrollIntoView?.({ block: "nearest" });
+                card?.scrollIntoView?.({block: "nearest"});
                 card?.focus?.();
             }
         }
@@ -1005,7 +1007,7 @@ class AbSalesPosAction extends Component {
         if (!handler) {
             return;
         }
-        handler(ev, { isSearchFocused, products });
+        handler(ev, {isSearchFocused, products});
     }
 
     updateLineQty(line, value) {
@@ -1138,7 +1140,7 @@ class AbSalesPosAction extends Component {
                 this._promoDisabled = true;
                 this._resetPromotions(target);
             } else {
-                this.notification.add(message || "Failed to load promotions.", { type: "warning" });
+                this.notification.add(message || "Failed to load promotions.", {type: "warning"});
             }
         } finally {
             if (requestId === this._promoRequestId) {
@@ -1208,7 +1210,7 @@ class AbSalesPosAction extends Component {
             this._recomputeBill(this.currentBill);
             this.schedulePromoRefresh(this.currentBill);
         } catch (err) {
-            this.notification.add(err?.message || "Failed to load line details.", { type: "danger" });
+            this.notification.add(err?.message || "Failed to load line details.", {type: "danger"});
         } finally {
             line.loading_details = false;
         }
@@ -1219,7 +1221,7 @@ class AbSalesPosAction extends Component {
         line.net_amount = (line.qty || 0) * (line.sell_price || 0);
     }
 
-    _recomputeBill(bill, { persist = true } = {}) {
+    _recomputeBill(bill, {persist = true} = {}) {
         if (!bill) {
             return;
         }
@@ -1313,11 +1315,11 @@ class AbSalesPosAction extends Component {
             });
             this.notification.add(
                 `Submitted invoice #${result?.eplus_serial || result?.id || ""}`,
-                { type: "success" }
+                {type: "success"}
             );
             this.removeBill(bill.id);
         } catch (err) {
-            this.notification.add(err?.message || "Submit failed.", { type: "danger" });
+            this.notification.add(err?.message || "Submit failed.", {type: "danger"});
         } finally {
             this.state.submitting = false;
         }
@@ -1424,7 +1426,7 @@ class AbSalesPosAction extends Component {
         }
         if (this.state.windowMaximized) {
             this.state.windowMaximized = false;
-            this.state.windowRect = { ...this._lastWindowRect };
+            this.state.windowRect = {...this._lastWindowRect};
         }
         this.state.windowMinimized = true;
     }
@@ -1433,19 +1435,19 @@ class AbSalesPosAction extends Component {
         if (this.state.windowMaximized) {
             this.state.windowMaximized = false;
             this.state.windowMinimized = false;
-            this.state.windowRect = { ...this._lastWindowRect };
+            this.state.windowRect = {...this._lastWindowRect};
             return;
         }
         const rect = this.state.windowRect;
         if (rect) {
-            this._lastWindowRect = { ...rect };
+            this._lastWindowRect = {...rect};
         }
         this.state.windowMaximized = true;
         this.state.windowMinimized = false;
     }
 
     closeWindow() {
-        this.action.doAction({ type: "ir.actions.act_window_close" });
+        this.action.doAction({type: "ir.actions.act_window_close"});
     }
 
     _syncWindowToViewport() {
@@ -1458,33 +1460,22 @@ class AbSalesPosAction extends Component {
                 height: viewport.height,
             };
         }
-        const app = this.el?.querySelector?.(".o_ab_sales_pos_app");
-        if (!app || !viewport.width || !viewport.height) {
-            return;
-        }
-        app.style.transform = "";
-        app.style.width = "";
-        app.style.height = "";
-        const baseWidth = app.scrollWidth || POS_BASE_WIDTH;
-        const baseHeight = app.scrollHeight || POS_BASE_HEIGHT;
-        const scale = Math.min(
-            viewport.width / baseWidth,
-            viewport.height / baseHeight,
-            1
+        this._applyPosScale();
+    }
+
+    _applyPosScale() {
+        const elements = document.querySelectorAll(
+            ".o_ab_sales_pos_header_row, .o_ab_sales_pos_layout, .o_ab_sales_pos_topbar"
         );
-        if (scale >= 0.999) {
-            app.style.transform = "";
-            app.style.width = "";
-            app.style.height = "";
-            app.style.minWidth = "";
-            app.style.minHeight = "";
-            return;
-        }
-        app.style.transform = `scale(${scale})`;
-        app.style.width = `${100 / scale}%`;
-        app.style.height = `${100 / scale}%`;
-        app.style.minWidth = "0";
-        app.style.minHeight = "0";
+        elements.forEach((el) => {
+            if (window.innerWidth <= POS_SCALE_BREAKPOINT) {
+                el.style.transform = `scale(${POS_SCALE_VALUE})`;
+                el.style.transformOrigin = "top left";
+            } else {
+                el.style.transform = "scale(1)";
+                el.style.transformOrigin = "";
+            }
+        });
     }
 
     onWindowDragStart(ev) {
@@ -1527,7 +1518,7 @@ class AbSalesPosAction extends Component {
         const onUp = () => {
             this._dragState = null;
             if (!this.state.windowMaximized) {
-                this._lastWindowRect = { ...this.state.windowRect };
+                this._lastWindowRect = {...this.state.windowRect};
             }
             document.body.style.cursor = "";
             window.removeEventListener("pointermove", onMove);
@@ -1580,7 +1571,7 @@ class AbSalesPosAction extends Component {
         const onUp = () => {
             this._resizeState = null;
             if (!this.state.windowMaximized) {
-                this._lastWindowRect = { ...this.state.windowRect };
+                this._lastWindowRect = {...this.state.windowRect};
             }
             document.body.style.cursor = "";
             window.removeEventListener("pointermove", onMove);
