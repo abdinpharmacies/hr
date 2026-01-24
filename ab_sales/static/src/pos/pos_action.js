@@ -245,6 +245,8 @@ class AbSalesPosAction extends Component {
             this.refreshPromotions(this.currentBill);
             this._syncWindowToViewport();
             this._applyPosScale();
+            requestAnimationFrame(() => this._applyPosScale());
+            setTimeout(() => this._applyPosScale(), 150);
             const rect = getViewportRect();
             this._lastViewport = {
                 width: rect.width,
