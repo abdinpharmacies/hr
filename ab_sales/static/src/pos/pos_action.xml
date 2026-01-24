@@ -56,11 +56,11 @@
                     <t t-if="!state.bills.length">
                         <div class="o_ab_sales_pos_empty">No cached bills yet.</div>
                     </t>
-                    <t t-foreach="state.bills" t-as="bill" t-key="bill.id" t-foreach-index="idx">
+                    <t t-foreach="state.bills" t-as="bill" t-key="bill.id">
                         <div class="o_ab_sales_pos_list_item"
                              t-attf-class="#{bill.id == state.selectedId ? 'is-active' : ''}"
                              t-on-click="() => selectBill(bill.id)">
-                            <span class="o_ab_sales_pos_bill_thumb" t-esc="idx + 1"/>
+                            <span class="o_ab_sales_pos_bill_thumb" t-esc="bill.header.store_code or '-'"/>
                             <div class="o_ab_sales_pos_list_top">
                                 <div class="o_ab_sales_pos_list_title">
                                     <span class="o_ab_sales_pos_list_id">#<t t-esc="bill.local_number"/></span>
