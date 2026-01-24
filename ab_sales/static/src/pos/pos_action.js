@@ -1109,6 +1109,14 @@ class AbSalesPosAction extends Component {
         if (this._handleBarcodeKeydown(ev)) {
             return;
         }
+        if (ev.key === "F10") {
+            if (!this.state.submitting && !document.body.classList.contains("modal-open")) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this.submitCurrentBill();
+            }
+            return;
+        }
         if (this.state.loadingProducts || this.state.submitting) {
             return;
         }
