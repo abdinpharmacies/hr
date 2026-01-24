@@ -379,7 +379,7 @@
                                             </tr>
                                         </t>
                                         <t t-foreach="currentBill.lines" t-as="line" t-key="line.id">
-                                            <tr>
+                                            <tr t-att-data-line-id="line.id">
                                                 <td>
                                                     <div class="fw-semibold" t-esc="line.product_name"/>
                                                     <small class="text-muted" t-esc="line.product_code"/>
@@ -387,6 +387,7 @@
                                                 <td t-esc="line.product_code"/>
                                                 <td>
                                                     <input class="form-control form-control-sm"
+                                                           data-field="qty_str"
                                                            t-att-value="line.qty_str"
                                                            t-on-input="(ev) => updateLineQty(line, ev.target.value)"/>
                                                 </td>

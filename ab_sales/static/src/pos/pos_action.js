@@ -15,6 +15,8 @@ const MIN_WINDOW_WIDTH = 720;
 const MIN_WINDOW_HEIGHT = 520;
 const POS_SCALE_BREAKPOINT = 1000;
 const POS_SCALE_VALUE = 0.8;
+const BARCODE_START_KEY = "F12";
+const BARCODE_END_KEY = "Enter";
 
 const getViewportRect = () => {
     if (typeof window === "undefined") {
@@ -174,6 +176,8 @@ class AbSalesPosAction extends Component {
         this._promoDisabled = false;
         this._viewportCheckTimer = null;
         this._lastViewport = {width: 0, height: 0, ratio: 1};
+        this._barcodeActive = false;
+        this._barcodeBuffer = "";
 
         this.addProduct = this.addProduct.bind(this);
         this.storeValue = this.storeValue.bind(this);
@@ -770,13 +774,16 @@ class AbSalesPosAction extends Component {
     addProduct(product, qty = 1) {
         const bill = this.currentBill;
         if (!bill || !product?.id) {
-            return;
+            return null;
         }
         const existing = bill.lines.find((l) => l.product_id === product.id);
         if (existing) {
             const currentQty = parseQtyExpression(existing.qty_str);
             existing.qty_str = String((currentQty || 0) + qty);
             this._recomputeLine(existing);
+            this._recomputeBill(bill);
+            this.schedulePromoRefresh(bill);
+            return existing;
         } else {
             const line = {
                 id: generateId("line"),
@@ -798,9 +805,10 @@ class AbSalesPosAction extends Component {
             };
             bill.lines.push(line);
             this.loadLineDetails(line);
+            this._recomputeBill(bill);
+            this.schedulePromoRefresh(bill);
+            return line;
         }
-        this._recomputeBill(bill);
-        this.schedulePromoRefresh(bill);
     }
 
     _focusSearchSelectAll() {
@@ -983,7 +991,124 @@ class AbSalesPosAction extends Component {
         return el.isContentEditable === true;
     }
 
+    _resetBarcodeBuffer() {
+        this._barcodeActive = false;
+        this._barcodeBuffer = "";
+    }
+
+    _handleBarcodeKeydown(ev) {
+        const key = ev.key;
+        if (key === BARCODE_START_KEY) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            ev.stopImmediatePropagation();
+            if (document.body.classList.contains("modal-open")) {
+                this._resetBarcodeBuffer();
+                return true;
+            }
+            this._barcodeActive = true;
+            this._barcodeBuffer = "";
+            return true;
+        }
+        if (!this._barcodeActive) {
+            return false;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation();
+        if (key === BARCODE_END_KEY) {
+            const barcode = (this._barcodeBuffer || "").trim();
+            this._resetBarcodeBuffer();
+            if (barcode) {
+                this._handleBarcodeScan(barcode);
+            }
+            return true;
+        }
+        if (key === "Escape") {
+            this._resetBarcodeBuffer();
+            return true;
+        }
+        if (key && key.length === 1) {
+            this._barcodeBuffer += key;
+            return true;
+        }
+        return true;
+    }
+
+    async _handleBarcodeScan(barcode) {
+        if (this.state.submitting) {
+            return;
+        }
+        const bill = this.currentBill;
+        if (!bill) {
+            this.notification.add("Create a bill before scanning.", {type: "warning"});
+            return;
+        }
+        this.state.loadingProducts = true;
+        try {
+            const storeId = bill.header?.store_id || false;
+            const products = await this._fetchBarcodeProducts(barcode, storeId);
+            this._applyBarcodeResults(barcode, products);
+            if (!products.length) {
+                this.notification.add(`No product found for barcode ${barcode}.`, {type: "warning"});
+                return;
+            }
+            if (products.length === 1) {
+                const line = this.addProduct(products[0], 1);
+                this._focusLineQty(line);
+            }
+        } catch (err) {
+            this.notification.add(err?.message || "Barcode scan failed.", {type: "danger"});
+        } finally {
+            this.state.loadingProducts = false;
+        }
+    }
+
+    async _fetchBarcodeProducts(barcode, storeId) {
+        const products = await this.orm.call("ab_sales_pos_api", "pos_barcode_products", [], {
+            barcode,
+            store_id: storeId || false,
+        });
+        return Array.isArray(products) ? products : [];
+    }
+
+    _applyBarcodeResults(barcode, products) {
+        this.state.productQuery = barcode || "";
+        this.state.productResults = Array.isArray(products) ? products : [];
+        this.state.selectionIndex = -1;
+        this.state.qtyBuffer = "";
+        this.state.qtyBufferProductId = null;
+    }
+
+    _focusLineQty(line) {
+        const lineId = line?.id;
+        if (!lineId) {
+            return;
+        }
+        const tryFocus = (attempts) => {
+            const root = this.el;
+            if (!root) {
+                return;
+            }
+            const row = root.querySelector(`tr[data-line-id="${lineId}"]`);
+            const input = row?.querySelector?.('input[data-field="qty_str"]');
+            if (input) {
+                input.focus();
+                input.select();
+                input.scrollIntoView?.({block: "nearest"});
+                return;
+            }
+            if (attempts > 0) {
+                setTimeout(() => tryFocus(attempts - 1), 120);
+            }
+        };
+        setTimeout(() => tryFocus(12), 0);
+    }
+
     onKeydown(ev) {
+        if (this._handleBarcodeKeydown(ev)) {
+            return;
+        }
         if (this.state.loadingProducts || this.state.submitting) {
             return;
         }

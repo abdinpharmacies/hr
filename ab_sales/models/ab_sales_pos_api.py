@@ -58,6 +58,46 @@ class AbSalesPosApi(models.TransientModel):
         }
 
     @api.model
+    def pos_barcode_products(self, barcode=None, store_id=None):
+        self._require_models("ab_product", "ab_product_barcode")
+        barcode = (barcode or "").strip()
+        if not barcode:
+            return []
+
+        barcode_rows = self.env["ab_product_barcode"].search([("name", "=", barcode)])
+        product_ids = barcode_rows.mapped("product_ids").ids
+        if not product_ids:
+            return []
+
+        fields_list = [
+            "name",
+            "product_card_name",
+            "code",
+            "default_price",
+            "allow_sell_fraction",
+            "eplus_serial",
+        ]
+        products = self.env["ab_product"].browse(product_ids).read(fields_list)
+        serials = [int(p.get("eplus_serial") or 0) for p in products if p.get("eplus_serial")]
+        try:
+            store_id = int(store_id) if store_id else None
+        except Exception:
+            store_id = None
+
+        total_by_serial = {}
+        pos_by_serial = {}
+        if serials and "ab_sales_ui_api" in self.env.registry:
+            total_by_serial, pos_by_serial = self.env["ab_sales_ui_api"]._inventory_total_and_pos_balances_by_serial(
+                serials, store_id
+            )
+
+        for product in products:
+            serial = int(product.get("eplus_serial") or 0)
+            product["balance"] = float(total_by_serial.get(serial, 0.0) or 0.0)
+            product["pos_balance"] = float(pos_by_serial.get(serial, 0.0) or 0.0)
+        return products
+
+    @api.model
     def _available_prices_list(self, line):
         if not line or not line.product_id:
             return []
