@@ -1547,6 +1547,10 @@ class AbSalesPosAction extends Component {
             });
             if (result?.type === "ir.actions.act_window") {
                 const headerId = result.pos_header_id;
+                if (!result.views) {
+                    const mode = (result.view_mode || "form").split(",")[0];
+                    result.views = [[result.view_id || false, mode]];
+                }
                 this.action.doAction(result, {
                     onClose: async () => {
                         if (!headerId) {
