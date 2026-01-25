@@ -127,7 +127,8 @@
                                 </div>
                                 <div class="o_ab_sales_pos_meta_block">
                                     <span class="label">Total</span>
-                                    <span class="o_ab_sales_pos_readonly" t-esc="formatMoney2(currentBill.total_price)"/>
+                                    <span class="o_ab_sales_pos_readonly"
+                                          t-esc="formatMoney2(currentBill.total_price)"/>
                                 </div>
                                 <div class="o_ab_sales_pos_meta_block">
                                     <span class="label">Net</span>
@@ -434,7 +435,7 @@
                                                     <button class="btn btn-sm btn-outline-danger"
                                                             type="button"
                                                             t-on-click="() => removeLine(line)">
-                                                        Remove
+                                                        <i class="fa fa-trash" aria-hidden="true"/>
                                                     </button>
                                                 </td>
                                             </tr>
