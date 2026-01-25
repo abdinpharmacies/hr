@@ -178,6 +178,8 @@ class AbSalesPosAction extends Component {
         this._lastViewport = {width: 0, height: 0, ratio: 1};
         this._barcodeActive = false;
         this._barcodeBuffer = "";
+        this._lineFocusObserver = null;
+        this._lineFocusTimer = null;
 
         this.addProduct = this.addProduct.bind(this);
         this.addProductAndFocus = this.addProductAndFocus.bind(this);
@@ -1091,19 +1093,28 @@ class AbSalesPosAction extends Component {
         this.state.qtyBufferProductId = null;
     }
 
+    _clearLineFocusObserver() {
+        if (this._lineFocusObserver) {
+            this._lineFocusObserver.disconnect();
+            this._lineFocusObserver = null;
+        }
+        if (this._lineFocusTimer) {
+            clearTimeout(this._lineFocusTimer);
+            this._lineFocusTimer = null;
+        }
+    }
+
     _focusLineQty(line) {
         const lineId = line?.id;
         const productId = line?.product_id;
         if (!lineId && !productId) {
             return;
         }
-        const tryFocus = (attempts) => {
+        this._clearLineFocusObserver();
+        const findInput = () => {
             const root = this.el || document.querySelector(".o_ab_sales_pos_window");
             if (!root) {
-                if (attempts > 0) {
-                    setTimeout(() => tryFocus(attempts - 1), 80);
-                }
-                return;
+                return null;
             }
             let row = null;
             if (lineId) {
@@ -1112,25 +1123,49 @@ class AbSalesPosAction extends Component {
             if (!row && productId) {
                 row = root.querySelector(`tr[data-product-id="${productId}"]`);
             }
-            if (!row && attempts > 0) {
-                setTimeout(() => tryFocus(attempts - 1), 80);
-                return;
-            }
-            if (!row) {
-                row = root.querySelector(".o_ab_sales_pos_lines_table tbody tr:last-child");
-            }
-            const input = row?.querySelector?.('input[data-field="qty_str"]');
-            if (input) {
-                input.focus();
-                input.select();
-                input.scrollIntoView?.({block: "nearest"});
-                return;
-            }
-            if (attempts > 0) {
-                setTimeout(() => tryFocus(attempts - 1), 80);
-            }
+            return row?.querySelector?.('input[data-field="qty_str"]') || null;
         };
-        setTimeout(() => tryFocus(25), 0);
+        const focusInput = (input) => {
+            if (!input) {
+                return false;
+            }
+            const selectAll = () => {
+                try {
+                    if (typeof input.select === "function") {
+                        input.select();
+                    }
+                    if (typeof input.setSelectionRange === "function") {
+                        input.setSelectionRange(0, input.value?.length || 0);
+                    }
+                } catch {
+                    // Ignore selection errors for non-text inputs.
+                }
+            };
+            input.focus();
+            selectAll();
+            requestAnimationFrame(selectAll);
+            setTimeout(selectAll, 0);
+            input.scrollIntoView?.({block: "nearest"});
+            return true;
+        };
+
+        const immediate = findInput();
+        if (focusInput(immediate)) {
+            return;
+        }
+
+        const observerTarget =
+            document.querySelector(".o_ab_sales_pos_lines_table tbody") || document.body;
+        this._lineFocusObserver = new MutationObserver(() => {
+            const next = findInput();
+            if (focusInput(next)) {
+                this._clearLineFocusObserver();
+            }
+        });
+        this._lineFocusObserver.observe(observerTarget, {childList: true, subtree: true});
+        this._lineFocusTimer = setTimeout(() => {
+            this._clearLineFocusObserver();
+        }, 2500);
     }
 
     onKeydown(ev) {
