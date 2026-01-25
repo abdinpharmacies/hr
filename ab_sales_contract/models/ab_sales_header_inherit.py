@@ -127,7 +127,8 @@ class AbSalesHeaderContract(models.Model):
             basis_total = 0.0
             for d in line_data:
                 basis_total += d["gross"]
-            effective_copay_pct = 0.0 if basis_total <= 0.0 else min(100.0, max(0.0, (paid_amount / basis_total) * 100.0))
+            effective_copay_pct = 0.0 if basis_total <= 0.0 else min(100.0,
+                                                                     max(0.0, (paid_amount / basis_total) * 100.0))
             copay_source = "amount"
         else:
             effective_copay_pct = 0.0
@@ -322,7 +323,9 @@ class AbSalesHeaderContract(models.Model):
         }
 
     def _insert_sales_trans_h(self, cur, totals, emp_code, pc_name, bill_typ):
-        sth_id = super()._insert_sales_trans_h(cur, totals, emp_code, pc_name, '5')
+        if self.contract_id:
+            bill_typ = '5'
+        sth_id = super()._insert_sales_trans_h(cur, totals, emp_code, pc_name, bill_typ)
         if not self.contract_id:
             return sth_id
 
@@ -348,7 +351,6 @@ class AbSalesHeaderContract(models.Model):
                 int(sth_id),
             ),
         )
-
 
         if contract_customer_id:
             cur.execute(
@@ -415,7 +417,7 @@ class AbSalesHeaderContract(models.Model):
                 continue
 
             line_discount_pct = float(line.discount or 0.0)
-            line_discount_amount = 0 # float(line.ab_contract_discount_amount or 0.0)
+            line_discount_amount = 0  # float(line.ab_contract_discount_amount or 0.0)
 
             batch_gross_total = sum(float(qty) * float(price or 0.0) for (_, _, qty, price, _, _) in batches) or 0.0
 
