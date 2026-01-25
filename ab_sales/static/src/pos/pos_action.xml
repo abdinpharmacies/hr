@@ -341,7 +341,7 @@
                                             <t t-set="selectionIndex" t-value="state.selectionIndex"/>
                                             <t t-set="qtyBuffer" t-value="state.qtyBuffer"/>
                                             <t t-set="qtyBufferProductId" t-value="state.qtyBufferProductId"/>
-                                            <t t-set="onAdd" t-value="addProduct"/>
+                                            <t t-set="onAdd" t-value="addProductAndFocus"/>
                                             <t t-set="onOpenBalance" t-value="openStoresBalance"/>
                                             <t t-set="formatPrice" t-value="formatPrice"/>
                                             <t t-set="formatQty" t-value="formatQty"/>
@@ -379,7 +379,8 @@
                                             </tr>
                                         </t>
                                         <t t-foreach="currentBill.lines" t-as="line" t-key="line.id">
-                                            <tr t-att-data-line-id="line.id">
+                                            <tr t-att-data-line-id="line.id"
+                                                t-att-data-product-id="line.product_id">
                                                 <td>
                                                     <div class="fw-semibold" t-esc="line.product_name"/>
                                                     <small class="text-muted" t-esc="line.product_code"/>

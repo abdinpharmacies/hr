@@ -180,6 +180,7 @@ class AbSalesPosAction extends Component {
         this._barcodeBuffer = "";
 
         this.addProduct = this.addProduct.bind(this);
+        this.addProductAndFocus = this.addProductAndFocus.bind(this);
         this.storeValue = this.storeValue.bind(this);
         this.customerValue = this.customerValue.bind(this);
         this.onStoreM2OUpdate = this.onStoreM2OUpdate.bind(this);
@@ -811,6 +812,17 @@ class AbSalesPosAction extends Component {
         }
     }
 
+    addProductAndFocus(product, qty = 1) {
+        const line = this.addProduct(product, qty);
+        if (this.searchInputRef.el) {
+            this.searchInputRef.el.blur();
+        }
+        if (document.activeElement && document.activeElement !== document.body) {
+            document.activeElement.blur?.();
+        }
+        this._focusLineQty(line);
+    }
+
     _focusSearchSelectAll() {
         const el = this.searchInputRef.el;
         if (!el) {
@@ -950,7 +962,7 @@ class AbSalesPosAction extends Component {
             return;
         }
         const qty = this._consumeQtyForProduct(product);
-        this.addProduct(product, qty);
+        this.addProductAndFocus(product, qty);
 
         const container = this.cardsContainerRef.el;
         const card = container?.querySelector?.(`[data-product-id="${product.id}"]`);
@@ -1054,8 +1066,7 @@ class AbSalesPosAction extends Component {
                 return;
             }
             if (products.length === 1) {
-                const line = this.addProduct(products[0], 1);
-                this._focusLineQty(line);
+                this.addProductAndFocus(products[0], 1);
             }
         } catch (err) {
             this.notification.add(err?.message || "Barcode scan failed.", {type: "danger"});
@@ -1082,15 +1093,28 @@ class AbSalesPosAction extends Component {
 
     _focusLineQty(line) {
         const lineId = line?.id;
-        if (!lineId) {
+        const productId = line?.product_id;
+        if (!lineId && !productId) {
             return;
         }
         const tryFocus = (attempts) => {
-            const root = this.el;
+            const root = this.el || document.querySelector(".o_ab_sales_pos_window");
             if (!root) {
+                if (attempts > 0) {
+                    setTimeout(() => tryFocus(attempts - 1), 80);
+                }
                 return;
             }
-            const row = root.querySelector(`tr[data-line-id="${lineId}"]`);
+            let row = null;
+            if (lineId) {
+                row = root.querySelector(`tr[data-line-id="${lineId}"]`);
+            }
+            if (!row && productId) {
+                row = root.querySelector(`tr[data-product-id="${productId}"]`);
+            }
+            if (!row) {
+                row = root.querySelector(".o_ab_sales_pos_lines_table tbody tr:last-child");
+            }
             const input = row?.querySelector?.('input[data-field="qty_str"]');
             if (input) {
                 input.focus();
@@ -1099,10 +1123,10 @@ class AbSalesPosAction extends Component {
                 return;
             }
             if (attempts > 0) {
-                setTimeout(() => tryFocus(attempts - 1), 120);
+                setTimeout(() => tryFocus(attempts - 1), 80);
             }
         };
-        setTimeout(() => tryFocus(12), 0);
+        setTimeout(() => tryFocus(25), 0);
     }
 
     onKeydown(ev) {
