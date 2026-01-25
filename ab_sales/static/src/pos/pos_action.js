@@ -231,7 +231,7 @@ class AbSalesPosAction extends Component {
             ["Enter", this._onHotkeyEnter.bind(this)],
         ]);
 
-        useExternalListener(window, "keydown", (ev) => this.onKeydown(ev));
+        useExternalListener(window, "keydown", (ev) => this.onKeydown(ev), {capture: true});
         useExternalListener(window, "resize", () => this._syncWindowToViewport());
         if (window.visualViewport) {
             useExternalListener(window.visualViewport, "resize", () => this._syncWindowToViewport());
@@ -1111,6 +1111,10 @@ class AbSalesPosAction extends Component {
             }
             if (!row && productId) {
                 row = root.querySelector(`tr[data-product-id="${productId}"]`);
+            }
+            if (!row && attempts > 0) {
+                setTimeout(() => tryFocus(attempts - 1), 80);
+                return;
             }
             if (!row) {
                 row = root.querySelector(".o_ab_sales_pos_lines_table tbody tr:last-child");
