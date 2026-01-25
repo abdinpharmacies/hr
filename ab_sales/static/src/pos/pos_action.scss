@@ -6,7 +6,7 @@
   --pos-accent-2: #f59e0b;
   --pos-border: #e5e7eb;
   --pos-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
-  --pos-product-col: 35%;
+  --pos-product-col: 30%;
   --pos-divider-width: 12px;
   --pos-sidebar-width: 280px;
 
@@ -33,7 +33,7 @@
   --pos-accent-2: #f59e0b;
   --pos-border: #e5e7eb;
   --pos-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
-  --pos-product-col: 35%;
+  --pos-product-col: 30%;
   --pos-divider-width: 12px;
   --pos-sidebar-width: 280px;
   inset: 0;
@@ -456,6 +456,11 @@
   gap: 8px;
   min-width: 0;
   max-width: 400px;
+}
+
+.ab-smaller-text {
+  font-size: 12px;
+  min-width: 18rem;
 }
 
 .o_ab_sales_pos_top_group {

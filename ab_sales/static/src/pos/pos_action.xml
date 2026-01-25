@@ -162,7 +162,7 @@
                                                 Details
                                             </button>
                                         </div>
-                                        <t t-if="state.showStoreDetails">
+                                            <t t-if="state.showStoreDetails">
                                             <div class="o_ab_sales_pos_side_details">
                                                 <div class="o_ab_sales_pos_field">
                                                     <label>Store Code</label>
@@ -214,11 +214,11 @@
                                             </div>
                                             <button class="btn btn-link btn-sm o_ab_sales_pos_details_toggle"
                                                     type="button"
-                                                        t-on-click="toggleCustomerDetails">
+                                                    t-on-click="toggleCustomerDetails">
                                                     Details
                                                 </button>
                                         </div>
-                                        <t t-if="state.showCustomerDetails">
+                                            <t t-if="state.showCustomerDetails">
                                             <t t-if="currentBill.header.customer_mode == 'current'">
                                                 <div class="o_ab_sales_pos_side_details">
                                                     <div class="o_ab_sales_pos_field">
@@ -254,7 +254,7 @@
                                                     </div>
                                                 </div>
                                             </t>
-                                            <t t-else="">
+                                                <t t-else="">
                                                 <div class="o_ab_sales_pos_side_details">
                                                     <div class="o_ab_sales_pos_field">
                                                         <label>Phone</label>
@@ -391,8 +391,7 @@
                                             <tr t-att-data-line-id="line.id"
                                                 t-att-data-product-id="line.product_id">
                                                 <td>
-                                                    <div class="fw-semibold" t-esc="line.product_name"/>
-                                                    <small class="text-muted" t-esc="line.product_code"/>
+                                                    <div class="fw-semibold ab-smaller-text" t-esc="line.product_name"/>
                                                 </td>
                                                 <td t-esc="line.product_code"/>
                                                 <td>
