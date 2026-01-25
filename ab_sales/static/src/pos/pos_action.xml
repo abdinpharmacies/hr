@@ -137,7 +137,8 @@
                             </div>
                             <div class="o_ab_sales_pos_top_fields">
                                 <div class="o_ab_sales_pos_top_row">
-                                    <div class="o_ab_sales_pos_top_group">
+                                    <div class="o_ab_sales_pos_top_stack">
+                                        <div class="o_ab_sales_pos_top_group">
                                         <div class="o_ab_sales_pos_field_row">
                                             <AbSalesPosMany2One
                                                     relation="'ab_store'"
@@ -172,8 +173,8 @@
                                                 </div>
                                             </div>
                                         </t>
-                                    </div>
-                                    <div class="o_ab_sales_pos_top_group">
+                                        </div>
+                                        <div class="o_ab_sales_pos_top_group">
                                         <div class="o_ab_sales_pos_field_row">
                                             <t t-if="currentBill.header.customer_mode == 'current'">
                                                 <AbSalesPosMany2One
@@ -210,9 +211,9 @@
                                             </div>
                                             <button class="btn btn-link btn-sm o_ab_sales_pos_details_toggle"
                                                     type="button"
-                                                    t-on-click="toggleCustomerDetails">
-                                                Details
-                                            </button>
+                                                        t-on-click="toggleCustomerDetails">
+                                                    Details
+                                                </button>
                                         </div>
                                         <t t-if="state.showCustomerDetails">
                                             <t t-if="currentBill.header.customer_mode == 'current'">
@@ -267,6 +268,7 @@
                                                 </div>
                                             </t>
                                         </t>
+                                        </div>
                                     </div>
                                     <div class="o_ab_sales_pos_top_group o_ab_sales_pos_top_desc">
                                         <textarea class="form-control"
