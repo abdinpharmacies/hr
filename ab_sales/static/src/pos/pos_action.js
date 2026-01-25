@@ -510,7 +510,7 @@ class AbSalesPosAction extends Component {
         };
     }
 
-    onStoreM2OUpdate(value) {
+    async onStoreM2OUpdate(value) {
         const bill = this.currentBill;
         if (!bill) {
             return;
@@ -530,6 +530,7 @@ class AbSalesPosAction extends Component {
         bill.updated_at = new Date().toISOString();
         this.persistCache();
         this.schedulePromoRefresh(bill);
+        await this.refreshLineInventories(bill);
     }
 
     async onCustomerM2OUpdate(value) {
@@ -1420,7 +1421,22 @@ class AbSalesPosAction extends Component {
         this.refreshPromotions(bill);
     }
 
-    async loadLineDetails(line) {
+    async refreshLineInventories(bill) {
+        const target = bill || this.currentBill;
+        const storeId = target?.header?.store_id;
+        const lines = target?.lines || [];
+        if (!storeId || !lines.length) {
+            return;
+        }
+        for (const line of lines) {
+            if (!line?.product_id) {
+                continue;
+            }
+            await this.loadLineDetails(line, {silent: true});
+        }
+    }
+
+    async loadLineDetails(line, options = {}) {
         const bill = this.currentBill;
         const storeId = bill?.header?.store_id;
         if (!storeId || !line?.product_id) {
@@ -1441,7 +1457,9 @@ class AbSalesPosAction extends Component {
             this._recomputeBill(this.currentBill);
             this.schedulePromoRefresh(this.currentBill);
         } catch (err) {
-            this.notification.add(err?.message || "Failed to load line details.", {type: "danger"});
+            if (!options?.silent) {
+                this.notification.add(err?.message || "Failed to load line details.", {type: "danger"});
+            }
         } finally {
             line.loading_details = false;
         }
