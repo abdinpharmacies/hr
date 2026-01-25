@@ -416,7 +416,7 @@
                                                                         t-attf-class="#{p.is_default ? 'btn-outline-primary' : 'btn-outline-secondary'}"
                                                                         t-on-click="() => onAvailablePriceSelect(line, p.price)">
                                                                     <span class="o_ab_sales_pos_badge_price"
-                                                                          t-esc="formatPrice(p.price)"/>
+                                                                          t-esc="formatMoney2(p.price)"/>
                                                                     <span class="o_ab_sales_pos_badge_sep">:</span>
                                                                     <span class="o_ab_sales_pos_badge_qty"
                                                                           t-esc="formatQty(p.qty)"/>
