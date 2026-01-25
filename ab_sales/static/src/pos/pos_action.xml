@@ -286,12 +286,10 @@
                                 <i class="fa fa-paper-plane" aria-hidden="true"/>
                                 <span>
                                     <t t-if="state.submitting">Submitting...</t>
-                                    <t t-else="">Submit</t>
                                 </span>
                             </button>
                             <button class="btn btn-outline-danger" type="button" t-on-click="removeCurrentBill">
                                 <i class="fa fa-trash" aria-hidden="true"/>
-                                <span>Remove Bill</span>
                             </button>
                         </div>
                     </div>
