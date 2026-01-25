@@ -153,6 +153,9 @@
                                                     canWrite="true"
                                                     string="'Store'"
                                             />
+                                            <span class="o_ab_sales_pos_inline_label">Code</span>
+                                            <span class="o_ab_sales_pos_inline_value"
+                                                  t-esc="currentBill.header.store_code or '-'"/>
                                             <button class="btn btn-sm btn-link"
                                                     type="button"
                                                     t-on-click="toggleStoreDetails">

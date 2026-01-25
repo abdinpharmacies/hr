@@ -472,6 +472,21 @@
   min-width: 0;
 }
 
+.o_ab_sales_pos_inline_label {
+  font-size: 11px;
+  color: var(--pos-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+.o_ab_sales_pos_inline_value {
+  font-size: 12px;
+  font-weight: 600;
+  color: #1f2937;
+  white-space: nowrap;
+}
+
 .o_ab_sales_pos_field_row .o_ab_sales_pos_m2o_wrapper,
 .o_ab_sales_pos_field_row .form-control {
   flex: 1;
