@@ -823,6 +823,22 @@ class AbSalesPosAction extends Component {
             document.activeElement.blur?.();
         }
         this._focusLineQty(line);
+        setTimeout(() => {
+            const active = document.activeElement;
+            if (active?.matches?.('input[data-field="qty_str"]')) {
+                try {
+                    active.focus();
+                    if (typeof active.select === "function") {
+                        active.select();
+                    }
+                    if (typeof active.setSelectionRange === "function") {
+                        active.setSelectionRange(0, active.value?.length || 0);
+                    }
+                } catch {
+                    // Ignore selection errors for non-text inputs.
+                }
+            }
+        }, 60);
     }
 
     _focusSearchSelectAll() {
