@@ -191,13 +191,13 @@ class AbSalesUiApi(models.TransientModel):
     def search_products(self, query="", limit=60, has_balance=True, has_pos_balance=False, header_id=None):
         self._require_models("ab_product")
         Product = self.env["ab_product"]
-        domain = [("active", "=", True), ("allow_sale", "=", True)]
+        base_domain = [("active", "=", True), ("allow_sale", "=", True)]
         raw_query = (query or "").strip()
+        query_code = ""
         query_like = ""
         if raw_query:
+            query_code = raw_query
             query_like = raw_query.replace("*", "%").replace(" ", "%") + "%"
-            domain = ["|", ("name", "=ilike", query_like), ("code", "ilike", query_like)] + domain
-        domain = self._safe_domain("ab_product", domain)
         fields_list = self._safe_fields(
             "ab_product",
             [
@@ -224,111 +224,132 @@ class AbSalesUiApi(models.TransientModel):
 
         store_id = self._store_id_from_header(header_id)
 
-        if want_pos_balance_only and store_id:
-            # Fast path: filter directly by store inventory, avoiding large offsets.
-            params = [store_id]
-            extra_where = ""
-            if query_like:
-                extra_where = " AND (p.name ILIKE %s OR p.code ILIKE %s)"
-                params.extend([query_like, query_like])
-            if want_balance_only:
-                extra_where += " AND g.balance > 0"
-            params.append(limit)
+        def _run_search(search_domain, sql_filter=None):
+            search_domain = self._safe_domain("ab_product", search_domain)
 
-            self.env.cr.execute(
-                f"""
-                SELECT
-                    p.id,
-                    MAX(i.balance) AS pos_balance,
-                    COALESCE(MAX(g.balance), 0) AS total_balance
-                FROM ab_product p
-                JOIN ab_sales_inventory i
-                  ON i.product_eplus_serial = p.eplus_serial
-                 AND i.store_id = %s
-                 AND i.balance > 0
-                LEFT JOIN ab_sales_inventory g
-                  ON g.product_eplus_serial = p.eplus_serial
-                 AND g.store_id IS NULL
-                 AND g.balance > 0
-                WHERE p.active = TRUE
-                  AND p.allow_sale = TRUE
-                  {extra_where}
-                GROUP BY p.id, p.name
-                ORDER BY p.name
-                LIMIT %s
-                """,
-                tuple(params),
-            )
-            rows = self.env.cr.fetchall()  # [(product_id, pos_balance, total_balance)]
-            if not rows:
-                return []
+            if want_pos_balance_only and store_id:
+                # Fast path: filter directly by store inventory, avoiding large offsets.
+                params = [store_id]
+                extra_where = ""
+                if sql_filter:
+                    extra_where = f" AND {sql_filter['where']}"
+                    params.extend(sql_filter["params"])
+                if want_balance_only:
+                    extra_where += " AND g.balance > 0"
+                params.append(limit)
 
-            pos_balance_by_product_id = {int(pid): float(pos_bal or 0.0) for pid, pos_bal, _total_bal in rows if pid}
-            total_balance_by_product_id = {int(pid): float(total_bal or 0.0) for pid, _pos_bal, total_bal in rows if pid}
-            product_ids = [int(pid) for pid, _pos_bal, _total_bal in rows if pid]
-            products = Product.browse(product_ids).read(fields_list)
-            by_id = {p["id"]: p for p in products}
+                self.env.cr.execute(
+                    f"""
+                    SELECT
+                        p.id,
+                        MAX(i.balance) AS pos_balance,
+                        COALESCE(MAX(g.balance), 0) AS total_balance
+                    FROM ab_product p
+                    JOIN ab_sales_inventory i
+                      ON i.product_eplus_serial = p.eplus_serial
+                     AND i.store_id = %s
+                     AND i.balance > 0
+                    LEFT JOIN ab_sales_inventory g
+                      ON g.product_eplus_serial = p.eplus_serial
+                     AND g.store_id IS NULL
+                     AND g.balance > 0
+                    WHERE p.active = TRUE
+                      AND p.allow_sale = TRUE
+                      {extra_where}
+                    GROUP BY p.id, p.name
+                    ORDER BY p.name
+                    LIMIT %s
+                    """,
+                    tuple(params),
+                )
+                rows = self.env.cr.fetchall()  # [(product_id, pos_balance, total_balance)]
+                if not rows:
+                    return []
+
+                pos_balance_by_product_id = {
+                    int(pid): float(pos_bal or 0.0) for pid, pos_bal, _total_bal in rows if pid
+                }
+                total_balance_by_product_id = {
+                    int(pid): float(total_bal or 0.0) for pid, _pos_bal, total_bal in rows if pid
+                }
+                product_ids = [int(pid) for pid, _pos_bal, _total_bal in rows if pid]
+                products = Product.browse(product_ids).read(fields_list)
+                by_id = {p["id"]: p for p in products}
+                out = []
+                for pid in product_ids:
+                    r = by_id.get(pid)
+                    if not r:
+                        continue
+                    pos_balance = float(pos_balance_by_product_id.get(pid, 0.0) or 0.0)
+                    total_balance = float(total_balance_by_product_id.get(pid, 0.0) or 0.0)
+                    r["pos_balance"] = pos_balance
+                    r["has_pos_balance"] = bool(pos_balance > 0)
+                    r["balance"] = total_balance
+                    r["has_balance"] = bool(total_balance > 0)
+                    out.append(r)
+                return out[:limit]
+
+            offset = 0
             out = []
-            for pid in product_ids:
-                r = by_id.get(pid)
-                if not r:
-                    continue
-                pos_balance = float(pos_balance_by_product_id.get(pid, 0.0) or 0.0)
-                total_balance = float(total_balance_by_product_id.get(pid, 0.0) or 0.0)
-                r["pos_balance"] = pos_balance
-                r["has_pos_balance"] = bool(pos_balance > 0)
-                r["balance"] = total_balance
-                r["has_balance"] = bool(total_balance > 0)
-                out.append(r)
-            return out[:limit]
-
-        while len(out) < limit:
-            rows = Product.search_read(domain, fields_list, limit=chunk_size, offset=offset, order="name")
-            if not rows:
-                break
-
-            serials = []
-            for r in rows:
-                try:
-                    serials.append(int(r.get("eplus_serial") or 0))
-                except Exception:
-                    serials.append(0)
-
-            total_balance_by_serial, pos_balance_by_serial = self._inventory_total_and_pos_balances_by_serial(
-                serials, store_id=store_id
-            )
-
-            for r in rows:
-                rid = r.get("id")
-                if not rid or rid in seen_ids:
-                    continue
-
-                serial = 0
-                try:
-                    serial = int(r.get("eplus_serial") or 0)
-                except Exception:
-                    serial = 0
-
-                total_balance = float(total_balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
-                pos_balance = float(pos_balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
-                r["balance"] = total_balance
-                r["has_balance"] = bool(total_balance > 0)
-                r["pos_balance"] = pos_balance
-                r["has_pos_balance"] = bool(pos_balance > 0)
-
-                if want_balance_only and not r["has_balance"]:
-                    continue
-                if want_pos_balance_only and not r["has_pos_balance"]:
-                    continue
-
-                seen_ids.add(rid)
-                out.append(r)
-                if len(out) >= limit:
+            seen_ids = set()
+            while len(out) < limit:
+                rows = Product.search_read(search_domain, fields_list, limit=chunk_size, offset=offset, order="name")
+                if not rows:
                     break
 
-            offset += chunk_size
+                serials = []
+                for r in rows:
+                    try:
+                        serials.append(int(r.get("eplus_serial") or 0))
+                    except Exception:
+                        serials.append(0)
 
-        return out[:limit]
+                total_balance_by_serial, pos_balance_by_serial = self._inventory_total_and_pos_balances_by_serial(
+                    serials, store_id=store_id
+                )
+
+                for r in rows:
+                    rid = r.get("id")
+                    if not rid or rid in seen_ids:
+                        continue
+
+                    serial = 0
+                    try:
+                        serial = int(r.get("eplus_serial") or 0)
+                    except Exception:
+                        serial = 0
+
+                    total_balance = float(total_balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
+                    pos_balance = float(pos_balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
+                    r["balance"] = total_balance
+                    r["has_balance"] = bool(total_balance > 0)
+                    r["pos_balance"] = pos_balance
+                    r["has_pos_balance"] = bool(pos_balance > 0)
+
+                    if want_balance_only and not r["has_balance"]:
+                        continue
+                    if want_pos_balance_only and not r["has_pos_balance"]:
+                        continue
+
+                    seen_ids.add(rid)
+                    out.append(r)
+                    if len(out) >= limit:
+                        break
+
+                offset += chunk_size
+
+            return out[:limit]
+
+        if raw_query:
+            code_domain = [("code", "=ilike", query_code)] + base_domain
+            code_results = _run_search(code_domain, sql_filter={"where": "p.code ILIKE %s", "params": [query_code]})
+            if code_results:
+                return code_results
+
+            name_domain = [("name", "=ilike", query_like)] + base_domain
+            return _run_search(name_domain, sql_filter={"where": "p.name ILIKE %s", "params": [query_like]})
+
+        return _run_search(base_domain)
 
     @api.model
     def apply_products(self, header_id, items):
