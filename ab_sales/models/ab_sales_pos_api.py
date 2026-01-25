@@ -136,6 +136,44 @@ class AbSalesPosApi(models.TransientModel):
         return items
 
     @api.model
+    def _fill_lines_balance_from_offline(self, header):
+        if not header or not header.store_id:
+            return
+        if "ab_sales_ui_api" not in self.env.registry:
+            return
+
+        serials = []
+        for line in header.line_ids:
+            payload = line.inventory_json or {}
+            if isinstance(payload, dict) and payload.get("data"):
+                continue
+            serial = int(line.product_id.eplus_serial or 0) if line.product_id else 0
+            if serial:
+                serials.append(serial)
+        if not serials:
+            return
+
+        _total, pos_balances = self.env["ab_sales_ui_api"]._inventory_total_and_pos_balances_by_serial(
+            serials, header.store_id.id
+        )
+        for line in header.line_ids:
+            payload = line.inventory_json or {}
+            if isinstance(payload, dict) and payload.get("data"):
+                continue
+            serial = int(line.product_id.eplus_serial or 0) if line.product_id else 0
+            if not serial:
+                continue
+            balance = float(pos_balances.get(serial, 0.0) or 0.0)
+            line.inventory_json = {
+                "data": [{
+                    "product_eplus_serial": serial,
+                    "qty": balance,
+                    "price": line.sell_price or line.product_id.default_price or 0.0,
+                    "cost": 0.0,
+                }],
+            }
+
+    @api.model
     def pos_submit(self, payload=None, **kwargs):
         self._require_models("ab_sales_header", "ab_sales_line")
         if payload is None and kwargs:
@@ -175,6 +213,7 @@ class AbSalesPosApi(models.TransientModel):
                 if hasattr(header, "btn_apply_promotion"):
                     header.btn_apply_promotion()
 
+        self._fill_lines_balance_from_offline(header)
         action = header.action_submit()
         if isinstance(action, dict) and action.get("type"):
             action["pos_header_id"] = header.id
