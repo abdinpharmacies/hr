@@ -211,6 +211,7 @@ class AbSalesPosAction extends Component {
         this.onAvailablePriceSelect = this.onAvailablePriceSelect.bind(this);
         this.formatPrice = this.formatPrice.bind(this);
         this.formatQty = this.formatQty.bind(this);
+        this.formatMoney2 = this.formatMoney2.bind(this);
         this.productLabel = this.productLabel.bind(this);
         this.onResizeStart = this.onResizeStart.bind(this);
         this.onSidebarResizeStart = this.onSidebarResizeStart.bind(this);
@@ -1493,6 +1494,14 @@ class AbSalesPosAction extends Component {
 
     formatQty(value) {
         return this._formatCompactNumber(value, 2);
+    }
+
+    formatMoney2(value) {
+        const numberValue = typeof value === "number" ? value : parseFloat(value ?? 0);
+        if (!Number.isFinite(numberValue)) {
+            return "0.00";
+        }
+        return numberValue.toFixed(2);
     }
 
     _formatCompactNumber(value, decimals = 2) {

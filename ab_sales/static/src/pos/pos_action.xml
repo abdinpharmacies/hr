@@ -127,12 +127,12 @@
                                 </div>
                                 <div class="o_ab_sales_pos_meta_block">
                                     <span class="label">Total</span>
-                                    <span class="o_ab_sales_pos_readonly" t-esc="formatPrice(currentBill.total_price)"/>
+                                    <span class="o_ab_sales_pos_readonly" t-esc="formatMoney2(currentBill.total_price)"/>
                                 </div>
                                 <div class="o_ab_sales_pos_meta_block">
                                     <span class="label">Net</span>
                                     <span class="o_ab_sales_pos_readonly"
-                                          t-esc="formatPrice(currentBill.total_net_amount)"/>
+                                          t-esc="formatMoney2(currentBill.total_net_amount)"/>
                                 </div>
                             </div>
                             <div class="o_ab_sales_pos_top_fields">
@@ -429,7 +429,7 @@
                                                     </div>
                                                 </td>
                                                 <td t-esc="formatQty(line.balance)"/>
-                                                <td t-esc="formatPrice(line.net_amount)"/>
+                                                <td t-esc="formatMoney2(line.net_amount)"/>
                                                 <td class="text-end">
                                                     <button class="btn btn-sm btn-outline-danger"
                                                             type="button"
