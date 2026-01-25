@@ -119,27 +119,163 @@
                 </t>
                         <t t-else="">
                     <div class="o_ab_sales_pos_topbar">
-                        <div class="o_ab_sales_pos_top_meta">
-                            <div class="o_ab_sales_pos_meta_block">
-                                <span class="label">Status</span>
-                                <span class="badge text-bg-warning">Prepending</span>
+                        <div class="o_ab_sales_pos_top_main">
+                            <div class="o_ab_sales_pos_meta_column">
+                                <div class="o_ab_sales_pos_meta_block">
+                                    <span class="label">Items</span>
+                                    <span class="o_ab_sales_pos_readonly" t-esc="currentBill.number_of_products"/>
+                                </div>
+                                <div class="o_ab_sales_pos_meta_block">
+                                    <span class="label">Total</span>
+                                    <span class="o_ab_sales_pos_readonly" t-esc="formatPrice(currentBill.total_price)"/>
+                                </div>
+                                <div class="o_ab_sales_pos_meta_block">
+                                    <span class="label">Net</span>
+                                    <span class="o_ab_sales_pos_readonly"
+                                          t-esc="formatPrice(currentBill.total_net_amount)"/>
+                                </div>
                             </div>
-                            <div class="o_ab_sales_pos_meta_block">
-                                <span class="label">Cached ID</span>
-                                <span class="o_ab_sales_pos_readonly">#<t t-esc="currentBill.local_number"/></span>
-                            </div>
-                            <div class="o_ab_sales_pos_meta_block">
-                                <span class="label">Items</span>
-                                <span class="o_ab_sales_pos_readonly" t-esc="currentBill.number_of_products"/>
-                            </div>
-                            <div class="o_ab_sales_pos_meta_block">
-                                <span class="label">Total</span>
-                                <span class="o_ab_sales_pos_readonly" t-esc="formatPrice(currentBill.total_price)"/>
-                            </div>
-                            <div class="o_ab_sales_pos_meta_block">
-                                <span class="label">Net</span>
-                                <span class="o_ab_sales_pos_readonly"
-                                      t-esc="formatPrice(currentBill.total_net_amount)"/>
+                            <div class="o_ab_sales_pos_top_fields">
+                                <div class="o_ab_sales_pos_top_row">
+                                    <div class="o_ab_sales_pos_top_group">
+                                        <div class="o_ab_sales_pos_field_row">
+                                            <AbSalesPosMany2One
+                                                    relation="'ab_store'"
+                                                    value="storeValue()"
+                                                    onUpdate="onStoreM2OUpdate"
+                                                    placeholder="'Store...'"
+                                                    domain="() => [['allow_sale', '=', true]]"
+                                                    canCreate="false"
+                                                    canCreateEdit="false"
+                                                    canQuickCreate="false"
+                                                    canOpen="false"
+                                                    canWrite="true"
+                                                    string="'Store'"
+                                            />
+                                            <button class="btn btn-sm btn-link"
+                                                    type="button"
+                                                    t-on-click="toggleStoreDetails">
+                                                Details
+                                            </button>
+                                        </div>
+                                        <t t-if="state.showStoreDetails">
+                                            <div class="o_ab_sales_pos_side_details">
+                                                <div class="o_ab_sales_pos_field">
+                                                    <label>Store Code</label>
+                                                    <div class="o_ab_sales_pos_readonly"
+                                                         t-esc="currentBill.header.store_code or '-'"/>
+                                                </div>
+                                                <div class="o_ab_sales_pos_field">
+                                                    <label>Store IP</label>
+                                                    <div class="o_ab_sales_pos_readonly"
+                                                         t-esc="currentBill.header.store_ip or '-'"/>
+                                                </div>
+                                            </div>
+                                        </t>
+                                    </div>
+                                    <div class="o_ab_sales_pos_top_group">
+                                        <div class="o_ab_sales_pos_field_row">
+                                            <t t-if="currentBill.header.customer_mode == 'current'">
+                                                <AbSalesPosMany2One
+                                                        relation="'ab_customer'"
+                                                        value="customerValue()"
+                                                        onUpdate="onCustomerM2OUpdate"
+                                                        placeholder="'Customer...'"
+                                                        domain="() => []"
+                                                        canCreate="false"
+                                                        canCreateEdit="false"
+                                                        canQuickCreate="false"
+                                                        canOpen="false"
+                                                        canWrite="true"
+                                                        string="'Customer'"
+                                                />
+                                            </t>
+                                            <t t-else="">
+                                                <input class="form-control"
+                                                       placeholder="New customer name..."
+                                                       t-att-value="currentBill.header.new_customer_name or ''"
+                                                       t-on-input="(ev) => updateHeaderField('new_customer_name', ev.target.value)"/>
+                                            </t>
+                                            <div class="o_ab_sales_pos_toggle">
+                                                <button class="btn btn-sm"
+                                                        t-attf-class="btn-outline-secondary #{currentBill.header.customer_mode == 'current' ? 'is-active' : ''}"
+                                                        t-on-click="() => setCustomerMode('current')">
+                                                    Current
+                                                </button>
+                                                <button class="btn btn-sm"
+                                                        t-attf-class="btn-outline-secondary #{currentBill.header.customer_mode == 'new' ? 'is-active' : ''}"
+                                                        t-on-click="() => setCustomerMode('new')">
+                                                    New
+                                                </button>
+                                            </div>
+                                            <button class="btn btn-link btn-sm o_ab_sales_pos_details_toggle"
+                                                    type="button"
+                                                    t-on-click="toggleCustomerDetails">
+                                                Details
+                                            </button>
+                                        </div>
+                                        <t t-if="state.showCustomerDetails">
+                                            <t t-if="currentBill.header.customer_mode == 'current'">
+                                                <div class="o_ab_sales_pos_side_details">
+                                                    <div class="o_ab_sales_pos_field">
+                                                        <label>Invoice Address</label>
+                                                        <input class="form-control"
+                                                               t-att-value="currentBill.header.invoice_address or ''"
+                                                               t-on-input="(ev) => updateHeaderField('invoice_address', ev.target.value)"/>
+                                                    </div>
+                                                    <div class="o_ab_sales_pos_field">
+                                                        <label>Customer</label>
+                                                        <div class="o_ab_sales_pos_readonly"
+                                                             t-esc="currentBill.header.customer_name or '-'"/>
+                                                    </div>
+                                                    <div class="o_ab_sales_pos_field">
+                                                        <label>Customer Address</label>
+                                                        <div class="o_ab_sales_pos_readonly"
+                                                             t-esc="currentBill.header.customer_address or '-'"/>
+                                                    </div>
+                                                    <div class="o_ab_sales_pos_field">
+                                                        <label>Customer Mobile</label>
+                                                        <div class="o_ab_sales_pos_readonly"
+                                                             t-esc="currentBill.header.customer_mobile or '-'"/>
+                                                    </div>
+                                                    <div class="o_ab_sales_pos_field">
+                                                        <label>Customer Phone</label>
+                                                        <div class="o_ab_sales_pos_readonly"
+                                                             t-esc="currentBill.header.customer_phone or '-'"/>
+                                                    </div>
+                                                    <div class="o_ab_sales_pos_field">
+                                                        <label>Customer Code</label>
+                                                        <div class="o_ab_sales_pos_readonly"
+                                                             t-esc="currentBill.header.customer_code or '-'"/>
+                                                    </div>
+                                                </div>
+                                            </t>
+                                            <t t-else="">
+                                                <div class="o_ab_sales_pos_side_details">
+                                                    <div class="o_ab_sales_pos_field">
+                                                        <label>Phone</label>
+                                                        <input class="form-control"
+                                                               t-att-value="currentBill.header.new_customer_phone or ''"
+                                                               t-on-input="(ev) => updateHeaderField('new_customer_phone', ev.target.value)"/>
+                                                    </div>
+                                                    <div class="o_ab_sales_pos_field">
+                                                        <label>Address</label>
+                                                        <input class="form-control"
+                                                               t-att-value="currentBill.header.new_customer_address or ''"
+                                                               t-on-input="(ev) => updateHeaderField('new_customer_address', ev.target.value)"/>
+                                                    </div>
+                                                </div>
+                                            </t>
+                                        </t>
+                                    </div>
+                                    <div class="o_ab_sales_pos_top_group o_ab_sales_pos_top_desc">
+                                        <textarea class="form-control"
+                                                  rows="2"
+                                                  placeholder="Description..."
+                                                  t-att-value="currentBill.header.description or ''"
+                                                  t-on-input="(ev) => updateHeaderField('description', ev.target.value)"/>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                         <div class="o_ab_sales_pos_top_actions">
@@ -147,156 +283,17 @@
                                     type="button"
                                     t-on-click="submitCurrentBill"
                                     t-att-disabled="state.submitting">
-                                <t t-if="state.submitting">Submitting...</t>
-                                <t t-else="">Submit</t>
+                                <i class="fa fa-paper-plane" aria-hidden="true"/>
+                                <span>
+                                    <t t-if="state.submitting">Submitting...</t>
+                                    <t t-else="">Submit</t>
+                                </span>
                             </button>
                             <button class="btn btn-outline-danger" type="button" t-on-click="removeCurrentBill">
-                                Remove Bill
+                                <i class="fa fa-trash" aria-hidden="true"/>
+                                <span>Remove Bill</span>
                             </button>
                         </div>
-                    </div>
-
-                            <div class="o_ab_sales_pos_header_row">
-                        <section class="o_ab_sales_pos_card o_ab_sales_pos_side_card">
-                            <div class="o_ab_sales_pos_inline_actions">
-                                <button class="btn btn-sm btn-link" type="button" t-on-click="toggleStoreDetails">
-                                    Details
-                                </button>
-                            </div>
-                            <AbSalesPosMany2One
-                                    relation="'ab_store'"
-                                    value="storeValue()"
-                                    onUpdate="onStoreM2OUpdate"
-                                    placeholder="'Store...'"
-                                    domain="() => [['allow_sale', '=', true]]"
-                                    canCreate="false"
-                                    canCreateEdit="false"
-                                    canQuickCreate="false"
-                                    canOpen="false"
-                                    canWrite="true"
-                                    string="'Store'"
-                            />
-                            <t t-if="state.showStoreDetails">
-                                <div class="o_ab_sales_pos_side_details">
-                                    <div class="o_ab_sales_pos_field">
-                                        <label>Store Code</label>
-                                        <div class="o_ab_sales_pos_readonly"
-                                             t-esc="currentBill.header.store_code or '-'"/>
-                                    </div>
-                                    <div class="o_ab_sales_pos_field">
-                                        <label>Store IP</label>
-                                        <div class="o_ab_sales_pos_readonly"
-                                             t-esc="currentBill.header.store_ip or '-'"/>
-                                    </div>
-                                </div>
-                            </t>
-                        </section>
-
-                                <section class="o_ab_sales_pos_card o_ab_sales_pos_side_card">
-                            <div class="o_ab_sales_pos_inline_actions">
-                                <div class="o_ab_sales_pos_toggle">
-                                    <button class="btn btn-sm"
-                                            t-attf-class="btn-outline-secondary #{currentBill.header.customer_mode == 'current' ? 'is-active' : ''}"
-                                            t-on-click="() => setCustomerMode('current')">
-                                        Current
-                                    </button>
-                                    <button class="btn btn-sm"
-                                            t-attf-class="btn-outline-secondary #{currentBill.header.customer_mode == 'new' ? 'is-active' : ''}"
-                                            t-on-click="() => setCustomerMode('new')">
-                                        New
-                                    </button>
-                                </div>
-                                <button class="btn btn-link btn-sm o_ab_sales_pos_details_toggle"
-                                        type="button"
-                                        t-on-click="toggleCustomerDetails">
-                                    Details
-                                </button>
-                            </div>
-                                    <div class="o_ab_sales_pos_side_body">
-                                <t t-if="currentBill.header.customer_mode == 'current'">
-                                    <AbSalesPosMany2One
-                                            relation="'ab_customer'"
-                                            value="customerValue()"
-                                            onUpdate="onCustomerM2OUpdate"
-                                            placeholder="'Customer...'"
-                                            domain="() => []"
-                                            canCreate="false"
-                                            canCreateEdit="false"
-                                            canQuickCreate="false"
-                                            canOpen="false"
-                                            canWrite="true"
-                                            string="'Customer'"
-                                    />
-                                    <t t-if="state.showCustomerDetails">
-                                        <div class="o_ab_sales_pos_side_details">
-                                            <div class="o_ab_sales_pos_field">
-                                                <label>Invoice Address</label>
-                                                <input class="form-control"
-                                                       t-att-value="currentBill.header.invoice_address or ''"
-                                                       t-on-input="(ev) => updateHeaderField('invoice_address', ev.target.value)"/>
-                                            </div>
-                                            <div class="o_ab_sales_pos_field">
-                                                <label>Customer</label>
-                                                <div class="o_ab_sales_pos_readonly"
-                                                     t-esc="currentBill.header.customer_name or '-'"/>
-                                            </div>
-                                            <div class="o_ab_sales_pos_field">
-                                                <label>Customer Address</label>
-                                                <div class="o_ab_sales_pos_readonly"
-                                                     t-esc="currentBill.header.customer_address or '-'"/>
-                                            </div>
-                                            <div class="o_ab_sales_pos_field">
-                                                <label>Customer Mobile</label>
-                                                <div class="o_ab_sales_pos_readonly"
-                                                     t-esc="currentBill.header.customer_mobile or '-'"/>
-                                            </div>
-                                            <div class="o_ab_sales_pos_field">
-                                                <label>Customer Phone</label>
-                                                <div class="o_ab_sales_pos_readonly"
-                                                     t-esc="currentBill.header.customer_phone or '-'"/>
-                                            </div>
-                                            <div class="o_ab_sales_pos_field">
-                                                <label>Customer Code</label>
-                                                <div class="o_ab_sales_pos_readonly"
-                                                     t-esc="currentBill.header.customer_code or '-'"/>
-                                            </div>
-                                        </div>
-                                    </t>
-                                </t>
-                                        <t t-else="">
-                                    <div class="o_ab_sales_pos_field">
-                                        <input class="form-control"
-                                               placeholder="New customer name..."
-                                               t-att-value="currentBill.header.new_customer_name or ''"
-                                               t-on-input="(ev) => updateHeaderField('new_customer_name', ev.target.value)"/>
-                                    </div>
-                                            <t t-if="state.showCustomerDetails">
-                                        <div class="o_ab_sales_pos_side_details">
-                                            <div class="o_ab_sales_pos_field">
-                                                <label>Phone</label>
-                                                <input class="form-control"
-                                                       t-att-value="currentBill.header.new_customer_phone or ''"
-                                                       t-on-input="(ev) => updateHeaderField('new_customer_phone', ev.target.value)"/>
-                                            </div>
-                                            <div class="o_ab_sales_pos_field">
-                                                <label>Address</label>
-                                                <input class="form-control"
-                                                       t-att-value="currentBill.header.new_customer_address or ''"
-                                                       t-on-input="(ev) => updateHeaderField('new_customer_address', ev.target.value)"/>
-                                            </div>
-                                        </div>
-                                    </t>
-                                </t>
-                            </div>
-                        </section>
-
-                                <section class="o_ab_sales_pos_card o_ab_sales_pos_note_card">
-                            <textarea class="form-control"
-                                      rows="2"
-                                      placeholder="Description..."
-                                      t-att-value="currentBill.header.description or ''"
-                                      t-on-input="(ev) => updateHeaderField('description', ev.target.value)"/>
-                        </section>
                     </div>
 
                             <div class="o_ab_sales_pos_layout">

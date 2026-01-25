@@ -394,14 +394,67 @@
 
 .o_ab_sales_pos_topbar {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   background: var(--pos-panel);
   border-radius: 18px;
   padding: 10px 12px;
   border: 1px solid var(--pos-border);
   box-shadow: var(--pos-shadow);
+}
+
+.o_ab_sales_pos_top_main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.o_ab_sales_pos_meta_column {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 90px;
+}
+
+.o_ab_sales_pos_top_fields {
+  flex: 1;
+  min-width: 0;
+}
+
+.o_ab_sales_pos_top_row {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.1fr) minmax(240px, 1.4fr) minmax(180px, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.o_ab_sales_pos_top_group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.o_ab_sales_pos_field_row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.o_ab_sales_pos_field_row .o_ab_sales_pos_m2o_wrapper,
+.o_ab_sales_pos_field_row .form-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.o_ab_sales_pos_top_desc textarea {
+  min-height: 36px;
+  resize: vertical;
 }
 
 .o_ab_sales_pos_top_meta {
@@ -428,6 +481,14 @@
 .o_ab_sales_pos_top_actions {
   display: flex;
   gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.o_ab_sales_pos_top_actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .o_ab_sales_pos_field {
