@@ -389,7 +389,8 @@
                                         </t>
                                         <t t-foreach="currentBill.lines" t-as="line" t-key="line.id">
                                             <tr t-att-data-line-id="line.id"
-                                                t-att-data-product-id="line.product_id">
+                                                t-att-data-product-id="line.product_id"
+                                                t-att-class="(line.balance or 0) &lt;= 0 ? 'o_ab_sales_pos_line--no-balance' : ''">
                                                 <td>
                                                     <div class="fw-semibold ab-smaller-text" t-esc="line.product_name"/>
                                                 </td>

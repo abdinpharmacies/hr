@@ -752,6 +752,14 @@
   align-content: flex-start;
 }
 
+.o_ab_sales_pos_line--no-balance td {
+  color: #b91c1c;
+}
+
+.o_ab_sales_pos_line--no-balance td:first-child {
+  font-weight: 700;
+}
+
 .o_ab_sales_pos_lines_table {
   border-top: 1px solid var(--pos-border);
   padding-top: 6px;
