@@ -175,7 +175,10 @@ class AbSalesPosApi(models.TransientModel):
                 if hasattr(header, "btn_apply_promotion"):
                     header.btn_apply_promotion()
 
-        header.action_push_to_eplus()
+        action = header.action_submit()
+        if isinstance(action, dict) and action.get("type"):
+            action["pos_header_id"] = header.id
+            return action
 
         return {
             "id": header.id,

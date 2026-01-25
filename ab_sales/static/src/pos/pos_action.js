@@ -1545,6 +1545,25 @@ class AbSalesPosAction extends Component {
                 lines,
                 applied_program_id: bill.promo?.applied_id || false,
             });
+            if (result?.type === "ir.actions.act_window") {
+                const headerId = result.pos_header_id;
+                this.action.doAction(result, {
+                    onClose: async () => {
+                        if (!headerId) {
+                            return;
+                        }
+                        const rows = await this.orm.read("ab_sales_header", [headerId], ["status"]);
+                        const status = rows?.[0]?.status;
+                        if (status && status !== "prepending") {
+                            this.removeBill(bill.id);
+                            if (storeId) {
+                                this.createNewBill(storeId);
+                            }
+                        }
+                    },
+                });
+                return;
+            }
             this.notification.add(
                 `Submitted invoice #${result?.eplus_serial || result?.id || ""}`,
                 {type: "success"}
