@@ -159,6 +159,7 @@ class AbSalesPosAction extends Component {
             windowRect: defaultRect,
             windowMinimized: false,
             windowMaximized: true,
+            windowClosed: false,
         });
 
         this._lastWindowRect = {...defaultRect};
@@ -1732,7 +1733,11 @@ class AbSalesPosAction extends Component {
     }
 
     closeWindow() {
-        this.action.doAction({type: "ir.actions.act_window_close"});
+        try {
+            this.action.doAction({type: "ir.actions.act_window_close"});
+        } finally {
+            this.state.windowClosed = true;
+        }
     }
 
     _syncWindowToViewport() {
