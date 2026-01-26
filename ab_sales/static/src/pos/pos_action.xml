@@ -163,6 +163,15 @@
                                             </div>
                                         </t>
                                         </div>
+                                        <div class="o_ab_sales_pos_top_group o_ab_sales_pos_top_desc">
+                                            <textarea class="form-control o_ab_sales_pos_desc_input"
+                                                      rows="1"
+                                                      placeholder="Description..."
+                                                      t-att-value="currentBill.header.description or ''"
+                                                      t-on-input="(ev) => updateHeaderField('description', ev.target.value)"/>
+                                        </div>
+                                    </div>
+                                    <div class="o_ab_sales_pos_top_stack o_ab_sales_pos_top_stack--right">
                                         <div class="o_ab_sales_pos_top_group">
                                         <div class="o_ab_sales_pos_field_row">
                                             <t t-if="currentBill.header.customer_mode == 'current'">
@@ -257,15 +266,6 @@
                                                 </div>
                                             </t>
                                         </t>
-                                        </div>
-                                    </div>
-                                    <div class="o_ab_sales_pos_top_stack o_ab_sales_pos_top_stack--right">
-                                        <div class="o_ab_sales_pos_top_group o_ab_sales_pos_top_desc">
-                                            <textarea class="form-control o_ab_sales_pos_desc_input"
-                                                      rows="1"
-                                                      placeholder="Description..."
-                                                      t-att-value="currentBill.header.description or ''"
-                                                      t-on-input="(ev) => updateHeaderField('description', ev.target.value)"/>
                                         </div>
                                     </div>
                                 </div>

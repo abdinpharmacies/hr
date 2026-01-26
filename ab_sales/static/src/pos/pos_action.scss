@@ -411,7 +411,7 @@
 .o_ab_sales_pos_top_main {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 120px;
   flex: 1;
   min-width: 0;
 }
@@ -453,17 +453,18 @@
   align-items: start;
 }
 
-  .o_ab_sales_pos_top_stack {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    min-width: 0;
-    max-width: 400px;
-  }
+.o_ab_sales_pos_top_stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 400px;
+}
 
-  .o_ab_sales_pos_top_stack--right {
-    max-width: none;
-  }
+.o_ab_sales_pos_top_stack--right {
+  max-width: none;
+  min-width: 400px;
+}
 
 .ab-smaller-text {
   font-size: 12px;
@@ -505,11 +506,11 @@
   min-width: 0;
 }
 
-  .o_ab_sales_pos_top_desc textarea {
-    min-height: 36px;
-    height: 36px;
-    resize: none;
-  }
+.o_ab_sales_pos_top_desc textarea {
+  min-height: 36px;
+  height: 36px;
+  resize: none;
+}
 
 .o_ab_sales_pos_top_meta {
   display: flex;
