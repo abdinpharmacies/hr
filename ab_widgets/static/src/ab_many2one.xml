@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_widgets.ABMany2one">
+        <div class="o_ab_sales_pos_m2o_wrapper">
+            <Many2One
+                    relation="props.relation"
+                    value="props.value"
+                    update="props.onUpdate"
+                    domain="props.domain"
+                    context="props.context"
+                    placeholder="props.placeholder"
+                    string="props.string"
+                    canCreate="props.canCreate"
+                    canCreateEdit="props.canCreateEdit"
+                    canQuickCreate="props.canQuickCreate"
+                    canOpen="props.canOpen"
+                    canWrite="props.canWrite"
+                    searchThreshold="props.searchThreshold"
+                    searchMoreLabel="props.searchMoreLabel"
+            />
+        </div>
+    </t>
+</templates>
