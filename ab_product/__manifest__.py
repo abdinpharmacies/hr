@@ -16,6 +16,7 @@
              'views/ab_usage_causes.xml',
              'views/ab_usage_manner.xml',
              'views/ab_uom.xml',
+             'views/ab_product_uom.xml',
              ],
     'assets': {
         'web.assets_backend': [
