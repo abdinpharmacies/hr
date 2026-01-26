@@ -121,6 +121,9 @@
                                         <field name="product_code" width="50px" optional="show"/>
                                         <field name="qty_str" string="Quantity" width="75px"
                                         />
+                                        <field name="product_uom_category_id" invisible="True"/>
+                                        <field name="uom_id" width="80px"
+                                               domain="product_uom_category_id and [('category_id', '=', product_uom_category_id)] or [('id', '=', False)]"/>
                                         <field name="qty" optional="hide"/>
                                         <field name="inventory_json" string="Source" width="75px" optional="hide"/>
                                         <field name="cost" width="50px" optional="hide"/>

@@ -193,6 +193,9 @@ class AbSalesPosAction extends Component {
         this.formatPrice = this.formatPrice.bind(this);
         this.formatQty = this.formatQty.bind(this);
         this.formatMoney2 = this.formatMoney2.bind(this);
+        this.lineUomValue = this.lineUomValue.bind(this);
+        this.onLineUomUpdate = this.onLineUomUpdate.bind(this);
+        this._extractUomInfo = this._extractUomInfo.bind(this);
         this.productLabel = this.productLabel.bind(this);
         this.onResizeStart = this.onResizeStart.bind(this);
         this.onSidebarResizeStart = this.onSidebarResizeStart.bind(this);
@@ -431,6 +434,16 @@ class AbSalesPosAction extends Component {
             line.inventory_table_html = line.inventory_table_html || "";
             line.show_details = !!line.show_details;
             line.loading_details = false;
+            if (Array.isArray(line.uom_id)) {
+                line.uom_name = line.uom_id[1] || line.uom_name || "";
+                line.uom_id = line.uom_id[0] || null;
+            }
+            if (Array.isArray(line.uom_category_id)) {
+                line.uom_category_id = line.uom_category_id[0] || null;
+            }
+            line.uom_id = line.uom_id || null;
+            line.uom_name = line.uom_name || "";
+            line.uom_category_id = line.uom_category_id || null;
             this._recomputeLine(line);
         }
         this._recomputeBill(normalized, {persist: false});
@@ -490,6 +503,32 @@ class AbSalesPosAction extends Component {
             id: bill.header.customer_id,
             display_name: bill.header.customer_name || "",
         };
+    }
+
+    lineUomValue(line) {
+        if (!line?.uom_id) {
+            return false;
+        }
+        return {
+            id: line.uom_id,
+            display_name: line.uom_name || "",
+        };
+    }
+
+    onLineUomUpdate(line, value) {
+        const bill = this.currentBill;
+        if (!bill || !line) {
+            return;
+        }
+        if (!value || !value.id) {
+            line.uom_id = null;
+            line.uom_name = "";
+        } else {
+            line.uom_id = value.id;
+            line.uom_name = value.display_name || "";
+        }
+        bill.updated_at = new Date().toISOString();
+        this.persistCache();
     }
 
     async onStoreM2OUpdate(value) {
@@ -757,6 +796,33 @@ class AbSalesPosAction extends Component {
         }
     }
 
+    _extractUomInfo(product) {
+        let uomId = null;
+        let uomName = "";
+        const rawUom = product?.uom_id;
+        if (Array.isArray(rawUom)) {
+            uomId = rawUom[0] || null;
+            uomName = rawUom[1] || "";
+        } else if (rawUom && typeof rawUom === "object") {
+            uomId = rawUom.id || null;
+            uomName = rawUom.display_name || rawUom.name || "";
+        } else if (Number.isFinite(rawUom)) {
+            uomId = rawUom;
+        }
+
+        let uomCategoryId = null;
+        const rawCategory = product?.uom_category_id;
+        if (Array.isArray(rawCategory)) {
+            uomCategoryId = rawCategory[0] || null;
+        } else if (rawCategory && typeof rawCategory === "object") {
+            uomCategoryId = rawCategory.id || null;
+        } else if (Number.isFinite(rawCategory)) {
+            uomCategoryId = rawCategory;
+        }
+
+        return {uomId, uomName, uomCategoryId};
+    }
+
     addProduct(product, qty = 1) {
         const bill = this.currentBill;
         if (!bill || !product?.id) {
@@ -771,6 +837,7 @@ class AbSalesPosAction extends Component {
             this.schedulePromoRefresh(bill);
             return existing;
         } else {
+            const {uomId, uomName, uomCategoryId} = this._extractUomInfo(product);
             const line = {
                 id: generateId("line"),
                 product_id: product.id,
@@ -788,6 +855,9 @@ class AbSalesPosAction extends Component {
                 inventory_table_html: "",
                 show_details: false,
                 loading_details: false,
+                uom_id: uomId,
+                uom_name: uomName,
+                uom_category_id: uomCategoryId,
             };
             bill.lines.push(line);
             this.loadLineDetails(line);
@@ -1435,6 +1505,15 @@ class AbSalesPosAction extends Component {
             line.sell_price = Number.isFinite(details.sell_price) ? details.sell_price : line.sell_price;
             line.available_prices = Array.isArray(details.available_prices) ? details.available_prices : [];
             line.inventory_table_html = details.inventory_table_html || "";
+            if (details.uom_id) {
+                if (!line.uom_id || line.uom_id === details.uom_id) {
+                    line.uom_id = details.uom_id;
+                    line.uom_name = details.uom_name || line.uom_name || "";
+                }
+            }
+            if (details.uom_category_id && !line.uom_category_id) {
+                line.uom_category_id = details.uom_category_id;
+            }
             this._recomputeLine(line);
             this._recomputeBill(this.currentBill);
             this.schedulePromoRefresh(this.currentBill);
@@ -1547,6 +1626,7 @@ class AbSalesPosAction extends Component {
                 qty_str: line.qty_str || DEFAULT_QTY,
                 sell_price: line.sell_price,
                 target_sell_price: line.target_sell_price,
+                uom_id: line.uom_id || false,
             }));
             const result = await this.orm.call("ab_sales_pos_api", "pos_submit", [], {
                 header,

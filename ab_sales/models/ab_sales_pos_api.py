@@ -55,6 +55,9 @@ class AbSalesPosApi(models.TransientModel):
             "sell_price": line.sell_price or 0.0,
             "available_prices": self._available_prices_list(line),
             "inventory_table_html": line.inventory_table_html or "",
+            "uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
+            "uom_name": line.product_id.uom_id.name if line.product_id.uom_id else "",
+            "uom_category_id": line.product_id.uom_category_id.id if line.product_id.uom_category_id else False,
         }
 
     @api.model
@@ -76,6 +79,8 @@ class AbSalesPosApi(models.TransientModel):
             "default_price",
             "allow_sell_fraction",
             "eplus_serial",
+            "uom_id",
+            "uom_category_id",
         ]
         products = self.env["ab_product"].browse(product_ids).read(fields_list)
         serials = [int(p.get("eplus_serial") or 0) for p in products if p.get("eplus_serial")]

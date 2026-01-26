@@ -207,6 +207,8 @@ class AbSalesUiApi(models.TransientModel):
                 "default_price",
                 "allow_sell_fraction",
                 "eplus_serial",
+                "uom_id",
+                "uom_category_id",
             ],
         )
 
@@ -381,6 +383,7 @@ class AbSalesUiApi(models.TransientModel):
                 product_ids.append(pid)
         products = self.env["ab_product"].browse(list(set(product_ids))).exists()
         default_price_by_product = {p.id: (p.default_price or 0.0) for p in products}
+        default_uom_by_product = {p.id: (p.uom_id.id if p.uom_id else False) for p in products}
 
         for item in items:
             item = item or {}
@@ -415,6 +418,8 @@ class AbSalesUiApi(models.TransientModel):
             }
             if header.status not in ("saved", "pending"):
                 create_vals["sell_price"] = default_price_by_product.get(product_id, 0.0)
+            if default_uom_by_product.get(product_id):
+                create_vals["uom_id"] = default_uom_by_product.get(product_id)
             create_vals = self._filter_vals("ab_sales_line", create_vals)
             new_line = SalesLine.create(create_vals)
             created += 1

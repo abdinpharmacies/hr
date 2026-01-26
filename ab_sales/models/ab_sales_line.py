@@ -415,4 +415,6 @@ class AbdinSalesLines(models.Model):
             return
         if self.product_id and self.product_id.uom_id:
             self.uom_id = self.product_id.uom_id
+        else:
+            self.uom_id = False
         self._recompute_inventory_json()

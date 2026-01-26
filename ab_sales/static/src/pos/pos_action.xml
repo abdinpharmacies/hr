@@ -376,6 +376,7 @@
                                             <th>Product</th>
                                             <th>Code</th>
                                             <th>Qty</th>
+                                            <th>UoM</th>
                                             <th>Sell Price</th>
                                             <th>Prices</th>
                                             <th>Balance</th>
@@ -404,6 +405,20 @@
                                                            data-field="qty_str"
                                                            t-att-value="line.qty_str"
                                                            t-on-input="(ev) => updateLineQty(line, ev.target.value)"/>
+                                                </td>
+                                                <td>
+                                                    <ABMany2one
+                                                            relation="'ab_product_uom'"
+                                                            value="lineUomValue(line)"
+                                                            onUpdate="(value) => onLineUomUpdate(line, value)"
+                                                            domain="() => line.uom_category_id ? [['category_id', '=', line.uom_category_id]] : [['id', '=', false]]"
+                                                            canCreate="false"
+                                                            canCreateEdit="false"
+                                                            canQuickCreate="false"
+                                                            canOpen="false"
+                                                            canWrite="true"
+                                                            string="'UoM'"
+                                                    />
                                                 </td>
                                                 <td>
                                                     <input class="form-control form-control-sm"

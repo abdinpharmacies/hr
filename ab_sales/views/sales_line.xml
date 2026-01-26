@@ -11,6 +11,9 @@
                     <field name="id"/>
                     <field name="product_id"/>
                     <field name="qty"/>
+                    <field name="product_uom_category_id" invisible="True"/>
+                    <field name="uom_id"
+                           domain="product_uom_category_id and [('category_id', '=', product_uom_category_id)] or [('id', '=', False)]"/>
                     <field name="price"/>
 
                 </list>
