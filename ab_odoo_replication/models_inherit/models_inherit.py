@@ -120,9 +120,9 @@ class Product(models.Model):
         raise ValidationError("This is Replication Database.\nThis Operation is 'Not Valid'.")
 
     def write(self, values):
-        if self.env.context.get('replication') or 'barcode_ids' in values:
+        if self.env.context.get('replication') or 'barcode_ids' in values or self.env.user.id == 1:
             return self._ignore_write_date_update(values)
-        
+
         raise ValidationError("This is Replication Database.\nThis Operation is 'Not Valid'.")
 
 # class ResUsers(models.Model):
