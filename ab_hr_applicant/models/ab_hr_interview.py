@@ -68,3 +68,19 @@ class AbdinInterviews(models.Model):
             if rec.action in ('accepted_short_list', 'accepted_waiting_list', 'rejected',
                               'archived', 'advanced_training', 're_appraisal_interview'):
                 rec._reset_training_fields()
+
+    def action_interview_result_wizard(self):
+        self.ensure_one()
+
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Register Result"),
+            "res_model": "ab_hr_interview_result_wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {
+                "default_interview_id": self.id,
+                "default_applicant_id": self.applicant_id.id,
+                "default_interviewer_id": self.interviewer_id.id,
+            },
+        }
