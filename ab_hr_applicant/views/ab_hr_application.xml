@@ -22,11 +22,7 @@
             <field name="model">ab_hr_application</field>
             <field name="arch" type="xml">
                 <form string="Application">
-                    <header>
-                        <button name="%(action_report_ab_hr_application)d" string="Print Application" type="action" class="btn-primary"/>
-                    </header>
                     <sheet>
-
                         <widget name="web_ribbon" title="Accepted-Job Offer" bg_color="text-bg-success" invisible="last_action != 'accepted_job_offer'"/>
                         <widget name="web_ribbon" title="Accepted-Short List" bg_color="text-bg-success" invisible="last_action != 'accepted_short_list'"/>
                         <widget name="web_ribbon" title="Accepted-Waiting List" bg_color="text-bg-success" invisible="last_action != 'accepted_waiting_list'"/>
@@ -217,7 +213,6 @@
                         </t>
                     </templates>
                 </kanban>
-
             </field>
         </record>
 
@@ -226,6 +221,20 @@
             <field name="name">Applications</field>
             <field name="res_model">ab_hr_application</field>
             <field name="view_mode">list,form,kanban,graph,pivot</field>
+            <field name="help" type="html">
+                <p class="o_view_nocontent_smiling_face">
+                    Schedule interviews for applicants.
+                </p>
+            </field>
+        </record>
+        <record id="action_report_ab_hr_application" model="ir.actions.report">
+            <field name="name">Application</field>
+            <field name="model">ab_hr_application</field>
+            <field name="report_type">qweb-pdf</field>
+            <field name="report_name">ab_hr_applicant.report_ab_hr_application</field>
+            <field name="report_file">ab_hr_applicant.report_ab_hr_application</field>
+            <field name="binding_model_id" ref="model_ab_hr_application"/>
+            <field name="binding_type">report</field>
         </record>
         <menuitem id="ab_hr_application_menu" name="Applications" parent="ab_hr.menu_root"/>
         <menuitem id="ab_hr_application" name="Applications" parent="ab_hr_application_menu" action="ab_hr_application_action"/>

@@ -116,7 +116,7 @@
                                         <select class="form-select" name="required_job" required="required">
                                             <option value="">Choose...</option>
                                             <t t-foreach="jobs" t-as="j">
-                                                <option t-att-value="j.id">
+                                                <option t-att-value="j.id"  t-att-selected="'selected' if (selected_job_id and j.id == selected_job_id) else None">
                                                     <t t-esc="j.name"/>
                                                 </option>
                                             </t>

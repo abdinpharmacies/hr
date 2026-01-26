@@ -25,6 +25,13 @@ class AbHrWebsiteApplication(http.Controller):
         egypt = env['res.country'].sudo().search([('code', '=', 'EG')], limit=1)
         govs = env['res.country.state'].sudo().search([('country_id', '=', egypt.id)])
         max_birth_date = (date.today() - relativedelta(years=18)).isoformat()
+        selected_job_id = False
+        if kw.get('job_id'):
+            try:
+                selected_job_id = int(kw.get('job_id'))
+            except Exception:
+                selected_job_id = False
+
         return request.render('ab_hr_applicant.website_apply_form', {
             'jobs': jobs,
             'govs': govs,
@@ -32,6 +39,7 @@ class AbHrWebsiteApplication(http.Controller):
             'error': kw.get('error'),
             'post': kw,
             'max_birth_date': max_birth_date,
+            'selected_job_id': selected_job_id,
         })
 
     @http.route('/jobs/cities_http', type='http', auth='user', website=True, methods=['GET'])

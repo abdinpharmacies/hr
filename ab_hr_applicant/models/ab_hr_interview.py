@@ -3,13 +3,15 @@ from odoo.exceptions import ValidationError
 
 
 class AbdinInterviews(models.Model):
-    _name = "ab_hr_interviews"
+    _name = "ab_hr_interview"
     _description = "Abdin HR Interviews"
 
     applicant_id = fields.Many2one('ab_hr_application', required=True)
     interviewer_id = fields.Many2one('ab_hr_employee', required=True)
     interview_date = fields.Datetime(required=True)
     active = fields.Boolean(default=True)
+    job_id = fields.Many2one(related='applicant_id.required_job', string="Job")
+    type_of_form = fields.Selection(related='applicant_id.type_of_form', string="Type of Form")
 
     action = fields.Selection(
         selection=[('accepted_job_offer', 'Accepted-Job Offer'),

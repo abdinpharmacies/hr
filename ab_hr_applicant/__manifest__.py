@@ -8,11 +8,13 @@
     'depends': ['base', 'ab_hr', 'ab_cities', 'website', 'mail'],
     'data': [
         'security/ir.model.access.csv',
-        # 'views/ab_hr_application.xml',
+        'views/ab_hr_application.xml',
         'views/ab_hr_application_report.xml',
         'views/website_application_templates.xml',
-        'views/ab_hr_interviews.xml',
-        'views/ab_hr_interviews_action.xml',
+        'views/ab_hr_job_post.xml',
+        'views/website_job_post_templates.xml',
+        'views/ab_hr_interview.xml',
+        'views/ab_hr_interview_result_wizard.xml',
 
     ],
     'assets': {'web.assets_frontend': ['ab_hr_applicant/static/src/js/application_form.js']},

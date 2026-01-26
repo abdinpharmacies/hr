@@ -51,8 +51,8 @@ class hrabdin(models.Model):
     morning = fields.Boolean(default=True)
     evening = fields.Boolean(default=True)
     after_midnight = fields.Boolean(default=True)
-    Interviews_ids = fields.One2many('ab_hr_interviews', 'applicant_id')
-    last_action = fields.Many2one('ab_hr_interviews', compute=lambda self: self._get_action_default())
+    Interviews_ids = fields.One2many('ab_hr_interview', 'applicant_id')
+    last_action = fields.Many2one('ab_hr_interview', compute=lambda self: self._get_action_default())
     applicant_status = fields.Selection(
         selection=[('current_employee', 'Current employee'),
                    ('former_employee', 'Former employee')],
@@ -70,9 +70,9 @@ class hrabdin(models.Model):
     @api.depends("Interviews_ids")
     def _get_action_default(self):
         for record in self:
-            record.last_action = self.env['ab_hr_interviews'].sudo().search([('applicant_id', '=', record.id)],
-                                                                            order='interview_date desc',
-                                                                            limit=1).action
+            record.last_action = self.env['ab_hr_interview'].sudo().search([('applicant_id', '=', record.id)],
+                                                                           order='interview_date desc',
+                                                                           limit=1).action
 
     @api.constrains('name', 'national_identity', 'birth_date', 'mobile', 'experience_ids', 'expected_salary', 'morning',
                     'evening', 'after_midnight')
