@@ -5,7 +5,7 @@
     'category': 'AbdinSupplyChain',
     'application': True,
     'depends': ['base', 'ab_customer', 'ab_product', 'ab_store', 'ab_eplus_connect',
-                'abdin_et'],
+                'abdin_et', 'ab_widgets'],
     'data': [
         'data/ir_cron.xml',
         'security/groups_sales.xml',

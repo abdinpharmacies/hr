@@ -6,7 +6,7 @@
         <xpath expr="//div[contains(@class, 'o_ab_sales_pos_top_group')][.//button[@t-on-click='toggleCustomerDetails']]" position="before">
             <div class="o_ab_sales_pos_top_group o_ab_sales_pos_contract_group">
                 <div class="o_ab_sales_pos_field_row">
-                    <AbSalesPosMany2One
+                    <ABMany2one
                             relation="'ab_contract'"
                             value="contractValue()"
                             onUpdate="onContractM2OUpdate"

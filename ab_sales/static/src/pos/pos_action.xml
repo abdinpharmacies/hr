@@ -126,7 +126,7 @@
                                     <div class="o_ab_sales_pos_top_stack">
                                         <div class="o_ab_sales_pos_top_group">
                                         <div class="o_ab_sales_pos_field_row">
-                                            <AbSalesPosMany2One
+                                            <ABMany2one
                                                     relation="'ab_store'"
                                                     value="storeValue()"
                                                     onUpdate="onStoreM2OUpdate"
@@ -175,7 +175,7 @@
                                         <div class="o_ab_sales_pos_top_group">
                                         <div class="o_ab_sales_pos_field_row">
                                             <t t-if="currentBill.header.customer_mode == 'current'">
-                                                <AbSalesPosMany2One
+                                                <ABMany2one
                                                         relation="'ab_customer'"
                                                         value="customerValue()"
                                                         onUpdate="onCustomerM2OUpdate"
@@ -458,27 +458,6 @@
                  t-on-pointerdown="onWindowResizeStart"/>
             </div>
         </t>
-    </t>
-
-    <t t-name="ab_sales.PosMany2One">
-        <div class="o_ab_sales_pos_m2o_wrapper">
-            <Many2One
-                    relation="props.relation"
-                    value="props.value"
-                    update="props.onUpdate"
-                    domain="props.domain"
-                    context="props.context"
-                    placeholder="props.placeholder"
-                    string="props.string"
-                    canCreate="props.canCreate"
-                    canCreateEdit="props.canCreateEdit"
-                    canQuickCreate="props.canQuickCreate"
-                    canOpen="props.canOpen"
-                    canWrite="props.canWrite"
-                    searchThreshold="props.searchThreshold"
-                    searchMoreLabel="props.searchMoreLabel"
-            />
-        </div>
     </t>
 
     <t t-name="ab_sales.PosStoreDialog">

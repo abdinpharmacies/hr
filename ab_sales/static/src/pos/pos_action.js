@@ -7,6 +7,7 @@ import {useService} from "@web/core/utils/hooks";
 import {FormViewDialog} from "@web/views/view_dialogs/form_view_dialog";
 import {Many2One} from "@web/views/fields/many2one/many2one";
 import {session} from "@web/session";
+import {ABMany2one} from "@ab_widgets/ab_many2one";
 
 const CACHE_PREFIX = "ab_sales_pos_cache_v1";
 const DEFAULT_QTY = "1";
@@ -93,30 +94,9 @@ class AbSalesPosStoreDialog extends Component {
     }
 }
 
-class AbSalesPosMany2One extends Component {
-    static template = "ab_sales.PosMany2One";
-    static components = {Many2One};
-    static props = {
-        relation: String,
-        value: {type: [Object, Boolean], optional: true},
-        onUpdate: Function,
-        domain: {type: Function, optional: true},
-        context: {type: Object, optional: true},
-        placeholder: {type: String, optional: true},
-        string: {type: String, optional: true},
-        canCreate: {type: Boolean, optional: true},
-        canCreateEdit: {type: Boolean, optional: true},
-        canQuickCreate: {type: Boolean, optional: true},
-        canOpen: {type: Boolean, optional: true},
-        canWrite: {type: Boolean, optional: true},
-        searchThreshold: {type: Number, optional: true},
-        searchMoreLabel: {type: String, optional: true},
-    };
-}
-
 class AbSalesPosAction extends Component {
     static template = "ab_sales.PosAction";
-    static components = {Dialog, AbSalesPosMany2One};
+    static components = {Dialog, ABMany2one};
 
     setup() {
         this.orm = useService("orm");
