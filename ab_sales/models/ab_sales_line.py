@@ -1,12 +1,10 @@
 import math
 from collections import defaultdict
-import json
 
 from odoo import api, fields, models
 from odoo.tools.translate import _
-from odoo.exceptions import UserError, ValidationError
-from odoo.tools import html_escape, float_round
-from odoo.tools.safe_eval import safe_eval
+from odoo.exceptions import UserError
+from odoo.tools import html_escape
 
 from .ab_sales_header import PARAM_STR
 
@@ -65,9 +63,6 @@ class AbdinSalesLines(models.Model):
     net_amount = fields.Float(compute='_compute_net_amount')
     products_not_exist = fields.Boolean()
     header_status = fields.Selection(related='header_id.status')
-    uom_id_domain = fields.Char(
-        compute="_compute_uom_id_domain", readonly=True, store=False
-    )
 
     inventory_table_html = fields.Html(
         string='Batches (Unique)',
@@ -77,7 +72,16 @@ class AbdinSalesLines(models.Model):
         readonly=True,
     )
 
-    uom_id = fields.Many2one('ab_uom', string="UoM")
+    uom_id = fields.Many2one(
+        'ab_product_uom',
+        string="UoM",
+        domain="[('category_id', '=', product_uom_category_id)]",
+    )
+    product_uom_category_id = fields.Many2one(
+        related='product_id.uom_category_id',
+        readonly=True,
+        store=False,
+    )
     price_subtotal = fields.Float(compute='_compute_amount', store=True)
     price_tax = fields.Float(compute='_compute_amount', store=True)
 
@@ -258,19 +262,19 @@ class AbdinSalesLines(models.Model):
             [('eplus_serial', '=', eplus_serial)], limit=1
         ).id
 
-    @api.depends('product_id')
-    def _compute_uom_id_domain(self):
-        for rec in self:
-            domain = rec._get_uom_id_domain()
-            rec.uom_id_domain = json.dumps(domain)
-
-    def _get_uom_id_domain(self):
-        uom_list = [self.product_id.unit_l_id.id]
-        if self.product_id.unit_m_id.unit_no > 1:
-            uom_list.append(self.product_id.unit_m_id.id)
-        if self.product_id.unit_s_id.unit_no > 1:
-            uom_list.append(self.product_id.unit_s_id.id)
-        return [('id', 'in', uom_list)]
+    # @api.depends('product_id')
+    # def _compute_uom_id_domain(self):
+    #     for rec in self:
+    #         domain = rec._get_uom_id_domain()
+    #         rec.uom_id_domain = json.dumps(domain)
+    #
+    # def _get_uom_id_domain(self):
+    #     uom_list = [self.product_id.unit_l_id.id]
+    #     if self.product_id.unit_m_id.unit_no > 1:
+    #         uom_list.append(self.product_id.unit_m_id.id)
+    #     if self.product_id.unit_s_id.unit_no > 1:
+    #         uom_list.append(self.product_id.unit_s_id.id)
+    #     return [('id', 'in', uom_list)]
 
     # ---------------------- Inventory recompute ---------------------- #
     def _recompute_inventory_json(self, crx=None):
@@ -409,5 +413,6 @@ class AbdinSalesLines(models.Model):
     def _fetch_eplus_inventory_data(self):
         if not self.header_id.store_id:
             return
-
+        if self.product_id and self.product_id.uom_id:
+            self.uom_id = self.product_id.uom_id
         self._recompute_inventory_json()
