@@ -9,6 +9,7 @@
         'web.assets_backend': [
             'ab_widgets/static/src/ab_many2one.js',
             'ab_widgets/static/src/ab_many2one.xml',
+            'ab_widgets/static/src/ab_many2one.scss',
         ],
     },
     'installable': True,

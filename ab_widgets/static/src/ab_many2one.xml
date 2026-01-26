@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="ab_widgets.ABMany2one">
-        <div class="o_ab_sales_pos_m2o_wrapper">
+        <div class="o_ab_sales_pos_m2o_wrapper o_ab_many2one_wrapper">
             <Many2One
                     relation="props.relation"
                     value="props.value"
@@ -18,6 +18,14 @@
                     searchThreshold="props.searchThreshold"
                     searchMoreLabel="props.searchMoreLabel"
             />
+            <t t-if="props.value and props.value.id">
+                <button class="o_ab_many2one_clear"
+                        type="button"
+                        title="Clear"
+                        t-on-click="clearValue">
+                    <i class="fa fa-times" aria-hidden="true"/>
+                </button>
+            </t>
         </div>
     </t>
 </templates>

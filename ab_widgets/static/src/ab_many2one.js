@@ -22,4 +22,12 @@ export class ABMany2one extends Component {
         searchThreshold: { type: Number, optional: true },
         searchMoreLabel: { type: String, optional: true },
     };
+
+    clearValue(ev) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (this.props.onUpdate) {
+            this.props.onUpdate(false);
+        }
+    }
 }
