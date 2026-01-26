@@ -22,6 +22,19 @@
                             <field name="name"/>
                             <field name="active"/>
                         </group>
+                        <notebook>
+                            <page name="UoMs" string="UoMs">
+                                <field name="uom_ids" nolabel="1">
+                                    <list editable="bottom">
+                                        <field name="name"/>
+                                        <field name="uom_type"/>
+                                        <field name="factor"/>
+                                        <field name="rounding"/>
+                                        <field name="active" widget="boolean_toggle"/>
+                                    </list>
+                                </field>
+                            </page>
+                        </notebook>
                     </sheet>
                 </form>
             </field>

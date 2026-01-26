@@ -9,6 +9,7 @@ class AbProductUomCategory(models.Model):
 
     name = fields.Char(required=True)
     active = fields.Boolean(default=True)
+    uom_ids = fields.One2many('ab_product_uom', 'category_id')
 
 
 class AbProductUom(models.Model):
