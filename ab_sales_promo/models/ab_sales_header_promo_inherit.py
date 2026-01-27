@@ -33,6 +33,31 @@ class AbSalesHeaderPromo(models.Model):
 
         return bool(program.product_ids) or bool((program.rule_products_domain or "").strip())
 
+    def _compute_header_numbers(self, cur=None):
+        """Keep sales_trans_h totals aligned with promotion discount during push."""
+        totals = super()._compute_header_numbers(cur=cur)
+
+        program = self.applied_program_ids.filtered(lambda p: self._program_is_effective(p))[:1]
+        if not program:
+            return totals
+
+        # Ensure computed promo totals are current before pushing.
+        try:
+            self._compute_amounts()
+            self._compute_promo_totals()
+        except Exception:
+            pass
+
+        total_bill = float(totals.get("total_bill") or 0.0)
+        promo_discount = float(self.promo_discount_amount or 0.0)
+        if total_bill <= 0.0 or promo_discount <= 0.0:
+            return totals
+
+        promo_discount = min(promo_discount, total_bill)
+        after = max(0.0, total_bill - promo_discount)
+        totals["total_bill_net"] = self._to_2dec(after)
+        return totals
+
     def _get_sales_trans_h_notice(self):
         self.ensure_one()
         description = super()._get_sales_trans_h_notice()
@@ -429,7 +454,23 @@ class AbSalesHeaderPromo(models.Model):
         for l in self.line_ids.filtered(lambda x: x.product_id in products and (x.qty or 0) > 0):
             qty_default = self._line_qty_in_default_uom(l)
             cnt = int(floor(qty_default or 0.0))
-            price = float(l.sell_price or 0.0)
+            default_uom = l.product_id.uom_id
+            selected_uom = l.uom_id or default_uom
+            sel_factor = float(getattr(selected_uom, "factor", 0.0) or 0.0)
+            def_factor = float(getattr(default_uom, "factor", 0.0) or 0.0)
+            if sel_factor <= 0.0 and def_factor > 0.0:
+                sel_factor = def_factor
+            if def_factor <= 0.0 and sel_factor > 0.0:
+                def_factor = sel_factor
+            if sel_factor <= 0.0:
+                sel_factor = 1.0
+            if def_factor <= 0.0:
+                def_factor = 1.0
+            ratio = sel_factor / def_factor
+            if ratio <= 0.0:
+                ratio = 1.0
+            # Convert to default-unit price so "cheapest" logic is fair across UoM.
+            price = float(self._price_ref_from_line(l, ratio) or 0.0)
             if cnt <= 0 or price < 0:
                 continue
             units.extend([(price, l.product_id)] * cnt)
