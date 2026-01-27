@@ -246,7 +246,7 @@ class AbSalesHeaderPromo(models.Model):
             if scope:
                 for line in h.line_ids:
                     if line.product_id in scope and (line.qty or 0.0) > 0:
-                        total_scope_qty += float(line.qty or 0.0)
+                        total_scope_qty += h._line_qty_in_default_uom(line)
 
             # هل ينفع نطبق العرض أوتوماتيك؟
             # - لو مفيش نطاق: اعتبره دايماً متاح (أو غيّرها حسب اللوجيك عندك)
@@ -282,9 +282,10 @@ class AbSalesHeaderPromo(models.Model):
                 #     raise ValidationError(out_prod_msg)
 
                 total_promo_qty = sum(
-                    rec.line_ids
-                    .filtered(lambda line: line.product_id.id in prog_products_set)
-                    .mapped('qty'))
+                    rec._line_qty_in_default_uom(line)
+                    for line in rec.line_ids
+                    if line.product_id.id in prog_products_set
+                )
                 max_repetition_per_invoice = prog.max_repetition_per_invoice
                 rule_min_qty = prog.rule_min_qty
                 max_promo_qty = max_repetition_per_invoice * rule_min_qty
@@ -296,6 +297,36 @@ class AbSalesHeaderPromo(models.Model):
         """All lines for a specific ab_product on this header."""
         self.ensure_one()
         return self.line_ids.filtered(lambda l: l.product_id == product)
+
+    def _line_qty_in_default_uom(self, line):
+        """
+        Convert a line quantity into the product default UoM (reference/big unit).
+        Promotions should evaluate rule_min_qty using this normalized quantity.
+        """
+        product = line.product_id
+        qty = float(line.qty or 0.0)
+        if not product or qty <= 0.0:
+            return 0.0
+
+        default_uom = product.uom_id
+        selected_uom = line.uom_id or default_uom
+
+        sel_factor = float(getattr(selected_uom, "factor", 0.0) or 0.0)
+        def_factor = float(getattr(default_uom, "factor", 0.0) or 0.0)
+
+        if sel_factor <= 0.0 and def_factor > 0.0:
+            sel_factor = def_factor
+        if def_factor <= 0.0 and sel_factor > 0.0:
+            def_factor = sel_factor
+        if sel_factor <= 0.0:
+            sel_factor = 1.0
+        if def_factor <= 0.0:
+            def_factor = 1.0
+
+        ratio = sel_factor / def_factor
+        if ratio <= 0.0:
+            ratio = 1.0
+        return qty * ratio
 
     def _subtotal_for_product(self, product):
         """Untaxed subtotal for this product (ignoring taxes)."""
@@ -390,12 +421,14 @@ class AbSalesHeaderPromo(models.Model):
     def _scope_units(self, products):
         """
         Return a list of (price, product) for each unit in scope,
-        expanded by integer quantity, sorted by price desc then product id.
+        expanded by integer quantity in the product default UoM,
+        sorted by price desc then product id.
         """
         self.ensure_one()
         units = []
         for l in self.line_ids.filtered(lambda x: x.product_id in products and (x.qty or 0) > 0):
-            cnt = int(floor(l.qty or 0))  # if you only allow integers, int(...) is enough
+            qty_default = self._line_qty_in_default_uom(l)
+            cnt = int(floor(qty_default or 0.0))
             price = float(l.sell_price or 0.0)
             if cnt <= 0 or price < 0:
                 continue
@@ -469,7 +502,7 @@ class AbSalesHeaderPromo(models.Model):
         need_qty = float(program.rule_min_qty or 0.0)
         if need_qty > 0 and scope:
             total_scope_qty = sum(
-                float(l.qty or 0.0)
+                self._line_qty_in_default_uom(l)
                 for l in lines
                 if l.product_id in scope and (l.qty or 0.0) > 0
             )

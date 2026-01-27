@@ -12,7 +12,7 @@ class AbSalesPosApi(models.TransientModel):
 
     @api.model
     def pos_promotions(self, store_id=None, lines=None, applied_program_id=None):
-        self._require_models("ab_sales_header", "ab_sales_line", "ab_promo_program")
+        self._require_models("ab_sales_header", "ab_sales_line", "ab_promo_program", "ab_product_uom")
 
         def _safe_program_id(program):
             program_id = getattr(program, "id", None)
@@ -64,7 +64,7 @@ class AbSalesPosApi(models.TransientModel):
             if scope:
                 for line in header.line_ids:
                     if line.product_id in scope and (line.qty or 0.0) > 0:
-                        total_scope_qty += float(line.qty or 0.0)
+                        total_scope_qty += header._line_qty_in_default_uom(line)
             if not scope or need_qty <= 0.0 or (total_scope_qty + 1e-8 >= need_qty):
                 header.applied_program_ids = [(6, 0, [program.id])]
             else:
@@ -78,7 +78,7 @@ class AbSalesPosApi(models.TransientModel):
             total_scope_qty = 0.0
             for line in header.line_ids:
                 if line.product_id in scope and (line.qty or 0.0) > 0:
-                    total_scope_qty += float(line.qty or 0.0)
+                    total_scope_qty += header._line_qty_in_default_uom(line)
             return bool(total_scope_qty + 1e-8 >= need_qty)
 
         def _format_qty(value):
@@ -98,7 +98,7 @@ class AbSalesPosApi(models.TransientModel):
             total_scope_qty = 0.0
             for line in header.line_ids:
                 if line.product_id in scope and (line.qty or 0.0) > 0:
-                    total_scope_qty += float(floor(line.qty or 0.0))
+                    total_scope_qty += float(floor(header._line_qty_in_default_uom(line)))
             remainder = total_scope_qty % need_qty
             if remainder <= 1e-8:
                 return 0.0
@@ -129,10 +129,18 @@ class AbSalesPosApi(models.TransientModel):
                 sell_price = float(line.get("sell_price") or 0.0)
             except Exception:
                 sell_price = 0.0
+            uom_id = line.get("uom_id") or False
+            if isinstance(uom_id, (list, tuple)):
+                uom_id = uom_id[0] if uom_id else False
+            try:
+                uom_id = int(uom_id) if uom_id else False
+            except Exception:
+                uom_id = False
             line_commands.append((0, 0, {
                 "product_id": product_id,
                 "qty_str": qty_str,
                 "sell_price": sell_price,
+                "uom_id": uom_id,
             }))
 
         if not line_commands:
