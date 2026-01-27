@@ -24,9 +24,16 @@ class AbdinProduct(models.Model):
     unit_m_id = fields.Many2one('ab_uom', domain=[('unit_size', '=', 'medium')], required=True)
     unit_s_id = fields.Many2one('ab_uom', domain=[('unit_size', '=', 'small')], required=True)
     uom_category_id = fields.Many2one('ab_product_uom_category', string='UoM Category')
+
     uom_id = fields.Many2one(
         'ab_product_uom',
-        string='UoM',
+        string='Default UoM In Sales',
+        domain="[('category_id', '=', uom_category_id)]",
+    )
+
+    uom_pur_id = fields.Many2one(
+        'ab_product_uom',
+        string='Default UoM In Purchase',
         domain="[('category_id', '=', uom_category_id)]",
     )
     uom_ids = fields.Many2many('ab_uom', compute='_compute_uom_ids')
