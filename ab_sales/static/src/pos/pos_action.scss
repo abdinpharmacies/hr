@@ -546,6 +546,16 @@
   gap: 6px;
 }
 
+.o_ab_sales_pos_printer_hint {
+  font-size: 11px;
+  color: var(--pos-muted);
+  white-space: nowrap;
+}
+
+.o_ab_sales_pos_printer_btn {
+  white-space: nowrap;
+}
+
 .o_ab_sales_pos_field {
   display: flex;
   flex-direction: column;

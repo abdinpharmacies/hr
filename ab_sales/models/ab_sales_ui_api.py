@@ -9,6 +9,35 @@ class AbSalesUiApi(models.TransientModel):
     _description = "Sales UI API"
 
     create_date = fields.Datetime(readonly=True)
+    _POS_PRINTER_PARAM = "ab_sales.pos_printer_name"
+    _POS_RECEIPT_HEADER_PARAM = "ab_sales.pos_receipt_header"
+    _POS_RECEIPT_FOOTER_PARAM = "ab_sales.pos_receipt_footer"
+
+    @api.model
+    def get_printer_settings(self):
+        config = self.env["ir.config_parameter"].sudo()
+        header = config.get_param(self._POS_RECEIPT_HEADER_PARAM)
+        footer = config.get_param(self._POS_RECEIPT_FOOTER_PARAM)
+        if header is None:
+            header = "Sales Receipt"
+        if footer is None:
+            footer = "Thank you."
+        return {
+            "printer_name": config.get_param(self._POS_PRINTER_PARAM, "") or "",
+            "receipt_header": header,
+            "receipt_footer": footer,
+        }
+
+    @api.model
+    def set_printer_settings(self, printer_name=None, receipt_header=None, receipt_footer=None):
+        name = (printer_name or "").strip()
+        config = self.env["ir.config_parameter"].sudo()
+        config.set_param(self._POS_PRINTER_PARAM, name)
+        if receipt_header is not None:
+            config.set_param(self._POS_RECEIPT_HEADER_PARAM, (receipt_header or "").strip())
+        if receipt_footer is not None:
+            config.set_param(self._POS_RECEIPT_FOOTER_PARAM, (receipt_footer or "").strip())
+        return self.get_printer_settings()
 
     @api.model
     def _inventory_balance_by_serial(self, product_serials, store_id=None):
