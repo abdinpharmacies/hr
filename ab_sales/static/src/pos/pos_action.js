@@ -1790,6 +1790,7 @@ class AbSalesPosAction extends Component {
                 product_id: line.product_id,
                 qty_str: line.qty_str || DEFAULT_QTY,
                 sell_price: line.sell_price,
+                uom_id: line.uom_id || false,
             }));
     }
 
