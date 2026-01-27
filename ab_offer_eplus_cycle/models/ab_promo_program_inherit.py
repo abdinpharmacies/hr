@@ -333,7 +333,6 @@ class AbPromoProgram(models.Model):
             )
 
     def cron_replicate_offers(self):
-        OfferLog = self.env["ab_offer_log"].sudo()
         Store = self.env["ab_store"]
         stores = Store.search([("active", "=", True), ('allow_sale', '=', True)])
 
@@ -354,33 +353,13 @@ class AbPromoProgram(models.Model):
                 .mapped("eplus_serial")
                 if s
             )
-            last_logs = OfferLog.search(
-                [
-                    ("store_id", "=", store.id),
-                    ("promo_program_id", "in", store_offers.ids),
-                    ("status", "!=", False),
-                ],
-                order="logged_at DESC",
-            )
-            last_status_by_promo = {}
-            for log in last_logs:
-                promo_id = log.promo_program_id.id
-                if promo_id not in last_status_by_promo:
-                    last_status_by_promo[promo_id] = log.status
-
             offers_to_start = []
             offers_to_end = []
             for rec in store_offers:
                 current_status = rec.status or "pending"
-                last_status = last_status_by_promo.get(rec.id)
-
                 if current_status == "running":
-                    if last_status == "running":
-                        continue
                     offers_to_start.append((rec, current_status, "promo_deactivate"))
                 else:
-                    if last_status == current_status:
-                        continue
                     offers_to_end.append((rec, current_status, "promo_activate"))
 
             if offers_to_start:
