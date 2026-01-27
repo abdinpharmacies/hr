@@ -35,6 +35,7 @@ class AbdinProduct(models.Model):
     active = fields.Boolean(default=True)
     code = fields.Char(index=True)
     allow_sell_fraction = fields.Boolean(default=False)
+    u_s_num = fields.Integer(default=1)
 
     product_search = fields.Char(compute='_compute_product_search', search='_search_product_search')
 
