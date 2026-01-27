@@ -289,28 +289,40 @@ class AbSalesHeaderContract(models.Model):
     # -------------------------------------------------------------------------
     # E-Plus push totals (keep DB header totals consistent when contract is set)
     # -------------------------------------------------------------------------
-    def _compute_header_numbers(self):
+    def _compute_header_numbers(self, cur=None):
         """
-        Override `ab_sales.ab_sales_header._compute_header_numbers` to include contract discounts.
-
-        This affects the values sent to E-Plus header columns:
-        - total_bill: gross
-        - total_bill_after_disc: after contract discount
-        - total_bill_net: customer share when contract is set (current module has no taxes)
-        - total_dis_per / total_des_mon: derived from gross vs after-discount totals
+        Override `ab_sales.ab_sales_header._compute_header_numbers` to include
+        contract discounts while honoring UoM conversion when a cursor is available.
         """
-        total_bill = sum(float(line.qty or 0.0) * float(line.sell_price or 0.0) for line in self.line_ids)
+        total_bill = 0.0
+        total_bill_after_disc = 0.0
+        total_bill_net = 0.0
 
-        if self.contract_id:
-            total_bill_after_disc = sum(float(line.ab_contract_net_amount or 0.0) for line in self.line_ids)
-            total_des_mon = 0
-            total_dis_per = 0.0 if not total_bill else (total_des_mon / total_bill) * 100.0
-            total_bill_net = float(self.cust_pay or 0.0)
-        else:
-            total_bill_after_disc = total_bill
-            total_des_mon = 0.0
-            total_dis_per = 0.0
-            total_bill_net = sum(float(line.net_amount or 0.0) for line in self.line_ids)
+        for line in self.line_ids:
+            qty = float(line.qty or 0.0)
+            price_selected = float(line.sell_price or 0.0)
+            scale = 1.0
+            if cur and line.product_id:
+                _item_factor, _uom_factor, ratio = self._get_line_uom_context(cur, line)
+                price_ref = self._price_ref_from_line(line, ratio)
+                price_selected = float(price_ref) * float(ratio or 1.0)
+                if line.sell_price:
+                    scale = price_selected / float(line.sell_price or 1.0)
+
+            gross_line = qty * price_selected
+            total_bill += gross_line
+
+            if self.contract_id:
+                net_line = float(line.ab_contract_net_amount or gross_line) * scale
+                cust_line = float(line.ab_customer_amount or 0.0) * scale
+                total_bill_after_disc += net_line
+                total_bill_net += cust_line
+            else:
+                total_bill_after_disc += gross_line
+                total_bill_net += gross_line
+
+        total_des_mon = max(0.0, total_bill - total_bill_after_disc)
+        total_dis_per = 0.0 if not total_bill else (total_des_mon / total_bill) * 100.0
 
         return {
             "no_of_items": len(self.line_ids),
@@ -412,42 +424,84 @@ class AbSalesHeaderContract(models.Model):
         lines_count = 0
 
         for line in self.line_ids:
-            batches = list(_fifo_batches_for_line(line, store_eplus=self.store_id.eplus_serial))
-            if not batches:
+            item_factor = self._get_item_catalog_factor(cur, line.product_id.eplus_serial)
+            uom_factor = line.uom_id.factor if line.uom_id and line.uom_id.factor else item_factor
+            if not uom_factor:
+                uom_factor = 1.0
+            use_small_unit = float(uom_factor or 0) <= 1.0
+            qty_small = float(line.qty or 0) * float(uom_factor)
+            qty_big_for_fifo = qty_small / float(item_factor or 1.0)
+            if qty_big_for_fifo < 0.0001:
                 continue
 
-            line_discount_pct = float(line.discount or 0.0)
-            line_discount_amount = 0  # float(line.ab_contract_discount_amount or 0.0)
+            original_qty = line.qty
+            line.qty = qty_big_for_fifo
+            try:
+                batches = list(_fifo_batches_for_line(line, store_eplus=self.store_id.eplus_serial))
+                if not batches:
+                    continue
 
-            batch_gross_total = sum(float(qty) * float(price or 0.0) for (_, _, qty, price, _, _) in batches) or 0.0
+                line_discount_pct = float(line.discount or 0.0)
+                line_discount_amount = 0  # float(line.ab_contract_discount_amount or 0.0)
 
-            for source_id, exp_date_str, qty_to_take, batch_price, batch_cost, itm_nexist in batches:
-                batch_gross = float(qty_to_take) * float(batch_price or 0.0)
-                allocated_dis_mon = 0.0
-                if batch_gross_total > 0.0 and line_discount_amount:
-                    allocated_dis_mon = (batch_gross / batch_gross_total) * line_discount_amount
+                def _batch_unit_values(qty_to_take, batch_price, batch_cost):
+                    qty_small_take = float(qty_to_take or 0) * float(item_factor or 1.0)
+                    if use_small_unit:
+                        qty_for_d = qty_small_take
+                        itm_unit_val = 3
+                        price_for_d = batch_price / float(item_factor or 1.0)
+                        cost_for_d = batch_cost / float(item_factor or 1.0)
+                        avg_cost_for_d = (line.cost or 0.0) / float(item_factor or 1.0)
+                    else:
+                        qty_for_d = float(qty_to_take or 0)
+                        itm_unit_val = 1
+                        price_for_d = batch_price
+                        cost_for_d = batch_cost
+                        avg_cost_for_d = line.cost or 0.0
+                    return qty_for_d, itm_unit_val, price_for_d, cost_for_d, avg_cost_for_d
 
-                params_d = (
-                    std_id,
-                    int(sth_id),
-                    int(line.product_id.eplus_serial),
-                    int(source_id or 0),
-                    exp_date_str,
-                    float(qty_to_take),
-                    self._to_2dec(batch_price),
-                    self._to_2dec(batch_cost),
-                    self._to_2dec(allocated_dis_mon),
-                    self._to_2dec(line_discount_pct),
-                    emp_code,
-                    1,
-                    self._to_2dec(line.cost or 0),
-                    itm_nexist,
-                    0,
-                    0,
-                )
-                cur.execute(insert_d_sql, params_d)
-                std_id += 1
-                lines_count += 1
+                batch_gross_total = 0.0
+                for _sid, _exp, qty_to_take, batch_price, batch_cost, _nexist in batches:
+                    qty_for_d, _unit_val, price_for_d, _cost_for_d, _avg_cost_for_d = _batch_unit_values(
+                        qty_to_take, batch_price, batch_cost
+                    )
+                    batch_gross_total += float(qty_for_d) * float(price_for_d or 0.0)
+
+                for source_id, exp_date_str, qty_to_take, batch_price, batch_cost, itm_nexist in batches:
+                    qty_for_d, itm_unit_val, price_for_d, cost_for_d, avg_cost_for_d = _batch_unit_values(
+                        qty_to_take, batch_price, batch_cost
+                    )
+                    if qty_for_d < 0.0001:
+                        continue
+
+                    batch_gross = float(qty_for_d) * float(price_for_d or 0.0)
+                    allocated_dis_mon = 0.0
+                    if batch_gross_total > 0.0 and line_discount_amount:
+                        allocated_dis_mon = (batch_gross / batch_gross_total) * line_discount_amount
+
+                    params_d = (
+                        std_id,
+                        int(sth_id),
+                        int(line.product_id.eplus_serial),
+                        int(source_id or 0),
+                        exp_date_str,
+                        round(float(qty_for_d), 4),
+                        self._to_2dec(price_for_d),
+                        self._to_2dec(cost_for_d),
+                        self._to_2dec(allocated_dis_mon),
+                        self._to_2dec(line_discount_pct),
+                        emp_code,
+                        itm_unit_val,
+                        self._to_2dec(avg_cost_for_d),
+                        itm_nexist,
+                        0,
+                        0,
+                    )
+                    cur.execute(insert_d_sql, params_d)
+                    std_id += 1
+                    lines_count += 1
+            finally:
+                line.qty = original_qty
 
         return lines_count
 

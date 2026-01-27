@@ -90,6 +90,7 @@ if (PosAction) {
                     qty_str: line.qty_str || "1",
                     sell_price: line.sell_price,
                     target_sell_price: line.target_sell_price,
+                    uom_id: line.uom_id || false,
                 }));
                 const result = await this.orm.call("ab_sales_pos_api", "pos_submit", [], {
                     header,
@@ -128,7 +129,8 @@ if (PosAction) {
                     this.createNewBill(storeId);
                 }
             } catch (err) {
-                this.notification.add(err?.message || "Submit failed.", { type: "danger" });
+                const message = this._getRpcErrorMessage ? this._getRpcErrorMessage(err) : (err?.message || "Submit failed.");
+                this.notification.add(message, { type: "danger" });
             } finally {
                 this.state.submitting = false;
             }
