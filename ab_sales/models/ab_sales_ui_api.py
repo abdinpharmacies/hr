@@ -64,7 +64,7 @@ class AbSalesUiApi(models.TransientModel):
                 """
                 SELECT product_eplus_serial, balance, store_id
                 FROM ab_sales_inventory
-                WHERE product_eplus_serial = ANY(%s)
+                WHERE product_eplus_serial = ANY (%s)
                   AND (store_id = %s OR store_id IS NULL)
                 """,
                 (product_serials, store_id),
@@ -74,7 +74,7 @@ class AbSalesUiApi(models.TransientModel):
                 """
                 SELECT product_eplus_serial, balance, store_id
                 FROM ab_sales_inventory
-                WHERE product_eplus_serial = ANY(%s)
+                WHERE product_eplus_serial = ANY (%s)
                   AND store_id IS NULL
                 """,
                 (product_serials,),
@@ -118,12 +118,11 @@ class AbSalesUiApi(models.TransientModel):
         if store_id:
             self.env.cr.execute(
                 """
-                SELECT
-                    product_eplus_serial,
-                    MAX(CASE WHEN store_id = %s THEN balance END) AS pos_balance,
-                    MAX(CASE WHEN store_id IS NULL THEN balance END) AS total_balance
+                SELECT product_eplus_serial,
+                       MAX(CASE WHEN store_id = %s THEN balance END)    AS pos_balance,
+                       MAX(CASE WHEN store_id IS NULL THEN balance END) AS total_balance
                 FROM ab_sales_inventory
-                WHERE product_eplus_serial = ANY(%s)
+                WHERE product_eplus_serial = ANY (%s)
                   AND balance > 0
                   AND (store_id = %s OR store_id IS NULL)
                 GROUP BY product_eplus_serial
@@ -150,14 +149,15 @@ class AbSalesUiApi(models.TransientModel):
             """
             SELECT product_eplus_serial, MAX(balance) AS balance
             FROM ab_sales_inventory
-            WHERE product_eplus_serial = ANY(%s)
+            WHERE product_eplus_serial = ANY (%s)
               AND store_id IS NULL
               AND balance > 0
             GROUP BY product_eplus_serial
             """,
             (product_serials,),
         )
-        total_balance_by_serial = {int(serial): float(balance or 0.0) for serial, balance in self.env.cr.fetchall() if serial}
+        total_balance_by_serial = {int(serial): float(balance or 0.0) for serial, balance in self.env.cr.fetchall() if
+                                   serial}
         return total_balance_by_serial, {}
 
     @api.model
@@ -218,7 +218,7 @@ class AbSalesUiApi(models.TransientModel):
 
     @api.model
     def search_products(self, query="", limit=60, has_balance=True, has_pos_balance=False, header_id=None):
-        self._require_models("ab_product")
+        self._require_models("ab_product", "ab_product_uom")
         Product = self.env["ab_product"]
         base_domain = [("active", "=", True), ("allow_sale", "=", True)]
         raw_query = (query or "").strip()
@@ -240,7 +240,6 @@ class AbSalesUiApi(models.TransientModel):
                 "uom_category_id",
             ],
         )
-
         limit = int(limit or 60)
         want_balance_only = bool(has_balance)
         want_pos_balance_only = bool(has_pos_balance)
@@ -254,6 +253,31 @@ class AbSalesUiApi(models.TransientModel):
         seen_ids = set()
 
         store_id = self._store_id_from_header(header_id)
+
+        def _uom_id_from_val(val):
+            if isinstance(val, (list, tuple)):
+                return int(val[0]) if val and val[0] else 0
+            try:
+                return int(val or 0)
+            except Exception:
+                return 0
+
+        def _attach_uom_factors(rows):
+            rows = rows or []
+            uom_ids = []
+            for r in rows:
+                uom_ids.append(_uom_id_from_val(r.get("uom_id")))
+            uom_ids = [uid for uid in set(uom_ids) if uid]
+            if not uom_ids:
+                return rows
+            uoms = self.env["ab_product_uom"].browse(uom_ids).read(["factor"])
+            factor_by_id = {int(u["id"]): float(u.get("factor") or 1.0) for u in uoms}
+            for r in rows:
+                uom_id = _uom_id_from_val(r.get("uom_id"))
+                factor = factor_by_id.get(uom_id, 1.0)
+                r["uom_factor"] = factor
+                r["default_uom_factor"] = factor
+            return rows
 
         def _run_search(search_domain, sql_filter=None):
             search_domain = self._safe_domain("ab_product", search_domain)
@@ -305,6 +329,7 @@ class AbSalesUiApi(models.TransientModel):
                 }
                 product_ids = [int(pid) for pid, _pos_bal, _total_bal in rows if pid]
                 products = Product.browse(product_ids).read(fields_list)
+                _attach_uom_factors(products)
                 by_id = {p["id"]: p for p in products}
                 out = []
                 for pid in product_ids:
@@ -328,6 +353,7 @@ class AbSalesUiApi(models.TransientModel):
                 if not rows:
                     break
 
+                _attach_uom_factors(rows)
                 serials = []
                 for r in rows:
                     try:

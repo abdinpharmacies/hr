@@ -504,10 +504,72 @@ class AbdinSalesHeader(models.Model):
     def _get_pc_name(self):
         return self.env.user.login or 'ODOO'
 
-    def _compute_header_numbers(self):
-        """ يحسب الإجماليات المطلوبة لجدول الهيدر (لـ sales_trans_h). """
-        total_bill = sum(line.qty * line.sell_price for line in self.line_ids)
-        total_net = sum(line.net_amount for line in self.line_ids)
+    @staticmethod
+    def _decode_arabic_mojibake(text):
+        if not text:
+            return text
+        if any('\u0600' <= ch <= '\u06ff' for ch in text):
+            return text
+        try:
+            candidate = text.encode("latin-1", errors="ignore").decode("cp1256", errors="ignore")
+            if any('\u0600' <= ch <= '\u06ff' for ch in candidate):
+                return candidate
+        except Exception:
+            pass
+        return text
+
+    def _format_eplus_error(self, ex):
+        raw = ""
+        try:
+            if getattr(ex, "args", None):
+                raw = " ".join([str(a) for a in ex.args if a is not None])
+        except Exception:
+            raw = ""
+        if not raw:
+            raw = str(ex)
+        if not raw:
+            raw = repr(ex)
+        return self._decode_arabic_mojibake(raw)
+
+    def _get_line_uom_context(self, cur, line):
+        item_factor = self._get_item_catalog_factor(cur, line.product_id.eplus_serial)
+        uom_factor = line.uom_id.factor if line.uom_id and line.uom_id.factor else item_factor
+        if not item_factor:
+            item_factor = uom_factor or 1.0
+        if not uom_factor:
+            uom_factor = item_factor or 1.0
+        ratio = float(uom_factor) / float(item_factor or 1.0)
+        if ratio <= 0:
+            ratio = 1.0
+        return float(item_factor), float(uom_factor), float(ratio)
+
+    def _price_ref_from_line(self, line, ratio):
+        """
+        Convert line.sell_price to reference-unit price when it looks like a
+        per-selected-UoM price; otherwise keep it as reference price.
+        """
+        price = float(line.sell_price or 0.0)
+        if not ratio or abs(ratio - 1.0) <= 1e-6:
+            return price
+        default_price = float(line.product_id.default_price or 0.0)
+        expected_selected = default_price * float(ratio)
+        if expected_selected and price <= (expected_selected * 1.2 + 0.01):
+            return price / float(ratio or 1.0)
+        return price
+
+    def _compute_header_numbers(self, cur=None):
+        """Compute sales_trans_h totals, honoring UoM conversion when possible."""
+        total_bill = 0.0
+        total_net = 0.0
+        for line in self.line_ids:
+            line_total = float(line.qty or 0.0) * float(line.sell_price or 0.0)
+            if cur and line.product_id:
+                _item_factor, _uom_factor, ratio = self._get_line_uom_context(cur, line)
+                price_ref = self._price_ref_from_line(line, ratio)
+                price_selected = price_ref * ratio
+                line_total = float(line.qty or 0.0) * float(price_selected or 0.0)
+            total_bill += line_total
+            total_net += line_total
         return {
             'no_of_items': len(self.line_ids),
             'total_bill': self._to_2dec(total_bill),
@@ -544,7 +606,6 @@ class AbdinSalesHeader(models.Model):
             # remove current customer field
             self.customer_id = False
 
-        totals = self._compute_header_numbers()
         emp_code = self._get_emp_costcenter_or_1()
         pc_name = self._get_pc_name()
 
@@ -556,6 +617,7 @@ class AbdinSalesHeader(models.Model):
 
         try:
             cur = conn.cursor()
+            totals = self._compute_header_numbers(cur=cur)
 
             # 1) Header
             sth_id = self._insert_sales_trans_h(
@@ -603,7 +665,7 @@ class AbdinSalesHeader(models.Model):
                 conn.rollback()
             except Exception:
                 pass
-            msg = repr(ex)
+            msg = self._format_eplus_error(ex)
             self.sudo().write({
                 'push_state': 'error',
                 'push_message': msg,
@@ -659,7 +721,7 @@ class AbdinSalesHeader(models.Model):
         total_bill = totals['total_bill']
         total_bill_after_disc = totals['total_bill_after_disc']
 
-        total_bill_net = self.total_net_amount
+        total_bill_net = totals['total_bill_net']
 
         total_dis_per = totals['total_dis_per']
         total_des_mon = totals['total_des_mon']
@@ -780,32 +842,70 @@ class AbdinSalesHeader(models.Model):
         std_id = 1
         lines_count = 0
         for line in rec.line_ids:
-            for source_id, exp_date_str, qty_to_take, batch_price, batch_cost, itm_nexist in _fifo_batches_for_line(
-                    line, store_eplus=rec.store_id.eplus_serial
-            ):
-                params_d = (
-                    std_id,
-                    int(sth_id),
-                    int(line.product_id.eplus_serial),
-                    int(source_id or 0),
-                    exp_date_str,
-                    round(float(qty_to_take), 4),
-                    rec._to_2dec(batch_price),
-                    rec._to_2dec(batch_cost),
-                    0,
-                    0,
-                    emp_code,
-                    1,
-                    rec._to_2dec(line.cost or 0),
-                    itm_nexist,
-                    0,
-                    0,
-                )
-                if qty_to_take < 0.0001:
-                    continue
-                cur.execute(insert_d_sql, params_d)
-                std_id += 1
-                lines_count += 1
+            item_factor = self._get_item_catalog_factor(cur, line.product_id.eplus_serial)
+            uom_factor = line.uom_id.factor if line.uom_id and line.uom_id.factor else item_factor
+            if not uom_factor:
+                uom_factor = 1.0
+            if not item_factor:
+                item_factor = uom_factor or 1.0
+            ratio = float(uom_factor) / float(item_factor or 1.0)
+            if ratio <= 0:
+                ratio = 1.0
+            price_ref = self._price_ref_from_line(line, ratio)
+            use_small_unit = float(uom_factor or 0) <= 1.0
+            qty_small = float(line.qty or 0) * float(uom_factor)
+            qty_big_for_fifo = qty_small / float(item_factor or 1.0)
+            if qty_big_for_fifo < 0.0001:
+                continue
+
+            original_qty = line.qty
+            original_price = line.sell_price
+            line.qty = qty_big_for_fifo
+            line.sell_price = price_ref
+            try:
+                for source_id, exp_date_str, qty_to_take, batch_price, batch_cost, itm_nexist in _fifo_batches_for_line(
+                        line, store_eplus=rec.store_id.eplus_serial
+                ):
+                    qty_small_take = float(qty_to_take or 0) * float(item_factor or 1.0)
+                    if use_small_unit:
+                        qty_for_d = qty_small_take
+                        itm_unit_val = 3
+                        price_for_d = batch_price / float(item_factor or 1.0)
+                        cost_for_d = batch_cost / float(item_factor or 1.0)
+                        avg_cost_for_d = (line.cost or 0.0) / float(item_factor or 1.0)
+                    else:
+                        qty_for_d = float(qty_to_take or 0)
+                        itm_unit_val = 1
+                        price_for_d = batch_price
+                        cost_for_d = batch_cost
+                        avg_cost_for_d = line.cost or 0.0
+
+                    params_d = (
+                        std_id,
+                        int(sth_id),
+                        int(line.product_id.eplus_serial),
+                        int(source_id or 0),
+                        exp_date_str,
+                        round(float(qty_for_d), 4),
+                        rec._to_2dec(price_for_d),
+                        rec._to_2dec(cost_for_d),
+                        0,
+                        0,
+                        emp_code,
+                        itm_unit_val,
+                        rec._to_2dec(avg_cost_for_d),
+                        itm_nexist,
+                        0,
+                        0,
+                    )
+                    if qty_for_d < 0.0001:
+                        continue
+                    cur.execute(insert_d_sql, params_d)
+                    std_id += 1
+                    lines_count += 1
+            finally:
+                line.qty = original_qty
+                line.sell_price = original_price
         return lines_count
 
     def _update_item_class_store(self, cur):
@@ -859,10 +959,7 @@ class AbdinSalesHeader(models.Model):
         cur.execute(insert_sql, params)
 
     @api.model
-    def _consume_via_json_fifo(self, cur, sto_eplus, itm_eplus, qty_big, line):
-        """
-        FIFO consumption from item_class_store using JSON inventory (dict).
-        """
+    def _get_item_catalog_factor(self, cur, itm_eplus):
         cur.execute(f"""
             SELECT CAST(itm_unit1_unit3 AS DECIMAL(18,6))
             FROM item_catalog
@@ -870,10 +967,25 @@ class AbdinSalesHeader(models.Model):
         """, (itm_eplus,))
         row = cur.fetchone()
         if not row or not row[0]:
-            raise UserError("Missing unit conversion factor.")
-        factor = float(row[0])
+            return 0.0
+        return float(row[0])
 
-        need_small_exact = float(qty_big) * float(factor)
+    @api.model
+    def _consume_via_json_fifo(self, cur, sto_eplus, itm_eplus, qty_big, line):
+        """
+        FIFO consumption from item_class_store using JSON inventory (dict).
+        """
+        factor = self._get_item_catalog_factor(cur, itm_eplus)
+        uom_factor = line.uom_id.factor if line.uom_id and line.uom_id.factor else factor
+        if not uom_factor:
+            uom_factor = 1.0
+        if not factor:
+            factor = uom_factor or 1.0
+        ratio = float(uom_factor) / float(factor or 1.0)
+        if ratio <= 0:
+            ratio = 1.0
+        price_ref = self._price_ref_from_line(line, ratio)
+        need_small_exact = float(line.qty or 0) * float(uom_factor)
         allow_fraction = line.product_id.allow_sell_fraction
 
         if not allow_fraction:
@@ -895,7 +1007,7 @@ class AbdinSalesHeader(models.Model):
             payload = {}
         all_rows_raw = payload.get('data', []) or []
 
-        target_price = float(line.sell_price or 0)
+        target_price = float(price_ref or 0.0)
         prod_serial = int(line.product_id.eplus_serial or 0)
         sto_serial = int(sto_eplus or 0)
 

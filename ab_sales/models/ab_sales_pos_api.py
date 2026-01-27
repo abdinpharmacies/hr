@@ -58,6 +58,10 @@ class AbSalesPosApi(models.TransientModel):
             "uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
             "uom_name": line.product_id.uom_id.name if line.product_id.uom_id else "",
             "uom_category_id": line.product_id.uom_category_id.id if line.product_id.uom_category_id else False,
+            "uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
+            "default_uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
+            "default_uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
+            "default_price": line.product_id.default_price or 0.0,
         }
 
     @api.model
@@ -180,7 +184,7 @@ class AbSalesPosApi(models.TransientModel):
 
     @api.model
     def pos_submit(self, payload=None, **kwargs):
-        self._require_models("ab_sales_header", "ab_sales_line")
+        self._require_models("ab_sales_header", "ab_sales_line", "ab_product")
         if payload is None and kwargs:
             payload = kwargs
         if not payload or not isinstance(payload, dict):
@@ -193,11 +197,34 @@ class AbSalesPosApi(models.TransientModel):
 
         header = self.env["ab_sales_header"].create(header_vals)
 
+        product_ids = []
+        for line in line_vals:
+            try:
+                pid = int((line or {}).get("product_id") or 0)
+            except Exception:
+                pid = 0
+            if pid:
+                product_ids.append(pid)
+        products = self.env["ab_product"].browse(list(set(product_ids))).exists() if product_ids else self.env["ab_product"]
+        default_uom_by_product = {p.id: (p.uom_id.id if p.uom_id else False) for p in products}
+
         lines_to_create = []
         for line in line_vals:
             vals = self._filter_vals("ab_sales_line", line or {})
             if not vals.get("product_id"):
                 continue
+            product_id = int(vals.get("product_id"))
+            uom_val = vals.get("uom_id")
+            if isinstance(uom_val, (list, tuple)):
+                uom_val = uom_val[0] if uom_val else False
+            try:
+                uom_val = int(uom_val) if uom_val else 0
+            except Exception:
+                uom_val = 0
+            if not uom_val:
+                vals["uom_id"] = default_uom_by_product.get(product_id) or False
+            else:
+                vals["uom_id"] = uom_val
             vals["header_id"] = header.id
             vals["qty_str"] = vals.get("qty_str") or "1"
             lines_to_create.append(vals)

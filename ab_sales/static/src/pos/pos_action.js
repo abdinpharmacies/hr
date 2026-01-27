@@ -236,6 +236,7 @@ class AbSalesPosAction extends Component {
         this._barcodeBuffer = "";
         this._lineFocusObserver = null;
         this._lineFocusTimer = null;
+        this._uomFactorCache = new Map();
 
         this.addProduct = this.addProduct.bind(this);
         this.addProductAndFocus = this.addProductAndFocus.bind(this);
@@ -271,6 +272,7 @@ class AbSalesPosAction extends Component {
         this.lineUomValue = this.lineUomValue.bind(this);
         this.onLineUomUpdate = this.onLineUomUpdate.bind(this);
         this._extractUomInfo = this._extractUomInfo.bind(this);
+        this._getUomFactor = this._getUomFactor.bind(this);
         this.productLabel = this.productLabel.bind(this);
         this.onResizeStart = this.onResizeStart.bind(this);
         this.onSidebarResizeStart = this.onSidebarResizeStart.bind(this);
@@ -793,6 +795,20 @@ class AbSalesPosAction extends Component {
             line.uom_id = line.uom_id || null;
             line.uom_name = line.uom_name || "";
             line.uom_category_id = line.uom_category_id || null;
+            line.uom_factor = Number.isFinite(line.uom_factor) ? line.uom_factor : parseFloat(line.uom_factor || 0) || 0;
+            line.default_uom_id = line.default_uom_id || line.uom_id || null;
+            line.default_uom_factor = Number.isFinite(line.default_uom_factor)
+                ? line.default_uom_factor
+                : parseFloat(line.default_uom_factor || 0) || line.uom_factor || 1;
+            if (line.default_uom_id && line.default_uom_factor > 0) {
+                this._uomFactorCache.set(line.default_uom_id, line.default_uom_factor);
+            }
+            line.default_sell_price = Number.isFinite(line.default_sell_price)
+                ? line.default_sell_price
+                : parseFloat(line.default_sell_price || 0) || line.sell_price || 0;
+            line.base_sell_price = Number.isFinite(line.base_sell_price)
+                ? line.base_sell_price
+                : parseFloat(line.base_sell_price || 0) || line.default_sell_price || line.sell_price || 0;
             this._recomputeLine(line);
         }
         this._recomputeBill(normalized, {persist: false});
@@ -864,7 +880,27 @@ class AbSalesPosAction extends Component {
         };
     }
 
-    onLineUomUpdate(line, value) {
+    async _getUomFactor(uomId) {
+        const id = parseInt(uomId, 10);
+        if (!Number.isFinite(id) || id <= 0) {
+            return 0;
+        }
+        if (this._uomFactorCache.has(id)) {
+            return this._uomFactorCache.get(id) || 0;
+        }
+        try {
+            const [uom] = await this.orm.read("ab_product_uom", [id], ["factor"]);
+            const factor = parseFloat(uom?.factor || 0) || 0;
+            if (factor > 0) {
+                this._uomFactorCache.set(id, factor);
+            }
+            return factor;
+        } catch {
+            return 0;
+        }
+    }
+
+    async onLineUomUpdate(line, value) {
         const bill = this.currentBill;
         if (!bill || !line) {
             return;
@@ -876,6 +912,29 @@ class AbSalesPosAction extends Component {
             line.uom_id = value.id;
             line.uom_name = value.display_name || "";
         }
+        if (line.uom_id) {
+            const selectedFactor = await this._getUomFactor(line.uom_id);
+            const defaultUomId = line.default_uom_id || line.uom_id;
+            let defaultFactor = parseFloat(line.default_uom_factor || 0) || 0;
+            if (!defaultFactor && defaultUomId) {
+                defaultFactor = await this._getUomFactor(defaultUomId);
+            }
+            if (selectedFactor > 0 && defaultFactor > 0) {
+                const ratio = selectedFactor / defaultFactor;
+                const basePrice =
+                    parseFloat(line.base_sell_price || 0) ||
+                    parseFloat(line.default_sell_price || 0) ||
+                    parseFloat(line.sell_price || 0) ||
+                    0;
+                if (!line.base_sell_price && basePrice > 0) {
+                    line.base_sell_price = basePrice;
+                }
+                line.sell_price = basePrice * ratio;
+            }
+        }
+        this._recomputeLine(line);
+        this._recomputeBill(this.currentBill);
+        this.schedulePromoRefresh(this.currentBill);
         bill.updated_at = new Date().toISOString();
         this.persistCache();
     }
@@ -1148,6 +1207,7 @@ class AbSalesPosAction extends Component {
     _extractUomInfo(product) {
         let uomId = null;
         let uomName = "";
+        let uomFactor = parseFloat(product?.uom_factor || product?.default_uom_factor || 0) || 0;
         const rawUom = product?.uom_id;
         if (Array.isArray(rawUom)) {
             uomId = rawUom[0] || null;
@@ -1169,7 +1229,10 @@ class AbSalesPosAction extends Component {
             uomCategoryId = rawCategory;
         }
 
-        return {uomId, uomName, uomCategoryId};
+        if (uomId && uomFactor > 0) {
+            this._uomFactorCache.set(uomId, uomFactor);
+        }
+        return {uomId, uomName, uomCategoryId, uomFactor};
     }
 
     addProduct(product, qty = 1) {
@@ -1186,7 +1249,8 @@ class AbSalesPosAction extends Component {
             this.schedulePromoRefresh(bill);
             return existing;
         } else {
-            const {uomId, uomName, uomCategoryId} = this._extractUomInfo(product);
+            const {uomId, uomName, uomCategoryId, uomFactor} = this._extractUomInfo(product);
+            const defaultPrice = product.default_price || 0;
             const line = {
                 id: generateId("line"),
                 product_id: product.id,
@@ -1194,12 +1258,12 @@ class AbSalesPosAction extends Component {
                 product_code: product.code || "",
                 qty_str: String(qty),
                 qty,
-                sell_price: product.default_price || 0,
+                sell_price: defaultPrice,
                 balance: product.balance || 0,
                 pos_balance: product.pos_balance || 0,
                 cost: 0,
                 target_sell_price: 0,
-                net_amount: (product.default_price || 0) * qty,
+                net_amount: defaultPrice * qty,
                 available_prices: [],
                 inventory_table_html: "",
                 show_details: false,
@@ -1207,6 +1271,11 @@ class AbSalesPosAction extends Component {
                 uom_id: uomId,
                 uom_name: uomName,
                 uom_category_id: uomCategoryId,
+                uom_factor: uomFactor || 0,
+                default_uom_id: uomId,
+                default_uom_factor: uomFactor || 1,
+                default_sell_price: defaultPrice,
+                base_sell_price: defaultPrice,
             };
             bill.lines.push(line);
             this.loadLineDetails(line);
@@ -1651,7 +1720,11 @@ class AbSalesPosAction extends Component {
     }
 
     updateLineSellPrice(line, value) {
-        line.sell_price = parseFloat(value || 0) || 0;
+        const price = parseFloat(value || 0) || 0;
+        line.sell_price = price;
+        if (line.default_uom_id && line.uom_id === line.default_uom_id) {
+            line.base_sell_price = price;
+        }
         this._recomputeLine(line);
         this._recomputeBill(this.currentBill);
         this.schedulePromoRefresh(this.currentBill);
@@ -1668,6 +1741,9 @@ class AbSalesPosAction extends Component {
             return;
         }
         line.sell_price = price;
+        if (line.default_uom_id && line.uom_id === line.default_uom_id) {
+            line.base_sell_price = price;
+        }
         this._recomputeLine(line);
         this._recomputeBill(this.currentBill);
     }
@@ -1851,13 +1927,35 @@ class AbSalesPosAction extends Component {
             });
             line.balance = details.balance || 0;
             line.cost = details.cost || 0;
-            line.sell_price = Number.isFinite(details.sell_price) ? details.sell_price : line.sell_price;
+            const defaultUomId = details.default_uom_id || details.uom_id || null;
+            const defaultUomFactor = parseFloat(details.default_uom_factor || details.uom_factor || 0) || 0;
+            if (defaultUomId && defaultUomFactor > 0) {
+                this._uomFactorCache.set(defaultUomId, defaultUomFactor);
+            }
+            line.default_uom_id = line.default_uom_id || defaultUomId;
+            line.default_uom_factor = line.default_uom_factor || defaultUomFactor || 1;
+            if (line.default_uom_id && line.default_uom_factor > 0) {
+                this._uomFactorCache.set(line.default_uom_id, line.default_uom_factor);
+            }
+            const shouldSyncPrice = !line.uom_id || line.uom_id === defaultUomId || !line.base_sell_price;
+            if (shouldSyncPrice && Number.isFinite(details.sell_price)) {
+                line.sell_price = details.sell_price;
+            }
+            if (Number.isFinite(details.default_price)) {
+                line.default_sell_price = details.default_price;
+            }
+            if (!line.base_sell_price) {
+                line.base_sell_price = line.default_sell_price || line.sell_price || 0;
+            }
             line.available_prices = Array.isArray(details.available_prices) ? details.available_prices : [];
             line.inventory_table_html = details.inventory_table_html || "";
             if (details.uom_id) {
                 if (!line.uom_id || line.uom_id === details.uom_id) {
                     line.uom_id = details.uom_id;
                     line.uom_name = details.uom_name || line.uom_name || "";
+                }
+                if (details.uom_factor) {
+                    this._uomFactorCache.set(details.uom_id, parseFloat(details.uom_factor || 0) || 0);
                 }
             }
             if (details.uom_category_id && !line.uom_category_id) {
@@ -1932,6 +2030,19 @@ class AbSalesPosAction extends Component {
         } catch {
             return value;
         }
+    }
+
+    _getRpcErrorMessage(err) {
+        if (!err) {
+            return "Submit failed.";
+        }
+        const data = err.data || err?.response?.data || {};
+        return (
+            data?.message ||
+            (Array.isArray(data?.arguments) && data.arguments[0]) ||
+            err.message ||
+            "Submit failed."
+        );
     }
 
     productLabel(product) {
@@ -2014,7 +2125,7 @@ class AbSalesPosAction extends Component {
                 this.createNewBill(storeId);
             }
         } catch (err) {
-            this.notification.add(err?.message || "Submit failed.", {type: "danger"});
+            this.notification.add(this._getRpcErrorMessage(err), {type: "danger"});
         } finally {
             this.state.submitting = false;
         }
