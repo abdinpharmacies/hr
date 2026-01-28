@@ -111,8 +111,12 @@ class OdooReplication(models.AbstractModel):
 
         extra_fields = extra_fields or {}
 
+        remotedb_flds_set = self._get_remotedb_flds_set()
+        use_write_date = 'write_date' in remotedb_flds_set
+        use_id_pagination = replicate_all or not use_write_date
+
         # Base domain (حسب آخر write_date + extra_domain)
-        base_domain = self._get_target_rpc_domain(replicate_all, extra_domain)
+        base_domain = self._get_target_rpc_domain(replicate_all, extra_domain, use_write_date=use_write_date)
 
         # تقريب لعدد الأجزاء – استخدامه فقط في الـ log
         server_updates_count = self._get_server_updates_count(base_domain)
@@ -132,10 +136,11 @@ class OdooReplication(models.AbstractModel):
         # تجهيز الفيلدز المشتركة بين repldb و remotedb
         repldb_flds__name_type_rel = self._get_repldb_flds__name_type_rel()
         repldb_flds_set = {row[0] for row in repldb_flds__name_type_rel}
-        remotedb_flds_set = self._get_remotedb_flds_set()
-
         # get shared - intersection - fields between repldb and remotedb
-        fields_to_get = list((repldb_flds_set & remotedb_flds_set) | extra_fields.keys())
+        pagination_fields = {'id'}
+        if use_write_date:
+            pagination_fields.add('write_date')
+        fields_to_get = list((repldb_flds_set & remotedb_flds_set) | extra_fields.keys() | pagination_fields)
 
         self.ReplShare.fld__type_rel_dict = {
             row[0]: (row[1], row[2])
@@ -160,24 +165,34 @@ class OdooReplication(models.AbstractModel):
                 last_write_date = None
                 last_id = 0
 
+        order_by = 'id' if use_id_pagination else 'write_date, id'
+
         processed = 0
         part = 0
 
         init_server_updates = [0]
         while True:
             # Build incremental domain based on آخر record اتعمله replicate في الـ run ده
-            if last_write_date is None:
-                domain = base_domain
+            if use_id_pagination:
+                if last_id:
+                    domain = fields.Domain.AND([base_domain, [('id', '>', last_id)]])
+                    domain = list(domain)
+                else:
+                    domain = base_domain
             else:
-                incr_domain = [
-                    '|',
-                    ('write_date', '>', last_write_date),
-                    '&', ('write_date', '=', last_write_date), ('id', '>', last_id),
-                ]
-                domain = fields.Domain.AND([base_domain, incr_domain])
-                domain = list(domain)
+                if last_write_date is None:
+                    domain = base_domain
+                else:
+                    incr_domain = [
+                        '|',
+                        ('write_date', '>', last_write_date),
+                        '&', ('write_date', '=', last_write_date),
+                        ('id', '>', last_id),
+                    ]
+                    domain = fields.Domain.AND([base_domain, incr_domain])
+                    domain = list(domain)
             # مفيش offset خالص – دايمًا 0
-            server_updates = self._get_server_updates(domain, fields_to_get, 0, limit)
+            server_updates = self._get_server_updates(domain, fields_to_get, limit, order_by)
 
             if not server_updates:
                 break  # مفيش records كمان بنفس الشروط
@@ -294,7 +309,7 @@ class OdooReplication(models.AbstractModel):
                 self.env.cr.execute("UPDATE res_users set password = %s WHERE id = %s",
                                     (encrypted_password, user_id))
 
-    def _get_server_updates(self, domain, fields_to_get, offset, limit) -> List[Dict]:
+    def _get_server_updates(self, domain, fields_to_get, limit, order_by='write_date, id') -> List[Dict]:
         conn = self.ReplShare.conn
         model_name = self.ReplShare.model_name
 
@@ -303,14 +318,13 @@ class OdooReplication(models.AbstractModel):
             [domain],
             {
                 'fields': fields_to_get,
-                'order': 'write_date, id',
-                'offset': offset,
+                'order': order_by,
                 'limit': limit,
                 'context': {'active_test': False}  # Include non-active records
             }
         )
 
-    def _get_target_rpc_domain(self, replicate_all=False, extra_domain=None):
+    def _get_target_rpc_domain(self, replicate_all=False, extra_domain=None, use_write_date=True):
         model_name = self.ReplShare.model_name
         extra_domain = extra_domain or []
 
@@ -320,24 +334,28 @@ class OdooReplication(models.AbstractModel):
         if model_name == 'res.partner':
             already_replicated_ids.extend(range(1, 7))
 
-        if replicate_all:
-            # start from very old date
-            max_write_date = datetime.datetime(year=1999, month=1, day=1, hour=0, minute=0, second=0)
-        else:
-            # use saved cursor if exists
-            cursor = self.env['ab_odoo_replication_log'].sudo().search(
-                [('model_name', '=', model_name)],
-                limit=1
-            )
-            if cursor and cursor.last_write_date:
-                max_write_date = cursor.last_write_date
-            else:
-                max_write_date = datetime.datetime(year=1999, month=1, day=1, hour=0, minute=0, second=0)
-
         domain = [
-                     ('write_date', '>=', max_write_date),
-                     ('id', 'not in', already_replicated_ids),
-                 ] + extra_domain
+            ('id', 'not in', already_replicated_ids),
+        ] + extra_domain
+
+        if use_write_date:
+            if replicate_all:
+                # start from very old date
+                max_write_date = datetime.datetime(year=1999, month=1, day=1, hour=0, minute=0, second=0)
+            else:
+                # use saved cursor if exists
+                cursor = self.env['ab_odoo_replication_log'].sudo().search(
+                    [('model_name', '=', model_name)],
+                    limit=1
+                )
+                if cursor and cursor.last_write_date:
+                    max_write_date = cursor.last_write_date
+                else:
+                    max_write_date = datetime.datetime(year=1999, month=1, day=1, hour=0, minute=0, second=0)
+
+            domain = [
+                ('write_date', '>=', max_write_date),
+            ] + domain
 
         return domain
 
