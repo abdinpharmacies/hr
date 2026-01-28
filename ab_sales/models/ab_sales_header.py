@@ -853,67 +853,94 @@ class AbdinSalesHeader(models.Model):
         std_id = 1
         lines_count = 0
         for line in rec.line_ids:
-            item_factor = self._get_item_catalog_factor(cur, line.product_id.eplus_serial)
-            uom_factor = line.uom_id.factor if line.uom_id and line.uom_id.factor else item_factor
-            if not uom_factor:
-                uom_factor = 1.0
-            if not item_factor:
-                item_factor = uom_factor or 1.0
-            ratio = float(uom_factor) / float(item_factor or 1.0)
-            if ratio <= 0:
-                ratio = 1.0
-            price_ref = self._price_ref_from_line(line, ratio)
-            use_small_unit = float(uom_factor or 0) <= 1.0
-            qty_small = float(line.qty or 0) * float(uom_factor)
-            if qty_small < 0.0001:
+            batches = rec._get_sales_trans_d_batches(cur, line)
+            if not batches:
                 continue
+            batch_gross_total = 0.0
+            for batch in batches:
+                batch_gross_total += float(batch["qty_for_d"]) * float(batch["price_for_d"] or 0.0)
 
-            all_rows = _parse_inventory_json(line)
-            for source_id, exp_date_str, qty_to_take, batch_price, batch_cost, itm_nexist in _fifo_batches_for_line(
-                    qty_small=qty_small,
-                    product_eplus_serial=line.product_id.eplus_serial,
-                    sell_price=price_ref,
-                    all_rows=all_rows,
-                    store_eplus=rec.store_id.eplus_serial,
-                    allow_fraction=line.product_id.allow_sell_fraction,
-            ):
-                if use_small_unit:
-                    qty_for_d = float(qty_to_take or 0)
-                    itm_unit_val = 3
-                    price_for_d = batch_price / float(item_factor or 1.0)
-                    cost_for_d = batch_cost / float(item_factor or 1.0)
-                    avg_cost_for_d = (line.cost or 0.0) / float(item_factor or 1.0)
-                else:
-                    qty_for_d = float(qty_to_take or 0) / float(item_factor or 1.0)
-                    itm_unit_val = 1
-                    price_for_d = batch_price
-                    cost_for_d = batch_cost
-                    avg_cost_for_d = line.cost or 0.0
-
+            for batch in batches:
+                dis_mon, dis_per = rec._get_sales_trans_d_discount(line, batch, batch_gross_total)
                 params_d = (
                     std_id,
                     int(sth_id),
                     int(line.product_id.eplus_serial),
-                    int(source_id or 0),
-                    exp_date_str,
-                    round(float(qty_for_d), 4),
-                    rec._to_2dec(price_for_d),
-                    rec._to_2dec(cost_for_d),
-                    0,
-                    0,
+                    int(batch["source_id"] or 0),
+                    batch["exp_date_str"],
+                    round(float(batch["qty_for_d"]), 4),
+                    rec._to_2dec(batch["price_for_d"]),
+                    rec._to_2dec(batch["cost_for_d"]),
+                    rec._to_2dec(dis_mon),
+                    rec._to_2dec(dis_per),
                     emp_code,
-                    itm_unit_val,
-                    rec._to_2dec(avg_cost_for_d),
-                    itm_nexist,
+                    int(batch["itm_unit_val"]),
+                    rec._to_2dec(batch["avg_cost_for_d"]),
+                    int(batch["itm_nexist"]),
                     0,
                     0,
                 )
-                if qty_for_d < 0.0001:
-                    continue
                 cur.execute(insert_d_sql, params_d)
                 std_id += 1
                 lines_count += 1
         return lines_count
+
+    def _get_sales_trans_d_batches(self, cur, line):
+        item_factor = self._get_item_catalog_factor(cur, line.product_id.eplus_serial)
+        uom_factor = line.uom_id.factor if line.uom_id and line.uom_id.factor else item_factor
+        if not uom_factor:
+            uom_factor = 1.0
+        if not item_factor:
+            item_factor = uom_factor or 1.0
+        ratio = float(uom_factor) / float(item_factor or 1.0)
+        if ratio <= 0:
+            ratio = 1.0
+        price_ref = self._price_ref_from_line(line, ratio)
+        use_small_unit = float(uom_factor or 0) <= 1.0
+        qty_small = float(line.qty or 0) * float(uom_factor)
+        if qty_small < 0.0001:
+            return []
+
+        all_rows = _parse_inventory_json(line)
+        batches = []
+        for source_id, exp_date_str, qty_to_take, batch_price, batch_cost, itm_nexist in _fifo_batches_for_line(
+                qty_small=qty_small,
+                product_eplus_serial=line.product_id.eplus_serial,
+                sell_price=price_ref,
+                all_rows=all_rows,
+                store_eplus=self.store_id.eplus_serial,
+                allow_fraction=line.product_id.allow_sell_fraction,
+        ):
+            if use_small_unit:
+                qty_for_d = float(qty_to_take or 0)
+                itm_unit_val = 3
+                price_for_d = batch_price / float(item_factor or 1.0)
+                cost_for_d = batch_cost / float(item_factor or 1.0)
+                avg_cost_for_d = (line.cost or 0.0) / float(item_factor or 1.0)
+            else:
+                qty_for_d = float(qty_to_take or 0) / float(item_factor or 1.0)
+                itm_unit_val = 1
+                price_for_d = batch_price
+                cost_for_d = batch_cost
+                avg_cost_for_d = line.cost or 0.0
+
+            if qty_for_d < 0.0001:
+                continue
+
+            batches.append({
+                "source_id": int(source_id or 0),
+                "exp_date_str": exp_date_str,
+                "qty_for_d": float(qty_for_d),
+                "price_for_d": float(price_for_d),
+                "cost_for_d": float(cost_for_d),
+                "itm_unit_val": int(itm_unit_val),
+                "avg_cost_for_d": float(avg_cost_for_d),
+                "itm_nexist": int(itm_nexist or 0),
+            })
+        return batches
+
+    def _get_sales_trans_d_discount(self, line, batch, batch_gross_total):
+        return 0.0, 0.0
 
     def _update_item_class_store(self, cur):
         rec = self
