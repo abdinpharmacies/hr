@@ -1747,8 +1747,7 @@ class AbSalesPosAction extends Component {
             res_model: "ab_sales_header",
             view_mode: "list,form",
             views: [[listId || false, "list"], [formId || false, "form"]],
-            target: "new",
-        });
+        }, {newWindow: true});
     }
 
     async submitCurrentBill() {

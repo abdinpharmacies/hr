@@ -181,22 +181,7 @@
                 </list>
             </field>
         </record>
-
-        <record id="ab_sales_header_view_tree_inherit_open_form" model="ir.ui.view">
-            <field name="name">ab_sales_header_view_tree_inherit_open_form</field>
-            <field name="model">ab_sales_header</field>
-            <field name="inherit_id" ref="ab_sales.ab_sales_header_view_tree"/>
-            <field name="arch" type="xml">
-                <xpath expr="//list/field[@name='eplus_serial']" position="after">
-                    <button name="action_open_form_dialog"
-                            type="object"
-                            string="Open"
-                            icon="fa-external-link"
-                            class="btn-secondary"/>
-                </xpath>
-            </field>
-        </record>
-
+        
         <record id="ab_sales_header_view_search" model="ir.ui.view">
             <field name="name">ab_sales_header_view_search</field>
             <field name="model">ab_sales_header</field>
