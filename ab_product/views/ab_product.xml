@@ -46,6 +46,9 @@
                             <!--                            <field name="unit_l_id" string="Large Unit"/>-->
                             <!--                            <field name="unit_m_id" string="Medium Unit" context="{'default_unit_size':'medium'}"/>-->
                             <!--                            <field name="unit_s_id" string="Small Unit" context="{'default_unit_size':'small'}"/>-->
+
+                            <field name="u_s_num"/>
+                            <field name="u_s_name"/>
                             <field name="uom_category_id"/>
                             <field name="uom_id"/>
                             <field name="allow_sale" widget="boolean_toggle"/>
