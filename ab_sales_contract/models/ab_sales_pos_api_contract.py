@@ -32,7 +32,7 @@ class AbSalesPosApiContract(models.TransientModel):
             "contract_id": contract.id,
         })
 
-        line_records = []
+        line_records = self.env["ab_sales_line"].browse()
         for line in lines or []:
             product_id = line.get("product_id")
             if not product_id:
@@ -46,12 +46,12 @@ class AbSalesPosApiContract(models.TransientModel):
                 sell_price = float(line.get("sell_price") or 0.0)
             except Exception:
                 sell_price = 0.0
-            line_records.append(self.env["ab_sales_line"].new({
+            line_records |= self.env["ab_sales_line"].new({
                 "header_id": header,
                 "product_id": int(product_id),
                 "qty_str": qty_str,
                 "sell_price": sell_price,
-            }))
+            })
 
         header.line_ids = line_records
         if line_records:
