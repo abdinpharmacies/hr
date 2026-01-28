@@ -205,6 +205,6 @@
             <field name="view_id" ref="ab_sales.ab_sales_header_view_tree"/>
         </record>
         <menuitem id="ab_sales_header_menu" name="Bills" parent="sales_menu_root"
-                  action="ab_sales_header_action" sequence="1"/>
+                  action="ab_sales_header_action" sequence="2"/>
     </data>
 </odoo>

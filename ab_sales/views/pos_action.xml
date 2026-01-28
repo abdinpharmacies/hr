@@ -10,7 +10,7 @@
                   name="POS"
                   parent="sales_menu_root"
                   action="ab_sales_pos_action"
-                  sequence="2"
+                  sequence="1"
                   groups="base.group_user"/>
     </data>
 </odoo>
