@@ -8,10 +8,10 @@ class AbdinUom(models.Model):
     _description = 'Abdin Unit Of Measure'
     _order = 'unit_size'
 
-    type_id = fields.Many2one('ab_uom_type', required=True)
-    unit_no = fields.Integer(required=True)
+    type_id = fields.Many2one('ab_uom_type', required=False)
+    unit_no = fields.Integer(required=False)
     unit_size = fields.Selection(selection=[(
-        'large', 'Large'), ('medium', 'Medium'), ('small', 'Small')], required=True)
+        'large', 'Large'), ('medium', 'Medium'), ('small', 'Small')], required=False)
 
     @api.depends_context('uom_only_type')
     @api.depends('type_id.name', 'unit_no', 'unit_size')
@@ -37,4 +37,4 @@ class AbdinUomType(models.Model):
     _name = 'ab_uom_type'
     _description = 'Abdin Uom Type'
 
-    name = fields.Char(required=True)
+    name = fields.Char(required=False)

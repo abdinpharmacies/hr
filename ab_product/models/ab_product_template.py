@@ -7,9 +7,9 @@ class AbdinProductTemplate(models.AbstractModel):
     _name = 'ab_product_template'
     _description = 'Abdin Product Template'
 
-    product_id = fields.Many2one('ab_product', required=True, index=True)
-    qty = fields.Float(required=True, string='Quantity', default=1)
-    uom_id = fields.Many2one('ab_uom', required=True, index=True)
+    product_id = fields.Many2one('ab_product', required=False, index=True)
+    qty = fields.Float(required=False, string='Quantity', default=1)
+    uom_id = fields.Many2one('ab_uom', required=False, index=True)
     qty_large = fields.Float(compute='_compute_qty_large')
     product_uom_ids = fields.Many2many(related='product_id.uom_ids')
 

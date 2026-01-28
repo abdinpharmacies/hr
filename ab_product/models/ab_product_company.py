@@ -5,7 +5,7 @@ class AbdinProductCompany(models.Model):
     _name = 'ab_product_company'
     _description = 'Abdin Product Company'
 
-    name = fields.Char(required=True)
+    name = fields.Char(required=False)
     code = fields.Char()
     telephone = fields.Char()
     address = fields.Char()

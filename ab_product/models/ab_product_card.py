@@ -8,7 +8,7 @@ class AbdinProductCard(models.Model):
     _name = 'ab_product_card'
     _description = 'Abdin Product Card'
 
-    name = fields.Char(required=True)
+    name = fields.Char(required=False)
     company_id = fields.Many2one('ab_product_company')
     has_exp_date = fields.Boolean(default=True)
     is_medicine = fields.Boolean(default=True)

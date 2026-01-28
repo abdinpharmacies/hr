@@ -20,9 +20,9 @@ class AbdinProduct(models.Model):
                                column2='tag_id')
     barcode_ids = fields.Many2many(comodel_name='ab_product_barcode', relation='ab_product_barcode_rel',
                                    column1='product_id', column2='barcode_id')
-    unit_l_id = fields.Many2one('ab_uom', domain=[('unit_size', '=', 'large')], required=True)
-    unit_m_id = fields.Many2one('ab_uom', domain=[('unit_size', '=', 'medium')], required=True)
-    unit_s_id = fields.Many2one('ab_uom', domain=[('unit_size', '=', 'small')], required=True)
+    unit_l_id = fields.Many2one('ab_uom', domain=[('unit_size', '=', 'large')], required=False)
+    unit_m_id = fields.Many2one('ab_uom', domain=[('unit_size', '=', 'medium')], required=False)
+    unit_s_id = fields.Many2one('ab_uom', domain=[('unit_size', '=', 'small')], required=False)
     uom_category_id = fields.Many2one('ab_product_uom_category', string='UoM Category')
 
     uom_id = fields.Many2one(

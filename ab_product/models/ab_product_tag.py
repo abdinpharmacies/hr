@@ -7,9 +7,9 @@ class AbdinProductTag(models.Model):
     _name = 'ab_product_tag'
     _description = 'Abdin Product Tag'
 
-    name = fields.Char(required=True)
+    name = fields.Char(required=False)
     tag_type = fields.Selection(selection=[('type', 'Similar classification'), ('offer', 'Offer'), ('unit', 'Unit')],
-                                required=True)
+                                required=False)
     priority = fields.Integer(default=1)
     product_ids = fields.Many2many(comodel_name='ab_product', relation='ab_product_product_tag', column2='product_id',
                                    column1='tag_id')
