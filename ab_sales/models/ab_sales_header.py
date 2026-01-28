@@ -64,12 +64,14 @@ def _parse_inventory_json(line):
     for r in rows:
         try:
             q = float(r.get("qty", 0) or 0)
-            if q <= 0:
+            q_small = float(r.get("qty_in_small_unit", 0) or 0)
+            if q <= 0 and q_small <= 0:
                 continue
             out.append({
                 "source_id": r.get("source_id"),
                 "exp_date": r.get("exp_date"),
                 "qty": q,
+                "qty_in_small_unit": q_small,
                 "product_eplus_serial": r.get("product_eplus_serial"),
                 "store_eplus_serial": r.get("store_eplus_serial"),
                 "price": r.get("price"),
@@ -88,34 +90,35 @@ def _eq_price_2dec(a, b):
         return False
 
 
-def _fifo_batches_for_line(line, store_eplus=None):
+def _fifo_batches_for_line(
+        qty_small,
+        product_eplus_serial,
+        sell_price,
+        all_rows,
+        store_eplus=None,
+        allow_fraction=True,
+):
     """
-     FIFO chunks for this line as:
+    FIFO chunks for this line as:
         (source_id, exp_date_str, qty_to_take, sell_price, batch_cost, is_missing)
 
-    المنطق:
-    1) استخدام سطور المخزون التي يكون سعرها == line.sell_price (2-dec) مع FIFO بالتاريخ.
-    2) لو تبقى كمية:
-       - استخدام باقي سطور المخزون بغض النظر عن السعر
-       - مرتبة: أقل سعر -> أقدم Exp -> أصغر source_id
-    3) لو لسه في كمية: batch ناقص is_missing = 1.
+    qty_small is in small units, and inventory rows are consumed using qty_in_small_unit.
     """
-    need = float(line.qty or 0)
+    need = float(qty_small or 0)
+    if not allow_fraction:
+        need = _int_floor_units(need)
     if need <= 0:
         return
 
-    # كل سطور المخزون الخام من inventory_json (dict فقط)
-    all_rows = _parse_inventory_json(line)
+    all_rows = all_rows or []
 
-    # فلترة حسب serial المنتج
-    prod_serial = int(line.product_id.eplus_serial or 0)
+    prod_serial = int(product_eplus_serial or 0)
     if prod_serial:
         all_rows = [
             r for r in all_rows
             if int(r.get("product_eplus_serial") or 0) == prod_serial
         ]
 
-    # فلترة حسب serial المخزن (لو متبعت)
     if store_eplus:
         try:
             se = int(store_eplus)
@@ -126,26 +129,40 @@ def _fifo_batches_for_line(line, store_eplus=None):
         except Exception:
             pass
 
-    # مفيش أي رصيد بالمرة -> روح على النقص مباشرة
-    if not all_rows:
+    rows = []
+    for r in all_rows:
+        try:
+            q_small = float(r.get("qty_in_small_unit") or 0)
+            if not allow_fraction:
+                q_small = _int_floor_units(q_small)
+            if q_small <= 0:
+                continue
+            rows.append({
+                "source_id": r.get("source_id"),
+                "exp_date": r.get("exp_date"),
+                "qty_small": q_small,
+                "price": r.get("price"),
+                "cost": r.get("cost"),
+            })
+        except Exception:
+            continue
+
+    if not rows:
         if need > 1e-4:
             yield (
                 0,
                 None,
-                need,
-                float(line.sell_price or 0),
-                float(line.sell_price * 0.85),
+                float(need),
+                float(sell_price or 0),
+                float((sell_price or 0) * 0.85),
                 1,
             )
         return
 
-    # ----------------------------
-    # 1) سطور بنفس سعر البيع
-    # ----------------------------
-    target_price = float(line.sell_price or 0)
+    target_price = float(sell_price or 0)
 
     same_price_rows = [
-        r for r in all_rows
+        r for r in rows
         if r.get("price") is not None and _eq_price_2dec(r["price"], target_price)
     ]
 
@@ -160,12 +177,12 @@ def _fifo_batches_for_line(line, store_eplus=None):
 
     same_price_rows.sort(key=fifo_key)
 
-    remaining = need
+    remaining = float(need)
 
     for r in same_price_rows:
         if remaining <= 0:
             break
-        row_qty = float(r.get("qty") or 0)
+        row_qty = float(r.get("qty_small") or 0)
         if row_qty <= 0:
             continue
 
@@ -186,11 +203,8 @@ def _fifo_batches_for_line(line, store_eplus=None):
     if remaining <= 1e-4:
         return
 
-    # ----------------------------
-    # 2) باقي المخزون بغض النظر عن السعر
-    # ----------------------------
     other_rows = [
-        r for r in all_rows
+        r for r in rows
         if not (r.get("price") is not None and _eq_price_2dec(r["price"], target_price))
     ]
 
@@ -215,7 +229,7 @@ def _fifo_batches_for_line(line, store_eplus=None):
     for r in other_rows:
         if remaining <= 0:
             break
-        row_qty = float(r.get("qty") or 0)
+        row_qty = float(r.get("qty_small") or 0)
         if row_qty <= 0:
             continue
 
@@ -226,22 +240,19 @@ def _fifo_batches_for_line(line, store_eplus=None):
             int(r.get("source_id") or 0),
             _safe_date_to_str(r.get("exp_date")),
             float(take),
-            float(target_price),  # السعر المستخدم في الـ D
+            float(target_price),
             float(batch_cost),
             0,
         )
         remaining -= take
 
-    # ----------------------------
-    # 3) لو في كمية ناقصة -> batch نقص
-    # ----------------------------
     if remaining > 1e-4:
         yield (
             0,
             None,
-            remaining,
-            float(line.sell_price),
-            float(line.sell_price * 0.85),
+            float(remaining),
+            float(sell_price or 0),
+            float((sell_price or 0) * 0.85),
             1,
         )
 
@@ -854,58 +865,54 @@ class AbdinSalesHeader(models.Model):
             price_ref = self._price_ref_from_line(line, ratio)
             use_small_unit = float(uom_factor or 0) <= 1.0
             qty_small = float(line.qty or 0) * float(uom_factor)
-            qty_big_for_fifo = qty_small / float(item_factor or 1.0)
-            if qty_big_for_fifo < 0.0001:
+            if qty_small < 0.0001:
                 continue
 
-            original_qty = line.qty
-            original_price = line.sell_price
-            line.qty = qty_big_for_fifo
-            line.sell_price = price_ref
-            try:
-                for source_id, exp_date_str, qty_to_take, batch_price, batch_cost, itm_nexist in _fifo_batches_for_line(
-                        line, store_eplus=rec.store_id.eplus_serial
-                ):
-                    qty_small_take = float(qty_to_take or 0) * float(item_factor or 1.0)
-                    if use_small_unit:
-                        qty_for_d = qty_small_take
-                        itm_unit_val = 3
-                        price_for_d = batch_price / float(item_factor or 1.0)
-                        cost_for_d = batch_cost / float(item_factor or 1.0)
-                        avg_cost_for_d = (line.cost or 0.0) / float(item_factor or 1.0)
-                    else:
-                        qty_for_d = float(qty_to_take or 0)
-                        itm_unit_val = 1
-                        price_for_d = batch_price
-                        cost_for_d = batch_cost
-                        avg_cost_for_d = line.cost or 0.0
+            all_rows = _parse_inventory_json(line)
+            for source_id, exp_date_str, qty_to_take, batch_price, batch_cost, itm_nexist in _fifo_batches_for_line(
+                    qty_small=qty_small,
+                    product_eplus_serial=line.product_id.eplus_serial,
+                    sell_price=price_ref,
+                    all_rows=all_rows,
+                    store_eplus=rec.store_id.eplus_serial,
+                    allow_fraction=line.product_id.allow_sell_fraction,
+            ):
+                if use_small_unit:
+                    qty_for_d = float(qty_to_take or 0)
+                    itm_unit_val = 3
+                    price_for_d = batch_price / float(item_factor or 1.0)
+                    cost_for_d = batch_cost / float(item_factor or 1.0)
+                    avg_cost_for_d = (line.cost or 0.0) / float(item_factor or 1.0)
+                else:
+                    qty_for_d = float(qty_to_take or 0) / float(item_factor or 1.0)
+                    itm_unit_val = 1
+                    price_for_d = batch_price
+                    cost_for_d = batch_cost
+                    avg_cost_for_d = line.cost or 0.0
 
-                    params_d = (
-                        std_id,
-                        int(sth_id),
-                        int(line.product_id.eplus_serial),
-                        int(source_id or 0),
-                        exp_date_str,
-                        round(float(qty_for_d), 4),
-                        rec._to_2dec(price_for_d),
-                        rec._to_2dec(cost_for_d),
-                        0,
-                        0,
-                        emp_code,
-                        itm_unit_val,
-                        rec._to_2dec(avg_cost_for_d),
-                        itm_nexist,
-                        0,
-                        0,
-                    )
-                    if qty_for_d < 0.0001:
-                        continue
-                    cur.execute(insert_d_sql, params_d)
-                    std_id += 1
-                    lines_count += 1
-            finally:
-                line.qty = original_qty
-                line.sell_price = original_price
+                params_d = (
+                    std_id,
+                    int(sth_id),
+                    int(line.product_id.eplus_serial),
+                    int(source_id or 0),
+                    exp_date_str,
+                    round(float(qty_for_d), 4),
+                    rec._to_2dec(price_for_d),
+                    rec._to_2dec(cost_for_d),
+                    0,
+                    0,
+                    emp_code,
+                    itm_unit_val,
+                    rec._to_2dec(avg_cost_for_d),
+                    itm_nexist,
+                    0,
+                    0,
+                )
+                if qty_for_d < 0.0001:
+                    continue
+                cur.execute(insert_d_sql, params_d)
+                std_id += 1
+                lines_count += 1
         return lines_count
 
     def _update_item_class_store(self, cur):
