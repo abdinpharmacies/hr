@@ -179,7 +179,7 @@ class OdooReplication(models.AbstractModel):
             # مفيش offset خالص – دايمًا 0
             server_updates = self._get_server_updates(domain, fields_to_get, 0, limit)
 
-            if not server_updates or server_updates[0] == init_server_updates[0]:
+            if not server_updates:
                 break  # مفيش records كمان بنفس الشروط
             if part > (parts + 1):
                 _logger.warning("Parts exceeded + 1")
