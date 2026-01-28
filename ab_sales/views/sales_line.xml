@@ -26,9 +26,5 @@
             <field name="res_model">ab_sales_line</field>
             <field name="view_mode">list,form</field>
         </record>
-
-        <menuitem id="ab_sales_line_menu" name="sales details" parent="sales_menu_root" action="ab_sales_line_action"
-                  sequence="3"/>
-
     </data>
 </odoo>

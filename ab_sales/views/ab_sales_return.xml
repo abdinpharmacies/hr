@@ -158,6 +158,6 @@
                   name="Sales Return"
                   parent="sales_menu_root"
                   action="ab_sales_return_header_action"
-                  sequence="900"/>
+                  sequence="300"/>
     </data>
 </odoo>
