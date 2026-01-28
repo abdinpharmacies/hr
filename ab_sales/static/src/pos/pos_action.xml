@@ -27,7 +27,7 @@
                     </button>
                 </div>
             </div>
-            <div class="o_ab_sales_pos_window_body">
+                <div class="o_ab_sales_pos_window_body">
                 <div class="o_ab_sales_pos_app">
             <aside t-attf-class="o_ab_sales_pos_sidebar #{state.sidebarCollapsed ? 'is-collapsed' : ''}">
                 <div class="o_ab_sales_pos_sidebar_header">
@@ -288,21 +288,25 @@
                             </div>
                         </div>
                         <div class="o_ab_sales_pos_top_actions">
-                            <button class="btn btn-outline-secondary o_ab_sales_pos_printer_btn"
-                                    type="button"
-                                    t-att-title="'Default printer: ' + (state.printerName || 'System dialog')"
-                                    t-on-click="openPrinterDialog">
-                                <i class="fa fa-print" aria-hidden="true"/>
-                                <span>Printer</span>
-                            </button>
-                            <button class="btn btn-outline-primary"
-                                    type="button"
-                                    t-on-click="printReceipt">
-                                <i class="fa fa-print" aria-hidden="true"/>
-                                <span>Print</span>
-                            </button>
-                            <span class="o_ab_sales_pos_printer_hint"
-                                  t-esc="state.printerName ? ('Default: ' + state.printerName) : 'Default: system dialog'"/>
+                            <div class="o_ab_sales_pos_action_stack">
+                                <button class="btn btn-outline-secondary o_ab_sales_pos_printer_btn"
+                                        type="button"
+                                        t-att-title="'Default printer: ' + (state.printerName || 'System dialog')"
+                                        t-on-click="openPrinterDialog">
+                                    <i class="fa fa-print" aria-hidden="true"/>
+                                    <span>Printer</span>
+                                </button>
+                                <button class="btn btn-outline-primary"
+                                        type="button"
+                                        t-on-click="printReceipt">
+                                    <i class="fa fa-print" aria-hidden="true"/>
+                                    <span>Print</span>
+                                </button>
+                            </div>
+                            <!--
+                                                        <span class="o_ab_sales_pos_printer_hint"
+                                                              t-esc="state.printerName ? ('Default: ' + state.printerName) : 'Default: system dialog'"/>
+                            -->
                             <button class="btn btn-success"
                                     type="button"
                                     t-on-click="submitCurrentBill"
@@ -314,6 +318,12 @@
                             </button>
                             <button class="btn btn-outline-danger" type="button" t-on-click="removeCurrentBill">
                                 <i class="fa fa-trash" aria-hidden="true"/>
+                            </button>
+                            <button class="btn btn-outline-secondary"
+                                    type="button"
+                                    t-on-click="openSalesHeaders">
+                                <i class="fa fa-list" aria-hidden="true"/>
+                                <span>Invoices</span>
                             </button>
                         </div>
                     </div>
@@ -484,8 +494,8 @@
             </main>
         </div>
     </div>
-            <div class="o_ab_sales_pos_window_resizer"
-                 t-on-pointerdown="onWindowResizeStart"/>
+                <div class="o_ab_sales_pos_window_resizer"
+                     t-on-pointerdown="onWindowResizeStart"/>
             </div>
         </t>
     </t>

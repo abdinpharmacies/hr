@@ -540,6 +540,12 @@
   flex-wrap: wrap;
 }
 
+.o_ab_sales_pos_action_stack {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .o_ab_sales_pos_top_actions .btn {
   display: inline-flex;
   align-items: center;

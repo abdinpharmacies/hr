@@ -162,11 +162,15 @@ class AbdinSalesReturnHeader(models.Model):
         try:
             cur = conn.cursor()
 
-            cur.execute(f"""
-                select total_bill_net from sales_trans_h where sth_id = {PARAM_STR}
-                """, sth_id)
-            total_bill_net = cur.fetchone()[0]
-            self.total_sales_net = total_bill_net
+            cur.execute(
+                f"SELECT total_bill_net FROM sales_trans_h WHERE sth_id = {PARAM_STR}",
+                (sth_id,),
+            )
+            row = cur.fetchone()
+            if not row:
+                raise UserError(_("Invoice %s not found in B-Connect.") % sth_id)
+            total_bill_net = row[0] if row[0] is not None else 0.0
+            self.total_sales_net = float(total_bill_net)
 
             # سطور الفاتورة من B-Connect
             cur.execute(f"""

@@ -446,6 +446,19 @@ class AbdinSalesHeader(models.Model):
             ),
         }
 
+    def action_open_form_dialog(self):
+        self.ensure_one()
+        view_id = self.env.ref("ab_sales.ab_sales_header_view_form", raise_if_not_found=False)
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Sales Header"),
+            "res_model": "ab_sales_header",
+            "res_id": self.id,
+            "view_mode": "form",
+            "views": [[view_id.id if view_id else False, "form"]],
+            "target": "new",
+        }
+
     def action_open_sales_return(self):
         self.ensure_one()
         if not self.store_id:
