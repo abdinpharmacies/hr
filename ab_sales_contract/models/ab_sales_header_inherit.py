@@ -3,7 +3,7 @@ import logging
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 
-from odoo.addons.ab_sales.models.ab_sales_header import _fifo_batches_for_line, PARAM_STR
+from odoo.addons.ab_sales.models.ab_sales_header import _fifo_batches_for_line, _parse_inventory_json, PARAM_STR
 
 
 class AbSalesHeaderContract(models.Model):
@@ -430,78 +430,79 @@ class AbSalesHeaderContract(models.Model):
                 uom_factor = 1.0
             use_small_unit = float(uom_factor or 0) <= 1.0
             qty_small = float(line.qty or 0) * float(uom_factor)
-            qty_big_for_fifo = qty_small / float(item_factor or 1.0)
-            if qty_big_for_fifo < 0.0001:
+            if qty_small < 0.0001:
                 continue
 
-            original_qty = line.qty
-            line.qty = qty_big_for_fifo
-            try:
-                batches = list(_fifo_batches_for_line(line, store_eplus=self.store_id.eplus_serial))
-                if not batches:
+            all_rows = _parse_inventory_json(line)
+            batches = list(_fifo_batches_for_line(
+                qty_small=qty_small,
+                product_eplus_serial=line.product_id.eplus_serial,
+                sell_price=line.sell_price,
+                all_rows=all_rows,
+                store_eplus=self.store_id.eplus_serial,
+                allow_fraction=line.product_id.allow_sell_fraction,
+            ))
+            if not batches:
+                continue
+
+            line_discount_pct = float(line.discount or 0.0)
+            line_discount_amount = 0  # float(line.ab_contract_discount_amount or 0.0)
+
+            def _batch_unit_values(qty_to_take, batch_price, batch_cost):
+                if use_small_unit:
+                    qty_for_d = float(qty_to_take or 0)
+                    itm_unit_val = 3
+                    price_for_d = batch_price / float(item_factor or 1.0)
+                    cost_for_d = batch_cost / float(item_factor or 1.0)
+                    avg_cost_for_d = (line.cost or 0.0) / float(item_factor or 1.0)
+                else:
+                    qty_for_d = float(qty_to_take or 0) / float(item_factor or 1.0)
+                    itm_unit_val = 1
+                    price_for_d = batch_price
+                    cost_for_d = batch_cost
+                    avg_cost_for_d = line.cost or 0.0
+                return qty_for_d, itm_unit_val, price_for_d, cost_for_d, avg_cost_for_d
+
+            batch_gross_total = 0.0
+            for _sid, _exp, qty_to_take, batch_price, batch_cost, _nexist in batches:
+                qty_for_d, _unit_val, price_for_d, _cost_for_d, _avg_cost_for_d = _batch_unit_values(
+                    qty_to_take, batch_price, batch_cost
+                )
+                batch_gross_total += float(qty_for_d) * float(price_for_d or 0.0)
+
+            for source_id, exp_date_str, qty_to_take, batch_price, batch_cost, itm_nexist in batches:
+                qty_for_d, itm_unit_val, price_for_d, cost_for_d, avg_cost_for_d = _batch_unit_values(
+                    qty_to_take, batch_price, batch_cost
+                )
+                if qty_for_d < 0.0001:
                     continue
 
-                line_discount_pct = float(line.discount or 0.0)
-                line_discount_amount = 0  # float(line.ab_contract_discount_amount or 0.0)
+                batch_gross = float(qty_for_d) * float(price_for_d or 0.0)
+                allocated_dis_mon = 0.0
+                if batch_gross_total > 0.0 and line_discount_amount:
+                    allocated_dis_mon = (batch_gross / batch_gross_total) * line_discount_amount
 
-                def _batch_unit_values(qty_to_take, batch_price, batch_cost):
-                    qty_small_take = float(qty_to_take or 0) * float(item_factor or 1.0)
-                    if use_small_unit:
-                        qty_for_d = qty_small_take
-                        itm_unit_val = 3
-                        price_for_d = batch_price / float(item_factor or 1.0)
-                        cost_for_d = batch_cost / float(item_factor or 1.0)
-                        avg_cost_for_d = (line.cost or 0.0) / float(item_factor or 1.0)
-                    else:
-                        qty_for_d = float(qty_to_take or 0)
-                        itm_unit_val = 1
-                        price_for_d = batch_price
-                        cost_for_d = batch_cost
-                        avg_cost_for_d = line.cost or 0.0
-                    return qty_for_d, itm_unit_val, price_for_d, cost_for_d, avg_cost_for_d
-
-                batch_gross_total = 0.0
-                for _sid, _exp, qty_to_take, batch_price, batch_cost, _nexist in batches:
-                    qty_for_d, _unit_val, price_for_d, _cost_for_d, _avg_cost_for_d = _batch_unit_values(
-                        qty_to_take, batch_price, batch_cost
-                    )
-                    batch_gross_total += float(qty_for_d) * float(price_for_d or 0.0)
-
-                for source_id, exp_date_str, qty_to_take, batch_price, batch_cost, itm_nexist in batches:
-                    qty_for_d, itm_unit_val, price_for_d, cost_for_d, avg_cost_for_d = _batch_unit_values(
-                        qty_to_take, batch_price, batch_cost
-                    )
-                    if qty_for_d < 0.0001:
-                        continue
-
-                    batch_gross = float(qty_for_d) * float(price_for_d or 0.0)
-                    allocated_dis_mon = 0.0
-                    if batch_gross_total > 0.0 and line_discount_amount:
-                        allocated_dis_mon = (batch_gross / batch_gross_total) * line_discount_amount
-
-                    params_d = (
-                        std_id,
-                        int(sth_id),
-                        int(line.product_id.eplus_serial),
-                        int(source_id or 0),
-                        exp_date_str,
-                        round(float(qty_for_d), 4),
-                        self._to_2dec(price_for_d),
-                        self._to_2dec(cost_for_d),
-                        self._to_2dec(allocated_dis_mon),
-                        self._to_2dec(line_discount_pct),
-                        emp_code,
-                        itm_unit_val,
-                        self._to_2dec(avg_cost_for_d),
-                        itm_nexist,
-                        0,
-                        0,
-                    )
-                    cur.execute(insert_d_sql, params_d)
-                    std_id += 1
-                    lines_count += 1
-            finally:
-                line.qty = original_qty
+                params_d = (
+                    std_id,
+                    int(sth_id),
+                    int(line.product_id.eplus_serial),
+                    int(source_id or 0),
+                    exp_date_str,
+                    round(float(qty_for_d), 4),
+                    self._to_2dec(price_for_d),
+                    self._to_2dec(cost_for_d),
+                    self._to_2dec(allocated_dis_mon),
+                    self._to_2dec(line_discount_pct),
+                    emp_code,
+                    itm_unit_val,
+                    self._to_2dec(avg_cost_for_d),
+                    itm_nexist,
+                    0,
+                    0,
+                )
+                cur.execute(insert_d_sql, params_d)
+                std_id += 1
+                lines_count += 1
 
         return lines_count
 
