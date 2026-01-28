@@ -12,10 +12,6 @@ class CustomerContracts(models.Model):
     max_bill_value = fields.Float()
     paid_percentage = fields.Float()
     paid_amount = fields.Float()
-    max_company_to_pay = fields.Float(
-        string="Max Company Pay",
-        help="Optional cap on the company share after discount; any excess is paid by the customer.",
-    )
     discount_percentage_rule = fields.Selection(
         [('person', 'Person'), ('company', 'Company'), ('all', 'All')], default='company')
     # extra_discount = fields.Integer()

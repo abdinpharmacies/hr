@@ -39,7 +39,6 @@
                     <field name="paid_amount"/>
                     <field name="discount_percentage_rule"/>
                     <field name="max_bill_value"/>
-                    <field name="max_company_to_pay"/>
                     <field name="eplus_cust_id"/>
                     <field name="eplus_cust_code"/>
                 </list>
@@ -64,7 +63,6 @@
                                 <field name="paid_amount"/>
                                 <field name="discount_percentage_rule"/>
                                 <field name="max_bill_value"/>
-                                <field name="max_company_to_pay"/>
                             </group>
                         </group>
                         <group string="Default Discounts">

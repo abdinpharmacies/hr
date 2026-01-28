@@ -3,7 +3,7 @@ import logging
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 
-from odoo.addons.ab_sales.models.ab_sales_header import _fifo_batches_for_line, _parse_inventory_json, PARAM_STR
+from odoo.addons.ab_sales.models.ab_sales_header import PARAM_STR
 
 
 class AbSalesHeaderContract(models.Model):
@@ -229,35 +229,33 @@ class AbSalesHeaderContract(models.Model):
                         base_customer = 0.0
 
                     base_company = cap - base_customer
-                    net_cap = cap - rec.discount
+                    cap_discount = 0.0
+                    if gross_total > 0.0 and rec.discount:
+                        cap_discount = rec.discount * (cap / gross_total)
+                    cap_discount = min(cap, max(0.0, cap_discount))
+                    net_cap = cap - cap_discount
 
                     if discount_rule == "person":
-                        cust_pay = max(0.0, base_customer - rec.discount)
-                        cust_pay = min(net_cap, cust_pay)
-                        company_pay = net_cap - cust_pay
+                        cust_pay_cap = max(0.0, base_customer - cap_discount)
+                        cust_pay_cap = min(net_cap, cust_pay_cap)
+                        company_pay = net_cap - cust_pay_cap
                     elif discount_rule == "all":
                         if cap > 0.0:
-                            customer_discount = rec.discount * (base_customer / cap)
+                            customer_discount = cap_discount * (base_customer / cap)
                         else:
                             customer_discount = 0.0
-                        cust_pay = max(0.0, base_customer - customer_discount)
-                        cust_pay = min(net_cap, cust_pay)
-                        company_pay = net_cap - cust_pay
+                        cust_pay_cap = max(0.0, base_customer - customer_discount)
+                        cust_pay_cap = min(net_cap, cust_pay_cap)
+                        company_pay = net_cap - cust_pay_cap
                     else:
-                        company_pay = max(0.0, base_company - rec.discount)
+                        company_pay = max(0.0, base_company - cap_discount)
                         company_pay = min(net_cap, company_pay)
-                        cust_pay = net_cap - company_pay
+                        cust_pay_cap = net_cap - company_pay
 
-                    cust_pay += overage
+                    cust_pay = cust_pay_cap + overage
                 else:
                     cust_pay = base_cust_pay
                     company_pay = base_company_pay
-
-                company_cap = float(rec.contract_id.max_company_to_pay or 0.0)
-                if company_cap > 0.0 and company_pay > company_cap:
-                    shift = company_pay - company_cap
-                    cust_pay += shift
-                    company_pay = company_cap
 
                 rec.total_after_discount = total_after_discount
                 rec.cust_pay = cust_pay
@@ -320,6 +318,48 @@ class AbSalesHeaderContract(models.Model):
             else:
                 total_bill_after_disc += gross_line
                 total_bill_net += gross_line
+
+        if self.contract_id:
+            cap = float(self.contract_id.max_bill_value or 0.0)
+            if 0.0 < cap < total_bill:
+                overage = total_bill - cap
+                paid_percentage = float(self.contract_id.paid_percentage or 0.0)
+                paid_amount = float(self.contract_id.paid_amount or 0.0)
+                discount_rule = self.contract_id.discount_percentage_rule or "company"
+
+                if paid_percentage > 0.0:
+                    base_customer = cap * (paid_percentage / 100.0)
+                elif paid_amount > 0.0:
+                    base_customer = min(paid_amount, cap)
+                else:
+                    base_customer = 0.0
+
+                base_company = cap - base_customer
+                discount_total = max(0.0, total_bill - total_bill_after_disc)
+                cap_discount = 0.0
+                if total_bill > 0.0 and discount_total:
+                    cap_discount = discount_total * (cap / total_bill)
+                cap_discount = min(cap, max(0.0, cap_discount))
+                net_cap = cap - cap_discount
+
+                if discount_rule == "person":
+                    cust_pay_cap = max(0.0, base_customer - cap_discount)
+                    cust_pay_cap = min(net_cap, cust_pay_cap)
+                    company_pay = net_cap - cust_pay_cap
+                elif discount_rule == "all":
+                    if cap > 0.0:
+                        customer_discount = cap_discount * (base_customer / cap)
+                    else:
+                        customer_discount = 0.0
+                    cust_pay_cap = max(0.0, base_customer - customer_discount)
+                    cust_pay_cap = min(net_cap, cust_pay_cap)
+                    company_pay = net_cap - cust_pay_cap
+                else:
+                    company_pay = max(0.0, base_company - cap_discount)
+                    company_pay = min(net_cap, company_pay)
+                    cust_pay_cap = net_cap - company_pay
+
+                total_bill_net = cust_pay_cap + overage
 
         total_des_mon = max(0.0, total_bill - total_bill_after_disc)
         total_dis_per = 0.0 if not total_bill else (total_des_mon / total_bill) * 100.0
@@ -384,127 +424,19 @@ class AbSalesHeaderContract(models.Model):
                 (int(contract_customer_id), int(sth_id)),
             )
 
-    def _insert_sales_trans_d(self, cur, sth_id, emp_code):
-        """
-        Override `ab_sales` insertion to include contract discounts on item rows when a contract is set.
-
-        We keep the original behavior for non-contract bills.
-        """
-        self.ensure_one()
+    def _get_sales_trans_d_discount(self, line, batch, batch_gross_total):
         if not self.contract_id:
-            return super()._insert_sales_trans_d(cur, sth_id, emp_code)
+            return super()._get_sales_trans_d_discount(line, batch, batch_gross_total)
 
-        insert_d_sql = f"""
-            INSERT INTO sales_trans_d (
-                std_id,
-                sth_id,
-                itm_id,
-                c_id,
-                exp_date,
-                qnty,
-                itm_sell,
-                itm_cost,
-                itm_dis_mon,
-                itm_dis_per,
-                sec_insert_uid,
-                itm_unit,
-                itm_aver_cost,
-                itm_nexist,
-                std_itm_origin,
-                itm_tax
-            )
-            VALUES (
-                {PARAM_STR},{PARAM_STR},{PARAM_STR},{PARAM_STR},{PARAM_STR},{PARAM_STR},
-                {PARAM_STR},{PARAM_STR},{PARAM_STR},{PARAM_STR},{PARAM_STR},{PARAM_STR},
-                {PARAM_STR},{PARAM_STR},{PARAM_STR},{PARAM_STR}
-            )
-        """
+        line_discount_pct = float(line.discount or 0.0)
+        line_discount_amount = 0  # float(line.ab_contract_discount_amount or 0.0)
 
-        std_id = 1
-        lines_count = 0
+        allocated_dis_mon = 0.0
+        if batch_gross_total > 0.0 and line_discount_amount:
+            batch_gross = float(batch["qty_for_d"]) * float(batch["price_for_d"] or 0.0)
+            allocated_dis_mon = (batch_gross / batch_gross_total) * line_discount_amount
 
-        for line in self.line_ids:
-            item_factor = self._get_item_catalog_factor(cur, line.product_id.eplus_serial)
-            uom_factor = line.uom_id.factor if line.uom_id and line.uom_id.factor else item_factor
-            if not uom_factor:
-                uom_factor = 1.0
-            use_small_unit = float(uom_factor or 0) <= 1.0
-            qty_small = float(line.qty or 0) * float(uom_factor)
-            if qty_small < 0.0001:
-                continue
-
-            all_rows = _parse_inventory_json(line)
-            batches = list(_fifo_batches_for_line(
-                qty_small=qty_small,
-                product_eplus_serial=line.product_id.eplus_serial,
-                sell_price=line.sell_price,
-                all_rows=all_rows,
-                store_eplus=self.store_id.eplus_serial,
-                allow_fraction=line.product_id.allow_sell_fraction,
-            ))
-            if not batches:
-                continue
-
-            line_discount_pct = float(line.discount or 0.0)
-            line_discount_amount = 0  # float(line.ab_contract_discount_amount or 0.0)
-
-            def _batch_unit_values(qty_to_take, batch_price, batch_cost):
-                if use_small_unit:
-                    qty_for_d = float(qty_to_take or 0)
-                    itm_unit_val = 3
-                    price_for_d = batch_price / float(item_factor or 1.0)
-                    cost_for_d = batch_cost / float(item_factor or 1.0)
-                    avg_cost_for_d = (line.cost or 0.0) / float(item_factor or 1.0)
-                else:
-                    qty_for_d = float(qty_to_take or 0) / float(item_factor or 1.0)
-                    itm_unit_val = 1
-                    price_for_d = batch_price
-                    cost_for_d = batch_cost
-                    avg_cost_for_d = line.cost or 0.0
-                return qty_for_d, itm_unit_val, price_for_d, cost_for_d, avg_cost_for_d
-
-            batch_gross_total = 0.0
-            for _sid, _exp, qty_to_take, batch_price, batch_cost, _nexist in batches:
-                qty_for_d, _unit_val, price_for_d, _cost_for_d, _avg_cost_for_d = _batch_unit_values(
-                    qty_to_take, batch_price, batch_cost
-                )
-                batch_gross_total += float(qty_for_d) * float(price_for_d or 0.0)
-
-            for source_id, exp_date_str, qty_to_take, batch_price, batch_cost, itm_nexist in batches:
-                qty_for_d, itm_unit_val, price_for_d, cost_for_d, avg_cost_for_d = _batch_unit_values(
-                    qty_to_take, batch_price, batch_cost
-                )
-                if qty_for_d < 0.0001:
-                    continue
-
-                batch_gross = float(qty_for_d) * float(price_for_d or 0.0)
-                allocated_dis_mon = 0.0
-                if batch_gross_total > 0.0 and line_discount_amount:
-                    allocated_dis_mon = (batch_gross / batch_gross_total) * line_discount_amount
-
-                params_d = (
-                    std_id,
-                    int(sth_id),
-                    int(line.product_id.eplus_serial),
-                    int(source_id or 0),
-                    exp_date_str,
-                    round(float(qty_for_d), 4),
-                    self._to_2dec(price_for_d),
-                    self._to_2dec(cost_for_d),
-                    self._to_2dec(allocated_dis_mon),
-                    self._to_2dec(line_discount_pct),
-                    emp_code,
-                    itm_unit_val,
-                    self._to_2dec(avg_cost_for_d),
-                    itm_nexist,
-                    0,
-                    0,
-                )
-                cur.execute(insert_d_sql, params_d)
-                std_id += 1
-                lines_count += 1
-
-        return lines_count
+        return allocated_dis_mon, line_discount_pct
 
     # -------------------------------------------------------------------------
     # Safety validation
