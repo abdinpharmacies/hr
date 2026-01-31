@@ -6,7 +6,7 @@
                     relation="props.relation"
                     value="props.value"
                     update="props.onUpdate"
-                    domain="props.domain"
+                    domain="domainGetter"
                     context="props.context"
                     placeholder="props.placeholder"
                     string="props.string"

@@ -10,7 +10,7 @@ export class ABMany2one extends Component {
         relation: String,
         value: { type: [Object, Boolean], optional: true },
         onUpdate: Function,
-        domain: { type: Function, optional: true },
+        domain: { type: [Function, Array], optional: true },
         context: { type: Object, optional: true },
         placeholder: { type: String, optional: true },
         string: { type: String, optional: true },
@@ -22,6 +22,16 @@ export class ABMany2one extends Component {
         searchThreshold: { type: Number, optional: true },
         searchMoreLabel: { type: String, optional: true },
     };
+
+    get domainGetter() {
+        return () => {
+            const domain = this.props.domain;
+            if (typeof domain === "function") {
+                return domain() || [];
+            }
+            return domain || [];
+        };
+    }
 
     clearValue(ev) {
         ev.preventDefault();
