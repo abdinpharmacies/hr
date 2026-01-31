@@ -15,7 +15,15 @@ class AbdinProduct(models.Model):
     product_card_name = fields.Char(related='product_card_id.name', readonly=False, string="Name")
     name = fields.Char(store=True, readonly=True, string="Full Name")
     default_price = fields.Float(digits=(16, 2), default=0)
+    default_reference_price = fields.Float(digits=(16, 2), default=0,
+                                           compute='_compute_default_reference',
+                                           store=True,
+                                           compute_sudo=True)
     default_cost = fields.Float(digits=(16, 2), default=0)
+    default_reference_cost = fields.Float(digits=(16, 2), default=0,
+                                          compute='_compute_default_reference',
+                                          store=True,
+                                          compute_sudo=True)
     tag_ids = fields.Many2many(comodel_name='ab_product_tag', relation='ab_product_product_tag', column1='product_id',
                                column2='tag_id')
     barcode_ids = fields.Many2many(comodel_name='ab_product_barcode', relation='ab_product_barcode_rel',
@@ -46,6 +54,12 @@ class AbdinProduct(models.Model):
     u_s_name = fields.Char()
 
     product_search = fields.Char(compute='_compute_product_search', search='_search_product_search')
+
+    @api.depends('default_price', 'default_cost', 'u_s_num')
+    def _compute_default_reference(self):
+        for rec in self:
+            rec.default_reference_price = rec.default_price / (rec.u_s_num or 1)
+            rec.default_reference_cost = rec.default_cost / (rec.u_s_num or 1)
 
     def _compute_product_search(self):
         for rec in self:

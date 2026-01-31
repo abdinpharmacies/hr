@@ -10,7 +10,9 @@
                     <field name="code"/>
                     <field name="name"/>
                     <field name="default_price"/>
+                    <field name="default_reference_price"/>
                     <field name="default_cost" optional="hide"/>
+                    <field name="default_reference_cost" optional="hide"/>
                     <field name="uom_category_id" optional="hide"/>
                     <field name="uom_id" optional="hide"/>
                     <!--                    <field name="unit_l_id" string="Large Unit" optional="hide"/>-->
@@ -38,7 +40,9 @@
                         <group string="Product Basic">
                             <field name="name"/>
                             <field name="default_price"/>
+                            <field name="default_reference_price"/>
                             <field name="default_cost"/>
+                            <field name="default_reference_cost"/>
                         </group>
                         <button name="btn_edit_product_main_data" type="object" icon="fa-edit"
                                 class="btn-primary"/>
