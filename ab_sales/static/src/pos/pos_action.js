@@ -575,9 +575,12 @@ class AbSalesPosAction extends Component {
         if (line.uom_id) {
             const selectedFactor = await this._getUomFactor(line.uom_id);
             const defaultUomId = line.default_uom_id || line.uom_id;
-            let defaultFactor = parseFloat(line.default_uom_factor || 0) || 0;
-            if (!defaultFactor && defaultUomId) {
-                defaultFactor = await this._getUomFactor(defaultUomId);
+            const defaultFactor = defaultUomId ? await this._getUomFactor(defaultUomId) : 0;
+            if (defaultFactor > 0) {
+                line.default_uom_factor = defaultFactor;
+            }
+            if (selectedFactor > 0) {
+                line.uom_factor = selectedFactor;
             }
             if (selectedFactor > 0 && defaultFactor > 0) {
                 const ratio = selectedFactor / defaultFactor;
@@ -1594,7 +1597,11 @@ class AbSalesPosAction extends Component {
                 this._uomFactorCache.set(defaultUomId, defaultUomFactor);
             }
             line.default_uom_id = line.default_uom_id || defaultUomId;
-            line.default_uom_factor = line.default_uom_factor || defaultUomFactor || 1;
+            if (defaultUomFactor > 0) {
+                line.default_uom_factor = defaultUomFactor;
+            } else if (!line.default_uom_factor) {
+                line.default_uom_factor = 1;
+            }
             if (line.default_uom_id && line.default_uom_factor > 0) {
                 this._uomFactorCache.set(line.default_uom_id, line.default_uom_factor);
             }
