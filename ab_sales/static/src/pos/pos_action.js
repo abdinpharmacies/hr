@@ -64,6 +64,7 @@ class AbSalesPosStoreDialog extends Component {
     static props = {
         stores: Array,
         defaultStoreCode: {type: String, optional: true},
+        domain: {type: Array, optional: true},
         onSelect: Function,
         close: Function,
     };
@@ -81,6 +82,11 @@ class AbSalesPosStoreDialog extends Component {
                 };
             }
         }
+        this.storeDomain = this.storeDomain.bind(this);
+    }
+
+    storeDomain() {
+        return this.props.domain || [["allow_sale", "=", true]];
     }
 
     onStoreUpdate(value) {
@@ -522,6 +528,7 @@ class AbSalesPosAction extends Component {
         this.dialog.add(AbSalesPosStoreDialog, {
             stores: this.state.stores,
             defaultStoreCode: this.state.defaultStoreCode,
+            domain: this.storeDomain(),
             onSelect: (storeId) => this.createNewBill(storeId),
         });
     }

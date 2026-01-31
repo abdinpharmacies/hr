@@ -435,7 +435,7 @@
                             relation="'ab_store'"
                             value="state.store"
                             update="onStoreUpdate"
-                            domain="() => [['allow_sale', '=', true]]"
+                            domain="storeDomain"
                             placeholder="'Select store...'"
                             canCreate="false"
                             canCreateEdit="false"
