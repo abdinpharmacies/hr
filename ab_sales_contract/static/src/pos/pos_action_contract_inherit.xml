@@ -3,7 +3,7 @@
     <t t-name="ab_sales_contract.PosActionContractInherit"
        t-inherit="ab_sales.PosAction"
        t-inherit-mode="extension">
-        <xpath expr="//div[contains(@class, 'o_ab_sales_pos_top_group')][.//button[@t-on-click='toggleCustomerDetails']]" position="before">
+        <xpath expr="//div[contains(@class, 'o_ab_sales_pos_customer_group')]" position="before">
             <div class="o_ab_sales_pos_top_group o_ab_sales_pos_contract_group">
                 <div class="o_ab_sales_pos_field_row">
                     <ABMany2one

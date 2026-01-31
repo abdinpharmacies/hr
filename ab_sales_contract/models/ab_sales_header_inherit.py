@@ -381,6 +381,8 @@ class AbSalesHeaderContract(models.Model):
         if not self.contract_id:
             return sth_id
 
+        insurance_name = self.customer_insurance_name
+        insurance_number = self.customer_insurance_number
         contract = self.contract_id
         contract_serial = getattr(contract, "eplus_serial", False) or contract.id or 0
         contract_customer_id = contract.eplus_cust_id
@@ -392,7 +394,9 @@ class AbSalesHeaderContract(models.Model):
         update_sql = f"""
             UPDATE sales_trans_h
                SET fh_contract_id = {PARAM_STR},
-                   fh_company_part = {PARAM_STR}
+                   fh_company_part = {PARAM_STR},
+                   fh_medins_rec_name = {PARAM_STR},
+                   fh_medins_ins_num = {PARAM_STR}
              WHERE sth_id = {PARAM_STR}
         """
         cur.execute(
@@ -400,6 +404,8 @@ class AbSalesHeaderContract(models.Model):
             (
                 contract_serial,
                 self._to_2dec(float(self.company_pay or 0.0)),
+                insurance_name,
+                insurance_number,
                 int(sth_id),
             ),
         )
