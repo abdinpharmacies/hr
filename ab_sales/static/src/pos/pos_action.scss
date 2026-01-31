@@ -125,6 +125,54 @@
   display: none;
 }
 
+.o_ab_sales_pos_customer_line {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--pos-muted);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.o_ab_sales_pos_customer_line .sep {
+  color: var(--pos-muted);
+  opacity: 0.6;
+}
+
+.o_ab_sales_pos_submit_dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.o_ab_sales_pos_submit_section {
+  padding: 12px 14px;
+  border: 1px solid var(--pos-border);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.o_ab_sales_pos_section_title {
+  font-weight: 600;
+  font-size: 13px;
+  color: #0f172a;
+  margin-bottom: 8px;
+}
+
+.o_ab_sales_pos_submit_message {
+  color: #b91c1c;
+  font-size: 13px;
+}
+
+.o_ab_sales_pos_submit_footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .o_ab_sales_pos_sidebar {
   width: var(--pos-sidebar-width);
   min-width: 220px;

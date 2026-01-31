@@ -97,9 +97,154 @@ class AbSalesPosStoreDialog extends Component {
     }
 }
 
+class AbSalesPosSubmitDialog extends Component {
+    static template = "ab_sales.PosSubmitDialog";
+    static components = {Dialog};
+    static props = {
+        bill: Object,
+        onSubmit: Function,
+        close: Function,
+    };
+
+    setup() {
+        const header = this.props.bill?.header || {};
+        this.state = useState({
+            invoice_address: header.invoice_address || header.customer_address || "",
+            new_customer_name: header.new_customer_name || "",
+            new_customer_phone: header.new_customer_phone || "",
+            new_customer_address: header.new_customer_address || "",
+            customer_insurance_name: header.customer_insurance_name || "",
+            customer_insurance_number: header.customer_insurance_number || "",
+            description: header.description || "",
+            errors: {},
+            message: "",
+        });
+        this.addressRef = useRef("billAddress");
+        this.newNameRef = useRef("newCustomerName");
+        this.insuranceNameRef = useRef("insuranceName");
+        this.onAddressInput = this.onAddressInput.bind(this);
+        this.onNewCustomerNameInput = this.onNewCustomerNameInput.bind(this);
+        this.onNewCustomerPhoneInput = this.onNewCustomerPhoneInput.bind(this);
+        this.onNewCustomerAddressInput = this.onNewCustomerAddressInput.bind(this);
+        this.onInsuranceNameInput = this.onInsuranceNameInput.bind(this);
+        this.onInsuranceNumberInput = this.onInsuranceNumberInput.bind(this);
+        this.onDescriptionInput = this.onDescriptionInput.bind(this);
+        this.submit = this.submit.bind(this);
+        this._onKeydown = this._onKeydown.bind(this);
+
+        useExternalListener(window, "keydown", this._onKeydown, {capture: true});
+
+        onMounted(() => {
+            const headerId = this.props.bill?.header?.customer_id;
+            const target = headerId ? this.addressRef.el : this.newNameRef.el;
+            if (target) {
+                target.focus();
+                if (typeof target.select === "function") {
+                    target.select();
+                }
+            }
+        });
+    }
+
+    _onKeydown(ev) {
+        if (ev.key !== "F10") {
+            return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        this.submit();
+    }
+
+    onAddressInput(ev) {
+        this.state.invoice_address = ev.target.value || "";
+    }
+
+    onNewCustomerNameInput(ev) {
+        this.state.new_customer_name = ev.target.value || "";
+    }
+
+    onNewCustomerPhoneInput(ev) {
+        this.state.new_customer_phone = ev.target.value || "";
+    }
+
+    onNewCustomerAddressInput(ev) {
+        this.state.new_customer_address = ev.target.value || "";
+    }
+
+    onInsuranceNameInput(ev) {
+        this.state.customer_insurance_name = ev.target.value || "";
+    }
+
+    onInsuranceNumberInput(ev) {
+        this.state.customer_insurance_number = ev.target.value || "";
+    }
+
+    onDescriptionInput(ev) {
+        this.state.description = ev.target.value || "";
+    }
+
+    _validate() {
+        const header = this.props.bill?.header || {};
+        const errors = {};
+        const hasCustomer = !!header.customer_id;
+        const hasContract = !!header.contract_id;
+
+        if (!hasCustomer) {
+            if (!(this.state.new_customer_name || "").trim()) {
+                errors.new_customer_name = true;
+            }
+            if (!(this.state.new_customer_phone || "").trim()) {
+                errors.new_customer_phone = true;
+            }
+            if (!(this.state.new_customer_address || "").trim()) {
+                errors.new_customer_address = true;
+            }
+        }
+        if (hasContract) {
+            if (!(this.state.customer_insurance_name || "").trim()) {
+                errors.customer_insurance_name = true;
+            }
+            if (!(this.state.customer_insurance_number || "").trim()) {
+                errors.customer_insurance_number = true;
+            }
+        }
+        this.state.errors = errors;
+        this.state.message = Object.keys(errors).length
+            ? "Please fill the required fields."
+            : "";
+        return !Object.keys(errors).length;
+    }
+
+    async submit() {
+        if (!this._validate()) {
+            return;
+        }
+        if (this.props.onSubmit) {
+            await this.props.onSubmit({
+                invoice_address: this.state.invoice_address,
+                new_customer_name: this.state.new_customer_name,
+                new_customer_phone: this.state.new_customer_phone,
+                new_customer_address: this.state.new_customer_address,
+                customer_insurance_name: this.state.customer_insurance_name,
+                customer_insurance_number: this.state.customer_insurance_number,
+                description: this.state.description,
+            });
+        }
+        if (this.props.close) {
+            this.props.close();
+        }
+    }
+
+    cancel() {
+        if (this.props.close) {
+            this.props.close();
+        }
+    }
+}
+
 class AbSalesPosAction extends Component {
     static template = "ab_sales.PosAction";
-    static components = {Dialog, ABMany2one};
+    static components = {Dialog, ABMany2one, AbSalesPosSubmitDialog};
 
     setup() {
         this.orm = useService("orm");
@@ -180,6 +325,10 @@ class AbSalesPosAction extends Component {
         this.removeCurrentBill = this.removeCurrentBill.bind(this);
         this.openNewBillDialog = this.openNewBillDialog.bind(this);
         this.updateHeaderField = this.updateHeaderField.bind(this);
+        this._openSubmitDialog = this._openSubmitDialog.bind(this);
+        this._applySubmitDialog = this._applySubmitDialog.bind(this);
+        this._submitBillInternal = this._submitBillInternal.bind(this);
+        this._buildSubmitHeader = this._buildSubmitHeader.bind(this);
         this.toggleStoreDetails = this.toggleStoreDetails.bind(this);
         this.toggleCustomerDetails = this.toggleCustomerDetails.bind(this);
         this.toggleBillDetails = this.toggleBillDetails.bind(this);
@@ -369,6 +518,8 @@ class AbSalesPosAction extends Component {
                 new_customer_name: "",
                 new_customer_phone: "",
                 new_customer_address: "",
+                customer_insurance_name: "",
+                customer_insurance_number: "",
                 customer_mode: "current",
             },
             lines: [],
@@ -424,6 +575,8 @@ class AbSalesPosAction extends Component {
         normalized.header.new_customer_name = normalized.header.new_customer_name || "";
         normalized.header.new_customer_phone = normalized.header.new_customer_phone || "";
         normalized.header.new_customer_address = normalized.header.new_customer_address || "";
+        normalized.header.customer_insurance_name = normalized.header.customer_insurance_name || "";
+        normalized.header.customer_insurance_number = normalized.header.customer_insurance_number || "";
         normalized.header.customer_name = normalized.header.customer_name || "";
         normalized.header.customer_address = normalized.header.customer_address || "";
         normalized.header.customer_mobile = normalized.header.customer_mobile || "";
@@ -506,6 +659,61 @@ class AbSalesPosAction extends Component {
         bill.header[field] = value;
         bill.updated_at = new Date().toISOString();
         this.persistCache();
+    }
+
+    _openSubmitDialog(bill) {
+        if (!bill) {
+            return;
+        }
+        this.dialog.add(AbSalesPosSubmitDialog, {
+            bill,
+            onSubmit: async (payload) => {
+                await this._applySubmitDialog(bill, payload);
+                await this._submitBillInternal(bill);
+            },
+        });
+    }
+
+    _applySubmitDialog(bill, payload) {
+        if (!bill) {
+            return;
+        }
+        const header = bill.header || {};
+        const hasCustomer = !!header.customer_id;
+
+        if (hasCustomer) {
+            header.customer_mode = "current";
+            header.invoice_address = (payload?.invoice_address || "").trim();
+            header.new_customer_name = "";
+            header.new_customer_phone = "";
+            header.new_customer_address = "";
+        } else {
+            header.customer_mode = "new";
+            header.new_customer_name = (payload?.new_customer_name || "").trim();
+            header.new_customer_phone = (payload?.new_customer_phone || "").trim();
+            header.new_customer_address = (payload?.new_customer_address || "").trim();
+        }
+
+        header.customer_insurance_name = (payload?.customer_insurance_name || "").trim();
+        header.customer_insurance_number = (payload?.customer_insurance_number || "").trim();
+        header.description = (payload?.description || "").trim();
+
+        bill.updated_at = new Date().toISOString();
+        this.persistCache();
+    }
+
+    _buildSubmitHeader(bill) {
+        return {
+            store_id: bill.header.store_id,
+            description: bill.header.description,
+            customer_id: bill.header.customer_id,
+            invoice_address: bill.header.invoice_address,
+            new_customer_name: bill.header.new_customer_name,
+            new_customer_phone: bill.header.new_customer_phone,
+            new_customer_address: bill.header.new_customer_address,
+            customer_insurance_name: bill.header.customer_insurance_name,
+            customer_insurance_number: bill.header.customer_insurance_number,
+        };
     }
 
     storeValue() {
@@ -1760,21 +1968,23 @@ class AbSalesPosAction extends Component {
 
     async submitCurrentBill() {
         const bill = this.currentBill;
+        if (!bill || this.state.submitting) {
+            return;
+        }
+        if (document.body.classList.contains("modal-open")) {
+            return;
+        }
+        this._openSubmitDialog(bill);
+    }
+
+    async _submitBillInternal(bill) {
         if (!bill) {
             return;
         }
         this.state.submitting = true;
         const storeId = bill.header?.store_id;
         try {
-            const header = {
-                store_id: bill.header.store_id,
-                description: bill.header.description,
-                customer_id: bill.header.customer_id,
-                invoice_address: bill.header.invoice_address,
-                new_customer_name: bill.header.new_customer_name,
-                new_customer_phone: bill.header.new_customer_phone,
-                new_customer_address: bill.header.new_customer_address,
-            };
+            const header = this._buildSubmitHeader(bill);
             const lines = bill.lines.map((line) => ({
                 product_id: line.product_id,
                 qty_str: line.qty_str || DEFAULT_QTY,

@@ -337,6 +337,8 @@ class AbdinSalesHeader(models.Model):
     new_customer_name = fields.Char()
     new_customer_phone = fields.Char()
     new_customer_address = fields.Char()
+    customer_insurance_name = fields.Char()
+    customer_insurance_number = fields.Char()
 
     notice_header_ids = fields.Many2many(
         'ab_sales_return_header',
