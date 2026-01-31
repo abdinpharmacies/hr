@@ -9,6 +9,12 @@
                 <div class="o_ab_sales_pos_window_controls">
                     <button class="btn btn-light btn-sm"
                             type="button"
+                            title="Full Screen"
+                            t-on-click="toggleFullScreen">
+                        <i class="fa fa-expand" aria-hidden="true"/>
+                    </button>
+                    <button class="btn btn-light btn-sm"
+                            type="button"
                             title="Minimize"
                             t-on-click="toggleWindowMinimize">
                         <i class="fa fa-window-minimize" aria-hidden="true"/>

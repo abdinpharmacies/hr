@@ -213,6 +213,7 @@ class AbSalesPosAction extends Component {
         this.onWindowResizeStart = this.onWindowResizeStart.bind(this);
         this.toggleWindowMinimize = this.toggleWindowMinimize.bind(this);
         this.toggleWindowMaximize = this.toggleWindowMaximize.bind(this);
+        this.toggleFullScreen = this.toggleFullScreen.bind(this);
         this.closeWindow = this.closeWindow.bind(this);
         this.windowStyle = this.windowStyle.bind(this);
         this._applyPosScale = this._applyPosScale.bind(this);
@@ -1936,6 +1937,21 @@ class AbSalesPosAction extends Component {
         }
         this.state.windowMaximized = true;
         this.state.windowMinimized = false;
+    }
+
+    async toggleFullScreen() {
+        if (typeof document === "undefined") {
+            return;
+        }
+        try {
+            if (!document.fullscreenElement) {
+                await document.documentElement.requestFullscreen();
+            } else {
+                await document.exitFullscreen();
+            }
+        } catch {
+            this.notification.add("Fullscreen not available.", {type: "warning"});
+        }
     }
 
     closeWindow() {
