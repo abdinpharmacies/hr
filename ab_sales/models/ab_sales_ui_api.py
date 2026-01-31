@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from odoo import api, fields, models, _
+from odoo.tools import config
 from odoo.exceptions import UserError
 
 
@@ -12,6 +13,8 @@ class AbSalesUiApi(models.TransientModel):
     _POS_PRINTER_PARAM = "ab_sales.pos_printer_name"
     _POS_RECEIPT_HEADER_PARAM = "ab_sales.pos_receipt_header"
     _POS_RECEIPT_FOOTER_PARAM = "ab_sales.pos_receipt_footer"
+    _ALLOWED_STORES_PARAM = "allowed_sales_stores_codes"
+    _DEFAULT_STORE_PARAM = "default_sales_store_code"
 
     @api.model
     def get_printer_settings(self):
@@ -38,6 +41,16 @@ class AbSalesUiApi(models.TransientModel):
         if receipt_footer is not None:
             config.set_param(self._POS_RECEIPT_FOOTER_PARAM, (receipt_footer or "").strip())
         return self.get_printer_settings()
+
+    @api.model
+    def get_sales_store_settings(self):
+        allowed_raw = config.get(self._ALLOWED_STORES_PARAM, "") or ""
+        allowed_codes = [code.strip() for code in allowed_raw.split(",") if code.strip()]
+        default_code = (config.get(self._DEFAULT_STORE_PARAM, "") or "").strip()
+        return {
+            "allowed_store_codes": allowed_codes,
+            "default_store_code": default_code,
+        }
 
     @api.model
     def _inventory_balance_by_serial(self, product_serials, store_id=None):

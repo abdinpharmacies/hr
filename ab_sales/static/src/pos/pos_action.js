@@ -63,6 +63,7 @@ class AbSalesPosStoreDialog extends Component {
     static components = {Dialog, Many2One};
     static props = {
         stores: Array,
+        defaultStoreCode: {type: String, optional: true},
         onSelect: Function,
         close: Function,
     };
@@ -70,6 +71,16 @@ class AbSalesPosStoreDialog extends Component {
     setup() {
         this.state = useState({store: false});
         this.onStoreUpdate = this.onStoreUpdate.bind(this);
+        const defaultCode = (this.props.defaultStoreCode || "").trim();
+        if (defaultCode) {
+            const store = (this.props.stores || []).find((row) => row.code === defaultCode);
+            if (store) {
+                this.state.store = {
+                    id: store.id,
+                    display_name: store.name || store.code || "",
+                };
+            }
+        }
     }
 
     onStoreUpdate(value) {
@@ -266,6 +277,8 @@ class AbSalesPosAction extends Component {
             selectedId: null,
             stores: [],
             storeById: {},
+            allowedStoreCodes: [],
+            defaultStoreCode: "",
             storeQuery: "",
             storeResults: [],
             productResults: [],
@@ -317,6 +330,7 @@ class AbSalesPosAction extends Component {
         this.addProduct = this.addProduct.bind(this);
         this.addProductAndFocus = this.addProductAndFocus.bind(this);
         this.storeValue = this.storeValue.bind(this);
+        this.storeDomain = this.storeDomain.bind(this);
         this.customerValue = this.customerValue.bind(this);
         this.onStoreM2OUpdate = this.onStoreM2OUpdate.bind(this);
         this.onCustomerM2OUpdate = this.onCustomerM2OUpdate.bind(this);
@@ -467,17 +481,37 @@ class AbSalesPosAction extends Component {
     }
 
     async loadStores() {
-        const stores = await this.orm.searchRead(
-            "ab_store",
-            [["allow_sale", "=", true]],
-            ["name", "code", "ip1"]
-        );
+        let allowedCodes = [];
+        let defaultCode = "";
+        try {
+            const settings = await this.orm.call("ab_sales_ui_api", "get_sales_store_settings", [], {});
+            allowedCodes = Array.isArray(settings?.allowed_store_codes)
+                ? settings.allowed_store_codes
+                : [];
+            defaultCode = (settings?.default_store_code || "").trim();
+        } catch {
+            allowedCodes = [];
+            defaultCode = "";
+        }
+        const domain = [["allow_sale", "=", true]];
+        if (allowedCodes.length) {
+            domain.push(["code", "in", allowedCodes]);
+        }
+        const stores = await this.orm.searchRead("ab_store", domain, ["name", "code", "ip1"]);
         this.state.stores = stores || [];
+        this.state.allowedStoreCodes = allowedCodes;
         const byId = {};
         for (const store of this.state.stores) {
             byId[store.id] = store;
         }
         this.state.storeById = byId;
+        if (defaultCode) {
+            this.state.defaultStoreCode = defaultCode;
+        } else if (allowedCodes.length === 1) {
+            this.state.defaultStoreCode = allowedCodes[0];
+        } else {
+            this.state.defaultStoreCode = "";
+        }
     }
 
     openNewBillDialog() {
@@ -487,8 +521,17 @@ class AbSalesPosAction extends Component {
         }
         this.dialog.add(AbSalesPosStoreDialog, {
             stores: this.state.stores,
+            defaultStoreCode: this.state.defaultStoreCode,
             onSelect: (storeId) => this.createNewBill(storeId),
         });
+    }
+
+    storeDomain() {
+        const domain = [["allow_sale", "=", true]];
+        if (this.state.allowedStoreCodes.length) {
+            domain.push(["code", "in", this.state.allowedStoreCodes]);
+        }
+        return domain;
     }
 
     createNewBill(storeId) {

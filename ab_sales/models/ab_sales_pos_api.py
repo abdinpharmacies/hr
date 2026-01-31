@@ -194,6 +194,11 @@ class AbSalesPosApi(models.TransientModel):
         line_vals = payload.get("lines") or []
         if not header_vals.get("store_id"):
             raise UserError(_("Store is required."))
+        allowed_codes = self.env["ab_sales_header"]._get_allowed_store_codes()
+        if allowed_codes:
+            store = self.env["ab_store"].browse(int(header_vals["store_id"])).exists()
+            if store and store.code not in allowed_codes:
+                raise UserError(_("Store %s is not allowed for sales.") % (store.display_name,))
 
         header = self.env["ab_sales_header"].create(header_vals)
 
