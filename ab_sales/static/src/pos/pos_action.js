@@ -120,6 +120,7 @@ class AbSalesPosSubmitDialog extends Component {
     static props = {
         bill: Object,
         onSubmit: Function,
+        onDraft: {type: Function, optional: true},
         close: Function,
     };
 
@@ -205,15 +206,19 @@ class AbSalesPosSubmitDialog extends Component {
         const errors = {};
         const hasCustomer = !!header.customer_id;
         const hasContract = !!header.contract_id;
+        const newName = (this.state.new_customer_name || "").trim();
+        const newPhone = (this.state.new_customer_phone || "").trim();
+        const newAddress = (this.state.new_customer_address || "").trim();
+        const hasAnyNew = !!(newName || newPhone || newAddress);
 
-        if (!hasCustomer) {
-            if (!(this.state.new_customer_name || "").trim()) {
+        if (!hasCustomer && hasAnyNew) {
+            if (!newName) {
                 errors.new_customer_name = true;
             }
-            if (!(this.state.new_customer_phone || "").trim()) {
+            if (!newPhone) {
                 errors.new_customer_phone = true;
             }
-            if (!(this.state.new_customer_address || "").trim()) {
+            if (!newAddress) {
                 errors.new_customer_address = true;
             }
         }
@@ -237,15 +242,7 @@ class AbSalesPosSubmitDialog extends Component {
             return;
         }
         if (this.props.onSubmit) {
-            await this.props.onSubmit({
-                invoice_address: this.state.invoice_address,
-                new_customer_name: this.state.new_customer_name,
-                new_customer_phone: this.state.new_customer_phone,
-                new_customer_address: this.state.new_customer_address,
-                customer_insurance_name: this.state.customer_insurance_name,
-                customer_insurance_number: this.state.customer_insurance_number,
-                description: this.state.description,
-            });
+            await this.props.onSubmit(this._payload());
         }
         if (this.props.close) {
             this.props.close();
@@ -253,9 +250,24 @@ class AbSalesPosSubmitDialog extends Component {
     }
 
     cancel() {
+        if (this.props.onDraft) {
+            this.props.onDraft(this._payload());
+        }
         if (this.props.close) {
             this.props.close();
         }
+    }
+
+    _payload() {
+        return {
+            invoice_address: this.state.invoice_address,
+            new_customer_name: this.state.new_customer_name,
+            new_customer_phone: this.state.new_customer_phone,
+            new_customer_address: this.state.new_customer_address,
+            customer_insurance_name: this.state.customer_insurance_name,
+            customer_insurance_number: this.state.customer_insurance_number,
+            description: this.state.description,
+        };
     }
 }
 
@@ -720,6 +732,9 @@ class AbSalesPosAction extends Component {
             onSubmit: async (payload) => {
                 await this._applySubmitDialog(bill, payload);
                 await this._submitBillInternal(bill);
+            },
+            onDraft: (payload) => {
+                this._applySubmitDialog(bill, payload);
             },
         });
     }
