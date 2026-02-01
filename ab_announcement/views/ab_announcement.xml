@@ -43,6 +43,11 @@
                             <field name="announcement_link" invisible="1"/>
                         </group>
                         <notebook>
+                            <page name="attachment" string="Attachment">
+                                <group>
+                                    <field name="attachment" widget="pdf_viewer"/>
+                                </group>
+                            </page>
                             <page name="subject_body" string="Announcement">
                                 <group>
                                     <div class="ab-announcement-container text-center">
@@ -50,11 +55,6 @@
                                                class="announcement-bg"
                                                widget="html"/>
                                     </div>
-                                </group>
-                            </page>
-                            <page name="attachment" string="Attachment">
-                                <group>
-                                    <field name="attachment" widget="pdf_viewer"/>
                                 </group>
                             </page>
                         </notebook>
