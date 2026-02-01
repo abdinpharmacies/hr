@@ -7,6 +7,7 @@ access_ab_product_card_user,access_ab_product_card_user,model_ab_product_card,ba
 access_ab_scientific_group_user,access_ab_scientific_group_user,model_ab_scientific_group,base.group_user,1,0,0,0
 access_ab_product_tag_user,access_ab_product_tag_user,model_ab_product_tag,base.group_user,1,0,0,0
 access_ab_product_barcode_user,access_ab_product_barcode_user,model_ab_product_barcode,base.group_user,1,0,0,0
+access_ab_product_barcode_temp_user,access_ab_product_barcode_temp_user,model_ab_product_barcode_temp,base.group_user,1,1,1,0
 access_ab_product_user,access_ab_product_user,model_ab_product,base.group_user,1,0,0,0
 access_ab_product_group_user,access_ab_product_group_user,model_ab_product_group,base.group_user,1,0,0,0
 access_ab_product_company_user,access_ab_product_company_user,model_ab_product_company,base.group_user,1,0,0,0

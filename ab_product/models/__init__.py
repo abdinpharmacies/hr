@@ -6,6 +6,7 @@ from . import ab_scientific_group
 from . import ab_usage_causes
 from . import ab_product_tag
 from . import ab_product_barcode
+from . import ab_product_barcode_temp
 from . import ab_product
 from . import ab_uom
 from . import ab_product_uom
