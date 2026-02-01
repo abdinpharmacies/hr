@@ -137,6 +137,7 @@ class AbSalesPosSubmitDialog extends Component {
             description: header.description || "",
             errors: {},
             message: "",
+            submitting: false,
         });
         this.addressRef = useRef("billAddress");
         this.newNameRef = useRef("newCustomerName");
@@ -239,14 +240,22 @@ class AbSalesPosSubmitDialog extends Component {
     }
 
     async submit() {
+        if (this.state.submitting) {
+            return;
+        }
         if (!this._validate()) {
             return;
         }
-        if (this.props.onSubmit) {
-            await this.props.onSubmit(this._payload());
-        }
-        if (this.props.close) {
-            this.props.close();
+        this.state.submitting = true;
+        try {
+            if (this.props.onSubmit) {
+                await this.props.onSubmit(this._payload());
+            }
+            if (this.props.close) {
+                this.props.close();
+            }
+        } finally {
+            this.state.submitting = false;
         }
     }
 
@@ -582,6 +591,7 @@ class AbSalesPosAction extends Component {
                 customer_phone: "",
                 customer_code: "",
                 invoice_address: "",
+                pos_client_token: generateId("pos_token"),
                 new_customer_name: "",
                 new_customer_phone: "",
                 new_customer_address: "",
@@ -649,6 +659,7 @@ class AbSalesPosAction extends Component {
         normalized.header.customer_mobile = normalized.header.customer_mobile || "";
         normalized.header.customer_phone = normalized.header.customer_phone || "";
         normalized.header.customer_code = normalized.header.customer_code || "";
+        normalized.header.pos_client_token = normalized.header.pos_client_token || generateId("pos_token");
         normalized.updated_at = normalized.updated_at || new Date().toISOString();
         normalized.local_number = normalized.local_number || String(Date.now());
         normalized.id = normalized.id || generateId("bill");
@@ -787,6 +798,7 @@ class AbSalesPosAction extends Component {
             new_customer_address: bill.header.new_customer_address,
             customer_insurance_name: bill.header.customer_insurance_name,
             customer_insurance_number: bill.header.customer_insurance_number,
+            pos_client_token: bill.header.pos_client_token,
         };
     }
 
@@ -2120,6 +2132,9 @@ class AbSalesPosAction extends Component {
 
     async _submitBillInternal(bill) {
         if (!bill) {
+            return;
+        }
+        if (this.state.submitting) {
             return;
         }
         this.state.submitting = true;

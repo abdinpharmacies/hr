@@ -343,6 +343,7 @@ class AbdinSalesHeader(models.Model):
     new_customer_address = fields.Char()
     customer_insurance_name = fields.Char()
     customer_insurance_number = fields.Char()
+    pos_client_token = fields.Char(index=True)
 
     notice_header_ids = fields.Many2many(
         'ab_sales_return_header',
@@ -393,6 +394,11 @@ class AbdinSalesHeader(models.Model):
         for rec in self:
             if rec.store_id and rec.store_id.code not in codes:
                 raise UserError(_("Store %s is not allowed for sales.") % (rec.store_id.display_name,))
+
+    _uniq_pos_client_token = models.Constraint(
+        "UNIQUE(pos_client_token)",
+        _("POS submit token must be unique."),
+    )
 
     def _compute_notice_header_ids(self):
         self = self.sudo()

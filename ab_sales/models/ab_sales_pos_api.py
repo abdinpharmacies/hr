@@ -217,6 +217,62 @@ class AbSalesPosApi(models.TransientModel):
             }
 
     @api.model
+    def _pos_submit_response(self, header, apply_submit=True):
+        if not header:
+            return {}
+        if apply_submit:
+            action = header.action_submit()
+            if isinstance(action, dict) and action.get("type"):
+                action["pos_header_id"] = header.id
+                return action
+        return {
+            "id": header.id,
+            "status": header.status,
+            "eplus_serial": header.eplus_serial,
+        }
+
+    @api.model
+    def _pos_unavailable_action(self, header):
+        if not header:
+            return None
+        unavailable_lines = header.line_ids.filtered(
+            lambda l: l.qty > 0 and (l.balance or 0.0) <= 0.0
+        )
+        if unavailable_lines and not self.env.context.get("allow_unavailable"):
+            line_vals = []
+            for line in unavailable_lines:
+                line_vals.append((0, 0, {
+                    "line_id": line.id,
+                }))
+            return {
+                "name": _("Sell without stock?"),
+                "type": "ir.actions.act_window",
+                "res_model": "ab_sales_unavailable_wizard",
+                "view_mode": "form",
+                "target": "new",
+                "context": {
+                    "default_header_id": header.id,
+                    "default_line_ids": line_vals,
+                },
+                "pos_header_id": header.id,
+            }
+        return None
+
+    @api.model
+    def _pos_existing_header_action(self, header):
+        unavailable_action = self._pos_unavailable_action(header)
+        if unavailable_action:
+            return unavailable_action
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Sales Header"),
+            "res_model": "ab_sales_header",
+            "view_mode": "form",
+            "res_id": header.id,
+            "pos_header_id": header.id,
+        }
+
+    @api.model
     def pos_submit(self, payload=None, **kwargs):
         self._require_models("ab_sales_header", "ab_sales_line", "ab_product")
         if payload is None and kwargs:
@@ -226,6 +282,14 @@ class AbSalesPosApi(models.TransientModel):
 
         header_vals = self._filter_vals("ab_sales_header", payload.get("header") or {})
         line_vals = payload.get("lines") or []
+        token = (header_vals.get("pos_client_token") or "").strip()
+        if token:
+            existing = self.env["ab_sales_header"].search([("pos_client_token", "=", token)], limit=1)
+            if existing:
+                return self._pos_existing_header_action(existing)
+            header_vals["pos_client_token"] = token
+        else:
+            header_vals.pop("pos_client_token", None)
         if not header_vals.get("store_id"):
             raise UserError(_("Store is required."))
         allowed_codes = self.env["ab_sales_header"]._get_allowed_store_codes()
@@ -233,8 +297,14 @@ class AbSalesPosApi(models.TransientModel):
             store = self.env["ab_store"].browse(int(header_vals["store_id"])).exists()
             if store and store.code not in allowed_codes:
                 raise UserError(_("Store %s is not allowed for sales.") % (store.display_name,))
-
-        header = self.env["ab_sales_header"].create(header_vals)
+        try:
+            header = self.env["ab_sales_header"].create(header_vals)
+        except Exception:
+            if token:
+                existing = self.env["ab_sales_header"].search([("pos_client_token", "=", token)], limit=1)
+                if existing:
+                    return self._pos_existing_header_action(existing)
+            raise
 
         product_ids = []
         for line in line_vals:
@@ -285,13 +355,4 @@ class AbSalesPosApi(models.TransientModel):
                     header.btn_apply_promotion()
 
         self._fill_lines_balance_from_offline(header)
-        action = header.action_submit()
-        if isinstance(action, dict) and action.get("type"):
-            action["pos_header_id"] = header.id
-            return action
-
-        return {
-            "id": header.id,
-            "status": header.status,
-            "eplus_serial": header.eplus_serial,
-        }
+        return self._pos_submit_response(header, apply_submit=True)

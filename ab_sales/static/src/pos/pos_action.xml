@@ -531,7 +531,12 @@
 
                 <div class="o_ab_sales_pos_submit_footer">
                     <button class="btn btn-outline-secondary" type="button" t-on-click="cancel">Back</button>
-                    <button class="btn btn-primary" type="button" t-on-click="submit">Submit (F10)</button>
+                    <button class="btn btn-primary"
+                            type="button"
+                            t-att-disabled="state.submitting"
+                            t-on-click="submit">
+                        Submit (F10)
+                    </button>
                 </div>
             </div>
         </Dialog>
