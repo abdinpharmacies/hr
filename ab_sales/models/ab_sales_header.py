@@ -97,6 +97,7 @@ def _fifo_batches_for_line(
         all_rows,
         store_eplus=None,
         allow_fraction=True,
+        product_name=None,
 ):
     """
     FIFO chunks for this line as:
@@ -105,8 +106,7 @@ def _fifo_batches_for_line(
     qty_small is in small units, and inventory rows are consumed using qty_in_small_unit.
     """
     need = float(qty_small or 0)
-    if not allow_fraction:
-        need = _int_floor_units(need)
+    # POS: always allow fractional quantities
     if need <= 0:
         return
 
@@ -977,6 +977,7 @@ class AbdinSalesHeader(models.Model):
                 all_rows=all_rows,
                 store_eplus=self.store_id.eplus_serial,
                 allow_fraction=line.product_id.allow_sell_fraction,
+                product_name=line.product_id.name,
         ):
             if use_small_unit:
                 qty_for_d = float(qty_to_take or 0)
@@ -1087,7 +1088,8 @@ class AbdinSalesHeader(models.Model):
             ratio = 1.0
         price_ref = self._price_ref_from_line(line, ratio)
         need_small_exact = float(line.qty or 0) * float(uom_factor)
-        allow_fraction = line.product_id.allow_sell_fraction
+        # POS: always allow fractional quantities
+        allow_fraction = True
 
         if not allow_fraction:
             if not _is_int_units(need_small_exact):

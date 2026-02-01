@@ -1345,7 +1345,7 @@ class AbSalesPosAction extends Component {
     _consumeQtyForProduct(product) {
         let qty = 1;
         if (this.state.qtyBufferProductId === product.id && this.state.qtyBuffer) {
-            const parsed = parseFloat(this.state.qtyBuffer);
+            const parsed = parseQtyExpression(this.state.qtyBuffer);
             if (Number.isFinite(parsed) && parsed > 0) {
                 qty = parsed;
             }
@@ -1357,7 +1357,8 @@ class AbSalesPosAction extends Component {
 
     _isQtyInputKey(key) {
         const isDigit = key.length === 1 && key >= "0" && key <= "9";
-        return isDigit || key === "." || key === "Backspace" || key === "Escape";
+        const isOp = key === "." || key === "/" || key === "*" || key === "+" || key === "-" || key === "(" || key === ")";
+        return isDigit || isOp || key === "Backspace" || key === "Escape";
     }
 
     _handleQtyInputKey(ev, key, products, isSearchFocused) {
