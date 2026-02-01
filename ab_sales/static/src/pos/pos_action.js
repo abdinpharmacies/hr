@@ -2097,29 +2097,13 @@ class AbSalesPosAction extends Component {
         });
     }
 
-    async _getSalesHeaderViewIds() {
-        if (this._salesHeaderViewIds) {
-            return this._salesHeaderViewIds;
-        }
-        const rows = await this.orm.searchRead(
-            "ir.ui.view",
-            [["key", "in", ["ab_sales.ab_sales_header_view_tree", "ab_sales.ab_sales_header_view_form"]]],
-            ["id", "key"]
-        );
-        const listId = rows.find((r) => r.key === "ab_sales.ab_sales_header_view_tree")?.id || false;
-        const formId = rows.find((r) => r.key === "ab_sales.ab_sales_header_view_form")?.id || false;
-        this._salesHeaderViewIds = {listId, formId};
-        return this._salesHeaderViewIds;
-    }
-
     async openSalesHeaders() {
-        const {listId, formId} = await this._getSalesHeaderViewIds();
         this.action.doAction({
             type: "ir.actions.act_window",
             name: "Sales Headers",
             res_model: "ab_sales_header",
             view_mode: "list,form",
-            views: [[listId || false, "list"], [formId || false, "form"]],
+            views: [[false, "list"], [false, "form"]],
         }, {newWindow: true});
     }
 
