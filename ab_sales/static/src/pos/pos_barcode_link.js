@@ -2,11 +2,11 @@
 
 import {Component, onMounted, useRef, useState} from "@odoo/owl";
 import {Dialog} from "@web/core/dialog/dialog";
-import {ABMany2one} from "@ab_widgets/ab_many2one";
+import {ABMany2many} from "@ab_widgets/ab_many2many";
 
 export class AbSalesPosBarcodeLinkDialog extends Component {
     static template = "ab_sales.PosBarcodeLinkDialog";
-    static components = {Dialog, ABMany2one};
+    static components = {Dialog, ABMany2many};
     static props = {
         barcode: String,
         allowEdit: {type: Boolean, optional: true},
@@ -17,14 +17,11 @@ export class AbSalesPosBarcodeLinkDialog extends Component {
     setup() {
         this.state = useState({
             barcode: (this.props.barcode || "").trim(),
-            product: false,
             selected: [],
         });
         this.barcodeRef = useRef("barcodeInput");
-        this.onProductUpdate = this.onProductUpdate.bind(this);
+        this.onProductsUpdate = this.onProductsUpdate.bind(this);
         this.onBarcodeInput = this.onBarcodeInput.bind(this);
-        this.addProduct = this.addProduct.bind(this);
-        this.removeProduct = this.removeProduct.bind(this);
         this.confirm = this.confirm.bind(this);
 
         onMounted(() => {
@@ -41,31 +38,8 @@ export class AbSalesPosBarcodeLinkDialog extends Component {
         this.state.barcode = ev.target.value || "";
     }
 
-    onProductUpdate(value) {
-        if (value && value.id) {
-            this.state.product = value;
-        } else {
-            this.state.product = false;
-        }
-    }
-
-    addProduct() {
-        const value = this.state.product;
-        if (!value || !value.id) {
-            return;
-        }
-        const exists = this.state.selected.some((row) => row.id === value.id);
-        if (!exists) {
-            this.state.selected.push({
-                id: value.id,
-                name: value.display_name || "",
-            });
-        }
-        this.state.product = false;
-    }
-
-    removeProduct(id) {
-        this.state.selected = this.state.selected.filter((row) => row.id !== id);
+    onProductsUpdate(value) {
+        this.state.selected = Array.isArray(value) ? value : [];
     }
 
     async confirm() {
