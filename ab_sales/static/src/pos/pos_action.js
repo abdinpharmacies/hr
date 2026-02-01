@@ -9,6 +9,7 @@ import {Many2One} from "@web/views/fields/many2one/many2one";
 import {session} from "@web/session";
 import {ABMany2one} from "@ab_widgets/ab_many2one";
 import {bindPrinterActions, printerStateDefaults} from "./pos_printer";
+import {AbSalesPosBarcodeLinkDialog} from "./pos_barcode_link";
 
 const CACHE_PREFIX = "ab_sales_pos_cache_v1";
 const DEFAULT_QTY = "1";
@@ -273,7 +274,7 @@ class AbSalesPosSubmitDialog extends Component {
 
 class AbSalesPosAction extends Component {
     static template = "ab_sales.PosAction";
-    static components = {Dialog, ABMany2one, AbSalesPosSubmitDialog};
+    static components = {Dialog, ABMany2one, AbSalesPosSubmitDialog, AbSalesPosBarcodeLinkDialog};
 
     setup() {
         this.orm = useService("orm");
@@ -379,6 +380,9 @@ class AbSalesPosAction extends Component {
         this.openSalesHeaders = this.openSalesHeaders.bind(this);
         this.openStoresBalance = this.openStoresBalance.bind(this);
         this.onAvailablePriceSelect = this.onAvailablePriceSelect.bind(this);
+        this._openBarcodeLinkDialog = this._openBarcodeLinkDialog.bind(this);
+        this._openBarcodeRegisterDialog = this._openBarcodeRegisterDialog.bind(this);
+        this._linkBarcodeProducts = this._linkBarcodeProducts.bind(this);
         this.formatPrice = this.formatPrice.bind(this);
         this.formatQty = this.formatQty.bind(this);
         this.formatMoney2 = this.formatMoney2.bind(this);
@@ -1518,7 +1522,7 @@ class AbSalesPosAction extends Component {
             const products = await this._fetchBarcodeProducts(barcode, storeId);
             this._applyBarcodeResults(barcode, products);
             if (!products.length) {
-                this.notification.add(`No product found for barcode ${barcode}.`, {type: "warning"});
+                this._openBarcodeLinkDialog(barcode);
                 return;
             }
             if (products.length === 1) {
@@ -1545,6 +1549,50 @@ class AbSalesPosAction extends Component {
         this.state.selectionIndex = -1;
         this.state.qtyBuffer = "";
         this.state.qtyBufferProductId = null;
+    }
+
+    _openBarcodeLinkDialog(barcode) {
+        if (!barcode) {
+            return;
+        }
+        this.dialog.add(AbSalesPosBarcodeLinkDialog, {
+            barcode,
+            allowEdit: false,
+            onLink: async ({barcode: linkBarcode, productIds}) => {
+                await this._linkBarcodeProducts(linkBarcode, productIds);
+            },
+        });
+    }
+
+    _openBarcodeRegisterDialog() {
+        this.dialog.add(AbSalesPosBarcodeLinkDialog, {
+            barcode: "",
+            allowEdit: true,
+            onLink: async ({barcode: linkBarcode, productIds}) => {
+                await this._linkBarcodeProducts(linkBarcode, productIds);
+            },
+        });
+    }
+
+    async _linkBarcodeProducts(barcode, productIds) {
+        try {
+            await this.orm.call("ab_sales_pos_api", "pos_link_barcode_temp", [], {
+                barcode,
+                product_ids: productIds,
+            });
+            this.notification.add("Barcode linked successfully.", {type: "success"});
+            const bill = this.currentBill;
+            if (bill) {
+                const storeId = bill.header?.store_id || false;
+                const products = await this._fetchBarcodeProducts(barcode, storeId);
+                this._applyBarcodeResults(barcode, products);
+                if (products.length === 1) {
+                    this.addProductAndFocus(products[0], 1);
+                }
+            }
+        } catch (err) {
+            this.notification.add(err?.message || "Failed to link barcode.", {type: "danger"});
+        }
     }
 
     _clearLineFocusObserver() {
@@ -1640,6 +1688,14 @@ class AbSalesPosAction extends Component {
                         input.setSelectionRange(0, input.value?.length || 0);
                     }
                 }
+            }
+            return;
+        }
+        if (ev.key === "F9") {
+            if (!document.body.classList.contains("modal-open")) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this._openBarcodeRegisterDialog();
             }
             return;
         }

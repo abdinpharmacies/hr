@@ -66,13 +66,14 @@ class AbSalesPosApi(models.TransientModel):
 
     @api.model
     def pos_barcode_products(self, barcode=None, store_id=None):
-        self._require_models("ab_product", "ab_product_barcode")
+        self._require_models("ab_product", "ab_product_barcode", "ab_product_barcode_temp")
         barcode = (barcode or "").strip()
         if not barcode:
             return []
 
         barcode_rows = self.env["ab_product_barcode"].search([("name", "=", barcode)])
-        product_ids = barcode_rows.mapped("product_ids").ids
+        temp_rows = self.env["ab_product_barcode_temp"].search([("name", "=", barcode)])
+        product_ids = (barcode_rows.mapped("product_ids") | temp_rows.mapped("product_ids")).ids
         if not product_ids:
             return []
 
@@ -105,6 +106,39 @@ class AbSalesPosApi(models.TransientModel):
             product["balance"] = float(total_by_serial.get(serial, 0.0) or 0.0)
             product["pos_balance"] = float(pos_by_serial.get(serial, 0.0) or 0.0)
         return products
+
+    @api.model
+    def pos_link_barcode_temp(self, barcode=None, product_ids=None):
+        self._require_models("ab_product", "ab_product_barcode_temp")
+        barcode = (barcode or "").strip()
+        if not barcode:
+            raise UserError(_("Barcode is required."))
+        ids = []
+        for pid in product_ids or []:
+            try:
+                pid = int(pid)
+            except Exception:
+                pid = 0
+            if pid:
+                ids.append(pid)
+        if not ids:
+            raise UserError(_("Select at least one product."))
+        products = self.env["ab_product"].browse(list(set(ids))).exists()
+        if not products:
+            raise UserError(_("Select valid products."))
+        Barcode = self.env["ab_product_barcode_temp"]
+        record = Barcode.search([("name", "=", barcode)], limit=1)
+        if record:
+            record.write({"product_ids": [(4, pid) for pid in products.ids]})
+        else:
+            record = Barcode.create({
+                "name": barcode,
+                "product_ids": [(6, 0, products.ids)],
+            })
+        return {
+            "id": record.id,
+            "product_ids": record.product_ids.ids,
+        }
 
     @api.model
     def _available_prices_list(self, line):
