@@ -172,7 +172,10 @@
                                     </div>
                                     <div class="o_ab_sales_pos_top_stack o_ab_sales_pos_top_stack--right">
                                         <div class="o_ab_sales_pos_top_group o_ab_sales_pos_customer_group" data-label="Customer">
-                                        <div class="o_ab_sales_pos_field_row">
+                                        <div class="o_ab_sales_pos_field_row"
+                                             t-ref="customerM2O"
+                                             t-on-input="onCustomerInput"
+                                             t-on-pointerdown="onCustomerPointerDown">
                                             <ABMany2one
                                                     relation="'ab_customer'"
                                                     value="customerValue()"
@@ -188,6 +191,7 @@
                                             />
                                             <button class="btn btn-outline-primary btn-sm o_ab_sales_pos_customer_add"
                                                     type="button"
+                                                    t-on-pointerdown="captureCustomerInput"
                                                     t-on-click="openCustomerLookup">
                                                 Add
                                             </button>

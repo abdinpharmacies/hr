@@ -498,6 +498,8 @@ class AbSalesPosAction extends Component {
             sidebarCollapsed: true,
             loadingProducts: false,
             loadingCustomers: false,
+            lastCustomerInput: "",
+            lastCustomerInputFallback: "",
             submitting: false,
             windowRect: defaultRect,
             windowMinimized: false,
@@ -513,6 +515,7 @@ class AbSalesPosAction extends Component {
         this.searchInputRef = useRef("searchInput");
         this.cardsContainerRef = useRef("cardsContainer");
         this.productGridRef = useRef("productGrid");
+        this.customerM2ORef = useRef("customerM2O");
 
         this._productSearchTimer = null;
         this._customerSearchTimer = null;
@@ -541,6 +544,9 @@ class AbSalesPosAction extends Component {
         this.removeCurrentBill = this.removeCurrentBill.bind(this);
         this.openNewBillDialog = this.openNewBillDialog.bind(this);
         this.openCustomerLookup = this.openCustomerLookup.bind(this);
+        this.onCustomerInput = this.onCustomerInput.bind(this);
+        this.captureCustomerInput = this.captureCustomerInput.bind(this);
+        this.onCustomerPointerDown = this.onCustomerPointerDown.bind(this);
         this.updateHeaderField = this.updateHeaderField.bind(this);
         this._openSubmitDialog = this._openSubmitDialog.bind(this);
         this._applySubmitDialog = this._applySubmitDialog.bind(this);
@@ -591,6 +597,7 @@ class AbSalesPosAction extends Component {
         this.schedulePromoRefresh = this.schedulePromoRefresh.bind(this);
         this.selectPromotion = this.selectPromotion.bind(this);
         this.clearPromotion = this.clearPromotion.bind(this);
+        this._extractPhoneCandidate = this._extractPhoneCandidate.bind(this);
 
         this.shortcutHandlers = new Map([
             ["ArrowDown", this._onHotkeyArrowDown.bind(this)],
@@ -739,10 +746,62 @@ class AbSalesPosAction extends Component {
         if (!bill) {
             return;
         }
+        const typedValue = this.state.lastCustomerInputFallback || this.state.lastCustomerInput || "";
+        const typedPhone = this._extractPhoneCandidate(typedValue);
+        const fallbackPhone = this._extractPhoneCandidate(
+            bill.header.customer_mobile || bill.header.customer_phone || ""
+        );
+        const defaultPhone = typedPhone || fallbackPhone || "";
         this.dialog.add(AbSalesPosCustomerLookupDialog, {
             storeId: bill.header.store_id,
+            defaultPhone,
             onSelect: (customer) => this.selectCustomer(customer),
         });
+    }
+
+    onCustomerInput(ev) {
+        const target = ev?.target;
+        if (!target || target.tagName !== "INPUT") {
+            return;
+        }
+        const value = target.value || "";
+        this.state.lastCustomerInput = value;
+        if (/\d/.test(value)) {
+            this.state.lastCustomerInputFallback = value;
+        }
+    }
+
+    captureCustomerInput() {
+        const inputEl = this.customerM2ORef.el?.querySelector?.("input");
+        if (inputEl) {
+            const value = inputEl.value || "";
+            this.state.lastCustomerInput = value;
+            if (/\d/.test(value)) {
+                this.state.lastCustomerInputFallback = value;
+            }
+        }
+    }
+
+    onCustomerPointerDown(ev) {
+        const target = ev?.target;
+        if (!target || !target.closest) {
+            return;
+        }
+        if (target.closest(".o_ab_many2one_clear")) {
+            this.state.lastCustomerInput = "";
+            this.state.lastCustomerInputFallback = "";
+        }
+    }
+
+    _extractPhoneCandidate(value) {
+        const digits = String(value || "").replace(/\D/g, "");
+        if (digits.length !== 11) {
+            return "";
+        }
+        if (!digits.startsWith("01")) {
+            return "";
+        }
+        return digits;
     }
 
     storeDomain() {
@@ -1123,6 +1182,8 @@ class AbSalesPosAction extends Component {
             this.persistCache();
             return;
         }
+        this.state.lastCustomerInput = "";
+        this.state.lastCustomerInputFallback = "";
         try {
             const [cust] = await this.orm.read("ab_customer", [value.id], [
                 "name",
@@ -1247,6 +1308,8 @@ class AbSalesPosAction extends Component {
         if (!bill || !cust) {
             return;
         }
+        this.state.lastCustomerInput = "";
+        this.state.lastCustomerInputFallback = "";
         bill.header.customer_id = cust.id;
         bill.header.customer_name = cust.name || "";
         bill.header.customer_address = cust.address || "";
