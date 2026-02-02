@@ -544,6 +544,7 @@ class AbSalesPosAction extends Component {
         this.removeCurrentBill = this.removeCurrentBill.bind(this);
         this.openNewBillDialog = this.openNewBillDialog.bind(this);
         this.openCustomerLookup = this.openCustomerLookup.bind(this);
+        this.applyCustomerLookup = this.applyCustomerLookup.bind(this);
         this.onCustomerInput = this.onCustomerInput.bind(this);
         this.captureCustomerInput = this.captureCustomerInput.bind(this);
         this.onCustomerPointerDown = this.onCustomerPointerDown.bind(this);
@@ -755,7 +756,18 @@ class AbSalesPosAction extends Component {
         this.dialog.add(AbSalesPosCustomerLookupDialog, {
             storeId: bill.header.store_id,
             defaultPhone,
-            onSelect: (customer) => this.selectCustomer(customer),
+            onSelect: (customer) => this.applyCustomerLookup(customer),
+        });
+    }
+
+    async applyCustomerLookup(customer) {
+        if (!customer || !customer.id) {
+            return;
+        }
+        this.selectCustomer(customer);
+        await this.onCustomerM2OUpdate({
+            id: customer.id,
+            display_name: customer.name || customer.code || "",
         });
     }
 
