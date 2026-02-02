@@ -554,6 +554,40 @@
   min-width: 0;
 }
 
+.o_ab_sales_pos_customer_add {
+  white-space: nowrap;
+}
+
+.o_ab_sales_pos_customer_dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.o_ab_sales_pos_customer_card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px solid var(--pos-border, #e5e7eb);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #f8fafc;
+}
+
+.o_ab_sales_pos_customer_row {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.o_ab_sales_pos_customer_row .label {
+  min-width: 72px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  color: var(--pos-muted);
+}
+
 .o_ab_sales_pos_top_desc textarea {
   min-height: 36px;
   height: 36px;

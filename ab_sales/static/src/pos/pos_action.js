@@ -281,9 +281,183 @@ class AbSalesPosSubmitDialog extends Component {
     }
 }
 
+class AbSalesPosCustomerLookupDialog extends Component {
+    static template = "ab_sales.PosCustomerLookupDialog";
+    static components = {Dialog};
+    static props = {
+        storeId: {type: Number, optional: true},
+        defaultPhone: {type: String, optional: true},
+        onSelect: {type: Function, optional: true},
+        close: Function,
+    };
+
+    setup() {
+        this.orm = useService("orm");
+        this.state = useState({
+            mode: "search",
+            phone: (this.props.defaultPhone || "").trim(),
+            name: "",
+            address: "",
+            customer: null,
+            message: "",
+            loading: false,
+            errors: {},
+        });
+
+        this.phoneRef = useRef("customerPhone");
+
+        this.onPhoneInput = this.onPhoneInput.bind(this);
+        this.onPhoneKeydown = this.onPhoneKeydown.bind(this);
+        this.onNameInput = this.onNameInput.bind(this);
+        this.onAddressInput = this.onAddressInput.bind(this);
+        this.search = this.search.bind(this);
+        this.create = this.create.bind(this);
+        this.useCustomer = this.useCustomer.bind(this);
+        this.close = this.close.bind(this);
+
+        onMounted(() => {
+            if (this.phoneRef.el) {
+                this.phoneRef.el.focus();
+                if (typeof this.phoneRef.el.select === "function") {
+                    this.phoneRef.el.select();
+                }
+            }
+        });
+    }
+
+    onPhoneInput(ev) {
+        this.state.phone = ev.target.value || "";
+    }
+
+    onPhoneKeydown(ev) {
+        if (ev.key !== "Enter") {
+            return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        this.search();
+    }
+
+    onNameInput(ev) {
+        this.state.name = ev.target.value || "";
+    }
+
+    onAddressInput(ev) {
+        this.state.address = ev.target.value || "";
+    }
+
+    async search() {
+        if (this.state.loading) {
+            return;
+        }
+        const phone = (this.state.phone || "").trim();
+        if (!phone) {
+            this.state.errors = {phone: true};
+            this.state.message = "Enter a phone number.";
+            return;
+        }
+        this.state.loading = true;
+        this.state.errors = {};
+        this.state.message = "";
+        try {
+            const result = await this.orm.call("ab_sales_pos_api", "pos_customer_lookup", [], {
+                phone,
+                store_id: this.props.storeId || null,
+            });
+            if (result?.status === "found" && result.customer) {
+                this.state.customer = result.customer;
+                this.state.mode = "found";
+                this.state.name = result.customer.name || "";
+                this.state.address = result.customer.address || "";
+            } else if (result?.status === "not_found") {
+                this.state.mode = "create";
+                this.state.customer = null;
+                this.state.message = "Customer not found. Enter details to create.";
+            } else {
+                this.state.message = result?.message || "No customer found.";
+            }
+        } catch (err) {
+            this.state.message = err?.message || "Lookup failed.";
+        } finally {
+            this.state.loading = false;
+        }
+    }
+
+    async create() {
+        if (this.state.loading) {
+            return;
+        }
+        const phone = (this.state.phone || "").trim();
+        const name = (this.state.name || "").trim();
+        const address = (this.state.address || "").trim();
+        const errors = {};
+        if (!name) {
+            errors.name = true;
+        }
+        if (!phone) {
+            errors.phone = true;
+        }
+        if (!address) {
+            errors.address = true;
+        }
+        if (Object.keys(errors).length) {
+            this.state.errors = errors;
+            this.state.message = "Please fill the required fields.";
+            return;
+        }
+        if (!this.props.storeId) {
+            this.state.message = "Select a store first.";
+            return;
+        }
+        this.state.loading = true;
+        this.state.errors = {};
+        this.state.message = "";
+        try {
+            const result = await this.orm.call("ab_sales_pos_api", "pos_customer_create", [], {
+                phone,
+                name,
+                address,
+                store_id: this.props.storeId || null,
+            });
+            if (result?.customer) {
+                this.state.customer = result.customer;
+                this.state.mode = "found";
+                this.state.message = result?.status === "created"
+                    ? "Customer created in BConnect."
+                    : "Customer already exists in BConnect.";
+            } else {
+                this.state.message = result?.message || "Customer creation failed.";
+            }
+        } catch (err) {
+            this.state.message = err?.message || "Customer creation failed.";
+        } finally {
+            this.state.loading = false;
+        }
+    }
+
+    useCustomer() {
+        if (this.props.onSelect && this.state.customer) {
+            this.props.onSelect(this.state.customer);
+        }
+        this.close();
+    }
+
+    close() {
+        if (this.props.close) {
+            this.props.close();
+        }
+    }
+}
+
 class AbSalesPosAction extends Component {
     static template = "ab_sales.PosAction";
-    static components = {Dialog, ABMany2one, AbSalesPosSubmitDialog, AbSalesPosBarcodeLinkDialog};
+    static components = {
+        Dialog,
+        ABMany2one,
+        AbSalesPosSubmitDialog,
+        AbSalesPosCustomerLookupDialog,
+        AbSalesPosBarcodeLinkDialog,
+    };
 
     setup() {
         this.orm = useService("orm");
@@ -366,6 +540,7 @@ class AbSalesPosAction extends Component {
         this.removeBill = this.removeBill.bind(this);
         this.removeCurrentBill = this.removeCurrentBill.bind(this);
         this.openNewBillDialog = this.openNewBillDialog.bind(this);
+        this.openCustomerLookup = this.openCustomerLookup.bind(this);
         this.updateHeaderField = this.updateHeaderField.bind(this);
         this._openSubmitDialog = this._openSubmitDialog.bind(this);
         this._applySubmitDialog = this._applySubmitDialog.bind(this);
@@ -556,6 +731,17 @@ class AbSalesPosAction extends Component {
             defaultStoreCode: this.state.defaultStoreCode,
             domain: this.storeDomain(),
             onSelect: (storeId) => this.createNewBill(storeId),
+        });
+    }
+
+    openCustomerLookup() {
+        const bill = this.currentBill;
+        if (!bill) {
+            return;
+        }
+        this.dialog.add(AbSalesPosCustomerLookupDialog, {
+            storeId: bill.header.store_id,
+            onSelect: (customer) => this.selectCustomer(customer),
         });
     }
 

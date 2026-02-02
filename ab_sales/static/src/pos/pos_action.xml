@@ -186,6 +186,11 @@
                                                     canWrite="true"
                                                     string="'Customer'"
                                             />
+                                            <button class="btn btn-outline-primary btn-sm o_ab_sales_pos_customer_add"
+                                                    type="button"
+                                                    t-on-click="openCustomerLookup">
+                                                Add
+                                            </button>
                                         </div>
                                         <div class="o_ab_sales_pos_customer_line">
                                             <span t-esc="currentBill.header.customer_phone or currentBill.header.customer_mobile or '-'"/>
@@ -451,6 +456,97 @@
                         Create
                     </button>
                 </div>
+            </div>
+        </Dialog>
+    </t>
+
+    <t t-name="ab_sales.PosCustomerLookupDialog">
+        <Dialog title="'Customer Lookup'" size="'md'">
+            <div class="o_ab_sales_pos_customer_dialog">
+                <div>
+                    <label class="form-label">Phone</label>
+                    <div class="input-group">
+                        <input t-ref="customerPhone"
+                               t-attf-class="form-control #{state.errors.phone ? 'is-invalid' : ''}"
+                               placeholder="01xxxxxxxxx"
+                               t-att-value="state.phone"
+                               t-on-input="onPhoneInput"
+                               t-on-keydown="onPhoneKeydown"/>
+                        <button class="btn btn-primary"
+                                type="button"
+                                t-on-click="search"
+                                t-att-disabled="state.loading">
+                            Search
+                        </button>
+                    </div>
+                </div>
+                <t t-if="state.message">
+                    <div class="alert alert-warning py-2 mb-0" t-esc="state.message"/>
+                </t>
+                <t t-if="state.mode == 'found' and state.customer">
+                    <div class="o_ab_sales_pos_customer_card">
+                        <div class="o_ab_sales_pos_customer_row">
+                            <span class="label">Name</span>
+                            <span t-esc="state.customer.name or '-'"/>
+                        </div>
+                        <div class="o_ab_sales_pos_customer_row">
+                            <span class="label">Phone</span>
+                            <span t-esc="state.customer.mobile_phone or '-'"/>
+                        </div>
+                        <div class="o_ab_sales_pos_customer_row">
+                            <span class="label">Tel</span>
+                            <span t-esc="state.customer.work_phone or '-'"/>
+                        </div>
+                        <div class="o_ab_sales_pos_customer_row">
+                            <span class="label">Address</span>
+                            <span t-esc="state.customer.address or '-'"/>
+                        </div>
+                        <div class="o_ab_sales_pos_customer_row">
+                            <span class="label">Code</span>
+                            <span t-esc="state.customer.code or '-'"/>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2">
+                        <button class="btn btn-secondary" type="button" t-on-click="close">Close</button>
+                        <button class="btn btn-success" type="button" t-on-click="useCustomer">Use</button>
+                    </div>
+                </t>
+                <t t-elif="state.mode == 'create'">
+                    <div class="row g-2">
+                        <div class="col-12">
+                            <label class="form-label">Name</label>
+                            <input t-attf-class="form-control #{state.errors.name ? 'is-invalid' : ''}"
+                                   t-att-value="state.name"
+                                   t-on-input="onNameInput"/>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Phone</label>
+                            <input t-attf-class="form-control #{state.errors.phone ? 'is-invalid' : ''}"
+                                   t-att-value="state.phone"
+                                   t-on-input="onPhoneInput"/>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label">Address</label>
+                            <input t-attf-class="form-control #{state.errors.address ? 'is-invalid' : ''}"
+                                   t-att-value="state.address"
+                                   t-on-input="onAddressInput"/>
+                        </div>
+                    </div>
+                    <div class="d-flex justify-content-end gap-2">
+                        <button class="btn btn-secondary" type="button" t-on-click="close">Cancel</button>
+                        <button class="btn btn-primary"
+                                type="button"
+                                t-on-click="create"
+                                t-att-disabled="state.loading">
+                            Create
+                        </button>
+                    </div>
+                </t>
+                <t t-else="">
+                    <div class="d-flex justify-content-end gap-2">
+                        <button class="btn btn-secondary" type="button" t-on-click="close">Close</button>
+                    </div>
+                </t>
             </div>
         </Dialog>
     </t>
