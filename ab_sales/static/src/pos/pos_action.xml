@@ -559,7 +559,7 @@
     <t t-name="ab_sales.PosSubmitDialog">
         <Dialog title="'Customer &amp; Contract'" size="'lg'">
             <div class="o_ab_sales_pos_submit_dialog">
-                <t t-if="props.bill and props.bill.header and props.bill.header.customer_id">
+                <t t-if="state.hasCustomer or (props.bill and props.bill.header and props.bill.header.customer_id)">
                     <div class="o_ab_sales_pos_submit_section">
                         <label class="form-label">Bill Address</label>
                         <textarea class="form-control"
@@ -572,24 +572,31 @@
                 <t t-else="">
                     <div class="o_ab_sales_pos_submit_section">
                         <div class="o_ab_sales_pos_section_title">New Customer</div>
-                        <div class="row g-2">
-                            <div class="col-12 col-md-4">
-                                <label class="form-label">Name</label>
-                                <input t-ref="newCustomerName"
-                                       t-attf-class="form-control #{state.errors.new_customer_name ? 'is-invalid' : ''}"
-                                       t-att-value="state.new_customer_name"
-                                       t-on-input="onNewCustomerNameInput"/>
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label class="form-label">Phone</label>
-                                <input t-attf-class="form-control #{state.errors.new_customer_phone ? 'is-invalid' : ''}"
-                                       t-att-value="state.new_customer_phone"
-                                       t-on-input="onNewCustomerPhoneInput"/>
-                            </div>
-                            <div class="col-12 col-md-4">
-                                <label class="form-label">Address</label>
-                                <input t-attf-class="form-control #{state.errors.new_customer_address ? 'is-invalid' : ''}"
-                                       t-att-value="state.new_customer_address"
+                            <div class="row g-2">
+                                <div class="col-12 col-md-4">
+                                    <label class="form-label">Name</label>
+                                    <input t-ref="newCustomerName"
+                                           t-attf-class="form-control #{state.errors.new_customer_name ? 'is-invalid' : ''}"
+                                           t-att-value="state.new_customer_name"
+                                           t-on-input="onNewCustomerNameInput"/>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <label class="form-label">Phone</label>
+                                    <div class="input-group">
+                                        <input t-attf-class="form-control #{state.errors.new_customer_phone ? 'is-invalid' : ''}"
+                                               t-att-value="state.new_customer_phone"
+                                               t-on-input="onNewCustomerPhoneInput"/>
+                                        <button class="btn btn-outline-primary"
+                                                type="button"
+                                                t-on-click="openCustomerLookup">
+                                            Add
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <label class="form-label">Address</label>
+                                    <input t-attf-class="form-control #{state.errors.new_customer_address ? 'is-invalid' : ''}"
+                                           t-att-value="state.new_customer_address"
                                        t-on-input="onNewCustomerAddressInput"/>
                             </div>
                         </div>

@@ -122,10 +122,12 @@ class AbSalesPosSubmitDialog extends Component {
         bill: Object,
         onSubmit: Function,
         onDraft: {type: Function, optional: true},
+        onCustomerApply: {type: Function, optional: true},
         close: Function,
     };
 
     setup() {
+        this.dialog = useService("dialog");
         const header = this.props.bill?.header || {};
         this.state = useState({
             invoice_address: header.invoice_address || header.customer_address || "",
@@ -138,6 +140,7 @@ class AbSalesPosSubmitDialog extends Component {
             errors: {},
             message: "",
             submitting: false,
+            hasCustomer: !!header.customer_id,
         });
         this.addressRef = useRef("billAddress");
         this.newNameRef = useRef("newCustomerName");
@@ -146,6 +149,7 @@ class AbSalesPosSubmitDialog extends Component {
         this.onNewCustomerNameInput = this.onNewCustomerNameInput.bind(this);
         this.onNewCustomerPhoneInput = this.onNewCustomerPhoneInput.bind(this);
         this.onNewCustomerAddressInput = this.onNewCustomerAddressInput.bind(this);
+        this.openCustomerLookup = this.openCustomerLookup.bind(this);
         this.onInsuranceNameInput = this.onInsuranceNameInput.bind(this);
         this.onInsuranceNumberInput = this.onInsuranceNumberInput.bind(this);
         this.onDescriptionInput = this.onDescriptionInput.bind(this);
@@ -189,6 +193,31 @@ class AbSalesPosSubmitDialog extends Component {
 
     onNewCustomerAddressInput(ev) {
         this.state.new_customer_address = ev.target.value || "";
+    }
+
+    openCustomerLookup() {
+        const bill = this.props.bill;
+        const storeId = bill?.header?.store_id || null;
+        this.dialog.add(AbSalesPosCustomerLookupDialog, {
+            storeId,
+            defaultPhone: this.state.new_customer_phone,
+            defaultName: this.state.new_customer_name,
+            defaultAddress: this.state.new_customer_address,
+            onSelect: (customer) => {
+                if (!customer) {
+                    return;
+                }
+                if (this.props.onCustomerApply) {
+                    this.props.onCustomerApply(customer);
+                }
+                this.state.invoice_address = customer.address || this.state.invoice_address || "";
+                this.state.hasCustomer = true;
+                this.state.new_customer_name = "";
+                this.state.new_customer_phone = "";
+                this.state.new_customer_address = "";
+                this.state.message = "Customer selected.";
+            },
+        });
     }
 
     onInsuranceNameInput(ev) {
@@ -287,6 +316,8 @@ class AbSalesPosCustomerLookupDialog extends Component {
     static props = {
         storeId: {type: Number, optional: true},
         defaultPhone: {type: String, optional: true},
+        defaultName: {type: String, optional: true},
+        defaultAddress: {type: String, optional: true},
         onSelect: {type: Function, optional: true},
         close: Function,
     };
@@ -296,8 +327,8 @@ class AbSalesPosCustomerLookupDialog extends Component {
         this.state = useState({
             mode: "search",
             phone: (this.props.defaultPhone || "").trim(),
-            name: "",
-            address: "",
+            name: (this.props.defaultName || "").trim(),
+            address: (this.props.defaultAddress || "").trim(),
             customer: null,
             message: "",
             loading: false,
@@ -321,6 +352,9 @@ class AbSalesPosCustomerLookupDialog extends Component {
                 if (typeof this.phoneRef.el.select === "function") {
                     this.phoneRef.el.select();
                 }
+            }
+            if ((this.state.phone || "").trim()) {
+                this.search();
             }
         });
     }
@@ -1013,6 +1047,7 @@ class AbSalesPosAction extends Component {
             onDraft: (payload) => {
                 this._applySubmitDialog(bill, payload);
             },
+            onCustomerApply: (customer) => this.applyCustomerLookup(customer),
         });
     }
 
