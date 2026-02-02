@@ -272,6 +272,13 @@ class AbSalesPosSubmitDialog extends Component {
         if (this.state.submitting) {
             return;
         }
+        const header = this.props.bill?.header || {};
+        const hasCustomer = this.state.hasCustomer || !!header.customer_id;
+        const newPhone = (this.state.new_customer_phone || "").trim();
+        if (!hasCustomer && newPhone) {
+            this.openCustomerLookup();
+            return;
+        }
         if (!this._validate()) {
             return;
         }
