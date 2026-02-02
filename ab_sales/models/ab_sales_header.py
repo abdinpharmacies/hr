@@ -725,6 +725,9 @@ class AbdinSalesHeader(models.Model):
                 (int(lines_count or 0), int(sth_id),)
             )
 
+            # 2.5) Bconnect total guard
+            self._bconnect_total_guard(cur=cur, sth_id=sth_id)
+
             # 3) Inventory consumption / updates
             self._update_item_class_store(cur=cur)
             if self.customer_id:
@@ -762,6 +765,31 @@ class AbdinSalesHeader(models.Model):
     def _get_sales_trans_h_notice(self):
         self.ensure_one()
         return self.description or ''
+
+    def _bconnect_total_guard(self, cur, sth_id, tol=0.01):
+        cur.execute(
+            f"SELECT total_bill FROM sales_trans_h WHERE sth_id = {PARAM_STR}",
+            (int(sth_id),),
+        )
+        row = cur.fetchone()
+        total_bill = float(row[0] or 0.0) if row and row[0] is not None else 0.0
+
+        cur.execute(
+            f"""
+                SELECT COALESCE(SUM(qnty * itm_sell), 0)
+                FROM sales_trans_d
+                WHERE sth_id = {PARAM_STR}
+            """,
+            (int(sth_id),),
+        )
+        row = cur.fetchone()
+        total_lines = float(row[0] or 0.0) if row and row[0] is not None else 0.0
+
+        if abs(total_bill - total_lines) > float(tol):
+            raise UserError(
+                _("BConnect Total Guard failed. Header total (%s) != lines total (%s).")
+                % (self._to_2dec(total_bill), self._to_2dec(total_lines))
+            )
 
     def _sales_trans_h_exists(self, cur, sth_id):
         cur.execute(
