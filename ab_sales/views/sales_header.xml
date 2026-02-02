@@ -79,8 +79,7 @@
                             </group>
                             <group>
                                 <notebook>
-                                    <page name="current_customer" string="Current Customer"
-                                          invisible="new_customer_name != False">
+                                    <page name="current_customer" string="Current Customer">
                                         <group>
                                             <field name="invoice_address_datalist" invisible="True"/>
                                             <field name="customer_id" readonly="status in ('saved', 'pending')"/>
@@ -181,7 +180,7 @@
                 </list>
             </field>
         </record>
-        
+
         <record id="ab_sales_header_view_search" model="ir.ui.view">
             <field name="name">ab_sales_header_view_search</field>
             <field name="model">ab_sales_header</field>
@@ -205,9 +204,7 @@
             <field name="view_id" ref="ab_sales.ab_sales_header_view_tree"/>
         </record>
 
-        <!--
-                <menuitem id="ab_sales_header_menu" name="Bills" parent="sales_menu_root"
-                          action="ab_sales_header_action" sequence="2"/>
-        -->
+        <menuitem id="ab_sales_header_menu" name="Bills" parent="sales_menu_root"
+                  action="ab_sales_header_action" sequence="2"/>
     </data>
 </odoo>

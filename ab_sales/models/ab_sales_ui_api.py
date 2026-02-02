@@ -233,7 +233,7 @@ class AbSalesUiApi(models.TransientModel):
     def search_products(self, query="", limit=60, has_balance=True, has_pos_balance=False, header_id=None):
         self._require_models("ab_product", "ab_product_uom")
         Product = self.env["ab_product"]
-        base_domain = [("active", "=", True), ("allow_sale", "=", True)]
+        base_domain = [("active", "=", True)]
         raw_query = (query or "").strip()
         query_code = ""
         query_like = ""
@@ -322,7 +322,6 @@ class AbSalesUiApi(models.TransientModel):
                      AND g.store_id IS NULL
                      AND g.balance > 0
                     WHERE p.active = TRUE
-                      AND p.allow_sale = TRUE
                       {extra_where}
                     GROUP BY p.id, p.name
                     ORDER BY p.name
