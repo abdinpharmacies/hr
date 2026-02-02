@@ -9,6 +9,7 @@ class AbSalesUnavailableWizard(models.Model):
     header_id = fields.Many2one(
         'ab_sales_header',
         string="Sale",
+        ondelete='cascade',
         required=True,
     )
 

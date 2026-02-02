@@ -70,6 +70,7 @@
                                 <field name="store_id"
                                        readonly="status in ('saved', 'pending')"/>
                                 <field name="eplus_serial"/>
+                                <field name="pos_client_token" readonly="1"/>
                                 <field name="store_code"/>
                                 <field name="store_ip"/>
                                 <field name="store_server_online" invisible="True"/>

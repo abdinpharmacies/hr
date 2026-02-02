@@ -355,4 +355,4 @@ class AbSalesPosApi(models.TransientModel):
                     header.btn_apply_promotion()
 
         self._fill_lines_balance_from_offline(header)
-        return self._pos_submit_response(header, apply_submit=True)
+        return self._pos_submit_response(header.with_context(pos_submit=True), apply_submit=True)

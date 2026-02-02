@@ -747,6 +747,15 @@ class AbdinSalesHeader(models.Model):
             except Exception:
                 pass
             msg = self._format_eplus_error(ex)
+            if  self.status == "prepending":
+                try:
+                    self.unlink()
+                except Exception:
+                    self.sudo().write({
+                        'push_state': 'error',
+                        'push_message': msg,
+                    })
+                raise UserError(_("E-Plus push failed: %s") % msg)
             self.sudo().write({
                 'push_state': 'error',
                 'push_message': msg,
