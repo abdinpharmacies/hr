@@ -39,6 +39,30 @@ const generateId = (prefix) => {
     return `${prefix}_${Date.now()}_${rand}`;
 };
 
+const _uuidv4 = () => {
+    if (typeof crypto !== "undefined") {
+        if (typeof crypto.randomUUID === "function") {
+            return crypto.randomUUID();
+        }
+        if (typeof crypto.getRandomValues === "function") {
+            const bytes = new Uint8Array(16);
+            crypto.getRandomValues(bytes);
+            bytes[6] = (bytes[6] & 0x0f) | 0x40;
+            bytes[8] = (bytes[8] & 0x3f) | 0x80;
+            const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0"));
+            return `${hex[0]}${hex[1]}${hex[2]}${hex[3]}-${hex[4]}${hex[5]}-${hex[6]}${hex[7]}-${hex[8]}${hex[9]}-${hex[10]}${hex[11]}${hex[12]}${hex[13]}${hex[14]}${hex[15]}`;
+        }
+    }
+    const rand = () => Math.floor((1 + Math.random()) * 0x10000).toString(16).slice(1);
+    return `${rand()}${rand()}-${rand()}-${rand()}-${rand()}-${rand()}${rand()}${rand()}`;
+};
+
+const generatePosToken = (userId, storeId) => {
+    const uid = Number.isFinite(userId) ? userId : parseInt(userId || 0, 10) || 0;
+    const sid = Number.isFinite(storeId) ? storeId : parseInt(storeId || 0, 10) || 0;
+    return `pos_token_${uid}_${sid}_${_uuidv4()}`;
+};
+
 const parseQtyExpression = (value) => {
     const raw = String(value || "").trim();
     if (!raw) {
@@ -889,7 +913,7 @@ class AbSalesPosAction extends Component {
                 customer_phone: "",
                 customer_code: "",
                 invoice_address: "",
-                pos_client_token: generateId("pos_token"),
+                pos_client_token: generatePosToken(session.user_id, store.id),
                 new_customer_name: "",
                 new_customer_phone: "",
                 new_customer_address: "",
@@ -957,7 +981,8 @@ class AbSalesPosAction extends Component {
         normalized.header.customer_mobile = normalized.header.customer_mobile || "";
         normalized.header.customer_phone = normalized.header.customer_phone || "";
         normalized.header.customer_code = normalized.header.customer_code || "";
-        normalized.header.pos_client_token = normalized.header.pos_client_token || generateId("pos_token");
+        normalized.header.pos_client_token =
+            normalized.header.pos_client_token || generatePosToken(session.user_id, normalized.header.store_id);
         normalized.updated_at = normalized.updated_at || new Date().toISOString();
         normalized.local_number = normalized.local_number || String(Date.now());
         normalized.id = normalized.id || generateId("bill");
