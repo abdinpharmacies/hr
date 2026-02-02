@@ -1361,6 +1361,8 @@ class AbdinSalesHeader(models.Model):
     def action_submit(self):
         """Submit sale; if lines have no stock, ask user for reason."""
         for header in self:
+            if not (header.pos_client_token or "").strip():
+                raise UserError(_("Submit is only allowed for bills created from POS."))
             unavailable_lines = header.line_ids.filtered(
                 lambda l: l.qty > 0 and (l.balance or 0.0) <= 0.0
             )

@@ -5,10 +5,8 @@
             <field name="name">ab_sales_header_view_form</field>
             <field name="model">ab_sales_header</field>
             <field name="arch" type="xml">
-                <form string="ab_sales_header_form">
+                <form string="ab_sales_header_form" create="0">
                     <header>
-                        <button name="action_submit" type="object" string="Submit" class="btn-primary"
-                                invisible="status in ('saved', 'pending')"/>
                         <button name="action_open_sales_return"
                                 type="object"
                                 string="Return"
