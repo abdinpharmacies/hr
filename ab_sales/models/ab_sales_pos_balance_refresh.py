@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import math
+from time import perf_counter
 
 from odoo import api, models, _
 from odoo.exceptions import UserError

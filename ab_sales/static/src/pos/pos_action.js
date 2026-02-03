@@ -588,6 +588,7 @@ class AbSalesPosAction extends Component {
         this._promoRequestId = 0;
         this._promoDisabled = false;
         this._posBalanceRequestId = 0;
+        this._posBalanceTimer = null;
         this._viewportCheckTimer = null;
         this._lastViewport = {width: 0, height: 0, ratio: 1};
         this._barcodeActive = false;
@@ -665,6 +666,7 @@ class AbSalesPosAction extends Component {
         this.selectPromotion = this.selectPromotion.bind(this);
         this.clearPromotion = this.clearPromotion.bind(this);
         this._extractPhoneCandidate = this._extractPhoneCandidate.bind(this);
+        this.schedulePosBalanceRefresh = this.schedulePosBalanceRefresh.bind(this);
         this._refreshPosBalancesForResults = this._refreshPosBalancesForResults.bind(this);
 
         this.shortcutHandlers = new Map([
@@ -719,6 +721,10 @@ class AbSalesPosAction extends Component {
             if (this._viewportCheckTimer) {
                 clearInterval(this._viewportCheckTimer);
                 this._viewportCheckTimer = null;
+            }
+            if (this._posBalanceTimer) {
+                clearTimeout(this._posBalanceTimer);
+                this._posBalanceTimer = null;
             }
         });
     }
@@ -1485,7 +1491,7 @@ class AbSalesPosAction extends Component {
             this.state.selectionIndex = -1;
             this.state.qtyBuffer = "";
             this.state.qtyBufferProductId = null;
-            this._refreshPosBalancesForResults(this.state.productResults, storeId);
+            this.schedulePosBalanceRefresh(this.state.productResults, storeId);
         } catch (err) {
             this.notification.add(err?.message || "Failed to search products.", {type: "danger"});
         } finally {
@@ -1493,7 +1499,18 @@ class AbSalesPosAction extends Component {
         }
     }
 
-    _refreshPosBalancesForResults(results, storeId) {
+    schedulePosBalanceRefresh(results, storeId) {
+        if (this._posBalanceTimer) {
+            clearTimeout(this._posBalanceTimer);
+        }
+        const requestId = ++this._posBalanceRequestId;
+        this._posBalanceTimer = setTimeout(() => {
+            this._posBalanceTimer = null;
+            this._refreshPosBalancesForResults(results, storeId, requestId);
+        }, 400);
+    }
+
+    _refreshPosBalancesForResults(results, storeId, requestId) {
         if (!storeId || !Array.isArray(results) || !results.length) {
             return;
         }
@@ -1503,7 +1520,6 @@ class AbSalesPosAction extends Component {
         if (!productIds.length) {
             return;
         }
-        const requestId = ++this._posBalanceRequestId;
         this.orm
             .call("ab_sales_pos_api", "pos_refresh_pos_balances", [], {
                 store_id: storeId,
@@ -1524,7 +1540,6 @@ class AbSalesPosAction extends Component {
                     }
                     const val = parseFloat(balance || 0) || 0;
                     product.pos_balance = val;
-                    product.balance = val;
                 }
             })
             .catch(() => {});
