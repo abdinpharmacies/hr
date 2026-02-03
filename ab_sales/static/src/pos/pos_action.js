@@ -587,6 +587,7 @@ class AbSalesPosAction extends Component {
         this._promoTimer = null;
         this._promoRequestId = 0;
         this._promoDisabled = false;
+        this._posBalanceRequestId = 0;
         this._viewportCheckTimer = null;
         this._lastViewport = {width: 0, height: 0, ratio: 1};
         this._barcodeActive = false;
@@ -664,6 +665,7 @@ class AbSalesPosAction extends Component {
         this.selectPromotion = this.selectPromotion.bind(this);
         this.clearPromotion = this.clearPromotion.bind(this);
         this._extractPhoneCandidate = this._extractPhoneCandidate.bind(this);
+        this._refreshPosBalancesForResults = this._refreshPosBalancesForResults.bind(this);
 
         this.shortcutHandlers = new Map([
             ["ArrowDown", this._onHotkeyArrowDown.bind(this)],
@@ -1483,11 +1485,49 @@ class AbSalesPosAction extends Component {
             this.state.selectionIndex = -1;
             this.state.qtyBuffer = "";
             this.state.qtyBufferProductId = null;
+            this._refreshPosBalancesForResults(this.state.productResults, storeId);
         } catch (err) {
             this.notification.add(err?.message || "Failed to search products.", {type: "danger"});
         } finally {
             this.state.loadingProducts = false;
         }
+    }
+
+    _refreshPosBalancesForResults(results, storeId) {
+        if (!storeId || !Array.isArray(results) || !results.length) {
+            return;
+        }
+        const productIds = results
+            .map((row) => row?.id)
+            .filter((id) => Number.isFinite(id) || parseInt(id || 0, 10));
+        if (!productIds.length) {
+            return;
+        }
+        const requestId = ++this._posBalanceRequestId;
+        this.orm
+            .call("ab_sales_pos_api", "pos_refresh_pos_balances", [], {
+                store_id: storeId,
+                product_ids: productIds,
+            })
+            .then((balances) => {
+                if (requestId !== this._posBalanceRequestId) {
+                    return;
+                }
+                if (!balances || typeof balances !== "object") {
+                    return;
+                }
+                const list = this.state.productResults || [];
+                for (const product of list) {
+                    const balance = balances[product.id];
+                    if (balance === undefined) {
+                        continue;
+                    }
+                    const val = parseFloat(balance || 0) || 0;
+                    product.pos_balance = val;
+                    product.balance = val;
+                }
+            })
+            .catch(() => {});
     }
 
     _extractUomInfo(product) {
