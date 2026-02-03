@@ -53,21 +53,19 @@ class AbSalesPosCustomerApi(models.TransientModel):
         self._require_models("ab_customer")
         Customer = self.env["ab_customer"].sudo()
         return Customer.search(
-            ["|", ("mobile_phone", "=", phone),
-             ("work_phone", "=", phone),
-             ('active', '=', True)],
+            ["&", "|", ("mobile_phone", "=", phone), ("work_phone", "=", phone), ("active", "=", True)],
             limit=1,
         )
 
     def _bconnect_customer_by_phone(self, cur, phone):
         cur.execute(
             f"""
-                SELECT
+                SELECT TOP (1)
                     main.cust_code,
-                    main.cust_name_ar,
-                    main.cust_mobile,
+                    cd.cd_contact_person AS cust_name_ar,
+                    cd.cd_tel AS cust_mobile,
                     main.cust_tel,
-                    main.cust_address,
+                    cd.cd_address AS cust_address,
                     main.cust_def_sell_store,
                     CASE
                         WHEN main.sec_update_date IS NULL THEN main.sec_insert_date
@@ -76,8 +74,10 @@ class AbSalesPosCustomerApi(models.TransientModel):
                     main.sec_insert_date,
                     main.cust_id AS eplus_serial,
                     CASE WHEN main.cust_active = '1' THEN 1 ELSE 0 END AS active
-                FROM customer main join customer_delivery cd on cd.cd_cust_id=main.cust_id
-                WHERE LTRIM(RTRIM(cd.cd_tel)) = {PARAM_STR}
+                FROM customer main join customer_delivery cd on cd.cd_cust_id = main.cust_id
+                WHERE main.cust_active = 1
+                  AND LTRIM(RTRIM(cd.cd_tel)) = {PARAM_STR}
+                ORDER BY cd.cd_id
             """,
             (phone,),
         )
@@ -110,25 +110,15 @@ class AbSalesPosCustomerApi(models.TransientModel):
     def _bconnect_find_customer_id_by_phone(self, cur, phone):
         cur.execute(
             f"""
-                SELECT TOP (1) x.cust_id
-                FROM (
-                    SELECT c1.cust_id
-                    FROM dbo.Customer c1 WITH (NOLOCK)
-                    WHERE c1.cust_active = 1
-                      AND (
-                          LTRIM(RTRIM(c1.cust_mobile)) = {PARAM_STR}
-                          OR LTRIM(RTRIM(c1.cust_tel)) = {PARAM_STR}
-                      )
-                    UNION ALL
-                    SELECT cd.cd_cust_id
-                    FROM dbo.customer_delivery cd WITH (NOLOCK)
-                    JOIN dbo.Customer c ON cd.cd_cust_id = c.cust_id
-                    WHERE c.cust_active = 1
-                      AND LTRIM(RTRIM(cd.cd_tel)) = {PARAM_STR}
-                ) AS x
-                ORDER BY x.cust_id
+                SELECT TOP (1) c.cust_id
+                FROM dbo.Customer c WITH (NOLOCK)
+                JOIN dbo.customer_delivery cd WITH (NOLOCK)
+                  ON cd.cd_cust_id = c.cust_id
+                WHERE c.cust_active = 1
+                  AND LTRIM(RTRIM(cd.cd_tel)) = {PARAM_STR}
+                ORDER BY c.cust_id
             """,
-            (phone, phone, phone),
+            (phone,),
         )
         row = cur.fetchone()
         if not row:
