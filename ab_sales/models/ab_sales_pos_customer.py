@@ -62,7 +62,7 @@ class AbSalesPosCustomerApi(models.TransientModel):
             f"""
                 SELECT TOP (1)
                     main.cust_code,
-                    cd.cd_contact_person AS cust_name_ar,
+                    main.cust_name_ar AS cust_name_ar,
                     cd.cd_tel AS cust_mobile,
                     main.cust_tel,
                     cd.cd_address AS cust_address,
