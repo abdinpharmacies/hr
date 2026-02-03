@@ -1250,6 +1250,9 @@ class AbSalesPosAction extends Component {
         this.persistCache();
         this.schedulePromoRefresh(bill);
         await this.refreshLineInventories(bill);
+        if (this.state.productResults && this.state.productResults.length) {
+            this.schedulePosBalanceRefresh(this.state.productResults, bill.header.store_id);
+        }
     }
 
     async onCustomerM2OUpdate(value) {
