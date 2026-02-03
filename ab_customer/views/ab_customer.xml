@@ -11,6 +11,7 @@
                     <field name="name" optional="show"/>
                     <field name="mobile_phone" optional="show"/>
                     <field name="work_phone" optional="show"/>
+                    <field name="delivery_phone" optional="show"/>
                     <field name="address" optional="show"/>
                     <field name="default_store_id" optional="show"/>
                     <field name="create_uid" optional="hide"/>
@@ -41,6 +42,7 @@
                             <field name="name"/>
                             <field name="mobile_phone"/>
                             <field name="work_phone"/>
+                            <field name="delivery_phone"/>
                             <field name="address"/>
                             <field name="default_store_id"/>
                         </group>
@@ -140,18 +142,12 @@
             <field name="model">ab_customer</field>
             <field name="arch" type="xml">
                 <search string="ab_customer_search">
-                    <field name="name" string="Customer"
-                           filter_domain="['|', '|', '|','|',
-                           ('name', 'ilike', self),
-                           ('mobile_phone', 'ilike', self),
-                           ('address', 'ilike', self),
-                           ('work_phone', 'ilike', self),
-                           ('code', '=ilike', self),
-                           ]"/>
                     <field name="customer_search" string="Customer Fast Search"/>
                     <field name="code"/>
                     <field name="name"/>
                     <field name="mobile_phone"/>
+                    <field name="work_phone"/>
+                    <field name="delivery_phone"/>
                     <field name="address"/>
                     <field name="default_store_id"/>
                     <filter name="active_customers" string="Active Customers" domain="[('active', '=', True)]"/>
