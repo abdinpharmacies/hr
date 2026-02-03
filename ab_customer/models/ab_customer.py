@@ -16,6 +16,7 @@ class Customer(models.Model):
     name = fields.Char(required=True, index=True, tracking=True)
     mobile_phone = fields.Char('Mobile', index=True, tracking=True)
     work_phone = fields.Char('Tel', index=True, tracking=True)
+    delivery_phone = fields.Char('Delivery Phone', index=True, tracking=True)
     address = fields.Char(index=True, tracking=True)
     default_store_id = fields.Many2one('ab_store', index=True, readonly=True, tracking=True)
     active = fields.Boolean(default=True, tracking=True)
@@ -33,6 +34,7 @@ class Customer(models.Model):
                             " name ilike %(val)s"
                             " or mobile_phone ilike %(val)s"
                             " or work_phone ilike %(val)s"
+                            " or delivery_phone ilike %(val)s"
                             " or address ilike %(val)s", {'val': f"%{val.replace(' ', '%')}%"})
         ids = [row[0] for row in self.env.cr.fetchall()]
 
@@ -45,6 +47,8 @@ class Customer(models.Model):
                 phones.add(rec.work_phone)
             if rec.mobile_phone:
                 phones.add(rec.mobile_phone)
+            if rec.delivery_phone:
+                phones.add(rec.delivery_phone)
             rec.phones = ','.join(phones)
 
     # @api.constrains('name', 'mobile_phone', 'work_phone', 'address')
@@ -95,6 +99,7 @@ class Customer(models.Model):
             '|', '|',
             ('mobile_phone', '=ilike', value),
             ('work_phone', '=ilike', value),
+            ('delivery_phone', '=ilike', value),
             ('code', '=ilike', value),
         ])
         if code_ids:

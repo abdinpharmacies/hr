@@ -7,17 +7,9 @@ class AbCustomerContact(models.Model):
     _description = 'ab_customer_contact'
 
     customer_id = fields.Many2one('ab_customer', index=True, required=True)
-    name = fields.Char(required=True, string="phone/address")
-    contact_type = fields.Selection(
-        selection=[('phone', 'Phone'),
-                   ('address', 'Address'),
-                   ], )
-    contact_way_ids = fields.Many2many(
-        comodel_name='ab_customer_contact_way',
-        relation='ab_customer_contact_contact_way_rel',
-        column1='contact_id',
-        column2='way_id',
-        string='Contact Ways')
+    name = fields.Char(required=True, string="phone/address", index=True)
+    contact_way_id = fields.Many2one('ab_customer_contact_way',
+                                     string='Contact Way')
 
 
 class AbCustomerContactWay(models.Model):
