@@ -12,7 +12,7 @@ class AbSalesPosBalanceRefresh(models.TransientModel):
     _name = 'ab_sales_pos_api'
     _inherit = ["ab_sales_pos_api", "ab_eplus_connect"]
 
-    def _get_store_server(self, store_id):
+    def _get_store_record(self, store_id):
         if not store_id:
             raise UserError(_("Store is required."))
         store = self.env["ab_store"].browse(int(store_id)).exists()
@@ -25,7 +25,7 @@ class AbSalesPosBalanceRefresh(models.TransientModel):
     @api.model
     def pos_refresh_pos_balances(self, store_id=None, product_ids=None):
         self._require_models("ab_product", "ab_sales_inventory", "ab_store")
-        store = self._get_store_server(store_id)
+        store = self._get_store_record(store_id)
         try:
             store_eplus_serial = int(store.eplus_serial or 0)
         except Exception:
