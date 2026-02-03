@@ -221,9 +221,7 @@ class AbSalesPosSubmitDialog extends Component {
 
     openCustomerLookup() {
         const bill = this.props.bill;
-        const storeId = bill?.header?.store_id || null;
         this.dialog.add(AbSalesPosCustomerLookupDialog, {
-            storeId,
             defaultPhone: this.state.new_customer_phone,
             defaultName: this.state.new_customer_name,
             defaultAddress: this.state.new_customer_address,
@@ -343,9 +341,9 @@ class AbSalesPosSubmitDialog extends Component {
 
 class AbSalesPosCustomerLookupDialog extends Component {
     static template = "ab_sales.PosCustomerLookupDialog";
-    static components = {Dialog};
+    static components = {Dialog, Many2One};
     static props = {
-        storeId: {type: Number, optional: true},
+        domain: {type: Array, optional: true},
         defaultPhone: {type: String, optional: true},
         defaultName: {type: String, optional: true},
         defaultAddress: {type: String, optional: true},
@@ -360,14 +358,18 @@ class AbSalesPosCustomerLookupDialog extends Component {
             phone: (this.props.defaultPhone || "").trim(),
             name: (this.props.defaultName || "").trim(),
             address: (this.props.defaultAddress || "").trim(),
+            branch: false,
             customer: null,
             message: "",
             loading: false,
             errors: {},
+            pendingBconnect: false,
         });
 
         this.phoneRef = useRef("customerPhone");
 
+        this.branchDomain = this.branchDomain.bind(this);
+        this.onBranchUpdate = this.onBranchUpdate.bind(this);
         this.onPhoneInput = this.onPhoneInput.bind(this);
         this.onPhoneKeydown = this.onPhoneKeydown.bind(this);
         this.onNameInput = this.onNameInput.bind(this);
@@ -388,6 +390,32 @@ class AbSalesPosCustomerLookupDialog extends Component {
                 this.search();
             }
         });
+    }
+
+    branchDomain() {
+        return this.props.domain || [["allow_sale", "=", true]];
+    }
+
+    onBranchUpdate(value) {
+        if (value && value.id) {
+            this.state.branch = value;
+        } else {
+            this.state.branch = false;
+        }
+        if (this.state.errors.branch) {
+            this.state.errors = {...this.state.errors, branch: false};
+        }
+        if (value && value.id && this.state.pendingBconnect && this.state.phone && !this.state.loading) {
+            this.search();
+        }
+    }
+
+    _branchId() {
+        const branchId = parseInt(this.state.branch?.id, 10);
+        if (!Number.isFinite(branchId)) {
+            return null;
+        }
+        return branchId;
     }
 
     onPhoneInput(ev) {
@@ -421,19 +449,27 @@ class AbSalesPosCustomerLookupDialog extends Component {
             this.state.message = "Enter a phone number.";
             return;
         }
+        const branchId = this._branchId();
         this.state.loading = true;
         this.state.errors = {};
         this.state.message = "";
+        this.state.pendingBconnect = false;
         try {
             const result = await this.orm.call("ab_sales_pos_api", "pos_customer_lookup", [], {
                 phone,
-                store_id: this.props.storeId || null,
+                store_id: branchId,
             });
             if (result?.status === "found" && result.customer) {
                 this.state.customer = result.customer;
                 this.state.mode = "found";
                 this.state.name = result.customer.name || "";
                 this.state.address = result.customer.address || "";
+            } else if (result?.status === "need_store") {
+                this.state.mode = "search";
+                this.state.customer = null;
+                this.state.message = result?.message || "Select a branch to search BConnect.";
+                this.state.errors = {branch: true};
+                this.state.pendingBconnect = true;
             } else if (result?.status === "not_found") {
                 this.state.mode = "create";
                 this.state.customer = null;
@@ -456,6 +492,10 @@ class AbSalesPosCustomerLookupDialog extends Component {
         const name = (this.state.name || "").trim();
         const address = (this.state.address || "").trim();
         const errors = {};
+        const branchId = this._branchId();
+        if (!branchId) {
+            errors.branch = true;
+        }
         if (!name) {
             errors.name = true;
         }
@@ -467,11 +507,9 @@ class AbSalesPosCustomerLookupDialog extends Component {
         }
         if (Object.keys(errors).length) {
             this.state.errors = errors;
-            this.state.message = "Please fill the required fields.";
-            return;
-        }
-        if (!this.props.storeId) {
-            this.state.message = "Select a store first.";
+            this.state.message = errors.branch && Object.keys(errors).length === 1
+                ? "Select a branch."
+                : "Please fill the required fields.";
             return;
         }
         this.state.loading = true;
@@ -482,7 +520,7 @@ class AbSalesPosCustomerLookupDialog extends Component {
                 phone,
                 name,
                 address,
-                store_id: this.props.storeId || null,
+                store_id: branchId,
             });
             if (result?.customer) {
                 this.state.customer = result.customer;
@@ -831,8 +869,8 @@ class AbSalesPosAction extends Component {
         );
         const defaultPhone = typedPhone || fallbackPhone || "";
         this.dialog.add(AbSalesPosCustomerLookupDialog, {
-            storeId: bill.header.store_id,
             defaultPhone,
+            domain: this.storeDomain(),
             onSelect: (customer) => this.applyCustomerLookup(customer),
         });
     }

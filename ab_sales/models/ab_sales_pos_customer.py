@@ -49,6 +49,16 @@ class AbSalesPosCustomerApi(models.TransientModel):
         cols = [col[0] for col in (cur.description or [])]
         return {cols[idx]: row[idx] for idx in range(min(len(cols), len(row)))}
 
+    def _local_customer_by_phone(self, phone):
+        self._require_models("ab_customer")
+        Customer = self.env["ab_customer"].sudo()
+        return Customer.search(
+            ["|", ("mobile_phone", "=", phone),
+             ("work_phone", "=", phone),
+             ('active', '=', True)],
+            limit=1,
+        )
+
     def _bconnect_customer_by_phone(self, cur, phone):
         cur.execute(
             f"""
@@ -66,8 +76,8 @@ class AbSalesPosCustomerApi(models.TransientModel):
                     main.sec_insert_date,
                     main.cust_id AS eplus_serial,
                     CASE WHEN main.cust_active = '1' THEN 1 ELSE 0 END AS active
-                FROM customer main
-                WHERE LTRIM(RTRIM(main.cust_mobile)) = {PARAM_STR}
+                FROM customer main join customer_delivery cd on cd.cd_cust_id=main.cust_id
+                WHERE LTRIM(RTRIM(cd.cd_tel)) = {PARAM_STR}
             """,
             (phone,),
         )
@@ -124,6 +134,17 @@ class AbSalesPosCustomerApi(models.TransientModel):
         if not row:
             return None
         return int(row[0]) if row[0] else None
+
+    @staticmethod
+    def _bconnect_update_customer_store(cur, cust_id, store_id):
+        cur.execute(
+            f"""
+                UPDATE dbo.Customer
+                SET cust_def_sell_store = {PARAM_STR}
+                WHERE cust_id = {PARAM_STR}
+            """,
+            (int(store_id), int(cust_id)),
+        )
 
     def _resolve_default_store_id(self, store_id, bconnect_store_id):
         Store = self.env["ab_store"]
@@ -322,6 +343,29 @@ class AbSalesPosCustomerApi(models.TransientModel):
         phone = self._normalize_phone(phone)
         if not phone:
             raise UserError(_("Phone is required."))
+        customer = self._local_customer_by_phone(phone)
+        if customer:
+            if store_id:
+                store_server = self._get_store_server(store_id)
+                with self.connect_eplus(
+                        server=store_server,
+                        param_str=PARAM_STR,
+                        charset="CP1256",
+                ) as conn:
+                    cur = conn.cursor()
+                    bconnect_store_id = self._resolve_bconnect_store_id(cur, store_id)
+                    cust_id = int(customer.eplus_serial or 0)
+                    if not cust_id:
+                        cust_id = self._bconnect_find_customer_id_by_phone(cur, phone)
+                    if cust_id and bconnect_store_id:
+                        self._bconnect_update_customer_store(cur, cust_id, bconnect_store_id)
+                        if not customer.eplus_serial:
+                            customer.sudo().write({"eplus_serial": cust_id})
+            return {"status": "found", "customer": self._customer_payload(customer)}
+
+        if not store_id:
+            return {"status": "need_store", "message": _("Select a branch to search BConnect.")}
+
         store_server = self._get_store_server(store_id)
         with self.connect_eplus(
                 server=store_server,
@@ -330,6 +374,12 @@ class AbSalesPosCustomerApi(models.TransientModel):
         ) as conn:
             cur = conn.cursor()
             row = self._bconnect_customer_by_phone(cur, phone)
+            if row and store_id:
+                bconnect_store_id = self._resolve_bconnect_store_id(cur, store_id)
+                cust_id = row.get("eplus_serial")
+                if cust_id and bconnect_store_id:
+                    self._bconnect_update_customer_store(cur, cust_id, bconnect_store_id)
+                    row["cust_def_sell_store"] = bconnect_store_id
 
         if not row:
             return {"status": "not_found"}
@@ -360,17 +410,20 @@ class AbSalesPosCustomerApi(models.TransientModel):
         ) as conn:
             cur = conn.cursor()
             try:
+                bconnect_store_id = self._resolve_bconnect_store_id(cur, store_id)
+                if not bconnect_store_id:
+                    raise UserError(_("No active store found in BConnect."))
+
                 existing_id = self._bconnect_find_customer_id_by_phone(cur, phone)
                 if existing_id:
+                    self._bconnect_update_customer_store(cur, existing_id, bconnect_store_id)
                     row = self._bconnect_customer_by_id(cur, existing_id)
+                    if row and bconnect_store_id:
+                        row["cust_def_sell_store"] = bconnect_store_id
                     conn.commit()
                     vals = self._customer_vals_from_bconnect(row, store_id)
                     customer = self._upsert_customer_from_bconnect(vals)
                     return {"status": "found", "customer": self._customer_payload(customer)}
-
-                bconnect_store_id = self._resolve_bconnect_store_id(cur, store_id)
-                if not bconnect_store_id:
-                    raise UserError(_("No active store found in BConnect."))
 
                 spare_id = self._bconnect_pick_spare(cur, bconnect_store_id)
                 if not spare_id:

@@ -477,6 +477,25 @@
         <Dialog title="'Customer Lookup'" size="'md'">
             <div class="o_ab_sales_pos_customer_dialog">
                 <div>
+                    <label class="form-label">Branch</label>
+                    <Many2One
+                            relation="'ab_store'"
+                            value="state.branch"
+                            update="onBranchUpdate"
+                            domain="branchDomain"
+                            placeholder="'Select branch...'"
+                            canCreate="false"
+                            canCreateEdit="false"
+                            canQuickCreate="false"
+                            canOpen="false"
+                            canWrite="true"
+                            string="'Branch'"
+                    />
+                    <t t-if="state.errors.branch">
+                        <div class="text-danger small">Branch is required.</div>
+                    </t>
+                </div>
+                <div>
                     <label class="form-label">Phone</label>
                     <div class="input-group">
                         <input t-ref="customerPhone"
@@ -550,7 +569,7 @@
                         <button class="btn btn-primary"
                                 type="button"
                                 t-on-click="create"
-                                t-att-disabled="state.loading">
+                                t-att-disabled="state.loading or !state.branch">
                             Create
                         </button>
                     </div>
