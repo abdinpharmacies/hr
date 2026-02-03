@@ -6,6 +6,16 @@ import { patch } from '@web/core/utils/patch';
 import {ControlPanel} from '@web/search/control_panel/control_panel';
 
 const DEFAULT_AUTOLOAD_INTERVAL_SECONDS = 5;
+const AUTOLOAD_INTERACTION_GRACE_MS = 1000;
+const AUTOLOAD_INTERACTION_EVENTS = [
+	'pointerdown',
+	'mousedown',
+	'mousemove',
+	'wheel',
+	'keydown',
+	'touchstart',
+	'touchmove',
+];
 
 patch(ControlPanel.prototype, {
 	setup() {
@@ -14,6 +24,7 @@ patch(ControlPanel.prototype, {
 			active: false,
 			counter: 0,
 			interval: DEFAULT_AUTOLOAD_INTERVAL_SECONDS,
+			lastInteractionAt: 0,
         });
 		onWillStart(() => {
 			this.autoLoadState.interval = this.getAutoLoadIntervalSeconds();
@@ -34,9 +45,17 @@ patch(ControlPanel.prototype, {
 				);
 				const interval = browser.setInterval(
 					() => {
+						const now = Date.now();
+						if (
+							this.autoLoadState.lastInteractionAt &&
+							now - this.autoLoadState.lastInteractionAt <= AUTOLOAD_INTERACTION_GRACE_MS
+						) {
+							this.autoLoadState.counter = this.getAutoLoadRefreshInterval();
+							return;
+						}
 						this.autoLoadState.counter = (
-							this.autoLoadState.counter ? 
-							this.autoLoadState.counter - 1 : 
+							this.autoLoadState.counter ?
+							this.autoLoadState.counter - 1 :
 							this.getAutoLoadRefreshInterval()
 						);
 						if (this.autoLoadState.counter <= 0) {
@@ -49,6 +68,33 @@ patch(ControlPanel.prototype, {
 					1000
 				);
 				return () => browser.clearInterval(interval);
+			},
+			() => [this.autoLoadState.active, this.autoLoadState.interval]
+		);
+		useEffect(
+			() => {
+				if (!this.autoLoadState.active) {
+					return;
+				}
+				const onInteraction = () => {
+					const now = Date.now();
+					if (
+						this.autoLoadState.lastInteractionAt &&
+						now - this.autoLoadState.lastInteractionAt <= AUTOLOAD_INTERACTION_GRACE_MS
+					) {
+						return;
+					}
+					this.autoLoadState.lastInteractionAt = now;
+					this.autoLoadState.counter = this.getAutoLoadRefreshInterval();
+				};
+				for (const eventName of AUTOLOAD_INTERACTION_EVENTS) {
+					window.addEventListener(eventName, onInteraction, { passive: true });
+				}
+				return () => {
+					for (const eventName of AUTOLOAD_INTERACTION_EVENTS) {
+						window.removeEventListener(eventName, onInteraction);
+					}
+				};
 			},
 			() => [this.autoLoadState.active, this.autoLoadState.interval]
 		);
