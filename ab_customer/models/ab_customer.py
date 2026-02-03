@@ -96,7 +96,7 @@ class Customer(models.Model):
     @api.model
     def _search_display_name(self, operator, value):
         code_ids = self._search([
-            '|', '|',
+            '|', '|', '|',
             ('mobile_phone', '=ilike', value),
             ('work_phone', '=ilike', value),
             ('delivery_phone', '=ilike', value),
