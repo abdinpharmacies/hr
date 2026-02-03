@@ -341,6 +341,9 @@ class AbdinSalesHeader(models.Model):
     new_customer_name = fields.Char()
     new_customer_phone = fields.Char()
     new_customer_address = fields.Char()
+    bill_customer_name = fields.Char()
+    bill_customer_phone = fields.Char()
+    bill_customer_address = fields.Char()
     customer_insurance_name = fields.Char()
     customer_insurance_number = fields.Char()
     pos_client_token = fields.Char(index=True)
@@ -570,6 +573,33 @@ class AbdinSalesHeader(models.Model):
             return True
         return False
 
+    def _get_bill_customer_snapshot_vals(self):
+        self.ensure_one()
+        has_new = any([
+            self.new_customer_name,
+            self.new_customer_phone,
+            self.new_customer_address,
+        ])
+        if has_new:
+            name = (self.new_customer_name or "").strip()
+            phone = (self.new_customer_phone or "").strip()
+            address = (self.new_customer_address or "").strip()
+        else:
+            cust = self.customer_id
+            name = (cust.name or "").strip() if cust else ""
+            phone = ""
+            if cust:
+                phone = (cust.work_phone or "").strip() or (cust.mobile_phone or "").strip() or (
+                    cust.delivery_phone or "").strip()
+            address = (self.invoice_address or "").strip()
+            if not address and cust:
+                address = (cust.address or "").strip()
+        return {
+            "bill_customer_name": name,
+            "bill_customer_phone": phone,
+            "bill_customer_address": address,
+        }
+
     @api.model
     def _to_2dec(self, val):
         return float(Decimal(val or 0).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
@@ -734,11 +764,13 @@ class AbdinSalesHeader(models.Model):
                 self._insert_sales_deliv_info(cur, sth_id, emp_code)
 
             conn.commit()
+            snapshot_vals = self._get_bill_customer_snapshot_vals()
             self.sudo().write({
                 'eplus_serial': sth_id,
                 'status': 'pending',
                 'push_state': 'success',
                 'push_message': _("Pushed to E-Plus successfully (sth_id=%s).") % sth_id,
+                **snapshot_vals,
             })
 
         except Exception as ex:
@@ -747,7 +779,7 @@ class AbdinSalesHeader(models.Model):
             except Exception:
                 pass
             msg = self._format_eplus_error(ex)
-            if  self.status == "prepending":
+            if self.status == "prepending":
                 try:
                     self.unlink()
                 except Exception:

@@ -78,6 +78,16 @@
                             </group>
                             <group>
                                 <notebook>
+                                    <page name="bill_customer" string="Bill Customer Data">
+                                        <group>
+                                            <field name="bill_customer_name" string="Name"
+                                                   readonly="status in ('saved', 'pending')"/>
+                                            <field name="bill_customer_phone" string="Phone"
+                                                   readonly="status in ('saved', 'pending')"/>
+                                            <field name="bill_customer_address" string="Address"
+                                                   readonly="status in ('saved', 'pending')"/>
+                                        </group>
+                                    </page>
                                     <page name="current_customer" string="Current Customer">
                                         <group>
                                             <field name="invoice_address_datalist" invisible="True"/>
