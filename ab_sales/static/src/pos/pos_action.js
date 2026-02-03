@@ -557,6 +557,7 @@ class AbSalesPosAction extends Component {
             qtyBufferProductId: null,
             customerResults: [],
             customerQuery: "",
+            storeOnline: null,
             showStoreDetails: false,
             showCustomerDetails: false,
             showBillDetails: false,
@@ -589,6 +590,7 @@ class AbSalesPosAction extends Component {
         this._promoDisabled = false;
         this._posBalanceRequestId = 0;
         this._posBalanceTimer = null;
+        this._storeStatusRequestId = 0;
         this._viewportCheckTimer = null;
         this._lastViewport = {width: 0, height: 0, ratio: 1};
         this._barcodeActive = false;
@@ -668,6 +670,7 @@ class AbSalesPosAction extends Component {
         this._extractPhoneCandidate = this._extractPhoneCandidate.bind(this);
         this.schedulePosBalanceRefresh = this.schedulePosBalanceRefresh.bind(this);
         this._refreshPosBalancesForResults = this._refreshPosBalancesForResults.bind(this);
+        this.refreshStoreStatus = this.refreshStoreStatus.bind(this);
 
         this.shortcutHandlers = new Map([
             ["ArrowDown", this._onHotkeyArrowDown.bind(this)],
@@ -693,6 +696,7 @@ class AbSalesPosAction extends Component {
             }
             this._syncInputsForBill(this.currentBill);
             this.refreshPromotions(this.currentBill);
+            this.refreshStoreStatus(this.currentBill?.header?.store_id);
             this._syncWindowToViewport();
             this._applyPosScale();
             requestAnimationFrame(() => this._applyPosScale());
@@ -939,6 +943,7 @@ class AbSalesPosAction extends Component {
         this.state.selectedId = bill.id;
         this._syncInputsForBill(bill);
         this.persistCache();
+        this.refreshStoreStatus(bill.header.store_id);
     }
 
     _defaultPromo() {
@@ -1045,6 +1050,7 @@ class AbSalesPosAction extends Component {
         this.state.selectedId = billId;
         this._syncInputsForBill(this.currentBill);
         this.refreshPromotions(this.currentBill);
+        this.refreshStoreStatus(this.currentBill?.header?.store_id);
     }
 
     removeBill(billId) {
@@ -1253,6 +1259,7 @@ class AbSalesPosAction extends Component {
         if (this.state.productResults && this.state.productResults.length) {
             this.schedulePosBalanceRefresh(this.state.productResults, bill.header.store_id);
         }
+        this.refreshStoreStatus(bill.header.store_id);
     }
 
     async onCustomerM2OUpdate(value) {
@@ -1546,6 +1553,29 @@ class AbSalesPosAction extends Component {
                 }
             })
             .catch(() => {});
+    }
+
+    refreshStoreStatus(storeId) {
+        if (!storeId) {
+            this.state.storeOnline = null;
+            return;
+        }
+        const requestId = ++this._storeStatusRequestId;
+        this.state.storeOnline = null;
+        this.orm
+            .call("ab_sales_ui_api", "pos_store_status", [], {store_id: storeId})
+            .then((status) => {
+                if (requestId !== this._storeStatusRequestId) {
+                    return;
+                }
+                this.state.storeOnline = !!status;
+            })
+            .catch(() => {
+                if (requestId !== this._storeStatusRequestId) {
+                    return;
+                }
+                this.state.storeOnline = false;
+            });
     }
 
     _extractUomInfo(product) {

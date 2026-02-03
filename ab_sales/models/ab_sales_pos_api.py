@@ -40,29 +40,54 @@ class AbSalesPosApi(models.TransientModel):
 
         try:
             line._recompute_inventory_json()
-        except Exception as exc:
-            raise UserError(str(exc)) from exc
+            line._compute_inventory_data()
+            line._compute_available_prices_html()
+            line._compute_inventory_table_html()
+            line._compute_sell_price()
+            line._compute_net_amount()
 
-        line._compute_inventory_data()
-        line._compute_available_prices_html()
-        line._compute_inventory_table_html()
-        line._compute_sell_price()
-        line._compute_net_amount()
-
-        return {
-            "balance": line.balance or 0.0,
-            "cost": line.cost or 0.0,
-            "sell_price": line.sell_price or 0.0,
-            "available_prices": self._available_prices_list(line),
-            "inventory_table_html": line.inventory_table_html or "",
-            "uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
-            "uom_name": line.product_id.uom_id.name if line.product_id.uom_id else "",
-            "uom_category_id": line.product_id.uom_category_id.id if line.product_id.uom_category_id else False,
-            "uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
-            "default_uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
-            "default_uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
-            "default_price": line.product_id.default_price or 0.0,
-        }
+            return {
+                "balance": line.balance or 0.0,
+                "cost": line.cost or 0.0,
+                "sell_price": line.sell_price or 0.0,
+                "available_prices": self._available_prices_list(line),
+                "inventory_table_html": line.inventory_table_html or "",
+                "uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
+                "uom_name": line.product_id.uom_id.name if line.product_id.uom_id else "",
+                "uom_category_id": line.product_id.uom_category_id.id if line.product_id.uom_category_id else False,
+                "uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
+                "default_uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
+                "default_uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
+                "default_price": line.product_id.default_price or 0.0,
+            }
+        except Exception:
+            balance = 0.0
+            if "ab_sales_inventory" in self.env.registry:
+                try:
+                    serial = int(line.product_id.eplus_serial or 0) if line.product_id else 0
+                except Exception:
+                    serial = 0
+                if serial:
+                    inv = self.env["ab_sales_inventory"].sudo().search(
+                        [("store_id", "=", store_id), ("product_eplus_serial", "=", serial)],
+                        limit=1,
+                    )
+                    if inv:
+                        balance = inv.balance or 0.0
+            return {
+                "balance": balance,
+                "cost": 0.0,
+                "sell_price": line.product_id.default_price or 0.0,
+                "available_prices": [],
+                "inventory_table_html": "",
+                "uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
+                "uom_name": line.product_id.uom_id.name if line.product_id.uom_id else "",
+                "uom_category_id": line.product_id.uom_category_id.id if line.product_id.uom_category_id else False,
+                "uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
+                "default_uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
+                "default_uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
+                "default_price": line.product_id.default_price or 0.0,
+            }
 
     @api.model
     def pos_barcode_products(self, barcode=None, store_id=None):

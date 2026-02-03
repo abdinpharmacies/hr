@@ -65,36 +65,39 @@ class AbSalesPosBalanceRefresh(models.TransientModel):
 
         balances_by_serial = {serial: 0.0 for serial in serials}
 
-        with self.connect_eplus(
-                server=store.ip1,
-                param_str=PARAM_STR,
-                charset="CP1256",
-        ) as conn:
-            with conn.cursor() as crx:
-                placeholders = ",".join([PARAM_STR] * len(serials))
-                sql = f"""
-                    SELECT
-                        main.itm_id AS product_eplus_serial,
-                        SUM(CAST(main.itm_qty / ic.itm_unit1_unit3 AS decimal(18, 2))) AS balance
-                    FROM Item_Class_Store main WITH (NOLOCK)
-                    JOIN item_catalog ic WITH (NOLOCK) ON main.itm_id = ic.itm_id
-                    WHERE ic.itm_active = 1
-                      AND main.sto_id = {PARAM_STR}
-                      AND main.itm_id IN ({placeholders})
-                    GROUP BY main.itm_id
-                    HAVING SUM(CAST(main.itm_qty / ic.itm_unit1_unit3 AS decimal(18, 2))) > 0
-                """
-                params = [store_eplus_serial] + serials
-                crx.execute(sql, tuple(params))
-                rows = crx.fetchall()
-                for row in rows:
-                    try:
-                        prod_serial = int(row[0])
-                        balance = float(row[1] or 0.0)
-                    except Exception:
-                        continue
-                    if prod_serial in balances_by_serial:
-                        balances_by_serial[prod_serial] = balance
+        try:
+            with self.connect_eplus(
+                    server=store.ip1,
+                    param_str=PARAM_STR,
+                    charset="CP1256",
+            ) as conn:
+                with conn.cursor() as crx:
+                    placeholders = ",".join([PARAM_STR] * len(serials))
+                    sql = f"""
+                        SELECT
+                            main.itm_id AS product_eplus_serial,
+                            SUM(CAST(main.itm_qty / ic.itm_unit1_unit3 AS decimal(18, 2))) AS balance
+                        FROM Item_Class_Store main WITH (NOLOCK)
+                        JOIN item_catalog ic WITH (NOLOCK) ON main.itm_id = ic.itm_id
+                        WHERE ic.itm_active = 1
+                          AND main.sto_id = {PARAM_STR}
+                          AND main.itm_id IN ({placeholders})
+                        GROUP BY main.itm_id
+                        HAVING SUM(CAST(main.itm_qty / ic.itm_unit1_unit3 AS decimal(18, 2))) > 0
+                    """
+                    params = [store_eplus_serial] + serials
+                    crx.execute(sql, tuple(params))
+                    rows = crx.fetchall()
+                    for row in rows:
+                        try:
+                            prod_serial = int(row[0])
+                            balance = float(row[1] or 0.0)
+                        except Exception:
+                            continue
+                        if prod_serial in balances_by_serial:
+                            balances_by_serial[prod_serial] = balance
+        except Exception:
+            return {}
 
         Inventory = self.env["ab_sales_inventory"].sudo()
         existing = Inventory.search([

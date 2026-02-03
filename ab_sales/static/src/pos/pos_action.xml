@@ -154,6 +154,14 @@
                                                 Details
                                             </button>
                                         </div>
+                                            <t t-if="currentBill and currentBill.header and currentBill.header.store_id">
+                                            <div class="o_ab_sales_pos_store_status">
+                                                <span class="badge text-bg-success"
+                                                      t-if="state.storeOnline === true">Online</span>
+                                                <span class="badge text-bg-danger"
+                                                      t-if="state.storeOnline === false">Offline</span>
+                                            </div>
+                                        </t>
                                             <t t-if="state.showStoreDetails">
                                             <div class="o_ab_sales_pos_side_details">
                                                 <div class="o_ab_sales_pos_field">
@@ -171,7 +179,8 @@
                                         </div>
                                     </div>
                                     <div class="o_ab_sales_pos_top_stack o_ab_sales_pos_top_stack--right">
-                                        <div class="o_ab_sales_pos_top_group o_ab_sales_pos_customer_group" data-label="Customer">
+                                        <div class="o_ab_sales_pos_top_group o_ab_sales_pos_customer_group"
+                                             data-label="Customer">
                                         <div class="o_ab_sales_pos_field_row"
                                              t-ref="customerM2O"
                                              t-on-input="onCustomerInput"
@@ -196,10 +205,10 @@
                                                 Add
                                             </button>
                                         </div>
-                                        <div class="o_ab_sales_pos_customer_line">
+                                            <div class="o_ab_sales_pos_customer_line">
                                             <span t-esc="currentBill.header.customer_phone or currentBill.header.customer_mobile or '-'"/>
-                                            <span class="sep">|</span>
-                                            <span t-esc="currentBill.header.customer_address or '-'"/>
+                                                <span class="sep">|</span>
+                                                <span t-esc="currentBill.header.customer_address or '-'"/>
                                         </div>
                                         </div>
                                     </div>
@@ -572,7 +581,7 @@
                 <t t-else="">
                     <div class="o_ab_sales_pos_submit_section">
                         <div class="o_ab_sales_pos_section_title">New Customer</div>
-                            <div class="row g-2">
+                        <div class="row g-2">
                                 <div class="col-12 col-md-4">
                                     <label class="form-label">Name</label>
                                     <input t-ref="newCustomerName"
@@ -580,23 +589,23 @@
                                            t-att-value="state.new_customer_name"
                                            t-on-input="onNewCustomerNameInput"/>
                                 </div>
-                                <div class="col-12 col-md-4">
+                            <div class="col-12 col-md-4">
                                     <label class="form-label">Phone</label>
-                                    <div class="input-group">
+                                <div class="input-group">
                                         <input t-attf-class="form-control #{state.errors.new_customer_phone ? 'is-invalid' : ''}"
                                                t-att-value="state.new_customer_phone"
                                                t-on-input="onNewCustomerPhoneInput"/>
-                                        <button class="btn btn-outline-primary"
-                                                type="button"
-                                                t-on-click="openCustomerLookup">
+                                    <button class="btn btn-outline-primary"
+                                            type="button"
+                                            t-on-click="openCustomerLookup">
                                             Add
                                         </button>
                                     </div>
                                 </div>
-                                <div class="col-12 col-md-4">
+                            <div class="col-12 col-md-4">
                                     <label class="form-label">Address</label>
-                                    <input t-attf-class="form-control #{state.errors.new_customer_address ? 'is-invalid' : ''}"
-                                           t-att-value="state.new_customer_address"
+                                <input t-attf-class="form-control #{state.errors.new_customer_address ? 'is-invalid' : ''}"
+                                       t-att-value="state.new_customer_address"
                                        t-on-input="onNewCustomerAddressInput"/>
                             </div>
                         </div>
