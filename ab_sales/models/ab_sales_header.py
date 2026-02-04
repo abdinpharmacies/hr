@@ -590,7 +590,7 @@ class AbdinSalesHeader(models.Model):
             phone = ""
             if cust:
                 phone = (cust.work_phone or "").strip() or (cust.mobile_phone or "").strip() or (
-                    cust.delivery_phone or "").strip()
+                        cust.delivery_phone or "").strip()
             address = (self.invoice_address or "").strip()
             if not address and cust:
                 address = (cust.address or "").strip()
@@ -763,7 +763,6 @@ class AbdinSalesHeader(models.Model):
             if self.customer_id:
                 self._insert_sales_deliv_info(cur, sth_id, emp_code)
 
-            conn.commit()
             snapshot_vals = self._get_bill_customer_snapshot_vals()
             self.sudo().write({
                 'eplus_serial': sth_id,
@@ -772,7 +771,7 @@ class AbdinSalesHeader(models.Model):
                 'push_message': _("Pushed to E-Plus successfully (sth_id=%s).") % sth_id,
                 **snapshot_vals,
             })
-
+            conn.commit()
         except Exception as ex:
             try:
                 conn.rollback()
