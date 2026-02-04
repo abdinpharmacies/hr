@@ -459,6 +459,20 @@ class AbSalesPosCustomerLookupDialog extends Component {
         this.search();
     }
 
+    _getRpcErrorMessage(err, fallback) {
+        const fallbackMessage = fallback || "Request failed.";
+        if (!err) {
+            return fallbackMessage;
+        }
+        const data = err.data || err?.response?.data || {};
+        return (
+            data?.message ||
+            (Array.isArray(data?.arguments) && data.arguments[0]) ||
+            err.message ||
+            fallbackMessage
+        );
+    }
+
     onNameInput(ev) {
         this.state.name = ev.target.value || "";
     }
@@ -506,7 +520,7 @@ class AbSalesPosCustomerLookupDialog extends Component {
                 this.state.message = result?.message || "No customer found.";
             }
         } catch (err) {
-            this.state.message = err?.message || "Lookup failed.";
+            this.state.message = this._getRpcErrorMessage(err, "Lookup failed.");
         } finally {
             this.state.loading = false;
         }
@@ -560,7 +574,7 @@ class AbSalesPosCustomerLookupDialog extends Component {
                 this.state.message = result?.message || "Customer creation failed.";
             }
         } catch (err) {
-            this.state.message = err?.message || "Customer creation failed.";
+            this.state.message = this._getRpcErrorMessage(err, "Customer creation failed.");
         } finally {
             this.state.loading = false;
         }
