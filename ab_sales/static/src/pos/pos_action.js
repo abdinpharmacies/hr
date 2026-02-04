@@ -177,6 +177,7 @@ class AbSalesPosSubmitDialog extends Component {
         this.billNameRef = useRef("billCustomerName");
         this.billPhoneRef = useRef("billCustomerPhone");
         this.addressRef = useRef("billCustomerAddress");
+        this.descriptionRef = useRef("billDescription");
         this.newNameRef = useRef("newCustomerName");
         this.insuranceNameRef = useRef("insuranceName");
         this.onBillCustomerNameInput = this.onBillCustomerNameInput.bind(this);
@@ -195,8 +196,7 @@ class AbSalesPosSubmitDialog extends Component {
         useExternalListener(window, "keydown", this._onKeydown, {capture: true});
 
         onMounted(() => {
-            const headerId = this.props.bill?.header?.customer_id;
-            const target = headerId ? (this.billNameRef.el || this.addressRef.el) : this.newNameRef.el;
+            const target = this.descriptionRef.el;
             if (target) {
                 target.focus();
                 if (typeof target.select === "function") {

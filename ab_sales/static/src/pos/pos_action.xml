@@ -675,6 +675,7 @@
                     <label class="form-label">Description</label>
                     <textarea class="form-control"
                               rows="3"
+                              t-ref="billDescription"
                               t-att-value="state.description"
                               t-on-input="onDescriptionInput"/>
                 </div>
