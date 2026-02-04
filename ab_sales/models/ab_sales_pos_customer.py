@@ -125,17 +125,6 @@ class AbSalesPosCustomerApi(models.TransientModel):
             return None
         return int(row[0]) if row[0] else None
 
-    @staticmethod
-    def _bconnect_update_customer_store(cur, cust_id, store_id):
-        cur.execute(
-            f"""
-                UPDATE dbo.Customer
-                SET cust_def_sell_store = {PARAM_STR}
-                WHERE cust_id = {PARAM_STR}
-            """,
-            (int(store_id), int(cust_id)),
-        )
-
     def _coerce_store(self, store_id):
         if not store_id:
             return self.env["ab_store"]
@@ -351,7 +340,6 @@ class AbSalesPosCustomerApi(models.TransientModel):
                     if not cust_id:
                         cust_id = self._bconnect_find_customer_id_by_phone(cur, phone)
                     if cust_id and store_eplus_serial:
-                        # self._bconnect_update_customer_store(cur, cust_id, store_eplus_serial)
                         if not customer.eplus_serial:
                             customer.sudo().write({"eplus_serial": cust_id})
             return {"status": "found", "customer": self._customer_payload(customer)}
@@ -371,7 +359,6 @@ class AbSalesPosCustomerApi(models.TransientModel):
                 store_eplus_serial = store.eplus_serial
                 cust_id = row.get("eplus_serial")
                 if cust_id and store_eplus_serial:
-                    self._bconnect_update_customer_store(cur, cust_id, store_eplus_serial)
                     row["cust_def_sell_store"] = store_eplus_serial
 
         if not row:
@@ -411,7 +398,6 @@ class AbSalesPosCustomerApi(models.TransientModel):
 
                 existing_id = self._bconnect_find_customer_id_by_phone(cur, phone)
                 if existing_id:
-                    self._bconnect_update_customer_store(cur, existing_id, store_eplus_serial)
                     row = self._bconnect_customer_by_id(cur, existing_id)
                     if row and store_eplus_serial:
                         row["cust_def_sell_store"] = store_eplus_serial
