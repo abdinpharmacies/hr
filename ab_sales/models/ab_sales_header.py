@@ -1122,6 +1122,7 @@ class AbdinSalesHeader(models.Model):
         snapshot = rec._get_bill_customer_snapshot_vals()
         address = (snapshot.get("bill_customer_address") or "").strip()
         contact = (snapshot.get("bill_customer_name") or "").strip()
+        address = f"{contact}\n{address}"
         tel = (snapshot.get("bill_customer_phone") or "").strip()
         if not address:
             address = (rec.invoice_address or "").strip() or (rec.customer_id.address or "")
