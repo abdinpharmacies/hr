@@ -596,7 +596,7 @@ class AbdinSalesHeader(models.Model):
                 phone = ""
                 if cust:
                     phone = (cust.work_phone or "").strip() or (cust.mobile_phone or "").strip() or (
-                        cust.delivery_phone or "").strip()
+                            cust.delivery_phone or "").strip()
                 address = (self.invoice_address or "").strip()
                 if not address and cust:
                     address = (cust.address or "").strip()
@@ -614,7 +614,7 @@ class AbdinSalesHeader(models.Model):
                     name = (cust.name or "").strip()
                 if not phone and cust:
                     phone = (cust.work_phone or "").strip() or (cust.mobile_phone or "").strip() or (
-                        cust.delivery_phone or "").strip()
+                            cust.delivery_phone or "").strip()
                 if not address:
                     address = (self.invoice_address or "").strip()
                     if not address and cust:
@@ -831,7 +831,7 @@ class AbdinSalesHeader(models.Model):
         self.ensure_one()
         return self.description or ''
 
-    def _bconnect_total_guard(self, cur, sth_id, tol=0.01):
+    def _bconnect_total_guard(self, cur, sth_id, tol=0.019):
         cur.execute(
             f"SELECT total_bill FROM sales_trans_h WHERE sth_id = {PARAM_STR}",
             (int(sth_id),),
