@@ -589,12 +589,31 @@
             <div class="o_ab_sales_pos_submit_dialog">
                 <t t-if="state.hasCustomer or (props.bill and props.bill.header and props.bill.header.customer_id)">
                     <div class="o_ab_sales_pos_submit_section">
-                        <label class="form-label">Bill Address</label>
-                        <textarea class="form-control"
-                                  rows="2"
-                                  t-ref="billAddress"
-                                  t-att-value="state.invoice_address"
-                                  t-on-input="onAddressInput"/>
+                        <div class="o_ab_sales_pos_section_title">Customer</div>
+                        <div class="row g-2">
+                            <div class="col-12 col-md-4">
+                                <label class="form-label">Name</label>
+                                <input class="form-control"
+                                       t-ref="billCustomerName"
+                                       t-att-value="state.bill_customer_name"
+                                       t-on-input="onBillCustomerNameInput"/>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label">Phone</label>
+                                <input class="form-control"
+                                       t-ref="billCustomerPhone"
+                                       t-att-value="state.bill_customer_phone"
+                                       t-on-input="onBillCustomerPhoneInput"/>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label">Address</label>
+                                <textarea class="form-control"
+                                          rows="2"
+                                          t-ref="billCustomerAddress"
+                                          t-att-value="state.bill_customer_address"
+                                          t-on-input="onBillCustomerAddressInput"/>
+                            </div>
+                        </div>
                     </div>
                 </t>
                 <t t-else="">

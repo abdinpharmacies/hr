@@ -575,25 +575,50 @@ class AbdinSalesHeader(models.Model):
 
     def _get_bill_customer_snapshot_vals(self):
         self.ensure_one()
+        name = (self.bill_customer_name or "").strip()
+        phone = (self.bill_customer_phone or "").strip()
+        address = (self.bill_customer_address or "").strip()
+
         has_new = any([
             self.new_customer_name,
             self.new_customer_phone,
             self.new_customer_address,
         ])
-        if has_new:
-            name = (self.new_customer_name or "").strip()
-            phone = (self.new_customer_phone or "").strip()
-            address = (self.new_customer_address or "").strip()
-        else:
-            cust = self.customer_id
-            name = (cust.name or "").strip() if cust else ""
-            phone = ""
-            if cust:
-                phone = (cust.work_phone or "").strip() or (cust.mobile_phone or "").strip() or (
+
+        if not (name or phone or address):
+            if has_new:
+                name = (self.new_customer_name or "").strip()
+                phone = (self.new_customer_phone or "").strip()
+                address = (self.new_customer_address or "").strip()
+            else:
+                cust = self.customer_id
+                name = (cust.name or "").strip() if cust else ""
+                phone = ""
+                if cust:
+                    phone = (cust.work_phone or "").strip() or (cust.mobile_phone or "").strip() or (
                         cust.delivery_phone or "").strip()
-            address = (self.invoice_address or "").strip()
-            if not address and cust:
-                address = (cust.address or "").strip()
+                address = (self.invoice_address or "").strip()
+                if not address and cust:
+                    address = (cust.address or "").strip()
+        else:
+            if has_new:
+                if not name:
+                    name = (self.new_customer_name or "").strip()
+                if not phone:
+                    phone = (self.new_customer_phone or "").strip()
+                if not address:
+                    address = (self.new_customer_address or "").strip()
+            else:
+                cust = self.customer_id
+                if not name and cust:
+                    name = (cust.name or "").strip()
+                if not phone and cust:
+                    phone = (cust.work_phone or "").strip() or (cust.mobile_phone or "").strip() or (
+                        cust.delivery_phone or "").strip()
+                if not address:
+                    address = (self.invoice_address or "").strip()
+                    if not address and cust:
+                        address = (cust.address or "").strip()
         return {
             "bill_customer_name": name,
             "bill_customer_phone": phone,
@@ -1094,9 +1119,16 @@ class AbdinSalesHeader(models.Model):
         rec = self
 
         cust_id_eplus = int(rec.customer_id.eplus_serial or 0)
-        address = (rec.invoice_address or "").strip() or rec.customer_id.address
-        contact = (rec.customer_id.name or "").strip()
-        tel = (rec.customer_id.mobile_phone or "").strip()
+        snapshot = rec._get_bill_customer_snapshot_vals()
+        address = (snapshot.get("bill_customer_address") or "").strip()
+        contact = (snapshot.get("bill_customer_name") or "").strip()
+        tel = (snapshot.get("bill_customer_phone") or "").strip()
+        if not address:
+            address = (rec.invoice_address or "").strip() or (rec.customer_id.address or "")
+        if not contact:
+            contact = (rec.customer_id.name or "").strip()
+        if not tel:
+            tel = (rec.customer_id.mobile_phone or "").strip()
 
         cur.execute(f"DELETE FROM sales_deliv_info WHERE sth_id = {PARAM_STR}", (int(sth_id),))
 

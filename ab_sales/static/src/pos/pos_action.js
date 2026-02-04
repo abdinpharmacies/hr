@@ -153,11 +153,19 @@ class AbSalesPosSubmitDialog extends Component {
     setup() {
         this.dialog = useService("dialog");
         const header = this.props.bill?.header || {};
+        const billCustomerName = header.bill_customer_name || header.customer_name || "";
+        const billCustomerPhone =
+            header.bill_customer_phone || header.customer_phone || header.customer_mobile || "";
+        const billCustomerAddress =
+            header.bill_customer_address || header.invoice_address || header.customer_address || "";
         this.state = useState({
-            invoice_address: header.invoice_address || header.customer_address || "",
+            invoice_address: billCustomerAddress || "",
             new_customer_name: header.new_customer_name || "",
             new_customer_phone: header.new_customer_phone || "",
             new_customer_address: header.new_customer_address || "",
+            bill_customer_name: billCustomerName,
+            bill_customer_phone: billCustomerPhone,
+            bill_customer_address: billCustomerAddress,
             customer_insurance_name: header.customer_insurance_name || "",
             customer_insurance_number: header.customer_insurance_number || "",
             description: header.description || "",
@@ -166,10 +174,14 @@ class AbSalesPosSubmitDialog extends Component {
             submitting: false,
             hasCustomer: !!header.customer_id,
         });
-        this.addressRef = useRef("billAddress");
+        this.billNameRef = useRef("billCustomerName");
+        this.billPhoneRef = useRef("billCustomerPhone");
+        this.addressRef = useRef("billCustomerAddress");
         this.newNameRef = useRef("newCustomerName");
         this.insuranceNameRef = useRef("insuranceName");
-        this.onAddressInput = this.onAddressInput.bind(this);
+        this.onBillCustomerNameInput = this.onBillCustomerNameInput.bind(this);
+        this.onBillCustomerPhoneInput = this.onBillCustomerPhoneInput.bind(this);
+        this.onBillCustomerAddressInput = this.onBillCustomerAddressInput.bind(this);
         this.onNewCustomerNameInput = this.onNewCustomerNameInput.bind(this);
         this.onNewCustomerPhoneInput = this.onNewCustomerPhoneInput.bind(this);
         this.onNewCustomerAddressInput = this.onNewCustomerAddressInput.bind(this);
@@ -184,7 +196,7 @@ class AbSalesPosSubmitDialog extends Component {
 
         onMounted(() => {
             const headerId = this.props.bill?.header?.customer_id;
-            const target = headerId ? this.addressRef.el : this.newNameRef.el;
+            const target = headerId ? (this.billNameRef.el || this.addressRef.el) : this.newNameRef.el;
             if (target) {
                 target.focus();
                 if (typeof target.select === "function") {
@@ -203,8 +215,18 @@ class AbSalesPosSubmitDialog extends Component {
         this.submit();
     }
 
-    onAddressInput(ev) {
-        this.state.invoice_address = ev.target.value || "";
+    onBillCustomerNameInput(ev) {
+        this.state.bill_customer_name = ev.target.value || "";
+    }
+
+    onBillCustomerPhoneInput(ev) {
+        this.state.bill_customer_phone = ev.target.value || "";
+    }
+
+    onBillCustomerAddressInput(ev) {
+        const value = ev.target.value || "";
+        this.state.bill_customer_address = value;
+        this.state.invoice_address = value;
     }
 
     onNewCustomerNameInput(ev) {
@@ -232,7 +254,10 @@ class AbSalesPosSubmitDialog extends Component {
                 if (this.props.onCustomerApply) {
                     this.props.onCustomerApply(customer);
                 }
-                this.state.invoice_address = customer.address || this.state.invoice_address || "";
+                this.state.bill_customer_name = customer.name || "";
+                this.state.bill_customer_phone = customer.work_phone || customer.mobile_phone || "";
+                this.state.bill_customer_address = customer.address || "";
+                this.state.invoice_address = this.state.bill_customer_address || "";
                 this.state.hasCustomer = true;
                 this.state.new_customer_name = "";
                 this.state.new_customer_phone = "";
@@ -332,6 +357,9 @@ class AbSalesPosSubmitDialog extends Component {
             new_customer_name: this.state.new_customer_name,
             new_customer_phone: this.state.new_customer_phone,
             new_customer_address: this.state.new_customer_address,
+            bill_customer_name: this.state.bill_customer_name,
+            bill_customer_phone: this.state.bill_customer_phone,
+            bill_customer_address: this.state.bill_customer_address,
             customer_insurance_name: this.state.customer_insurance_name,
             customer_insurance_number: this.state.customer_insurance_number,
             description: this.state.description,
@@ -963,6 +991,9 @@ class AbSalesPosAction extends Component {
                 customer_phone: "",
                 customer_code: "",
                 invoice_address: "",
+                bill_customer_name: "",
+                bill_customer_phone: "",
+                bill_customer_address: "",
                 pos_client_token: generatePosToken(session.user_id, store.id),
                 new_customer_name: "",
                 new_customer_phone: "",
@@ -1025,6 +1056,9 @@ class AbSalesPosAction extends Component {
         normalized.header.new_customer_name = normalized.header.new_customer_name || "";
         normalized.header.new_customer_phone = normalized.header.new_customer_phone || "";
         normalized.header.new_customer_address = normalized.header.new_customer_address || "";
+        normalized.header.bill_customer_name = normalized.header.bill_customer_name || "";
+        normalized.header.bill_customer_phone = normalized.header.bill_customer_phone || "";
+        normalized.header.bill_customer_address = normalized.header.bill_customer_address || "";
         normalized.header.customer_insurance_name = normalized.header.customer_insurance_name || "";
         normalized.header.customer_insurance_number = normalized.header.customer_insurance_number || "";
         normalized.header.customer_name = normalized.header.customer_name || "";
@@ -1141,18 +1175,31 @@ class AbSalesPosAction extends Component {
         }
         const header = bill.header || {};
         const hasCustomer = !!header.customer_id;
+        const billCustomerName = (payload?.bill_customer_name || "").trim();
+        const billCustomerPhone = (payload?.bill_customer_phone || "").trim();
+        const billCustomerAddress = (payload?.bill_customer_address || "").trim();
 
         if (hasCustomer) {
             header.customer_mode = "current";
-            header.invoice_address = (payload?.invoice_address || "").trim();
+            header.bill_customer_name = billCustomerName;
+            header.bill_customer_phone = billCustomerPhone;
+            header.bill_customer_address = billCustomerAddress;
+            header.invoice_address = billCustomerAddress || (payload?.invoice_address || "").trim();
             header.new_customer_name = "";
             header.new_customer_phone = "";
             header.new_customer_address = "";
         } else {
             header.customer_mode = "new";
-            header.new_customer_name = (payload?.new_customer_name || "").trim();
-            header.new_customer_phone = (payload?.new_customer_phone || "").trim();
-            header.new_customer_address = (payload?.new_customer_address || "").trim();
+            const newName = (payload?.new_customer_name || "").trim();
+            const newPhone = (payload?.new_customer_phone || "").trim();
+            const newAddress = (payload?.new_customer_address || "").trim();
+            header.new_customer_name = newName;
+            header.new_customer_phone = newPhone;
+            header.new_customer_address = newAddress;
+            header.bill_customer_name = newName;
+            header.bill_customer_phone = newPhone;
+            header.bill_customer_address = newAddress;
+            header.invoice_address = newAddress;
         }
 
         header.customer_insurance_name = (payload?.customer_insurance_name || "").trim();
@@ -1172,6 +1219,9 @@ class AbSalesPosAction extends Component {
             new_customer_name: bill.header.new_customer_name,
             new_customer_phone: bill.header.new_customer_phone,
             new_customer_address: bill.header.new_customer_address,
+            bill_customer_name: bill.header.bill_customer_name,
+            bill_customer_phone: bill.header.bill_customer_phone,
+            bill_customer_address: bill.header.bill_customer_address,
             customer_insurance_name: bill.header.customer_insurance_name,
             customer_insurance_number: bill.header.customer_insurance_number,
             pos_client_token: bill.header.pos_client_token,
@@ -1313,6 +1363,9 @@ class AbSalesPosAction extends Component {
             bill.header.customer_phone = "";
             bill.header.customer_code = "";
             bill.header.invoice_address = "";
+            bill.header.bill_customer_name = "";
+            bill.header.bill_customer_phone = "";
+            bill.header.bill_customer_address = "";
             bill.updated_at = new Date().toISOString();
             this.persistCache();
             return;
@@ -1334,6 +1387,10 @@ class AbSalesPosAction extends Component {
             bill.header.customer_phone = cust?.work_phone || "";
             bill.header.customer_code = cust?.code || "";
             bill.header.invoice_address = cust?.address || "";
+            bill.header.bill_customer_name = bill.header.customer_name || "";
+            bill.header.bill_customer_phone =
+                bill.header.customer_phone || bill.header.customer_mobile || "";
+            bill.header.bill_customer_address = bill.header.invoice_address || "";
             bill.header.customer_mode = "current";
         } catch (err) {
             this.notification.add(err?.message || "Failed to load customer.", {type: "danger"});
@@ -1392,6 +1449,9 @@ class AbSalesPosAction extends Component {
             bill.header.customer_phone = "";
             bill.header.customer_code = "";
             bill.header.invoice_address = "";
+            bill.header.bill_customer_name = "";
+            bill.header.bill_customer_phone = "";
+            bill.header.bill_customer_address = "";
             this.state.customerQuery = "";
         }
         this.state.customerResults = [];
@@ -1452,6 +1512,9 @@ class AbSalesPosAction extends Component {
         bill.header.customer_phone = cust.work_phone || "";
         bill.header.customer_code = cust.code || "";
         bill.header.invoice_address = cust.address || "";
+        bill.header.bill_customer_name = bill.header.customer_name || "";
+        bill.header.bill_customer_phone = bill.header.customer_phone || bill.header.customer_mobile || "";
+        bill.header.bill_customer_address = bill.header.invoice_address || "";
         bill.header.customer_mode = "current";
         this.state.customerResults = [];
         this.state.customerQuery = cust.name || "";
