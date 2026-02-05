@@ -633,8 +633,8 @@ class AbdinSalesHeader(models.Model):
     def _get_emp_costcenter_or_1(self):
         emp_id = 1
         Employee = self.env["ab_hr_employee"].sudo()
-        if Employee:
-            employee = Employee.search([("user_id", "=", self.env.user.id)], limit=1)
+        employee = Employee.search([("user_id", "=", self.env.user.id)], limit=1)
+        if employee:
             eplus_serial = employee.costcenter_id.eplus_serial if employee and employee.costcenter_id else False
             if eplus_serial:
                 emp_id = int(eplus_serial)
