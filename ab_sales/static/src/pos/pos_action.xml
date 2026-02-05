@@ -583,6 +583,119 @@
         </Dialog>
     </t>
 
+    <t t-name="ab_sales.PosDuplicateTokenDialog">
+        <Dialog title="'Duplicate Token'" size="'lg'">
+            <div class="o_ab_sales_pos_duplicate_dialog">
+                <div class="alert alert-warning d-flex flex-column gap-1 mb-0">
+                    <strong>Duplicate token detected.</strong>
+                    <span t-esc="props.message || ''"/>
+                    <span class="small">Generate a new token to submit this bill.</span>
+                </div>
+
+                <div class="o_ab_sales_pos_duplicate_summary">
+                    <div class="row g-2">
+                        <div class="col-12 col-md-6">
+                            <div class="o_ab_sales_pos_duplicate_card">
+                                <div class="label">Store</div>
+                                <div class="value"
+                                     t-esc="existing.store &amp;&amp; (existing.store.name || existing.store.code) || '-'"/>
+                                <div class="meta"
+                                     t-esc="existing.store &amp;&amp; existing.store.code ? ('Code: ' + existing.store.code) : ''"/>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <div class="o_ab_sales_pos_duplicate_card">
+                                <div class="label">Customer</div>
+                                <div class="value" t-esc="existing.customer &amp;&amp; existing.customer.name || '-'"/>
+                                <div class="meta"
+                                     t-esc="existing.customer &amp;&amp; (existing.customer.phone || existing.customer.code) || ''"/>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <div class="o_ab_sales_pos_duplicate_card">
+                                <div class="label">Invoice</div>
+                                <div class="value"
+                                     t-esc="existing.eplus_serial ? ('#' + existing.eplus_serial) : ('ID ' + (existing.id || '-'))"/>
+                                <div class="meta"
+                                     t-esc="existing.status ? ('Status: ' + existing.status) : ''"/>
+                            </div>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <div class="o_ab_sales_pos_duplicate_card">
+                                <div class="label">Created</div>
+                                <div class="value" t-esc="formatDateTime(existing.create_date)"/>
+                                <div class="meta"
+                                     t-esc="existing.totals ? ('Items: ' + (existing.totals.number_of_products || 0)) : ''"/>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="o_ab_sales_pos_duplicate_totals">
+                        <div class="o_ab_sales_pos_duplicate_total">
+                            <span class="label">Total</span>
+                            <span t-esc="formatMoney2(existing.totals &amp;&amp; existing.totals.total_price)"/>
+                        </div>
+                        <div class="o_ab_sales_pos_duplicate_total">
+                            <span class="label">Net</span>
+                            <span t-esc="formatMoney2(existing.totals &amp;&amp; existing.totals.total_net_amount)"/>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="o_ab_sales_pos_duplicate_lines">
+                    <div class="o_ab_sales_pos_section_title">Lines</div>
+                    <table class="table table-sm mb-1">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th class="text-end">Qty</th>
+                                <th class="text-end">Price</th>
+                                <th class="text-end">Net</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <t t-foreach="existing.lines || []" t-as="line" t-key="line.id">
+                                <tr>
+                                    <td>
+                                        <div class="fw-semibold" t-esc="line.product_name || '-'"/>
+                                        <div class="text-muted small" t-esc="line.product_code || ''"/>
+                                    </td>
+                                    <td class="text-end">
+                                        <span t-esc="line.qty_str || formatQty(line.qty)"/>
+                                        <t t-if="line.uom_name">
+                                            <span class="text-muted small" t-esc="' ' + line.uom_name"/>
+                                        </t>
+                                    </td>
+                                    <td class="text-end" t-esc="formatMoney2(line.sell_price)"/>
+                                    <td class="text-end" t-esc="formatMoney2(line.net_amount)"/>
+                                </tr>
+                            </t>
+                            <t t-if="!existing.lines || !existing.lines.length">
+                                <tr>
+                                    <td colspan="4" class="text-muted text-center">No lines available.</td>
+                                </tr>
+                            </t>
+                        </tbody>
+                    </table>
+                    <t t-if="existing.lines_truncated">
+                        <div class="text-muted small">
+                            <t t-esc="(existing.line_count || 0) - (existing.lines ? existing.lines.length : 0)"/>
+                            more lines not shown.
+                        </div>
+                    </t>
+                </div>
+
+                <div class="o_ab_sales_pos_submit_footer">
+                    <button class="btn btn-outline-secondary" type="button" t-on-click="cancel">Cancel</button>
+                    <button class="btn btn-warning"
+                            type="button"
+                            t-att-disabled="state.submitting"
+                            t-on-click="submitNewToken">
+                        Create new token &amp; submit
+                    </button>
+                </div>
+            </div>
+        </Dialog>
+    </t>
 
     <t t-name="ab_sales.PosSubmitDialog">
         <Dialog title="'Customer &amp; Contract'" size="'lg'">

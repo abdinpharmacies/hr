@@ -298,6 +298,82 @@ class AbSalesPosApi(models.TransientModel):
         }
 
     @api.model
+    def _pos_existing_header_payload(self, header, max_lines=12):
+        header = header.exists()
+        if not header:
+            return {
+                "duplicate_token": True,
+                "message": _("Existing invoice not found."),
+                "existing_header": {},
+            }
+
+        lines = header.line_ids.sorted(key=lambda l: l.id)[:max_lines]
+        line_items = []
+        for line in lines:
+            product = line.product_id
+            line_items.append({
+                "id": line.id,
+                "product_name": product.display_name if product else "",
+                "product_code": line.product_code or (product.code if product else ""),
+                "qty": line.qty or 0.0,
+                "qty_str": line.qty_str or "",
+                "uom_name": line.uom_id.name if line.uom_id else "",
+                "sell_price": line.sell_price or 0.0,
+                "net_amount": line.net_amount or 0.0,
+            })
+
+        customer_name = (
+            header.customer_id.display_name
+            if header.customer_id
+            else header.bill_customer_name
+            or header.new_customer_name
+            or ""
+        )
+        customer_phone = (
+            header.customer_phone
+            or header.customer_mobile
+            or header.bill_customer_phone
+            or header.new_customer_phone
+            or ""
+        )
+        customer_address = (
+            header.customer_address
+            or header.bill_customer_address
+            or header.new_customer_address
+            or ""
+        )
+
+        return {
+            "duplicate_token": True,
+            "message": _("An invoice already exists with the same token."),
+            "existing_header": {
+                "id": header.id,
+                "eplus_serial": header.eplus_serial or 0,
+                "status": header.status or "",
+                "store": {
+                    "id": header.store_id.id if header.store_id else False,
+                    "name": header.store_id.display_name if header.store_id else "",
+                    "code": header.store_id.code if header.store_id else "",
+                },
+                "customer": {
+                    "name": customer_name,
+                    "phone": customer_phone,
+                    "address": customer_address,
+                    "code": header.customer_code or "",
+                },
+                "totals": {
+                    "total_price": header.total_price or 0.0,
+                    "total_net_amount": header.total_net_amount or 0.0,
+                    "number_of_products": header.number_of_products or len(header.line_ids),
+                },
+                "line_count": len(header.line_ids),
+                "lines_truncated": len(header.line_ids) > len(line_items),
+                "lines": line_items,
+                "create_date": header.create_date,
+            },
+        }
+
+    @api.model
     def pos_submit(self, payload=None, **kwargs):
         self._require_models("ab_sales_header", "ab_sales_line", "ab_product")
         if payload is None and kwargs:
@@ -308,9 +384,12 @@ class AbSalesPosApi(models.TransientModel):
         header_vals = self._filter_vals("ab_sales_header", payload.get("header") or {})
         line_vals = payload.get("lines") or []
         token = (header_vals.get("pos_client_token") or "").strip()
+        on_existing_token = (payload.get("on_existing_token") or "").strip().lower()
         if token:
             existing = self.env["ab_sales_header"].search([("pos_client_token", "=", token)], limit=1)
             if existing:
+                if on_existing_token == "warn":
+                    return self._pos_existing_header_payload(existing)
                 return self._pos_existing_header_action(existing)
             header_vals["pos_client_token"] = token
         else:
@@ -328,6 +407,8 @@ class AbSalesPosApi(models.TransientModel):
             if token:
                 existing = self.env["ab_sales_header"].search([("pos_client_token", "=", token)], limit=1)
                 if existing:
+                    if on_existing_token == "warn":
+                        return self._pos_existing_header_payload(existing)
                     return self._pos_existing_header_action(existing)
             raise
 

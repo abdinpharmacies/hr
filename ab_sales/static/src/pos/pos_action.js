@@ -594,6 +594,81 @@ class AbSalesPosCustomerLookupDialog extends Component {
     }
 }
 
+class AbSalesPosDuplicateTokenDialog extends Component {
+    static template = "ab_sales.PosDuplicateTokenDialog";
+    static components = {Dialog};
+    static props = {
+        existing: Object,
+        message: {type: String, optional: true},
+        onCreateNewToken: Function,
+        close: Function,
+    };
+
+    setup() {
+        this.state = useState({submitting: false});
+        this.submitNewToken = this.submitNewToken.bind(this);
+        this.formatMoney2 = this.formatMoney2.bind(this);
+        this.formatQty = this.formatQty.bind(this);
+        this.formatDateTime = this.formatDateTime.bind(this);
+    }
+
+    get existing() {
+        return this.props.existing || {};
+    }
+
+    formatMoney2(value) {
+        const numberValue = typeof value === "number" ? value : parseFloat(value ?? 0);
+        if (!Number.isFinite(numberValue)) {
+            return "0.00";
+        }
+        return numberValue.toFixed(2);
+    }
+
+    formatQty(value) {
+        const numberValue = typeof value === "number" ? value : parseFloat(value ?? 0);
+        if (!Number.isFinite(numberValue)) {
+            return "0";
+        }
+        const fixed = numberValue.toFixed(2);
+        return fixed.replace(/(?:\.0+|(\.\d*?)0+)$/, "$1");
+    }
+
+    formatDateTime(value) {
+        if (!value) {
+            return "-";
+        }
+        try {
+            const dt = new Date(value);
+            return `${dt.toLocaleDateString()} ${dt.toLocaleTimeString()}`;
+        } catch {
+            return value;
+        }
+    }
+
+    async submitNewToken() {
+        if (this.state.submitting) {
+            return;
+        }
+        this.state.submitting = true;
+        try {
+            if (this.props.onCreateNewToken) {
+                await this.props.onCreateNewToken();
+            }
+            if (this.props.close) {
+                this.props.close();
+            }
+        } finally {
+            this.state.submitting = false;
+        }
+    }
+
+    cancel() {
+        if (this.props.close) {
+            this.props.close();
+        }
+    }
+}
+
 class AbSalesPosAction extends Component {
     static template = "ab_sales.PosAction";
     static components = {
@@ -700,6 +775,7 @@ class AbSalesPosAction extends Component {
         this.updateHeaderField = this.updateHeaderField.bind(this);
         this._openSubmitDialog = this._openSubmitDialog.bind(this);
         this._applySubmitDialog = this._applySubmitDialog.bind(this);
+        this._openDuplicateTokenDialog = this._openDuplicateTokenDialog.bind(this);
         this._submitBillInternal = this._submitBillInternal.bind(this);
         this._buildSubmitHeader = this._buildSubmitHeader.bind(this);
         this.toggleStoreDetails = this.toggleStoreDetails.bind(this);
@@ -1180,6 +1256,25 @@ class AbSalesPosAction extends Component {
                 this._applySubmitDialog(bill, payload);
             },
             onCustomerApply: (customer) => this.applyCustomerLookup(customer),
+        });
+    }
+
+    _openDuplicateTokenDialog(bill, payload) {
+        if (!bill) {
+            return;
+        }
+        const existing = payload?.existing_header || {};
+        const message = payload?.message || "An invoice already exists with the same token.";
+        this.dialog.add(AbSalesPosDuplicateTokenDialog, {
+            existing,
+            message,
+            onCreateNewToken: async () => {
+                const storeId = bill.header?.store_id || existing?.store?.id;
+                bill.header.pos_client_token = generatePosToken(session.user_id, storeId);
+                bill.updated_at = new Date().toISOString();
+                this.persistCache();
+                await this._submitBillInternal(bill);
+            },
         });
     }
 
@@ -2684,7 +2779,12 @@ class AbSalesPosAction extends Component {
                 header,
                 lines,
                 applied_program_id: bill.promo?.applied_id || false,
+                on_existing_token: "warn",
             });
+            if (result?.duplicate_token) {
+                this._openDuplicateTokenDialog(bill, result);
+                return;
+            }
             if (result?.type === "ir.actions.act_window") {
                 const headerId = result.pos_header_id;
                 if (!result.views) {
