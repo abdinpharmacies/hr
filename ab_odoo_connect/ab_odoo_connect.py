@@ -4,8 +4,11 @@ from time import sleep
 from xmlrpc import client
 import logging
 from odoo.exceptions import UserError
+from cryptography.fernet import Fernet
+from odoo.tools import config
 
 _logger = logging.getLogger(__name__)
+DECRYPTION_KEY = config.get('decryption_key')
 
 
 class OdooConnectionSingleton:
@@ -49,10 +52,17 @@ class OdooConnectionSingleton:
         self._srv = conf_mo.get_param('server_address')
         self._user = conf_mo.get_param('server_user')
         self._db_name = conf_mo.get_param('server_db')
-        self._password_param = conf_mo.get_param('server_password')
+        self._password_param = self._decrypt_password(conf_mo.get_param('server_password'))
 
         # Initialize connection
         self.connect_to_server()
+
+    @staticmethod
+    def _decrypt_password(encrypted_password):
+        if not encrypted_password:
+            return encrypted_password
+        cipher = Fernet(bytes(DECRYPTION_KEY, 'utf-8'))
+        return cipher.decrypt(bytes(encrypted_password, 'utf-8')).decode('utf-8')
 
     def connect_to_server(self):
         try:
