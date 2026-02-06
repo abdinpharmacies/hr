@@ -186,27 +186,15 @@ class AbSalesPosCustomerApi(models.TransientModel):
 
     def _upsert_customer_from_bconnect(self, vals):
         self._require_models("ab_customer")
-        Customer = self.env["ab_customer"].sudo()
+        Customer = self.env["ab_customer"].with_context(active_test=False).sudo()
         record = False
         eplus_serial = int(vals.get("eplus_serial") or 0)
         if eplus_serial:
             record = Customer.search([("eplus_serial", "=", eplus_serial)], limit=1)
         if not record:
-            code = (vals.get("code") or "").strip()
-            if code:
-                record = Customer.search([("code", "=", code)], limit=1)
-        if not record:
-            phone = (vals.get("mobile_phone") or "").strip()
-            if phone:
-                record = Customer.search(
-                    ["|", ("mobile_phone", "=", phone), ("work_phone", "=", phone)],
-                    limit=1,
-                )
-        vals = self._filter_vals("ab_customer", vals)
-        if record:
-            record.write(vals)
-        else:
-            record = Customer.create(vals)
+            raise UserError("'Odoo Customers' needs replication, contact support")
+
+        record.write(vals)
         return record
 
     @staticmethod
