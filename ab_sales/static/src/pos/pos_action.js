@@ -174,12 +174,7 @@ class AbSalesPosSubmitDialog extends Component {
             submitting: false,
             hasCustomer: !!header.customer_id,
         });
-        this.billNameRef = useRef("billCustomerName");
-        this.billPhoneRef = useRef("billCustomerPhone");
-        this.addressRef = useRef("billCustomerAddress");
         this.descriptionRef = useRef("billDescription");
-        this.newNameRef = useRef("newCustomerName");
-        this.insuranceNameRef = useRef("insuranceName");
         this.onBillCustomerNameInput = this.onBillCustomerNameInput.bind(this);
         this.onBillCustomerPhoneInput = this.onBillCustomerPhoneInput.bind(this);
         this.onBillCustomerAddressInput = this.onBillCustomerAddressInput.bind(this);
@@ -242,7 +237,6 @@ class AbSalesPosSubmitDialog extends Component {
     }
 
     openCustomerLookup() {
-        const bill = this.props.bill;
         this.dialog.add(AbSalesPosCustomerLookupDialog, {
             defaultPhone: this.state.new_customer_phone,
             defaultName: this.state.new_customer_name,
@@ -465,9 +459,10 @@ class AbSalesPosCustomerLookupDialog extends Component {
             return fallbackMessage;
         }
         const data = err.data || err?.response?.data || {};
+        const rpcArgs = data?.["arguments"];
         return (
             data?.message ||
-            (Array.isArray(data?.arguments) && data.arguments[0]) ||
+            (Array.isArray(rpcArgs) && rpcArgs[0]) ||
             err.message ||
             fallbackMessage
         );
@@ -1506,21 +1501,6 @@ class AbSalesPosAction extends Component {
         }
         bill.updated_at = new Date().toISOString();
         this.persistCache();
-    }
-
-    _filterStores(query) {
-        const q = (query || "").trim().toLowerCase();
-        const stores = this.state.stores || [];
-        if (!q) {
-            return stores.slice(0, 8);
-        }
-        return stores
-            .filter((store) => {
-                const name = (store.name || "").toLowerCase();
-                const code = (store.code || "").toLowerCase();
-                return name.includes(q) || code.includes(q);
-            })
-            .slice(0, 8);
     }
 
     toggleStoreDetails() {
@@ -2709,9 +2689,10 @@ class AbSalesPosAction extends Component {
             return "Submit failed.";
         }
         const data = err.data || err?.response?.data || {};
+        const rpcArgs = data?.["arguments"];
         return (
             data?.message ||
-            (Array.isArray(data?.arguments) && data.arguments[0]) ||
+            (Array.isArray(rpcArgs) && rpcArgs[0]) ||
             err.message ||
             "Submit failed."
         );
