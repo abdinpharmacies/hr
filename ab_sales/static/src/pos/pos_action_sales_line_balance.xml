@@ -15,10 +15,13 @@
                           t-attf-class="#{(((line.balance_total !== undefined &amp;&amp; line.balance_total !== null) ? line.balance_total : line.balance) || 0) > 0 ? 'fw-semibold text-success' : 'text-muted'}"
                           t-esc="formatQty(((line.balance_total !== undefined &amp;&amp; line.balance_total !== null) ? line.balance_total : line.balance) || 0)"/>
                 </button>
-                <span class="d-inline-flex align-items-center gap-1 text-muted">
+                <button type="button"
+                        class="btn p-0 border-0 bg-transparent d-inline-flex align-items-center gap-1 text-muted"
+                        t-on-click.stop="() => refreshLinePosBalance(line)"
+                        title="Balance">
                     <span t-esc="formatQty(((line.pos_balance !== undefined &amp;&amp; line.pos_balance !== null) ? line.pos_balance : 0) || 0)"/>
                     <i class="fa fa-shopping-cart" aria-hidden="true" title="Balance"/>
-                </span>
+                </button>
             </div>
         </xpath>
         <xpath expr="//div[contains(@class, 'o_ab_sales_pos_lines_table')]//tr[@t-att-data-line-id='line.id']"

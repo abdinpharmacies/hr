@@ -794,6 +794,7 @@ class AbSalesPosAction extends Component {
         this.openStoresBalance = this.openStoresBalance.bind(this);
         this.scheduleLinePosBalanceRefresh = this.scheduleLinePosBalanceRefresh.bind(this);
         this._refreshPosBalancesForLines = this._refreshPosBalancesForLines.bind(this);
+        this.refreshLinePosBalance = this.refreshLinePosBalance.bind(this);
         this.onAvailablePriceSelect = this.onAvailablePriceSelect.bind(this);
         this._openBarcodeLinkDialog = this._openBarcodeLinkDialog.bind(this);
         this._openBarcodeRegisterDialog = this._openBarcodeRegisterDialog.bind(this);
@@ -1806,6 +1807,31 @@ class AbSalesPosAction extends Component {
                     const val = parseFloat(balance || 0) || 0;
                     line.pos_balance = val;
                 }
+            })
+            .catch(() => {});
+    }
+
+    refreshLinePosBalance(line) {
+        const bill = this.currentBill;
+        const storeId = bill?.header?.store_id;
+        const productId = line?.product_id;
+        if (!storeId || !productId) {
+            return;
+        }
+        this.orm
+            .call("ab_sales_pos_api", "pos_refresh_pos_balances", [], {
+                store_id: storeId,
+                product_ids: [productId],
+            })
+            .then((balances) => {
+                if (!balances || typeof balances !== "object") {
+                    return;
+                }
+                const balance = balances[productId];
+                if (balance === undefined) {
+                    return;
+                }
+                line.pos_balance = parseFloat(balance || 0) || 0;
             })
             .catch(() => {});
     }
