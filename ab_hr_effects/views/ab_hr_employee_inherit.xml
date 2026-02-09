@@ -16,7 +16,7 @@
                             </div>
                         </div>
                         <field name="effects_wiz_ids"
-                               mode="tree"
+                               mode="list"
                                context="{'tree_view_ref': 'ab_hr_effects.ab_hr_effect_wizard_view_tree_employee',
                                          'sudo_wizard_create': True}"
                                options="{'no_create': True, 'no_edit': True}"/>
@@ -92,12 +92,12 @@
                                             type="object"
                                             class="btn-secondary"
                                             string="Show Previous Month Dates"
-                                            attrs="{'invisible': [('delay_to_send_effect','=',True)]}"/>
+                                            invisible="delay_to_send_effect"/>
                                     <button name="action_toggle_delay_to_send_effect"
                                             type="object"
                                             class="btn-secondary"
                                             string="Hide Previous Month Dates"
-                                            attrs="{'invisible': [('delay_to_send_effect','=',False)]}"/>
+                                            invisible="not delay_to_send_effect"/>
                                 </div>
                             </div>
                         </group>

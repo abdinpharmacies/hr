@@ -7,7 +7,7 @@
             <field name="name">ab_hr_effect_view_tree</field>
             <field name="model">ab_hr_effect</field>
             <field name="arch" type="xml">
-                <tree string="ab_hr_effect_tree"
+                <list string="ab_hr_effect_tree"
                       multi_edit="1">
 
                     <field name="active" invisible="1" readonly="1"/>
@@ -39,7 +39,7 @@
                     <field name="create_date" optional="hide"/>
                     <field name="write_uid" optional="hide"/>
                     <field name="write_date" optional="hide"/>
-                </tree>
+                </list>
             </field>
         </record>
 
@@ -52,7 +52,7 @@
                         <field name="job_status" invisible="1"/>
                         <field name="active" invisible="1"/>
                         <widget name="web_ribbon" title="Archived" bg_color="bg-danger"
-                                attrs="{'invisible': [('active', '=', True)]}"/>
+                                invisible="active"/>
                         <field name="active" invisible="1"/>
                         <field name="current_month_match" invisible="1"/>
 
@@ -83,7 +83,7 @@
                                 Basic Effect Data
                             </div>
                             <group col="4" class="o_cell d-flex flex-column text-center h2"
-                                   attrs="{'invisible': [('current_month_match', '=', True)]}">
+                                   invisible="current_month_match">
                                 <field name="effect_type_id" string="Effect Type"/>
 
                                 <field name="effect_date" string="Effect Date"
@@ -92,7 +92,7 @@
 
                             </group>
                             <group col="4" class="o_cell d-flex flex-column text-center h2"
-                                   attrs="{'invisible': [('current_month_match', '=', False)]}">
+                                   invisible="not current_month_match">
                                 <field name="effect_type_id" string="Effect Type"/>
 
                                 <field name="effect_date" string="Effect Date"
@@ -103,7 +103,7 @@
 
                         </div>
 
-                        <div attrs="{'invisible': [('supervision_type','!=','other')]}">
+                        <div invisible="supervision_type != 'other'">
                             <div>
                                 <div class="h2" style="font-size: 18px; font-weight: bold; text-align: center; margin-bottom: 10px;">
                                     Effect Details
@@ -123,18 +123,18 @@
                             </group>
                         </div>
 
-                        <div attrs="{'invisible': [('supervision_type','=','other')]}">
+                        <div invisible="supervision_type == 'other'">
                             <div>
                                 <div class="d-flex flex-wrap justify-content-center gap-6">
                                     <div class="d-flex flex-column align-items-center"
-                                         attrs="{'invisible': [('monthly_weekly_vacancies','=',False)]}">
+                                         invisible="not monthly_weekly_vacancies">
                                         <group col="2">
                                             <field name="monthly_weekly_vacancies" string="Previous day off"/>
                                         </group>
                                     </div>
 
                                     <div class="d-flex flex-column align-items-center"
-                                         attrs="{'invisible': [('effect_numerical_value','=',0.00)]}">
+                                         invisible="effect_numerical_value == 0.0">
                                         <group col="2">
                                             <field name="effect_numerical_value"
                                                    string="Numerical Value"/>
@@ -142,40 +142,40 @@
                                     </div>
 
                                     <div class="d-flex flex-column align-items-center"
-                                         attrs="{'invisible': ['|', ('hour_value','=',False),('second_hour_value','!=',False)]}">
+                                         invisible="(not hour_value or second_hour_value)">
                                         <group col="2">
                                             <field name="hour_value" string="Hour Value"/>
                                         </group>
                                     </div>
                                     <div class="d-flex flex-column align-items-center"
-                                         attrs="{'invisible': [('second_hour_value','=',False)]}">
+                                         invisible="not second_hour_value">
                                         <group col="2">
                                             <field name="hour_value" string="First Hour Value"/>
                                         </group>
                                     </div>
                                     <div class="d-flex flex-column align-items-center"
-                                         attrs="{'invisible': [('second_hour_value','=',False)]}">
+                                         invisible="not second_hour_value">
                                         <group col="2">
                                             <field name="second_hour_value" string="Second Hour Value"/>
                                         </group>
                                     </div>
 
                                     <div class="d-flex flex-column align-items-center"
-                                         attrs="{'invisible': [('effect_weekday','=',False)]}">
+                                         invisible="not effect_weekday">
                                         <group col="2">
                                             <field name="effect_weekday" string="Week Day"/>
                                         </group>
                                     </div>
 
                                     <div class="d-flex flex-column align-items-center"
-                                         attrs="{'invisible': [('attached_file','=',False)]}">
+                                         invisible="not attached_file">
                                         <group col="2">
                                             <field name="attached_file" string="Attachment"/>
                                         </group>
                                     </div>
 
                                     <div class="d-flex flex-column align-items-center"
-                                         attrs="{'invisible': [('effect_reason','=',False)]}">
+                                         invisible="not effect_reason">
                                         <group col="2">
                                             <field name="effect_reason" string="Effect Reason"/>
                                         </group>
@@ -274,7 +274,7 @@
             <field name="name">Payroll Effects</field>
             <field name="type">ir.actions.act_window</field>
             <field name="res_model">ab_hr_effect</field>
-            <field name="view_mode">tree,form,pivot</field>
+            <field name="view_mode">list,form,pivot</field>
 
         </record>
 

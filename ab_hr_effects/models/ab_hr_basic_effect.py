@@ -209,16 +209,17 @@ class AbHrPayrollEffect(models.Model):
                 raise ValidationError(_("You cannot change all weekly day-off dates"
                                         " for a specific weekly day off when the total is 5 days."))
 
-    def name_get(self):
-        result = []
+    @api.depends_context('show_effect_value_only')
+    @api.depends('effect_value', 'employee_id')
+    def _compute_display_name(self):
         use_effect_value = self.env.context.get('show_effect_value_only')
         for record in self:
             if use_effect_value:
-                name = record.effect_value or 'No Value'
+                record.display_name = record.effect_value or 'No Value'
             else:
-                name = record.display_name or record.effect_value
-            result.append((record.id, name))
-        return result
+                record.display_name = (record.employee_id.display_name
+                                       or record.effect_value
+                                       or '')
 
     @api.depends('effect_value', 'basic_working_hour_number')
     def _compute_basic_working_hour_value(self):

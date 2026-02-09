@@ -5,7 +5,7 @@
             <field name="name">ab_hr_effect_type_view_tree</field>
             <field name="model">ab_hr_effect_type</field>
             <field name="arch" type="xml">
-                <tree string="ab_hr_effect_type_tree" limit="100">
+                <list string="ab_hr_effect_type_tree" limit="100">
 
                     <field name="id" class="text-muted"/>
                     <field name="name"/>
@@ -93,7 +93,7 @@
                            widget="boolean_toggle"
                            optional="hide" groups="ab_hr.group_ab_hr_manager"/>
 
-                </tree>
+                </list>
             </field>
         </record>
 
@@ -254,7 +254,7 @@
             <field name="name">Effects Action type</field>
             <field name="type">ir.actions.act_window</field>
             <field name="res_model">ab_hr_effect_type</field>
-            <field name="view_mode">tree,form</field>
+            <field name="view_mode">list,form</field>
         </record>
 
         <menuitem id="ab_hr_effect_type_menu"

@@ -210,9 +210,9 @@ class AbHrJobOccupied(models.Model):
             'name': _('Effects Wizard (%s)') % status,
             'type': 'ir.actions.act_window',
             'res_model': 'ab_hr_effect_wizard',
-            'view_mode': 'tree,form',
+            'view_mode': 'list,form',
             'views': [
-                (self.env.ref('ab_hr_effects.ab_hr_effect_wizard_view_tree_employee').id, 'tree'),
+                (self.env.ref('ab_hr_effects.ab_hr_effect_wizard_view_tree_employee').id, 'list'),
                 (False, 'form'),
             ],
             'target': 'new',
