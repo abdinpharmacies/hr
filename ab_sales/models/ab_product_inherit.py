@@ -214,8 +214,8 @@ class AbProduct(models.Model):
             prod_serial_str = str(prod_serial or "—")
 
             prod_rows = rows_by_product[prod_serial]
-            total_qty = sum(q for _, __, q in prod_rows)
-            max_qty = max([q for _, __, q in prod_rows] or [0.0]) or 0.0
+            total_qty = sum(q for __, ___, q in prod_rows)
+            max_qty = max([q for __, ___, q in prod_rows] or [0.0]) or 0.0
 
             raw_rows = []
             for store_serial, store_area, qty in prod_rows:
