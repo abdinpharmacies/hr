@@ -7,7 +7,7 @@
 """,
 
     'description': """
-ab_odoo_replication    """,
+                   ab_odoo_replication    """,
 
     'author': "abdinpharmacies",
     'website': "https://www.abdinpharmacies.com",
@@ -19,7 +19,8 @@ ab_odoo_replication    """,
     # any module necessary for this one to work correctly
     'depends': ['base', 'abdin_css',
                 'ab_hr', 'ab_product', 'ab_customer',
-                'ab_announcement', 'mail', 'integration_queue_job'],
+                'ab_announcement', 'mail', 'ab_promo_program',
+                'integration_queue_job'],
 
     # always loaded
     'data': [

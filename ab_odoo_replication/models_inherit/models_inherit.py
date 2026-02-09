@@ -1,5 +1,8 @@
 from odoo import api, models
 from odoo.exceptions import ValidationError
+from odoo.tools import config
+
+IS_CONTROL_SERVER = config.get('is_control_server')
 
 
 class IgnoreWriteDateUpdate(models.AbstractModel):
@@ -110,20 +113,22 @@ class Uom(models.Model):
 
 class Product(models.Model):
     _name = 'ab_product'
-    _inherit = ['ab_product', 'ignore_write_date_update']
+    _inherit = ['ab_product', 'ab_odoo_replication_only_allowed']
 
-    @api.model
-    def create(self, values):
-        raise ValidationError("This is Replication Database.\nThis Operation is 'Not Valid'.")
+    #
+    # @api.model
+    # def create(self, values):
+    #     raise ValidationError("This is Replication Database.\nThis Operation is 'Not Valid'.")
+    #
+    # def unlink(self):
+    #     raise ValidationError("This is Replication Database.\nThis Operation is 'Not Valid'.")
+    #
+    # def write(self, values):
+    #     if self.env.context.get('replication') or 'barcode_ids' in values or self.env.user.id == 1:
+    #         return self._ignore_write_date_update(values)
+    #
+    #     raise ValidationError("This is Replication Database.\nThis Operation is 'Not Valid'.")
 
-    def unlink(self):
-        raise ValidationError("This is Replication Database.\nThis Operation is 'Not Valid'.")
-
-    def write(self, values):
-        if self.env.context.get('replication') or 'barcode_ids' in values or self.env.user.id == 1:
-            return self._ignore_write_date_update(values)
-
-        raise ValidationError("This is Replication Database.\nThis Operation is 'Not Valid'.")
 
 # class ResUsers(models.Model):
 #     _name = 'res.users'
@@ -145,3 +150,25 @@ class Product(models.Model):
 #
 #     def write(self, values):
 #         return self._ignore_write_date_update(values)
+
+class AbPromoProgram(models.Model):
+    _name = 'ab_promo_program'
+    _inherit = ['ab_promo_program']
+
+    @api.model
+    def create(self, values):
+        if self.env.context.get('replication') or IS_CONTROL_SERVER:
+            return super().create(values)
+
+        raise ValidationError("This is Replication Database.\nThis Operation is 'Not Valid'.")
+
+    def unlink(self):
+        if self.env.context.get('replication') or IS_CONTROL_SERVER:
+            return super().unlink()
+        raise ValidationError("This is Replication Database.\nThis Operation is 'Not Valid'.")
+
+    def write(self, values):
+        if self.env.context.get('replication') or IS_CONTROL_SERVER:
+            return super().write(values)
+
+        raise ValidationError("This is Replication Database.\nThis Operation is 'Not Valid'.")
