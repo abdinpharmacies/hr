@@ -24,7 +24,7 @@
                             <small class="text-truncate" t-esc="p.code || ''"/>
                         </div>
                         <div class="d-inline-flex align-items-center gap-1 text-muted">
-                            <i class="fa fa-shopping-cart" aria-hidden="true" title="POS balance"/>
+                            <i class="fa fa-shopping-cart" aria-hidden="true" title="Balance"/>
                             <t t-if="p.pos_balance !== undefined and p.pos_balance !== null">
                                 <small t-esc="formatQty(p.pos_balance)"/>
                             </t>

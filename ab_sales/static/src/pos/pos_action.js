@@ -740,6 +740,8 @@ class AbSalesPosAction extends Component {
         this._promoDisabled = false;
         this._posBalanceRequestId = 0;
         this._posBalanceTimer = null;
+        this._linePosBalanceRequestId = 0;
+        this._linePosBalanceTimer = null;
         this._storeStatusRequestId = 0;
         this._viewportCheckTimer = null;
         this._lastViewport = {width: 0, height: 0, ratio: 1};
@@ -790,6 +792,8 @@ class AbSalesPosAction extends Component {
         this.submitCurrentBill = this.submitCurrentBill.bind(this);
         this.openSalesHeaders = this.openSalesHeaders.bind(this);
         this.openStoresBalance = this.openStoresBalance.bind(this);
+        this.scheduleLinePosBalanceRefresh = this.scheduleLinePosBalanceRefresh.bind(this);
+        this._refreshPosBalancesForLines = this._refreshPosBalancesForLines.bind(this);
         this.onAvailablePriceSelect = this.onAvailablePriceSelect.bind(this);
         this._openBarcodeLinkDialog = this._openBarcodeLinkDialog.bind(this);
         this._openBarcodeRegisterDialog = this._openBarcodeRegisterDialog.bind(this);
@@ -847,6 +851,7 @@ class AbSalesPosAction extends Component {
             }
             this._syncInputsForBill(this.currentBill);
             this.refreshPromotions(this.currentBill);
+            this.scheduleLinePosBalanceRefresh(this.currentBill);
             this.refreshStoreStatus(this.currentBill?.header?.store_id);
             this._syncWindowToViewport();
             this._applyPosScale();
@@ -880,6 +885,10 @@ class AbSalesPosAction extends Component {
             if (this._posBalanceTimer) {
                 clearTimeout(this._posBalanceTimer);
                 this._posBalanceTimer = null;
+            }
+            if (this._linePosBalanceTimer) {
+                clearTimeout(this._linePosBalanceTimer);
+                this._linePosBalanceTimer = null;
             }
         });
     }
@@ -1164,6 +1173,14 @@ class AbSalesPosAction extends Component {
             line.target_sell_price =
                 Number.isFinite(line.target_sell_price) ? line.target_sell_price : parseFloat(line.target_sell_price || 0) || 0;
             line.balance = Number.isFinite(line.balance) ? line.balance : parseFloat(line.balance || 0) || 0;
+            line.balance_total = Number.isFinite(line.balance_total)
+                ? line.balance_total
+                : Number.isFinite(line.balance)
+                    ? line.balance
+                    : parseFloat(line.balance || 0) || 0;
+            line.pos_balance = Number.isFinite(line.pos_balance)
+                ? line.pos_balance
+                : parseFloat(line.pos_balance || 0) || 0;
             line.available_prices = Array.isArray(line.available_prices) ? line.available_prices : [];
             line.available_prices_base = Array.isArray(line.available_prices_base)
                 ? line.available_prices_base
@@ -1207,6 +1224,7 @@ class AbSalesPosAction extends Component {
         this.state.selectedId = billId;
         this._syncInputsForBill(this.currentBill);
         this.refreshPromotions(this.currentBill);
+        this.scheduleLinePosBalanceRefresh(this.currentBill);
         this.refreshStoreStatus(this.currentBill?.header?.store_id);
     }
 
@@ -1745,6 +1763,53 @@ class AbSalesPosAction extends Component {
             .catch(() => {});
     }
 
+    scheduleLinePosBalanceRefresh(bill) {
+        if (this._linePosBalanceTimer) {
+            clearTimeout(this._linePosBalanceTimer);
+        }
+        const requestId = ++this._linePosBalanceRequestId;
+        this._linePosBalanceTimer = setTimeout(() => {
+            this._linePosBalanceTimer = null;
+            this._refreshPosBalancesForLines(bill || this.currentBill, requestId);
+        }, 400);
+    }
+
+    _refreshPosBalancesForLines(bill, requestId) {
+        const target = bill || this.currentBill;
+        const storeId = target?.header?.store_id;
+        if (!storeId || !target || !Array.isArray(target.lines) || !target.lines.length) {
+            return;
+        }
+        const productIds = target.lines
+            .map((row) => row?.product_id)
+            .filter((id) => Number.isFinite(id) || parseInt(id || 0, 10));
+        if (!productIds.length) {
+            return;
+        }
+        this.orm
+            .call("ab_sales_pos_api", "pos_refresh_pos_balances", [], {
+                store_id: storeId,
+                product_ids: productIds,
+            })
+            .then((balances) => {
+                if (requestId !== this._linePosBalanceRequestId) {
+                    return;
+                }
+                if (!balances || typeof balances !== "object") {
+                    return;
+                }
+                for (const line of target.lines) {
+                    const balance = balances[line.product_id];
+                    if (balance === undefined) {
+                        continue;
+                    }
+                    const val = parseFloat(balance || 0) || 0;
+                    line.pos_balance = val;
+                }
+            })
+            .catch(() => {});
+    }
+
     refreshStoreStatus(storeId) {
         if (!storeId) {
             this.state.storeOnline = null;
@@ -1814,9 +1879,9 @@ class AbSalesPosAction extends Component {
         if (defaultFactor > 0 && selectedFactor > 0) {
             ratio = selectedFactor / defaultFactor;
         }
-        line.available_prices = baseList.map((row) => {
-            const price = parseFloat(row?.price || 0) || 0;
-            return {
+            line.available_prices = baseList.map((row) => {
+                const price = parseFloat(row?.price || 0) || 0;
+                return {
                 ...row,
                 price: price * ratio,
             };
@@ -1835,6 +1900,7 @@ class AbSalesPosAction extends Component {
             this._recomputeLine(existing);
             this._recomputeBill(bill);
             this.schedulePromoRefresh(bill);
+            this.scheduleLinePosBalanceRefresh(bill);
             return existing;
         } else {
             const {uomId, uomName, uomCategoryId, uomFactor} = this._extractUomInfo(product);
@@ -1848,6 +1914,7 @@ class AbSalesPosAction extends Component {
                 qty,
                 sell_price: defaultPrice,
                 balance: product.balance || 0,
+                balance_total: product.balance || 0,
                 pos_balance: product.pos_balance || 0,
                 cost: 0,
                 target_sell_price: 0,
@@ -1870,6 +1937,7 @@ class AbSalesPosAction extends Component {
             this.loadLineDetails(line);
             this._recomputeBill(bill);
             this.schedulePromoRefresh(bill);
+            this.scheduleLinePosBalanceRefresh(bill);
             return line;
         }
     }
@@ -2396,6 +2464,7 @@ class AbSalesPosAction extends Component {
             return;
         }
         bill.lines = bill.lines.filter((l) => l.id !== line.id);
+        this.scheduleLinePosBalanceRefresh(bill);
         this._recomputeBill(bill);
         this.schedulePromoRefresh(bill);
     }
@@ -2554,6 +2623,7 @@ class AbSalesPosAction extends Component {
             }
             await this.loadLineDetails(line, {silent: true});
         }
+        this.scheduleLinePosBalanceRefresh(target);
     }
 
     async loadLineDetails(line, options = {}) {
@@ -2569,6 +2639,20 @@ class AbSalesPosAction extends Component {
                 product_id: line.product_id,
             });
             line.balance = details.balance || 0;
+            const totalBalance = Number.isFinite(details?.total_balance)
+                ? details.total_balance
+                : parseFloat(details?.total_balance || NaN);
+            if (Number.isFinite(totalBalance)) {
+                line.balance_total = totalBalance;
+            } else if (!Number.isFinite(line.balance_total)) {
+                line.balance_total = line.balance;
+            }
+            const posBalance = Number.isFinite(details?.pos_balance)
+                ? details.pos_balance
+                : parseFloat(details?.pos_balance || NaN);
+            if (Number.isFinite(posBalance)) {
+                line.pos_balance = posBalance;
+            }
             line.cost = details.cost || 0;
             const defaultUomId = details.default_uom_id || details.uom_id || null;
             const defaultUomFactor = parseFloat(details.default_uom_factor || details.uom_factor || 0) || 0;
@@ -2783,6 +2867,9 @@ class AbSalesPosAction extends Component {
                             this.removeBill(bill.id);
                             if (storeId) {
                                 this.createNewBill(storeId);
+                                if (this.state.productResults && this.state.productResults.length) {
+                                    this.schedulePosBalanceRefresh(this.state.productResults, storeId);
+                                }
                             }
                         }
                     },
@@ -2796,6 +2883,9 @@ class AbSalesPosAction extends Component {
             this.removeBill(bill.id);
             if (storeId) {
                 this.createNewBill(storeId);
+                if (this.state.productResults && this.state.productResults.length) {
+                    this.schedulePosBalanceRefresh(this.state.productResults, storeId);
+                }
             }
         } catch (err) {
             this.notification.add(this._getRpcErrorMessage(err), {type: "danger"});

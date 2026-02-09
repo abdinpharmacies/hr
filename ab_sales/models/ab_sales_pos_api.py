@@ -38,6 +38,21 @@ class AbSalesPosApi(models.TransientModel):
             "qty_str": "1",
         })
 
+        total_balance = 0.0
+        pos_balance = 0.0
+        if "ab_sales_ui_api" in self.env.registry and line.product_id and line.product_id.eplus_serial:
+            try:
+                serial = int(line.product_id.eplus_serial or 0)
+            except Exception:
+                serial = 0
+            if serial:
+                total_by_serial, pos_by_serial = self.env["ab_sales_ui_api"]._inventory_total_and_pos_balances_by_serial(
+                    [serial],
+                    store_id,
+                )
+                total_balance = float(total_by_serial.get(serial, 0.0) or 0.0)
+                pos_balance = float(pos_by_serial.get(serial, 0.0) or 0.0)
+
         try:
             line._recompute_inventory_json()
             line._compute_inventory_data()
@@ -48,6 +63,8 @@ class AbSalesPosApi(models.TransientModel):
 
             return {
                 "balance": line.balance or 0.0,
+                "total_balance": total_balance,
+                "pos_balance": pos_balance,
                 "cost": line.cost or 0.0,
                 "sell_price": line.sell_price or 0.0,
                 "available_prices": self._available_prices_list(line),
@@ -76,6 +93,8 @@ class AbSalesPosApi(models.TransientModel):
                         balance = inv.balance or 0.0
             return {
                 "balance": balance,
+                "total_balance": total_balance,
+                "pos_balance": pos_balance,
                 "cost": 0.0,
                 "sell_price": line.product_id.default_price or 0.0,
                 "available_prices": [],

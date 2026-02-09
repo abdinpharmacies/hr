@@ -20,6 +20,10 @@ class AbSalesAddProductsAction extends Component {
             (this.props?.action?.context?.active_ids || [])[0] ||
             null;
         const storeName = this.props?.action?.context?.pos_store_name || "";
+        const storeId =
+            this.props?.action?.context?.pos_store_id ||
+            this.props?.action?.context?.pos_store_id?.[0] ||
+            null;
 
         this._productSearchTimer = null;
 
@@ -29,6 +33,7 @@ class AbSalesAddProductsAction extends Component {
         this.state = useState({
             headerId,
             storeName,
+            storeId: storeId ? parseInt(storeId, 10) : null,
             loading: true,
             query: "",
             hasBalanceOnly: true,
@@ -53,6 +58,10 @@ class AbSalesAddProductsAction extends Component {
         this.onSearchKeydown = this.onSearchKeydown.bind(this);
         this.onHasBalanceChange = this.onHasBalanceChange.bind(this);
         this.onHasPosBalanceChange = this.onHasPosBalanceChange.bind(this);
+        this.schedulePosBalanceRefresh = this.schedulePosBalanceRefresh.bind(this);
+        this._refreshPosBalancesForResults = this._refreshPosBalancesForResults.bind(this);
+        this._posBalanceTimer = null;
+        this._posBalanceRequestId = 0;
 
         // Hotkey -> handler mapping (keep current behavior).
         this.shortcutHandlers = new Map([
@@ -378,6 +387,7 @@ class AbSalesAddProductsAction extends Component {
                 has_pos_balance: this.state.hasPosBalanceOnly,
                 header_id: this.state.headerId,
             });
+            this.schedulePosBalanceRefresh(this.state.products, this.state.storeId);
             this.state.selectionIndex = -1;
             this.state.qtyBuffer = "";
             this.state.qtyBufferProductId = null;
@@ -386,6 +396,52 @@ class AbSalesAddProductsAction extends Component {
         } finally {
             this.state.loading = false;
         }
+    }
+
+    schedulePosBalanceRefresh(results, storeId) {
+        if (this._posBalanceTimer) {
+            clearTimeout(this._posBalanceTimer);
+        }
+        const requestId = ++this._posBalanceRequestId;
+        this._posBalanceTimer = setTimeout(() => {
+            this._posBalanceTimer = null;
+            this._refreshPosBalancesForResults(results, storeId, requestId);
+        }, 300);
+    }
+
+    _refreshPosBalancesForResults(results, storeId, requestId) {
+        if (!storeId || !Array.isArray(results) || !results.length) {
+            return;
+        }
+        const productIds = results
+            .map((row) => row?.id)
+            .filter((id) => Number.isFinite(id) || parseInt(id || 0, 10));
+        if (!productIds.length) {
+            return;
+        }
+        this.orm
+            .call("ab_sales_pos_api", "pos_refresh_pos_balances", [], {
+                store_id: storeId,
+                product_ids: productIds,
+            })
+            .then((balances) => {
+                if (requestId !== this._posBalanceRequestId) {
+                    return;
+                }
+                if (!balances || typeof balances !== "object") {
+                    return;
+                }
+                const list = this.state.products || [];
+                for (const product of list) {
+                    const balance = balances[product.id];
+                    if (balance === undefined) {
+                        continue;
+                    }
+                    const val = parseFloat(balance || 0) || 0;
+                    product.pos_balance = val;
+                }
+            })
+            .catch(() => {});
     }
 
     onSearch(ev) {
