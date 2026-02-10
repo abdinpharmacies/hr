@@ -478,7 +478,8 @@
                                  invisible="not weekly_vacation_work_permit">
                                 <label for="monthly_weekly_vacancies" string="Weekly Vacancies"/>
                                 <field name="monthly_weekly_vacancies"
-                                       required="(change_day_off_date or weekly_vacation_work_permit)" invisible="not weekly_vacation_work_permit"/>
+                                       required="(change_day_off_date or weekly_vacation_work_permit)"
+                                       invisible="not weekly_vacation_work_permit"/>
                             </div>
 
                             <div class="o_cell d-flex flex-column align-items-center"
@@ -532,7 +533,8 @@
                         </group>
 
 
-                        <div class="o_row h2 text-info text-center" invisible="not is_hourly_effect" required="is_hourly_effect">
+                        <div class="o_row h2 text-info text-center" invisible="not is_hourly_effect"
+                             required="is_hourly_effect">
 
                             <div class="o_row h2 text-info text-center"
                                  invisible="is_dual_hour_effect">
@@ -556,7 +558,8 @@
                             </div>
 
 
-                            <div class="o_row h2 text-info text-center" invisible="(not is_dual_hour_effect or is_attendance_time_effect)">
+                            <div class="o_row h2 text-info text-center"
+                                 invisible="(not is_dual_hour_effect or is_attendance_time_effect)">
                                 <div class="o_cell d-flex flex-column align-items-center"
                                      style="flex: 1;">
                                     <label for="hour_value" string="In FP Value"/>
@@ -871,7 +874,8 @@
                                          invisible="not weekly_vacation_work_permit">
                                         <label for="monthly_weekly_vacancies" string="Weekly Vacancies"/>
                                         <field name="monthly_weekly_vacancies"
-                                               required="(change_day_off_date or weekly_vacation_work_permit)" invisible="not weekly_vacation_work_permit"/>
+                                               required="(change_day_off_date or weekly_vacation_work_permit)"
+                                               invisible="not weekly_vacation_work_permit"/>
                                     </div>
 
                                     <div class="o_cell d-flex flex-column align-items-center"
@@ -928,7 +932,8 @@
                                 </group>
 
 
-                                <div class="o_row h2 text-info text-center" invisible="not is_hourly_effect" required="is_hourly_effect">
+                                <div class="o_row h2 text-info text-center" invisible="not is_hourly_effect"
+                                     required="is_hourly_effect">
 
                                     <div class="o_row h2 text-info text-center"
                                          invisible="is_dual_hour_effect">
@@ -954,7 +959,8 @@
                                     </div>
 
 
-                                    <div class="o_row h2 text-info text-center" invisible="(not is_dual_hour_effect or is_attendance_time_effect)">
+                                    <div class="o_row h2 text-info text-center"
+                                         invisible="(not is_dual_hour_effect or is_attendance_time_effect)">
                                         <div class="o_cell d-flex flex-column align-items-center"
                                              style="flex: 1;">
                                             <label for="hour_value" string="In FP Value"/>
@@ -1012,7 +1018,6 @@
             <field name="name">ab.hr.effects.wizard.form.postsave</field>
             <field name="model">ab_hr_effect_wizard</field>
             <field name="priority" eval="1"/>
-            <field name="groups_id" eval="[(4, ref('ab_hr.group_ab_hr_co')), (4, ref('ab_hr.group_ab_hr_payroll_reviewer'))]"/>
             <field name="arch" type="xml">
                 <form string="Payroll Effect">
                     <header>
@@ -1133,7 +1138,8 @@
                                     <field name="effect_date"
                                            invisible="weekly_vacation_work_permit"/>
                                     <field name="monthly_weekly_vacancies"
-                                           invisible="not weekly_vacation_work_permit" required="(change_day_off_date or weekly_vacation_work_permit)"/>
+                                           invisible="not weekly_vacation_work_permit"
+                                           required="(change_day_off_date or weekly_vacation_work_permit)"/>
                                     <field name="end_date"/>
 
 
@@ -1151,7 +1157,8 @@
                                     <field name="hour_value"/>
                                     <field name="second_hour_value"/>
                                     <field name="monthly_weekly_vacancies"
-                                           required="(change_day_off_date or weekly_vacation_work_permit)" invisible="weekly_vacation_work_permit"/>
+                                           required="(change_day_off_date or weekly_vacation_work_permit)"
+                                           invisible="weekly_vacation_work_permit"/>
                                 </group>
                             </page>
                             <page string="Notes">
@@ -1303,7 +1310,8 @@
                                     <field name="effect_date"
                                            invisible="weekly_vacation_work_permit"/>
                                     <field name="monthly_weekly_vacancies"
-                                           invisible="not weekly_vacation_work_permit" required="(change_day_off_date or weekly_vacation_work_permit)"/>
+                                           invisible="not weekly_vacation_work_permit"
+                                           required="(change_day_off_date or weekly_vacation_work_permit)"/>
                                     <field name="end_date"/>
 
 
@@ -1321,7 +1329,8 @@
                                     <field name="hour_value"/>
                                     <field name="second_hour_value"/>
                                     <field name="monthly_weekly_vacancies"
-                                           required="(change_day_off_date or weekly_vacation_work_permit)" invisible="weekly_vacation_work_permit"/>
+                                           required="(change_day_off_date or weekly_vacation_work_permit)"
+                                           invisible="weekly_vacation_work_permit"/>
                                 </group>
                             </page>
                             <page string="Notes">
@@ -1357,7 +1366,6 @@
                                           (0, 0, {'view_mode': 'list', 'view_id': ref('ab_hr_effect_wizard_view_tree')})]"/>
             <field name="search_view_id" ref="ab_hr_effect_wizard_view_search"/>
             <field name="context">{'sudo_wizard_create': True}</field>
-            <field name="groups_id" eval="[(4, ref('base.group_user'))]"/>
         </record>
 
         <record id="ab_hr_effect_wizard_apply_under_application_batch" model="ir.actions.server">
@@ -1366,8 +1374,8 @@
             <field name="binding_model_id" ref="model_ab_hr_effect_wizard"/>
             <field name="binding_view_types">list</field>
             <field name="state">code</field>
-            <field name="code">env['ab_hr_effect_wizard'].browse(env.context.get('active_ids', [])).action_apply_under_application_batch()</field>
-            <field name="groups_id" eval="[(4, ref('ab_hr.group_ab_hr_co')), (4, ref('ab_hr.group_ab_hr_payroll_reviewer'))]"/>
+            <field name="code">env['ab_hr_effect_wizard'].browse(
+                env.context.get('active_ids', [])).action_apply_under_application_batch()</field>
         </record>
 
         <record id="ab_hr_effect_wizard_reset_to_draft_batch" model="ir.actions.server">
@@ -1376,8 +1384,8 @@
             <field name="binding_model_id" ref="model_ab_hr_effect_wizard"/>
             <field name="binding_view_types">list</field>
             <field name="state">code</field>
-            <field name="code">env['ab_hr_effect_wizard'].browse(env.context.get('active_ids', [])).action_reset_to_draft_batch()</field>
-            <field name="groups_id" eval="[(4, ref('ab_hr.group_ab_hr_co')), (4, ref('ab_hr.group_ab_hr_payroll_reviewer'))]"/>
+            <field name="code">env['ab_hr_effect_wizard'].browse(
+                env.context.get('active_ids', [])).action_reset_to_draft_batch()</field>
         </record>
 
         <menuitem id="ab_hr_effect_wizard_menu"

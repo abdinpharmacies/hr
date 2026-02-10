@@ -171,11 +171,13 @@ class AbHrJobOccupied(models.Model):
 
             if rec.delay_to_send_effect:
                 if not can_add_effect:
-                    raise UserError(_("You don't have the authority to disable -show previous month dates- for this job"))
+                    raise UserError(
+                        _("You don't have the authority to disable -show previous month dates- for this job"))
                 rec.sudo().write({'delay_to_send_effect': False})
             else:
                 if not (is_co or is_reviewer):
-                    raise UserError(_("You don't have the authority to enable -show previous month dates- for this job"))
+                    raise UserError(
+                        _("You don't have the authority to enable -show previous month dates- for this job"))
                 rec.sudo().write({'delay_to_send_effect': True})
 
     def _can_user_add_effect(self, user):
@@ -183,9 +185,9 @@ class AbHrJobOccupied(models.Model):
         group_co = self.env.ref('ab_hr.group_ab_hr_co')
         group_basic_data = self.env.ref('ab_hr.group_ab_hr_basic_data')
         is_allowed_supervision_type = self.supervision_type in ['myself', 'direct', 'indirect']
-        return (group_payroll_reviewer in user.groups_id
-                or group_co in user.groups_id
-                or (group_basic_data in user.groups_id and self.supervision_type in ['direct', 'indirect'])
+        return (group_payroll_reviewer in user.group_ids
+                or group_co in user.group_ids
+                or (group_basic_data in user.group_ids and self.supervision_type in ['direct', 'indirect'])
                 or is_allowed_supervision_type)
 
     def action_open_wizard_effects_by_status(self):
