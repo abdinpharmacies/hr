@@ -10,6 +10,7 @@
                     <field name="store_id" optional="show"/>
                     <field name="balance" optional="show"/>
                     <field name="product_eplus_serial" optional="show"/>
+                    <field name="default_price" optional="show"/>
                 </list>
             </field>
         </record>
