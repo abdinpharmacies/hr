@@ -9,6 +9,8 @@
     "category": "Abdin",
     "version": "19.0.1.0.0",
     "depends": ["ab_eplus_connect", "ab_store"],
-    "data": [],
+    "data": [
+        "data/cron_ab_eplus_collect_customers.xml",
+    ],
     "installable": True,
 }
