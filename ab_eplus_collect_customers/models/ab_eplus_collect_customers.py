@@ -121,7 +121,6 @@ class AbEplusCollectCustomers(models.AbstractModel):
                 processed = 0
                 for store in stores:
                     store_serial = int(store.eplus_serial or 0)
-                    print(f"{store_serial=}")
                     if not store.ip1 or not store_serial:
                         _logger.warning(
                             "Skipping store %s (ip1=%s, eplus_serial=%s).",
@@ -131,7 +130,6 @@ class AbEplusCollectCustomers(models.AbstractModel):
                         )
                         continue
                     processed += self._collect_store_spares(store, store_serial, main_cur)
-                    print(f"{processed=}")
 
         _logger.info("Completed spare customer collection. Rows processed: %s", processed)
         return processed
@@ -180,6 +178,7 @@ class AbEplusCollectCustomers(models.AbstractModel):
                             continue
                         if not str(row.get('cust_code')).startswith('spare'):
                             self._update_main_from_store(main_cur, row, store_serial)
+                            self._insert_delivery_if_missing(main_cur, cust_id)
                             count += 1
 
         return count
@@ -266,10 +265,33 @@ class AbEplusCollectCustomers(models.AbstractModel):
 
         return True
 
-    def _insert_delivery_if_missing(self, main_cur, cust_id, phone, name, address):
-        phone = (phone or "").strip()
+    def _insert_delivery_if_missing(self, main_cur, cust_id):
+        main_cur.execute(
+            f"""
+                SELECT cust_mobile, cust_tel, cust_name_ar, cust_address, cust_active
+                FROM dbo.Customer
+                WHERE cust_id = {PARAM_STR}
+            """,
+            (int(cust_id),),
+        )
+        row = main_cur.fetchone()
+        if not row:
+            return
+        if not isinstance(row, dict):
+            row = self._row_to_dict(main_cur, row)
+
+        cust_active = self._norm_text(row.get("cust_active"))
+        if int(cust_active) != 1:
+            return
+
+        mobile = self._norm_text(row.get("cust_mobile"))
+        tel = self._norm_text(row.get("cust_tel"))
+        name = self._norm_text(row.get("cust_name_ar"))
+        address = self._norm_text(row.get("cust_address"))
+        phone = mobile or tel
         if not phone:
             return
+
         main_cur.execute(EPLUS_DELIVERY_EXISTS_SQL.format(PARAM_STR=PARAM_STR), (phone,))
         if main_cur.fetchone():
             return
