@@ -305,7 +305,7 @@ class AbdinSalesLines(models.Model):
 
         for line in self:
             if line.product_id:
-                self._update_default_price(crx, line.product_id)
+                self._update_default_price(crx, line.product_id, self.header_id.store_id)
                 crx.execute(
                     f"""
                         SELECT c_id source_id,
@@ -348,9 +348,14 @@ class AbdinSalesLines(models.Model):
 
                 line.inventory_json = {"data": inventory_list}
 
-    def _update_default_price(self, crx, product_id):
+    def _update_default_price(self, crx, product_id, store_id=None):
         prod_eplus_serial = product_id.eplus_serial
-        curr_default_price = product_id.default_price
+        store = store_id
+        if isinstance(store_id, models.BaseModel):
+            store = store_id.exists()
+        elif store_id:
+            store = self.env["ab_store"].browse(int(store_id)).exists()
+        store_id = store.id if store else False
 
         crx.execute(
             f"""
@@ -361,11 +366,33 @@ class AbdinSalesLines(models.Model):
             (prod_eplus_serial,)
         )
         data = crx.fetchone()
-        if data:
+        if not data or not store_id:
+            return
+        if isinstance(data, dict):
+            itm_def_sell_price = data.get("itm_def_sell_price")
+        else:
             itm_def_sell_price = data[0]
-            if not math.isclose(itm_def_sell_price, curr_default_price, abs_tol=0.01):
-                self.env.cr.execute("UPDATE ab_product SET default_price = %s where eplus_serial = %s",
-                                    (itm_def_sell_price, prod_eplus_serial))
+        try:
+            itm_def_sell_price = float(itm_def_sell_price or 0.0)
+        except Exception:
+            itm_def_sell_price = 0.0
+
+        Inventory = self.env["ab_sales_inventory"].sudo()
+        inv_line = Inventory.search([
+            ("store_id", "=", store_id),
+            ("product_eplus_serial", "=", int(prod_eplus_serial or 0)),
+        ], limit=1)
+        curr_default_price = float(inv_line.default_price or 0.0) if inv_line else 0.0
+        if not math.isclose(itm_def_sell_price, curr_default_price, abs_tol=0.01):
+            if inv_line:
+                inv_line.write({"default_price": itm_def_sell_price})
+            else:
+                Inventory.create({
+                    "store_id": store_id,
+                    "product_eplus_serial": int(prod_eplus_serial or 0),
+                    "balance": 0.0,
+                    "default_price": itm_def_sell_price,
+                })
 
     # ---------------------- Inventory data compute ------------------- #
     @api.depends('product_id', 'header_id.store_id', 'inventory_json')

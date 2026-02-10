@@ -21,6 +21,33 @@ class AbSalesPosApi(models.TransientModel):
         return {key: value for key, value in (vals or {}).items() if key in model_fields}
 
     @api.model
+    def _store_default_price(self, store_id, product):
+        if not product:
+            return 0.0
+        try:
+            store_id = int(store_id)
+        except Exception:
+            store_id = 0
+        try:
+            serial = int(product.eplus_serial or 0)
+        except Exception:
+            serial = 0
+        if store_id and serial and "ab_sales_inventory" in self.env.registry:
+            inv = self.env["ab_sales_inventory"].sudo().search([
+                ("store_id", "=", store_id),
+                ("product_eplus_serial", "=", serial),
+            ], limit=1)
+            if inv and inv.default_price:
+                try:
+                    return float(inv.default_price or 0.0)
+                except Exception:
+                    return 0.0
+        try:
+            return float(product.default_price or 0.0)
+        except Exception:
+            return 0.0
+
+    @api.model
     def pos_product_details(self, store_id, product_id):
         self._require_models("ab_sales_header", "ab_sales_line", "ab_product")
         try:
@@ -59,6 +86,8 @@ class AbSalesPosApi(models.TransientModel):
             line._compute_available_prices_html()
             line._compute_inventory_table_html()
             line._compute_sell_price()
+            store_default_price = self._store_default_price(store_id, line.product_id)
+            line.sell_price = store_default_price
             line._compute_net_amount()
 
             return {
@@ -66,7 +95,7 @@ class AbSalesPosApi(models.TransientModel):
                 "total_balance": total_balance,
                 "pos_balance": pos_balance,
                 "cost": line.cost or 0.0,
-                "sell_price": line.sell_price or 0.0,
+                "sell_price": store_default_price,
                 "available_prices": self._available_prices_list(line),
                 "inventory_table_html": line.inventory_table_html or "",
                 "uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
@@ -75,7 +104,7 @@ class AbSalesPosApi(models.TransientModel):
                 "uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
                 "default_uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
                 "default_uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
-                "default_price": line.product_id.default_price or 0.0,
+                "default_price": store_default_price,
             }
         except Exception:
             balance = 0.0
@@ -96,7 +125,7 @@ class AbSalesPosApi(models.TransientModel):
                 "total_balance": total_balance,
                 "pos_balance": pos_balance,
                 "cost": 0.0,
-                "sell_price": line.product_id.default_price or 0.0,
+                "sell_price": self._store_default_price(store_id, line.product_id),
                 "available_prices": [],
                 "inventory_table_html": "",
                 "uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
@@ -105,7 +134,7 @@ class AbSalesPosApi(models.TransientModel):
                 "uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
                 "default_uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
                 "default_uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
-                "default_price": line.product_id.default_price or 0.0,
+                "default_price": self._store_default_price(store_id, line.product_id),
             }
 
     @api.model

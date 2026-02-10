@@ -46,6 +46,7 @@ class InventoryEplus(models.Model):
     product_eplus_serial = fields.Integer(index=True)
     store_id = fields.Many2one('ab_store', index=True)
     balance = fields.Float()
+    default_price = fields.Float()
 
     def init(self):
         super().init()

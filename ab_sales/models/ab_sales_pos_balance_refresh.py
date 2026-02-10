@@ -64,6 +64,7 @@ class AbSalesPosBalanceRefresh(models.TransientModel):
             return {}
 
         balances_by_serial = {serial: 0.0 for serial in serials}
+        prices_by_serial = {}
 
         try:
             with self.connect_eplus(
@@ -73,6 +74,20 @@ class AbSalesPosBalanceRefresh(models.TransientModel):
             ) as conn:
                 with conn.cursor() as crx:
                     placeholders = ",".join([PARAM_STR] * len(serials))
+                    price_sql = f"""
+                        SELECT itm_id, itm_def_sell_price
+                        FROM item_catalog WITH (NOLOCK)
+                        WHERE itm_id IN ({placeholders})
+                    """
+                    crx.execute(price_sql, tuple(serials))
+                    for row in crx.fetchall():
+                        try:
+                            prod_serial = int(row[0])
+                            price = float(row[1] or 0.0)
+                        except Exception:
+                            continue
+                        prices_by_serial[prod_serial] = price
+
                     sql = f"""
                         SELECT
                             main.itm_id AS product_eplus_serial,
@@ -109,16 +124,30 @@ class AbSalesPosBalanceRefresh(models.TransientModel):
         to_create = []
         for serial in serials:
             balance = float(balances_by_serial.get(serial, 0.0) or 0.0)
+            new_price = prices_by_serial.get(serial)
             line = existing_by_serial.get(serial)
             if line:
+                vals = {}
                 if not math.isclose(balance, line.balance or 0.0, abs_tol=0.01):
-                    line.write({"balance": balance})
+                    vals["balance"] = balance
+                if new_price is not None:
+                    try:
+                        curr_price = float(line.default_price or 0.0)
+                    except Exception:
+                        curr_price = 0.0
+                    if not math.isclose(new_price, curr_price, abs_tol=0.01):
+                        vals["default_price"] = new_price
+                if vals:
+                    line.write(vals)
             else:
-                to_create.append({
+                create_vals = {
                     "product_eplus_serial": serial,
                     "store_id": store.id,
                     "balance": balance,
-                })
+                }
+                if new_price is not None:
+                    create_vals["default_price"] = new_price
+                to_create.append(create_vals)
         if to_create:
             Inventory.create(to_create)
 
