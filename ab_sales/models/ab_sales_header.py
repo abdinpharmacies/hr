@@ -630,15 +630,22 @@ class AbdinSalesHeader(models.Model):
         return float(Decimal(val or 0).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
 
     @api.model
-    def _get_emp_costcenter_or_1(self):
-        emp_id = 1
+    def _get_eplus_emp_id(self):
+        eplus_emp_id = 0
         Employee = self.env["ab_hr_employee"].sudo()
         employee = Employee.search([("user_id", "=", self.env.user.id)], limit=1)
         if employee:
-            eplus_serial = employee.costcenter_id.eplus_serial if employee and employee.costcenter_id else False
-            if eplus_serial:
-                emp_id = int(eplus_serial)
-        return emp_id
+            eplus_emp_id = employee.costcenter_id.eplus_serial if employee and employee.costcenter_id else 0
+        if employee and not eplus_emp_id:
+            emp_code = employee.costcenter_id.code
+            conn = self.get_connection()
+            with conn.cursor() as crx:
+                crx.execute(f"select e_id from employee where e_code = {PARAM_STR}", (emp_code,))
+                data = crx.fetchone()
+                eplus_emp_id = data and int(data[0]) or 0
+                if eplus_emp_id:
+                    employee.with_context(replication=True).sudo().costcenter_id.eplus_serial = eplus_emp_id
+        return eplus_emp_id
 
     def _get_pc_name(self):
         return self.env.user.login or 'ODOO'
@@ -745,7 +752,11 @@ class AbdinSalesHeader(models.Model):
             # remove current customer field
             self.customer_id = False
 
-        emp_code = self._get_emp_costcenter_or_1()
+        # todo: eplus_emp_id instead of emp_code
+        emp_code = self._get_eplus_emp_id()
+
+        if not emp_code:
+            raise UserError("Employee has no eplus_serial to use! please contact support")
         pc_name = self._get_pc_name()
 
         bill_typ = 4 if self.customer_id or self.new_customer_name else 1

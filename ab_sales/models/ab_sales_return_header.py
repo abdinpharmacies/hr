@@ -281,7 +281,10 @@ class AbdinSalesReturnHeader(models.Model):
             elif invoice_status == 'Pending':
                 raise UserError(_("Invoice is Pending. Save it first!"))
 
-            emp_id = self.env['ab_sales_header']._get_emp_costcenter_or_1()  # TODO: خليه dynamic حسب المستخدم
+            emp_id = self.env['ab_sales_header']._get_eplus_emp_id()
+            if not emp_id:
+                raise UserError("Employee has no eplus_serial to use! please contact support")
+
             fcs_id = 1  # TODO: خليه إعداد من الأودو
             pc_name = self.env.user.login or 'ODOO'
 
