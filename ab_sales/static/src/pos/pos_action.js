@@ -1170,6 +1170,9 @@ class AbSalesPosAction extends Component {
             line.id = line.id || generateId("line");
             line.qty_str = line.qty_str || DEFAULT_QTY;
             line.sell_price = Number.isFinite(line.sell_price) ? line.sell_price : parseFloat(line.sell_price || 0) || 0;
+            line.sell_price_str = line.sell_price_str !== undefined && line.sell_price_str !== null
+                ? String(line.sell_price_str)
+                : String(line.sell_price || 0);
             line.cost = Number.isFinite(line.cost) ? line.cost : parseFloat(line.cost || 0) || 0;
             line.target_sell_price =
                 Number.isFinite(line.target_sell_price) ? line.target_sell_price : parseFloat(line.target_sell_price || 0) || 0;
@@ -1939,6 +1942,7 @@ class AbSalesPosAction extends Component {
                 qty_str: String(qty),
                 qty,
                 sell_price: defaultPrice,
+                sell_price_str: String(defaultPrice),
                 balance: product.balance || 0,
                 balance_total: product.balance || 0,
                 pos_balance: product.pos_balance || 0,
@@ -2456,6 +2460,7 @@ class AbSalesPosAction extends Component {
     }
 
     updateLineSellPrice(line, value) {
+        line.sell_price_str = value;
         const price = parseFloat(value || 0) || 0;
         line.sell_price = price;
         if (line.default_uom_id && line.uom_id === line.default_uom_id) {
@@ -2477,6 +2482,7 @@ class AbSalesPosAction extends Component {
             return;
         }
         line.sell_price = price;
+        line.sell_price_str = String(price);
         if (line.default_uom_id && line.uom_id === line.default_uom_id) {
             line.base_sell_price = price;
         }
@@ -2697,6 +2703,7 @@ class AbSalesPosAction extends Component {
             const shouldSyncPrice = !line.uom_id || line.uom_id === defaultUomId || !line.base_sell_price;
             if (shouldSyncPrice && Number.isFinite(details.sell_price)) {
                 line.sell_price = details.sell_price;
+                line.sell_price_str = String(details.sell_price);
             }
             if (Number.isFinite(details.default_price)) {
                 line.default_sell_price = details.default_price;

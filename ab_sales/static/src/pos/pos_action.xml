@@ -391,7 +391,8 @@
                                                 </td>
                                                 <td>
                                                     <input class="form-control form-control-sm"
-                                                           t-att-value="line.sell_price"
+                                                           inputmode="decimal"
+                                                           t-att-value="line.sell_price_str ?? line.sell_price"
                                                            t-on-input="(ev) => updateLineSellPrice(line, ev.target.value)"/>
                                                 </td>
                                                 <td>
