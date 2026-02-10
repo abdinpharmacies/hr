@@ -7,7 +7,7 @@
             <field name="model">ab_hr_employee</field>
             <field name="priority">10</field>
             <field name="arch" type="xml">
-                <kanban default_group_by="department_id">
+                <kanban>
                     <field name="name"/>
                     <field name="job_id"/>
                     <field name="department_id"/>
@@ -185,7 +185,8 @@
             <field name="inherit_id" ref="ab_hr.ab_hr_employee_view_form"/>
             <field name="arch" type="xml">
                 <xpath expr="//page[@name='job_occupied']" position="after">
-                    <page string="Documents" groups="ab_hr.group_ab_hr_personnel_spec,ab_hr.group_ab_hr_co,ab_hr.group_ab_hr_payroll_specialist">
+                    <page string="Documents"
+                          groups="ab_hr.group_ab_hr_personnel_spec,ab_hr.group_ab_hr_co,ab_hr.group_ab_hr_payroll_specialist">
                         <group>
                             <div class="text-right">
                                 <label for="is_docs_complete" string="Is Documents Complete"/>
@@ -198,7 +199,8 @@
                                    nolabel="1" readonly="1"/>
                         </group>
                     </page>
-                    <page string="Insurance Info" groups="ab_hr.group_ab_hr_personnel_spec,ab_hr.group_ab_hr_co,ab_hr.group_ab_hr_payroll_specialist">
+                    <page string="Insurance Info"
+                          groups="ab_hr.group_ab_hr_personnel_spec,ab_hr.group_ab_hr_co,ab_hr.group_ab_hr_payroll_specialist">
                         <field name="insurance_info_ids"/>
                     </page>
                 </xpath>
