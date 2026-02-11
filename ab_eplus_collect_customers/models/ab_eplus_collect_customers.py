@@ -120,16 +120,19 @@ class AbEplusCollectCustomers(models.AbstractModel):
             with main_conn.cursor(as_dict=True) as main_cur:
                 processed = 0
                 for store in stores:
-                    store_serial = int(store.eplus_serial or 0)
-                    if not store.ip1 or not store_serial:
-                        _logger.warning(
-                            "Skipping store %s (ip1=%s, eplus_serial=%s).",
-                            store.display_name,
-                            store.ip1,
-                            store.eplus_serial,
-                        )
-                        continue
-                    processed += self._collect_store_spares(store, store_serial, main_cur)
+                    try:
+                        store_serial = int(store.eplus_serial or 0)
+                        if not store.ip1 or not store_serial:
+                            _logger.warning(
+                                "Skipping store %s (ip1=%s, eplus_serial=%s).",
+                                store.display_name,
+                                store.ip1,
+                                store.eplus_serial,
+                            )
+                            continue
+                        processed += self._collect_store_spares(store, store_serial, main_cur)
+                    except Exception as ex:
+                        _logger.error(f"Pass this branch {store.display_name} {store.ip1}: {repr(ex)}")
 
         _logger.info("Completed spare customer collection. Rows processed: %s", processed)
         return processed
