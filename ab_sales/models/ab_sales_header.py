@@ -15,6 +15,8 @@ PARAM_STR = '?'
 
 _logger = logging.getLogger(__name__)
 
+DB_SERIAL = int(config.get('db_serial', 0)) * 1000_000_000
+
 
 def _is_int_units(x, tol_units=0.001):
     # tol in **small units**, not big units
@@ -892,6 +894,7 @@ class AbdinSalesHeader(models.Model):
 
         # Use temp_col5 as an idempotency key to avoid duplicate header inserts.
         if rec.id:
+            temp_col5 = DB_SERIAL + rec.id
             cur.execute(
                 f"""
                     SELECT TOP 1 sth_id
@@ -899,7 +902,7 @@ class AbdinSalesHeader(models.Model):
                     WHERE temp_col5 = {PARAM_STR} AND sto_id = {PARAM_STR}
                     ORDER BY sth_id DESC
                 """,
-                (int(rec.id), int(rec.store_id.eplus_serial)),
+                (temp_col5, int(rec.store_id.eplus_serial)),
             )
             row = cur.fetchone()
             if row and row[0] is not None:
