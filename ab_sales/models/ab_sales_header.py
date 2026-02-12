@@ -950,9 +950,9 @@ class AbdinSalesHeader(models.Model):
             customer_serial = 66803
         else:
             customer_serial = 0
-
+        temp_col5 = DB_SERIAL + rec.id
         h_params = (
-            int(rec.id or 0),  # temp_col5 (odoo header id for idempotency)
+            int(temp_col5),  # temp_col5 (odoo header id for idempotency)
             int(rec.store_id.eplus_serial),
             int(customer_serial),
             int(bill_typ),
