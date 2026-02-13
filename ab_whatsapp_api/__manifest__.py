@@ -1,7 +1,7 @@
 {
     "name": "AB WhatsApp API",
     "summary": "WhatsApp Cloud API dashboard in Odoo 19 (OWL)",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.1",
     "category": "Tools",
     "author": "Internal",
     "license": "LGPL-3",
@@ -26,4 +26,3 @@
     "application": True,
     "installable": True,
 }
-
