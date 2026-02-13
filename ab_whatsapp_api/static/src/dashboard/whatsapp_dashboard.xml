@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_whatsapp_api.WhatsAppDashboardAction">
+        <div class="o_ab_whatsapp_dashboard">
+            <t t-if="state.loading">
+                <div class="abwa-loading">Loading WhatsApp dashboard...</div>
+            </t>
+            <t t-else="">
+                <div class="abwa-layout">
+                    <aside class="abwa-sidebar">
+                        <div class="abwa-sidebar-top">
+                            <h2>WhatsApp Inbox</h2>
+                            <span t-attf-class="abwa-pill #{state.health.token_configured ? 'ok' : 'warn'}">
+                                <t t-esc="state.health.token_configured ? 'Token Ready' : 'Token Missing'"/>
+                            </span>
+                        </div>
+
+                        <div class="abwa-meta">
+                            Verify token:
+                            <code t-esc="state.health.verify_token || 'not_set'"/>
+                        </div>
+
+                        <div class="abwa-contacts-head">
+                            <span>Contacts</span>
+                            <div class="abwa-contacts-actions">
+                                <button type="button" class="abwa-btn-ghost" t-on-click="openContactModal">Add</button>
+                                <button
+                                    type="button"
+                                    class="abwa-btn-ghost"
+                                    t-on-click="() => this.safe(async () => { await this.pollRefresh(); })"
+                                >
+                                    Refresh
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="abwa-contacts">
+                            <t t-if="!state.contacts.length">
+                                <div class="abwa-empty">No contacts yet.</div>
+                            </t>
+                            <t t-else="">
+                                <t t-foreach="state.contacts" t-as="contact" t-key="contact.id">
+                                    <button
+                                        type="button"
+                                        t-attf-class="abwa-contact #{contact.wa_id === state.activeWaId ? 'active' : ''}"
+                                        t-on-click="() => this.safe(async () => { await this.selectContact(contact.wa_id); })"
+                                    >
+                                        <div class="abwa-contact-name">
+                                            <t t-esc="(contact.name || '').trim() || contact.wa_id"/>
+                                        </div>
+                                        <div class="abwa-contact-preview">
+                                            <t t-esc="contactPreview(contact)"/>
+                                        </div>
+                                    </button>
+                                </t>
+                            </t>
+                        </div>
+                    </aside>
+
+                    <section class="abwa-conversation">
+                        <header class="abwa-conversation-top">
+                            <div>
+                                <h3 t-esc="activeContactLabel"/>
+                                <div class="abwa-subtitle">
+                                    <t t-esc="state.activeWaId || 'Select or add a contact to chat.'"/>
+                                </div>
+                            </div>
+                            <div class="abwa-updated">Updated <t t-esc="state.lastUpdated"/></div>
+                        </header>
+
+                        <div class="abwa-messages">
+                            <t t-if="!state.activeWaId">
+                                <div class="abwa-empty">Select a contact to view conversation.</div>
+                            </t>
+                            <t t-elif="!state.messages.length">
+                                <div class="abwa-empty">No messages in this conversation yet.</div>
+                            </t>
+                            <t t-else="">
+                                <t t-foreach="state.messages" t-as="msg" t-key="msg.id">
+                                    <div t-attf-class="abwa-bubble-wrap #{msg.direction === 'outgoing' ? 'outgoing' : 'incoming'}">
+                                        <article t-attf-class="abwa-bubble #{msg.direction === 'outgoing' ? 'outgoing' : 'incoming'}">
+                                            <p class="abwa-body">
+                                                <t t-if="msg.text_content">
+                                                    <t t-esc="msg.text_content"/>
+                                                </t>
+                                                <t t-elif="msg.media_id">
+                                                    <t t-esc="'[' + (msg.message_type || 'media') + ']'"/>
+                                                </t>
+                                                <t t-else="">
+                                                    <t t-esc="'[' + (msg.message_type || 'message') + ']'"/>
+                                                </t>
+                                            </p>
+                                            <div class="abwa-bubble-footer">
+                                                <small t-esc="formatTime(msg.created_at)"/>
+                                                <span
+                                                    t-if="msg.direction === 'outgoing'"
+                                                    t-attf-class="abwa-status #{statusClass(msg)}"
+                                                    t-att-title="msg.status || 'sent'"
+                                                >
+                                                    <t t-esc="statusSymbol(msg)"/>
+                                                </span>
+                                            </div>
+                                        </article>
+                                    </div>
+                                </t>
+                            </t>
+                        </div>
+
+                        <div class="abwa-composer">
+                            <textarea
+                                class="abwa-textarea"
+                                rows="3"
+                                t-model="state.composeMessage"
+                                placeholder="Type a message..."
+                            />
+                            <div class="abwa-compose-actions">
+                                <input type="file" class="abwa-file" t-ref="fileInput"/>
+                                <button
+                                    type="button"
+                                    class="abwa-btn secondary"
+                                    t-att-disabled="state.sendingFile"
+                                    t-on-click="() => this.safe(async () => { await this.sendFile(); })"
+                                >
+                                    <t t-esc="state.sendingFile ? 'Sending...' : 'Send File'"/>
+                                </button>
+                                <button
+                                    type="button"
+                                    class="abwa-btn"
+                                    t-att-disabled="state.sendingText"
+                                    t-on-click="() => this.safe(async () => { await this.sendText(); })"
+                                >
+                                    <t t-esc="state.sendingText ? 'Sending...' : 'Send Text'"/>
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </t>
+
+            <div
+                t-attf-class="abwa-modal #{state.showContactModal ? '' : 'hidden'}"
+                t-on-click="onModalBackdropClick"
+            >
+                <div class="abwa-modal-card" t-on-click.stop="">
+                    <div class="abwa-modal-top">
+                        <h3>Add Contact</h3>
+                        <button type="button" class="abwa-icon-btn" t-on-click="closeContactModal">X</button>
+                    </div>
+                    <div class="abwa-modal-body">
+                        <label>Name (optional)</label>
+                        <input type="text" class="abwa-input" t-model="state.newContactName" placeholder="Client name"/>
+
+                        <label>WhatsApp Number (E.164)</label>
+                        <input type="text" class="abwa-input" t-model="state.newContactWaId" placeholder="201098320212"/>
+
+                        <div class="abwa-modal-actions">
+                            <button type="button" class="abwa-btn secondary" t-on-click="closeContactModal">Cancel</button>
+                            <button
+                                type="button"
+                                class="abwa-btn"
+                                t-on-click="() => this.safe(async () => { await this.saveContact(); })"
+                            >
+                                Save Contact
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </t>
+</templates>
+
