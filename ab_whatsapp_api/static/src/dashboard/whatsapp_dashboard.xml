@@ -10,8 +10,8 @@
                     <aside class="abwa-sidebar">
                         <div class="abwa-sidebar-top">
                             <h2>WhatsApp Inbox</h2>
-                            <span t-attf-class="abwa-pill #{state.health.token_configured ? 'ok' : 'warn'}">
-                                <t t-esc="state.health.token_configured ? 'Token Ready' : 'Token Missing'"/>
+                            <span t-att-class="tokenPillClass()">
+                                <t t-esc="tokenPillLabel()"/>
                             </span>
                         </div>
 
@@ -27,7 +27,7 @@
                                 <button
                                     type="button"
                                     class="abwa-btn-ghost"
-                                    t-on-click="() => this.safe(async () => { await this.pollRefresh(); })"
+                                    t-on-click="onRefreshClick"
                                 >
                                     Refresh
                                 </button>
@@ -42,8 +42,9 @@
                                 <t t-foreach="state.contacts" t-as="contact" t-key="contact.id">
                                     <button
                                         type="button"
-                                        t-attf-class="abwa-contact #{contact.wa_id === state.activeWaId ? 'active' : ''}"
-                                        t-on-click="() => this.safe(async () => { await this.selectContact(contact.wa_id); })"
+                                        t-att-class="contactButtonClass(contact)"
+                                        t-att-data-wa-id="contact.wa_id"
+                                        t-on-click="onContactClick"
                                     >
                                         <div class="abwa-contact-name">
                                             <t t-esc="(contact.name || '').trim() || contact.wa_id"/>
@@ -77,8 +78,8 @@
                             </t>
                             <t t-else="">
                                 <t t-foreach="state.messages" t-as="msg" t-key="msg.id">
-                                    <div t-attf-class="abwa-bubble-wrap #{msg.direction === 'outgoing' ? 'outgoing' : 'incoming'}">
-                                        <article t-attf-class="abwa-bubble #{msg.direction === 'outgoing' ? 'outgoing' : 'incoming'}">
+                                    <div t-att-class="bubbleWrapClass(msg)">
+                                        <article t-att-class="bubbleClass(msg)">
                                             <p class="abwa-body">
                                                 <t t-if="msg.text_content">
                                                     <t t-esc="msg.text_content"/>
@@ -93,8 +94,8 @@
                                             <div class="abwa-bubble-footer">
                                                 <small t-esc="formatTime(msg.created_at)"/>
                                                 <span
-                                                    t-if="msg.direction === 'outgoing'"
-                                                    t-attf-class="abwa-status #{statusClass(msg)}"
+                                                    t-if="showOutgoingStatus(msg)"
+                                                    t-att-class="statusBadgeClass(msg)"
                                                     t-att-title="msg.status || 'sent'"
                                                 >
                                                     <t t-esc="statusSymbol(msg)"/>
@@ -119,17 +120,17 @@
                                     type="button"
                                     class="abwa-btn secondary"
                                     t-att-disabled="state.sendingFile"
-                                    t-on-click="() => this.safe(async () => { await this.sendFile(); })"
+                                    t-on-click="onSendFileClick"
                                 >
-                                    <t t-esc="state.sendingFile ? 'Sending...' : 'Send File'"/>
+                                    <t t-esc="sendFileButtonLabel()"/>
                                 </button>
                                 <button
                                     type="button"
                                     class="abwa-btn"
                                     t-att-disabled="state.sendingText"
-                                    t-on-click="() => this.safe(async () => { await this.sendText(); })"
+                                    t-on-click="onSendTextClick"
                                 >
-                                    <t t-esc="state.sendingText ? 'Sending...' : 'Send Text'"/>
+                                    <t t-esc="sendTextButtonLabel()"/>
                                 </button>
                             </div>
                         </div>
@@ -138,10 +139,10 @@
             </t>
 
             <div
-                t-attf-class="abwa-modal #{state.showContactModal ? '' : 'hidden'}"
+                t-att-class="modalClass()"
                 t-on-click="onModalBackdropClick"
             >
-                <div class="abwa-modal-card" t-on-click.stop="">
+                <div class="abwa-modal-card" t-on-click.stop="noop">
                     <div class="abwa-modal-top">
                         <h3>Add Contact</h3>
                         <button type="button" class="abwa-icon-btn" t-on-click="closeContactModal">X</button>
@@ -158,7 +159,7 @@
                             <button
                                 type="button"
                                 class="abwa-btn"
-                                t-on-click="() => this.safe(async () => { await this.saveContact(); })"
+                                t-on-click="onSaveContactClick"
                             >
                                 Save Contact
                             </button>
@@ -169,4 +170,3 @@
         </div>
     </t>
 </templates>
-

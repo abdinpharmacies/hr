@@ -1,4 +1,4 @@
-/** @odoo-module **/
+﻿/** @odoo-module **/
 
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
@@ -62,6 +62,51 @@ class AbWhatsAppDashboardAction extends Component {
             return "No contact selected";
         }
         return (contact.name || "").trim() || contact.wa_id;
+    }
+
+    tokenPillClass() {
+        return this.state.health?.token_configured ? "abwa-pill ok" : "abwa-pill warn";
+    }
+
+    tokenPillLabel() {
+        return this.state.health?.token_configured ? "Token Ready" : "Token Missing";
+    }
+
+    contactButtonClass(contact) {
+        const isActive = contact?.wa_id === this.state.activeWaId;
+        return isActive ? "abwa-contact active" : "abwa-contact";
+    }
+
+    bubbleWrapClass(message) {
+        return this.isOutgoing(message) ? "abwa-bubble-wrap outgoing" : "abwa-bubble-wrap incoming";
+    }
+
+    bubbleClass(message) {
+        return this.isOutgoing(message) ? "abwa-bubble outgoing" : "abwa-bubble incoming";
+    }
+
+    isOutgoing(message) {
+        return (message?.direction || "").toLowerCase() === "outgoing";
+    }
+
+    showOutgoingStatus(message) {
+        return this.isOutgoing(message);
+    }
+
+    statusBadgeClass(message) {
+        return `abwa-status ${this.statusClass(message)}`;
+    }
+
+    sendFileButtonLabel() {
+        return this.state.sendingFile ? "Sending..." : "Send File";
+    }
+
+    sendTextButtonLabel() {
+        return this.state.sendingText ? "Sending..." : "Send Text";
+    }
+
+    modalClass() {
+        return this.state.showContactModal ? "abwa-modal" : "abwa-modal hidden";
     }
 
     async safe(fn) {
@@ -147,6 +192,39 @@ class AbWhatsAppDashboardAction extends Component {
 
     onModalBackdropClick() {
         this.closeContactModal();
+    }
+
+    noop() {}
+
+    async onRefreshClick() {
+        await this.safe(async () => {
+            await this.pollRefresh();
+        });
+    }
+
+    async onContactClick(ev) {
+        const waId = ev?.currentTarget?.dataset?.waId || "";
+        await this.safe(async () => {
+            await this.selectContact(waId);
+        });
+    }
+
+    async onSendTextClick() {
+        await this.safe(async () => {
+            await this.sendText();
+        });
+    }
+
+    async onSendFileClick() {
+        await this.safe(async () => {
+            await this.sendFile();
+        });
+    }
+
+    async onSaveContactClick() {
+        await this.safe(async () => {
+            await this.saveContact();
+        });
     }
 
     async saveContact() {
@@ -301,14 +379,13 @@ class AbWhatsAppDashboardAction extends Component {
     statusSymbol(message) {
         const status = this.statusClass(message);
         if (status === "read" || status === "delivered") {
-            return "✓✓";
+            return "\u2713\u2713";
         }
         if (status === "failed") {
             return "!";
         }
-        return "✓";
+        return "\u2713";
     }
 }
 
 registry.category("actions").add("ab_whatsapp_api.dashboard", AbWhatsAppDashboardAction);
-
