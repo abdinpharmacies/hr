@@ -1,5 +1,6 @@
 import base64
 import binascii
+import re
 from typing import Any
 
 import requests
@@ -155,6 +156,61 @@ class AbWhatsAppService(models.Model):
         return response.json()
 
     @api.model
+    def _extract_filename_from_disposition(self, disposition_value: str | None) -> str:
+        value = (disposition_value or "").strip()
+        if not value:
+            return ""
+        match = re.search(r"filename\\*=UTF-8''([^;]+)", value, flags=re.IGNORECASE)
+        if match:
+            return match.group(1).strip().strip('"')
+        match = re.search(r'filename="?([^";]+)"?', value, flags=re.IGNORECASE)
+        if match:
+            return match.group(1).strip()
+        return ""
+
+    @api.model
+    def _download_graph_media(
+        self,
+        media_id: str,
+    ) -> tuple[bytes, str, str]:
+        normalized_media_id = (media_id or "").strip()
+        if not normalized_media_id:
+            raise UserError(_("Media id is required."))
+
+        settings = self._settings()
+        token = self._require_token()
+        headers = self._graph_headers(token)
+        meta_url = f"https://graph.facebook.com/{settings['api_version']}/{normalized_media_id}"
+        meta_payload = self._get_graph_json(meta_url, headers)
+        download_url = (meta_payload.get("url") or "").strip()
+        if not download_url:
+            raise UserError(_("Unable to resolve media URL from Meta API."))
+
+        try:
+            response = requests.get(
+                download_url,
+                headers=headers,
+                timeout=60,
+            )
+        except requests.RequestException as exc:
+            raise UserError(_("Network error while downloading media: %s") % exc) from exc
+
+        if not response.ok:
+            raise UserError(self._extract_graph_error(response))
+
+        mime_type = (
+            (response.headers.get("Content-Type") or "").split(";")[0].strip()
+            or (meta_payload.get("mime_type") or "").strip()
+            or "application/octet-stream"
+        )
+        filename = (
+            (meta_payload.get("filename") or "").strip()
+            or self._extract_filename_from_disposition(response.headers.get("Content-Disposition"))
+            or f"media_{normalized_media_id}"
+        )
+        return response.content, mime_type, filename
+
+    @api.model
     def _infer_message_type(self, content_type: str | None) -> str:
         normalized = (content_type or "").lower()
         if normalized.startswith("image/"):
@@ -187,6 +243,11 @@ class AbWhatsAppService(models.Model):
 
     @api.model
     def _preview_for_message(self, message_type: str, text_content: str | None) -> str:
+        if message_type == "reaction":
+            emoji = (text_content or "").strip()
+            return f"[reaction] {emoji}" if emoji else "[reaction]"
+        if message_type == "deleted":
+            return "[deleted]"
         if text_content:
             return text_content[:120]
         return f"[{message_type}]"
@@ -241,8 +302,15 @@ class AbWhatsAppService(models.Model):
             "message_type": message.message_type,
             "text_content": message.text_content,
             "media_id": message.media_id,
+            "media_mime_type": message.media_mime_type,
+            "media_filename": message.media_filename,
             "status": message.status,
             "meta_message_id": message.meta_message_id,
+            "reply_to_meta_message_id": message.reply_to_meta_message_id,
+            "reaction_target_meta_message_id": message.reaction_target_meta_message_id,
+            "is_deleted": bool(message.is_deleted),
+            "edited_from_text": message.edited_from_text,
+            "edited_at": fields.Datetime.to_string(message.edited_at) if message.edited_at else "",
             "created_at": fields.Datetime.to_string(message.create_date) if message.create_date else "",
         }
 
@@ -278,8 +346,15 @@ class AbWhatsAppService(models.Model):
         phone_number_id: str | None = None,
         text_content: str | None = None,
         media_id: str | None = None,
+        media_mime_type: str | None = None,
+        media_filename: str | None = None,
         status: str | None = None,
         meta_message_id: str | None = None,
+        reply_to_meta_message_id: str | None = None,
+        reaction_target_meta_message_id: str | None = None,
+        is_deleted: bool = False,
+        edited_from_text: str | None = None,
+        edited_at=None,
         raw_payload: dict[str, Any] | list[Any] | None = None,
         contact_name: str | None = None,
     ):
@@ -302,8 +377,15 @@ class AbWhatsAppService(models.Model):
                 "message_type": message_type or "text",
                 "text_content": text_content,
                 "media_id": media_id,
+                "media_mime_type": (media_mime_type or "").strip() or None,
+                "media_filename": (media_filename or "").strip() or None,
                 "status": (status or "").strip().lower() or None,
                 "meta_message_id": (meta_message_id or "").strip() or None,
+                "reply_to_meta_message_id": (reply_to_meta_message_id or "").strip() or None,
+                "reaction_target_meta_message_id": (reaction_target_meta_message_id or "").strip() or None,
+                "is_deleted": bool(is_deleted),
+                "edited_from_text": edited_from_text,
+                "edited_at": edited_at,
                 "raw_payload": raw_payload or {},
             }
         )
@@ -526,6 +608,7 @@ class AbWhatsAppService(models.Model):
         message: str,
         contact_name: str | None = None,
         phone_number_id: str | None = None,
+        reply_to_meta_message_id: str | None = None,
     ) -> dict[str, Any]:
         text = (message or "").strip()
         if not text:
@@ -549,6 +632,9 @@ class AbWhatsAppService(models.Model):
             "type": "text",
             "text": {"body": text},
         }
+        normalized_reply_meta_id = (reply_to_meta_message_id or "").strip()
+        if normalized_reply_meta_id:
+            payload["context"] = {"message_id": normalized_reply_meta_id}
         response = self._post_graph_json(url, payload, self._graph_headers(token))
         meta_message_id = ""
         if response.get("messages"):
@@ -562,6 +648,7 @@ class AbWhatsAppService(models.Model):
             text_content=text,
             status="sent",
             meta_message_id=meta_message_id,
+            reply_to_meta_message_id=normalized_reply_meta_id or None,
             raw_payload=response,
             contact_name=contact_name,
         )
@@ -582,6 +669,7 @@ class AbWhatsAppService(models.Model):
         caption: str | None = None,
         contact_name: str | None = None,
         phone_number_id: str | None = None,
+        reply_to_meta_message_id: str | None = None,
     ) -> dict[str, Any]:
         normalized_to = self._normalize_wa_id(to)
         if not normalized_to:
@@ -628,6 +716,9 @@ class AbWhatsAppService(models.Model):
             "type": message_type,
             message_type: {"id": media_id},
         }
+        normalized_reply_meta_id = (reply_to_meta_message_id or "").strip()
+        if normalized_reply_meta_id:
+            payload["context"] = {"message_id": normalized_reply_meta_id}
         safe_caption = (caption or "").strip()
         if safe_caption and message_type in {"image", "video", "document"}:
             payload[message_type]["caption"] = safe_caption
@@ -646,8 +737,11 @@ class AbWhatsAppService(models.Model):
             message_type=message_type,
             text_content=safe_caption or None,
             media_id=media_id,
+            media_mime_type=safe_content_type,
+            media_filename=safe_filename,
             status="sent",
             meta_message_id=meta_message_id,
+            reply_to_meta_message_id=normalized_reply_meta_id or None,
             raw_payload=send_response,
             contact_name=contact_name,
         )
@@ -657,6 +751,153 @@ class AbWhatsAppService(models.Model):
             "upload": upload_response,
             "response": send_response,
         }
+
+    @api.model
+    def api_send_reaction(
+        self,
+        to: str,
+        message_meta_id: str,
+        emoji: str,
+        contact_name: str | None = None,
+        phone_number_id: str | None = None,
+    ) -> dict[str, Any]:
+        normalized_to = self._normalize_wa_id(to)
+        if not normalized_to:
+            raise UserError(_("Recipient WhatsApp number is required."))
+
+        target_meta_id = (message_meta_id or "").strip()
+        if not target_meta_id:
+            raise UserError(_("Target message id is required for reactions."))
+
+        normalized_emoji = (emoji or "").strip()
+        if not normalized_emoji:
+            raise UserError(_("Emoji is required."))
+
+        settings = self._settings()
+        token = self._require_token()
+        sender_phone_number_id = self._resolve_sender_phone_number_id(
+            to_wa_id=normalized_to,
+            requested_phone_number_id=phone_number_id,
+        )
+
+        url = f"https://graph.facebook.com/{settings['api_version']}/{sender_phone_number_id}/messages"
+        payload = {
+            "messaging_product": "whatsapp",
+            "to": normalized_to,
+            "type": "reaction",
+            "reaction": {
+                "message_id": target_meta_id,
+                "emoji": normalized_emoji,
+            },
+        }
+        response = self._post_graph_json(url, payload, self._graph_headers(token))
+        meta_message_id = ""
+        if response.get("messages"):
+            meta_message_id = response["messages"][0].get("id") or ""
+
+        record = self._create_message(
+            direction="outgoing",
+            wa_id=normalized_to,
+            phone_number_id=sender_phone_number_id,
+            message_type="reaction",
+            text_content=normalized_emoji,
+            status="sent",
+            meta_message_id=meta_message_id,
+            reaction_target_meta_message_id=target_meta_id,
+            raw_payload=response,
+            contact_name=contact_name,
+        )
+        return {
+            "ok": True,
+            "message": self._serialize_message(record),
+            "response": response,
+        }
+
+    @api.model
+    def api_edit_message_local(self, message_id: int, new_text: str) -> dict[str, Any]:
+        safe_message_id = int(message_id or 0)
+        if safe_message_id <= 0:
+            raise UserError(_("Message id is required."))
+
+        text = (new_text or "").strip()
+        if not text:
+            raise UserError(_("Message text is required."))
+
+        message = self.env["ab.whatsapp.message"].sudo().browse(safe_message_id).exists()
+        if not message:
+            raise UserError(_("Message not found."))
+        if message.direction != "outgoing":
+            raise UserError(_("Only outgoing messages can be edited."))
+        if message.message_type != "text":
+            raise UserError(_("Only text messages can be edited."))
+        if message.is_deleted:
+            raise UserError(_("Deleted messages cannot be edited."))
+
+        old_text = message.text_content
+        message.write(
+            {
+                "text_content": text,
+                "edited_from_text": old_text,
+                "edited_at": fields.Datetime.now(),
+            }
+        )
+        self._touch_contact_message_meta(
+            message.contact_id,
+            self._preview_for_message(message.message_type, message.text_content),
+            message.create_date,
+        )
+        return self._serialize_message(message)
+
+    @api.model
+    def api_delete_message_local(self, message_id: int) -> dict[str, Any]:
+        safe_message_id = int(message_id or 0)
+        if safe_message_id <= 0:
+            raise UserError(_("Message id is required."))
+
+        message = self.env["ab.whatsapp.message"].sudo().browse(safe_message_id).exists()
+        if not message:
+            raise UserError(_("Message not found."))
+
+        message.write(
+            {
+                "is_deleted": True,
+                "message_type": "deleted",
+                "text_content": _("This message was deleted."),
+                "media_id": None,
+                "media_mime_type": None,
+                "media_filename": None,
+            }
+        )
+        self._touch_contact_message_meta(
+            message.contact_id,
+            self._preview_for_message(message.message_type, message.text_content),
+            message.create_date,
+        )
+        return self._serialize_message(message)
+
+    @api.model
+    def get_message_media_content(self, message_id: int) -> tuple[bytes, str, str]:
+        safe_message_id = int(message_id or 0)
+        if safe_message_id <= 0:
+            raise UserError(_("Message id is required."))
+
+        message = self.env["ab.whatsapp.message"].sudo().browse(safe_message_id).exists()
+        if not message:
+            raise UserError(_("Message not found."))
+        if not message.media_id:
+            raise UserError(_("Selected message has no media."))
+
+        data, mime_type, filename = self._download_graph_media(
+            media_id=message.media_id,
+        )
+        vals: dict[str, Any] = {}
+        if mime_type and not message.media_mime_type:
+            vals["media_mime_type"] = mime_type
+        if filename and not message.media_filename:
+            vals["media_filename"] = filename
+        if vals:
+            message.write(vals)
+        return data, mime_type, filename
 
     @api.model
     def process_webhook_payload(self, payload: dict[str, Any] | None) -> dict[str, list[dict[str, Any]]]:
@@ -682,9 +923,14 @@ class AbWhatsAppService(models.Model):
                     message_type = (message.get("type") or "text").strip().lower()
                     sender = self._normalize_wa_id(message.get("from"))
                     meta_message_id = (message.get("id") or "").strip()
+                    context = message.get("context") or {}
+                    reply_to_meta_message_id = (context.get("id") or "").strip()
 
                     text_content = None
                     media_id = None
+                    media_mime_type = None
+                    media_filename = None
+                    reaction_target_meta_message_id = None
 
                     if message_type == "text":
                         text_content = (message.get("text") or {}).get("body")
@@ -692,6 +938,12 @@ class AbWhatsAppService(models.Model):
                         media_block = message.get(message_type) or {}
                         media_id = media_block.get("id")
                         text_content = media_block.get("caption")
+                        media_mime_type = media_block.get("mime_type")
+                        media_filename = media_block.get("filename")
+                    elif message_type == "reaction":
+                        reaction_block = message.get("reaction") or {}
+                        text_content = (reaction_block.get("emoji") or "").strip() or None
+                        reaction_target_meta_message_id = (reaction_block.get("message_id") or "").strip() or None
                     elif message_type == "button":
                         text_content = (message.get("button") or {}).get("text")
                     elif message_type == "interactive":
@@ -707,8 +959,12 @@ class AbWhatsAppService(models.Model):
                         message_type=message_type,
                         text_content=text_content,
                         media_id=media_id,
+                        media_mime_type=media_mime_type,
+                        media_filename=media_filename,
                         status="received",
                         meta_message_id=meta_message_id,
+                        reply_to_meta_message_id=reply_to_meta_message_id,
+                        reaction_target_meta_message_id=reaction_target_meta_message_id,
                         raw_payload=message,
                         contact_name=contact_profiles.get(sender),
                     )
@@ -724,4 +980,3 @@ class AbWhatsAppService(models.Model):
                     updated.extend(status_rows)
 
         return {"created": created, "updated": updated}
-

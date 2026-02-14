@@ -56,3 +56,79 @@ class TestAbWhatsAppApi(TransactionCase):
         self.assertEqual(payload["wa_id"], "201555000222")
         self.assertEqual(payload["name"], "Contact A")
 
+    def test_webhook_stores_reply_and_reaction_metadata(self):
+        service = self.env["ab.whatsapp.service"].sudo()
+        wa_id = "201555000333"
+        payload = {
+            "entry": [
+                {
+                    "changes": [
+                        {
+                            "value": {
+                                "metadata": {"phone_number_id": "965292690006920"},
+                                "contacts": [
+                                    {
+                                        "wa_id": wa_id,
+                                        "profile": {"name": "Contact B"},
+                                    }
+                                ],
+                                "messages": [
+                                    {
+                                        "from": wa_id,
+                                        "id": "wamid.REPLY_TARGET_1",
+                                        "type": "text",
+                                        "text": {"body": "first"},
+                                    },
+                                    {
+                                        "from": wa_id,
+                                        "id": "wamid.REPLY_CHILD_1",
+                                        "type": "text",
+                                        "context": {"id": "wamid.REPLY_TARGET_1"},
+                                        "text": {"body": "replying"},
+                                    },
+                                    {
+                                        "from": wa_id,
+                                        "id": "wamid.REACTION_1",
+                                        "type": "reaction",
+                                        "reaction": {"message_id": "wamid.REPLY_TARGET_1", "emoji": "👍"},
+                                    },
+                                ],
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+
+        result = service.process_webhook_payload(payload)
+        self.assertEqual(len(result["created"]), 3)
+
+        Message = self.env["ab.whatsapp.message"].sudo()
+        reply_message = Message.search([("meta_message_id", "=", "wamid.REPLY_CHILD_1")], limit=1)
+        reaction_message = Message.search([("meta_message_id", "=", "wamid.REACTION_1")], limit=1)
+
+        self.assertEqual(reply_message.reply_to_meta_message_id, "wamid.REPLY_TARGET_1")
+        self.assertEqual(reaction_message.message_type, "reaction")
+        self.assertEqual(reaction_message.reaction_target_meta_message_id, "wamid.REPLY_TARGET_1")
+        self.assertEqual(reaction_message.text_content, "👍")
+
+    def test_edit_and_delete_message_locally(self):
+        service = self.env["ab.whatsapp.service"].sudo()
+        message = service._create_message(
+            direction="outgoing",
+            wa_id="201555000444",
+            phone_number_id="965292690006920",
+            message_type="text",
+            text_content="Initial text",
+            status="sent",
+            meta_message_id="wamid.EDIT_DELETE_1",
+            raw_payload={"test": True},
+        )
+
+        edited = service.api_edit_message_local(message.id, "Updated text")
+        self.assertEqual(edited["text_content"], "Updated text")
+        self.assertEqual(edited["edited_from_text"], "Initial text")
+
+        deleted = service.api_delete_message_local(message.id)
+        self.assertTrue(deleted["is_deleted"])
+        self.assertEqual(deleted["message_type"], "deleted")

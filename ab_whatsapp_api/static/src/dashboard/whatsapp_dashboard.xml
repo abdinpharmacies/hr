@@ -8,18 +8,6 @@
             <t t-else="">
                 <div class="abwa-layout">
                     <aside class="abwa-sidebar">
-                        <div class="abwa-sidebar-top">
-                            <h2>WhatsApp Inbox</h2>
-                            <span t-att-class="tokenPillClass()">
-                                <t t-esc="tokenPillLabel()"/>
-                            </span>
-                        </div>
-
-                        <div class="abwa-meta">
-                            Verify token:
-                            <code t-esc="state.health.verify_token || 'not_set'"/>
-                        </div>
-
                         <div class="abwa-contacts-head">
                             <span>Contacts</span>
                             <div class="abwa-contacts-actions">
@@ -73,26 +61,112 @@
                             <t t-if="!state.activeWaId">
                                 <div class="abwa-empty">Select a contact to view conversation.</div>
                             </t>
-                            <t t-elif="!state.messages.length">
+                            <t t-elif="!hasRenderableMessages">
                                 <div class="abwa-empty">No messages in this conversation yet.</div>
                             </t>
                             <t t-else="">
-                                <t t-foreach="state.messages" t-as="msg" t-key="msg.id">
+                                <t t-foreach="renderMessages" t-as="msg" t-key="msg.id">
                                     <div t-att-class="bubbleWrapClass(msg)">
                                         <article t-att-class="bubbleClass(msg)">
-                                            <p class="abwa-body">
-                                                <t t-if="msg.text_content">
+                                            <t t-set="replyMsg" t-value="repliedMessage(msg)"/>
+                                            <div t-if="replyMsg" class="abwa-reply-snippet">
+                                                <span><t t-esc="isOutgoing(replyMsg) ? 'You' : activeContactLabel"/></span>
+                                                <p t-esc="replySnippet(replyMsg)"/>
+                                            </div>
+
+                                            <t t-if="isEditing(msg)">
+                                                <textarea class="abwa-edit-textarea" rows="2" t-model="state.editMessageText"/>
+                                                <div class="abwa-inline-actions">
+                                                    <button
+                                                        type="button"
+                                                        class="abwa-btn-ghost"
+                                                        t-att-data-message-id="msg.id"
+                                                        t-on-click="onSaveEditClick"
+                                                    >
+                                                        Save
+                                                    </button>
+                                                    <button type="button" class="abwa-btn-ghost" t-on-click="onCancelEditClick">Cancel</button>
+                                                </div>
+                                            </t>
+                                            <t t-else="">
+                                                <p class="abwa-body" t-if="msg.text_content">
                                                     <t t-esc="msg.text_content"/>
-                                                </t>
-                                                <t t-elif="msg.media_id">
-                                                    <t t-esc="'[' + (msg.message_type || 'media') + ']'"/>
-                                                </t>
-                                                <t t-else="">
-                                                    <t t-esc="'[' + (msg.message_type || 'message') + ']'"/>
-                                                </t>
-                                            </p>
+                                                </p>
+                                                <img
+                                                    t-if="isImageMessage(msg)"
+                                                    class="abwa-media-image"
+                                                    t-att-src="mediaUrl(msg)"
+                                                    alt="Image message"
+                                                />
+                                                <video
+                                                    t-if="isVideoMessage(msg)"
+                                                    class="abwa-media-video"
+                                                    controls="controls"
+                                                    t-att-src="mediaUrl(msg)"
+                                                ></video>
+                                                <audio
+                                                    t-if="isAudioMessage(msg)"
+                                                    class="abwa-media-audio"
+                                                    controls="controls"
+                                                    preload="metadata"
+                                                    t-att-src="mediaUrl(msg)"
+                                                ></audio>
+                                                <a
+                                                    t-if="hasDownloadableMedia(msg)"
+                                                    class="abwa-media-link"
+                                                    t-att-href="mediaUrl(msg, true)"
+                                                    target="_blank"
+                                                >
+                                                    Download <t t-esc="msg.media_filename || (msg.message_type || 'file')"/>
+                                                </a>
+                                            </t>
+
+                                            <div t-if="hasReactions(msg)" class="abwa-reactions" t-esc="reactionLine(msg)"/>
+
+                                            <div class="abwa-inline-actions" t-if="!isEditing(msg)">
+                                                <button
+                                                    t-if="canReply(msg)"
+                                                    type="button"
+                                                    class="abwa-mini-btn"
+                                                    t-att-data-meta-message-id="msg.meta_message_id"
+                                                    t-on-click="onReplyClick"
+                                                >
+                                                    Reply
+                                                </button>
+                                                <button
+                                                    t-if="canReact(msg)"
+                                                    type="button"
+                                                    class="abwa-mini-btn"
+                                                    t-att-data-meta-message-id="msg.meta_message_id"
+                                                    t-on-click="onReactClick"
+                                                >
+                                                    React
+                                                </button>
+                                                <button
+                                                    t-if="canEdit(msg)"
+                                                    type="button"
+                                                    class="abwa-mini-btn"
+                                                    t-att-data-message-id="msg.id"
+                                                    t-on-click="onEditClick"
+                                                >
+                                                    Edit
+                                                </button>
+                                                <button
+                                                    t-if="canDelete(msg)"
+                                                    type="button"
+                                                    class="abwa-mini-btn"
+                                                    t-att-data-message-id="msg.id"
+                                                    t-on-click="onDeleteClick"
+                                                >
+                                                    Delete
+                                                </button>
+                                            </div>
+
                                             <div class="abwa-bubble-footer">
-                                                <small t-esc="formatTime(msg.created_at)"/>
+                                                <small>
+                                                    <t t-esc="formatTime(msg.created_at)"/>
+                                                    <t t-if="msg.edited_at">(edited)</t>
+                                                </small>
                                                 <span
                                                     t-if="showOutgoingStatus(msg)"
                                                     t-att-class="statusBadgeClass(msg)"
@@ -108,14 +182,47 @@
                         </div>
 
                         <div class="abwa-composer">
+                            <div t-if="replyTargetMessage" class="abwa-reply-box">
+                                <span>Replying to: <t t-esc="replySnippet(replyTargetMessage)"/></span>
+                                <button type="button" class="abwa-mini-btn" t-on-click="onClearReplyClick">Clear</button>
+                            </div>
+
+                            <div t-if="selectedFileLabel" class="abwa-file-chip">
+                                <span>Attached: <t t-esc="selectedFileLabel"/></span>
+                                <button type="button" class="abwa-mini-btn" t-on-click="onRemovePendingFileClick">Remove</button>
+                            </div>
+
                             <textarea
                                 class="abwa-textarea"
                                 rows="3"
                                 t-model="state.composeMessage"
                                 placeholder="Type a message..."
+                                t-on-paste="onComposerPaste"
                             />
+
+                            <div t-if="state.showEmojiPanel" class="abwa-emoji-panel">
+                                <t t-foreach="emojiChoices()" t-as="emoji" t-key="emoji">
+                                    <button
+                                        type="button"
+                                        class="abwa-emoji-btn"
+                                        t-att-data-emoji="emoji"
+                                        t-on-click="onEmojiClick"
+                                    >
+                                        <t t-esc="emoji"/>
+                                    </button>
+                                </t>
+                            </div>
+
                             <div class="abwa-compose-actions">
-                                <input type="file" class="abwa-file" t-ref="fileInput"/>
+                                <input type="file" class="abwa-file" t-ref="fileInput" t-on-change="onFileInputChange"/>
+                                <button type="button" class="abwa-btn secondary" t-on-click="onToggleEmojiPanelClick">Emoji</button>
+                                <button
+                                    type="button"
+                                    class="abwa-btn secondary"
+                                    t-on-click="onRecordAudioClick"
+                                >
+                                    <t t-esc="recordingButtonLabel()"/>
+                                </button>
                                 <button
                                     type="button"
                                     class="abwa-btn secondary"

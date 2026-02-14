@@ -1,4 +1,4 @@
-﻿/** @odoo-module **/
+/** @odoo-module **/
 
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
@@ -23,6 +23,14 @@ class AbWhatsAppDashboardAction extends Component {
             composeMessage: "",
             sendingText: false,
             sendingFile: false,
+            sendingComposer: false,
+            sendingReaction: false,
+            showEmojiPanel: false,
+            replyToMetaMessageId: null,
+            editingMessageId: null,
+            editMessageText: "",
+            pendingFiles: [],
+            isRecording: false,
             health: {
                 token_configured: false,
                 verify_token: "",
@@ -31,6 +39,9 @@ class AbWhatsAppDashboardAction extends Component {
         });
 
         this._pollTimer = null;
+        this._mediaRecorder = null;
+        this._recordedChunks = [];
+        this._recordStream = null;
 
         onWillStart(async () => {
             await this.loadInitial();
@@ -49,6 +60,7 @@ class AbWhatsAppDashboardAction extends Component {
                 clearInterval(this._pollTimer);
                 this._pollTimer = null;
             }
+            this.stopRecordingTracks();
         });
     }
 
@@ -64,12 +76,47 @@ class AbWhatsAppDashboardAction extends Component {
         return (contact.name || "").trim() || contact.wa_id;
     }
 
-    tokenPillClass() {
-        return this.state.health?.token_configured ? "abwa-pill ok" : "abwa-pill warn";
+    get renderMessages() {
+        return (this.state.messages || []).filter((item) => !this.isReactionMessage(item));
     }
 
-    tokenPillLabel() {
-        return this.state.health?.token_configured ? "Token Ready" : "Token Missing";
+    get hasRenderableMessages() {
+        return this.renderMessages.length > 0;
+    }
+
+    get replyTargetMessage() {
+        if (!this.state.replyToMetaMessageId) {
+            return null;
+        }
+        return this.findMessageByMetaId(this.state.replyToMetaMessageId);
+    }
+
+    emojiChoices() {
+        return [
+            "\uD83D\uDE00",
+            "\uD83D\uDE02",
+            "\uD83D\uDE0D",
+            "\uD83D\uDC4D",
+            "\uD83D\uDE4F",
+            "\uD83D\uDD25",
+            "\u2705",
+            "\uD83C\uDF89",
+            "\u2764\uFE0F",
+            "\uD83D\uDE22",
+            "\uD83D\uDE2E",
+            "\uD83D\uDC4F",
+        ];
+    }
+
+    pendingFilesLabel() {
+        const count = (this.state.pendingFiles || []).length;
+        if (!count) {
+            return "";
+        }
+        if (count === 1) {
+            return this.state.pendingFiles[0]?.name || "1 attachment";
+        }
+        return `${count} attachments`;
     }
 
     contactButtonClass(contact) {
@@ -89,6 +136,124 @@ class AbWhatsAppDashboardAction extends Component {
         return (message?.direction || "").toLowerCase() === "outgoing";
     }
 
+    isReactionMessage(message) {
+        return (message?.message_type || "").toLowerCase() === "reaction";
+    }
+
+    isMessageDeleted(message) {
+        return Boolean(message?.is_deleted) || (message?.message_type || "") === "deleted";
+    }
+
+    canReply(message) {
+        return Boolean(message?.meta_message_id) && !this.isReactionMessage(message);
+    }
+
+    canReact(message) {
+        return Boolean(message?.meta_message_id) && !this.isReactionMessage(message);
+    }
+
+    canEdit(message) {
+        return this.isOutgoing(message) && (message?.message_type || "") === "text" && !this.isMessageDeleted(message);
+    }
+
+    canDelete(message) {
+        return !this.isMessageDeleted(message);
+    }
+
+    isEditing(message) {
+        return this.state.editingMessageId === message?.id;
+    }
+
+    isImageMessage(message) {
+        return Boolean(message?.media_id) && (message?.message_type || "") === "image";
+    }
+
+    isAudioMessage(message) {
+        return Boolean(message?.media_id) && (message?.message_type || "") === "audio";
+    }
+
+    isVideoMessage(message) {
+        return Boolean(message?.media_id) && (message?.message_type || "") === "video";
+    }
+
+    hasDownloadableMedia(message) {
+        return Boolean(message?.media_id) && !this.isImageMessage(message) && !this.isAudioMessage(message) && !this.isVideoMessage(message);
+    }
+
+    mediaUrl(message, forceDownload = false) {
+        if (!message?.id || !message?.media_id) {
+            return "";
+        }
+        return forceDownload
+            ? `/ab_whatsapp_api/media/${message.id}?download=1`
+            : `/ab_whatsapp_api/media/${message.id}`;
+    }
+
+    reactionLine(message) {
+        const reactions = this.reactionsForMessage(message);
+        return reactions.join(" ");
+    }
+
+    reactionsForMessage(message) {
+        const targetMetaId = (message?.meta_message_id || "").trim();
+        if (!targetMetaId) {
+            return [];
+        }
+        const byActor = {};
+        for (const item of this.state.messages || []) {
+            if (!this.isReactionMessage(item)) {
+                continue;
+            }
+            if ((item?.reaction_target_meta_message_id || "").trim() !== targetMetaId) {
+                continue;
+            }
+            const actor = this.isOutgoing(item) ? "outgoing" : `incoming:${item.wa_id || "contact"}`;
+            const emoji = (item?.text_content || "").trim();
+            if (emoji) {
+                byActor[actor] = emoji;
+            } else {
+                delete byActor[actor];
+            }
+        }
+        return Object.values(byActor);
+    }
+
+    hasReactions(message) {
+        return this.reactionsForMessage(message).length > 0;
+    }
+
+    repliedMessage(message) {
+        const parentMetaId = (message?.reply_to_meta_message_id || "").trim();
+        if (!parentMetaId) {
+            return null;
+        }
+        return this.findMessageByMetaId(parentMetaId);
+    }
+
+    findMessageByMetaId(metaId) {
+        const target = (metaId || "").trim();
+        if (!target) {
+            return null;
+        }
+        return (this.state.messages || []).find((item) => (item?.meta_message_id || "").trim() === target) || null;
+    }
+
+    replySnippet(message) {
+        if (!message) {
+            return "Original message";
+        }
+        if (message.text_content) {
+            return message.text_content;
+        }
+        if (message.media_filename) {
+            return `[${message.message_type}] ${message.media_filename}`;
+        }
+        if (message.message_type) {
+            return `[${message.message_type}]`;
+        }
+        return "Original message";
+    }
+
     showOutgoingStatus(message) {
         return this.isOutgoing(message);
     }
@@ -97,12 +262,16 @@ class AbWhatsAppDashboardAction extends Component {
         return `abwa-status ${this.statusClass(message)}`;
     }
 
-    sendFileButtonLabel() {
-        return this.state.sendingFile ? "Sending..." : "Send File";
+    recordButtonTitle() {
+        return this.state.isRecording ? "Stop Recording" : "Record Audio";
     }
 
-    sendTextButtonLabel() {
-        return this.state.sendingText ? "Sending..." : "Send Text";
+    recordButtonClass() {
+        return this.state.isRecording ? "abwa-action-btn secondary recording" : "abwa-action-btn secondary";
+    }
+
+    recordIconClass() {
+        return this.state.isRecording ? "fa fa-stop" : "fa fa-microphone";
     }
 
     modalClass() {
@@ -177,7 +346,20 @@ class AbWhatsAppDashboardAction extends Component {
             return;
         }
         this.state.activeWaId = waId;
+        this.clearComposerState();
         await this.loadConversation();
+    }
+
+    clearComposerState() {
+        this.state.replyToMetaMessageId = null;
+        this.state.editingMessageId = null;
+        this.state.editMessageText = "";
+        this.state.pendingFiles = [];
+        this.state.showEmojiPanel = false;
+        this.state.composeMessage = "";
+        if (this.fileInputRef.el) {
+            this.fileInputRef.el.value = "";
+        }
     }
 
     openContactModal() {
@@ -209,22 +391,247 @@ class AbWhatsAppDashboardAction extends Component {
         });
     }
 
-    async onSendTextClick() {
+    async onSendClick() {
         await this.safe(async () => {
-            await this.sendText();
+            await this.sendComposer();
         });
     }
 
-    async onSendFileClick() {
-        await this.safe(async () => {
-            await this.sendFile();
-        });
+    onAttachClick() {
+        if (this.fileInputRef.el) {
+            this.fileInputRef.el.click();
+        }
     }
 
     async onSaveContactClick() {
         await this.safe(async () => {
             await this.saveContact();
         });
+    }
+
+    onFileInputChange(ev) {
+        const files = Array.from(ev?.currentTarget?.files || []).filter((item) => Boolean(item?.size));
+        if (!files.length) {
+            return;
+        }
+        this.state.pendingFiles = [...(this.state.pendingFiles || []), ...files];
+        if (this.fileInputRef.el) {
+            this.fileInputRef.el.value = "";
+        }
+    }
+
+    onComposerPaste(ev) {
+        const items = ev?.clipboardData?.items || [];
+        for (const item of items) {
+            if (!item?.type?.startsWith("image/")) {
+                continue;
+            }
+            const file = item.getAsFile();
+            if (!file) {
+                continue;
+            }
+            ev.preventDefault();
+            const extension = (file.type || "image/png").split("/")[1] || "png";
+            const pasteFile = new File([file], `pasted-${Date.now()}.${extension}`, {
+                type: file.type || "image/png",
+            });
+            this.state.pendingFiles = [...(this.state.pendingFiles || []), pasteFile];
+            this.notification.add("Image pasted. Click Send Message to upload.", { type: "info" });
+            return;
+        }
+    }
+
+    onRemovePendingFileClick() {
+        this.state.pendingFiles = [];
+        if (this.fileInputRef.el) {
+            this.fileInputRef.el.value = "";
+        }
+    }
+
+    onToggleEmojiPanelClick() {
+        this.state.showEmojiPanel = !this.state.showEmojiPanel;
+    }
+
+    onEmojiClick(ev) {
+        const emoji = ev?.currentTarget?.dataset?.emoji || "";
+        if (!emoji) {
+            return;
+        }
+        this.state.composeMessage = `${this.state.composeMessage || ""}${emoji}`;
+        this.state.showEmojiPanel = false;
+    }
+
+    onReplyClick(ev) {
+        const metaMessageId = ev?.currentTarget?.dataset?.metaMessageId || "";
+        if (!metaMessageId) {
+            this.notification.add("This message cannot be used as a reply target.", { type: "warning" });
+            return;
+        }
+        this.state.replyToMetaMessageId = metaMessageId;
+    }
+
+    onClearReplyClick() {
+        this.state.replyToMetaMessageId = null;
+    }
+
+    async onReactClick(ev) {
+        const metaMessageId = ev?.currentTarget?.dataset?.metaMessageId || "";
+        if (!metaMessageId) {
+            this.notification.add("Cannot react to this message.", { type: "warning" });
+            return;
+        }
+        const emoji = window.prompt("Reaction emoji", "??");
+        if (!emoji) {
+            return;
+        }
+        await this.safe(async () => {
+            await this.sendReaction(metaMessageId, emoji);
+        });
+    }
+
+    onEditClick(ev) {
+        const messageId = Number(ev?.currentTarget?.dataset?.messageId || 0);
+        if (!messageId) {
+            return;
+        }
+        const message = this.state.messages.find((item) => item.id === messageId);
+        if (!message) {
+            return;
+        }
+        this.state.editingMessageId = messageId;
+        this.state.editMessageText = message.text_content || "";
+    }
+
+    onCancelEditClick() {
+        this.state.editingMessageId = null;
+        this.state.editMessageText = "";
+    }
+
+    async onSaveEditClick(ev) {
+        const messageId = Number(ev?.currentTarget?.dataset?.messageId || 0);
+        if (!messageId) {
+            return;
+        }
+        await this.safe(async () => {
+            await this.orm.call("ab.whatsapp.service", "api_edit_message_local", [], {
+                message_id: messageId,
+                new_text: this.state.editMessageText,
+            });
+            this.state.editingMessageId = null;
+            this.state.editMessageText = "";
+            await this.loadContacts();
+            await this.loadConversation();
+            this.notification.add("Message edited.", { type: "success" });
+        });
+    }
+
+    async onDeleteClick(ev) {
+        const messageId = Number(ev?.currentTarget?.dataset?.messageId || 0);
+        if (!messageId) {
+            return;
+        }
+        if (!window.confirm("Delete this message?")) {
+            return;
+        }
+        await this.safe(async () => {
+            await this.orm.call("ab.whatsapp.service", "api_delete_message_local", [], {
+                message_id: messageId,
+            });
+            await this.loadContacts();
+            await this.loadConversation();
+            this.notification.add("Message deleted.", { type: "success" });
+        });
+    }
+
+    async onRecordAudioClick() {
+        await this.safe(async () => {
+            if (this.state.isRecording) {
+                this.stopRecording();
+                return;
+            }
+            await this.startRecording();
+        });
+    }
+
+    async startRecording() {
+        if (!navigator?.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+            this.notification.add("Audio recording is not supported in this browser.", { type: "danger" });
+            return;
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mimeType = this.pickRecorderMimeType();
+        this._recordStream = stream;
+        this._recordedChunks = [];
+
+        this._mediaRecorder = mimeType
+            ? new MediaRecorder(stream, { mimeType })
+            : new MediaRecorder(stream);
+
+        this._mediaRecorder.ondataavailable = (event) => {
+            if (event?.data?.size) {
+                this._recordedChunks.push(event.data);
+            }
+        };
+
+        this._mediaRecorder.onstop = () => {
+            this.handleRecordingStopped();
+        };
+
+        this._mediaRecorder.start();
+        this.state.isRecording = true;
+        this.notification.add("Recording started.", { type: "info" });
+    }
+
+    stopRecording() {
+        if (!this._mediaRecorder || this._mediaRecorder.state === "inactive") {
+            this.state.isRecording = false;
+            this.stopRecordingTracks();
+            return;
+        }
+        this._mediaRecorder.stop();
+        this.state.isRecording = false;
+    }
+
+    stopRecordingTracks() {
+        if (this._recordStream) {
+            for (const track of this._recordStream.getTracks()) {
+                track.stop();
+            }
+        }
+        this._recordStream = null;
+    }
+
+    pickRecorderMimeType() {
+        const candidates = [
+            "audio/ogg;codecs=opus",
+            "audio/webm;codecs=opus",
+            "audio/webm",
+        ];
+        for (const item of candidates) {
+            if (MediaRecorder.isTypeSupported(item)) {
+                return item;
+            }
+        }
+        return "";
+    }
+
+    handleRecordingStopped() {
+        this.stopRecordingTracks();
+
+        if (!this._recordedChunks.length) {
+            this.notification.add("No audio recorded.", { type: "warning" });
+            return;
+        }
+
+        const mimeType = this._mediaRecorder?.mimeType || "audio/ogg";
+        const blob = new Blob(this._recordedChunks, { type: mimeType });
+        const extension = mimeType.includes("webm") ? "webm" : "ogg";
+        const audioFile = new File([blob], `recording-${Date.now()}.${extension}`, {
+            type: mimeType,
+        });
+        this.state.pendingFiles = [...(this.state.pendingFiles || []), audioFile];
+        this.notification.add("Audio ready. Click Send Message.", { type: "success" });
     }
 
     async saveContact() {
@@ -273,9 +680,11 @@ class AbWhatsAppDashboardAction extends Component {
                     to: this.state.activeWaId,
                     message: body,
                     contact_name: this.activeContact?.name || null,
+                    reply_to_meta_message_id: this.state.replyToMetaMessageId || null,
                 }
             );
             this.state.composeMessage = "";
+            this.state.replyToMetaMessageId = null;
             this.notification.add("Message sent.", { type: "success" });
             await this.loadContacts();
             await this.loadConversation();
@@ -290,15 +699,16 @@ class AbWhatsAppDashboardAction extends Component {
             return;
         }
 
-        const file = this.fileInputRef.el?.files?.[0];
+        const file = this.state.pendingClipboardFile || this.fileInputRef.el?.files?.[0] || null;
         if (!file) {
-            this.notification.add("Choose a file first.", { type: "warning" });
+            this.notification.add("Choose or paste a file first.", { type: "warning" });
             return;
         }
 
         this.state.sendingFile = true;
         try {
             const dataBase64 = await this.fileToBase64(file);
+            const contentType = ((file.type || "application/octet-stream").split(";")[0] || "application/octet-stream").trim();
             await this.orm.call(
                 "ab.whatsapp.service",
                 "api_send_media_base64",
@@ -306,14 +716,18 @@ class AbWhatsAppDashboardAction extends Component {
                 {
                     to: this.state.activeWaId,
                     filename: file.name,
-                    content_type: file.type || "application/octet-stream",
+                    content_type: contentType,
                     data_base64: dataBase64,
                     caption: (this.state.composeMessage || "").trim() || null,
                     contact_name: this.activeContact?.name || null,
+                    reply_to_meta_message_id: this.state.replyToMetaMessageId || null,
                 }
             );
 
             this.state.composeMessage = "";
+            this.state.replyToMetaMessageId = null;
+            this.state.pendingClipboardFile = null;
+            this.state.selectedUploadName = "";
             if (this.fileInputRef.el) {
                 this.fileInputRef.el.value = "";
             }
@@ -322,6 +736,31 @@ class AbWhatsAppDashboardAction extends Component {
             await this.loadConversation();
         } finally {
             this.state.sendingFile = false;
+        }
+    }
+
+    async sendReaction(metaMessageId, emoji) {
+        if (!this.state.activeWaId) {
+            this.notification.add("Select a contact first.", { type: "warning" });
+            return;
+        }
+        const normalizedEmoji = (emoji || "").trim();
+        if (!normalizedEmoji) {
+            return;
+        }
+
+        this.state.sendingReaction = true;
+        try {
+            await this.orm.call("ab.whatsapp.service", "api_send_reaction", [], {
+                to: this.state.activeWaId,
+                message_meta_id: metaMessageId,
+                emoji: normalizedEmoji,
+                contact_name: this.activeContact?.name || null,
+            });
+            await this.loadConversation();
+            await this.loadContacts();
+        } finally {
+            this.state.sendingReaction = false;
         }
     }
 
