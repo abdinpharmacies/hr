@@ -21,7 +21,9 @@
                 <form string="Distribution Store Product">
                     <sheet>
                         <group>
+                            <field name="code"/>
                             <field name="name"/>
+                            <field name="default_price"/>
                             <field name="active"/>
                         </group>
                     </sheet>

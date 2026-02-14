@@ -29,14 +29,29 @@ class DistributionStoreInventory(models.Model):
         ]
         return super().load(mapped_fields, data)
 
-    def name_get(self):
-        result = []
+    @api.depends('product_id', 'product_id.code', 'batch_number', 'expiry_date')
+    def _compute_display_name(self):
         for rec in self:
-            parts = [rec.product_id.display_name or rec.product_id.name or '']
+            code = rec.product_id.code or ''
+            name = rec.product_id.display_name or rec.product_id.name or ''
+            product_label = " - ".join([part for part in [code, name] if part])
+            parts = [product_label or name or code or '']
             if rec.batch_number:
                 parts.append(rec.batch_number)
             if rec.expiry_date:
                 parts.append(str(rec.expiry_date))
-            name = " / ".join([part for part in parts if part])
-            result.append((rec.id, name or str(rec.id)))
-        return result
+            rec.display_name = " / ".join([part for part in parts if part]) or str(rec.id)
+
+    @api.model
+    def name_search(self, name='', args=None, operator='ilike', limit=100):
+        args = args or []
+        domain = []
+        if name:
+            domain = [
+                '|', '|',
+                ('batch_number', operator, name),
+                ('product_id.name', operator, name),
+                ('product_id.code', operator, name),
+            ]
+        records = self.search(domain + args, limit=limit)
+        return [(rec.id, rec.display_name) for rec in records]
