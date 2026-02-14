@@ -27,7 +27,7 @@ class hrabdin(models.Model):
     religion = fields.Selection(
         selection=[('muslim', 'Muslim'),
                    ('christian', 'Christian'),
-                   ('jewish', 'Jewish')],
+                   ('jewish', 'Jewish'), ('undefined', 'Undefined')],
         required=True)
     mobile = fields.Char(required=True)
     telephone = fields.Char()
@@ -52,7 +52,18 @@ class hrabdin(models.Model):
     evening = fields.Boolean(default=True)
     after_midnight = fields.Boolean(default=True)
     Interviews_ids = fields.One2many('ab_hr_interview', 'applicant_id')
-    last_action = fields.Many2one('ab_hr_interview', compute=lambda self: self._get_action_default())
+    last_action = fields.Selection(selection=[
+        ('accepted_job_offer', 'Accepted Job Offer'),
+        ('accepted_short_list', 'Accepted Short List'),
+        ('accepted_waiting_list', 'Accepted Waiting List'),
+        ('training', 'Training'),
+        ('advanced_training', 'Advanced Training'),
+        ('duplicated_training', 'Duplicated Training'),
+        ('re_appraisal_interview', 'Re-Appraisal Interview'),
+        ('archived', 'Archived'),
+        ('s_list', 'S.List'),
+        ('rejected', 'Rejected')
+    ], compute="_get_action_default")
     applicant_status = fields.Selection(
         selection=[('current_employee', 'Current employee'),
                    ('former_employee', 'Former employee')],
@@ -63,34 +74,35 @@ class hrabdin(models.Model):
             [('name', 'ilike', 'Egy')], limit=1)
         return egypt.id
 
-    _sql_constraints = [
-        ('unique_Aplicant', 'unique (name,type_of_form,required_job)', 'Name must be unique!'),
-    ]
+    # _sql_constraints = [
+    #     ('unique_Aplicant', 'unique (name,type_of_form,required_job)', 'Name must be unique!'),
+    # ]
 
-    @api.depends("Interviews_ids")
+    @api.depends("Interviews_ids", "Interviews_ids.action", "Interviews_ids.interview_date", "Interviews_ids.applicant_id")
     def _get_action_default(self):
         for record in self:
             record.last_action = self.env['ab_hr_interview'].sudo().search([('applicant_id', '=', record.id)],
                                                                            order='interview_date desc',
                                                                            limit=1).action
+            print(record.last_action)
 
     @api.constrains('name', 'national_identity', 'birth_date', 'mobile', 'experience_ids', 'expected_salary', 'morning',
                     'evening', 'after_midnight')
     def _check_record(self):
         for record in self:
             age = relativedelta(datetime.today(), record.birth_date).years
-            if len(record.name.split()) < 4:
-                raise ValidationError("Invalid Name-Please Enter a Full Name")
-            if len(record.national_identity) != 14:
-                raise ValidationError("Invalid National Identity")
-            if age < 18:
-                raise ValidationError("Invalid Birth Date-Age Must Be Over 18 Years Old")
-            if len(record.mobile) != 11:
-                raise ValidationError("Invalid mobile Number")
-            if record.expected_salary > 100000:
-                raise ValidationError("The maximum salary is 100000")
-            if record.morning != True and record.evening != True and record.after_midnight != True:
-                raise ValidationError("Please select At least one work shift")
+            # if len(record.name.split()) < 4:
+            #     raise ValidationError("Invalid Name-Please Enter a Full Name")
+            # if len(record.national_identity) != 14:
+            #     raise ValidationError("Invalid National Identity")
+            # if age < 18:
+            #     raise ValidationError("Invalid Birth Date-Age Must Be Over 18 Years Old")
+            # if len(record.mobile) != 11:
+            #     raise ValidationError("Invalid mobile Number")
+            # if record.expected_salary > 100000:
+            #     raise ValidationError("The maximum salary is 100000")
+            # if record.morning != True and record.evening != True and record.after_midnight != True:
+            #     raise ValidationError("Please select At least one work shift")
 
     def _get_applicant_status(self):
         for record in self:

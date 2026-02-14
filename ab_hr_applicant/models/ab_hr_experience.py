@@ -13,8 +13,8 @@ class AbdinExperience(models.Model):
     _rec_name = "company_name"
     applicant_id = fields.Many2one('ab_hr_application')
     company_name = fields.Char(required=True)
-    job_title = fields.Char(required=True)
-    starting_date = fields.Date(required=True)
+    job_title = fields.Char()
+    starting_date = fields.Date()
     ending_date = fields.Date()
     reason_for_leaving = fields.Char()
-    salary = fields.Integer(required=True)
+    salary = fields.Integer()

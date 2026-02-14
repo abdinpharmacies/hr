@@ -32,9 +32,9 @@ class AbdinInterviews(models.Model):
     from_hour = fields.Float()
     to_hour = fields.Float()
 
-    _sql_constraints = [
-        ('unique_Interview', 'unique (applicant_id,interview_date)', 'Interview must be unique!'),
-    ]
+    # _sql_constraints = [
+    #     ('unique_Interview', 'unique (applicant_id,interview_date)', 'Interview must be unique!'),
+    # ]
 
     def _reset_training_fields(self):
         self.store_id = False

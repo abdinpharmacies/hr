@@ -12,6 +12,6 @@ class AbdinTrainingCourses(models.Model):
     _description = "Abdin Training Courses"
     applicant_id = fields.Many2one('ab_hr_application')
     specialty = fields.Char(required=True)
-    organization = fields.Char(required=True)
-    time_period = fields.Char(required=True)
-    grade = fields.Char(required=True)
+    organization = fields.Char()
+    time_period = fields.Char()
+    grade = fields.Char()

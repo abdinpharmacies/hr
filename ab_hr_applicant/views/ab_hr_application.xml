@@ -6,13 +6,20 @@
             <field name="model">ab_hr_application</field>
             <field name="arch" type="xml">
                 <list>
+                   <field name="mssql_app_id" />
                     <field name="name"/>
+                    <field name="national_identity"/>
                     <field name="required_job"/>
                     <field name="mobile"/>
                     <field name="governorate_id"/>
                     <field name="city_id"/>
                     <field name="type_of_form"/>
                     <field name="expected_salary"/>
+                    <field name="last_action" widget="badge" decoration-danger="last_action in ('rejected','s_list')" decoration-info="last_action in ('training','advanced_training','duplicated_training','re_appraisal_interview')" decoration-success="last_action in ('accepted_job_offer','accepted_short_list','accepted_waiting_list')" decoration-warning="last_action in ('archived')" />
+                    <field name="create_uid"/>
+                    <field name="create_date"/>
+                    <field name="write_uid" optional="hide"/>
+                    <field name="write_date" optional="hide"/>
                 </list>
             </field>
         </record>
