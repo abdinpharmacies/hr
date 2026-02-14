@@ -89,9 +89,68 @@
                                                 </div>
                                             </t>
                                             <t t-else="">
-                                                <p class="abwa-body" t-if="msg.text_content">
-                                                    <t t-esc="msg.text_content"/>
-                                                </p>
+                                                <div
+                                                    t-if="msg.text_content or hasMessageActions(msg)"
+                                                    class="abwa-main-row"
+                                                >
+                                                    <p class="abwa-body" t-if="msg.text_content">
+                                                        <t t-esc="msg.text_content"/>
+                                                    </p>
+                                                    <div
+                                                        t-if="hasMessageActions(msg)"
+                                                        class="abwa-message-menu-wrap"
+                                                        t-on-click.stop="noop"
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            class="abwa-message-menu-toggle"
+                                                            title="Message Actions"
+                                                            aria-label="Message Actions"
+                                                            t-att-data-message-id="msg.id"
+                                                            t-on-click="onToggleMessageMenu"
+                                                        >
+                                                            <i class="fa fa-chevron-down"></i>
+                                                        </button>
+                                                        <div t-if="isMessageMenuOpen(msg)" class="abwa-message-menu">
+                                                            <button
+                                                                t-if="canReply(msg)"
+                                                                type="button"
+                                                                class="abwa-message-menu-item"
+                                                                t-att-data-meta-message-id="msg.meta_message_id"
+                                                                t-on-click="onReplyClick"
+                                                            >
+                                                                Reply
+                                                            </button>
+                                                            <button
+                                                                t-if="canReact(msg)"
+                                                                type="button"
+                                                                class="abwa-message-menu-item"
+                                                                t-att-data-meta-message-id="msg.meta_message_id"
+                                                                t-on-click="onReactClick"
+                                                            >
+                                                                React
+                                                            </button>
+                                                            <button
+                                                                t-if="canEdit(msg)"
+                                                                type="button"
+                                                                class="abwa-message-menu-item"
+                                                                t-att-data-message-id="msg.id"
+                                                                t-on-click="onEditClick"
+                                                            >
+                                                                Edit
+                                                            </button>
+                                                            <button
+                                                                t-if="canDelete(msg)"
+                                                                type="button"
+                                                                class="abwa-message-menu-item danger"
+                                                                t-att-data-message-id="msg.id"
+                                                                t-on-click="onDeleteClick"
+                                                            >
+                                                                Delete
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
                                                 <img
                                                     t-if="isImageMessage(msg)"
                                                     class="abwa-media-image"
@@ -122,61 +181,6 @@
                                             </t>
 
                                             <div t-if="hasReactions(msg)" class="abwa-reactions" t-esc="reactionLine(msg)"/>
-
-                                            <div
-                                                t-if="!isEditing(msg) and hasMessageActions(msg)"
-                                                class="abwa-message-menu-wrap"
-                                                t-on-click.stop="noop"
-                                            >
-                                                <button
-                                                    type="button"
-                                                    class="abwa-message-menu-toggle"
-                                                    title="Message Actions"
-                                                    aria-label="Message Actions"
-                                                    t-att-data-message-id="msg.id"
-                                                    t-on-click="onToggleMessageMenu"
-                                                >
-                                                    <i class="fa fa-chevron-down"></i>
-                                                </button>
-                                                <div t-if="isMessageMenuOpen(msg)" class="abwa-message-menu">
-                                                    <button
-                                                        t-if="canReply(msg)"
-                                                        type="button"
-                                                        class="abwa-message-menu-item"
-                                                        t-att-data-meta-message-id="msg.meta_message_id"
-                                                        t-on-click="onReplyClick"
-                                                    >
-                                                        Reply
-                                                    </button>
-                                                    <button
-                                                        t-if="canReact(msg)"
-                                                        type="button"
-                                                        class="abwa-message-menu-item"
-                                                        t-att-data-meta-message-id="msg.meta_message_id"
-                                                        t-on-click="onReactClick"
-                                                    >
-                                                        React
-                                                    </button>
-                                                    <button
-                                                        t-if="canEdit(msg)"
-                                                        type="button"
-                                                        class="abwa-message-menu-item"
-                                                        t-att-data-message-id="msg.id"
-                                                        t-on-click="onEditClick"
-                                                    >
-                                                        Edit
-                                                    </button>
-                                                    <button
-                                                        t-if="canDelete(msg)"
-                                                        type="button"
-                                                        class="abwa-message-menu-item danger"
-                                                        t-att-data-message-id="msg.id"
-                                                        t-on-click="onDeleteClick"
-                                                    >
-                                                        Delete
-                                                    </button>
-                                                </div>
-                                            </div>
 
                                             <div class="abwa-bubble-footer">
                                                 <small>

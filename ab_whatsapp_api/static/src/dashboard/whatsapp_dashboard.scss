@@ -225,9 +225,19 @@
 }
 
 .o_ab_whatsapp_dashboard .abwa-body {
-  margin: 0 0 6px;
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.o_ab_whatsapp_dashboard .abwa-main-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
 }
 
 .o_ab_whatsapp_dashboard .abwa-media-image,
@@ -280,7 +290,8 @@
   position: relative;
   display: flex;
   justify-content: flex-end;
-  margin: 4px 0 6px;
+  margin: 0;
+  flex: 0 0 auto;
 }
 
 .o_ab_whatsapp_dashboard .abwa-message-menu-toggle {
