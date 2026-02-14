@@ -561,7 +561,7 @@ class AbHrApplication(models.Model):
                 f"Job not found in map -> linked to unknown: {raw_job_name}",
                 payload={"job_raw": raw_job_name, "job_norm": key_name},
             )
-            return self._unknown_job()
+            return None
 
         target = JOB_MANUAL_MAP.get(key_name)
 
@@ -572,7 +572,7 @@ class AbHrApplication(models.Model):
 
         if not rec:
             # official job not created in Odoo yet
-            return self._unknown_job()
+            return None
 
         return rec.id
 
@@ -1082,6 +1082,7 @@ class AbHrApplication(models.Model):
             for r in rows:
                 data = dict(zip(cols, r))
                 app_id_sql = data.get("App_Id")
+                print("Processing App_Id:", app_id_sql)
                 if not app_id_sql:
                     continue
 
