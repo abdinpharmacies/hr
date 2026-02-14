@@ -30,6 +30,7 @@ class AbWhatsAppDashboardAction extends Component {
             editingMessageId: null,
             editMessageText: "",
             pendingFiles: [],
+            openMessageMenuId: null,
             isRecording: false,
             health: {
                 token_configured: false,
@@ -42,12 +43,17 @@ class AbWhatsAppDashboardAction extends Component {
         this._mediaRecorder = null;
         this._recordedChunks = [];
         this._recordStream = null;
+        this._onDocumentClick = null;
 
         onWillStart(async () => {
             await this.loadInitial();
         });
 
         onMounted(() => {
+            this._onDocumentClick = () => {
+                this.state.openMessageMenuId = null;
+            };
+            document.addEventListener("click", this._onDocumentClick);
             this._pollTimer = setInterval(() => {
                 this.safe(async () => {
                     await this.pollRefresh();
@@ -59,6 +65,10 @@ class AbWhatsAppDashboardAction extends Component {
             if (this._pollTimer) {
                 clearInterval(this._pollTimer);
                 this._pollTimer = null;
+            }
+            if (this._onDocumentClick) {
+                document.removeEventListener("click", this._onDocumentClick);
+                this._onDocumentClick = null;
             }
             this.stopRecordingTracks();
         });
@@ -158,6 +168,14 @@ class AbWhatsAppDashboardAction extends Component {
 
     canDelete(message) {
         return !this.isMessageDeleted(message);
+    }
+
+    hasMessageActions(message) {
+        return this.canReply(message) || this.canReact(message) || this.canEdit(message) || this.canDelete(message);
+    }
+
+    isMessageMenuOpen(message) {
+        return this.state.openMessageMenuId === message?.id;
     }
 
     isEditing(message) {
@@ -353,6 +371,7 @@ class AbWhatsAppDashboardAction extends Component {
     clearComposerState() {
         this.state.replyToMetaMessageId = null;
         this.state.editingMessageId = null;
+        this.state.openMessageMenuId = null;
         this.state.editMessageText = "";
         this.state.pendingFiles = [];
         this.state.showEmojiPanel = false;
@@ -387,6 +406,7 @@ class AbWhatsAppDashboardAction extends Component {
     async onContactClick(ev) {
         const waId = ev?.currentTarget?.dataset?.waId || "";
         await this.safe(async () => {
+            this.state.openMessageMenuId = null;
             await this.selectContact(waId);
         });
     }
@@ -461,7 +481,17 @@ class AbWhatsAppDashboardAction extends Component {
         this.state.showEmojiPanel = false;
     }
 
+    onToggleMessageMenu(ev) {
+        const messageId = Number(ev?.currentTarget?.dataset?.messageId || 0);
+        if (!messageId) {
+            this.state.openMessageMenuId = null;
+            return;
+        }
+        this.state.openMessageMenuId = this.state.openMessageMenuId === messageId ? null : messageId;
+    }
+
     onReplyClick(ev) {
+        this.state.openMessageMenuId = null;
         const metaMessageId = ev?.currentTarget?.dataset?.metaMessageId || "";
         if (!metaMessageId) {
             this.notification.add("This message cannot be used as a reply target.", { type: "warning" });
@@ -475,6 +505,7 @@ class AbWhatsAppDashboardAction extends Component {
     }
 
     async onReactClick(ev) {
+        this.state.openMessageMenuId = null;
         const metaMessageId = ev?.currentTarget?.dataset?.metaMessageId || "";
         if (!metaMessageId) {
             this.notification.add("Cannot react to this message.", { type: "warning" });
@@ -490,6 +521,7 @@ class AbWhatsAppDashboardAction extends Component {
     }
 
     onEditClick(ev) {
+        this.state.openMessageMenuId = null;
         const messageId = Number(ev?.currentTarget?.dataset?.messageId || 0);
         if (!messageId) {
             return;
@@ -526,6 +558,7 @@ class AbWhatsAppDashboardAction extends Component {
     }
 
     async onDeleteClick(ev) {
+        this.state.openMessageMenuId = null;
         const messageId = Number(ev?.currentTarget?.dataset?.messageId || 0);
         if (!messageId) {
             return;
