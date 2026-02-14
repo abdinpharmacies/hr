@@ -363,6 +363,7 @@ class AbSalesHeaderContract(models.Model):
 
         total_des_mon = max(0.0, total_bill - total_bill_after_disc)
         total_dis_per = 0.0 if not total_bill else (total_des_mon / total_bill) * 100.0
+        total_des_mon = 0  # تصفير القيمة لكن بعد حساب النسبة
 
         return {
             "no_of_items": len(self.line_ids),
@@ -370,7 +371,7 @@ class AbSalesHeaderContract(models.Model):
             "total_bill_after_disc": self._to_2dec(total_bill_after_disc),
             "total_bill_net": self._to_2dec(total_bill_net),
             "total_dis_per": self._to_2dec(total_dis_per),
-            "total_des_mon": self._to_2dec(total_des_mon),
+            "total_des_mon": 0,  # self._to_2dec(total_des_mon), # تصفير آخر للقيمة احتياطا
             "total_tax": 0.0,
         }
 
