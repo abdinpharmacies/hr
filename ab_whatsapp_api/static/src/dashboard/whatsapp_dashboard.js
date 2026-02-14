@@ -11,6 +11,7 @@ class AbWhatsAppDashboardAction extends Component {
         this.orm = useService("orm");
         this.notification = useService("notification");
         this.fileInputRef = useRef("fileInput");
+        this.messagesBoxRef = useRef("messagesBox");
 
         this.state = useState({
             loading: true,
@@ -44,6 +45,8 @@ class AbWhatsAppDashboardAction extends Component {
         this._recordedChunks = [];
         this._recordStream = null;
         this._onDocumentClick = null;
+        this._onMessagesScroll = null;
+        this._stickToBottom = true;
 
         onWillStart(async () => {
             await this.loadInitial();
@@ -54,11 +57,22 @@ class AbWhatsAppDashboardAction extends Component {
                 this.state.openMessageMenuId = null;
             };
             document.addEventListener("click", this._onDocumentClick);
+            this._onMessagesScroll = () => {
+                const box = this.messagesBoxRef.el;
+                if (!box) {
+                    return;
+                }
+                this._stickToBottom = this.isNearBottom(box);
+            };
+            if (this.messagesBoxRef.el) {
+                this.messagesBoxRef.el.addEventListener("scroll", this._onMessagesScroll);
+            }
             this._pollTimer = setInterval(() => {
                 this.safe(async () => {
                     await this.pollRefresh();
                 });
             }, 4000);
+            this.scrollMessagesToBottom(true);
         });
 
         onWillUnmount(() => {
@@ -69,6 +83,10 @@ class AbWhatsAppDashboardAction extends Component {
             if (this._onDocumentClick) {
                 document.removeEventListener("click", this._onDocumentClick);
                 this._onDocumentClick = null;
+            }
+            if (this._onMessagesScroll && this.messagesBoxRef.el) {
+                this.messagesBoxRef.el.removeEventListener("scroll", this._onMessagesScroll);
+                this._onMessagesScroll = null;
             }
             this.stopRecordingTracks();
         });
@@ -349,6 +367,8 @@ class AbWhatsAppDashboardAction extends Component {
             this.state.messages = [];
             return;
         }
+        const box = this.messagesBoxRef.el;
+        const wasNearBottom = box ? this.isNearBottom(box) : true;
         const messages = await this.orm.call(
             "ab.whatsapp.service",
             "api_list_conversation",
@@ -356,6 +376,7 @@ class AbWhatsAppDashboardAction extends Component {
             { wa_id: this.state.activeWaId, limit: 350 }
         );
         this.state.messages = messages || [];
+        this.queueScrollToBottom(wasNearBottom || this._stickToBottom);
         this.setUpdatedNow();
     }
 
@@ -364,6 +385,7 @@ class AbWhatsAppDashboardAction extends Component {
             return;
         }
         this.state.activeWaId = waId;
+        this._stickToBottom = true;
         this.clearComposerState();
         await this.loadConversation();
     }
@@ -760,6 +782,7 @@ class AbWhatsAppDashboardAction extends Component {
             this.notification.add("Message sent.", { type: "success" });
             await this.loadContacts();
             await this.loadConversation();
+            this.queueScrollToBottom(true);
         } finally {
             this.state.sendingComposer = false;
             this.state.sendingFile = false;
@@ -833,6 +856,32 @@ class AbWhatsAppDashboardAction extends Component {
 
     setUpdatedNow() {
         this.state.lastUpdated = new Date().toLocaleTimeString();
+    }
+
+    isNearBottom(element, threshold = 72) {
+        if (!element) {
+            return true;
+        }
+        return (element.scrollHeight - element.scrollTop - element.clientHeight) <= threshold;
+    }
+
+    scrollMessagesToBottom(force = false) {
+        const box = this.messagesBoxRef.el;
+        if (!box) {
+            return;
+        }
+        if (!force && !this._stickToBottom) {
+            return;
+        }
+        box.scrollTop = box.scrollHeight;
+    }
+
+    queueScrollToBottom(force = false) {
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                this.scrollMessagesToBottom(force);
+            });
+        });
     }
 
     statusClass(message) {

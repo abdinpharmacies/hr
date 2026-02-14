@@ -183,8 +183,9 @@
   padding: 10px 12px;
   border: 1px solid transparent;
   box-shadow: 0 4px 14px rgba(13, 30, 53, 0.08);
-  width: 85%;
+  width: fit-content;
   max-width: 660px;
+  min-height: 0;
 }
 
 .o_ab_whatsapp_dashboard .abwa-bubble.incoming {
@@ -197,6 +198,7 @@
   background: var(--abwa-bubble-out);
   border-color: #b0e8ca;
   border-top-right-radius: 4px;
+  margin-left: auto;
 }
 
 .o_ab_whatsapp_dashboard .abwa-reply-snippet {
@@ -562,7 +564,7 @@
   }
 
   .o_ab_whatsapp_dashboard .abwa-bubble {
-    max-width: 100%;
+    max-width: 85%;
   }
 
   .o_ab_whatsapp_dashboard .abwa-compose-actions {

@@ -57,7 +57,7 @@
                             <div class="abwa-updated">Updated <t t-esc="state.lastUpdated"/></div>
                         </header>
 
-                        <div class="abwa-messages">
+                        <div class="abwa-messages" t-ref="messagesBox">
                             <t t-if="!state.activeWaId">
                                 <div class="abwa-empty">Select a contact to view conversation.</div>
                             </t>
