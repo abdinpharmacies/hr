@@ -149,7 +149,8 @@
   min-height: 0;
   overflow-y: auto;
   padding: 16px;
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
   background: linear-gradient(180deg, rgba(236, 247, 255, 0.9), rgba(239, 250, 244, 0.72)),
   repeating-linear-gradient(
@@ -168,6 +169,8 @@
 
 .o_ab_whatsapp_dashboard .abwa-bubble-wrap {
   display: flex;
+  flex: 0 0 auto;
+  align-items: flex-start;
 }
 
 .o_ab_whatsapp_dashboard .abwa-bubble-wrap.incoming {
@@ -180,7 +183,7 @@
 
 .o_ab_whatsapp_dashboard .abwa-bubble {
   border-radius: 14px;
-  padding: 10px 12px;
+  padding: 6px 10px;
   border: 1px solid transparent;
   box-shadow: 0 4px 14px rgba(13, 30, 53, 0.08);
   width: fit-content;
@@ -228,6 +231,7 @@
   margin: 0;
   flex: 1 1 auto;
   min-width: 0;
+  line-height: 1.35;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -237,7 +241,7 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 2px;
 }
 
 .o_ab_whatsapp_dashboard .abwa-media-image,
@@ -299,9 +303,14 @@
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.8);
   color: #43566c;
-  padding: 2px 8px;
-  min-width: 30px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
 }
 
 .o_ab_whatsapp_dashboard .abwa-message-menu {
@@ -350,6 +359,8 @@
   justify-content: flex-end;
   align-items: center;
   gap: 6px;
+  margin-top: 2px;
+  line-height: 1;
 }
 
 .o_ab_whatsapp_dashboard .abwa-bubble-footer small {

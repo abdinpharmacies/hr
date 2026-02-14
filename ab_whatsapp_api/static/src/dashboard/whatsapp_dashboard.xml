@@ -90,7 +90,7 @@
                                             </t>
                                             <t t-else="">
                                                 <div
-                                                    t-if="msg.text_content or hasMessageActions(msg)"
+                                                    t-if="msg.text_content || hasMessageActions(msg)"
                                                     class="abwa-main-row"
                                                 >
                                                     <p class="abwa-body" t-if="msg.text_content">
