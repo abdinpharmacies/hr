@@ -480,7 +480,7 @@ class AbWhatsAppDashboardAction extends Component {
             this.notification.add("Cannot react to this message.", { type: "warning" });
             return;
         }
-        const emoji = window.prompt("Reaction emoji", "??");
+        const emoji = window.prompt("Reaction emoji", "\uD83D\uDC4D");
         if (!emoji) {
             return;
         }
@@ -658,84 +658,79 @@ class AbWhatsAppDashboardAction extends Component {
         }
     }
 
-    async sendText() {
+    async sendTextPayload(body, replyToMetaMessageId = null) {
+        await this.orm.call(
+            "ab.whatsapp.service",
+            "api_send_text",
+            [],
+            {
+                to: this.state.activeWaId,
+                message: body,
+                contact_name: this.activeContact?.name || null,
+                reply_to_meta_message_id: replyToMetaMessageId || null,
+            }
+        );
+    }
+
+    async sendFilePayload(file, caption = null, replyToMetaMessageId = null) {
+        const dataBase64 = await this.fileToBase64(file);
+        const contentType = ((file.type || "application/octet-stream").split(";")[0] || "application/octet-stream").trim();
+        await this.orm.call(
+            "ab.whatsapp.service",
+            "api_send_media_base64",
+            [],
+            {
+                to: this.state.activeWaId,
+                filename: file.name,
+                content_type: contentType,
+                data_base64: dataBase64,
+                caption: caption || null,
+                contact_name: this.activeContact?.name || null,
+                reply_to_meta_message_id: replyToMetaMessageId || null,
+            }
+        );
+    }
+
+    async sendComposer() {
         if (!this.state.activeWaId) {
             this.notification.add("Select a contact first.", { type: "warning" });
             return;
         }
 
-        const body = (this.state.composeMessage || "").trim();
-        if (!body) {
-            this.notification.add("Write a message first.", { type: "warning" });
+        const textBody = (this.state.composeMessage || "").trim();
+        const pendingFiles = [...(this.state.pendingFiles || [])];
+        if (!textBody && !pendingFiles.length) {
+            this.notification.add("Write a message or attach a file first.", { type: "warning" });
             return;
         }
 
+        const replyToMetaMessageId = this.state.replyToMetaMessageId || null;
+        this.state.sendingComposer = true;
+        this.state.sendingFile = true;
         this.state.sendingText = true;
         try {
-            await this.orm.call(
-                "ab.whatsapp.service",
-                "api_send_text",
-                [],
-                {
-                    to: this.state.activeWaId,
-                    message: body,
-                    contact_name: this.activeContact?.name || null,
-                    reply_to_meta_message_id: this.state.replyToMetaMessageId || null,
-                }
-            );
+            for (const file of pendingFiles) {
+                await this.sendFilePayload(file, null, replyToMetaMessageId);
+            }
+            if (textBody) {
+                await this.sendTextPayload(textBody, replyToMetaMessageId);
+            }
+
             this.state.composeMessage = "";
             this.state.replyToMetaMessageId = null;
+            this.state.pendingFiles = [];
+            this.state.showEmojiPanel = false;
+            if (this.fileInputRef.el) {
+                this.fileInputRef.el.value = "";
+            }
+
             this.notification.add("Message sent.", { type: "success" });
             await this.loadContacts();
             await this.loadConversation();
         } finally {
-            this.state.sendingText = false;
-        }
-    }
-
-    async sendFile() {
-        if (!this.state.activeWaId) {
-            this.notification.add("Select a contact first.", { type: "warning" });
-            return;
-        }
-
-        const file = this.state.pendingClipboardFile || this.fileInputRef.el?.files?.[0] || null;
-        if (!file) {
-            this.notification.add("Choose or paste a file first.", { type: "warning" });
-            return;
-        }
-
-        this.state.sendingFile = true;
-        try {
-            const dataBase64 = await this.fileToBase64(file);
-            const contentType = ((file.type || "application/octet-stream").split(";")[0] || "application/octet-stream").trim();
-            await this.orm.call(
-                "ab.whatsapp.service",
-                "api_send_media_base64",
-                [],
-                {
-                    to: this.state.activeWaId,
-                    filename: file.name,
-                    content_type: contentType,
-                    data_base64: dataBase64,
-                    caption: (this.state.composeMessage || "").trim() || null,
-                    contact_name: this.activeContact?.name || null,
-                    reply_to_meta_message_id: this.state.replyToMetaMessageId || null,
-                }
-            );
-
-            this.state.composeMessage = "";
-            this.state.replyToMetaMessageId = null;
-            this.state.pendingClipboardFile = null;
-            this.state.selectedUploadName = "";
-            if (this.fileInputRef.el) {
-                this.fileInputRef.el.value = "";
-            }
-            this.notification.add("File sent.", { type: "success" });
-            await this.loadContacts();
-            await this.loadConversation();
-        } finally {
+            this.state.sendingComposer = false;
             this.state.sendingFile = false;
+            this.state.sendingText = false;
         }
     }
 

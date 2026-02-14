@@ -187,8 +187,8 @@
                                 <button type="button" class="abwa-mini-btn" t-on-click="onClearReplyClick">Clear</button>
                             </div>
 
-                            <div t-if="selectedFileLabel" class="abwa-file-chip">
-                                <span>Attached: <t t-esc="selectedFileLabel"/></span>
+                            <div t-if="state.pendingFiles.length" class="abwa-file-chip">
+                                <span>Attached: <t t-esc="pendingFilesLabel()"/></span>
                                 <button type="button" class="abwa-mini-btn" t-on-click="onRemovePendingFileClick">Remove</button>
                             </div>
 
@@ -213,31 +213,51 @@
                                 </t>
                             </div>
 
+                            <input
+                                type="file"
+                                class="abwa-file-hidden"
+                                t-ref="fileInput"
+                                multiple="multiple"
+                                t-on-change="onFileInputChange"
+                            />
+
                             <div class="abwa-compose-actions">
-                                <input type="file" class="abwa-file" t-ref="fileInput" t-on-change="onFileInputChange"/>
-                                <button type="button" class="abwa-btn secondary" t-on-click="onToggleEmojiPanelClick">Emoji</button>
                                 <button
                                     type="button"
-                                    class="abwa-btn secondary"
+                                    class="abwa-action-btn secondary"
+                                    title="Emoji"
+                                    aria-label="Emoji"
+                                    t-on-click="onToggleEmojiPanelClick"
+                                >
+                                    <i class="fa fa-smile-o"></i>
+                                </button>
+                                <button
+                                    type="button"
+                                    t-att-class="recordButtonClass()"
+                                    t-att-title="recordButtonTitle()"
+                                    aria-label="Record Audio"
                                     t-on-click="onRecordAudioClick"
                                 >
-                                    <t t-esc="recordingButtonLabel()"/>
+                                    <i t-att-class="recordIconClass()"></i>
                                 </button>
                                 <button
                                     type="button"
-                                    class="abwa-btn secondary"
-                                    t-att-disabled="state.sendingFile"
-                                    t-on-click="onSendFileClick"
+                                    class="abwa-action-btn secondary"
+                                    title="Attach"
+                                    aria-label="Attach"
+                                    t-on-click="onAttachClick"
                                 >
-                                    <t t-esc="sendFileButtonLabel()"/>
+                                    <i class="fa fa-paperclip"></i>
                                 </button>
                                 <button
                                     type="button"
-                                    class="abwa-btn"
-                                    t-att-disabled="state.sendingText"
-                                    t-on-click="onSendTextClick"
+                                    class="abwa-action-btn primary"
+                                    title="Send Message"
+                                    aria-label="Send Message"
+                                    t-att-disabled="state.sendingComposer"
+                                    t-on-click="onSendClick"
                                 >
-                                    <t t-esc="sendTextButtonLabel()"/>
+                                    <i class="fa fa-paper-plane"></i>
                                 </button>
                             </div>
                         </div>

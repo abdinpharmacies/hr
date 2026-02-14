@@ -336,7 +336,6 @@
 
 .o_ab_whatsapp_dashboard .abwa-textarea,
 .o_ab_whatsapp_dashboard .abwa-input,
-.o_ab_whatsapp_dashboard .abwa-file,
 .o_ab_whatsapp_dashboard .abwa-btn {
   width: 100%;
   border-radius: 9px;
@@ -347,6 +346,10 @@
 
 .o_ab_whatsapp_dashboard .abwa-textarea {
   resize: vertical;
+}
+
+.o_ab_whatsapp_dashboard .abwa-file-hidden {
+  display: none;
 }
 
 .o_ab_whatsapp_dashboard .abwa-emoji-panel {
@@ -367,9 +370,44 @@
 
 .o_ab_whatsapp_dashboard .abwa-compose-actions {
   margin-top: 10px;
-  display: grid;
-  grid-template-columns: minmax(170px, 1.6fr) minmax(95px, 1fr) minmax(130px, 1.1fr) minmax(120px, 1.1fr) minmax(120px, 1.1fr);
+  display: flex;
+  justify-content: flex-end;
   gap: 8px;
+}
+
+.o_ab_whatsapp_dashboard .abwa-action-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  border: 1px solid var(--abwa-line);
+  background: #fff;
+  color: #4b5f75;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+}
+
+.o_ab_whatsapp_dashboard .abwa-action-btn.secondary {
+  background: linear-gradient(90deg, #607089, #445168);
+  color: #fff;
+  border: 0;
+}
+
+.o_ab_whatsapp_dashboard .abwa-action-btn.secondary.recording {
+  background: linear-gradient(90deg, #e76f51, #c0392b);
+}
+
+.o_ab_whatsapp_dashboard .abwa-action-btn.primary {
+  background: linear-gradient(90deg, var(--abwa-accent), var(--abwa-accent-strong));
+  color: #fff;
+  border: 0;
+}
+
+.o_ab_whatsapp_dashboard .abwa-action-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 
 .o_ab_whatsapp_dashboard .abwa-btn {
@@ -454,7 +492,7 @@
 
 @media (max-width: 1140px) {
   .o_ab_whatsapp_dashboard .abwa-compose-actions {
-    grid-template-columns: 1fr 1fr;
+    justify-content: flex-start;
   }
 }
 
@@ -475,6 +513,7 @@
   }
 
   .o_ab_whatsapp_dashboard .abwa-compose-actions {
-    grid-template-columns: 1fr;
+    justify-content: flex-start;
+    flex-wrap: wrap;
   }
 }
