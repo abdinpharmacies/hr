@@ -132,3 +132,28 @@ class TestAbWhatsAppApi(TransactionCase):
         deleted = service.api_delete_message_local(message.id)
         self.assertTrue(deleted["is_deleted"])
         self.assertEqual(deleted["message_type"], "deleted")
+
+    def test_delete_contact_cascades_messages(self):
+        service = self.env["ab.whatsapp.service"].sudo()
+        wa_id = "201555000555"
+        message = service._create_message(
+            direction="incoming",
+            wa_id=wa_id,
+            phone_number_id="965292690006920",
+            message_type="text",
+            text_content="hello",
+            status="received",
+            meta_message_id="wamid.CONTACT_DELETE_1",
+            raw_payload={"test": True},
+        )
+        self.assertTrue(message.contact_id.exists())
+
+        result = service.api_delete_contact(wa_id=wa_id)
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["wa_id"], wa_id)
+
+        contact = self.env["ab.whatsapp.contact"].sudo().search([("wa_id", "=", wa_id)], limit=1)
+        self.assertFalse(contact)
+
+        message.invalidate_recordset(["contact_id"])
+        self.assertFalse(message.exists())

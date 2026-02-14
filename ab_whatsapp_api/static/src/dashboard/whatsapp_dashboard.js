@@ -19,6 +19,7 @@ class AbWhatsAppDashboardAction extends Component {
             activeWaId: null,
             messages: [],
             showContactModal: false,
+            contactModalMode: "create",
             newContactName: "",
             newContactWaId: "",
             composeMessage: "",
@@ -102,6 +103,22 @@ class AbWhatsAppDashboardAction extends Component {
             return "No contact selected";
         }
         return (contact.name || "").trim() || contact.wa_id;
+    }
+
+    get hasActiveContact() {
+        return Boolean(this.state.activeWaId);
+    }
+
+    get isEditContactMode() {
+        return this.state.contactModalMode === "edit";
+    }
+
+    contactModalTitle() {
+        return this.isEditContactMode ? "Edit Contact" : "Add Contact";
+    }
+
+    contactSaveButtonLabel() {
+        return this.isEditContactMode ? "Save Changes" : "Save Contact";
     }
 
     get renderMessages() {
@@ -404,8 +421,21 @@ class AbWhatsAppDashboardAction extends Component {
     }
 
     openContactModal() {
+        this.state.contactModalMode = "create";
         this.state.newContactName = "";
         this.state.newContactWaId = "";
+        this.state.showContactModal = true;
+    }
+
+    openEditContactModal() {
+        const contact = this.activeContact;
+        if (!contact) {
+            this.notification.add("Select a contact first.", { type: "warning" });
+            return;
+        }
+        this.state.contactModalMode = "edit";
+        this.state.newContactName = contact.name || "";
+        this.state.newContactWaId = contact.wa_id || "";
         this.state.showContactModal = true;
     }
 
@@ -448,6 +478,33 @@ class AbWhatsAppDashboardAction extends Component {
     async onSaveContactClick() {
         await this.safe(async () => {
             await this.saveContact();
+        });
+    }
+
+    async onEditContactClick() {
+        this.openEditContactModal();
+    }
+
+    async onDeleteContactClick() {
+        if (!this.state.activeWaId) {
+            this.notification.add("Select a contact first.", { type: "warning" });
+            return;
+        }
+        const label = this.activeContactLabel;
+        if (!window.confirm(`Delete contact "${label}" and all related messages?`)) {
+            return;
+        }
+        await this.safe(async () => {
+            await this.orm.call("ab.whatsapp.service", "api_delete_contact", [], {
+                wa_id: this.state.activeWaId,
+            });
+            this.state.activeWaId = null;
+            this.state.messages = [];
+            await this.loadContacts();
+            if (this.state.activeWaId) {
+                await this.loadConversation();
+            }
+            this.notification.add("Contact deleted.", { type: "success" });
         });
     }
 
@@ -696,17 +753,18 @@ class AbWhatsAppDashboardAction extends Component {
             return;
         }
         const name = (this.state.newContactName || "").trim();
+        const targetWaId = this.isEditContactMode && this.state.activeWaId ? this.state.activeWaId : waId;
         const contact = await this.orm.call(
             "ab.whatsapp.service",
             "api_upsert_contact",
             [],
             {
-                wa_id: waId,
+                wa_id: targetWaId,
                 name: name || null,
             }
         );
         this.closeContactModal();
-        this.notification.add("Contact saved.", { type: "success" });
+        this.notification.add(this.isEditContactMode ? "Contact updated." : "Contact saved.", { type: "success" });
         await this.loadContacts();
         if (contact?.wa_id) {
             await this.selectContact(contact.wa_id);

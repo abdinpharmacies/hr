@@ -602,6 +602,22 @@ class AbWhatsAppService(models.Model):
         return self._serialize_contact(contact)
 
     @api.model
+    def api_delete_contact(self, wa_id: str) -> dict[str, Any]:
+        normalized_wa_id = self._normalize_wa_id(wa_id)
+        if not normalized_wa_id:
+            raise UserError(_("WhatsApp number is required."))
+
+        contact = self.env["ab.whatsapp.contact"].sudo().search(
+            [("wa_id", "=", normalized_wa_id)],
+            limit=1,
+        )
+        if not contact:
+            raise UserError(_("Contact not found."))
+
+        contact.unlink()
+        return {"ok": True, "wa_id": normalized_wa_id}
+
+    @api.model
     def api_send_text(
         self,
         to: str,

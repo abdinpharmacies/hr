@@ -79,6 +79,11 @@
   background: #f3f8ff;
 }
 
+.o_ab_whatsapp_dashboard .abwa-btn-ghost:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .o_ab_whatsapp_dashboard .abwa-contacts {
   display: grid;
   gap: 8px;

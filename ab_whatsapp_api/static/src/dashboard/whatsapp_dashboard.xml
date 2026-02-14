@@ -15,6 +15,22 @@
                                 <button
                                     type="button"
                                     class="abwa-btn-ghost"
+                                    t-att-disabled="!hasActiveContact"
+                                    t-on-click="onEditContactClick"
+                                >
+                                    Edit
+                                </button>
+                                <button
+                                    type="button"
+                                    class="abwa-btn-ghost"
+                                    t-att-disabled="!hasActiveContact"
+                                    t-on-click="onDeleteContactClick"
+                                >
+                                    Delete
+                                </button>
+                                <button
+                                    type="button"
+                                    class="abwa-btn-ghost"
                                     t-on-click="onRefreshClick"
                                 >
                                     Refresh
@@ -291,7 +307,7 @@
             >
                 <div class="abwa-modal-card" t-on-click.stop="noop">
                     <div class="abwa-modal-top">
-                        <h3>Add Contact</h3>
+                        <h3 t-esc="contactModalTitle()"/>
                         <button type="button" class="abwa-icon-btn" t-on-click="closeContactModal">X</button>
                     </div>
                     <div class="abwa-modal-body">
@@ -299,7 +315,13 @@
                         <input type="text" class="abwa-input" t-model="state.newContactName" placeholder="Client name"/>
 
                         <label>WhatsApp Number (E.164)</label>
-                        <input type="text" class="abwa-input" t-model="state.newContactWaId" placeholder="201098320212"/>
+                        <input
+                            type="text"
+                            class="abwa-input"
+                            t-model="state.newContactWaId"
+                            placeholder="201098320212"
+                            t-att-readonly="isEditContactMode"
+                        />
 
                         <div class="abwa-modal-actions">
                             <button type="button" class="abwa-btn secondary" t-on-click="closeContactModal">Cancel</button>
@@ -308,7 +330,7 @@
                                 class="abwa-btn"
                                 t-on-click="onSaveContactClick"
                             >
-                                Save Contact
+                                <t t-esc="contactSaveButtonLabel()"/>
                             </button>
                         </div>
                     </div>
