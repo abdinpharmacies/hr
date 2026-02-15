@@ -7,6 +7,9 @@ import { useService } from "@web/core/utils/hooks";
 const DEFAULT_POLL_MIN_SECONDS = 5;
 const DEFAULT_POLL_MAX_SECONDS = 20;
 const MAX_LIST_SIZE = 500;
+const SORT_STORAGE_KEY = "ab_sales_cashier_sort_mode_v1";
+const DEFAULT_SORT_MODE = "oldest";
+const ALLOWED_SORT_MODES = new Set(["all", "oldest", "highest"]);
 
 const toNumber = (value, fallback = 0) => {
     const parsed = Number(value);
@@ -72,7 +75,7 @@ class AbSalesCashierAction extends Component {
             pollMinSeconds: DEFAULT_POLL_MIN_SECONDS,
             pollMaxSeconds: DEFAULT_POLL_MAX_SECONDS,
             query: "",
-            sortMode: "all",
+            sortMode: this._restoreSortMode(),
             pendingCount: 0,
             newArrivalsCount: 0,
             selectedInvoiceId: null,
@@ -163,8 +166,30 @@ class AbSalesCashierAction extends Component {
     }
 
     onSortChange(ev) {
-        this.state.sortMode = ev.target.value || "all";
+        const nextMode = ev.target.value || DEFAULT_SORT_MODE;
+        this.state.sortMode = ALLOWED_SORT_MODES.has(nextMode) ? nextMode : DEFAULT_SORT_MODE;
+        this._persistSortMode(this.state.sortMode);
         this.ensureHighlightedInvoice();
+    }
+
+    _restoreSortMode() {
+        try {
+            const saved = window.localStorage.getItem(SORT_STORAGE_KEY) || "";
+            if (ALLOWED_SORT_MODES.has(saved)) {
+                return saved;
+            }
+        } catch {
+            // Ignore storage errors and use default.
+        }
+        return DEFAULT_SORT_MODE;
+    }
+
+    _persistSortMode(mode) {
+        try {
+            window.localStorage.setItem(SORT_STORAGE_KEY, mode || DEFAULT_SORT_MODE);
+        } catch {
+            // Ignore storage errors.
+        }
     }
 
     onInvoiceCardClick(ev) {
