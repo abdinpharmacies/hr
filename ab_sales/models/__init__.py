@@ -6,6 +6,7 @@ from . import ab_product_balance_wizard
 from . import ab_sales_unavailable_wizard
 from . import ab_sales_ui_api
 from . import ab_sales_ui_store_status
+from . import ab_sales_cashier_api
 from . import ab_sales_pos_api
 from . import ab_sales_pos_customer
 from . import ab_sales_pos_balance_refresh
