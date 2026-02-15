@@ -148,6 +148,52 @@ class TestAbWhatsAppApi(TransactionCase):
         message.invalidate_recordset(["status"])
         self.assertEqual(message.status, "read")
 
+    def test_webhook_stores_location_message(self):
+        service = self.env["ab.whatsapp.service"].sudo()
+        wa_id = "201555000335"
+        payload = {
+            "entry": [
+                {
+                    "changes": [
+                        {
+                            "value": {
+                                "metadata": {"phone_number_id": "965292690006920"},
+                                "contacts": [
+                                    {
+                                        "wa_id": wa_id,
+                                        "profile": {"name": "Contact Location"},
+                                    }
+                                ],
+                                "messages": [
+                                    {
+                                        "from": wa_id,
+                                        "id": "wamid.LOCATION_1",
+                                        "type": "location",
+                                        "location": {
+                                            "latitude": 30.0444,
+                                            "longitude": 31.2357,
+                                            "name": "Downtown",
+                                            "address": "Cairo",
+                                        },
+                                    }
+                                ],
+                            }
+                        }
+                    ]
+                }
+            ]
+        }
+
+        result = service.process_webhook_payload(payload)
+        self.assertEqual(len(result["created"]), 1)
+
+        message = self.env["ab.whatsapp.message"].sudo().search(
+            [("meta_message_id", "=", "wamid.LOCATION_1")],
+            limit=1,
+        )
+        self.assertEqual(message.message_type, "location")
+        self.assertIn("https://maps.google.com/?q=30.0444,31.2357", message.text_content or "")
+
     def test_edit_and_delete_message_locally(self):
         service = self.env["ab.whatsapp.service"].sudo()
         message = service._create_message(

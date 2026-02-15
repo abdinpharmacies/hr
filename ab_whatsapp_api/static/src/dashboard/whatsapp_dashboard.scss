@@ -241,6 +241,13 @@
   word-break: break-word;
 }
 
+.o_ab_whatsapp_dashboard .abwa-body-link {
+  color: #0b5ed7;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 600;
+}
+
 .o_ab_whatsapp_dashboard .abwa-main-row {
   display: flex;
   align-items: flex-start;
@@ -319,15 +326,13 @@
 }
 
 .o_ab_whatsapp_dashboard .abwa-message-menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
-  min-width: 120px;
+  position: fixed;
+  min-width: 140px;
   background: #fff;
   border: 1px solid var(--abwa-line);
   border-radius: 10px;
   box-shadow: 0 10px 22px rgba(12, 35, 70, 0.18);
-  z-index: 5;
+  z-index: 10000;
   overflow: hidden;
 }
 

@@ -12,6 +12,7 @@ class AbWhatsAppDashboardAction extends Component {
         this.notification = useService("notification");
         this.fileInputRef = useRef("fileInput");
         this.messagesBoxRef = useRef("messagesBox");
+        this.composerRef = useRef("composerTextarea");
 
         this.state = useState({
             loading: true,
@@ -33,6 +34,8 @@ class AbWhatsAppDashboardAction extends Component {
             editMessageText: "",
             pendingFiles: [],
             openMessageMenuId: null,
+            openMessageMenuTop: 0,
+            openMessageMenuLeft: 0,
             isRecording: false,
             health: {
                 token_configured: false,
@@ -64,6 +67,7 @@ class AbWhatsAppDashboardAction extends Component {
                     return;
                 }
                 this._stickToBottom = this.isNearBottom(box);
+                this.state.openMessageMenuId = null;
             };
             if (this.messagesBoxRef.el) {
                 this.messagesBoxRef.el.addEventListener("scroll", this._onMessagesScroll);
@@ -74,6 +78,7 @@ class AbWhatsAppDashboardAction extends Component {
                 });
             }, 4000);
             this.scrollMessagesToBottom(true);
+            this.focusComposer();
         });
 
         onWillUnmount(() => {
@@ -213,6 +218,38 @@ class AbWhatsAppDashboardAction extends Component {
         return this.state.openMessageMenuId === message?.id;
     }
 
+    messageMenuStyle(message) {
+        if (!this.isMessageMenuOpen(message)) {
+            return "";
+        }
+        return `top:${this.state.openMessageMenuTop}px;left:${this.state.openMessageMenuLeft}px;`;
+    }
+
+    messageById(messageId) {
+        return (this.state.messages || []).find((item) => item.id === messageId) || null;
+    }
+
+    estimateMessageMenuHeight(messageId) {
+        const message = this.messageById(messageId);
+        if (!message) {
+            return 160;
+        }
+        let actionCount = 0;
+        if (this.canReply(message)) {
+            actionCount += 1;
+        }
+        if (this.canReact(message)) {
+            actionCount += 1;
+        }
+        if (this.canEdit(message)) {
+            actionCount += 1;
+        }
+        if (this.canDelete(message)) {
+            actionCount += 1;
+        }
+        return Math.max(42, actionCount * 34 + 8);
+    }
+
     isEditing(message) {
         return this.state.editingMessageId === message?.id;
     }
@@ -240,6 +277,80 @@ class AbWhatsAppDashboardAction extends Component {
         return forceDownload
             ? `/ab_whatsapp_api/media/${message.id}?download=1`
             : `/ab_whatsapp_api/media/${message.id}`;
+    }
+
+    messageTextParts(message) {
+        const rawText = (message?.text_content || "").toString();
+        if (!rawText) {
+            return [];
+        }
+
+        const regex = /(?:https?:\/\/|www\.)[^\s<]+/gi;
+        const parts = [];
+        let cursor = 0;
+        let match;
+        let index = 0;
+
+        while ((match = regex.exec(rawText)) !== null) {
+            const matched = match[0] || "";
+            const start = match.index;
+            const end = start + matched.length;
+            if (start > cursor) {
+                parts.push({
+                    key: `${message?.id || 0}-txt-${index}`,
+                    is_link: false,
+                    text: rawText.slice(cursor, start),
+                    href: "",
+                });
+                index += 1;
+            }
+
+            const cleaned = this.trimTrailingLinkPunctuation(matched);
+            const candidate = cleaned.core;
+            const href = candidate.startsWith("http://") || candidate.startsWith("https://")
+                ? candidate
+                : `https://${candidate}`;
+
+            if (candidate) {
+                parts.push({
+                    key: `${message?.id || 0}-lnk-${index}`,
+                    is_link: true,
+                    text: candidate,
+                    href: href,
+                });
+                index += 1;
+            }
+            if (cleaned.trailing) {
+                parts.push({
+                    key: `${message?.id || 0}-txt-${index}`,
+                    is_link: false,
+                    text: cleaned.trailing,
+                    href: "",
+                });
+                index += 1;
+            }
+            cursor = end;
+        }
+
+        if (cursor < rawText.length) {
+            parts.push({
+                key: `${message?.id || 0}-txt-${index}`,
+                is_link: false,
+                text: rawText.slice(cursor),
+                href: "",
+            });
+        }
+        return parts;
+    }
+
+    trimTrailingLinkPunctuation(value) {
+        let core = (value || "").trim();
+        let trailing = "";
+        while (core && /[),.;!?]$/.test(core)) {
+            trailing = `${core.slice(-1)}${trailing}`;
+            core = core.slice(0, -1);
+        }
+        return { core, trailing };
     }
 
     reactionLine(message) {
@@ -331,6 +442,28 @@ class AbWhatsAppDashboardAction extends Component {
         return this.state.showContactModal ? "abwa-modal" : "abwa-modal hidden";
     }
 
+    focusComposer() {
+        if (
+            !this.state.activeWaId ||
+            this.state.showContactModal ||
+            this.state.editingMessageId
+        ) {
+            return;
+        }
+        requestAnimationFrame(() => {
+            const input = this.composerRef.el;
+            if (!input) {
+                return;
+            }
+            if (document.activeElement === input) {
+                return;
+            }
+            input.focus({ preventScroll: true });
+            const cursor = (input.value || "").length;
+            input.setSelectionRange(cursor, cursor);
+        });
+    }
+
     async safe(fn) {
         try {
             await fn();
@@ -403,6 +536,7 @@ class AbWhatsAppDashboardAction extends Component {
         this.state.messages = messages || [];
         this.queueScrollToBottom(wasNearBottom || this._stickToBottom);
         this.setUpdatedNow();
+        this.focusComposer();
     }
 
     async selectContact(waId) {
@@ -460,6 +594,7 @@ class AbWhatsAppDashboardAction extends Component {
     async onRefreshClick() {
         await this.safe(async () => {
             await this.pollRefresh();
+            this.focusComposer();
         });
     }
 
@@ -572,9 +707,32 @@ class AbWhatsAppDashboardAction extends Component {
         const messageId = Number(ev?.currentTarget?.dataset?.messageId || 0);
         if (!messageId) {
             this.state.openMessageMenuId = null;
+            this.focusComposer();
             return;
         }
-        this.state.openMessageMenuId = this.state.openMessageMenuId === messageId ? null : messageId;
+        if (this.state.openMessageMenuId === messageId) {
+            this.state.openMessageMenuId = null;
+            this.focusComposer();
+            return;
+        }
+
+        const triggerRect = ev.currentTarget.getBoundingClientRect();
+        const menuWidth = 140;
+        const menuHeight = this.estimateMessageMenuHeight(messageId);
+        const margin = 8;
+        let left = triggerRect.right - menuWidth;
+        left = Math.max(margin, Math.min(left, window.innerWidth - menuWidth - margin));
+
+        let top = triggerRect.bottom + 6;
+        if (top + menuHeight > window.innerHeight - margin) {
+            top = triggerRect.top - menuHeight - 6;
+        }
+        top = Math.max(margin, top);
+
+        this.state.openMessageMenuTop = Math.round(top);
+        this.state.openMessageMenuLeft = Math.round(left);
+        this.state.openMessageMenuId = messageId;
+        this.focusComposer();
     }
 
     onReplyClick(ev) {
@@ -585,10 +743,12 @@ class AbWhatsAppDashboardAction extends Component {
             return;
         }
         this.state.replyToMetaMessageId = metaMessageId;
+        this.focusComposer();
     }
 
     onClearReplyClick() {
         this.state.replyToMetaMessageId = null;
+        this.focusComposer();
     }
 
     async onReactClick(ev) {
@@ -624,6 +784,18 @@ class AbWhatsAppDashboardAction extends Component {
     onCancelEditClick() {
         this.state.editingMessageId = null;
         this.state.editMessageText = "";
+        this.focusComposer();
+    }
+
+    async onComposerKeydown(ev) {
+        if (ev?.key !== "Enter" || ev?.shiftKey || ev?.isComposing) {
+            return;
+        }
+        ev.preventDefault();
+        await this.safe(async () => {
+            await this.sendComposer();
+        });
+        this.focusComposer();
     }
 
     async onSaveEditClick(ev) {
@@ -849,6 +1021,7 @@ class AbWhatsAppDashboardAction extends Component {
             await this.loadContacts();
             await this.loadConversation();
             this.queueScrollToBottom(true);
+            this.focusComposer();
         } finally {
             this.state.sendingComposer = false;
             this.state.sendingFile = false;

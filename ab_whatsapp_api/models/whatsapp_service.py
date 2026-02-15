@@ -1041,6 +1041,21 @@ class AbWhatsAppService(models.Model):
                         reaction_target_meta_message_id = (reaction_block.get("message_id") or "").strip() or None
                     elif message_type == "button":
                         text_content = (message.get("button") or {}).get("text")
+                    elif message_type == "location":
+                        location_block = message.get("location") or {}
+                        location_name = (location_block.get("name") or "").strip()
+                        location_address = (location_block.get("address") or "").strip()
+                        latitude = location_block.get("latitude")
+                        longitude = location_block.get("longitude")
+
+                        location_lines: list[str] = []
+                        if location_name:
+                            location_lines.append(location_name)
+                        if location_address and location_address != location_name:
+                            location_lines.append(location_address)
+                        if latitude is not None and longitude is not None:
+                            location_lines.append(f"https://maps.google.com/?q={latitude},{longitude}")
+                        text_content = "\n".join(line for line in location_lines if line) or _("Location")
                     elif message_type == "interactive":
                         text_content = str(message.get("interactive") or {})
 

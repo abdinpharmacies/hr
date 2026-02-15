@@ -110,7 +110,20 @@
                                                     class="abwa-main-row"
                                                 >
                                                     <p class="abwa-body" t-if="msg.text_content">
-                                                        <t t-esc="msg.text_content"/>
+                                                        <t t-foreach="messageTextParts(msg)" t-as="part" t-key="part.key">
+                                                            <a
+                                                                t-if="part.is_link"
+                                                                class="abwa-body-link"
+                                                                t-att-href="part.href"
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                            >
+                                                                <t t-esc="part.text"/>
+                                                            </a>
+                                                            <t t-else="">
+                                                                <t t-esc="part.text"/>
+                                                            </t>
+                                                        </t>
                                                     </p>
                                                     <div
                                                         t-if="hasMessageActions(msg)"
@@ -127,7 +140,11 @@
                                                         >
                                                             <i class="fa fa-chevron-down"></i>
                                                         </button>
-                                                        <div t-if="isMessageMenuOpen(msg)" class="abwa-message-menu">
+                                                        <div
+                                                            t-if="isMessageMenuOpen(msg)"
+                                                            class="abwa-message-menu"
+                                                            t-att-style="messageMenuStyle(msg)"
+                                                        >
                                                             <button
                                                                 t-if="canReply(msg)"
                                                                 type="button"
@@ -231,9 +248,11 @@
                             <textarea
                                 class="abwa-textarea"
                                 rows="3"
+                                t-ref="composerTextarea"
                                 t-model="state.composeMessage"
                                 placeholder="Type a message..."
                                 t-on-paste="onComposerPaste"
+                                t-on-keydown="onComposerKeydown"
                             />
 
                             <div t-if="state.showEmojiPanel" class="abwa-emoji-panel">
