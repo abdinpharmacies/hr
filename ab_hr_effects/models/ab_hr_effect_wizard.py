@@ -170,24 +170,25 @@ class AbHrEffectsWizard(models.Model):
     # @api.depends('effect_month_count')
     @api.depends('employee_id')
     def _compute_job_info_html(self):
-        accid = self.accid or ""
-        employee = self.employee_id.name or ""
-        job_title = self.job_title.name or ""
-        workplace = self.workplace.name or ""
+        for rec in self:
+            accid = rec.accid or ""
+            employee = rec.employee_id.name or ""
+            job_title = rec.job_title.name or ""
+            workplace = rec.workplace.name or ""
 
-        self.job_info_html = f"""
-            <div style="text-align: center; font-size: 16px; color: #333;">
-                <h2 style="margin-bottom: 10px; font-size: 32px; color: #888;">{accid}</h2>
-                <h2 style="margin-bottom: 20px; color: #17a2b8;">{employee}</h3>
-
-                <table style="margin: auto; border-collapse: collapse;">
-                    <tr>
-                        <td style="padding: 8px 16px; border: 1px solid #ccc; color: #17a2b8;">{job_title}</td>
-                        <td style="padding: 8px 16px; border: 1px solid #ccc; color: #17a2b8;">{workplace}</td>
-                    </tr>
-                </table>
-            </div>
-        """
+            rec.job_info_html = f"""
+                <div style="text-align: center; font-size: 16px; color: #333;">
+                    <h2 style="margin-bottom: 10px; font-size: 32px; color: #888;">{accid}</h2>
+                    <h2 style="margin-bottom: 20px; color: #17a2b8;">{employee}</h3>
+    
+                    <table style="margin: auto; border-collapse: collapse;">
+                        <tr>
+                            <td style="padding: 8px 16px; border: 1px solid #ccc; color: #17a2b8;">{job_title}</td>
+                            <td style="padding: 8px 16px; border: 1px solid #ccc; color: #17a2b8;">{workplace}</td>
+                        </tr>
+                    </table>
+                </div>
+            """
 
     @api.depends('effect_month_count', 'effect_payroll_year_count', 'monthly_max_effect', 'yearly_max_effect')
     def _compute_html_effects_info(self):
@@ -815,7 +816,8 @@ class AbHrEffectsWizard(models.Model):
                 and self.is_hourly_effect
                 and not self.basic_effect
                 and not self._has_any_attendance_time_effect()):
-            raise ValidationError("Shift change is not allowed unless the employee has an original assigned shift time.")
+            raise ValidationError(
+                "Shift change is not allowed unless the employee has an original assigned shift time.")
 
         if self.periodic_effect and self.effect_date and self.end_date:
             start = fields.Date.from_string(self.effect_date)
