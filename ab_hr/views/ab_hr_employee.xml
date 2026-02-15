@@ -35,6 +35,12 @@
                                     <div class="text-muted small">
                                         <i class="fa fa-user me-1"/><field name="parent_id" placeholder="Manager"/>
                                     </div>
+                                    <div class="text-muted small mt-1" t-if="record.supervision_type.raw_value">
+                                        <span class="badge text-bg-light">
+                                            <i class="fa fa-sitemap me-1"/>
+                                            <t t-esc="record.supervision_type.value"/>
+                                        </span>
+                                    </div>
                                     <div class="text-muted small">
                                         <field name="work_phone" placeholder="Phone"/> ·
                                         <field name="work_email" placeholder="Email"/>
@@ -90,6 +96,7 @@
                     <field name="department_id" optional="show"/>
                     <field name="parent_department_id" optional="show"/>
                     <field name="parent_id" optional="show"/>
+                    <field name="supervision_type" widget="badge" optional="show"/>
                     <field name="is_working" optional="show"/>
                     <field name="address_text" optional="show"/>
                     <field name="active" optional="show"/>
@@ -136,7 +143,7 @@
                                        groups="ab_hr.group_ab_hr_co"
                                        widget="boolean_toggle"/>
                                 <field name="parent_id"/>
-                                <field name="supervision_type"/>
+                                <field name="supervision_type" widget="badge" readonly="1"/>
                                 <field name="parent_department_id" optional="show"/>
 
                             </group>

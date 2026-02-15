@@ -221,6 +221,9 @@ class AbHrJobOccupied(models.Model):
             'domain': domain,
             'context': {
                 'default_employee_id': self.id,
+                'active_model': 'ab_hr_employee',
+                'active_id': self.id,
+                'active_ids': [self.id],
                 'sudo_wizard_create': True,
             },
         }
@@ -298,6 +301,9 @@ class AbHrJobOccupied(models.Model):
             'target': 'new',
             'context': {
                 'default_employee_id': self.id,
+                'active_model': 'ab_hr_employee',
+                'active_id': self.id,
+                'active_ids': [self.id],
                 'sudo_wizard_create': True,
             },
         }

@@ -285,7 +285,7 @@
                     <sheet>
                         <field name="basic_effect" invisible="1"/>
                         <field name="is_number" invisible="1"/>
-                        <field name="employee_id" invisible="1"/>
+                        <field name="employee_id" invisible="1" force_save="1"/>
                         <field name="is_hourly_effect" invisible="1"/>
                         <field name="is_dual_hour_effect" invisible="1"/>
                         <field name="is_reason_required" invisible="1"/>
@@ -1095,7 +1095,7 @@
                     <sheet>
                         <field name="basic_effect" invisible="1"/>
                         <field name="is_number" invisible="1"/>
-                        <field name="employee_id" invisible="1"/>
+                        <field name="employee_id" invisible="1" force_save="1"/>
                         <field name="is_hourly_effect" invisible="1"/>
                         <field name="is_dual_hour_effect" invisible="1"/>
                         <field name="is_reason_required" invisible="1"/>
@@ -1267,7 +1267,7 @@
                     <sheet>
                         <field name="basic_effect" invisible="1"/>
                         <field name="is_number" invisible="1"/>
-                        <field name="employee_id" invisible="1"/>
+                        <field name="employee_id" invisible="1" force_save="1"/>
                         <field name="is_hourly_effect" invisible="1"/>
                         <field name="is_dual_hour_effect" invisible="1"/>
                         <field name="is_reason_required" invisible="1"/>

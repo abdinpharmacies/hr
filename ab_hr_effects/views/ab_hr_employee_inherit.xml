@@ -18,7 +18,8 @@
                         <field name="effects_wiz_ids"
                                mode="list"
                                context="{'tree_view_ref': 'ab_hr_effects.ab_hr_effect_wizard_view_tree_employee',
-                                         'sudo_wizard_create': True}"
+                                         'sudo_wizard_create': True,
+                                         'default_employee_id': id}"
                                options="{'no_create': True, 'no_edit': True}"/>
                     </page>
                     <page name="effects" string="Applied Effects">

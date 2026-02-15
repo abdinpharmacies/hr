@@ -8,7 +8,8 @@ class AbHrEffectsWizard(models.Model):
     _description = 'ab_hr_effect_wizard'
     _inherit = 'ab_hr_effect_mixin'
 
-    employee_id = fields.Many2one('ab_hr_employee', string="Employee", readonly=True)
+    employee_id = fields.Many2one('ab_hr_employee', string="Employee", readonly=True,
+                                  default=lambda self: self._get_context_employee_id())
 
     effect_type_id = fields.Many2one('ab_hr_effect_type', string="Effect Type", required=True)
 
@@ -122,9 +123,30 @@ class AbHrEffectsWizard(models.Model):
 
     effect_line_ids = fields.One2many('ab_hr_effect', 'wizard_id', string='Effects')
 
+    def _get_context_employee_id(self):
+        ctx = self.env.context
+        employee_id = ctx.get('default_employee_id')
+        if employee_id:
+            return employee_id
+
+        params = ctx.get('params') or {}
+        if params.get('model') == 'ab_hr_employee' and params.get('id'):
+            return params['id']
+
+        if ctx.get('active_model') == 'ab_hr_employee':
+            if ctx.get('active_id'):
+                return ctx['active_id']
+            active_ids = ctx.get('active_ids') or []
+            if len(active_ids) == 1:
+                return active_ids[0]
+        return False
+
     @api.model_create_multi
     def create(self, vals_list):
+        context_employee_id = self._get_context_employee_id()
         for vals in vals_list:
+            if not vals.get('employee_id') and context_employee_id:
+                vals['employee_id'] = context_employee_id
             effect_type_id = vals.get('effect_type_id') or self.env.context.get('default_effect_type_id')
             if (effect_type_id
                     and vals.get('monthly_weekly_vacancies')
