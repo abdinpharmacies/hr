@@ -144,6 +144,7 @@
                                                             t-if="isMessageMenuOpen(msg)"
                                                             class="abwa-message-menu"
                                                             t-att-style="messageMenuStyle(msg)"
+                                                            t-att-data-menu-message-id="msg.id"
                                                         >
                                                             <button
                                                                 t-if="canReply(msg)"

@@ -49,6 +49,7 @@ class AbWhatsAppDashboardAction extends Component {
         this._recordedChunks = [];
         this._recordStream = null;
         this._onDocumentClick = null;
+        this._onDocumentKeydown = null;
         this._onMessagesScroll = null;
         this._stickToBottom = true;
 
@@ -61,6 +62,18 @@ class AbWhatsAppDashboardAction extends Component {
                 this.state.openMessageMenuId = null;
             };
             document.addEventListener("click", this._onDocumentClick);
+            this._onDocumentKeydown = (event) => {
+                if (event?.key !== "Escape") {
+                    return;
+                }
+                const closed = this.closePopups();
+                if (!closed) {
+                    return;
+                }
+                event.preventDefault();
+                event.stopPropagation();
+            };
+            document.addEventListener("keydown", this._onDocumentKeydown);
             this._onMessagesScroll = () => {
                 const box = this.messagesBoxRef.el;
                 if (!box) {
@@ -89,6 +102,10 @@ class AbWhatsAppDashboardAction extends Component {
             if (this._onDocumentClick) {
                 document.removeEventListener("click", this._onDocumentClick);
                 this._onDocumentClick = null;
+            }
+            if (this._onDocumentKeydown) {
+                document.removeEventListener("keydown", this._onDocumentKeydown);
+                this._onDocumentKeydown = null;
             }
             if (this._onMessagesScroll && this.messagesBoxRef.el) {
                 this.messagesBoxRef.el.removeEventListener("scroll", this._onMessagesScroll);
@@ -464,6 +481,38 @@ class AbWhatsAppDashboardAction extends Component {
         });
     }
 
+    closePopups() {
+        let closed = false;
+        if (this.state.openMessageMenuId) {
+            this.state.openMessageMenuId = null;
+            closed = true;
+        }
+        if (this.state.showEmojiPanel) {
+            this.state.showEmojiPanel = false;
+            closed = true;
+        }
+        if (this.state.showContactModal) {
+            this.state.showContactModal = false;
+            closed = true;
+        }
+        if (closed) {
+            this.focusComposer();
+        }
+        return closed;
+    }
+
+    focusMessageMenu(messageId) {
+        requestAnimationFrame(() => {
+            const target = document.querySelector(
+                `.o_ab_whatsapp_dashboard .abwa-message-menu[data-menu-message-id="${messageId}"] .abwa-message-menu-item`
+            );
+            if (!target || typeof target.focus !== "function") {
+                return;
+            }
+            target.focus({ preventScroll: true });
+        });
+    }
+
     async safe(fn) {
         try {
             await fn();
@@ -732,7 +781,7 @@ class AbWhatsAppDashboardAction extends Component {
         this.state.openMessageMenuTop = Math.round(top);
         this.state.openMessageMenuLeft = Math.round(left);
         this.state.openMessageMenuId = messageId;
-        this.focusComposer();
+        this.focusMessageMenu(messageId);
     }
 
     onReplyClick(ev) {
