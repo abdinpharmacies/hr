@@ -352,7 +352,13 @@ class AbdinSalesHeader(models.Model):
     employee_id = fields.Many2one(
         "ab_hr_employee",
         string="ePlus Employee",
-        domain=[("user_id", "!=", False), ("costcenter_id.eplus_serial", "!=", False)],
+        domain=lambda self: [
+            "|",
+            ("user_id", "=", self.env.user.id),
+            "&",
+            ("user_id", "!=", False),
+            ("costcenter_id.eplus_serial", "!=", False),
+        ],
         default=lambda self: self._default_employee_id(),
     )
 
@@ -643,7 +649,6 @@ class AbdinSalesHeader(models.Model):
         employee = Employee.search(
             [
                 ("user_id", "=", self.env.user.id),
-                ("costcenter_id.eplus_serial", "!=", False),
             ],
             limit=1,
         )

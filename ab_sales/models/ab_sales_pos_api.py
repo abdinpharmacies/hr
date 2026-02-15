@@ -9,6 +9,20 @@ class AbSalesPosApi(models.TransientModel):
     _description = "Sales POS API"
 
     @api.model
+    def pos_default_employee(self):
+        self._require_models("ab_hr_employee")
+        employee = self.env["ab_hr_employee"].sudo().search(
+            [("user_id", "=", self.env.user.id)],
+            limit=1,
+        )
+        if not employee:
+            return False
+        return {
+            "id": employee.id,
+            "name": employee.display_name or employee.name or "",
+        }
+
+    @api.model
     def _require_models(self, *model_names):
         missing = [m for m in model_names if m not in self.env.registry]
         if missing:
@@ -430,6 +444,8 @@ class AbSalesPosApi(models.TransientModel):
             raise UserError(_("Invalid payload."))
 
         header_vals = self._filter_vals("ab_sales_header", payload.get("header") or {})
+        if not header_vals.get("employee_id"):
+            header_vals.pop("employee_id", None)
         line_vals = payload.get("lines") or []
         token = (header_vals.get("pos_client_token") or "").strip()
         on_existing_token = (payload.get("on_existing_token") or "").strip().lower()

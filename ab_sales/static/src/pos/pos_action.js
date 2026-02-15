@@ -201,25 +201,17 @@ class AbSalesPosSubmitDialog extends Component {
             if (this.state.eplus_employee?.id) {
                 return;
             }
-            const uid = parseInt(session.user_id || 0, 10) || 0;
-            if (!uid) {
-                return;
-            }
             try {
-                const rows = await this.orm.searchRead(
-                    "ab_hr_employee",
-                    [
-                        ["user_id", "=", uid],
-                        ["costcenter_id.eplus_serial", "!=", false],
-                    ],
-                    ["name"],
-                    {limit: 1}
+                const employee = await this.orm.call(
+                    "ab_sales_pos_api",
+                    "pos_default_employee",
+                    [],
+                    {}
                 );
-                const employee = Array.isArray(rows) && rows.length ? rows[0] : null;
                 if (employee?.id) {
                     this.state.eplus_employee = {
                         id: employee.id,
-                        display_name: employee.name || "",
+                        display_name: employee.name || employee.display_name || "",
                     };
                 }
             } catch {
@@ -311,6 +303,16 @@ class AbSalesPosSubmitDialog extends Component {
     }
 
     employeeDomain() {
+        const uid = parseInt(session.user_id || 0, 10) || 0;
+        if (uid) {
+            return [
+                "|",
+                ["user_id", "=", uid],
+                "&",
+                ["user_id", "!=", false],
+                ["costcenter_id.eplus_serial", "!=", false],
+            ];
+        }
         return [
             ["user_id", "!=", false],
             ["costcenter_id.eplus_serial", "!=", false],
@@ -1398,7 +1400,7 @@ class AbSalesPosAction extends Component {
     }
 
     _buildSubmitHeader(bill) {
-        return {
+        const header = {
             store_id: bill.header.store_id,
             description: bill.header.description,
             customer_id: bill.header.customer_id,
@@ -1411,9 +1413,13 @@ class AbSalesPosAction extends Component {
             bill_customer_address: bill.header.bill_customer_address,
             customer_insurance_name: bill.header.customer_insurance_name,
             customer_insurance_number: bill.header.customer_insurance_number,
-            employee_id: bill.header.employee_id || false,
             pos_client_token: bill.header.pos_client_token,
         };
+        const employeeId = parseInt(bill.header.employee_id || 0, 10);
+        if (Number.isFinite(employeeId) && employeeId > 0) {
+            header.employee_id = employeeId;
+        }
+        return header;
     }
 
     storeValue() {
