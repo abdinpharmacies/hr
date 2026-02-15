@@ -786,6 +786,23 @@
                 </t>
 
                 <div class="o_ab_sales_pos_submit_section">
+                    <label class="form-label">ePlus Employee</label>
+                    <Many2One
+                            relation="'ab_hr_employee'"
+                            value="state.eplus_employee"
+                            update="onEmployeeUpdate"
+                            domain="employeeDomain"
+                            placeholder="'Select employee...'"
+                            canCreate="false"
+                            canCreateEdit="false"
+                            canQuickCreate="false"
+                            canOpen="false"
+                            canWrite="true"
+                            string="'ePlus Employee'"
+                    />
+                </div>
+
+                <div class="o_ab_sales_pos_submit_section">
                     <label class="form-label">Description</label>
                     <textarea class="form-control"
                               rows="3"
