@@ -528,7 +528,7 @@ class AbWhatsAppDashboardAction extends Component {
             await this.refreshHealth();
             await this.loadContacts();
             if (this.state.activeWaId) {
-                await this.loadConversation();
+                await this.loadConversation(true);
             }
         } finally {
             this.state.loading = false;
@@ -561,7 +561,7 @@ class AbWhatsAppDashboardAction extends Component {
         this.setUpdatedNow();
     }
 
-    async loadConversation() {
+    async loadConversation(forceScrollToBottom = false) {
         if (!this.state.activeWaId) {
             this.state.messages = [];
             return;
@@ -583,7 +583,7 @@ class AbWhatsAppDashboardAction extends Component {
             { wa_id: this.state.activeWaId, limit: 350 }
         );
         this.state.messages = messages || [];
-        this.queueScrollToBottom(wasNearBottom || this._stickToBottom);
+        this.queueScrollToBottom(forceScrollToBottom || wasNearBottom || this._stickToBottom);
         this.setUpdatedNow();
         this.focusComposer();
     }
@@ -595,7 +595,7 @@ class AbWhatsAppDashboardAction extends Component {
         this.state.activeWaId = waId;
         this._stickToBottom = true;
         this.clearComposerState();
-        await this.loadConversation();
+        await this.loadConversation(true);
     }
 
     clearComposerState() {
