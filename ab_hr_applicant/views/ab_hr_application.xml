@@ -9,7 +9,7 @@
                    <field name="mssql_app_id" />
                     <field name="name"/>
                     <field name="national_identity"/>
-                    <field name="required_job"/>
+                    <field name="job_id"/>
                     <field name="mobile"/>
                     <field name="governorate_id"/>
                     <field name="city_id"/>
@@ -53,7 +53,7 @@
                         <group>
                             <group string="Application">
                                 <field name="type_of_form"/>
-                                <field name="required_job"/>
+                                <field name="job_id"/>
                                 <field name="expected_salary"/>
                                 <field name="bconnect_experience"/>
                             </group>
@@ -150,7 +150,7 @@
 
                 <kanban class="o_kanban_small_column">
                     <field name="name"/>
-                    <field name="required_job"/>
+                    <field name="job_id"/>
                     <field name="mobile"/>
                     <field name="email"/>
                     <field name="last_action"/>
@@ -165,7 +165,7 @@
                                             <field name="name"/>
                                         </strong>
                                         <div class="text-muted small">
-                                            <field name="required_job"/>
+                                            <field name="job_id"/>
                                         </div>
                                     </div>
 

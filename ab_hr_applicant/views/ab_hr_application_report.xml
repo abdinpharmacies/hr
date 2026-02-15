@@ -22,7 +22,7 @@
                                     <th>Application Type</th>
                                     <td><t t-esc="o.type_of_form"/></td>
                                     <th>Required Job</th>
-                                    <td><t t-esc="o.required_job.name"/></td>
+                                    <td><t t-esc="o.job_id.name"/></td>
                                 </tr>
                                 <tr>
                                     <th>Expected Salary</th>

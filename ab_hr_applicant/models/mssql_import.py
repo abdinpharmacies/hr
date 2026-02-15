@@ -1149,7 +1149,7 @@ class AbHrApplication(models.Model):
 
                     "governorate_id": gov_id or False,
                     "city_id": city_id or False,
-                    "required_job": job_id or False,
+                    "job_id": job_id or False,
 
                     "morning": bool(data.get("W_Morning")),
                     "evening": bool(data.get("W_After")),

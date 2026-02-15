@@ -11,7 +11,7 @@ ALLOWED_FIELDS = {
     'governorate_id', 'city_id', 'address', 'religion',
     'mobile', 'telephone', 'email', 'gender', 'qualification',
     'nationality', 'graduate_date', 'marital_status',
-    'type_of_form', 'required_job', 'expected_salary',
+    'type_of_form', 'job_id', 'expected_salary',
     'bconnect_experience', 'morning', 'evening', 'after_midnight',
 }
 
@@ -62,7 +62,7 @@ class AbHrWebsiteApplication(http.Controller):
             if k in post:
                 vals[k] = post.get(k)
 
-        int_fields = ['governorate_id', 'city_id', 'nationality', 'required_job', 'expected_salary']
+        int_fields = ['governorate_id', 'city_id', 'nationality', 'job_id', 'expected_salary']
         for f in int_fields:
             if vals.get(f):
                 try:
@@ -82,7 +82,7 @@ class AbHrWebsiteApplication(http.Controller):
             'name', 'national_identity', 'birth_date', 'gender',
             'governorate_id', 'city_id', 'address', 'religion',
             'mobile', 'qualification', 'graduate_date', 'marital_status',
-            'type_of_form', 'required_job', 'expected_salary', 'nationality'
+            'type_of_form', 'job_id', 'expected_salary', 'nationality'
         ]
         for rf in required_fields:
             if not vals.get(rf):
@@ -146,7 +146,7 @@ class AbHrWebsiteApplication(http.Controller):
 
             existing = Application.search([
                 ('national_identity', '=', vals.get('national_identity')),
-                ('required_job', '=', vals.get('required_job')),
+                ('job_id', '=', vals.get('job_id')),
             ], limit=1)
 
             if existing:

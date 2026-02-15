@@ -113,7 +113,7 @@
 
                                     <div class="col-md-5">
                                         <label class="form-label">Required Job *</label>
-                                        <select class="form-select" name="required_job" required="required">
+                                        <select class="form-select" name="job_id" required="required">
                                             <option value="">Choose...</option>
                                             <t t-foreach="jobs" t-as="j">
                                                 <option t-att-value="j.id"  t-att-selected="'selected' if (selected_job_id and j.id == selected_job_id) else None">

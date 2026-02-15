@@ -45,7 +45,7 @@ class hrabdin(models.Model):
     experience_ids = fields.One2many('ab_hr_experience', 'applicant_id')
     trainingcourses_ids = fields.One2many('ab_hr_course', 'applicant_id')
     type_of_form = fields.Selection(selection=[('recruit', 'Recruit'), ('training', 'Training')], required=True)
-    required_job = fields.Many2one('ab_hr_job', required=True)
+    job_id = fields.Many2one('ab_hr_job', required=True)
     expected_salary = fields.Integer(required=True)
     bconnect_experience = fields.Boolean()
     morning = fields.Boolean(default=True)
@@ -75,7 +75,7 @@ class hrabdin(models.Model):
         return egypt.id
 
     # _sql_constraints = [
-    #     ('unique_Aplicant', 'unique (name,type_of_form,required_job)', 'Name must be unique!'),
+    #     ('unique_Aplicant', 'unique (name,type_of_form,job_id)', 'Name must be unique!'),
     # ]
 
     @api.depends("Interviews_ids", "Interviews_ids.action", "Interviews_ids.interview_date", "Interviews_ids.applicant_id")
