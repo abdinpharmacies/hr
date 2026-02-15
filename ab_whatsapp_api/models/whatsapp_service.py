@@ -580,6 +580,85 @@ class AbWhatsAppService(models.Model):
         return [self._serialize_message(message) for message in reversed(messages)]
 
     @api.model
+    def api_mark_incoming_read(self, wa_id: str, limit: int = 100) -> dict[str, Any]:
+        normalized_wa_id = self._normalize_wa_id(wa_id)
+        if not normalized_wa_id:
+            return {"ok": False, "reason": "invalid_wa_id", "attempted": 0, "updated": 0, "failed": 0}
+
+        contact = self.env["ab.whatsapp.contact"].sudo().search(
+            [("wa_id", "=", normalized_wa_id)],
+            limit=1,
+        )
+        if not contact:
+            return {"ok": True, "attempted": 0, "updated": 0, "failed": 0}
+
+        safe_limit = max(1, min(int(limit or 100), 300))
+        Message = self.env["ab.whatsapp.message"].sudo()
+        messages = Message.search(
+            [
+                ("contact_id", "=", contact.id),
+                ("direction", "=", "incoming"),
+                ("meta_message_id", "!=", False),
+                ("status", "!=", "read"),
+            ],
+            order="id asc",
+            limit=safe_limit,
+        )
+        if not messages:
+            return {"ok": True, "attempted": 0, "updated": 0, "failed": 0}
+
+        settings = self._settings()
+        token = settings["token"]
+        if not token:
+            return {
+                "ok": False,
+                "reason": "missing_token",
+                "attempted": 0,
+                "updated": 0,
+                "failed": len(messages),
+            }
+
+        headers = self._graph_headers(token)
+        default_phone_number_id = (settings["default_phone_number_id"] or "").strip()
+        attempted = 0
+        updated = 0
+        failed = 0
+
+        for message in messages:
+            message_meta_id = (message.meta_message_id or "").strip()
+            if not message_meta_id:
+                continue
+
+            sender_phone_number_id = (message.phone_number_id or "").strip() or default_phone_number_id
+            if not sender_phone_number_id:
+                failed += 1
+                continue
+
+            url = f"https://graph.facebook.com/{settings['api_version']}/{sender_phone_number_id}/messages"
+            payload = {
+                "messaging_product": "whatsapp",
+                "status": "read",
+                "message_id": message_meta_id,
+            }
+
+            attempted += 1
+            try:
+                self._post_graph_json(url, payload, headers)
+            except UserError:
+                failed += 1
+                continue
+
+            message.write({"status": "read"})
+            updated += 1
+
+        return {
+            "ok": failed == 0,
+            "attempted": attempted,
+            "updated": updated,
+            "failed": failed,
+        }
+
+    @api.model
     def api_upsert_contact(
         self,
         wa_id: str,

@@ -1,5 +1,6 @@
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
+from unittest.mock import patch
 
 
 @tagged("post_install", "-at_install")
@@ -111,6 +112,41 @@ class TestAbWhatsAppApi(TransactionCase):
         self.assertEqual(reaction_message.message_type, "reaction")
         self.assertEqual(reaction_message.reaction_target_meta_message_id, "wamid.REPLY_TARGET_1")
         self.assertEqual(reaction_message.text_content, "👍")
+
+    def test_mark_incoming_messages_as_read(self):
+        service = self.env["ab.whatsapp.service"].sudo()
+        wa_id = "201555000334"
+        message = service._create_message(
+            direction="incoming",
+            wa_id=wa_id,
+            phone_number_id="965292690006920",
+            message_type="text",
+            text_content="unread message",
+            status="received",
+            meta_message_id="wamid.READ_RECEIPT_1",
+            raw_payload={"test": True},
+        )
+
+        mocked_settings = {
+            "token": "test-token",
+            "default_phone_number_id": "965292690006920",
+            "verify_token": "verify",
+            "waba_id": "",
+            "api_version": "v22.0",
+        }
+        with patch.object(type(service), "_settings", return_value=mocked_settings), patch.object(
+            type(service), "_post_graph_json", return_value={"success": True}
+        ) as mock_post:
+            result = service.api_mark_incoming_read(wa_id=wa_id)
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["attempted"], 1)
+        self.assertEqual(result["updated"], 1)
+        self.assertEqual(result["failed"], 0)
+        self.assertEqual(mock_post.call_count, 1)
+
+        message.invalidate_recordset(["status"])
+        self.assertEqual(message.status, "read")
 
     def test_edit_and_delete_message_locally(self):
         service = self.env["ab.whatsapp.service"].sudo()

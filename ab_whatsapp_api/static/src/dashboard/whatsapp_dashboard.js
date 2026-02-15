@@ -384,6 +384,14 @@ class AbWhatsAppDashboardAction extends Component {
             this.state.messages = [];
             return;
         }
+        try {
+            await this.orm.call("ab.whatsapp.service", "api_mark_incoming_read", [], {
+                wa_id: this.state.activeWaId,
+                limit: 100,
+            });
+        } catch {
+            // Keep conversation loading even if read-receipt sync fails.
+        }
         const box = this.messagesBoxRef.el;
         const wasNearBottom = box ? this.isNearBottom(box) : true;
         const messages = await this.orm.call(
