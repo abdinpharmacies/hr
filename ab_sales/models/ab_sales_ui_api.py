@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 
 from odoo import api, fields, models, _
-from odoo.tools import config
 from odoo.exceptions import UserError
 
 
@@ -13,9 +12,6 @@ class AbSalesUiApi(models.TransientModel):
     _POS_PRINTER_PARAM = "ab_sales.pos_printer_name"
     _POS_RECEIPT_HEADER_PARAM = "ab_sales.pos_receipt_header"
     _POS_RECEIPT_FOOTER_PARAM = "ab_sales.pos_receipt_footer"
-    _ALLOWED_STORES_PARAM = "allowed_sales_stores_codes"
-    _DEFAULT_STORE_PARAM = "default_sales_store_code"
-
     @api.model
     def get_printer_settings(self):
         config = self.env["ir.config_parameter"].sudo()
@@ -44,9 +40,15 @@ class AbSalesUiApi(models.TransientModel):
 
     @api.model
     def get_sales_store_settings(self):
-        allowed_raw = config.get(self._ALLOWED_STORES_PARAM, "") or ""
-        allowed_codes = [code.strip() for code in allowed_raw.split(",") if code.strip()]
-        default_code = (config.get(self._DEFAULT_STORE_PARAM, "") or "").strip()
+        header_model = self.env["ab_sales_header"]
+        allowed_store_ids = header_model._get_allowed_store_ids()
+        default_store_id = header_model._get_default_store_id()
+        stores = self.env["ab_store"].browse(allowed_store_ids).exists()
+        allowed_codes = [code for code in stores.mapped("code") if code]
+        default_code = ""
+        if default_store_id:
+            default_store = self.env["ab_store"].browse(int(default_store_id)).exists()
+            default_code = (default_store.code or "").strip() if default_store else ""
         return {
             "allowed_store_codes": allowed_codes,
             "default_store_code": default_code,
