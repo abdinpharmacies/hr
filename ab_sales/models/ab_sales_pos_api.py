@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from odoo import api, models, _
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 
 
 class AbSalesPosApi(models.TransientModel):
@@ -467,6 +467,8 @@ class AbSalesPosApi(models.TransientModel):
                 raise UserError(_("Store %s is not allowed for sales.") % (store.display_name,))
         try:
             header = self.env["ab_sales_header"].create(header_vals)
+        except (UserError, ValidationError):
+            raise
         except Exception:
             if token:
                 existing = self.env["ab_sales_header"].search([("pos_client_token", "=", token)], limit=1)

@@ -698,6 +698,21 @@
         </Dialog>
     </t>
 
+    <t t-name="ab_sales.PosValidationDialog">
+        <Dialog title="props.title || 'Validation Error'" size="'md'">
+            <div class="o_ab_sales_pos_validation_dialog">
+                <div class="alert alert-danger d-flex flex-column gap-1 mb-0">
+                    <strong t-esc="props.title || 'Validation Error'"/>
+                    <span t-esc="props.message || ''"/>
+                    <span class="small">Please correct the data and try again.</span>
+                </div>
+                <div class="o_ab_sales_pos_submit_footer">
+                    <button class="btn btn-outline-secondary" type="button" t-on-click="close">Close</button>
+                </div>
+            </div>
+        </Dialog>
+    </t>
+
     <t t-name="ab_sales.PosSubmitDialog">
         <Dialog title="'Customer &amp; Contract'" size="'lg'">
             <div class="o_ab_sales_pos_submit_dialog">

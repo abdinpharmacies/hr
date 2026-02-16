@@ -179,6 +179,12 @@
   gap: 16px;
 }
 
+.o_ab_sales_pos_validation_dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .o_ab_sales_pos_duplicate_summary {
   padding: 12px 14px;
   border: 1px solid var(--pos-border);
@@ -1015,4 +1021,3 @@
   text-align: center;
   color: var(--pos-muted);
 }
-

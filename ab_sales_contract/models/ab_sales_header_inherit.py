@@ -41,15 +41,26 @@ class AbSalesHeaderContract(models.Model):
     # Contract validation
     # -------------------------------------------------------------------------
     def _ab_contract_validate(self):
+        missing_contract_serials = set()
         for rec in self:
             contract = rec.contract_id
-            if not contract:
+            if contract:
+                if not contract.active:
+                    raise ValidationError(_("The selected contract is not active."))
                 continue
+            customer_serial = rec.customer_id.eplus_serial
+            if customer_serial:
+                missing_contract_serials.add(str(customer_serial))
 
-            if not contract.active:
-                raise ValidationError(_("The selected contract is not active."))
+        if missing_contract_serials:
+            has_contract = self.env["ab_contract"].sudo().search(
+                [("eplus_cust_id", "in", list(missing_contract_serials))],
+                limit=1,
+            )
+            if has_contract:
+                raise ValidationError(_("Please choose contract from contract field not customer field"))
 
-    @api.constrains("contract_id")
+    @api.constrains('contract_id', 'customer_id')
     def _check_ab_contract_allowed(self):
         self._ab_contract_validate()
 

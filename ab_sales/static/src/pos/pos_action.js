@@ -720,6 +720,22 @@ class AbSalesPosDuplicateTokenDialog extends Component {
     }
 }
 
+class AbSalesPosValidationDialog extends Component {
+    static template = "ab_sales.PosValidationDialog";
+    static components = {Dialog};
+    static props = {
+        title: {type: String, optional: true},
+        message: {type: String, optional: true},
+        close: Function,
+    };
+
+    close() {
+        if (this.props.close) {
+            this.props.close();
+        }
+    }
+}
+
 class AbSalesPosAction extends Component {
     static template = "ab_sales.PosAction";
     static components = {
@@ -1352,6 +1368,13 @@ class AbSalesPosAction extends Component {
                 this.persistCache();
                 await this._submitBillInternal(bill);
             },
+        });
+    }
+
+    _openSubmitErrorDialog(message, title) {
+        this.dialog.add(AbSalesPosValidationDialog, {
+            title: title || "Submit failed",
+            message: message || "Submit failed.",
         });
     }
 
@@ -2876,8 +2899,8 @@ class AbSalesPosAction extends Component {
         const data = err.data || err?.response?.data || {};
         const rpcArgs = data?.["arguments"];
         return (
-            data?.message ||
             (Array.isArray(rpcArgs) && rpcArgs[0]) ||
+            data?.message ||
             err.message ||
             "Submit failed."
         );
@@ -2989,7 +3012,15 @@ class AbSalesPosAction extends Component {
                 }
             }
         } catch (err) {
-            this.notification.add(this._getRpcErrorMessage(err), {type: "danger"});
+            const message = this._getRpcErrorMessage(err);
+            const data = err?.data || err?.response?.data || {};
+            const errorName = data?.name || "";
+            const title = errorName.includes("ValidationError")
+                ? "Validation Error"
+                : errorName.includes("UserError")
+                    ? "Warning"
+                    : "Submit failed";
+            this._openSubmitErrorDialog(message, title);
         } finally {
             this.state.submitting = false;
         }
