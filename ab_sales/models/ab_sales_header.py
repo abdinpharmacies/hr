@@ -925,17 +925,17 @@ class AbdinSalesHeader(models.Model):
             except Exception as ex:
                 pass
 
-        # Use temp_col5 as an idempotency key to avoid duplicate header inserts.
+        # Use temp_col6 as an idempotency key to avoid duplicate header inserts.
         if rec.id:
-            temp_col5 = DB_SERIAL + rec.id
+            temp_col6 = DB_SERIAL + rec.id
             cur.execute(
                 f"""
                     SELECT TOP 1 sth_id
                     FROM sales_trans_h
-                    WHERE temp_col5 = {PARAM_STR} AND sto_id = {PARAM_STR}
+                    WHERE temp_col6 = {PARAM_STR} AND sto_id = {PARAM_STR}
                     ORDER BY sth_id DESC
                 """,
-                (temp_col5, int(rec.store_id.eplus_serial)),
+                (temp_col6, int(rec.store_id.eplus_serial)),
             )
             row = cur.fetchone()
             if row and row[0] is not None:
@@ -956,7 +956,7 @@ class AbdinSalesHeader(models.Model):
 
         insert_h_sql = f"""
             INSERT INTO sales_trans_h (
-                temp_col5, sto_id, cust_id, bill_typ, no_of_items, no_of_items_exc,
+                temp_col6, sto_id, cust_id, bill_typ, no_of_items, no_of_items_exc,
                 total_bill, temp_col8, total_bill_exc, total_dis_per, total_des_mon,
                 emp_id, sth_notice, sth_cash, sth_rest, sec_insert_uid, sth_flag,
                 sth_extra_expenses, total_bill_after_disc, total_bill_net,
@@ -983,9 +983,9 @@ class AbdinSalesHeader(models.Model):
             customer_serial = 66803
         else:
             customer_serial = 0
-        temp_col5 = DB_SERIAL + rec.id
+        temp_col6 = DB_SERIAL + rec.id
         h_params = (
-            int(temp_col5),  # temp_col5 (odoo header id for idempotency)
+            int(temp_col6),  # temp_col6 (odoo header id for idempotency)
             int(rec.store_id.eplus_serial),
             int(customer_serial),
             int(bill_typ),
