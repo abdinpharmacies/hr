@@ -1,0 +1,4 @@
+id,name,model_id/id,group_id/id,perm_read,perm_write,perm_create,perm_unlink
+access_ab_visit_report_admin,access_ab_visit_report_admin,model_ab_visit_report_report,ab_visit_report.group_ab_visit_report_admin,1,1,1,0
+access_ab_visit_report_user,access_ab_visit_report_user,model_ab_visit_report_report,ab_visit_report.group_ab_visit_report_user,1,1,1,0
+access_ab_visit_report_ro,access_ab_visit_report_ro,model_ab_visit_report_report,ab_visit_report.group_ab_visit_report_ro,1,0,0,0
