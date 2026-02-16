@@ -26,6 +26,7 @@
     'data': [
         'security/security_group.xml',
         'security/ir.model.access.csv',
+        'data/ab_replica_db_sequence.xml',
         'views/store.xml',
         'views/ab_replica_db.xml',
         'views/ab_store_ip.xml',
