@@ -13,6 +13,7 @@ class AbSalesPosApi(models.TransientModel):
     @api.model
     def pos_promotions(self, store_id=None, lines=None, applied_program_id=None):
         self._require_models("ab_sales_header", "ab_sales_line", "ab_promo_program", "ab_product_uom")
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
 
         def _safe_program_id(program):
             program_id = getattr(program, "id", None)
@@ -41,12 +42,17 @@ class AbSalesPosApi(models.TransientModel):
                 domain += ["|", ("store_ids", "=", False), ("store_ids", "in", header.store_id.id)]
             else:
                 domain += [("store_ids", "=", False)]
+            if "replica_db_ids" in Promo._fields:
+                if replica_db:
+                    domain += ["|", ("replica_db_ids", "=", False), ("replica_db_ids", "in", replica_db.id)]
+                else:
+                    domain += [("replica_db_ids", "=", False)]
 
             promos = Promo.search(domain, order="sequence,id")
             applicable = Promo.browse()
             for program in promos:
                 vis_scope = header._program_visibility_products(program)
-                if vis_scope & products_in_order:
+                if vis_scope & products_in_order and header._program_is_effective(program):
                     applicable |= program
             return applicable
 
