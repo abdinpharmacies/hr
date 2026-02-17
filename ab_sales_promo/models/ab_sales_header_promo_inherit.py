@@ -21,12 +21,17 @@ class AbSalesHeaderPromo(models.Model):
         - For 'specific_products': requires at least one discounted product.
         - For other types: requires explicit products or a products domain.
         - If program is restricted to stores, it must match header store_id.
+        - If program is restricted to replica DBs, current db_serial must match.
         """
         self.ensure_one()
         if not program:
             return False
         if program.store_ids and (not self.store_id or self.store_id not in program.store_ids):
             return False
+        if "replica_db_ids" in program._fields and program.replica_db_ids:
+            replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+            if not replica_db or replica_db not in program.replica_db_ids:
+                return False
 
         if program.apply_disc_on == 'specific_products':
             return bool(program.disc_specific_product_ids)
@@ -177,7 +182,7 @@ class AbSalesHeaderPromo(models.Model):
             applicable = self.env['ab_promo_program']
             for p in promos:
                 vis_scope = rec._program_visibility_products(p)
-                if vis_scope & products_in_order:
+                if vis_scope & products_in_order and rec._program_is_effective(p):
                     applicable |= p
 
             rec.available_program_ids = [(6, 0, applicable.ids)]

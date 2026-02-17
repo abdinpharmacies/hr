@@ -72,6 +72,7 @@ if (PosAction) {
                     store_id: storeId,
                     lines: payloadLines,
                     applied_program_id: target.promo.selected_id || false,
+                    manual_clear: !!target.promo.manual_clear,
                 });
                 if (requestId !== this._promoRequestId) {
                     return;

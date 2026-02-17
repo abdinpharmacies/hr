@@ -460,10 +460,10 @@ class AbSalesPosApi(models.TransientModel):
             header_vals.pop("pos_client_token", None)
         if not header_vals.get("store_id"):
             raise UserError(_("Store is required."))
-        allowed_codes = self.env["ab_sales_header"]._get_allowed_store_codes()
-        if allowed_codes:
+        allowed_store_ids = self.env["ab_sales_header"]._get_allowed_store_ids()
+        if allowed_store_ids:
             store = self.env["ab_store"].browse(int(header_vals["store_id"])).exists()
-            if store and store.code not in allowed_codes:
+            if store and store.id not in allowed_store_ids:
                 raise UserError(_("Store %s is not allowed for sales.") % (store.display_name,))
         try:
             header = self.env["ab_sales_header"].create(header_vals)

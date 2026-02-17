@@ -291,9 +291,6 @@ class AbdinSalesHeader(models.Model):
 
     repl_db = int(config.get('repl_db', 0)) or False
 
-    _ALLOWED_STORES_PARAM = "allowed_sales_stores_codes"
-    _DEFAULT_STORE_PARAM = "default_sales_store_code"
-
     store_id = fields.Many2one(
         'ab_store', required=True,
         domain=lambda self: self._get_allowed_store_domain(),
@@ -371,45 +368,41 @@ class AbdinSalesHeader(models.Model):
     )
 
     @api.model
-    def _get_allowed_store_codes(self):
-        param = config.get(self._ALLOWED_STORES_PARAM, "") or ""
-        codes = [code.strip() for code in param.split(",") if code.strip()]
-        return codes
+    def _get_allowed_store_ids(self):
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        if not replica_db:
+            return []
+        stores = replica_db.allowed_sales_store_ids.filtered("allow_sale")
+        return stores.ids
 
     @api.model
-    def _get_default_store_code(self):
-        return (config.get(self._DEFAULT_STORE_PARAM, "") or "").strip()
+    def _get_default_store_id(self):
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        if not replica_db:
+            return False
+        store = replica_db.default_sales_store_id
+        return store.id if store and store.allow_sale else False
 
     @api.model
     def _get_allowed_store_domain(self):
         domain = [("allow_sale", "=", True)]
-        codes = self._get_allowed_store_codes()
-        if codes:
-            domain.append(("code", "in", codes))
+        store_ids = self._get_allowed_store_ids()
+        if store_ids:
+            domain.append(("id", "in", store_ids))
         return domain
 
     @api.model
     def _default_sales_store_id(self):
-        Store = self.env["ab_store"]
-        codes = self._get_allowed_store_codes()
-        default_code = self._get_default_store_code()
-        if default_code and (not codes or default_code in codes):
-            store = Store.search([("allow_sale", "=", True), ("code", "=", default_code)], limit=1)
-            if store:
-                return store.id
-        if codes and len(codes) == 1:
-            store = Store.search([("allow_sale", "=", True), ("code", "=", codes[0])], limit=1)
-            if store:
-                return store.id
-        return False
+        default_store_id = self._get_default_store_id()
+        return default_store_id
 
     @api.constrains("store_id")
     def _check_store_allowed(self):
-        codes = self._get_allowed_store_codes()
-        if not codes:
+        store_ids = self._get_allowed_store_ids()
+        if not store_ids:
             return
         for rec in self:
-            if rec.store_id and rec.store_id.code not in codes:
+            if rec.store_id and rec.store_id.id not in store_ids:
                 raise UserError(_("Store %s is not allowed for sales.") % (rec.store_id.display_name,))
 
     _uniq_pos_client_token = models.Constraint(

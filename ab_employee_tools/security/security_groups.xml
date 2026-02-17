@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <data>
+
+        <record id="group_ab_employee_tools_user" model="res.groups">
+            <field name="name">Employee Tools User</field>
+            <field name="category_id" ref="base.module_category_hidden"/>
+        </record>
+
+        <record id="group_ab_employee_tools_admin" model="res.groups">
+            <field name="name">Employee Tools Admin</field>
+            <field name="category_id" ref="base.module_category_hidden"/>
+            <field name="implied_ids" eval="[(4, ref('ab_employee_tools.group_ab_employee_tools_user'))]"/>
+        </record>
+
+        <record id="group_ab_employee_tools_ro" model="res.groups">
+            <field name="name">Employee Tools Read Only</field>
+            <field name="category_id" ref="base.module_category_hidden"/>
+        </record>
+
+    </data>
+</odoo>
