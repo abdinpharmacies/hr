@@ -34,6 +34,14 @@ class AbPromoProgram(models.Model):
         string="Stores",
         help="Leave empty to apply to all stores."
     )
+    replica_db_ids = fields.Many2many(
+        comodel_name='ab_replica_db',
+        relation='ab_promo_program_replica_db_rel',
+        column1='promo_id',
+        column2='replica_db_id',
+        string="Replica Databases",
+        help="Leave empty to apply to all replica databases.",
+    )
     partner_ids = fields.Many2many('ab_customer', string="Allowed Customers")
     partner_domain = fields.Char(
         string="Partner Domain (safe_eval)",
