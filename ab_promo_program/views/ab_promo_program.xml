@@ -6,6 +6,7 @@
             <field name="model">ab_promo_program</field>
             <field name="arch" type="xml">
                 <list string="ab_promo_program_tree" multi_edit="1">
+                    <field name="display_name" optional="show"/>
                     <field name="name" optional="show"/>
                     <field name="status" optional="show"/>
                     <field name="sequence" optional="show"/>
@@ -81,6 +82,7 @@
                             <field name="sequence"/>
                             <field name="company_id"/>
                             <field name="store_ids" widget="many2many_tags"/>
+                            <field name="replica_db_ids" widget="many2many_tags"/>
                             <field name="currency_id"/>
                             <field name="rule_same_reward_qty"/>
                         </group>
