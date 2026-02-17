@@ -32,8 +32,13 @@ if (PosAction) {
             if (!bill || !bill.promo) {
                 return;
             }
-            const net = parseFloat(bill.promo.total_net_amount || 0) || 0;
-            if (net) {
+            const net = parseFloat(bill.promo.total_net_amount);
+            const hasPromoContext = !!(
+                bill.promo.applied_id
+                || bill.promo.selected_id
+                || (parseFloat(bill.promo.discount_amount || 0) || 0) > 0
+            );
+            if (hasPromoContext && Number.isFinite(net)) {
                 bill.total_net_amount = net;
                 if (persist) {
                     this.persistCache();
@@ -89,9 +94,13 @@ if (PosAction) {
                 target.promo.message = result?.promo_message || "";
                 target.promo.discount_amount = parseFloat(result?.promo_discount_amount || 0) || 0;
                 target.promo.total_after = parseFloat(result?.amount_total_after_promo || 0) || 0;
-                target.promo.total_net_amount = parseFloat(result?.total_net_amount || 0) || 0;
-                if (target.promo.total_net_amount) {
-                    target.total_net_amount = target.promo.total_net_amount;
+                const totalNetAmount = parseFloat(result?.total_net_amount);
+                if (Number.isFinite(totalNetAmount)) {
+                    target.promo.total_net_amount = totalNetAmount;
+                    target.total_net_amount = totalNetAmount;
+                } else {
+                    target.promo.total_net_amount = target.total_price || 0;
+                    target.total_net_amount = target.total_price || 0;
                 }
             } catch (err) {
                 const message = err?.message || "";

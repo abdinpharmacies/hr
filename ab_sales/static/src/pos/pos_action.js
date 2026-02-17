@@ -1192,6 +1192,7 @@ class AbSalesPosAction extends Component {
             selected_id: null,
             selected_name: "",
             manual_clear: false,
+            total_net_amount: 0,
             message: "",
             discount_amount: 0,
             total_after: 0,
@@ -1210,6 +1211,7 @@ class AbSalesPosAction extends Component {
         normalized.selected_id = Number.isFinite(selectedId) ? selectedId : null;
         normalized.selected_name = raw.selected_name || "";
         normalized.manual_clear = !!raw.manual_clear;
+        normalized.total_net_amount = parseFloat(raw.total_net_amount || 0) || 0;
         normalized.message = raw.message || "";
         normalized.discount_amount = parseFloat(raw.discount_amount || 0) || 0;
         normalized.total_after = parseFloat(raw.total_after || 0) || 0;
@@ -2615,6 +2617,7 @@ class AbSalesPosAction extends Component {
             return;
         }
         bill.promo = this._defaultPromo();
+        bill.total_net_amount = bill.total_price || 0;
         this.persistCache();
     }
 
@@ -2681,6 +2684,14 @@ class AbSalesPosAction extends Component {
             target.promo.message = result?.promo_message || "";
             target.promo.discount_amount = parseFloat(result?.promo_discount_amount || 0) || 0;
             target.promo.total_after = parseFloat(result?.amount_total_after_promo || 0) || 0;
+            const totalNetAmount = parseFloat(result?.total_net_amount);
+            if (Number.isFinite(totalNetAmount)) {
+                target.promo.total_net_amount = totalNetAmount;
+                target.total_net_amount = totalNetAmount;
+            } else {
+                target.promo.total_net_amount = target.total_price || 0;
+                target.total_net_amount = target.total_price || 0;
+            }
         } catch (err) {
             const message = err?.message || "";
             if (message.includes("does not exist")) {
