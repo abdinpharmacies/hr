@@ -1191,6 +1191,7 @@ class AbSalesPosAction extends Component {
             applied_name: "",
             selected_id: null,
             selected_name: "",
+            manual_clear: false,
             message: "",
             discount_amount: 0,
             total_after: 0,
@@ -1208,6 +1209,7 @@ class AbSalesPosAction extends Component {
         normalized.applied_name = raw.applied_name || "";
         normalized.selected_id = Number.isFinite(selectedId) ? selectedId : null;
         normalized.selected_name = raw.selected_name || "";
+        normalized.manual_clear = !!raw.manual_clear;
         normalized.message = raw.message || "";
         normalized.discount_amount = parseFloat(raw.discount_amount || 0) || 0;
         normalized.total_after = parseFloat(raw.total_after || 0) || 0;
@@ -2662,6 +2664,7 @@ class AbSalesPosAction extends Component {
                 store_id: storeId,
                 lines: payloadLines,
                 applied_program_id: target.promo.selected_id || false,
+                manual_clear: !!target.promo.manual_clear,
             });
             if (requestId !== this._promoRequestId) {
                 return;
@@ -2710,6 +2713,7 @@ class AbSalesPosAction extends Component {
             bill.promo.selected_id = programId;
             bill.promo.selected_name = program.display_name || program.name || "";
         }
+        bill.promo.manual_clear = false;
         if (bill.promo.applied_id !== bill.promo.selected_id) {
             bill.promo.applied_id = null;
             bill.promo.applied_name = "";
@@ -2728,6 +2732,7 @@ class AbSalesPosAction extends Component {
         bill.promo.applied_name = "";
         bill.promo.selected_id = null;
         bill.promo.selected_name = "";
+        bill.promo.manual_clear = true;
         bill.updated_at = new Date().toISOString();
         this.persistCache();
         this.refreshPromotions(bill);
