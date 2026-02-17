@@ -306,7 +306,7 @@ class AbSalesCashierApi(models.TransientModel):
                 break
 
         name_col = ""
-        for candidate in ("fcs_name", "name", "fcs_desc", "description", "fcs_title"):
+        for candidate in ("fcs_name_ar", "fcs_name", "name", "fcs_desc", "description", "fcs_title"):
             if candidate in columns:
                 name_col = candidate
                 break
