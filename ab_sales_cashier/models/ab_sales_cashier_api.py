@@ -1,12 +1,17 @@
 # -*- coding: utf-8 -*-
 
+from datetime import datetime
+
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
+
+PARAM_STR = "?"
 
 
 class AbSalesCashierApi(models.TransientModel):
     _name = "ab_sales_cashier_api"
     _description = "Sales Cashier API"
+    _inherit = ["ab_eplus_connect"]
 
     _POLL_MIN_PARAM = "ab_sales.cashier_poll_min_seconds"
     _POLL_MAX_PARAM = "ab_sales.cashier_poll_max_seconds"
@@ -30,6 +35,13 @@ class AbSalesCashierApi(models.TransientModel):
             return default
 
     @api.model
+    def _safe_float(self, value, default=0.0):
+        try:
+            return float(value)
+        except Exception:
+            return default
+
+    @api.model
     def _poll_range_seconds(self):
         params = self.env["ir.config_parameter"].sudo()
         min_seconds = self._safe_int(params.get_param(self._POLL_MIN_PARAM, "5"), 5)
@@ -39,62 +51,287 @@ class AbSalesCashierApi(models.TransientModel):
         return min_seconds, max_seconds
 
     @api.model
-    def _extract_optional_payment_method(self, header):
-        for field_name in ("payment_method_id", "payment_method", "payment_type", "payment_mode"):
-            if field_name not in header._fields:
-                continue
-            value = header[field_name]
-            if not value:
-                continue
-            if isinstance(value, models.BaseModel):
-                return value.display_name
-            return str(value)
-        return ""
+    def _serialize_datetime(self, value):
+        if not value:
+            return False
+        if isinstance(value, datetime):
+            return fields.Datetime.to_string(value)
+        return str(value)
 
     @api.model
-    def _header_summary(self, header):
-        header = header.sudo()
-        customer_name = (
-            header.bill_customer_name
-            or (header.customer_id.display_name if header.customer_id else "")
-            or header.new_customer_name
-            or ""
-        )
-        customer_phone = (
-            header.bill_customer_phone
-            or header.customer_phone
-            or header.customer_mobile
-            or header.new_customer_phone
-            or ""
-        )
-        amount = float(header.total_net_amount or header.total_price or 0.0)
+    def _store_domain_for_cashier(self):
+        header_model = self.env["ab_sales_header"]
+        domain = [("allow_sale", "=", True)]
+        allowed_store_ids = header_model._get_allowed_store_ids()
+        if allowed_store_ids:
+            domain.append(("id", "in", allowed_store_ids))
+        return domain
+
+    @api.model
+    def _default_store_id_for_cashier(self):
+        return self.env["ab_sales_header"]._get_default_store_id()
+
+    @api.model
+    def _get_cashier_store_settings(self):
+        header_model = self.env["ab_sales_header"]
         return {
-            "id": int(header.id),
-            "invoice_number": int(header.eplus_serial or header.id),
-            "status": header.status or "",
-            "create_date": header.create_date,
-            "write_date": header.write_date,
-            "customer_name": customer_name,
-            "customer_phone": customer_phone,
-            "total_amount": amount,
-            "item_count": int(header.number_of_products or len(header.line_ids)),
-            "store_name": header.store_id.display_name if header.store_id else "",
-            "note": header.description or "",
-            "payment_method": self._extract_optional_payment_method(header),
+            "allowed_store_ids": [int(x) for x in (header_model._get_allowed_store_ids() or [])],
+            "default_store_id": self._safe_int(header_model._get_default_store_id(), 0),
         }
 
     @api.model
-    def _line_payload(self, line):
+    def _coerce_store(self, store_id=None, required=False, require_connection=False):
+        Store = self.env["ab_store"].sudo()
+        domain = self._store_domain_for_cashier()
+        parsed_store_id = self._safe_int(store_id, 0)
+
+        store = Store.browse()
+        if parsed_store_id:
+            store = Store.search(domain + [("id", "=", parsed_store_id)], limit=1)
+        else:
+            default_store_id = self._safe_int(self._default_store_id_for_cashier(), 0)
+            if default_store_id:
+                store = Store.search(domain + [("id", "=", default_store_id)], limit=1)
+            if not store:
+                store = Store.search(domain, limit=1)
+
+        if required and not store:
+            raise UserError(_("No sales store is available for cashier."))
+
+        if store and require_connection:
+            if not store.ip1:
+                raise UserError(_("Store %s has no IP configured.") % (store.display_name,))
+            if not store.eplus_serial:
+                raise UserError(_("Store %s has no eplus serial configured.") % (store.display_name,))
+        return store
+
+    @api.model
+    def _bconnect_flag_to_status(self, flag):
+        value = (flag or "").strip().upper()
+        if value == "P":
+            return "pending"
+        if value == "C":
+            return "saved"
+        return value.lower() if value else ""
+
+    @api.model
+    def _pending_header_payload_from_bconnect(self, row, store):
+        invoice_id = self._safe_int(row.get("sth_id"), 0)
+        create_date = row.get("sec_insert_date")
+        write_date = row.get("sec_update_date") or create_date
+        total_amount = self._safe_float(row.get("total_bill_net"), 0.0)
+        if not total_amount:
+            total_amount = self._safe_float(row.get("total_bill"), 0.0)
         return {
-            "id": int(line.id),
-            "product_name": line.product_id.display_name if line.product_id else "",
-            "product_code": line.product_code or (line.product_id.code if line.product_id else ""),
-            "qty": float(line.qty or 0.0),
-            "qty_str": line.qty_str or "",
-            "uom_name": line.uom_id.name if line.uom_id else "",
-            "sell_price": float(line.sell_price or 0.0),
-            "net_amount": float(line.net_amount or 0.0),
+            "id": invoice_id,
+            "invoice_number": invoice_id,
+            "status": self._bconnect_flag_to_status(row.get("sth_flag")),
+            "create_date": self._serialize_datetime(create_date),
+            "write_date": self._serialize_datetime(write_date),
+            "customer_name": (row.get("customer_name") or "").strip(),
+            "customer_phone": (row.get("customer_phone") or "").strip(),
+            "total_amount": total_amount,
+            "item_count": self._safe_int(row.get("no_of_items"), 0),
+            "store_name": store.display_name if store else "",
+            "note": row.get("sth_notice") or "",
+            "payment_method": "",
         }
+
+    @api.model
+    def _line_payload_from_bconnect(self, row):
+        qty = self._safe_float(row.get("qnty"), 0.0)
+        sell_price = self._safe_float(row.get("itm_sell"), 0.0)
+        net_amount = self._safe_float(row.get("line_total_net"), 0.0)
+        if not net_amount:
+            net_amount = (qty * sell_price) - self._safe_float(row.get("itm_dis_mon"), 0.0)
+        itm_unit = self._safe_int(row.get("itm_unit"), 0)
+        return {
+            "id": self._safe_int(row.get("std_id"), 0),
+            "product_name": row.get("product_name") or "",
+            "product_code": row.get("itm_code") or str(self._safe_int(row.get("itm_id"), 0)),
+            "qty": qty,
+            "qty_str": str(qty),
+            "uom_name": str(itm_unit) if itm_unit else "",
+            "sell_price": sell_price,
+            "net_amount": net_amount,
+        }
+
+    @api.model
+    def _fetch_pending_headers_from_bconnect(self, store, limit):
+        sql = f"""
+            SELECT TOP ({int(limit)})
+                h.sth_id,
+                h.sth_flag,
+                h.no_of_items,
+                h.total_bill,
+                h.total_bill_net,
+                h.sth_notice,
+                h.sec_insert_date,
+                h.sec_update_date,
+                COALESCE(
+                    NULLIF(LTRIM(RTRIM(c.cust_name_ar)), ''),
+                    ''
+                ) AS customer_name,
+                COALESCE(
+                    NULLIF(LTRIM(RTRIM(cd.cd_tel)), ''),
+                    NULLIF(LTRIM(RTRIM(c.cust_mobile)), ''),
+                    NULLIF(LTRIM(RTRIM(c.cust_tel)), ''),
+                    ''
+                ) AS customer_phone
+            FROM sales_trans_h h WITH (NOLOCK)
+            LEFT JOIN customer c WITH (NOLOCK)
+                ON c.cust_id = h.cust_id
+            LEFT JOIN customer_delivery cd WITH (NOLOCK)
+                ON cd.cd_cust_id = c.cust_id AND cd.cd_id = 1
+            WHERE h.sth_flag = 'P'
+              AND h.sto_id = {PARAM_STR}
+            ORDER BY h.sec_insert_date DESC, h.sth_id DESC
+        """
+        with self.connect_eplus(
+            server=store.ip1,
+            param_str=PARAM_STR,
+            charset="CP1256",
+            propagate_error=True,
+        ) as conn:
+            with conn.cursor(as_dict=True) as cur:
+                cur.execute(sql, (int(store.eplus_serial),))
+                return cur.fetchall() or []
+
+    @api.model
+    def _fetch_invoice_snapshot_header_from_bconnect(self, store, invoice_id):
+        sql = f"""
+            SELECT TOP (1)
+                h.sth_id,
+                h.sth_flag,
+                h.no_of_items,
+                h.total_bill,
+                h.total_bill_net,
+                h.sth_notice,
+                h.sec_insert_date,
+                h.sec_update_date,
+                COALESCE(
+                    NULLIF(LTRIM(RTRIM(c.cust_name_ar)), ''),
+                    ''
+                ) AS customer_name,
+                COALESCE(
+                    NULLIF(LTRIM(RTRIM(cd.cd_tel)), ''),
+                    NULLIF(LTRIM(RTRIM(c.cust_mobile)), ''),
+                    NULLIF(LTRIM(RTRIM(c.cust_tel)), ''),
+                    ''
+                ) AS customer_phone
+            FROM sales_trans_h h WITH (NOLOCK)
+            LEFT JOIN customer c WITH (NOLOCK)
+                ON c.cust_id = h.cust_id
+            LEFT JOIN customer_delivery cd WITH (NOLOCK)
+                ON cd.cd_cust_id = c.cust_id AND cd.cd_id = 1
+            WHERE h.sth_id = {PARAM_STR}
+              AND h.sto_id = {PARAM_STR}
+        """
+        with self.connect_eplus(
+            server=store.ip1,
+            param_str=PARAM_STR,
+            charset="CP1256",
+            propagate_error=True,
+        ) as conn:
+            with conn.cursor(as_dict=True) as cur:
+                cur.execute(sql, (int(invoice_id), int(store.eplus_serial)))
+                rows = cur.fetchall() or []
+                return rows[0] if rows else {}
+
+    @api.model
+    def _fetch_pending_lines_from_bconnect(self, store, invoice_id):
+        sql = f"""
+            SELECT
+                d.std_id,
+                d.itm_id,
+                d.qnty,
+                d.itm_sell,
+                d.itm_dis_mon,
+                d.itm_unit,
+                i.itm_code,
+                COALESCE(
+                    NULLIF(LTRIM(RTRIM(i.itm_name_ar)), ''),
+                    CONVERT(varchar(32), d.itm_id)
+                ) AS product_name,
+                (ISNULL(d.qnty, 0) * ISNULL(d.itm_sell, 0)) - ISNULL(d.itm_dis_mon, 0) AS line_total_net
+            FROM sales_trans_d d WITH (NOLOCK)
+            LEFT JOIN item_catalog i WITH (NOLOCK)
+                ON i.itm_id = d.itm_id
+            WHERE d.sth_id = {PARAM_STR}
+            ORDER BY d.std_id
+        """
+        with self.connect_eplus(
+            server=store.ip1,
+            param_str=PARAM_STR,
+            charset="CP1256",
+            propagate_error=True,
+        ) as conn:
+            with conn.cursor(as_dict=True) as cur:
+                cur.execute(sql, (int(invoice_id),))
+                return cur.fetchall() or []
+
+    @api.model
+    def _save_pending_invoice_in_bconnect(self, store, invoice_id):
+        current_flag = ""
+        result_status = "not_found"
+        select_sql = f"""
+            SELECT TOP (1) sth_flag
+            FROM sales_trans_h WITH (UPDLOCK, ROWLOCK)
+            WHERE sth_id = {PARAM_STR}
+              AND sto_id = {PARAM_STR}
+        """
+        update_sql = f"""
+            UPDATE sales_trans_h WITH (ROWLOCK)
+               SET sth_flag = 'C',
+                   sec_update_uid = {PARAM_STR},
+                   sec_update_date = GETDATE()
+             WHERE sth_id = {PARAM_STR}
+               AND sto_id = {PARAM_STR}
+        """
+        with self.connect_eplus(
+            server=store.ip1,
+            param_str=PARAM_STR,
+            charset="CP1256",
+            autocommit=False,
+            propagate_error=True,
+        ) as conn:
+            try:
+                with conn.cursor(as_dict=True) as cur:
+                    cur.execute(select_sql, (int(invoice_id), int(store.eplus_serial)))
+                    rows = cur.fetchall() or []
+                    if rows:
+                        current_flag = (rows[0].get("sth_flag") or "").strip().upper()
+                    if not rows:
+                        result_status = "not_found"
+                    elif current_flag == "C":
+                        result_status = "already_saved"
+                    elif current_flag != "P":
+                        result_status = "invalid_status"
+                    else:
+                        cur.execute(
+                            update_sql,
+                            (1, int(invoice_id), int(store.eplus_serial)),
+                        )
+                        result_status = "saved"
+                if result_status == "saved":
+                    conn.commit()
+                else:
+                    conn.rollback()
+            except Exception:
+                conn.rollback()
+                raise
+        return result_status, current_flag
+
+    @api.model
+    def _sync_odoo_header_status(self, store, invoice_id):
+        Header = self.env["ab_sales_header"].sudo()
+        headers = Header.search([
+            ("store_id", "=", store.id),
+            ("eplus_serial", "=", int(invoice_id)),
+            ("status", "=", "pending"),
+        ])
+        if headers:
+            headers.write({"status": "saved"})
 
     @api.model
     def get_cashier_bootstrap(self):
@@ -103,6 +340,7 @@ class AbSalesCashierApi(models.TransientModel):
         printer = {}
         if "ab_sales_ui_api" in self.env.registry:
             printer = self.env["ab_sales_ui_api"].sudo().get_printer_settings()
+        store_settings = self._get_cashier_store_settings()
         return {
             "branch_name": self.env.company.display_name or self.env.company.name or "",
             "device_name": self.env.user.name or "",
@@ -111,79 +349,80 @@ class AbSalesCashierApi(models.TransientModel):
             "printer_name": printer.get("printer_name", ""),
             "receipt_header": printer.get("receipt_header", ""),
             "receipt_footer": printer.get("receipt_footer", ""),
+            "allowed_store_ids": store_settings["allowed_store_ids"],
+            "default_store_id": store_settings["default_store_id"] or False,
             "server_time": fields.Datetime.now(),
         }
 
     @api.model
-    def get_pending_invoices(self, limit=300):
+    def get_pending_invoices(self, limit=300, store_id=None):
         self._require_cashier_access()
         limit = self._safe_int(limit, 300)
         limit = max(20, min(2000, limit))
-        headers = self.env["ab_sales_header"].search(
-            [("status", "=", "pending")],
-            order="create_date desc, id desc",
-            limit=limit,
-        )
-        payload = [self._header_summary(header) for header in headers]
+        store = self._coerce_store(store_id=store_id, required=True, require_connection=True)
+        rows = self._fetch_pending_headers_from_bconnect(store=store, limit=limit)
+        payload = [self._pending_header_payload_from_bconnect(row, store) for row in rows]
         return {
             "invoices": payload,
             "total_pending": len(payload),
+            "store_id": store.id,
+            "store_name": store.display_name,
             "server_time": fields.Datetime.now(),
         }
 
     @api.model
-    def get_invoice_snapshot(self, invoice_id):
+    def get_invoice_snapshot(self, invoice_id, store_id=None):
         self._require_cashier_access()
         invoice_id = self._safe_int(invoice_id, 0)
         if not invoice_id:
             raise UserError(_("Invalid invoice id."))
-        header = self.env["ab_sales_header"].browse(invoice_id).exists()
-        if not header:
+        store = self._coerce_store(store_id=store_id, required=True, require_connection=True)
+        header_row = self._fetch_invoice_snapshot_header_from_bconnect(store=store, invoice_id=invoice_id)
+        if not header_row:
             raise UserError(_("Invoice not found."))
-        lines = header.line_ids.sorted(key=lambda line: line.id)
-        snapshot = self._header_summary(header)
-        snapshot["lines"] = [self._line_payload(line) for line in lines]
+        lines_rows = self._fetch_pending_lines_from_bconnect(store=store, invoice_id=invoice_id)
+        snapshot = self._pending_header_payload_from_bconnect(header_row, store)
+        snapshot["lines"] = [self._line_payload_from_bconnect(row) for row in lines_rows]
         snapshot["line_count"] = len(snapshot["lines"])
+        if not snapshot["total_amount"] and snapshot["lines"]:
+            snapshot["total_amount"] = sum(line.get("net_amount", 0.0) for line in snapshot["lines"])
         return snapshot
 
     @api.model
-    def save_pending_invoice(self, invoice_id, request_id=None):
+    def save_pending_invoice(self, invoice_id, request_id=None, store_id=None):
         self._require_cashier_access()
         invoice_id = self._safe_int(invoice_id, 0)
         if not invoice_id:
             raise UserError(_("Invalid invoice id."))
+        store = self._coerce_store(store_id=store_id, required=True, require_connection=True)
+        status, current_flag = self._save_pending_invoice_in_bconnect(store=store, invoice_id=invoice_id)
 
-        self.env.cr.execute(
-            "SELECT status FROM ab_sales_header WHERE id = %s FOR UPDATE",
-            (invoice_id,),
-        )
-        row = self.env.cr.fetchone()
-        if not row:
+        if status == "not_found":
             raise UserError(_("Invoice not found."))
 
-        current_status = row[0] or ""
-        if current_status == "saved":
+        if status == "saved":
+            self._sync_odoo_header_status(store=store, invoice_id=invoice_id)
+            return {
+                "status": "saved",
+                "invoice_id": invoice_id,
+                "request_id": request_id or "",
+                "saved_at": fields.Datetime.now(),
+                "store_id": store.id,
+            }
+
+        if status == "already_saved":
             return {
                 "status": "already_saved",
                 "invoice_id": invoice_id,
                 "request_id": request_id or "",
                 "saved_at": fields.Datetime.now(),
-            }
-        if current_status != "pending":
-            return {
-                "status": "invalid_status",
-                "invoice_id": invoice_id,
-                "request_id": request_id or "",
-                "current_status": current_status,
+                "store_id": store.id,
             }
 
-        header = self.env["ab_sales_header"].sudo().browse(invoice_id).exists()
-        if not header:
-            raise UserError(_("Invoice not found."))
-        header.write({"status": "saved"})
         return {
-            "status": "saved",
+            "status": "invalid_status",
             "invoice_id": invoice_id,
             "request_id": request_id or "",
-            "saved_at": fields.Datetime.now(),
+            "current_status": current_flag or "",
+            "store_id": store.id,
         }
