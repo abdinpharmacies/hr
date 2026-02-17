@@ -101,6 +101,71 @@ class AbSalesCashierStoreDialog extends Component {
     }
 }
 
+class AbSalesCashierWalletDialog extends Component {
+    static template = "ab_sales.CashierWalletDialog";
+    static components = { Dialog };
+    static props = {
+        wallets: Array,
+        defaultWalletId: { optional: true },
+        onSelect: Function,
+        close: Function,
+    };
+
+    setup() {
+        const firstId = toNumber((this.props.wallets || [])[0]?.id, 0);
+        this._done = false;
+        this.state = useState({
+            walletId: toNumber(this.props.defaultWalletId, firstId) || firstId || 0,
+        });
+        this.onWalletChange = this.onWalletChange.bind(this);
+        this.walletLabel = this.walletLabel.bind(this);
+        this.confirm = this.confirm.bind(this);
+        this.cancel = this.cancel.bind(this);
+        onWillUnmount(() => {
+            if (!this._done && this.props.onSelect) {
+                this.props.onSelect(false);
+            }
+        });
+    }
+
+    onWalletChange(ev) {
+        this.state.walletId = toNumber(ev.target.value, 0);
+    }
+
+    walletLabel(wallet) {
+        const name = String(wallet?.name || `#${wallet?.id || ""}`).trim();
+        const balance = toNumber(wallet?.balance, 0).toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+        });
+        return `${name} (${balance})`;
+    }
+
+    confirm() {
+        const walletId = toNumber(this.state.walletId, 0);
+        if (!walletId) {
+            return;
+        }
+        this._done = true;
+        if (this.props.onSelect) {
+            this.props.onSelect(walletId);
+        }
+        if (this.props.close) {
+            this.props.close();
+        }
+    }
+
+    cancel() {
+        this._done = true;
+        if (this.props.onSelect) {
+            this.props.onSelect(false);
+        }
+        if (this.props.close) {
+            this.props.close();
+        }
+    }
+}
+
 class AbSalesCashierAction extends Component {
     static template = "ab_sales.CashierAction";
 
@@ -159,6 +224,7 @@ class AbSalesCashierAction extends Component {
         this.storeDomain = this.storeDomain.bind(this);
         this.openStoreDialog = this.openStoreDialog.bind(this);
         this.applyStoreSelection = this.applyStoreSelection.bind(this);
+        this.chooseWalletForSave = this.chooseWalletForSave.bind(this);
 
         useExternalListener(window, "keydown", this.onKeyDown, { capture: true });
 
@@ -367,6 +433,38 @@ class AbSalesCashierAction extends Component {
         this._clearInvoicesState();
         if (refresh) {
             await this.refreshPending({ manual: true });
+        }
+    }
+
+    async chooseWalletForSave() {
+        const selectedStoreId = toNumber(this.state.selectedStoreId, 0);
+        if (!selectedStoreId) {
+            this.notification.add("Select a store first.", { type: "warning" });
+            return null;
+        }
+        try {
+            const payload = await this.orm.call("ab_sales_cashier_api", "get_store_wallets", [], {
+                store_id: selectedStoreId,
+            });
+            const wallets = Array.isArray(payload?.wallets)
+                ? payload.wallets.filter((wallet) => toNumber(wallet?.id, 0))
+                : [];
+            if (!wallets.length) {
+                this.notification.add("No wallets found for this store.", { type: "warning" });
+                return null;
+            }
+            return await new Promise((resolve) => {
+                this.dialog.add(AbSalesCashierWalletDialog, {
+                    wallets,
+                    defaultWalletId: toNumber(payload?.default_wallet_id, toNumber(wallets[0]?.id, 0)),
+                    onSelect: (walletId) => resolve(toNumber(walletId, 0) || null),
+                });
+            });
+        } catch (err) {
+            this.notification.add(this._rpcError(err, "Failed to load wallets."), {
+                type: "danger",
+            });
+            return null;
         }
     }
 
@@ -607,6 +705,10 @@ class AbSalesCashierAction extends Component {
         if (!snapshot?.id) {
             return;
         }
+        const walletId = await this.chooseWalletForSave();
+        if (!walletId) {
+            return;
+        }
         this.state.isSaving = true;
         this.state.saveError = "";
         const callRequestId = requestId(`cashier_save_${snapshot.id}`);
@@ -614,6 +716,7 @@ class AbSalesCashierAction extends Component {
             const result = await this.orm.call("ab_sales_cashier_api", "save_pending_invoice", [snapshot.id], {
                 request_id: callRequestId,
                 store_id: selectedStoreId,
+                wallet_id: walletId,
             });
             const status = result?.status || "";
             if (status === "saved" || status === "already_saved") {

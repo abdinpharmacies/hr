@@ -58,20 +58,22 @@ class TestCashierApi(TransactionCase):
             patch.object(
                 model_cls,
                 "_save_pending_invoice_in_bconnect",
-                side_effect=[("saved", "P"), ("already_saved", "C")],
+                side_effect=[("saved", "P", 150.5), ("already_saved", "C", 0.0)],
             ),
         ):
             payload = api.get_pending_invoices(limit=200, store_id=self.store.id)
             invoice_ids = {row["id"] for row in payload["invoices"]}
             self.assertIn(900001, invoice_ids)
 
-            result = api.save_pending_invoice(900001, request_id="req_1", store_id=self.store.id)
+            result = api.save_pending_invoice(900001, request_id="req_1", store_id=self.store.id, wallet_id=7)
             self.assertEqual(result["status"], "saved")
+            self.assertEqual(result["wallet_id"], 7)
+            self.assertEqual(result["collected_amount"], 150.5)
 
             self.local_pending_header.invalidate_cache(["status"])
             self.assertEqual(self.local_pending_header.status, "saved")
 
-            second_result = api.save_pending_invoice(900001, request_id="req_2", store_id=self.store.id)
+            second_result = api.save_pending_invoice(900001, request_id="req_2", store_id=self.store.id, wallet_id=7)
             self.assertEqual(second_result["status"], "already_saved")
 
     def test_invoice_snapshot_from_bconnect(self):
@@ -110,7 +112,24 @@ class TestCashierApi(TransactionCase):
             self.assertEqual(snapshot["line_count"], 1)
             self.assertEqual(snapshot["lines"][0]["product_code"], "ITM-555")
 
+    def test_wallets_for_store(self):
+        api = self.env["ab_sales_cashier_api"].with_user(self.cashier_user)
+        model_cls = type(api)
+        with patch.object(
+            model_cls,
+            "_fetch_store_wallets_from_bconnect",
+            return_value=[
+                {"id": 11, "name": "Main Wallet", "balance": 1000.0},
+                {"id": 12, "name": "Second Wallet", "balance": 50.0},
+            ],
+        ):
+            payload = api.get_store_wallets(store_id=self.store.id)
+            self.assertEqual(payload["default_wallet_id"], 11)
+            self.assertEqual(len(payload["wallets"]), 2)
+
     def test_cashier_access_required(self):
         api = self.env["ab_sales_cashier_api"].with_user(self.normal_user)
         with self.assertRaises(AccessError):
             api.get_pending_invoices(store_id=self.store.id)
+        with self.assertRaises(AccessError):
+            api.get_store_wallets(store_id=self.store.id)

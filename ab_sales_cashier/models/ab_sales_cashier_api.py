@@ -271,18 +271,141 @@ class AbSalesCashierApi(models.TransientModel):
                 return cur.fetchall() or []
 
     @api.model
-    def _save_pending_invoice_in_bconnect(self, store, invoice_id):
+    def _extract_scalar_row_value(self, row, key, index=0):
+        if isinstance(row, dict):
+            return row.get(key)
+        try:
+            return row[index]
+        except Exception:
+            return None
+
+    @api.model
+    def _table_columns(self, cur, table_name):
+        cur.execute(
+            f"""
+                SELECT LOWER(COLUMN_NAME) AS column_name
+                FROM INFORMATION_SCHEMA.COLUMNS
+                WHERE TABLE_NAME = {PARAM_STR}
+            """,
+            (table_name,),
+        )
+        rows = cur.fetchall() or []
+        columns = set()
+        for row in rows:
+            value = self._extract_scalar_row_value(row, "column_name", 0)
+            if value:
+                columns.add(str(value).lower())
+        return columns
+
+    @api.model
+    def _wallet_table_mapping(self, columns):
+        balance_col = ""
+        for candidate in ("fcs_current_balance", "current_balance", "balance"):
+            if candidate in columns:
+                balance_col = candidate
+                break
+
+        name_col = ""
+        for candidate in ("fcs_name", "name", "fcs_desc", "description", "fcs_title"):
+            if candidate in columns:
+                name_col = candidate
+                break
+
+        active_col = ""
+        for candidate in ("fcs_active", "active", "is_active"):
+            if candidate in columns:
+                active_col = candidate
+                break
+
+        store_col = ""
+        for candidate in ("fcs_sto_id", "sto_id", "store_id", "fcs_store_id"):
+            if candidate in columns:
+                store_col = candidate
+                break
+
+        return {
+            "balance_col": balance_col,
+            "name_col": name_col,
+            "active_col": active_col,
+            "store_col": store_col,
+        }
+
+    @api.model
+    def _fetch_store_wallets_from_bconnect(self, store):
+        with self.connect_eplus(
+            server=store.ip1,
+            param_str=PARAM_STR,
+            charset="CP1256",
+            propagate_error=True,
+        ) as conn:
+            with conn.cursor(as_dict=True) as cur:
+                columns = self._table_columns(cur, "F_Cash_Store")
+                if "fcs_id" not in columns:
+                    return []
+
+                mapping = self._wallet_table_mapping(columns)
+                name_expr = mapping["name_col"] or "CONVERT(varchar(64), fcs_id)"
+                balance_expr = mapping["balance_col"] or "0"
+                where_parts = ["1 = 1"]
+                params = []
+                if mapping["active_col"]:
+                    where_parts.append(
+                        f"COALESCE(NULLIF(CONVERT(varchar(8), {mapping['active_col']}), ''), '1') "
+                        f"NOT IN ('0', 'False', 'false', 'N', 'n')"
+                    )
+                if mapping["store_col"]:
+                    where_parts.append(f"{mapping['store_col']} = {PARAM_STR}")
+                    params.append(int(store.eplus_serial))
+
+                sql = f"""
+                    SELECT
+                        fcs_id,
+                        {name_expr} AS wallet_name,
+                        ISNULL({balance_expr}, 0) AS wallet_balance
+                    FROM F_Cash_Store WITH (NOLOCK)
+                    WHERE {' AND '.join(where_parts)}
+                    ORDER BY fcs_id
+                """
+                cur.execute(sql, tuple(params))
+                rows = cur.fetchall() or []
+                wallets = []
+                for row in rows:
+                    wallet_id = self._safe_int(row.get("fcs_id"), 0)
+                    if not wallet_id:
+                        continue
+                    wallets.append({
+                        "id": wallet_id,
+                        "name": (row.get("wallet_name") or str(wallet_id)).strip() or str(wallet_id),
+                        "balance": self._safe_float(row.get("wallet_balance"), 0.0),
+                    })
+                return wallets
+
+    @api.model
+    def _save_pending_invoice_in_bconnect(self, store, invoice_id, wallet_id):
         current_flag = ""
+        collected_amount = 0.0
         result_status = "not_found"
+        wallet_id = self._safe_int(wallet_id, 0)
+        if not wallet_id:
+            raise UserError(_("Wallet is required."))
+
         select_sql = f"""
-            SELECT TOP (1) sth_flag
+            SELECT TOP (1)
+                sth_flag,
+                total_bill_net,
+                total_bill,
+                emp_id,
+                sto_id,
+                sth_pc_name
             FROM sales_trans_h WITH (UPDLOCK, ROWLOCK)
             WHERE sth_id = {PARAM_STR}
               AND sto_id = {PARAM_STR}
         """
-        update_sql = f"""
+        update_header_sql = f"""
             UPDATE sales_trans_h WITH (ROWLOCK)
                SET sth_flag = 'C',
+                   sth_cash = {PARAM_STR},
+                   sth_rest = 0,
                    sec_update_uid = {PARAM_STR},
                    sec_update_date = GETDATE()
              WHERE sth_id = {PARAM_STR}
@@ -297,10 +420,17 @@ class AbSalesCashierApi(models.TransientModel):
         ) as conn:
             try:
                 with conn.cursor(as_dict=True) as cur:
+                    wallet_columns = self._table_columns(cur, "F_Cash_Store")
+                    wallet_mapping = self._wallet_table_mapping(wallet_columns)
+                    balance_col = wallet_mapping["balance_col"]
+                    if not balance_col:
+                        raise UserError(_("Wallet balance field was not found in F_Cash_Store table."))
+
                     cur.execute(select_sql, (int(invoice_id), int(store.eplus_serial)))
                     rows = cur.fetchall() or []
+                    header_row = rows[0] if rows else {}
                     if rows:
-                        current_flag = (rows[0].get("sth_flag") or "").strip().upper()
+                        current_flag = (header_row.get("sth_flag") or "").strip().upper()
                     if not rows:
                         result_status = "not_found"
                     elif current_flag == "C":
@@ -308,9 +438,87 @@ class AbSalesCashierApi(models.TransientModel):
                     elif current_flag != "P":
                         result_status = "invalid_status"
                     else:
+                        total_bill_net = self._safe_float(header_row.get("total_bill_net"), 0.0)
+                        total_bill = self._safe_float(header_row.get("total_bill"), 0.0)
+                        collected_amount = total_bill_net or total_bill
+                        emp_id = self._safe_int(header_row.get("emp_id"), 1) or 1
+                        sto_eplus_serial = self._safe_int(header_row.get("sto_id"), int(store.eplus_serial))
+                        pc_name = (header_row.get("sth_pc_name") or self.env.user.login or "ODOO").strip()
+
+                        wallet_where = [f"fcs_id = {PARAM_STR}"]
+                        wallet_params = [int(wallet_id)]
+                        if wallet_mapping["store_col"]:
+                            wallet_where.append(f"{wallet_mapping['store_col']} = {PARAM_STR}")
+                            wallet_params.append(sto_eplus_serial)
+
                         cur.execute(
-                            update_sql,
-                            (1, int(invoice_id), int(store.eplus_serial)),
+                            f"""
+                                SELECT TOP (1) fcs_id
+                                FROM F_Cash_Store WITH (UPDLOCK, ROWLOCK)
+                                WHERE {' AND '.join(wallet_where)}
+                            """,
+                            tuple(wallet_params),
+                        )
+                        wallet_rows = cur.fetchall() or []
+                        if not wallet_rows:
+                            raise UserError(_("Selected wallet was not found for this store."))
+
+                        cur.execute(
+                            f"""
+                                UPDATE F_Cash_Store WITH (ROWLOCK)
+                                   SET {balance_col} = ISNULL({balance_col}, 0) + {PARAM_STR}
+                                 WHERE {' AND '.join(wallet_where)}
+                            """,
+                            tuple([collected_amount] + wallet_params),
+                        )
+
+                        collect_note = _("Sales collection for invoice #%s") % (int(invoice_id),)
+                        cur.execute(
+                            f"""
+                                INSERT INTO F_Transaction_Header (
+                                    fh_trans_type, fh_trans_type2, fh_code,
+                                    fh_value, fh_From_type, fh_from_id,
+                                    fh_to_type, fh_to_id, fh_notes,
+                                    sec_insert_uid, fh_actual_date,
+                                    fh_computer, fh_actual_cashier_id,
+                                    fh_form_type, fh_sto_id, fh_cost_sto_id
+                                )
+                                VALUES (1, 1, '', {PARAM_STR},
+                                        '1', 0,
+                                        '3', {PARAM_STR}, {PARAM_STR},
+                                        {PARAM_STR}, GETDATE(),
+                                        {PARAM_STR}, {PARAM_STR},
+                                        1, {PARAM_STR}, 0)
+                            """,
+                            (
+                                collected_amount,
+                                int(wallet_id),
+                                collect_note,
+                                emp_id,
+                                pc_name,
+                                emp_id,
+                                sto_eplus_serial,
+                            ),
+                        )
+                        cur.execute("SELECT CAST(@@IDENTITY AS BIGINT) AS fh_id")
+                        trx_rows = cur.fetchall() or []
+                        fh_id = self._safe_int(
+                            self._extract_scalar_row_value(trx_rows[0], "fh_id", 0) if trx_rows else 0,
+                            0,
+                        )
+                        if fh_id:
+                            cur.execute(
+                                f"""
+                                    UPDATE F_Transaction_Header
+                                       SET fh_code = fh_id
+                                     WHERE fh_id = {PARAM_STR}
+                                """,
+                                (int(fh_id),),
+                            )
+
+                        cur.execute(
+                            update_header_sql,
+                            (collected_amount, emp_id, int(invoice_id), int(store.eplus_serial)),
                         )
                         result_status = "saved"
                 if result_status == "saved":
@@ -320,7 +528,7 @@ class AbSalesCashierApi(models.TransientModel):
             except Exception:
                 conn.rollback()
                 raise
-        return result_status, current_flag
+        return result_status, current_flag, collected_amount
 
     @api.model
     def _sync_odoo_header_status(self, store, invoice_id):
@@ -389,13 +597,29 @@ class AbSalesCashierApi(models.TransientModel):
         return snapshot
 
     @api.model
-    def save_pending_invoice(self, invoice_id, request_id=None, store_id=None):
+    def get_store_wallets(self, store_id=None):
+        self._require_cashier_access()
+        store = self._coerce_store(store_id=store_id, required=True, require_connection=True)
+        wallets = self._fetch_store_wallets_from_bconnect(store=store)
+        return {
+            "wallets": wallets,
+            "default_wallet_id": wallets[0]["id"] if wallets else False,
+            "store_id": store.id,
+            "store_name": store.display_name,
+        }
+
+    @api.model
+    def save_pending_invoice(self, invoice_id, request_id=None, store_id=None, wallet_id=None):
         self._require_cashier_access()
         invoice_id = self._safe_int(invoice_id, 0)
         if not invoice_id:
             raise UserError(_("Invalid invoice id."))
         store = self._coerce_store(store_id=store_id, required=True, require_connection=True)
-        status, current_flag = self._save_pending_invoice_in_bconnect(store=store, invoice_id=invoice_id)
+        status, current_flag, collected_amount = self._save_pending_invoice_in_bconnect(
+            store=store,
+            invoice_id=invoice_id,
+            wallet_id=wallet_id,
+        )
 
         if status == "not_found":
             raise UserError(_("Invoice not found."))
@@ -408,6 +632,8 @@ class AbSalesCashierApi(models.TransientModel):
                 "request_id": request_id or "",
                 "saved_at": fields.Datetime.now(),
                 "store_id": store.id,
+                "wallet_id": self._safe_int(wallet_id, 0) or False,
+                "collected_amount": collected_amount,
             }
 
         if status == "already_saved":
@@ -417,6 +643,7 @@ class AbSalesCashierApi(models.TransientModel):
                 "request_id": request_id or "",
                 "saved_at": fields.Datetime.now(),
                 "store_id": store.id,
+                "wallet_id": self._safe_int(wallet_id, 0) or False,
             }
 
         return {
