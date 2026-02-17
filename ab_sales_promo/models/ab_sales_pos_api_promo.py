@@ -11,9 +11,13 @@ class AbSalesPosApi(models.TransientModel):
     _inherit = "ab_sales_pos_api"
 
     @api.model
-    def pos_promotions(self, store_id=None, lines=None, applied_program_id=None):
+    def pos_promotions(self, store_id=None, lines=None, applied_program_id=None, manual_clear=False):
         self._require_models("ab_sales_header", "ab_sales_line", "ab_promo_program", "ab_product_uom")
         replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        if isinstance(manual_clear, str):
+            manual_clear = (manual_clear or "").strip().lower() in ("1", "true", "yes", "on")
+        else:
+            manual_clear = bool(manual_clear)
 
         def _safe_program_id(program):
             program_id = getattr(program, "id", None)
@@ -181,7 +185,7 @@ class AbSalesPosApi(models.TransientModel):
                 header.applied_program_ids = [(6, 0, [promo_id])]
                 header.promo_manual_override = True
 
-        if not header.applied_program_ids:
+        if not header.applied_program_ids and not manual_clear:
             _auto_apply_single_program(header, available_programs)
 
         header._compute_amounts()
