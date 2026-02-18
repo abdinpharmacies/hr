@@ -20,6 +20,7 @@ const POS_SCALE_BREAKPOINT = 1000;
 const POS_SCALE_VALUE = 0.8;
 const BARCODE_START_KEY = "F12";
 const BARCODE_END_KEY = "Enter";
+const PRODUCT_FILTER_PREFS_PREFIX = "ab_sales_pos_product_filters_v1";
 
 const getViewportRect = () => {
     if (typeof window === "undefined") {
@@ -144,6 +145,8 @@ class AbSalesPosSubmitDialog extends Component {
     static components = {Dialog, Many2One};
     static props = {
         bill: Object,
+        preferredBillName: {type: String, optional: true},
+        preferredBillAddress: {type: String, optional: true},
         onSubmit: Function,
         onDraft: {type: Function, optional: true},
         onCustomerApply: {type: Function, optional: true},
@@ -154,11 +157,13 @@ class AbSalesPosSubmitDialog extends Component {
         this.orm = useService("orm");
         this.dialog = useService("dialog");
         const header = this.props.bill?.header || {};
-        const billCustomerName = header.bill_customer_name || header.customer_name || "";
+        const preferredBillName = (this.props.preferredBillName || "").trim();
+        const preferredBillAddress = (this.props.preferredBillAddress || "").trim();
+        const billCustomerName = preferredBillName || header.bill_customer_name || header.customer_name || "";
         const billCustomerPhone =
             header.bill_customer_phone || header.customer_phone || header.customer_mobile || "";
         const billCustomerAddress =
-            header.bill_customer_address || header.invoice_address || header.customer_address || "";
+            preferredBillAddress || header.bill_customer_address || header.invoice_address || header.customer_address || "";
         const employeeId = parseInt(header.employee_id || header.eplus_employee_id || 0, 10);
         const employeeName = (header.employee_name || header.eplus_employee_name || "").trim();
         this.state = useState({
@@ -881,6 +886,8 @@ class AbSalesPosAction extends Component {
         this.action = useService("action");
 
         this.cacheKey = `${CACHE_PREFIX}_${session.user_id || 0}`;
+        this.productFilterPrefsKey = `${PRODUCT_FILTER_PREFS_PREFIX}_${session.user_id || 0}`;
+        const savedProductHasPosBalanceOnly = this._loadSavedPosBalanceOnly();
         const viewport = getViewportRect();
         const defaultRect = {
             left: Math.round(viewport.width * 0.05),
@@ -901,7 +908,7 @@ class AbSalesPosAction extends Component {
             productResults: [],
             productQuery: "",
             productHasBalanceOnly: true,
-            productHasPosBalanceOnly: true,
+            productHasPosBalanceOnly: savedProductHasPosBalanceOnly,
             selectionIndex: -1,
             qtyBuffer: "",
             qtyBufferProductId: null,
@@ -1036,6 +1043,7 @@ class AbSalesPosAction extends Component {
         this.copyLastAddress = this.copyLastAddress.bind(this);
         this.activeCustomerPhone = this.activeCustomerPhone.bind(this);
         this.pinnedResultsCount = this.pinnedResultsCount.bind(this);
+        this._savePosBalanceOnly = this._savePosBalanceOnly.bind(this);
 
         this.shortcutHandlers = new Map([
             ["ArrowDown", this._onHotkeyArrowDown.bind(this)],
@@ -1118,6 +1126,33 @@ class AbSalesPosAction extends Component {
             }
         } catch {
             this.state.bills = [];
+        }
+    }
+
+    _loadSavedPosBalanceOnly() {
+        try {
+            const raw = localStorage.getItem(this.productFilterPrefsKey);
+            if (!raw) {
+                return true;
+            }
+            const payload = JSON.parse(raw);
+            if (typeof payload?.productHasPosBalanceOnly === "boolean") {
+                return payload.productHasPosBalanceOnly;
+            }
+        } catch {
+            // Ignore broken local preference payload.
+        }
+        return true;
+    }
+
+    _savePosBalanceOnly(value) {
+        try {
+            const payload = {
+                productHasPosBalanceOnly: !!value,
+            };
+            localStorage.setItem(this.productFilterPrefsKey, JSON.stringify(payload));
+        } catch {
+            // Ignore localStorage write failures.
         }
     }
 
@@ -1255,11 +1290,21 @@ class AbSalesPosAction extends Component {
     }
 
     _extractPhoneCandidate(value) {
-        const digits = String(value || "").replace(/\D/g, "");
-        if (digits.length !== 11) {
+        let digits = String(value || "").replace(/\D/g, "");
+        if (!digits) {
             return "";
         }
-        if (!digits.startsWith("01")) {
+        if (digits.startsWith("0020") && digits.length >= 14) {
+            digits = `0${digits.slice(4)}`;
+        } else if (digits.startsWith("20") && digits.length >= 12) {
+            digits = `0${digits.slice(2)}`;
+        } else if (digits.length === 10 && digits.startsWith("1")) {
+            digits = `0${digits}`;
+        }
+        if (digits.length > 11 && digits.startsWith("0")) {
+            digits = digits.slice(-11);
+        }
+        if (digits.length !== 11 || !digits.startsWith("01")) {
             return "";
         }
         return digits;
@@ -1296,9 +1341,7 @@ class AbSalesPosAction extends Component {
         this.state.loadingCustomerInsights = true;
         try {
             const result = await this.orm.call("ab_sales_ui_api", "pos_customer_insights", [], {
-                store_id: bill.header.store_id,
                 customer_phone: phone,
-                customer_name: bill.header.bill_customer_name || bill.header.customer_name || "",
             });
             if (requestId !== this._customerInsightsRequestId) {
                 return;
@@ -1335,14 +1378,12 @@ class AbSalesPosAction extends Component {
     async openCustomerInvoicesDialog() {
         const bill = this.currentBill;
         const phone = this.activeCustomerPhone(bill);
-        const storeId = bill?.header?.store_id || null;
-        if (!phone || !storeId) {
+        if (!phone) {
             this.notification.add("Select a customer with phone number first.", {type: "warning"});
             return;
         }
         try {
             const invoices = await this.orm.call("ab_sales_ui_api", "pos_customer_invoices", [], {
-                store_id: storeId,
                 customer_phone: phone,
                 limit: 20,
             });
@@ -1624,6 +1665,8 @@ class AbSalesPosAction extends Component {
         }
         this.dialog.add(AbSalesPosSubmitDialog, {
             bill,
+            preferredBillName: this.state.customerInsights?.customer?.name || "",
+            preferredBillAddress: this.state.customerInsights?.customer?.last_address || "",
             onSubmit: async (payload) => {
                 await this._applySubmitDialog(bill, payload);
                 await this._submitBillInternal(bill);
@@ -2024,6 +2067,7 @@ class AbSalesPosAction extends Component {
 
     onProductHasPosBalanceChange(ev) {
         this.state.productHasPosBalanceOnly = !!ev.target.checked;
+        this._savePosBalanceOnly(this.state.productHasPosBalanceOnly);
         this.searchProducts(this.state.productQuery.trim());
     }
 

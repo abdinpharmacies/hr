@@ -233,7 +233,37 @@ class AbSalesUiApi(models.TransientModel):
 
     @api.model
     def _normalize_phone(self, phone):
-        return "".join(ch for ch in str(phone or "") if ch.isdigit())
+        digits = "".join(ch for ch in str(phone or "") if ch.isdigit())
+        if not digits:
+            return ""
+        if digits.startswith("0020") and len(digits) >= 14:
+            digits = "0" + digits[4:]
+        elif digits.startswith("20") and len(digits) >= 12:
+            digits = "0" + digits[2:]
+        elif len(digits) == 10 and digits.startswith("1"):
+            digits = "0" + digits
+        if len(digits) > 11 and digits.startswith("0"):
+            digits = digits[-11:]
+        if len(digits) == 11 and digits.startswith("01"):
+            return digits
+        return digits
+
+    @api.model
+    def _phone_variants(self, phone):
+        normalized = self._normalize_phone(phone)
+        raw_digits = "".join(ch for ch in str(phone or "") if ch.isdigit())
+        out = []
+        for candidate in [normalized, raw_digits]:
+            candidate = (candidate or "").strip()
+            if not candidate or candidate in out:
+                continue
+            out.append(candidate)
+        if normalized and len(normalized) == 11 and normalized.startswith("01"):
+            suffix = normalized[1:]
+            for candidate in [f"20{suffix}", f"0020{suffix}"]:
+                if candidate not in out:
+                    out.append(candidate)
+        return out
 
     @api.model
     def _resolve_store_id(self, header_id=None, store_id=None):
@@ -267,10 +297,10 @@ class AbSalesUiApi(models.TransientModel):
         if store_id:
             domain.append(("store_id", "=", int(store_id)))
         if rank_scope == "customer":
-            phone = self._normalize_phone(customer_phone)
-            if not phone:
+            phone_variants = self._phone_variants(customer_phone)
+            if not phone_variants:
                 return []
-            domain.append(("customer_phone", "=", phone))
+            domain.append(("customer_phone", "in", phone_variants))
         else:
             domain.append(("customer_phone", "=", ""))
         if product_ids:
@@ -317,10 +347,10 @@ class AbSalesUiApi(models.TransientModel):
     @api.model
     def _customer_last_headers(self, customer_phone, store_id=None, limit=2):
         self._require_models("ab_sales_header")
-        phone = self._normalize_phone(customer_phone)
-        if not phone:
+        phone_variants = self._phone_variants(customer_phone)
+        if not phone_variants:
             return self.env["ab_sales_header"]
-        params = [phone]
+        params = [phone_variants]
         where_store = ""
         if store_id:
             where_store = " AND store_id = %s"
@@ -331,7 +361,7 @@ class AbSalesUiApi(models.TransientModel):
             SELECT id
             FROM ab_sales_header
             WHERE status IN ('pending', 'saved')
-              AND regexp_replace(COALESCE(bill_customer_phone, ''), '[^0-9]', '', 'g') = %s
+              AND regexp_replace(COALESCE(bill_customer_phone, ''), '[^0-9]', '', 'g') = ANY(%s)
               {where_store}
             ORDER BY create_date DESC, id DESC
             LIMIT %s
@@ -603,7 +633,7 @@ class AbSalesUiApi(models.TransientModel):
             source_map = source_map or {}
             product_ids = [int(r.get("id") or 0) for r in rows if r.get("id")]
             customer_rank_rows = self._rank_rows(
-                "customer", 90, store_id=store_id, customer_phone=customer_phone, product_ids=product_ids
+                "customer", 90, store_id=None, customer_phone=customer_phone, product_ids=product_ids
             )
             branch_rank_rows = self._rank_rows("branch", 30, store_id=store_id, product_ids=product_ids)
             customer_map = self._rank_map_by_product(customer_rank_rows)
@@ -635,7 +665,7 @@ class AbSalesUiApi(models.TransientModel):
                 rank_rows = self._rank_rows(
                     "customer",
                     90,
-                    store_id=store_id,
+                    store_id=None,
                     customer_phone=customer_phone,
                     product_ids=[row["id"] for row in rows if row.get("id")],
                 )
@@ -650,11 +680,11 @@ class AbSalesUiApi(models.TransientModel):
 
         if customer_phone:
             frequent_rows = self._rank_rows(
-                "customer", 90, store_id=store_id, customer_phone=customer_phone, limit=12
+                "customer", 90, store_id=None, customer_phone=customer_phone, limit=12
             )
             frequent_ids = [row["product_id"] for row in frequent_rows]
             recent_ids = self._recent_customer_product_ids(
-                customer_phone, store_id=store_id, invoice_limit=2, max_products=12
+                customer_phone, store_id=None, invoice_limit=2, max_products=12
             )
             blended_ids, source_map = self._blend_customer_product_ids(frequent_ids, recent_ids, limit)
             if blended_ids:
@@ -728,9 +758,9 @@ class AbSalesUiApi(models.TransientModel):
             or (header.customer_address or "").strip()
         )
         display_name = (
-            customer_name
-            or (header.bill_customer_name or "").strip()
+            (header.bill_customer_name or "").strip()
             or (header.customer_id.display_name if header.customer_id else "")
+            or customer_name
         )
 
         return {

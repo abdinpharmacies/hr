@@ -32,6 +32,23 @@ class AbProductRank(models.Model):
     def _score(self, order_count, qty_total):
         return (float(order_count or 0.0) * 0.6) + (float(qty_total or 0.0) * 0.4)
 
+    @staticmethod
+    def _normalize_phone(phone):
+        digits = "".join(ch for ch in str(phone or "") if ch.isdigit())
+        if not digits:
+            return ""
+        if digits.startswith("0020") and len(digits) >= 14:
+            digits = "0" + digits[4:]
+        elif digits.startswith("20") and len(digits) >= 12:
+            digits = "0" + digits[2:]
+        elif len(digits) == 10 and digits.startswith("1"):
+            digits = "0" + digits
+        if len(digits) > 11 and digits.startswith("0"):
+            digits = digits[-11:]
+        if len(digits) == 11 and digits.startswith("01"):
+            return digits
+        return digits
+
     def _refresh_branch_rank(self, since_date):
         self.env.cr.execute(
             """
@@ -99,11 +116,14 @@ class AbProductRank(models.Model):
         for store_id, product_id, customer_phone, order_count, qty_total, last_order_date in rows:
             if not store_id or not product_id:
                 continue
+            customer_phone = self._normalize_phone(customer_phone)
+            if not customer_phone:
+                continue
             vals_list.append(
                 {
                     "store_id": int(store_id),
                     "product_id": int(product_id),
-                    "customer_phone": (customer_phone or "").strip(),
+                    "customer_phone": customer_phone,
                     "rank_scope": "customer",
                     "period_days": 90,
                     "order_count": int(order_count or 0),

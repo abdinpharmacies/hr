@@ -5,6 +5,8 @@ import { useService } from "@web/core/utils/hooks";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 import { Component, onMounted, onWillStart, useExternalListener, useRef, useState } from "@odoo/owl";
 
+const ADD_PRODUCTS_FILTER_PREFS_KEY = "ab_sales_add_products_filters_v1";
+
 class AbSalesAddProductsAction extends Component {
     static template = "ab_sales.AddProductsAction";
     static target = "new";
@@ -24,6 +26,7 @@ class AbSalesAddProductsAction extends Component {
             this.props?.action?.context?.pos_store_id ||
             this.props?.action?.context?.pos_store_id?.[0] ||
             null;
+        const savedHasPosBalanceOnly = this._loadSavedHasPosBalanceOnly();
 
         this._productSearchTimer = null;
 
@@ -37,7 +40,7 @@ class AbSalesAddProductsAction extends Component {
             loading: true,
             query: "",
             hasBalanceOnly: true,
-            hasPosBalanceOnly: true,
+            hasPosBalanceOnly: savedHasPosBalanceOnly,
             products: [],
             selected: new Map(), // product_id -> {product, qty}
             selectionIndex: -1,
@@ -60,6 +63,7 @@ class AbSalesAddProductsAction extends Component {
         this.onHasPosBalanceChange = this.onHasPosBalanceChange.bind(this);
         this.schedulePosBalanceRefresh = this.schedulePosBalanceRefresh.bind(this);
         this._refreshPosBalancesForResults = this._refreshPosBalancesForResults.bind(this);
+        this._saveHasPosBalanceOnly = this._saveHasPosBalanceOnly.bind(this);
         this._posBalanceTimer = null;
         this._posBalanceRequestId = 0;
 
@@ -81,6 +85,33 @@ class AbSalesAddProductsAction extends Component {
             // Let the dialog mount/render first.
             setTimeout(() => this.searchInputRef.el?.focus(), 0);
         });
+    }
+
+    _loadSavedHasPosBalanceOnly() {
+        try {
+            const raw = localStorage.getItem(ADD_PRODUCTS_FILTER_PREFS_KEY);
+            if (!raw) {
+                return true;
+            }
+            const payload = JSON.parse(raw);
+            if (typeof payload?.hasPosBalanceOnly === "boolean") {
+                return payload.hasPosBalanceOnly;
+            }
+        } catch {
+            // Ignore broken preference payload.
+        }
+        return true;
+    }
+
+    _saveHasPosBalanceOnly(value) {
+        try {
+            const payload = {
+                hasPosBalanceOnly: !!value,
+            };
+            localStorage.setItem(ADD_PRODUCTS_FILTER_PREFS_KEY, JSON.stringify(payload));
+        } catch {
+            // Ignore localStorage write failures.
+        }
     }
 
     _focusSearchSelectAll() {
@@ -461,6 +492,7 @@ class AbSalesAddProductsAction extends Component {
 
     async onHasPosBalanceChange(ev) {
         this.state.hasPosBalanceOnly = !!ev.target.checked;
+        this._saveHasPosBalanceOnly(this.state.hasPosBalanceOnly);
         await this.loadProducts(this.state.query);
     }
 
