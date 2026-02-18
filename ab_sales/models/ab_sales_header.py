@@ -633,6 +633,73 @@ class AbdinSalesHeader(models.Model):
         }
 
     @api.model
+    def action_fix_bill_customer_data(self, domain=None, limit=None):
+        Header = self.env["ab_sales_header"].sudo()
+        target_ids = None
+        if self:
+            target_ids = self.sudo().ids
+        elif domain or limit:
+            target_ids = Header.search(domain or [], limit=limit).ids
+
+        if target_ids is not None and not target_ids:
+            return {
+                "processed": 0,
+                "filled_from_customer": 0,
+                "relinked_customer": 0,
+            }
+
+        scope_clause = ""
+        scope_params = []
+        if target_ids is not None:
+            scope_clause = " AND h.id = ANY(%s)"
+            scope_params.append(target_ids)
+
+        if target_ids is None:
+            self.env.cr.execute("SELECT COUNT(*) FROM ab_sales_header")
+            processed = int((self.env.cr.fetchone() or [0])[0] or 0)
+        else:
+            self.env.cr.execute("SELECT COUNT(*) FROM ab_sales_header WHERE id = ANY(%s)", (target_ids,))
+            processed = int((self.env.cr.fetchone() or [0])[0] or 0)
+
+        # Fill bill customer snapshot fields from linked customer only.
+        # Keep existing bill values; only fill empty fields.
+        self.env.cr.execute(
+            f"""
+            UPDATE ab_sales_header h
+               SET bill_customer_name = CASE
+                                            WHEN COALESCE(h.bill_customer_name, '') = '' THEN COALESCE(c.name, '')
+                                            ELSE h.bill_customer_name
+                                        END,
+                   bill_customer_phone = CASE
+                                             WHEN COALESCE(h.bill_customer_phone, '') = '' THEN COALESCE(c.mobile_phone, '')
+                                             ELSE h.bill_customer_phone
+                                         END,
+                   bill_customer_address = CASE
+                                               WHEN COALESCE(h.bill_customer_address, '') = '' THEN COALESCE(c.address, '')
+                                               ELSE h.bill_customer_address
+                                           END
+              FROM ab_customer c
+             WHERE h.customer_id = c.id
+               AND (
+                   COALESCE(h.bill_customer_name, '') = ''
+                   OR COALESCE(h.bill_customer_phone, '') = ''
+                   OR COALESCE(h.bill_customer_address, '') = ''
+               )
+               {scope_clause}
+            """,
+            tuple(scope_params),
+        )
+
+        self.env.cr.execute("""UPDATE
+                                   ab_sales_header
+                               set bill_customer_name=new_customer_name,
+                                   bill_customer_phone = new_customer_phone,
+                                   bill_customer_address = new_customer_address
+                               where new_customer_phone like '01%'
+                            """)
+        return True
+
+    @api.model
     def _to_2dec(self, val):
         return float(Decimal(val or 0).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
 
