@@ -271,66 +271,6 @@ class AbSalesCashierApi(models.TransientModel):
                 return cur.fetchall() or []
 
     @api.model
-    def _extract_scalar_row_value(self, row, key, index=0):
-        if isinstance(row, dict):
-            return row.get(key)
-        try:
-            return row[index]
-        except Exception:
-            return None
-
-    @api.model
-    def _table_columns(self, cur, table_name):
-        cur.execute(
-            f"""
-                SELECT LOWER(COLUMN_NAME) AS column_name
-                FROM INFORMATION_SCHEMA.COLUMNS
-                WHERE TABLE_NAME = {PARAM_STR}
-            """,
-            (table_name,),
-        )
-        rows = cur.fetchall() or []
-        columns = set()
-        for row in rows:
-            value = self._extract_scalar_row_value(row, "column_name", 0)
-            if value:
-                columns.add(str(value).lower())
-        return columns
-
-    @api.model
-    def _wallet_table_mapping(self, columns):
-        balance_col = ""
-        for candidate in ("fcs_current_balance", "current_balance", "balance"):
-            if candidate in columns:
-                balance_col = candidate
-                break
-
-        name_col = ""
-        for candidate in ("fcs_name_ar", "fcs_name", "name", "fcs_desc", "description", "fcs_title"):
-            if candidate in columns:
-                name_col = candidate
-                break
-
-        active_col = ""
-        for candidate in ("fcs_active", "active", "is_active"):
-            if candidate in columns:
-                active_col = candidate
-                break
-
-        store_col = ""
-        for candidate in ("fcs_sto_id", "sto_id", "store_id", "fcs_store_id"):
-            if candidate in columns:
-                store_col = candidate
-                break
-
-        return {
-            "balance_col": balance_col,
-            "name_col": name_col,
-            "active_col": active_col,
-            "store_col": store_col,
-        }
-
-    @api.model
     def _fetch_store_wallets_from_bconnect(self, store):
         with self.connect_eplus(
             server=store.ip1,
@@ -339,34 +279,17 @@ class AbSalesCashierApi(models.TransientModel):
             propagate_error=True,
         ) as conn:
             with conn.cursor(as_dict=True) as cur:
-                columns = self._table_columns(cur, "F_Cash_Store")
-                if "fcs_id" not in columns:
-                    return []
-
-                mapping = self._wallet_table_mapping(columns)
-                name_expr = mapping["name_col"] or "CONVERT(varchar(64), fcs_id)"
-                balance_expr = mapping["balance_col"] or "0"
-                where_parts = ["1 = 1"]
-                params = []
-                if mapping["active_col"]:
-                    where_parts.append(
-                        f"COALESCE(NULLIF(CONVERT(varchar(8), {mapping['active_col']}), ''), '1') "
-                        f"NOT IN ('0', 'False', 'false', 'N', 'n')"
-                    )
-                if mapping["store_col"]:
-                    where_parts.append(f"{mapping['store_col']} = {PARAM_STR}")
-                    params.append(int(store.eplus_serial))
-
                 sql = f"""
                     SELECT
                         fcs_id,
-                        {name_expr} AS wallet_name,
-                        ISNULL({balance_expr}, 0) AS wallet_balance
+                        LTRIM(RTRIM(ISNULL(fcs_name_ar, ''))) AS wallet_name,
+                        ISNULL(fcs_current_balance, 0) AS wallet_balance
                     FROM F_Cash_Store WITH (NOLOCK)
-                    WHERE {' AND '.join(where_parts)}
+                    WHERE ISNULL(fcs_active, 0) = 1
+                      AND ISNULL(fcs_type, 0) = 1
                     ORDER BY fcs_id
                 """
-                cur.execute(sql, tuple(params))
+                cur.execute(sql)
                 rows = cur.fetchall() or []
                 wallets = []
                 for row in rows:
@@ -420,12 +343,6 @@ class AbSalesCashierApi(models.TransientModel):
         ) as conn:
             try:
                 with conn.cursor(as_dict=True) as cur:
-                    wallet_columns = self._table_columns(cur, "F_Cash_Store")
-                    wallet_mapping = self._wallet_table_mapping(wallet_columns)
-                    balance_col = wallet_mapping["balance_col"]
-                    if not balance_col:
-                        raise UserError(_("Wallet balance field was not found in F_Cash_Store table."))
-
                     cur.execute(select_sql, (int(invoice_id), int(store.eplus_serial)))
                     rows = cur.fetchall() or []
                     header_row = rows[0] if rows else {}
@@ -445,11 +362,12 @@ class AbSalesCashierApi(models.TransientModel):
                         sto_eplus_serial = self._safe_int(header_row.get("sto_id"), int(store.eplus_serial))
                         pc_name = (header_row.get("sth_pc_name") or self.env.user.login or "ODOO").strip()
 
-                        wallet_where = [f"fcs_id = {PARAM_STR}"]
+                        wallet_where = [
+                            f"fcs_id = {PARAM_STR}",
+                            "ISNULL(fcs_active, 0) = 1",
+                            "ISNULL(fcs_type, 0) = 1",
+                        ]
                         wallet_params = [int(wallet_id)]
-                        if wallet_mapping["store_col"]:
-                            wallet_where.append(f"{wallet_mapping['store_col']} = {PARAM_STR}")
-                            wallet_params.append(sto_eplus_serial)
 
                         cur.execute(
                             f"""
@@ -466,7 +384,7 @@ class AbSalesCashierApi(models.TransientModel):
                         cur.execute(
                             f"""
                                 UPDATE F_Cash_Store WITH (ROWLOCK)
-                                   SET {balance_col} = ISNULL({balance_col}, 0) + {PARAM_STR}
+                                   SET fcs_current_balance = ISNULL(fcs_current_balance, 0) + {PARAM_STR}
                                  WHERE {' AND '.join(wallet_where)}
                             """,
                             tuple([collected_amount] + wallet_params),
@@ -502,10 +420,7 @@ class AbSalesCashierApi(models.TransientModel):
                         )
                         cur.execute("SELECT CAST(@@IDENTITY AS BIGINT) AS fh_id")
                         trx_rows = cur.fetchall() or []
-                        fh_id = self._safe_int(
-                            self._extract_scalar_row_value(trx_rows[0], "fh_id", 0) if trx_rows else 0,
-                            0,
-                        )
+                        fh_id = self._safe_int(trx_rows[0].get("fh_id") if trx_rows else 0, 0)
                         if fh_id:
                             cur.execute(
                                 f"""

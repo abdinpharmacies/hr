@@ -134,11 +134,7 @@ class AbSalesCashierWalletDialog extends Component {
 
     walletLabel(wallet) {
         const name = String(wallet?.name || `#${wallet?.id || ""}`).trim();
-        const balance = toNumber(wallet?.balance, 0).toLocaleString("en-US", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-        });
-        return `${name} (${balance})`;
+        return name;
     }
 
     confirm() {
