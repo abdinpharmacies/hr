@@ -216,44 +216,6 @@
                                                 <span class="sep">|</span>
                                                 <span t-esc="state.customerInsights and state.customerInsights.customer and state.customerInsights.customer.last_address or currentBill.header.bill_customer_address or currentBill.header.customer_address or '-'"/>
                                         </div>
-                                        <t t-if="state.customerInsights and state.customerInsights.customer and state.customerInsights.customer.last_address">
-                                            <div class="o_ab_sales_pos_customer_line o_ab_sales_pos_customer_line--detail">
-                                                <span class="label">Last address:</span>
-                                                <span class="value text-truncate"
-                                                      t-att-title="state.customerInsights.customer.last_address"
-                                                      t-esc="state.customerInsights.customer.last_address"/>
-                                                <button class="btn btn-link btn-sm p-0"
-                                                        type="button"
-                                                        title="Copy address"
-                                                        t-on-click="copyLastAddress">
-                                                    <i class="fa fa-copy" aria-hidden="true"/>
-                                                </button>
-                                            </div>
-                                        </t>
-                                        <t t-if="state.customerInsights and state.customerInsights.customer and state.customerInsights.customer.last_purchase_date">
-                                            <div class="o_ab_sales_pos_customer_line o_ab_sales_pos_customer_line--detail">
-                                                <span class="label">Last purchase:</span>
-                                                <span t-esc="formatDateTime(state.customerInsights.customer.last_purchase_date)"/>
-                                                <t t-if="state.customerInsights.customer.activity_tag">
-                                                    <span class="badge text-bg-light"
-                                                          t-esc="state.customerInsights.customer.activity_tag"/>
-                                                </t>
-                                            </div>
-                                        </t>
-                                        <t t-if="state.customerInsights and state.customerInsights.last_invoice">
-                                            <div class="o_ab_sales_pos_last_invoice_strip">
-                                                <div class="meta">
-                                                    <strong>Last Invoice</strong>
-                                                    <span t-esc="formatDateTime(state.customerInsights.last_invoice.date)"/>
-                                                    <span t-esc="'Net: ' + formatMoney2(state.customerInsights.last_invoice.net_total)"/>
-                                                </div>
-                                                <button class="btn btn-outline-primary btn-sm"
-                                                        type="button"
-                                                        t-on-click="() => addLastInvoiceItems(state.customerInsights.last_invoice)">
-                                                    Add all items
-                                                </button>
-                                            </div>
-                                        </t>
                                         </div>
                                         </div>
                                     </div>
