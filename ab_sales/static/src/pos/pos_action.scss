@@ -960,6 +960,14 @@
   font-size: 12px;
 }
 
+.o_ab_sales_pos_all_invoices_tools {
+  margin-bottom: 4px;
+}
+
+.o_ab_sales_pos_invoice_row--active {
+  background: rgba(13, 110, 253, 0.08);
+}
+
 .o_ab_sales_pos_line--no-balance td {
   color: #b91c1c;
 }

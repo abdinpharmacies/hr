@@ -613,6 +613,20 @@
     <t t-name="ab_sales.PosAllInvoicesDialog">
         <Dialog title="'All Invoices'" size="'xl'">
             <div class="o_ab_sales_pos_last_invoice_dialog">
+                <div class="o_ab_sales_pos_all_invoices_tools">
+                    <div class="input-group">
+                        <input class="form-control"
+                               placeholder="Search by product name..."
+                               t-att-value="state.searchQuery"
+                               t-on-input="onSearchInput"/>
+                        <button class="btn btn-outline-primary" type="button" t-on-click="searchInvoices">
+                            Search
+                        </button>
+                        <button class="btn btn-outline-secondary" type="button" t-on-click="clearSearch">
+                            Clear
+                        </button>
+                    </div>
+                </div>
                 <table class="table table-sm mb-2">
                     <thead>
                         <tr>
@@ -625,8 +639,9 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <t t-foreach="invoices" t-as="inv" t-key="inv.id">
-                            <tr>
+                        <t t-foreach="filteredInvoices" t-as="inv" t-key="inv.id">
+                            <tr t-attf-class="#{selectedInvoice and selectedInvoice.id == inv.id ? 'o_ab_sales_pos_invoice_row--active' : ''}"
+                                t-on-click="() => selectInvoice(inv)">
                                 <td t-esc="formatDateTime(inv.date)"/>
                                 <td t-esc="inv.eplus_serial ? ('#' + inv.eplus_serial) : ('ID ' + inv.id)"/>
                                 <td class="text-end" t-esc="inv.line_count || 0"/>
@@ -635,19 +650,54 @@
                                 <td class="text-end">
                                     <button class="btn btn-outline-primary btn-sm"
                                             type="button"
-                                            t-on-click="() => addAll(inv)">
+                                            t-on-click.stop="() => addAll(inv)">
                                         Add all items
                                     </button>
                                 </td>
                             </tr>
                         </t>
-                        <t t-if="!invoices || !invoices.length">
+                        <t t-if="!filteredInvoices || !filteredInvoices.length">
                             <tr>
                                 <td colspan="6" class="text-center text-muted">No invoices found.</td>
                             </tr>
                         </t>
                     </tbody>
                 </table>
+
+                <t t-if="selectedInvoice">
+                    <div class="o_ab_sales_pos_last_invoice_meta">
+                        <div><strong>Selected:</strong> <span t-esc="selectedInvoice.eplus_serial ? ('#' + selectedInvoice.eplus_serial) : ('ID ' + selectedInvoice.id)"/></div>
+                        <div><strong>Date:</strong> <span t-esc="formatDateTime(selectedInvoice.date)"/></div>
+                        <div><strong>Net:</strong> <span t-esc="formatMoney2(selectedInvoice.net_total)"/></div>
+                    </div>
+                    <table class="table table-sm mb-2">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Code</th>
+                                <th class="text-end">Qty</th>
+                                <th class="text-end">Price</th>
+                                <th class="text-end">Net</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <t t-foreach="selectedInvoice.lines || []" t-as="line" t-key="line.line_id || line.product_id">
+                                <tr>
+                                    <td t-esc="line.product_name || '-'"/>
+                                    <td t-esc="line.product_code || ''"/>
+                                    <td class="text-end" t-esc="formatQty(line.qty)"/>
+                                    <td class="text-end" t-esc="formatMoney2(line.sell_price)"/>
+                                    <td class="text-end" t-esc="formatMoney2(line.net_amount)"/>
+                                </tr>
+                            </t>
+                            <t t-if="!selectedInvoice.lines || !selectedInvoice.lines.length">
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted">No items found in selected invoice.</td>
+                                </tr>
+                            </t>
+                        </tbody>
+                    </table>
+                </t>
                 <div class="o_ab_sales_pos_submit_footer">
                     <button class="btn btn-outline-secondary" type="button" t-on-click="close">Close</button>
                 </div>

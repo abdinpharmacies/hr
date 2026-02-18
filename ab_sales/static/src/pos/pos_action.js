@@ -745,6 +745,20 @@ class AbSalesPosAllInvoicesDialog extends Component {
         close: Function,
     };
 
+    setup() {
+        this.state = useState({
+            searchQuery: "",
+            appliedQuery: "",
+            selectedInvoiceId: null,
+        });
+        this.onSearchInput = this.onSearchInput.bind(this);
+        this.searchInvoices = this.searchInvoices.bind(this);
+        this.clearSearch = this.clearSearch.bind(this);
+        this.selectInvoice = this.selectInvoice.bind(this);
+        this.addAll = this.addAll.bind(this);
+        this.close = this.close.bind(this);
+    }
+
     formatMoney2(value) {
         const numberValue = typeof value === "number" ? value : parseFloat(value ?? 0);
         if (!Number.isFinite(numberValue)) {
@@ -773,6 +787,67 @@ class AbSalesPosAllInvoicesDialog extends Component {
             return bTime - aTime;
         });
         return rows;
+    }
+
+    get filteredInvoices() {
+        const query = (this.state.appliedQuery || "").trim().toLowerCase();
+        const rows = this.invoices;
+        if (!query) {
+            return rows;
+        }
+        return rows.filter((inv) =>
+            (inv?.lines || []).some((line) =>
+                String(line?.product_name || "").toLowerCase().includes(query)
+            )
+        );
+    }
+
+    get selectedInvoice() {
+        const rows = this.filteredInvoices;
+        if (!rows.length) {
+            return null;
+        }
+        const selectedId = parseInt(this.state.selectedInvoiceId || 0, 10);
+        if (selectedId) {
+            const found = rows.find((inv) => inv.id === selectedId);
+            if (found) {
+                return found;
+            }
+        }
+        return rows[0];
+    }
+
+    formatQty(value) {
+        const numberValue = typeof value === "number" ? value : parseFloat(value ?? 0);
+        if (!Number.isFinite(numberValue)) {
+            return "0";
+        }
+        const fixed = numberValue.toFixed(2);
+        return fixed.replace(/(?:\.0+|(\.\d*?)0+)$/, "$1");
+    }
+
+    onSearchInput(ev) {
+        this.state.searchQuery = ev?.target?.value || "";
+    }
+
+    searchInvoices() {
+        this.state.appliedQuery = (this.state.searchQuery || "").trim();
+        const first = this.filteredInvoices[0];
+        this.state.selectedInvoiceId = first ? first.id : null;
+    }
+
+    clearSearch() {
+        this.state.searchQuery = "";
+        this.state.appliedQuery = "";
+        const first = this.filteredInvoices[0];
+        this.state.selectedInvoiceId = first ? first.id : null;
+    }
+
+    selectInvoice(invoice) {
+        if (!invoice?.id) {
+            return;
+        }
+        this.state.selectedInvoiceId = invoice.id;
     }
 
     addAll(invoice) {
@@ -1269,7 +1344,7 @@ class AbSalesPosAction extends Component {
             const invoices = await this.orm.call("ab_sales_ui_api", "pos_customer_invoices", [], {
                 store_id: storeId,
                 customer_phone: phone,
-                limit: 25,
+                limit: 20,
             });
             if (!Array.isArray(invoices) || !invoices.length) {
                 this.notification.add("No invoices found for this customer.", {type: "warning"});
