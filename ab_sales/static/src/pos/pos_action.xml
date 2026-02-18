@@ -330,9 +330,6 @@
                                 <t t-if="!state.productQuery.trim() and activeCustomerPhone()">
                                     <span class="badge text-bg-primary">Customer Quick Picks</span>
                                 </t>
-                                <t t-elif="!state.productQuery.trim()">
-                                    <span class="badge text-bg-success">Top Selling (Branch)</span>
-                                </t>
                                 <t t-else="">
                                     <span class="badge text-bg-light">Search Results</span>
                                 </t>

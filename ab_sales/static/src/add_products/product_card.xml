@@ -40,9 +40,6 @@
                         <t t-if="p.rank_source == 'recent'">
                             <span class="badge text-bg-info">Recent</span>
                         </t>
-                        <t t-if="p.rank_source == 'top_branch'">
-                            <span class="badge text-bg-success">Top Branch</span>
-                        </t>
                     </div>
 
                     <!-- Center: name -->

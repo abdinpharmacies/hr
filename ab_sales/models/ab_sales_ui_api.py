@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 
+from datetime import timedelta
+
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
@@ -464,6 +466,47 @@ class AbSalesUiApi(models.TransientModel):
         return out
 
     @api.model
+    def _frequent_customer_product_ids_live(self, customer_phone, store_id=None, period_days=90, max_products=12):
+        self._require_models("ab_sales_header", "ab_sales_line")
+        phone_variants = self._phone_variants(customer_phone)
+        if not phone_variants:
+            return []
+
+        max_products = max(1, int(max_products or 12))
+        period_days = max(1, int(period_days or 90))
+        since_date = fields.Datetime.now() - timedelta(days=period_days)
+
+        params = [since_date, phone_variants]
+        where_store = ""
+        if store_id:
+            where_store = " AND h.store_id = %s"
+            params.append(int(store_id))
+        params.append(max_products)
+
+        self.env.cr.execute(
+            f"""
+            SELECT
+                l.product_id,
+                COUNT(DISTINCT h.id) AS order_count,
+                SUM(COALESCE(l.qty, 0.0)) AS qty_total,
+                MAX(h.create_date) AS last_order_date
+            FROM ab_sales_line l
+            JOIN ab_sales_header h ON h.id = l.header_id
+            WHERE h.status IN ('pending', 'saved')
+              AND h.create_date >= %s
+              AND l.product_id IS NOT NULL
+              AND COALESCE(l.qty, 0.0) > 0
+              AND regexp_replace(COALESCE(h.bill_customer_phone, ''), '[^0-9]', '', 'g') = ANY(%s)
+              {where_store}
+            GROUP BY l.product_id
+            ORDER BY order_count DESC, qty_total DESC, last_order_date DESC, l.product_id DESC
+            LIMIT %s
+            """,
+            tuple(params),
+        )
+        return [int(row[0]) for row in self.env.cr.fetchall() if row and row[0]]
+
+    @api.model
     def _blend_customer_product_ids(self, frequent_ids, recent_ids, limit):
         frequent_ids = [int(pid) for pid in (frequent_ids or []) if pid][:12]
         recent_ids = [int(pid) for pid in (recent_ids or []) if pid][:12]
@@ -695,17 +738,14 @@ class AbSalesUiApi(models.TransientModel):
             customer_rank_rows = self._rank_rows(
                 "customer", 90, store_id=None, customer_phone=customer_phone, product_ids=product_ids
             )
-            branch_rank_rows = self._rank_rows("branch", 30, store_id=store_id, product_ids=product_ids)
             customer_map = self._rank_map_by_product(customer_rank_rows)
-            branch_map = self._rank_map_by_product(branch_rank_rows)
             for row in rows:
                 pid = int(row.get("id") or 0)
                 cust = customer_map.get(pid, {})
-                branch = branch_map.get(pid, {})
                 row["customer_order_count_3m"] = int(cust.get("order_count") or 0)
-                row["branch_order_count_30d"] = int(branch.get("order_count") or 0)
                 row["is_top_customer"] = bool(cust.get("order_count"))
-                row["is_top_branch"] = bool(branch.get("order_count"))
+                row["branch_order_count_30d"] = 0
+                row["is_top_branch"] = False
                 row["is_pinned"] = pid in pinned_set
                 row["rank_source"] = source_map.get(pid, "")
             return rows
@@ -742,7 +782,22 @@ class AbSalesUiApi(models.TransientModel):
             frequent_rows = self._rank_rows(
                 "customer", 90, store_id=None, customer_phone=customer_phone, limit=12
             )
-            frequent_ids = [row["product_id"] for row in frequent_rows]
+            frequent_ids = [int(row["product_id"]) for row in frequent_rows if row.get("product_id")]
+            if len(frequent_ids) < 12:
+                live_ids = self._frequent_customer_product_ids_live(
+                    customer_phone=customer_phone,
+                    store_id=None,
+                    period_days=90,
+                    max_products=12,
+                )
+                seen = set(frequent_ids)
+                for pid in live_ids:
+                    if pid in seen:
+                        continue
+                    frequent_ids.append(pid)
+                    seen.add(pid)
+                    if len(frequent_ids) >= 12:
+                        break
             recent_ids = self._recent_customer_product_ids(
                 customer_phone, store_id=None, invoice_limit=2, max_products=12
             )
@@ -756,19 +811,7 @@ class AbSalesUiApi(models.TransientModel):
                 ordered = [by_id[pid] for pid in blended_ids if pid in by_id]
                 return _annotate(ordered, source_map=source_map)[:limit]
 
-        branch_rows = self._rank_rows("branch", 30, store_id=store_id, limit=limit)
-        branch_ids = [row["product_id"] for row in branch_rows]
-        if branch_ids:
-            top_rows = _run_search(
-                [("id", "in", branch_ids)] + base_domain,
-                sql_filter={"where": "p.id = ANY(%s)", "params": [branch_ids]},
-            )
-            by_id = {int(row["id"]): row for row in top_rows if row.get("id")}
-            ordered = [by_id[pid] for pid in branch_ids if pid in by_id]
-            source_map = {int(pid): "top_branch" for pid in branch_ids}
-            return _annotate(ordered, source_map=source_map)[:limit]
-
-        return _annotate(_run_search(base_domain))[:limit]
+        return []
 
     @api.model
     def pos_customer_insights(self, header_id=None, store_id=None, customer_phone=None, customer_name=None):
