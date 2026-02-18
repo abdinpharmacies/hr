@@ -753,6 +753,55 @@ class AbSalesUiApi(models.TransientModel):
         }
 
     @api.model
+    def pos_customer_invoices(self, header_id=None, store_id=None, customer_phone=None, limit=20):
+        self._require_models("ab_sales_header", "ab_sales_line")
+        store_id = self._resolve_store_id(header_id=header_id, store_id=store_id)
+        customer_phone = self._normalize_phone(customer_phone) or self._customer_phone_from_header(header_id)
+        if not customer_phone:
+            return []
+
+        limit = max(1, min(50, int(limit or 20)))
+        headers = self._customer_last_headers(customer_phone, store_id=store_id, limit=limit)
+        if not headers:
+            return []
+
+        header_ids = headers.ids
+        lines = self.env["ab_sales_line"].search(
+            [("header_id", "in", header_ids), ("product_id", "!=", False), ("qty", ">", 0)],
+            order="header_id desc, id asc",
+        )
+        lines_by_header = {}
+        for line in lines:
+            hid = line.header_id.id
+            lines_by_header.setdefault(hid, []).append(
+                {
+                    "line_id": line.id,
+                    "product_id": line.product_id.id,
+                    "product_name": line.product_id.display_name or line.product_id.name or "",
+                    "product_code": line.product_code or line.product_id.code or "",
+                    "qty": float(line.qty or 0.0),
+                    "sell_price": float(line.sell_price or 0.0),
+                    "net_amount": float(line.net_amount or 0.0),
+                }
+            )
+
+        out = []
+        for header in headers:
+            invoice_lines = lines_by_header.get(header.id, [])
+            out.append(
+                {
+                    "id": header.id,
+                    "eplus_serial": int(header.eplus_serial or 0),
+                    "date": header.create_date,
+                    "total": float(header.total_price or 0.0),
+                    "net_total": float(header.total_net_amount or 0.0),
+                    "line_count": len(invoice_lines),
+                    "lines": invoice_lines,
+                }
+            )
+        return out
+
+    @api.model
     def apply_products(self, header_id, items):
         self._require_models("ab_sales_header", "ab_sales_line", "ab_product")
         if not header_id:

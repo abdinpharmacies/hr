@@ -736,11 +736,11 @@ class AbSalesPosValidationDialog extends Component {
     }
 }
 
-class AbSalesPosLastInvoiceDialog extends Component {
-    static template = "ab_sales.PosLastInvoiceDialog";
+class AbSalesPosAllInvoicesDialog extends Component {
+    static template = "ab_sales.PosAllInvoicesDialog";
     static components = {Dialog};
     static props = {
-        invoice: {type: Object, optional: true},
+        invoices: {type: Array, optional: true},
         onAddAll: Function,
         close: Function,
     };
@@ -751,15 +751,6 @@ class AbSalesPosLastInvoiceDialog extends Component {
             return "0.00";
         }
         return numberValue.toFixed(2);
-    }
-
-    formatQty(value) {
-        const numberValue = typeof value === "number" ? value : parseFloat(value ?? 0);
-        if (!Number.isFinite(numberValue)) {
-            return "0";
-        }
-        const fixed = numberValue.toFixed(2);
-        return fixed.replace(/(?:\.0+|(\.\d*?)0+)$/, "$1");
     }
 
     formatDateTime(value) {
@@ -774,12 +765,19 @@ class AbSalesPosLastInvoiceDialog extends Component {
         }
     }
 
-    addAll() {
+    get invoices() {
+        const rows = Array.isArray(this.props.invoices) ? [...this.props.invoices] : [];
+        rows.sort((a, b) => {
+            const aTime = new Date(a?.date || 0).getTime() || 0;
+            const bTime = new Date(b?.date || 0).getTime() || 0;
+            return bTime - aTime;
+        });
+        return rows;
+    }
+
+    addAll(invoice) {
         if (this.props.onAddAll) {
-            this.props.onAddAll(this.props.invoice || {});
-        }
-        if (this.props.close) {
-            this.props.close();
+            this.props.onAddAll(invoice || {});
         }
     }
 
@@ -798,7 +796,7 @@ class AbSalesPosAction extends Component {
         AbSalesPosSubmitDialog,
         AbSalesPosCustomerLookupDialog,
         AbSalesPosBarcodeLinkDialog,
-        AbSalesPosLastInvoiceDialog,
+        AbSalesPosAllInvoicesDialog,
     };
 
     setup() {
@@ -958,7 +956,7 @@ class AbSalesPosAction extends Component {
         this._refreshPosBalancesForResults = this._refreshPosBalancesForResults.bind(this);
         this.refreshStoreStatus = this.refreshStoreStatus.bind(this);
         this.refreshCustomerInsights = this.refreshCustomerInsights.bind(this);
-        this.openLastInvoiceDialog = this.openLastInvoiceDialog.bind(this);
+        this.openCustomerInvoicesDialog = this.openCustomerInvoicesDialog.bind(this);
         this.addLastInvoiceItems = this.addLastInvoiceItems.bind(this);
         this.copyLastAddress = this.copyLastAddress.bind(this);
         this.activeCustomerPhone = this.activeCustomerPhone.bind(this);
@@ -1259,22 +1257,37 @@ class AbSalesPosAction extends Component {
         }
     }
 
-    openLastInvoiceDialog() {
-        const invoice = this.state.customerInsights?.last_invoice;
-        if (!invoice) {
-            this.notification.add("No last invoice found for this customer.", {type: "warning"});
+    async openCustomerInvoicesDialog() {
+        const bill = this.currentBill;
+        const phone = this.activeCustomerPhone(bill);
+        const storeId = bill?.header?.store_id || null;
+        if (!phone || !storeId) {
+            this.notification.add("Select a customer with phone number first.", {type: "warning"});
             return;
         }
-        this.dialog.add(AbSalesPosLastInvoiceDialog, {
-            invoice,
-            onAddAll: (payload) => this.addLastInvoiceItems(payload),
-        });
+        try {
+            const invoices = await this.orm.call("ab_sales_ui_api", "pos_customer_invoices", [], {
+                store_id: storeId,
+                customer_phone: phone,
+                limit: 25,
+            });
+            if (!Array.isArray(invoices) || !invoices.length) {
+                this.notification.add("No invoices found for this customer.", {type: "warning"});
+                return;
+            }
+            this.dialog.add(AbSalesPosAllInvoicesDialog, {
+                invoices,
+                onAddAll: (payload) => this.addLastInvoiceItems(payload),
+            });
+        } catch (err) {
+            this.notification.add(err?.message || "Failed to load invoices.", {type: "danger"});
+        }
     }
 
     addLastInvoiceItems(invoice) {
         const lines = invoice?.lines || [];
         if (!lines.length) {
-            this.notification.add("No items in last invoice.", {type: "warning"});
+            this.notification.add("No items in selected invoice.", {type: "warning"});
             return;
         }
         let addedLines = 0;
@@ -1306,7 +1319,7 @@ class AbSalesPosAction extends Component {
         if (firstLine) {
             this._focusLineQty(firstLine);
         }
-        this.notification.add(`Added ${addedLines} item(s) from last invoice.`, {type: "success"});
+        this.notification.add(`Added ${addedLines} item(s) from selected invoice.`, {type: "success"});
     }
 
     storeDomain() {

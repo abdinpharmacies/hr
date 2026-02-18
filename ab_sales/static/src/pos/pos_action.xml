@@ -206,9 +206,9 @@
                                             </button>
                                             <button class="btn btn-outline-secondary btn-sm"
                                                     type="button"
-                                                    t-on-click="openLastInvoiceDialog"
-                                                    t-att-disabled="!(state.customerInsights and state.customerInsights.last_invoice)">
-                                                Last Invoice
+                                                    t-on-click="openCustomerInvoicesDialog"
+                                                    t-att-disabled="!activeCustomerPhone()">
+                                                All Invoices
                                             </button>
                                         </div>
                                         <div class="o_ab_sales_pos_customer_line">
@@ -610,44 +610,46 @@
         </Dialog>
     </t>
 
-    <t t-name="ab_sales.PosLastInvoiceDialog">
-        <Dialog title="'Last Invoice'" size="'lg'">
+    <t t-name="ab_sales.PosAllInvoicesDialog">
+        <Dialog title="'All Invoices'" size="'xl'">
             <div class="o_ab_sales_pos_last_invoice_dialog">
-                <div class="o_ab_sales_pos_last_invoice_meta">
-                    <div><strong>Date:</strong> <span t-esc="formatDateTime(props.invoice and props.invoice.date)"/></div>
-                    <div><strong>Total:</strong> <span t-esc="formatMoney2(props.invoice and props.invoice.total)"/></div>
-                    <div><strong>Net:</strong> <span t-esc="formatMoney2(props.invoice and props.invoice.net_total)"/></div>
-                </div>
                 <table class="table table-sm mb-2">
                     <thead>
                         <tr>
-                            <th>Product</th>
-                            <th>Code</th>
-                            <th class="text-end">Qty</th>
-                            <th class="text-end">Price</th>
+                            <th>Date</th>
+                            <th>Invoice</th>
+                            <th class="text-end">Lines</th>
+                            <th class="text-end">Total</th>
                             <th class="text-end">Net</th>
+                            <th class="text-end">Action</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <t t-foreach="(props.invoice and props.invoice.lines) || []" t-as="line" t-key="line.line_id || line.product_id">
+                        <t t-foreach="invoices" t-as="inv" t-key="inv.id">
                             <tr>
-                                <td t-esc="line.product_name || '-'"/>
-                                <td t-esc="line.product_code || ''"/>
-                                <td class="text-end" t-esc="formatQty(line.qty)"/>
-                                <td class="text-end" t-esc="formatMoney2(line.sell_price)"/>
-                                <td class="text-end" t-esc="formatMoney2(line.net_amount)"/>
+                                <td t-esc="formatDateTime(inv.date)"/>
+                                <td t-esc="inv.eplus_serial ? ('#' + inv.eplus_serial) : ('ID ' + inv.id)"/>
+                                <td class="text-end" t-esc="inv.line_count || 0"/>
+                                <td class="text-end" t-esc="formatMoney2(inv.total)"/>
+                                <td class="text-end" t-esc="formatMoney2(inv.net_total)"/>
+                                <td class="text-end">
+                                    <button class="btn btn-outline-primary btn-sm"
+                                            type="button"
+                                            t-on-click="() => addAll(inv)">
+                                        Add all items
+                                    </button>
+                                </td>
                             </tr>
                         </t>
-                        <t t-if="!props.invoice or !props.invoice.lines or !props.invoice.lines.length">
+                        <t t-if="!invoices || !invoices.length">
                             <tr>
-                                <td colspan="5" class="text-center text-muted">No items found.</td>
+                                <td colspan="6" class="text-center text-muted">No invoices found.</td>
                             </tr>
                         </t>
                     </tbody>
                 </table>
                 <div class="o_ab_sales_pos_submit_footer">
                     <button class="btn btn-outline-secondary" type="button" t-on-click="close">Close</button>
-                    <button class="btn btn-primary" type="button" t-on-click="addAll">Add all items</button>
                 </div>
             </div>
         </Dialog>
