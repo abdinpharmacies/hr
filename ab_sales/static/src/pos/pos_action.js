@@ -736,6 +736,60 @@ class AbSalesPosValidationDialog extends Component {
     }
 }
 
+class AbSalesPosLastInvoiceDialog extends Component {
+    static template = "ab_sales.PosLastInvoiceDialog";
+    static components = {Dialog};
+    static props = {
+        invoice: {type: Object, optional: true},
+        onAddAll: Function,
+        close: Function,
+    };
+
+    formatMoney2(value) {
+        const numberValue = typeof value === "number" ? value : parseFloat(value ?? 0);
+        if (!Number.isFinite(numberValue)) {
+            return "0.00";
+        }
+        return numberValue.toFixed(2);
+    }
+
+    formatQty(value) {
+        const numberValue = typeof value === "number" ? value : parseFloat(value ?? 0);
+        if (!Number.isFinite(numberValue)) {
+            return "0";
+        }
+        const fixed = numberValue.toFixed(2);
+        return fixed.replace(/(?:\.0+|(\.\d*?)0+)$/, "$1");
+    }
+
+    formatDateTime(value) {
+        if (!value) {
+            return "-";
+        }
+        try {
+            const dt = new Date(value);
+            return `${dt.toLocaleDateString()} ${dt.toLocaleTimeString()}`;
+        } catch {
+            return value;
+        }
+    }
+
+    addAll() {
+        if (this.props.onAddAll) {
+            this.props.onAddAll(this.props.invoice || {});
+        }
+        if (this.props.close) {
+            this.props.close();
+        }
+    }
+
+    close() {
+        if (this.props.close) {
+            this.props.close();
+        }
+    }
+}
+
 class AbSalesPosAction extends Component {
     static template = "ab_sales.PosAction";
     static components = {
@@ -744,6 +798,7 @@ class AbSalesPosAction extends Component {
         AbSalesPosSubmitDialog,
         AbSalesPosCustomerLookupDialog,
         AbSalesPosBarcodeLinkDialog,
+        AbSalesPosLastInvoiceDialog,
     };
 
     setup() {
@@ -779,6 +834,8 @@ class AbSalesPosAction extends Component {
             qtyBufferProductId: null,
             customerResults: [],
             customerQuery: "",
+            customerInsights: null,
+            loadingCustomerInsights: false,
             storeOnline: null,
             showStoreDetails: false,
             showCustomerDetails: false,
@@ -811,6 +868,7 @@ class AbSalesPosAction extends Component {
         this._promoRequestId = 0;
         this._promoDisabled = false;
         this._posBalanceRequestId = 0;
+        this._customerInsightsRequestId = 0;
         this._posBalanceTimer = null;
         this._linePosBalanceRequestId = 0;
         this._linePosBalanceTimer = null;
@@ -899,6 +957,12 @@ class AbSalesPosAction extends Component {
         this.schedulePosBalanceRefresh = this.schedulePosBalanceRefresh.bind(this);
         this._refreshPosBalancesForResults = this._refreshPosBalancesForResults.bind(this);
         this.refreshStoreStatus = this.refreshStoreStatus.bind(this);
+        this.refreshCustomerInsights = this.refreshCustomerInsights.bind(this);
+        this.openLastInvoiceDialog = this.openLastInvoiceDialog.bind(this);
+        this.addLastInvoiceItems = this.addLastInvoiceItems.bind(this);
+        this.copyLastAddress = this.copyLastAddress.bind(this);
+        this.activeCustomerPhone = this.activeCustomerPhone.bind(this);
+        this.pinnedResultsCount = this.pinnedResultsCount.bind(this);
 
         this.shortcutHandlers = new Map([
             ["ArrowDown", this._onHotkeyArrowDown.bind(this)],
@@ -926,6 +990,8 @@ class AbSalesPosAction extends Component {
             this.refreshPromotions(this.currentBill);
             this.scheduleLinePosBalanceRefresh(this.currentBill);
             this.refreshStoreStatus(this.currentBill?.header?.store_id);
+            this.refreshCustomerInsights(this.currentBill);
+            this.searchProducts((this.state.productQuery || "").trim());
             this._syncWindowToViewport();
             this._applyPosScale();
             requestAnimationFrame(() => this._applyPosScale());
@@ -1126,6 +1192,123 @@ class AbSalesPosAction extends Component {
         return digits;
     }
 
+    activeCustomerPhone(billArg = null) {
+        const bill = billArg || this.currentBill;
+        if (!bill?.header) {
+            return "";
+        }
+        return this._extractPhoneCandidate(
+            bill.header.bill_customer_phone || bill.header.customer_phone || bill.header.customer_mobile || ""
+        );
+    }
+
+    pinnedResultsCount() {
+        return (this.state.productResults || []).filter((row) => !!row?.is_pinned).length;
+    }
+
+    async refreshCustomerInsights(billArg = null) {
+        const bill = billArg || this.currentBill;
+        const requestId = ++this._customerInsightsRequestId;
+        if (!bill?.header?.store_id) {
+            this.state.customerInsights = null;
+            this.state.loadingCustomerInsights = false;
+            return;
+        }
+        const phone = this.activeCustomerPhone(bill);
+        if (!phone) {
+            this.state.customerInsights = null;
+            this.state.loadingCustomerInsights = false;
+            return;
+        }
+        this.state.loadingCustomerInsights = true;
+        try {
+            const result = await this.orm.call("ab_sales_ui_api", "pos_customer_insights", [], {
+                store_id: bill.header.store_id,
+                customer_phone: phone,
+                customer_name: bill.header.bill_customer_name || bill.header.customer_name || "",
+            });
+            if (requestId !== this._customerInsightsRequestId) {
+                return;
+            }
+            this.state.customerInsights = result || null;
+        } catch {
+            if (requestId !== this._customerInsightsRequestId) {
+                return;
+            }
+            this.state.customerInsights = null;
+        } finally {
+            if (requestId === this._customerInsightsRequestId) {
+                this.state.loadingCustomerInsights = false;
+            }
+        }
+    }
+
+    async copyLastAddress() {
+        const text = this.state.customerInsights?.customer?.last_address || "";
+        if (!text) {
+            this.notification.add("No address to copy.", {type: "warning"});
+            return;
+        }
+        try {
+            if (navigator?.clipboard?.writeText) {
+                await navigator.clipboard.writeText(text);
+            }
+            this.notification.add("Address copied.", {type: "success"});
+        } catch {
+            this.notification.add("Copy failed.", {type: "danger"});
+        }
+    }
+
+    openLastInvoiceDialog() {
+        const invoice = this.state.customerInsights?.last_invoice;
+        if (!invoice) {
+            this.notification.add("No last invoice found for this customer.", {type: "warning"});
+            return;
+        }
+        this.dialog.add(AbSalesPosLastInvoiceDialog, {
+            invoice,
+            onAddAll: (payload) => this.addLastInvoiceItems(payload),
+        });
+    }
+
+    addLastInvoiceItems(invoice) {
+        const lines = invoice?.lines || [];
+        if (!lines.length) {
+            this.notification.add("No items in last invoice.", {type: "warning"});
+            return;
+        }
+        let addedLines = 0;
+        let firstLine = null;
+        for (const row of lines) {
+            const productId = parseInt(row?.product_id || 0, 10);
+            const qty = parseFloat(row?.qty || 0) || 0;
+            if (!productId || qty <= 0) {
+                continue;
+            }
+            const line = this.addProduct(
+                {
+                    id: productId,
+                    name: row.product_name || "",
+                    code: row.product_code || "",
+                    default_price: parseFloat(row.sell_price || 0) || 0,
+                },
+                qty
+            );
+            if (!firstLine && line) {
+                firstLine = line;
+            }
+            addedLines += 1;
+        }
+        if (!addedLines) {
+            this.notification.add("No valid items to add.", {type: "warning"});
+            return;
+        }
+        if (firstLine) {
+            this._focusLineQty(firstLine);
+        }
+        this.notification.add(`Added ${addedLines} item(s) from last invoice.`, {type: "success"});
+    }
+
     storeDomain() {
         const domain = [["allow_sale", "=", true]];
         if (this.state.allowedStoreCodes.length) {
@@ -1182,6 +1365,8 @@ class AbSalesPosAction extends Component {
         this._syncInputsForBill(bill);
         this.persistCache();
         this.refreshStoreStatus(bill.header.store_id);
+        this.refreshCustomerInsights(bill);
+        this.searchProducts((this.state.productQuery || "").trim());
     }
 
     _defaultPromo() {
@@ -1310,6 +1495,8 @@ class AbSalesPosAction extends Component {
         this.refreshPromotions(this.currentBill);
         this.scheduleLinePosBalanceRefresh(this.currentBill);
         this.refreshStoreStatus(this.currentBill?.header?.store_id);
+        this.refreshCustomerInsights(this.currentBill);
+        this.searchProducts((this.state.productQuery || "").trim());
     }
 
     removeBill(billId) {
@@ -1319,6 +1506,8 @@ class AbSalesPosAction extends Component {
         }
         this._syncInputsForBill(this.currentBill);
         this.refreshPromotions(this.currentBill);
+        this.refreshCustomerInsights(this.currentBill);
+        this.searchProducts((this.state.productQuery || "").trim());
         this.persistCache();
     }
 
@@ -1337,6 +1526,8 @@ class AbSalesPosAction extends Component {
         bill.header[field] = value;
         bill.updated_at = new Date().toISOString();
         this.persistCache();
+        this.refreshCustomerInsights(bill);
+        this.searchProducts((this.state.productQuery || "").trim());
     }
 
     _openSubmitDialog(bill) {
@@ -1569,6 +1760,8 @@ class AbSalesPosAction extends Component {
             this.schedulePosBalanceRefresh(this.state.productResults, bill.header.store_id);
         }
         this.refreshStoreStatus(bill.header.store_id);
+        this.refreshCustomerInsights(bill);
+        this.searchProducts((this.state.productQuery || "").trim());
     }
 
     async onCustomerM2OUpdate(value) {
@@ -1589,6 +1782,8 @@ class AbSalesPosAction extends Component {
             bill.header.bill_customer_address = "";
             bill.updated_at = new Date().toISOString();
             this.persistCache();
+            this.refreshCustomerInsights(bill);
+            this.searchProducts((this.state.productQuery || "").trim());
             return;
         }
         this.state.lastCustomerInput = "";
@@ -1618,6 +1813,8 @@ class AbSalesPosAction extends Component {
         }
         bill.updated_at = new Date().toISOString();
         this.persistCache();
+        this.refreshCustomerInsights(bill);
+        this.searchProducts((this.state.productQuery || "").trim());
     }
 
     toggleStoreDetails() {
@@ -1663,6 +1860,8 @@ class AbSalesPosAction extends Component {
         this.state.customerResults = [];
         bill.updated_at = new Date().toISOString();
         this.persistCache();
+        this.refreshCustomerInsights(bill);
+        this.searchProducts((this.state.productQuery || "").trim());
     }
 
     onCustomerSearch(ev) {
@@ -1726,20 +1925,18 @@ class AbSalesPosAction extends Component {
         this.state.customerQuery = cust.name || "";
         bill.updated_at = new Date().toISOString();
         this.persistCache();
+        this.refreshCustomerInsights(bill);
+        this.searchProducts((this.state.productQuery || "").trim());
     }
 
     onProductHasBalanceChange(ev) {
         this.state.productHasBalanceOnly = !!ev.target.checked;
-        if (this.state.productQuery.trim()) {
-            this.searchProducts(this.state.productQuery.trim());
-        }
+        this.searchProducts(this.state.productQuery.trim());
     }
 
     onProductHasPosBalanceChange(ev) {
         this.state.productHasPosBalanceOnly = !!ev.target.checked;
-        if (this.state.productQuery.trim()) {
-            this.searchProducts(this.state.productQuery.trim());
-        }
+        this.searchProducts(this.state.productQuery.trim());
     }
 
     onProductSearch(ev) {
@@ -1748,13 +1945,6 @@ class AbSalesPosAction extends Component {
             clearTimeout(this._productSearchTimer);
         }
         const query = this.state.productQuery.trim();
-        if (!query) {
-            this.state.productResults = [];
-            this.state.selectionIndex = -1;
-            this.state.qtyBuffer = "";
-            this.state.qtyBufferProductId = null;
-            return;
-        }
         this._productSearchTimer = setTimeout(async () => {
             await this.searchProducts(query);
         }, 200);
@@ -1789,7 +1979,13 @@ class AbSalesPosAction extends Component {
 
     async searchProducts(query) {
         const bill = this.currentBill;
+        if (!bill) {
+            this.state.productResults = [];
+            this.state.selectionIndex = -1;
+            return;
+        }
         const storeId = bill?.header?.store_id || null;
+        const customerPhone = this.activeCustomerPhone(bill);
         this.state.loadingProducts = true;
         try {
             const ctx = storeId ? {pos_store_id: storeId} : {};
@@ -1802,6 +1998,8 @@ class AbSalesPosAction extends Component {
                     limit: 24,
                     has_balance: this.state.productHasBalanceOnly,
                     has_pos_balance: this.state.productHasPosBalanceOnly,
+                    store_id: storeId,
+                    customer_phone: customerPhone,
                     context: ctx,
                 }
             );

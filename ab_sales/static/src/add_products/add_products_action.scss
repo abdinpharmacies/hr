@@ -12,6 +12,14 @@
 
 .o_ab_sales_add_products,
 .o_ab_sales_barcode_qty_dialog {
+    .o_ab_sales_product_card {
+        .badge {
+            font-size: 10px;
+            line-height: 1.05;
+            padding: 2px 5px;
+        }
+    }
+
     .o_ab_sales_balance_btn {
         padding: 2px 6px;
         border: 1px solid transparent;

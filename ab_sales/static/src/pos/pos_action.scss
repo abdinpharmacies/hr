@@ -142,6 +142,41 @@
   opacity: 0.6;
 }
 
+.o_ab_sales_pos_customer_line--detail {
+  font-size: 11px;
+  gap: 4px;
+}
+
+.o_ab_sales_pos_customer_line--detail .label {
+  font-size: 10px;
+  color: var(--pos-muted);
+  text-transform: uppercase;
+}
+
+.o_ab_sales_pos_customer_line--detail .value {
+  max-width: 220px;
+}
+
+.o_ab_sales_pos_last_invoice_strip {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid var(--pos-border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  background: #f8fafc;
+}
+
+.o_ab_sales_pos_last_invoice_strip .meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #334155;
+}
+
 .o_ab_sales_pos_submit_dialog {
   display: flex;
   flex-direction: column;
@@ -822,6 +857,14 @@
   flex: 1;
 }
 
+.o_ab_sales_pos_product_hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
 .o_ab_sales_pos_search_count {
   font-size: 12px;
   color: var(--pos-muted);
@@ -927,6 +970,29 @@
   overflow: auto;
   padding-right: 4px;
   align-content: flex-start;
+}
+
+.o_ab_sales_pos_products_empty {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--pos-border);
+  border-radius: 12px;
+}
+
+.o_ab_sales_pos_last_invoice_dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.o_ab_sales_pos_last_invoice_meta {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
 }
 
 .o_ab_sales_pos_line--no-balance td {

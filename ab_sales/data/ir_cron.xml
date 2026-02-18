@@ -21,5 +21,15 @@
             <field name="state">code</field>
             <field name="code">model.cron_update_status_from_store()</field>
         </record>
+        <record id="ir_cron_refresh_product_rank_cache" model="ir.cron">
+            <field name="name">Sales: Refresh Product Rank Cache</field>
+            <field name="active" eval="True"/>
+            <field name="user_id" ref="base.user_root"/>
+            <field name="interval_number" eval="6"/>
+            <field name="interval_type">hours</field>
+            <field name="model_id" ref="model_ab_product_rank"/>
+            <field name="state">code</field>
+            <field name="code">model.cron_refresh_rankings()</field>
+        </record>
     </data>
 </odoo>

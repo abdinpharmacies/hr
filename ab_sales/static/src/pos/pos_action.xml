@@ -204,16 +204,60 @@
                                                     t-on-click="openCustomerLookup">
                                                 Add
                                             </button>
+                                            <button class="btn btn-outline-secondary btn-sm"
+                                                    type="button"
+                                                    t-on-click="openLastInvoiceDialog"
+                                                    t-att-disabled="!(state.customerInsights and state.customerInsights.last_invoice)">
+                                                Last Invoice
+                                            </button>
                                         </div>
-                                            <div class="o_ab_sales_pos_customer_line">
-                                            <span t-esc="currentBill.header.customer_phone or currentBill.header.customer_mobile or '-'"/>
+                                        <div class="o_ab_sales_pos_customer_line">
+                                            <span t-esc="currentBill.header.bill_customer_phone or currentBill.header.customer_phone or currentBill.header.customer_mobile or '-'"/>
                                                 <span class="sep">|</span>
-                                                <span t-esc="currentBill.header.customer_address or '-'"/>
+                                                <span t-esc="state.customerInsights and state.customerInsights.customer and state.customerInsights.customer.last_address or currentBill.header.bill_customer_address or currentBill.header.customer_address or '-'"/>
+                                        </div>
+                                        <t t-if="state.customerInsights and state.customerInsights.customer and state.customerInsights.customer.last_address">
+                                            <div class="o_ab_sales_pos_customer_line o_ab_sales_pos_customer_line--detail">
+                                                <span class="label">Last address:</span>
+                                                <span class="value text-truncate"
+                                                      t-att-title="state.customerInsights.customer.last_address"
+                                                      t-esc="state.customerInsights.customer.last_address"/>
+                                                <button class="btn btn-link btn-sm p-0"
+                                                        type="button"
+                                                        title="Copy address"
+                                                        t-on-click="copyLastAddress">
+                                                    <i class="fa fa-copy" aria-hidden="true"/>
+                                                </button>
+                                            </div>
+                                        </t>
+                                        <t t-if="state.customerInsights and state.customerInsights.customer and state.customerInsights.customer.last_purchase_date">
+                                            <div class="o_ab_sales_pos_customer_line o_ab_sales_pos_customer_line--detail">
+                                                <span class="label">Last purchase:</span>
+                                                <span t-esc="formatDateTime(state.customerInsights.customer.last_purchase_date)"/>
+                                                <t t-if="state.customerInsights.customer.activity_tag">
+                                                    <span class="badge text-bg-light"
+                                                          t-esc="state.customerInsights.customer.activity_tag"/>
+                                                </t>
+                                            </div>
+                                        </t>
+                                        <t t-if="state.customerInsights and state.customerInsights.last_invoice">
+                                            <div class="o_ab_sales_pos_last_invoice_strip">
+                                                <div class="meta">
+                                                    <strong>Last Invoice</strong>
+                                                    <span t-esc="formatDateTime(state.customerInsights.last_invoice.date)"/>
+                                                    <span t-esc="'Net: ' + formatMoney2(state.customerInsights.last_invoice.net_total)"/>
+                                                </div>
+                                                <button class="btn btn-outline-primary btn-sm"
+                                                        type="button"
+                                                        t-on-click="() => addLastInvoiceItems(state.customerInsights.last_invoice)">
+                                                    Add all items
+                                                </button>
+                                            </div>
+                                        </t>
                                         </div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
                             <div class="o_ab_sales_pos_meta_column">
                                 <div class="o_ab_sales_pos_meta_block">
                                     <span class="label">Items</span>
@@ -313,6 +357,21 @@
                                     </div>
                                 </div>
                             </div>
+                            <div class="o_ab_sales_pos_product_hint">
+                                <t t-if="!state.productQuery.trim() and activeCustomerPhone()">
+                                    <span class="badge text-bg-primary">Customer Quick Picks</span>
+                                </t>
+                                <t t-elif="!state.productQuery.trim()">
+                                    <span class="badge text-bg-success">Top Selling (Branch)</span>
+                                </t>
+                                <t t-else="">
+                                    <span class="badge text-bg-light">Search Results</span>
+                                </t>
+                                <t t-if="state.productQuery.trim() and pinnedResultsCount()">
+                                    <span class="badge text-bg-warning"
+                                          t-esc="'Pinned: ' + pinnedResultsCount()"/>
+                                </t>
+                            </div>
                                     <t t-if="state.productResults.length">
                                 <div class="o_ab_sales_pos_product_results row row-cols-1 g-2"
                                      t-ref="cardsContainer">
@@ -332,6 +391,11 @@
                                     </t>
                                 </div>
                             </t>
+                                    <t t-elif="!state.loadingProducts">
+                                        <div class="o_ab_sales_pos_products_empty">
+                                            <span class="text-muted">No products found.</span>
+                                        </div>
+                                    </t>
                                 </div>
                                 <div class="o_ab_sales_pos_column_resizer"
                                      role="separator"
@@ -580,6 +644,49 @@
                         <button class="btn btn-secondary" type="button" t-on-click="close">Close</button>
                     </div>
                 </t>
+            </div>
+        </Dialog>
+    </t>
+
+    <t t-name="ab_sales.PosLastInvoiceDialog">
+        <Dialog title="'Last Invoice'" size="'lg'">
+            <div class="o_ab_sales_pos_last_invoice_dialog">
+                <div class="o_ab_sales_pos_last_invoice_meta">
+                    <div><strong>Date:</strong> <span t-esc="formatDateTime(props.invoice and props.invoice.date)"/></div>
+                    <div><strong>Total:</strong> <span t-esc="formatMoney2(props.invoice and props.invoice.total)"/></div>
+                    <div><strong>Net:</strong> <span t-esc="formatMoney2(props.invoice and props.invoice.net_total)"/></div>
+                </div>
+                <table class="table table-sm mb-2">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Code</th>
+                            <th class="text-end">Qty</th>
+                            <th class="text-end">Price</th>
+                            <th class="text-end">Net</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <t t-foreach="(props.invoice and props.invoice.lines) || []" t-as="line" t-key="line.line_id || line.product_id">
+                            <tr>
+                                <td t-esc="line.product_name || '-'"/>
+                                <td t-esc="line.product_code || ''"/>
+                                <td class="text-end" t-esc="formatQty(line.qty)"/>
+                                <td class="text-end" t-esc="formatMoney2(line.sell_price)"/>
+                                <td class="text-end" t-esc="formatMoney2(line.net_amount)"/>
+                            </tr>
+                        </t>
+                        <t t-if="!props.invoice or !props.invoice.lines or !props.invoice.lines.length">
+                            <tr>
+                                <td colspan="5" class="text-center text-muted">No items found.</td>
+                            </tr>
+                        </t>
+                    </tbody>
+                </table>
+                <div class="o_ab_sales_pos_submit_footer">
+                    <button class="btn btn-outline-secondary" type="button" t-on-click="close">Close</button>
+                    <button class="btn btn-primary" type="button" t-on-click="addAll">Add all items</button>
+                </div>
             </div>
         </Dialog>
     </t>
