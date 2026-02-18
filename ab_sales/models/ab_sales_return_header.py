@@ -41,8 +41,9 @@ class AbdinSalesReturnHeader(models.Model):
 
     # المستخدم يختار المخزن (عشان نحدد IP السيرفر)
     store_id = fields.Many2one(
-        'ab_store',
-        string="Store",
+        'ab_store', required=True,
+        domain=lambda self: self._get_allowed_store_domain(),
+        default=lambda self: self._default_sales_store_id(),
     )
 
     sto_eplus_serial = fields.Integer(
@@ -51,6 +52,19 @@ class AbdinSalesReturnHeader(models.Model):
         store=True,
         readonly=True,
     )
+
+    @api.model
+    def _get_allowed_store_domain(self):
+        domain = [("allow_sale", "=", True)]
+        store_ids = self.env['ab_sales_header']._get_allowed_store_ids()
+        if store_ids:
+            domain.append(("id", "in", store_ids))
+        return domain
+
+    @api.model
+    def _default_sales_store_id(self):
+        default_store_id = self.env['ab_sales_header']._get_default_store_id()
+        return default_store_id
 
     # الحالة
     status = fields.Selection(
