@@ -7,6 +7,7 @@
     "data": [
         "security/ir.model.access.csv",
         "views/cashier_action.xml",
+        "views/cashier_close_wizard.xml",
     ],
     "assets": {
         "web.assets_backend": [

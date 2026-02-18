@@ -4,6 +4,7 @@ import { registry } from "@web/core/registry";
 import { Component, onMounted, onWillStart, onWillUnmount, useExternalListener, useState } from "@odoo/owl";
 import { Dialog } from "@web/core/dialog/dialog";
 import { useService } from "@web/core/utils/hooks";
+import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 import { Many2One } from "@web/views/fields/many2one/many2one";
 
 const DEFAULT_POLL_MIN_SECONDS = 5;
@@ -221,6 +222,7 @@ class AbSalesCashierAction extends Component {
         this.openStoreDialog = this.openStoreDialog.bind(this);
         this.applyStoreSelection = this.applyStoreSelection.bind(this);
         this.chooseWalletForSave = this.chooseWalletForSave.bind(this);
+        this.openCloseCashierDialog = this.openCloseCashierDialog.bind(this);
 
         useExternalListener(window, "keydown", this.onKeyDown, { capture: true });
 
@@ -462,6 +464,22 @@ class AbSalesCashierAction extends Component {
             });
             return null;
         }
+    }
+
+    openCloseCashierDialog() {
+        const selectedStoreId = toNumber(this.state.selectedStoreId || this.state.defaultStoreId, 0);
+        if (!selectedStoreId) {
+            this.notification.add("Select a store first.", { type: "warning" });
+            return;
+        }
+        this.dialog.add(FormViewDialog, {
+            resModel: "ab_sales_cashier_close_wizard",
+            title: "Close Cashier",
+            context: {
+                default_store_id: selectedStoreId,
+            },
+            size: "lg",
+        });
     }
 
     async refreshPending({ manual = false } = {}) {

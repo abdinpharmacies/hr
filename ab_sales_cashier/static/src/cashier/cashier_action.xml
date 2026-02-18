@@ -17,6 +17,11 @@
                             t-on-click="openStoreDialog">
                         Change Store
                     </button>
+                    <button class="btn btn-outline-light btn-sm"
+                            type="button"
+                            t-on-click="openCloseCashierDialog">
+                        Close Cashier
+                    </button>
                     <div class="ab_cashier_clock" t-esc="nowLabel"/>
                     <div class="ab_cashier_connection" t-att-class="connectionClassName">
                         <span t-esc="connectionLabel"/>
