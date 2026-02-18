@@ -9,6 +9,13 @@
                 <div class="o_ab_sales_pos_window_controls">
                     <button class="btn btn-light btn-sm"
                             type="button"
+                            title="Save settings"
+                            t-on-click="savePosUiSettings"
+                            t-att-disabled="state.posSettingsSaving">
+                        <i class="fa fa-save" aria-hidden="true"/>
+                    </button>
+                    <button class="btn btn-light btn-sm"
+                            type="button"
                             title="Full Screen"
                             t-on-click="toggleFullScreen">
                         <i class="fa fa-expand" aria-hidden="true"/>
@@ -632,6 +639,7 @@
                         <tr>
                             <th>Date</th>
                             <th>Invoice</th>
+                            <th>Branch</th>
                             <th class="text-end">Lines</th>
                             <th class="text-end">Total</th>
                             <th class="text-end">Net</th>
@@ -644,6 +652,7 @@
                                 t-on-click="() => selectInvoice(inv)">
                                 <td t-esc="formatDateTime(inv.date)"/>
                                 <td t-esc="inv.eplus_serial ? ('#' + inv.eplus_serial) : ('ID ' + inv.id)"/>
+                                <td t-esc="inv.store_code ? (inv.store_code + ' - ' + (inv.store_name || '')) : (inv.store_name || '-')"/>
                                 <td class="text-end" t-esc="inv.line_count || 0"/>
                                 <td class="text-end" t-esc="formatMoney2(inv.total)"/>
                                 <td class="text-end" t-esc="formatMoney2(inv.net_total)"/>
@@ -658,7 +667,7 @@
                         </t>
                         <t t-if="!filteredInvoices || !filteredInvoices.length">
                             <tr>
-                                <td colspan="6" class="text-center text-muted">No invoices found.</td>
+                                <td colspan="7" class="text-center text-muted">No invoices found.</td>
                             </tr>
                         </t>
                     </tbody>
@@ -668,6 +677,7 @@
                     <div class="o_ab_sales_pos_last_invoice_meta">
                         <div><strong>Selected:</strong> <span t-esc="selectedInvoice.eplus_serial ? ('#' + selectedInvoice.eplus_serial) : ('ID ' + selectedInvoice.id)"/></div>
                         <div><strong>Date:</strong> <span t-esc="formatDateTime(selectedInvoice.date)"/></div>
+                        <div><strong>Branch:</strong> <span t-esc="selectedInvoice.store_code ? (selectedInvoice.store_code + ' - ' + (selectedInvoice.store_name || '')) : (selectedInvoice.store_name || '-')"/></div>
                         <div><strong>Net:</strong> <span t-esc="formatMoney2(selectedInvoice.net_total)"/></div>
                     </div>
                     <table class="table table-sm mb-2">

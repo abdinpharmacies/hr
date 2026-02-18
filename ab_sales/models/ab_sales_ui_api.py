@@ -12,6 +12,10 @@ class AbSalesUiApi(models.TransientModel):
     _POS_PRINTER_PARAM = "ab_sales.pos_printer_name"
     _POS_RECEIPT_HEADER_PARAM = "ab_sales.pos_receipt_header"
     _POS_RECEIPT_FOOTER_PARAM = "ab_sales.pos_receipt_footer"
+    _POS_UI_SETTINGS_DEFAULTS = {
+        "productHasBalanceOnly": True,
+        "productHasPosBalanceOnly": True,
+    }
     @api.model
     def get_printer_settings(self):
         config = self.env["ir.config_parameter"].sudo()
@@ -37,6 +41,62 @@ class AbSalesUiApi(models.TransientModel):
         if receipt_footer is not None:
             config.set_param(self._POS_RECEIPT_FOOTER_PARAM, (receipt_footer or "").strip())
         return self.get_printer_settings()
+
+    @api.model
+    def _normalize_pos_ui_settings(self, settings):
+        defaults = dict(self._POS_UI_SETTINGS_DEFAULTS)
+        payload = dict(settings or {}) if isinstance(settings, dict) else {}
+        out = {}
+        for key, value in payload.items():
+            key = str(key or "").strip()
+            if not key:
+                continue
+            out[key] = value
+        for key, default in defaults.items():
+            raw = payload.get(key, default)
+            out[key] = bool(raw) if isinstance(default, bool) else raw
+        return out
+
+    @api.model
+    def get_pos_ui_settings(self):
+        self._require_models("ab_sales_pos_settings")
+        settings_model = self.env["ab_sales_pos_settings"].sudo()
+        record = settings_model.search([("user_id", "=", self.env.uid)], limit=1)
+        settings = self._normalize_pos_ui_settings(record.settings_json if record else {})
+        return {
+            "settings": settings,
+            "settings_version": int(record.settings_version or 1) if record else 1,
+            "last_synced_at": record.last_synced_at if record else False,
+            "updated_at": record.write_date if record else False,
+        }
+
+    @api.model
+    def save_pos_ui_settings(self, settings=None):
+        self._require_models("ab_sales_pos_settings")
+        settings_model = self.env["ab_sales_pos_settings"].sudo()
+        normalized = self._normalize_pos_ui_settings(settings)
+        record = settings_model.search([("user_id", "=", self.env.uid)], limit=1)
+        vals = {
+            "user_id": self.env.uid,
+            "settings_version": 1,
+            "last_synced_at": fields.Datetime.now(),
+            "settings_json": normalized,
+        }
+        if record:
+            record.write(
+                {
+                    "settings_json": normalized,
+                    "last_synced_at": vals["last_synced_at"],
+                }
+            )
+        else:
+            record = settings_model.create(vals)
+        return {
+            "settings": self._normalize_pos_ui_settings(record.settings_json or normalized),
+            "settings_version": int(record.settings_version or 1),
+            "last_synced_at": record.last_synced_at,
+            "updated_at": record.write_date,
+        }
 
     @api.model
     def get_sales_store_settings(self):
@@ -785,13 +845,12 @@ class AbSalesUiApi(models.TransientModel):
     @api.model
     def pos_customer_invoices(self, header_id=None, store_id=None, customer_phone=None, limit=20):
         self._require_models("ab_sales_header", "ab_sales_line")
-        store_id = self._resolve_store_id(header_id=header_id, store_id=store_id)
         customer_phone = self._normalize_phone(customer_phone) or self._customer_phone_from_header(header_id)
         if not customer_phone:
             return []
 
         limit = max(1, min(50, int(limit or 20)))
-        headers = self._customer_last_headers(customer_phone, store_id=store_id, limit=limit)
+        headers = self._customer_last_headers(customer_phone, store_id=None, limit=limit)
         if not headers:
             return []
 
@@ -823,6 +882,9 @@ class AbSalesUiApi(models.TransientModel):
                     "id": header.id,
                     "eplus_serial": int(header.eplus_serial or 0),
                     "date": header.create_date,
+                    "store_id": header.store_id.id if header.store_id else False,
+                    "store_name": header.store_id.name if header.store_id else "",
+                    "store_code": header.store_id.code if header.store_id else "",
                     "total": float(header.total_price or 0.0),
                     "net_total": float(header.total_net_amount or 0.0),
                     "line_count": len(invoice_lines),

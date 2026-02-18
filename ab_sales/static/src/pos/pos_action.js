@@ -20,7 +20,7 @@ const POS_SCALE_BREAKPOINT = 1000;
 const POS_SCALE_VALUE = 0.8;
 const BARCODE_START_KEY = "F12";
 const BARCODE_END_KEY = "Enter";
-const PRODUCT_FILTER_PREFS_PREFIX = "ab_sales_pos_product_filters_v1";
+const POS_UI_SETTINGS_PREFIX = "ab_sales_pos_ui_settings_v1";
 
 const getViewportRect = () => {
     if (typeof window === "undefined") {
@@ -886,8 +886,8 @@ class AbSalesPosAction extends Component {
         this.action = useService("action");
 
         this.cacheKey = `${CACHE_PREFIX}_${session.user_id || 0}`;
-        this.productFilterPrefsKey = `${PRODUCT_FILTER_PREFS_PREFIX}_${session.user_id || 0}`;
-        const savedProductHasPosBalanceOnly = this._loadSavedPosBalanceOnly();
+        this.posUiSettingsKey = `${POS_UI_SETTINGS_PREFIX}_${session.user_id || 0}`;
+        const initialPosUiSettings = this._loadPosUiSettingsLocal();
         const viewport = getViewportRect();
         const defaultRect = {
             left: Math.round(viewport.width * 0.05),
@@ -907,8 +907,9 @@ class AbSalesPosAction extends Component {
             storeResults: [],
             productResults: [],
             productQuery: "",
-            productHasBalanceOnly: true,
-            productHasPosBalanceOnly: savedProductHasPosBalanceOnly,
+            productHasBalanceOnly: !!initialPosUiSettings.productHasBalanceOnly,
+            productHasPosBalanceOnly: !!initialPosUiSettings.productHasPosBalanceOnly,
+            posSettingsSaving: false,
             selectionIndex: -1,
             qtyBuffer: "",
             qtyBufferProductId: null,
@@ -960,6 +961,7 @@ class AbSalesPosAction extends Component {
         this._lineFocusObserver = null;
         this._lineFocusTimer = null;
         this._uomFactorCache = new Map();
+        this._posUiSettingsExtra = {};
 
         bindPrinterActions(this, {parseQtyExpression});
 
@@ -1043,7 +1045,14 @@ class AbSalesPosAction extends Component {
         this.copyLastAddress = this.copyLastAddress.bind(this);
         this.activeCustomerPhone = this.activeCustomerPhone.bind(this);
         this.pinnedResultsCount = this.pinnedResultsCount.bind(this);
-        this._savePosBalanceOnly = this._savePosBalanceOnly.bind(this);
+        this.savePosUiSettings = this.savePosUiSettings.bind(this);
+        this.loadPosUiSettings = this.loadPosUiSettings.bind(this);
+        this._defaultPosUiSettings = this._defaultPosUiSettings.bind(this);
+        this._normalizePosUiSettings = this._normalizePosUiSettings.bind(this);
+        this._loadPosUiSettingsLocal = this._loadPosUiSettingsLocal.bind(this);
+        this._savePosUiSettingsLocal = this._savePosUiSettingsLocal.bind(this);
+        this._currentPosUiSettings = this._currentPosUiSettings.bind(this);
+        this._applyPosUiSettings = this._applyPosUiSettings.bind(this);
 
         this.shortcutHandlers = new Map([
             ["ArrowDown", this._onHotkeyArrowDown.bind(this)],
@@ -1061,6 +1070,7 @@ class AbSalesPosAction extends Component {
             await this.loadStores();
             await this.loadPrinterSettings();
             this.loadCache();
+            await this.loadPosUiSettings();
         });
 
         onMounted(() => {
@@ -1129,30 +1139,107 @@ class AbSalesPosAction extends Component {
         }
     }
 
-    _loadSavedPosBalanceOnly() {
-        try {
-            const raw = localStorage.getItem(this.productFilterPrefsKey);
-            if (!raw) {
-                return true;
-            }
-            const payload = JSON.parse(raw);
-            if (typeof payload?.productHasPosBalanceOnly === "boolean") {
-                return payload.productHasPosBalanceOnly;
-            }
-        } catch {
-            // Ignore broken local preference payload.
-        }
-        return true;
+    _defaultPosUiSettings() {
+        return {
+            productHasBalanceOnly: true,
+            productHasPosBalanceOnly: true,
+        };
     }
 
-    _savePosBalanceOnly(value) {
+    _normalizePosUiSettings(payload) {
+        const defaults = this._defaultPosUiSettings();
+        const raw = payload && typeof payload === "object" ? payload : {};
+        return {
+            ...raw,
+            productHasBalanceOnly:
+                typeof raw.productHasBalanceOnly === "boolean"
+                    ? raw.productHasBalanceOnly
+                    : defaults.productHasBalanceOnly,
+            productHasPosBalanceOnly:
+                typeof raw.productHasPosBalanceOnly === "boolean"
+                    ? raw.productHasPosBalanceOnly
+                    : defaults.productHasPosBalanceOnly,
+        };
+    }
+
+    _loadPosUiSettingsLocal() {
         try {
-            const payload = {
-                productHasPosBalanceOnly: !!value,
-            };
-            localStorage.setItem(this.productFilterPrefsKey, JSON.stringify(payload));
+            const raw = localStorage.getItem(this.posUiSettingsKey);
+            if (!raw) {
+                return this._defaultPosUiSettings();
+            }
+            return this._normalizePosUiSettings(JSON.parse(raw));
+        } catch {
+            return this._defaultPosUiSettings();
+        }
+    }
+
+    _savePosUiSettingsLocal(payload) {
+        try {
+            const settings = this._normalizePosUiSettings(payload);
+            localStorage.setItem(this.posUiSettingsKey, JSON.stringify(settings));
         } catch {
             // Ignore localStorage write failures.
+        }
+    }
+
+    _currentPosUiSettings() {
+        return this._normalizePosUiSettings({
+            ...this._posUiSettingsExtra,
+            productHasBalanceOnly: !!this.state.productHasBalanceOnly,
+            productHasPosBalanceOnly: !!this.state.productHasPosBalanceOnly,
+        });
+    }
+
+    _applyPosUiSettings(payload, persistLocal = true) {
+        const raw = payload && typeof payload === "object" ? payload : {};
+        const settings = this._normalizePosUiSettings(raw);
+        const extras = {};
+        for (const [key, value] of Object.entries(raw)) {
+            if (key === "productHasBalanceOnly" || key === "productHasPosBalanceOnly") {
+                continue;
+            }
+            extras[key] = value;
+        }
+        this._posUiSettingsExtra = extras;
+        this.state.productHasBalanceOnly = !!settings.productHasBalanceOnly;
+        this.state.productHasPosBalanceOnly = !!settings.productHasPosBalanceOnly;
+        if (persistLocal) {
+            this._savePosUiSettingsLocal(settings);
+        }
+        return settings;
+    }
+
+    async loadPosUiSettings() {
+        let settings = null;
+        try {
+            const result = await this.orm.call("ab_sales_ui_api", "get_pos_ui_settings", [], {});
+            settings = result?.settings || result || null;
+        } catch {
+            settings = null;
+        }
+        if (!settings) {
+            settings = this._loadPosUiSettingsLocal();
+        }
+        this._applyPosUiSettings(settings, true);
+    }
+
+    async savePosUiSettings() {
+        if (this.state.posSettingsSaving) {
+            return;
+        }
+        this.state.posSettingsSaving = true;
+        const payload = this._currentPosUiSettings();
+        try {
+            const result = await this.orm.call("ab_sales_ui_api", "save_pos_ui_settings", [], {
+                settings: payload,
+            });
+            this._applyPosUiSettings(result?.settings || payload, true);
+            this.notification.add("Settings saved.", {type: "success"});
+        } catch (err) {
+            this.notification.add(err?.message || "Failed to save settings.", {type: "danger"});
+        } finally {
+            this.state.posSettingsSaving = false;
         }
     }
 
@@ -2062,12 +2149,13 @@ class AbSalesPosAction extends Component {
 
     onProductHasBalanceChange(ev) {
         this.state.productHasBalanceOnly = !!ev.target.checked;
+        this._savePosUiSettingsLocal(this._currentPosUiSettings());
         this.searchProducts(this.state.productQuery.trim());
     }
 
     onProductHasPosBalanceChange(ev) {
         this.state.productHasPosBalanceOnly = !!ev.target.checked;
-        this._savePosBalanceOnly(this.state.productHasPosBalanceOnly);
+        this._savePosUiSettingsLocal(this._currentPosUiSettings());
         this.searchProducts(this.state.productQuery.trim());
     }
 
