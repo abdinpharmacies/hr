@@ -1356,7 +1356,7 @@ class AbHrInterviewInherit(models.Model):
             where t11.int_type='1'
               and t11.int_status='1'
               and t11.int_st=1
-              and ( t13.Int_Ac is not null or t11.int_interview_insert_date > DATEADD(day, -60, GETDATE()))
+              and ( t13.Int_Ac is not null or t11.int_interview_insert_date >'2021-03-17 11:31:00')
         )
         SELECT * FROM q WHERE rn = 1;
         """
