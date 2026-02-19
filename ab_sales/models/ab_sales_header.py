@@ -371,7 +371,7 @@ class AbdinSalesHeader(models.Model):
     def _get_allowed_store_ids(self):
         replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
         if not replica_db:
-            return []
+            raise UserError(_("This is not Replica DB"))
         stores = replica_db.allowed_sales_store_ids.filtered("allow_sale")
         return stores.ids
 
