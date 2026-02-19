@@ -1265,10 +1265,6 @@ class AbHrInterviewInherit(models.Model):
     # MSSQL Interviews.int_Id
     mssql_int_id = fields.Integer(string="MSSQL Interview ID", index=True, copy=False)
 
-    _sql_constraints = [
-        ('unique_mssql_int_id', 'unique (mssql_int_id)', 'MSSQL Interview ID must be unique!'),
-    ]
-
     @api.model
     def _float_from_time(self, t):
         """Convert time (HH:MM:SS) -> float hours (HH + MM/60)."""
@@ -1400,13 +1396,13 @@ class AbHrInterviewInherit(models.Model):
 
             # store (optional)
             store_id = False
-            store_name = (rec.get("Hsto_name") or "").strip()
+            store_name = rec.get("Hsto_name")
             if store_name:
                 st = Store.search([("name", "=", store_name)], limit=1)
                 store_id = st.id if st else False
 
             # action without mapping (must be a selection key)
-            action_val = (rec.get("Acton") or "").strip()
+            action_val = rec.get("Acton")
             action_key = action_val if action_val in action_keys else False
 
             vals = {
@@ -1423,14 +1419,14 @@ class AbHrInterviewInherit(models.Model):
             }
 
             # keep your logic: if not training, clear training fields
-            if vals.get("action") != "training":
-                vals.update({
-                    "store_id": False,
-                    "starting_date": False,
-                    "ending_date": False,
-                    "from_hour": 0.0,
-                    "to_hour": 0.0,
-                })
+            # if vals.get("action") != "training":
+            #     vals.update({
+            #         "store_id": False,
+            #         "starting_date": False,
+            #         "ending_date": False,
+            #         "from_hour": 0.0,
+            #         "to_hour": 0.0,
+            #     })
 
             existing = Interview.search([("mssql_int_id", "=", int(int_id))], limit=1)
             if existing:
