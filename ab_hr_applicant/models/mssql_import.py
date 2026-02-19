@@ -15,19 +15,16 @@ except ImportError:
 
 
 action_mapping = {
-    "accepted-job offer": "accepted_job_offer",
-    "accepted job offer": "accepted_job_offer",
-    "accepted-short list": "accepted_short_list",
-    "accepted short list": "accepted_short_list",
-    "accepted-waiting list": "accepted_waiting_list",
-    "accepted waiting list": "accepted_waiting_list",
-    "training": "training",
-    "s.list": "s_list",
-    "s list": "s_list",
-    "rejected": "rejected",
-    "archived": "archived",
-    "advanced training": "advanced_training",
-    "duplicated training": "duplicated_training",
+    "Accepted-Job Offer": "accepted_job_offer",
+    "Accepted-Short List": "accepted_short_list",
+    "Accepted-Waiting List": "accepted_waiting_list",
+    "Training": "training",
+    "S.List": "s_list",
+    "Rejected": "rejected",
+    "Archived": "archived",
+    "Advanced Training": "advanced_training",
+    "Duplicated Training": "duplicated_training",
+    "Re-Appraisal Interview": "re_appraisal_interview",
 }
 
 
