@@ -3,7 +3,7 @@
     <t t-name="ab_sales.ProductCard">
         <div class="col">
             <div role="button"
-                 style="cursor:pointer; height: 88px;"
+                 style="cursor:pointer; height: 112px;"
                  t-att-data-product-id="p.id"
                  t-att-tabindex="idx == selectionIndex ? 0 : -1"
                  t-attf-class="card position-relative o_ab_sales_product_card #{idx == selectionIndex ? 'border-primary shadow-sm' : ''}"
@@ -30,12 +30,26 @@
                             </t>
                         </div>
                     </div>
+                    <div class="d-flex align-items-center gap-1 flex-wrap">
+                        <t t-if="p.is_pinned">
+                            <span class="badge text-bg-warning">Pinned</span>
+                        </t>
+                        <t t-if="p.rank_source == 'frequent'">
+                            <span class="badge text-bg-primary">Frequent</span>
+                        </t>
+                        <t t-if="p.rank_source == 'recent'">
+                            <span class="badge text-bg-info">Recent</span>
+                        </t>
+                    </div>
 
                     <!-- Center: name -->
-                    <div class="flex-grow-1 d-flex align-items-center justify-content-center text-center px-2"
+                    <div class="flex-grow-1 d-flex flex-column align-items-center justify-content-center text-center px-2"
                          style="min-width: 0;">
                         <div class="fw-bold small text-truncate w-100"
                              t-esc="productLabel(p)"/>
+                        <small class="text-muted"
+                               t-if="(p.customer_order_count_3m || 0) > 0"
+                               t-esc="'3M orders: ' + (p.customer_order_count_3m || 0)"/>
                     </div>
 
                     <!-- Bottom row: price (left) / balance (right) -->

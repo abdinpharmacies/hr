@@ -3,7 +3,6 @@ import logging
 import re
 import calendar
 from datetime import datetime, date, timedelta
-
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
@@ -15,7 +14,65 @@ except ImportError:
     pyodbc = None
 
 
+INTERVIEWER_AR_MAP = {
+    "Dr.Sherif Mamdouh": "شريف ممدوح كامل محمود",
+    "Dr.Mina Kameil": "مينا كميل عزمى غبرس",
+    "Mr.Ahmed Esmail": "احمد اسماعيل إبراهيم محمد",
+    "Mr.Ashraf Kallaf": "اشرف خلف محمود حسين",
+    "Mr.Marina Atef": "مارينا عاطف أنور بولس",
+    "Dr.Hazem Abdin": "حازم عابدين محمود",
+    "Dr.Hiatham Ahmed": "سعد أحمد محمد علي",
+    "Dr.Mohamed salah": "محمد صلاح حسن ابراهيم",
+    "DR.Engy Refat": "انجي رفعت بطرس لمعي",
+    "Mr.Mohamed Omer": "محمد عمر عبد الحفيظ محمد",
+    "Dr.Ahmad ezzat": "أحمد عزت فهمى السيد",
+    "Ms.Hoda": "هدى سيد شوقي سليمان",
+    "Mr.Eslam": "إسلام محمد محمد عبد الفتاح",
+    "Dr.mayar mustafa": "ميار مصطفى مصطفى علي منسي",
+    "Mr.Ahmed Assem": "أحمد عاصم أحمد برغش",
+    "Mr.Esmail Atallah": "إسماعيل عطا الله اسماعيل حماد",
+    "Mr.Amr EZZ": "عمرو محمود على محمد عز",
+    "Dr.Saed Ramadan": "سعيد رمضان عزيز صالح",
+    "Dr.Tamer Amin": "تامر امين عبدالماجد ابراهيم",
+    "Mr.mohamed elsibay": "محمد أحمد أحمد السباعي",
+    "Mr.Kareem Shindy": "كريم جمال شندى حمد حماد",
+    "Dr.Hager Ali": "هاجر علي محمد حسين",
+    "Mr.Mohamed Ayman": "محمد أيمن فوزى صبحى",
+    "Mr.Mohamed abdelwahed": "محمد احمد طه عبدالواحد",
+    "Mr.Mahmoud Ramadan": "محمود رمضان عبد العزيز خالد",
+    "Dr.Mohamed Saad": "محمد سعد مجدى محمود",
+    "Mr.Ahmed Asam": "أحمد عاصم أحمد برغش",
+    "mrs mai mahmoud": "مي محمود علي احمد",
+    "mr.mahmoug kalf": "محمود خلف محمد عبد الله",
+    "ms. toqa hagag": "تقى حجاج محمد حجاج عامر",
+    "Mr. Muhmoud Elbadry": "محمود البدري عبد الباسط علي",
+    "Dr. Mohamed Abd-Elhakeem": "محمد عبدالحكيم محمد محمد",
+    "Dr.Mohamed Abd-Elhakeem": "محمد عبدالحكيم محمد محمد",
+    "Mr.Mostafa Maeruf": "مصطفى عبد المنعم عمر سيد معروف",
+    "MR.Hany abdelshafy": "هانى أحمد عبد الشافى محمد",
+    "Mrs. Hager Mohamed": "هاجر محمد عباس علي",
+    "Miss. Aghaby Fathy": "اغابي فتحي باخوم شنوده",
+    "Dr.Abd-Elrahman shaban": "عبدالرحمن شعبان خليفه عبدالحكيم",
+    "mr.hany abd-elshafy": "هانى أحمد عبد الشافى محمد",
+    "Miss Sadeen Salah": "سادين صلاح السيد محمد",
+    "Miss Amira Mohamed": "اميره محمد محمد وحشي",
+    "Dr.Abdul Rahman Akram": "عبدالرحمن اكرم محمد خليل",
+    "miss.mona": "منى عبد الرحمن أحمد محمد",
+    "Dr. Omnia Naser": "امنيه ناصر محمد عبدالرحمن",
+    "miss yara ahmed": "يارا احمد عبدالعظيم عبدالوهاب",
+    "Ms.Yara Ahmed": "يارا احمد عبدالعظيم عبدالوهاب",
+    "Ms. Dalia Othman": "داليا عثمان عبدالرحمن محمد",
+    "DR. Ebrahim EL-najar": "ابراهيم محمد ابراهيم احمد",
+    "Mr. Ahmed Zenham": "أحمد زينهم عبد العزيز عبد العظيم",
+    "Engineer Imad Abdeen": "عماد الدين عابدين محمود أحمد",
+    "Dr. Rasha Maher": "رشا ماهر محمد بطيخ",
+    "DR. Armia Nassar Fouad": "ارميا نصار فؤاد ملك",
+    "DR. Armia Nassar": "ارميا نصار فؤاد ملك",
+}
+
+
 DEFAULT_DATE = date(1900, 1, 1)
+
 
 JOB_MANUAL_MAP = {
     "أمين مخزن": "امين مخزن",
@@ -1199,4 +1256,205 @@ class AbHrApplication(models.Model):
                 "type": "success" if skipped == 0 else "warning",
                 "sticky": False,
             }
+        }
+
+
+class AbHrInterviewInherit(models.Model):
+    _inherit = "ab_hr_interview"
+
+    # MSSQL Interviews.int_Id
+    mssql_int_id = fields.Integer(string="MSSQL Interview ID", index=True, copy=False)
+
+    @api.model
+    def _float_from_time(self, t):
+        """Convert time (HH:MM:SS) -> float hours (HH + MM/60)."""
+        if not t:
+            return 0.0
+        try:
+            hh = int(getattr(t, "hour", 0))
+            mm = int(getattr(t, "minute", 0))
+            ss = int(getattr(t, "second", 0))
+        except Exception:
+            s = str(t).strip()
+            if not s:
+                return 0.0
+            parts = s.split(":")
+            hh = int(parts[0]) if len(parts) > 0 and parts[0] else 0
+            mm = int(parts[1]) if len(parts) > 1 and parts[1] else 0
+            ss = int(parts[2]) if len(parts) > 2 and parts[2] else 0
+
+        return hh + (mm / 60.0) + (ss / 3600.0)
+
+    def _mssql_connect(self):
+        if not pyodbc:
+            raise UserError(_("pyodbc غير مثبت. نفّذ: pip install pyodbc"))
+
+        ICP = self.env["ir.config_parameter"].sudo()
+        driver = ICP.get_param("mssql.driver", "ODBC Driver 17 for SQL Server")
+        server = ICP.get_param("mssql.server")
+        database = ICP.get_param("mssql.database")
+        username = ICP.get_param("mssql.username")
+        password = ICP.get_param("mssql.password")
+
+        if not server or not database:
+            raise UserError(_("لازم تضبط system parameters: mssql.server و mssql.database"))
+
+        conn_str = (
+            f"DRIVER={{{driver}}};"
+            f"SERVER={server};"
+            f"DATABASE={database};"
+            f"UID={username};PWD={password};"
+            "TrustServerCertificate=yes;"
+        )
+        return pyodbc.connect(conn_str)
+
+        if pyodbc is None:
+            raise UserError(_("pyodbc is not installed on the server."))
+
+    @api.model
+    def import_interviews_from_mssql(self):
+        """
+        - Upsert by mssql_int_id (t11.int_Id)
+        - Interviewer mapping: MANUAL Arabic mapping using FULL interviewer_Name (titles kept)
+        - Action: NO mapping (only accept if matches selection key)
+        """
+
+        sql = """
+        WITH q AS (
+            select
+                t11.int_Id as int_Id,
+                t1.App_Id as App_Id,
+                LTRIM(RTRIM(t12.interviewer_Name)) as interviewer_Name,
+                t11.int_interview_date as int_interview_date,
+                t14.Acton as Acton,
+                LTRIM(RTRIM(t15.Hsto_name)) as Hsto_name,
+                t13.Fr_Ac as Fr_Ac,
+                t13.To_Ac as To_Ac,
+                cast(t13.Fr_Tra as time(0)) as Fr_Tra,
+                cast(t13.To_Tra as time(0)) as To_Tra,
+                row_number() over (partition by t11.int_Id order by t13.Int_Id_Ac desc) as rn
+            from Applications t1
+            left join Interviews t11 on t1.App_Id=t11.int_App_Id
+            left join interviewers t12 on t11.int_interviewer=t12.interviewer_id
+            left join Int_Action t13 on t13.Int_Id_Ac=t11.int_Id
+            left join Acti_App t14 on t13.Int_Ac=t14.Id_Ac
+            left join EStore t15  on t15.S_id=t13.Br_Ac
+            where t11.int_type='1'
+              and t11.int_status='1'
+              and t11.int_st=1
+              and t13.Int_Ac is not null
+        )
+        SELECT * FROM q WHERE rn = 1;
+        """
+        conn = self._mssql_connect()
+        cur = conn.cursor()
+        cur.execute(sql)
+
+        cols = [c[0] for c in cur.description]
+        rows = cur.fetchall()
+
+        Applicant = self.env["ab_hr_application"].sudo()
+        Interview = self.env["ab_hr_interview"].sudo()
+        Employee = self.env["ab_hr_employee"].sudo()
+        Store = self.env["ab_store"].sudo()
+
+        created = updated = skipped = no_map = no_employee = 0
+        missing_mssql_names = set()
+        missing_ar_names = set()
+
+        action_keys = set(dict(self._fields["action"].selection).keys())
+
+        for row in rows:
+            rec = dict(zip(cols, row))
+
+            int_id = rec.get("int_Id")
+            app_id = rec.get("App_Id")
+
+            if not int_id or not app_id:
+                skipped += 1
+                continue
+
+            applicant = Applicant.search([("mssql_app_id", "=", int(app_id))], limit=1)
+            if not applicant:
+                skipped += 1
+                continue
+
+            # ✅ interviewer mapping (FULL NAME WITH TITLES, no changes)
+            mssql_name = (rec.get("interviewer_Name") or "").strip()
+            ar_name = INTERVIEWER_AR_MAP.get(mssql_name)
+
+            if not ar_name:
+                no_map += 1
+                missing_mssql_names.add(mssql_name or "(empty)")
+                continue  # interviewer_id required -> skip
+
+            interviewer = Employee.search([("name", "=", ar_name.strip())], limit=1)
+            if not interviewer:
+                no_employee += 1
+                missing_ar_names.add(ar_name.strip())
+                continue
+
+            # store (optional)
+            store_id = False
+            store_name = rec.get("Hsto_name")
+            if store_name:
+                st = Store.search([("name", "=", store_name)], limit=1)
+                store_id = st.id if st else False
+
+            # action without mapping (must be a selection key)
+            action_val = rec.get("Acton")
+            action_key = action_val if action_val in action_keys else False
+
+            vals = {
+                "mssql_int_id": int(int_id),
+                "applicant_id": applicant.id,
+                "interviewer_id": interviewer.id,
+                "interview_date": rec.get("int_interview_date") or fields.Datetime.now(),
+                "action": action_key or False,
+                "store_id": store_id,
+                "starting_date": rec.get("Fr_Ac") or False,
+                "ending_date": rec.get("To_Ac") or False,
+                "from_hour": self._float_from_time(rec.get("Fr_Tra")),
+                "to_hour": self._float_from_time(rec.get("To_Tra")),
+            }
+
+            # keep your logic: if not training, clear training fields
+            # if vals.get("action") != "training":
+            #     vals.update({
+            #         "store_id": False,
+            #         "starting_date": False,
+            #         "ending_date": False,
+            #         "from_hour": 0.0,
+            #         "to_hour": 0.0,
+            #     })
+
+            existing = Interview.search([("mssql_int_id", "=", int(int_id))], limit=1)
+            if existing:
+                existing.write(vals)
+                updated += 1
+            else:
+                Interview.create(vals)
+                created += 1
+
+        cur.close()
+        conn.close()
+
+        if missing_mssql_names:
+            _logger.warning("No Arabic map for these MSSQL interviewer names: %s", sorted(missing_mssql_names))
+        if missing_ar_names:
+            _logger.warning("Arabic names in map not found as employees in Odoo: %s", sorted(missing_ar_names))
+
+        _logger.info(
+            "Import done created=%s updated=%s skipped=%s no_map=%s no_employee=%s",
+            created, updated, skipped, no_map, no_employee
+        )
+
+        return {
+            "created": created,
+            "updated": updated,
+            "skipped": skipped,
+            "no_map": no_map,
+            "no_employee": no_employee,
+            "missing_mssql_names_no_map": sorted(missing_mssql_names),
+            "missing_ar_names_not_found": sorted(missing_ar_names),
         }

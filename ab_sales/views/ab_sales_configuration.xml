@@ -33,5 +33,11 @@
                   parent="config_sub_menu"
                   action="ab_store.ab_store_action"
                   sequence="400"/>
+
+        <menuitem id="ab_replica_db_menu"
+                  name="Replica Databases"
+                  parent="config_sub_menu"
+                  action="ab_store.ab_replica_db_action"
+                  sequence="410"/>
     </data>
 </odoo>

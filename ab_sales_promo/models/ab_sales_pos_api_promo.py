@@ -11,8 +11,13 @@ class AbSalesPosApi(models.TransientModel):
     _inherit = "ab_sales_pos_api"
 
     @api.model
-    def pos_promotions(self, store_id=None, lines=None, applied_program_id=None):
+    def pos_promotions(self, store_id=None, lines=None, applied_program_id=None, manual_clear=False):
         self._require_models("ab_sales_header", "ab_sales_line", "ab_promo_program", "ab_product_uom")
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        if isinstance(manual_clear, str):
+            manual_clear = (manual_clear or "").strip().lower() in ("1", "true", "yes", "on")
+        else:
+            manual_clear = bool(manual_clear)
 
         def _safe_program_id(program):
             program_id = getattr(program, "id", None)
@@ -41,23 +46,28 @@ class AbSalesPosApi(models.TransientModel):
                 domain += ["|", ("store_ids", "=", False), ("store_ids", "in", header.store_id.id)]
             else:
                 domain += [("store_ids", "=", False)]
+            if "replica_db_ids" in Promo._fields:
+                if replica_db:
+                    domain += ["|", ("replica_db_ids", "=", False), ("replica_db_ids", "in", replica_db.id)]
+                else:
+                    domain += [("replica_db_ids", "=", False)]
 
             promos = Promo.search(domain, order="sequence,id")
             applicable = Promo.browse()
             for program in promos:
                 vis_scope = header._program_visibility_products(program)
-                if vis_scope & products_in_order:
+                if vis_scope & products_in_order and header._program_is_effective(program):
                     applicable |= program
             return applicable
 
         def _auto_apply_single_program(header, programs):
             progs = programs.filtered(lambda p: header._program_is_effective(p))
             if len(progs) != 1:
-                return
+                return self.env["ab_promo_program"].browse()
             program = progs[0]
             if not _program_meets_min_qty(header, program):
                 header.applied_program_ids = [(6, 0, [])]
-                return
+                return self.env["ab_promo_program"].browse()
             scope = header._program_discount_products(program)
             need_qty = float(program.rule_min_qty or 0.0)
             total_scope_qty = 0.0
@@ -67,8 +77,10 @@ class AbSalesPosApi(models.TransientModel):
                         total_scope_qty += header._line_qty_in_default_uom(line)
             if not scope or need_qty <= 0.0 or (total_scope_qty + 1e-8 >= need_qty):
                 header.applied_program_ids = [(6, 0, [program.id])]
+                return program
             else:
                 header.applied_program_ids = [(6, 0, [])]
+                return self.env["ab_promo_program"].browse()
 
         def _program_meets_min_qty(header, program):
             scope = header._program_discount_products(program)
@@ -166,6 +178,7 @@ class AbSalesPosApi(models.TransientModel):
         available_programs = _available_programs_for_header(header)
         available_ids = [_safe_program_id(program) for program in available_programs]
         header.applied_program_ids = [(6, 0, [])]
+        applied_program = self.env["ab_promo_program"].browse()
         selected_program = self.env["ab_promo_program"].browse()
         if promo_id and promo_id in available_ids:
             selected_program = available_programs.filtered(
@@ -174,12 +187,22 @@ class AbSalesPosApi(models.TransientModel):
             if selected_program and _program_meets_min_qty(header, selected_program):
                 header.applied_program_ids = [(6, 0, [promo_id])]
                 header.promo_manual_override = True
+                applied_program = selected_program
 
-        if not header.applied_program_ids:
-            _auto_apply_single_program(header, available_programs)
+        if not applied_program and not manual_clear:
+            applied_program = _auto_apply_single_program(header, available_programs)
 
         header._compute_amounts()
-        header._compute_promo_totals()
+        amount_total = float(header.amount_total or 0.0)
+        promo_discount = 0.0
+        if applied_program:
+            for product in header.line_ids.mapped("product_id"):
+                promo_discount += float(header._discount_for_program_on_product(applied_program, product) or 0.0)
+        promo_discount = min(promo_discount, amount_total)
+        amount_total_after_promo = amount_total - promo_discount
+        header.promo_discount_amount = promo_discount
+        header.amount_total_after_promo = amount_total_after_promo
+
         if not selected_program and len(available_programs) == 1:
             selected_program = available_programs[:1]
 
@@ -207,12 +230,8 @@ class AbSalesPosApi(models.TransientModel):
                 "fixed_price": float(program.fixed_price or 0.0),
             })
 
-        applied = header.applied_program_ids[:1]
-        total_net_amount = (
-            float(header.amount_total_after_promo or 0.0)
-            if header.applied_program_ids
-            else float(header.amount_total or 0.0)
-        )
+        applied = applied_program or header.applied_program_ids[:1]
+        total_net_amount = amount_total_after_promo if applied else amount_total
         return {
             "available_programs": available_programs_payload,
             "applied_program_id": _safe_program_id(applied) if applied else False,
@@ -220,8 +239,8 @@ class AbSalesPosApi(models.TransientModel):
             "selected_program_id": _safe_program_id(selected_program) if selected_program else False,
             "selected_program_name": selected_program.display_name if selected_program else "",
             "promo_message": promo_message or "",
-            "promo_discount_amount": float(header.promo_discount_amount or 0.0),
-            "amount_total_after_promo": float(header.amount_total_after_promo or 0.0),
+            "promo_discount_amount": float(promo_discount or 0.0),
+            "amount_total_after_promo": float(amount_total_after_promo or 0.0),
             "total_net_amount": total_net_amount,
         }
 

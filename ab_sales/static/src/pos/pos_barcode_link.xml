@@ -20,7 +20,10 @@
                     </div>
                 </t>
                 <div>
-                    <label class="form-label">Products</label>
+                    <label class="form-label">Linked Products (Temp)</label>
+                    <t t-if="state.loadingLinks">
+                        <div class="small text-muted mb-1">Loading linked products...</div>
+                    </t>
                     <ABMany2many
                             relation="'ab_product'"
                             value="state.selected"
@@ -39,9 +42,9 @@
                     <button class="btn btn-outline-secondary" type="button" t-on-click="cancel">Skip</button>
                     <button class="btn btn-primary"
                             type="button"
-                            t-att-disabled="!state.selected.length or !state.barcode"
+                            t-att-disabled="!state.barcode or state.loadingLinks"
                             t-on-click="confirm">
-                        Link Barcode
+                        Save Links
                     </button>
                 </div>
             </div>

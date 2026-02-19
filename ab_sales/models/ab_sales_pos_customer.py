@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 import logging
+from xml.dom import ValidationErr
 
 from odoo import api, models, _
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 
 PARAM_STR = "?"
 
@@ -209,7 +210,7 @@ class AbSalesPosCustomerApi(models.TransientModel):
             "eplus_serial": customer.eplus_serial or 0,
         }
 
-    def _bconnect_pick_spare(self, cur, store_id):
+    def _bconnect_pick_spare(self, cur, store_eplus_serial):
         cur.execute(
             f"""
                 SELECT TOP (1) c.cust_id
@@ -218,11 +219,11 @@ class AbSalesPosCustomerApi(models.TransientModel):
                   AND c.cust_def_sell_store = {PARAM_STR}
                 ORDER BY c.cust_id
             """,
-            ("spare%", int(store_id)),
+            ("spare%", int(store_eplus_serial)),
         )
         row = cur.fetchone()
         if not row:
-            return None
+            raise ValidationError(_(f"No spare customers in eplus store db {store_eplus_serial}! Contact support."))
         return int(row[0]) if row[0] else None
 
     @staticmethod

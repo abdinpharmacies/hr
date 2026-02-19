@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 
+from datetime import timedelta
+
 from odoo import api, fields, models, _
-from odoo.tools import config
 from odoo.exceptions import UserError
 
 
@@ -13,9 +14,10 @@ class AbSalesUiApi(models.TransientModel):
     _POS_PRINTER_PARAM = "ab_sales.pos_printer_name"
     _POS_RECEIPT_HEADER_PARAM = "ab_sales.pos_receipt_header"
     _POS_RECEIPT_FOOTER_PARAM = "ab_sales.pos_receipt_footer"
-    _ALLOWED_STORES_PARAM = "allowed_sales_stores_codes"
-    _DEFAULT_STORE_PARAM = "default_sales_store_code"
-
+    _POS_UI_SETTINGS_DEFAULTS = {
+        "productHasBalanceOnly": True,
+        "productHasPosBalanceOnly": True,
+    }
     @api.model
     def get_printer_settings(self):
         config = self.env["ir.config_parameter"].sudo()
@@ -43,10 +45,72 @@ class AbSalesUiApi(models.TransientModel):
         return self.get_printer_settings()
 
     @api.model
+    def _normalize_pos_ui_settings(self, settings):
+        defaults = dict(self._POS_UI_SETTINGS_DEFAULTS)
+        payload = dict(settings or {}) if isinstance(settings, dict) else {}
+        out = {}
+        for key, value in payload.items():
+            key = str(key or "").strip()
+            if not key:
+                continue
+            out[key] = value
+        for key, default in defaults.items():
+            raw = payload.get(key, default)
+            out[key] = bool(raw) if isinstance(default, bool) else raw
+        return out
+
+    @api.model
+    def get_pos_ui_settings(self):
+        self._require_models("ab_sales_pos_settings")
+        settings_model = self.env["ab_sales_pos_settings"].sudo()
+        record = settings_model.search([("user_id", "=", self.env.uid)], limit=1)
+        settings = self._normalize_pos_ui_settings(record.settings_json if record else {})
+        return {
+            "settings": settings,
+            "settings_version": int(record.settings_version or 1) if record else 1,
+            "last_synced_at": record.last_synced_at if record else False,
+            "updated_at": record.write_date if record else False,
+        }
+
+    @api.model
+    def save_pos_ui_settings(self, settings=None):
+        self._require_models("ab_sales_pos_settings")
+        settings_model = self.env["ab_sales_pos_settings"].sudo()
+        normalized = self._normalize_pos_ui_settings(settings)
+        record = settings_model.search([("user_id", "=", self.env.uid)], limit=1)
+        vals = {
+            "user_id": self.env.uid,
+            "settings_version": 1,
+            "last_synced_at": fields.Datetime.now(),
+            "settings_json": normalized,
+        }
+        if record:
+            record.write(
+                {
+                    "settings_json": normalized,
+                    "last_synced_at": vals["last_synced_at"],
+                }
+            )
+        else:
+            record = settings_model.create(vals)
+        return {
+            "settings": self._normalize_pos_ui_settings(record.settings_json or normalized),
+            "settings_version": int(record.settings_version or 1),
+            "last_synced_at": record.last_synced_at,
+            "updated_at": record.write_date,
+        }
+
+    @api.model
     def get_sales_store_settings(self):
-        allowed_raw = config.get(self._ALLOWED_STORES_PARAM, "") or ""
-        allowed_codes = [code.strip() for code in allowed_raw.split(",") if code.strip()]
-        default_code = (config.get(self._DEFAULT_STORE_PARAM, "") or "").strip()
+        header_model = self.env["ab_sales_header"]
+        allowed_store_ids = header_model._get_allowed_store_ids()
+        default_store_id = header_model._get_default_store_id()
+        stores = self.env["ab_store"].browse(allowed_store_ids).exists()
+        allowed_codes = [code for code in stores.mapped("code") if code]
+        default_code = ""
+        if default_store_id:
+            default_store = self.env["ab_store"].browse(int(default_store_id)).exists()
+            default_code = (default_store.code or "").strip() if default_store else ""
         return {
             "allowed_store_codes": allowed_codes,
             "default_store_code": default_code,
@@ -230,7 +294,271 @@ class AbSalesUiApi(models.TransientModel):
         return {key: value for key, value in (vals or {}).items() if key in model_fields}
 
     @api.model
-    def search_products(self, query="", limit=60, has_balance=True, has_pos_balance=False, header_id=None):
+    def _normalize_phone(self, phone):
+        digits = "".join(ch for ch in str(phone or "") if ch.isdigit())
+        if not digits:
+            return ""
+        if digits.startswith("0020") and len(digits) >= 14:
+            digits = "0" + digits[4:]
+        elif digits.startswith("20") and len(digits) >= 12:
+            digits = "0" + digits[2:]
+        elif len(digits) == 10 and digits.startswith("1"):
+            digits = "0" + digits
+        if len(digits) > 11 and digits.startswith("0"):
+            digits = digits[-11:]
+        if len(digits) == 11 and digits.startswith("01"):
+            return digits
+        return digits
+
+    @api.model
+    def _phone_variants(self, phone):
+        normalized = self._normalize_phone(phone)
+        raw_digits = "".join(ch for ch in str(phone or "") if ch.isdigit())
+        out = []
+        for candidate in [normalized, raw_digits]:
+            candidate = (candidate or "").strip()
+            if not candidate or candidate in out:
+                continue
+            out.append(candidate)
+        if normalized and len(normalized) == 11 and normalized.startswith("01"):
+            suffix = normalized[1:]
+            for candidate in [f"20{suffix}", f"0020{suffix}"]:
+                if candidate not in out:
+                    out.append(candidate)
+        return out
+
+    @api.model
+    def _resolve_store_id(self, header_id=None, store_id=None):
+        try:
+            store_id = int(store_id) if store_id else None
+        except Exception:
+            store_id = None
+        return store_id or self._store_id_from_header(header_id)
+
+    @api.model
+    def _customer_phone_from_header(self, header_id):
+        if not header_id or "ab_sales_header" not in self.env.registry:
+            return ""
+        header = self.env["ab_sales_header"].browse(int(header_id)).exists()
+        if not header:
+            return ""
+        phone = (
+            header.bill_customer_phone
+            or header.customer_phone
+            or header.customer_mobile
+            or header.new_customer_phone
+            or ""
+        )
+        return self._normalize_phone(phone)
+
+    @api.model
+    def _rank_rows(self, rank_scope, period_days, store_id=None, customer_phone="", product_ids=None, limit=None):
+        if "ab_product_rank" not in self.env.registry:
+            return []
+        domain = [("rank_scope", "=", rank_scope), ("period_days", "=", int(period_days or 0))]
+        if store_id:
+            domain.append(("store_id", "=", int(store_id)))
+        if rank_scope == "customer":
+            phone_variants = self._phone_variants(customer_phone)
+            if not phone_variants:
+                return []
+            domain.append(("customer_phone", "in", phone_variants))
+        else:
+            domain.append(("customer_phone", "=", ""))
+        if product_ids:
+            domain.append(("product_id", "in", [int(pid) for pid in product_ids if pid]))
+        rows = self.env["ab_product_rank"].search_read(
+            domain,
+            ["product_id", "order_count", "qty_total", "score"],
+            limit=int(limit) if limit else None,
+            order="score desc, order_count desc, qty_total desc, last_order_date desc",
+        )
+        out = []
+        for row in rows:
+            product_val = row.get("product_id")
+            if isinstance(product_val, (list, tuple)):
+                product_id = int(product_val[0]) if product_val and product_val[0] else 0
+            else:
+                product_id = int(product_val or 0)
+            if not product_id:
+                continue
+            out.append(
+                {
+                    "product_id": product_id,
+                    "order_count": int(row.get("order_count") or 0),
+                    "qty_total": float(row.get("qty_total") or 0.0),
+                    "score": float(row.get("score") or 0.0),
+                }
+            )
+        return out
+
+    @api.model
+    def _rank_map_by_product(self, rank_rows):
+        out = {}
+        for row in rank_rows or []:
+            product_id = int((row or {}).get("product_id") or 0)
+            if not product_id:
+                continue
+            out[product_id] = {
+                "order_count": int((row or {}).get("order_count") or 0),
+                "qty_total": float((row or {}).get("qty_total") or 0.0),
+                "score": float((row or {}).get("score") or 0.0),
+            }
+        return out
+
+    @api.model
+    def _customer_last_headers(self, customer_phone, store_id=None, limit=2):
+        self._require_models("ab_sales_header")
+        phone_variants = self._phone_variants(customer_phone)
+        if not phone_variants:
+            return self.env["ab_sales_header"]
+        params = [phone_variants]
+        where_store = ""
+        if store_id:
+            where_store = " AND store_id = %s"
+            params.append(int(store_id))
+        params.append(int(limit or 2))
+        self.env.cr.execute(
+            f"""
+            SELECT id
+            FROM ab_sales_header
+            WHERE status IN ('pending', 'saved')
+              AND regexp_replace(COALESCE(bill_customer_phone, ''), '[^0-9]', '', 'g') = ANY(%s)
+              {where_store}
+            ORDER BY create_date DESC, id DESC
+            LIMIT %s
+            """,
+            tuple(params),
+        )
+        ids = [int(row[0]) for row in self.env.cr.fetchall() if row and row[0]]
+        if not ids:
+            return self.env["ab_sales_header"]
+        records = self.env["ab_sales_header"].browse(ids).exists()
+        order_map = {rid: idx for idx, rid in enumerate(ids)}
+        return records.sorted(key=lambda r: order_map.get(r.id, 999999))
+
+    @api.model
+    def _recent_customer_product_ids(self, customer_phone, store_id=None, invoice_limit=2, max_products=12):
+        self._require_models("ab_sales_line")
+        headers = self._customer_last_headers(customer_phone, store_id=store_id, limit=invoice_limit)
+        if not headers:
+            return []
+        header_ids = headers.ids
+        lines = self.env["ab_sales_line"].search(
+            [("header_id", "in", header_ids), ("product_id", "!=", False), ("qty", ">", 0)],
+            order="id desc",
+        )
+        by_header = {}
+        for line in lines:
+            hid = line.header_id.id
+            by_header.setdefault(hid, []).append(line)
+        out = []
+        seen = set()
+        for hid in header_ids:
+            for line in by_header.get(hid, []):
+                pid = line.product_id.id
+                if not pid or pid in seen:
+                    continue
+                out.append(pid)
+                seen.add(pid)
+                if len(out) >= int(max_products or 12):
+                    return out
+        return out
+
+    @api.model
+    def _frequent_customer_product_ids_live(self, customer_phone, store_id=None, period_days=90, max_products=12):
+        self._require_models("ab_sales_header", "ab_sales_line")
+        phone_variants = self._phone_variants(customer_phone)
+        if not phone_variants:
+            return []
+
+        max_products = max(1, int(max_products or 12))
+        period_days = max(1, int(period_days or 90))
+        since_date = fields.Datetime.now() - timedelta(days=period_days)
+
+        params = [since_date, phone_variants]
+        where_store = ""
+        if store_id:
+            where_store = " AND h.store_id = %s"
+            params.append(int(store_id))
+        params.append(max_products)
+
+        self.env.cr.execute(
+            f"""
+            SELECT
+                l.product_id,
+                COUNT(DISTINCT h.id) AS order_count,
+                SUM(COALESCE(l.qty, 0.0)) AS qty_total,
+                MAX(h.create_date) AS last_order_date
+            FROM ab_sales_line l
+            JOIN ab_sales_header h ON h.id = l.header_id
+            WHERE h.status IN ('pending', 'saved')
+              AND h.create_date >= %s
+              AND l.product_id IS NOT NULL
+              AND COALESCE(l.qty, 0.0) > 0
+              AND regexp_replace(COALESCE(h.bill_customer_phone, ''), '[^0-9]', '', 'g') = ANY(%s)
+              {where_store}
+            GROUP BY l.product_id
+            ORDER BY order_count DESC, qty_total DESC, last_order_date DESC, l.product_id DESC
+            LIMIT %s
+            """,
+            tuple(params),
+        )
+        return [int(row[0]) for row in self.env.cr.fetchall() if row and row[0]]
+
+    @api.model
+    def _blend_customer_product_ids(self, frequent_ids, recent_ids, limit):
+        frequent_ids = [int(pid) for pid in (frequent_ids or []) if pid][:12]
+        recent_ids = [int(pid) for pid in (recent_ids or []) if pid][:12]
+        limit = max(1, int(limit or 24))
+        target_frequent = min(len(frequent_ids), int(round(limit * 0.6)))
+        target_recent = min(len(recent_ids), max(0, limit - target_frequent))
+
+        ordered = []
+        source = {}
+
+        def _push(ids, max_count, tag):
+            added = 0
+            for pid in ids:
+                if pid in ordered:
+                    source[pid] = "frequent_recent"
+                    continue
+                ordered.append(pid)
+                source[pid] = tag
+                added += 1
+                if len(ordered) >= limit or added >= max_count:
+                    break
+
+        _push(frequent_ids, target_frequent, "frequent")
+        _push(recent_ids, target_recent, "recent")
+        _push(frequent_ids, limit, "frequent")
+        _push(recent_ids, limit, "recent")
+        return ordered[:limit], source
+
+    @api.model
+    def _customer_activity_tag(self, last_purchase_date):
+        if not last_purchase_date:
+            return ""
+        now = fields.Datetime.now()
+        delta = now - last_purchase_date
+        days = delta.days if hasattr(delta, "days") else 0
+        if days <= 45:
+            return "عميل دائم"
+        if days >= 120:
+            return "غير نشط"
+        return ""
+
+    @api.model
+    def search_products(
+        self,
+        query="",
+        limit=60,
+        has_balance=True,
+        has_pos_balance=False,
+        header_id=None,
+        store_id=None,
+        customer_phone=None,
+    ):
         self._require_models("ab_product", "ab_product_uom")
         Product = self.env["ab_product"]
         base_domain = [("active", "=", True)]
@@ -253,19 +581,13 @@ class AbSalesUiApi(models.TransientModel):
                 "uom_category_id",
             ],
         )
-        limit = int(limit or 60)
+        limit = max(1, min(120, int(limit or 60)))
         want_balance_only = bool(has_balance)
         want_pos_balance_only = bool(has_pos_balance)
-
-        # Avoid using ab_product.has_balance search method because it may generate
-        # a very large IN-domain. Instead, fetch in chunks and filter using
-        # ab_sales_inventory balances.
         chunk_size = max(200, limit * 4)
-        offset = 0
-        out = []
-        seen_ids = set()
 
-        store_id = self._store_id_from_header(header_id)
+        store_id = self._resolve_store_id(header_id=header_id, store_id=store_id)
+        customer_phone = self._normalize_phone(customer_phone) or self._customer_phone_from_header(header_id)
 
         def _uom_id_from_val(val):
             if isinstance(val, (list, tuple)):
@@ -296,7 +618,6 @@ class AbSalesUiApi(models.TransientModel):
             search_domain = self._safe_domain("ab_product", search_domain)
 
             if want_pos_balance_only and store_id:
-                # Fast path: filter directly by store inventory, avoiding large offsets.
                 params = [store_id]
                 extra_where = ""
                 if sql_filter:
@@ -329,7 +650,7 @@ class AbSalesUiApi(models.TransientModel):
                     """,
                     tuple(params),
                 )
-                rows = self.env.cr.fetchall()  # [(product_id, pos_balance, total_balance)]
+                rows = self.env.cr.fetchall()
                 if not rows:
                     return []
 
@@ -345,16 +666,16 @@ class AbSalesUiApi(models.TransientModel):
                 by_id = {p["id"]: p for p in products}
                 out = []
                 for pid in product_ids:
-                    r = by_id.get(pid)
-                    if not r:
+                    row = by_id.get(pid)
+                    if not row:
                         continue
                     pos_balance = float(pos_balance_by_product_id.get(pid, 0.0) or 0.0)
                     total_balance = float(total_balance_by_product_id.get(pid, 0.0) or 0.0)
-                    r["pos_balance"] = pos_balance
-                    r["has_pos_balance"] = bool(pos_balance > 0)
-                    r["balance"] = total_balance
-                    r["has_balance"] = bool(total_balance > 0)
-                    out.append(r)
+                    row["pos_balance"] = pos_balance
+                    row["has_pos_balance"] = bool(pos_balance > 0)
+                    row["balance"] = total_balance
+                    row["has_balance"] = bool(total_balance > 0)
+                    out.append(row)
                 return out[:limit]
 
             offset = 0
@@ -367,9 +688,9 @@ class AbSalesUiApi(models.TransientModel):
 
                 _attach_uom_factors(rows)
                 serials = []
-                for r in rows:
+                for row in rows:
                     try:
-                        serials.append(int(r.get("eplus_serial") or 0))
+                        serials.append(int(row.get("eplus_serial") or 0))
                     except Exception:
                         serials.append(0)
 
@@ -377,31 +698,31 @@ class AbSalesUiApi(models.TransientModel):
                     serials, store_id=store_id
                 )
 
-                for r in rows:
-                    rid = r.get("id")
+                for row in rows:
+                    rid = row.get("id")
                     if not rid or rid in seen_ids:
                         continue
 
                     serial = 0
                     try:
-                        serial = int(r.get("eplus_serial") or 0)
+                        serial = int(row.get("eplus_serial") or 0)
                     except Exception:
                         serial = 0
 
                     total_balance = float(total_balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
                     pos_balance = float(pos_balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
-                    r["balance"] = total_balance
-                    r["has_balance"] = bool(total_balance > 0)
-                    r["pos_balance"] = pos_balance
-                    r["has_pos_balance"] = bool(pos_balance > 0)
+                    row["balance"] = total_balance
+                    row["has_balance"] = bool(total_balance > 0)
+                    row["pos_balance"] = pos_balance
+                    row["has_pos_balance"] = bool(pos_balance > 0)
 
-                    if want_balance_only and not r["has_balance"]:
+                    if want_balance_only and not row["has_balance"]:
                         continue
-                    if want_pos_balance_only and not r["has_pos_balance"]:
+                    if want_pos_balance_only and not row["has_pos_balance"]:
                         continue
 
                     seen_ids.add(rid)
-                    out.append(r)
+                    out.append(row)
                     if len(out) >= limit:
                         break
 
@@ -409,16 +730,211 @@ class AbSalesUiApi(models.TransientModel):
 
             return out[:limit]
 
+        def _annotate(rows, pinned_ids=None, source_map=None):
+            rows = rows or []
+            pinned_set = set(int(pid) for pid in (pinned_ids or []) if pid)
+            source_map = source_map or {}
+            product_ids = [int(r.get("id") or 0) for r in rows if r.get("id")]
+            customer_rank_rows = self._rank_rows(
+                "customer", 90, store_id=None, customer_phone=customer_phone, product_ids=product_ids
+            )
+            customer_map = self._rank_map_by_product(customer_rank_rows)
+            for row in rows:
+                pid = int(row.get("id") or 0)
+                cust = customer_map.get(pid, {})
+                row["customer_order_count_3m"] = int(cust.get("order_count") or 0)
+                row["is_top_customer"] = bool(cust.get("order_count"))
+                row["branch_order_count_30d"] = 0
+                row["is_top_branch"] = False
+                row["is_pinned"] = pid in pinned_set
+                row["rank_source"] = source_map.get(pid, "")
+            return rows
+
         if raw_query:
             code_domain = [("code", "=ilike", query_code)] + base_domain
             code_results = _run_search(code_domain, sql_filter={"where": "p.code ILIKE %s", "params": [query_code]})
-            if code_results:
-                return code_results
+            rows = code_results
+            if not rows:
+                name_domain = [("name", "=ilike", query_like)] + base_domain
+                rows = _run_search(name_domain, sql_filter={"where": "p.name ILIKE %s", "params": [query_like]})
+            if not rows:
+                return []
 
-            name_domain = [("name", "=ilike", query_like)] + base_domain
-            return _run_search(name_domain, sql_filter={"where": "p.name ILIKE %s", "params": [query_like]})
+            pinned_ids = []
+            if customer_phone:
+                rank_rows = self._rank_rows(
+                    "customer",
+                    90,
+                    store_id=None,
+                    customer_phone=customer_phone,
+                    product_ids=[row["id"] for row in rows if row.get("id")],
+                )
+                pinned_ids = [row["product_id"] for row in rank_rows][:5]
+            if pinned_ids:
+                by_id = {int(row.get("id")): row for row in rows if row.get("id")}
+                ordered = [by_id[pid] for pid in pinned_ids if pid in by_id]
+                ordered += [row for row in rows if int(row.get("id") or 0) not in pinned_ids]
+                rows = ordered[:limit]
 
-        return _run_search(base_domain)
+            return _annotate(rows, pinned_ids=pinned_ids)[:limit]
+
+        if customer_phone:
+            frequent_rows = self._rank_rows(
+                "customer", 90, store_id=None, customer_phone=customer_phone, limit=12
+            )
+            frequent_ids = [int(row["product_id"]) for row in frequent_rows if row.get("product_id")]
+            if len(frequent_ids) < 12:
+                live_ids = self._frequent_customer_product_ids_live(
+                    customer_phone=customer_phone,
+                    store_id=None,
+                    period_days=90,
+                    max_products=12,
+                )
+                seen = set(frequent_ids)
+                for pid in live_ids:
+                    if pid in seen:
+                        continue
+                    frequent_ids.append(pid)
+                    seen.add(pid)
+                    if len(frequent_ids) >= 12:
+                        break
+            recent_ids = self._recent_customer_product_ids(
+                customer_phone, store_id=None, invoice_limit=2, max_products=12
+            )
+            blended_ids, source_map = self._blend_customer_product_ids(frequent_ids, recent_ids, limit)
+            if blended_ids:
+                blended_rows = _run_search(
+                    [("id", "in", blended_ids)] + base_domain,
+                    sql_filter={"where": "p.id = ANY(%s)", "params": [blended_ids]},
+                )
+                by_id = {int(row["id"]): row for row in blended_rows if row.get("id")}
+                ordered = [by_id[pid] for pid in blended_ids if pid in by_id]
+                return _annotate(ordered, source_map=source_map)[:limit]
+
+        return []
+
+    @api.model
+    def pos_customer_insights(self, header_id=None, store_id=None, customer_phone=None, customer_name=None):
+        self._require_models("ab_sales_header", "ab_sales_line")
+        store_id = self._resolve_store_id(header_id=header_id, store_id=store_id)
+        customer_phone = self._normalize_phone(customer_phone) or self._customer_phone_from_header(header_id)
+        customer_name = (customer_name or "").strip()
+        if not customer_phone:
+            return {"customer": {"phone": "", "name": customer_name}, "last_invoice": False}
+
+        last_headers = self._customer_last_headers(customer_phone, store_id=store_id, limit=1)
+        last_header = last_headers[:1]
+        if not last_header:
+            return {
+                "customer": {
+                    "phone": customer_phone,
+                    "name": customer_name,
+                    "last_address": "",
+                    "last_purchase_date": False,
+                    "activity_tag": "",
+                },
+                "last_invoice": False,
+            }
+
+        header = last_header[0]
+        lines = self.env["ab_sales_line"].search(
+            [("header_id", "=", header.id), ("product_id", "!=", False), ("qty", ">", 0)],
+            order="id asc",
+        )
+        invoice_lines = []
+        for line in lines:
+            invoice_lines.append(
+                {
+                    "line_id": line.id,
+                    "product_id": line.product_id.id,
+                    "product_name": line.product_id.display_name or line.product_id.name or "",
+                    "product_code": line.product_code or line.product_id.code or "",
+                    "qty": float(line.qty or 0.0),
+                    "sell_price": float(line.sell_price or 0.0),
+                    "net_amount": float(line.net_amount or 0.0),
+                }
+            )
+
+        last_address = (
+            (header.bill_customer_address or "").strip()
+            or (header.invoice_address or "").strip()
+            or (header.customer_address or "").strip()
+        )
+        display_name = (
+            (header.bill_customer_name or "").strip()
+            or (header.customer_id.display_name if header.customer_id else "")
+            or customer_name
+        )
+
+        return {
+            "customer": {
+                "phone": customer_phone,
+                "name": display_name,
+                "last_address": last_address,
+                "last_purchase_date": header.create_date,
+                "activity_tag": self._customer_activity_tag(header.create_date),
+            },
+            "last_invoice": {
+                "id": header.id,
+                "store_id": header.store_id.id if header.store_id else False,
+                "date": header.create_date,
+                "total": float(header.total_price or 0.0),
+                "net_total": float(header.total_net_amount or 0.0),
+                "line_count": len(invoice_lines),
+                "lines": invoice_lines,
+            },
+        }
+
+    @api.model
+    def pos_customer_invoices(self, header_id=None, store_id=None, customer_phone=None, limit=20):
+        self._require_models("ab_sales_header", "ab_sales_line")
+        customer_phone = self._normalize_phone(customer_phone) or self._customer_phone_from_header(header_id)
+        if not customer_phone:
+            return []
+
+        limit = max(1, min(50, int(limit or 20)))
+        headers = self._customer_last_headers(customer_phone, store_id=None, limit=limit)
+        if not headers:
+            return []
+
+        header_ids = headers.ids
+        lines = self.env["ab_sales_line"].search(
+            [("header_id", "in", header_ids), ("product_id", "!=", False), ("qty", ">", 0)],
+            order="header_id desc, id asc",
+        )
+        lines_by_header = {}
+        for line in lines:
+            hid = line.header_id.id
+            lines_by_header.setdefault(hid, []).append(
+                {
+                    "line_id": line.id,
+                    "product_id": line.product_id.id,
+                    "product_name": line.product_id.display_name or line.product_id.name or "",
+                    "product_code": line.product_code or line.product_id.code or "",
+                    "qty": float(line.qty or 0.0),
+                    "sell_price": float(line.sell_price or 0.0),
+                    "net_amount": float(line.net_amount or 0.0),
+                }
+            )
+
+        out = []
+        for header in headers:
+            invoice_lines = lines_by_header.get(header.id, [])
+            out.append(
+                {
+                    "id": header.id,
+                    "eplus_serial": int(header.eplus_serial or 0),
+                    "date": header.create_date,
+                    "store_id": header.store_id.id if header.store_id else False,
+                    "store_name": header.store_id.name if header.store_id else "",
+                    "store_code": header.store_id.code if header.store_id else "",
+                    "total": float(header.total_price or 0.0),
+                    "net_total": float(header.total_net_amount or 0.0),
+                    "line_count": len(invoice_lines),
+                    "lines": invoice_lines,
+                }
+            )
+        return out
 
     @api.model
     def apply_products(self, header_id, items):

@@ -8,7 +8,7 @@
 
         <menuitem id="ab_sales_cashier_menu"
                   name="Cashier"
-                  parent="sales_menu_root"
+                  parent="ab_sales.sales_menu_root"
                   action="ab_sales_cashier_action"
                   sequence="3"
                   groups="ab_sales.group_ab_sales_cashier,ab_sales.group_ab_sales_manager,base.group_system"/>

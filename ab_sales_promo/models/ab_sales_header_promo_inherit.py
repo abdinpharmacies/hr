@@ -21,12 +21,17 @@ class AbSalesHeaderPromo(models.Model):
         - For 'specific_products': requires at least one discounted product.
         - For other types: requires explicit products or a products domain.
         - If program is restricted to stores, it must match header store_id.
+        - If program is restricted to replica DBs, current db_serial must match.
         """
         self.ensure_one()
         if not program:
             return False
         if program.store_ids and (not self.store_id or self.store_id not in program.store_ids):
             return False
+        if "replica_db_ids" in program._fields and program.replica_db_ids:
+            replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+            if not replica_db or replica_db not in program.replica_db_ids:
+                return False
 
         if program.apply_disc_on == 'specific_products':
             return bool(program.disc_specific_product_ids)
@@ -177,7 +182,7 @@ class AbSalesHeaderPromo(models.Model):
             applicable = self.env['ab_promo_program']
             for p in promos:
                 vis_scope = rec._program_visibility_products(p)
-                if vis_scope & products_in_order:
+                if vis_scope & products_in_order and rec._program_is_effective(p):
                     applicable |= p
 
             rec.available_program_ids = [(6, 0, applicable.ids)]
@@ -451,9 +456,12 @@ class AbSalesHeaderPromo(models.Model):
         """
         self.ensure_one()
         units = []
+        qty_by_product_price = {}
+        qty_by_product = {}
         for l in self.line_ids.filtered(lambda x: x.product_id in products and (x.qty or 0) > 0):
             qty_default = self._line_qty_in_default_uom(l)
-            cnt = int(floor(qty_default or 0.0))
+            if qty_default <= 0.0:
+                continue
             default_uom = l.product_id.uom_id
             selected_uom = l.uom_id or default_uom
             sel_factor = float(getattr(selected_uom, "factor", 0.0) or 0.0)
@@ -471,9 +479,42 @@ class AbSalesHeaderPromo(models.Model):
                 ratio = 1.0
             # Convert to default-unit price so "cheapest" logic is fair across UoM.
             price = float(self._price_ref_from_line(l, ratio) or 0.0)
-            if cnt <= 0 or price < 0:
+            if price < 0:
                 continue
-            units.extend([(price, l.product_id)] * cnt)
+            product = l.product_id
+            product_id = product.id
+            key = (product_id, price)
+            qty_by_product_price[key] = {
+                "qty": float((qty_by_product_price.get(key, {}).get("qty") or 0.0) + qty_default),
+                "price": price,
+                "product": product,
+            }
+            qty_by_product[product_id] = {
+                "qty": float((qty_by_product.get(product_id, {}).get("qty") or 0.0) + qty_default),
+                "value": float((qty_by_product.get(product_id, {}).get("value") or 0.0) + (qty_default * price)),
+                "product": product,
+            }
+
+        # Primary expansion: aggregate fractional quantities by (product, unit price),
+        # then take integer units. This avoids losing discount when quantities are split
+        # across many lines (e.g., each line contributes < 1 default unit).
+        for vals in qty_by_product_price.values():
+            cnt = int(floor(float(vals["qty"] or 0.0) + 1e-8))
+            if cnt <= 0:
+                continue
+            units.extend([(float(vals["price"] or 0.0), vals["product"])] * cnt)
+
+        # Fallback: if all per-price buckets remained fractional, aggregate at product
+        # level and use weighted average unit price instead of returning zero units.
+        if not units and qty_by_product:
+            for vals in qty_by_product.values():
+                total_qty = float(vals.get("qty") or 0.0)
+                cnt = int(floor(total_qty + 1e-8))
+                if cnt <= 0:
+                    continue
+                avg_price = float(vals.get("value") or 0.0) / total_qty if total_qty > 0.0 else 0.0
+                units.extend([(avg_price, vals["product"])] * cnt)
+
         # most expensive first; stable tiebreaker by product id
         units.sort(key=lambda t: (t[0], t[1].id), reverse=True)
 

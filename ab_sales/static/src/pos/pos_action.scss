@@ -822,6 +822,14 @@
   flex: 1;
 }
 
+.o_ab_sales_pos_product_hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+
 .o_ab_sales_pos_search_count {
   font-size: 12px;
   color: var(--pos-muted);
@@ -927,6 +935,37 @@
   overflow: auto;
   padding-right: 4px;
   align-content: flex-start;
+}
+
+.o_ab_sales_pos_products_empty {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--pos-border);
+  border-radius: 12px;
+}
+
+.o_ab_sales_pos_last_invoice_dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.o_ab_sales_pos_last_invoice_meta {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+.o_ab_sales_pos_all_invoices_tools {
+  margin-bottom: 4px;
+}
+
+.o_ab_sales_pos_invoice_row--active {
+  background: rgba(13, 110, 253, 0.08);
 }
 
 .o_ab_sales_pos_line--no-balance td {

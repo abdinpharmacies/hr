@@ -291,9 +291,6 @@ class AbdinSalesHeader(models.Model):
 
     repl_db = int(config.get('repl_db', 0)) or False
 
-    _ALLOWED_STORES_PARAM = "allowed_sales_stores_codes"
-    _DEFAULT_STORE_PARAM = "default_sales_store_code"
-
     store_id = fields.Many2one(
         'ab_store', required=True,
         domain=lambda self: self._get_allowed_store_domain(),
@@ -344,7 +341,7 @@ class AbdinSalesHeader(models.Model):
     new_customer_phone = fields.Char()
     new_customer_address = fields.Char()
     bill_customer_name = fields.Char()
-    bill_customer_phone = fields.Char()
+    bill_customer_phone = fields.Char(index=True)
     bill_customer_address = fields.Char()
     customer_insurance_name = fields.Char()
     customer_insurance_number = fields.Char()
@@ -371,45 +368,41 @@ class AbdinSalesHeader(models.Model):
     )
 
     @api.model
-    def _get_allowed_store_codes(self):
-        param = config.get(self._ALLOWED_STORES_PARAM, "") or ""
-        codes = [code.strip() for code in param.split(",") if code.strip()]
-        return codes
+    def _get_allowed_store_ids(self):
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        if not replica_db:
+            raise UserError(_("This is not Replica DB"))
+        stores = replica_db.allowed_sales_store_ids.filtered("allow_sale")
+        return stores.ids
 
     @api.model
-    def _get_default_store_code(self):
-        return (config.get(self._DEFAULT_STORE_PARAM, "") or "").strip()
+    def _get_default_store_id(self):
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        if not replica_db:
+            return False
+        store = replica_db.default_sales_store_id
+        return store.id if store and store.allow_sale else False
 
     @api.model
     def _get_allowed_store_domain(self):
         domain = [("allow_sale", "=", True)]
-        codes = self._get_allowed_store_codes()
-        if codes:
-            domain.append(("code", "in", codes))
+        store_ids = self._get_allowed_store_ids()
+        if store_ids:
+            domain.append(("id", "in", store_ids))
         return domain
 
     @api.model
     def _default_sales_store_id(self):
-        Store = self.env["ab_store"]
-        codes = self._get_allowed_store_codes()
-        default_code = self._get_default_store_code()
-        if default_code and (not codes or default_code in codes):
-            store = Store.search([("allow_sale", "=", True), ("code", "=", default_code)], limit=1)
-            if store:
-                return store.id
-        if codes and len(codes) == 1:
-            store = Store.search([("allow_sale", "=", True), ("code", "=", codes[0])], limit=1)
-            if store:
-                return store.id
-        return False
+        default_store_id = self._get_default_store_id()
+        return default_store_id
 
     @api.constrains("store_id")
     def _check_store_allowed(self):
-        codes = self._get_allowed_store_codes()
-        if not codes:
+        store_ids = self._get_allowed_store_ids()
+        if not store_ids:
             return
         for rec in self:
-            if rec.store_id and rec.store_id.code not in codes:
+            if rec.store_id and rec.store_id.id not in store_ids:
                 raise UserError(_("Store %s is not allowed for sales.") % (rec.store_id.display_name,))
 
     _uniq_pos_client_token = models.Constraint(
@@ -638,6 +631,73 @@ class AbdinSalesHeader(models.Model):
             "bill_customer_phone": phone,
             "bill_customer_address": address,
         }
+
+    @api.model
+    def action_fix_bill_customer_data(self, domain=None, limit=None):
+        Header = self.env["ab_sales_header"].sudo()
+        target_ids = None
+        if self:
+            target_ids = self.sudo().ids
+        elif domain or limit:
+            target_ids = Header.search(domain or [], limit=limit).ids
+
+        if target_ids is not None and not target_ids:
+            return {
+                "processed": 0,
+                "filled_from_customer": 0,
+                "relinked_customer": 0,
+            }
+
+        scope_clause = ""
+        scope_params = []
+        if target_ids is not None:
+            scope_clause = " AND h.id = ANY(%s)"
+            scope_params.append(target_ids)
+
+        if target_ids is None:
+            self.env.cr.execute("SELECT COUNT(*) FROM ab_sales_header")
+            processed = int((self.env.cr.fetchone() or [0])[0] or 0)
+        else:
+            self.env.cr.execute("SELECT COUNT(*) FROM ab_sales_header WHERE id = ANY(%s)", (target_ids,))
+            processed = int((self.env.cr.fetchone() or [0])[0] or 0)
+
+        # Fill bill customer snapshot fields from linked customer only.
+        # Keep existing bill values; only fill empty fields.
+        self.env.cr.execute(
+            f"""
+            UPDATE ab_sales_header h
+               SET bill_customer_name = CASE
+                                            WHEN COALESCE(h.bill_customer_name, '') = '' THEN COALESCE(c.name, '')
+                                            ELSE h.bill_customer_name
+                                        END,
+                   bill_customer_phone = CASE
+                                             WHEN COALESCE(h.bill_customer_phone, '') = '' THEN COALESCE(c.mobile_phone, '')
+                                             ELSE h.bill_customer_phone
+                                         END,
+                   bill_customer_address = CASE
+                                               WHEN COALESCE(h.bill_customer_address, '') = '' THEN COALESCE(c.address, '')
+                                               ELSE h.bill_customer_address
+                                           END
+              FROM ab_customer c
+             WHERE h.customer_id = c.id
+               AND (
+                   COALESCE(h.bill_customer_name, '') = ''
+                   OR COALESCE(h.bill_customer_phone, '') = ''
+                   OR COALESCE(h.bill_customer_address, '') = ''
+               )
+               {scope_clause}
+            """,
+            tuple(scope_params),
+        )
+
+        self.env.cr.execute("""UPDATE
+                                   ab_sales_header
+                               set bill_customer_name=new_customer_name,
+                                   bill_customer_phone = new_customer_phone,
+                                   bill_customer_address = new_customer_address
+                               where new_customer_phone like '01%'
+                            """)
+        return True
 
     @api.model
     def _to_2dec(self, val):

@@ -208,16 +208,20 @@ class AbSalesPosApi(models.TransientModel):
                 pid = 0
             if pid:
                 ids.append(pid)
-        if not ids:
-            raise UserError(_("Select at least one product."))
-        products = self.env["ab_product"].browse(list(set(ids))).exists()
-        if not products:
-            raise UserError(_("Select valid products."))
+        products = self.env["ab_product"].browse(list(set(ids))).exists() if ids else self.env["ab_product"]
         Barcode = self.env["ab_product_barcode_temp"]
         record = Barcode.search([("name", "=", barcode)], limit=1)
         if record:
-            record.write({"product_ids": [(4, pid) for pid in products.ids]})
+            if products:
+                record.write({"product_ids": [(6, 0, products.ids)]})
+            else:
+                record.write({"product_ids": [(5, 0, 0)]})
         else:
+            if not products:
+                return {
+                    "id": False,
+                    "product_ids": [],
+                }
             record = Barcode.create({
                 "name": barcode,
                 "product_ids": [(6, 0, products.ids)],
@@ -226,6 +230,19 @@ class AbSalesPosApi(models.TransientModel):
             "id": record.id,
             "product_ids": record.product_ids.ids,
         }
+
+    @api.model
+    def pos_barcode_temp_products(self, barcode=None):
+        self._require_models("ab_product", "ab_product_barcode_temp")
+        barcode = (barcode or "").strip()
+        if not barcode:
+            return []
+
+        Barcode = self.env["ab_product_barcode_temp"]
+        record = Barcode.search([("name", "=", barcode)], limit=1)
+        if not record:
+            return []
+        return record.product_ids.read(["display_name", "name", "code"])
 
     @api.model
     def _available_prices_list(self, line):
@@ -460,10 +477,10 @@ class AbSalesPosApi(models.TransientModel):
             header_vals.pop("pos_client_token", None)
         if not header_vals.get("store_id"):
             raise UserError(_("Store is required."))
-        allowed_codes = self.env["ab_sales_header"]._get_allowed_store_codes()
-        if allowed_codes:
+        allowed_store_ids = self.env["ab_sales_header"]._get_allowed_store_ids()
+        if allowed_store_ids:
             store = self.env["ab_store"].browse(int(header_vals["store_id"])).exists()
-            if store and store.code not in allowed_codes:
+            if store and store.id not in allowed_store_ids:
                 raise UserError(_("Store %s is not allowed for sales.") % (store.display_name,))
         try:
             header = self.env["ab_sales_header"].create(header_vals)
