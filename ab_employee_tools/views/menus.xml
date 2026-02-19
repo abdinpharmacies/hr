@@ -3,6 +3,7 @@
     <data>
 
         <menuitem id="ab_employee_tools_menu_root" name="Employee Tools" sequence="10"
+                  web_icon="ab_employee_tools,static/description/icon.png"
                   groups="ab_employee_tools.group_ab_employee_tools_admin,ab_employee_tools.group_ab_employee_tools_user,ab_employee_tools.group_ab_employee_tools_ro"/>
         <menuitem id="ab_employee_tools_menu_tools"
                   name="Employee Tools"

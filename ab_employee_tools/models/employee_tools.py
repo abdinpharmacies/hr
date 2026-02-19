@@ -57,6 +57,14 @@ class EmployeeTools(models.Model):
     termination_notified = fields.Boolean(default=False)
     notes = fields.Text()
 
+    @api.depends("employee_id", "delivery_date")
+    def _compute_display_name(self):
+        for rec in self:
+            employee_name = rec.employee_id.name or ""
+            delivery_date = rec.delivery_date or ""
+            display_name = f"{employee_name} - {delivery_date}".strip(" -")
+            rec.display_name = display_name or _("Employee Tools")
+
     @api.depends("employee_id", "employee_id.internal_working_employee")
     def _compute_termination_date(self):
         for rec in self:
