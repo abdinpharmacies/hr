@@ -1289,6 +1289,32 @@ class AbHrInterviewInherit(models.Model):
 
         return hh + (mm / 60.0) + (ss / 3600.0)
 
+    def _mssql_connect(self):
+        if not pyodbc:
+            raise UserError(_("pyodbc غير مثبت. نفّذ: pip install pyodbc"))
+
+        ICP = self.env["ir.config_parameter"].sudo()
+        driver = ICP.get_param("mssql.driver", "ODBC Driver 17 for SQL Server")
+        server = ICP.get_param("mssql.server")
+        database = ICP.get_param("mssql.database")
+        username = ICP.get_param("mssql.username")
+        password = ICP.get_param("mssql.password")
+
+        if not server or not database:
+            raise UserError(_("لازم تضبط system parameters: mssql.server و mssql.database"))
+
+        conn_str = (
+            f"DRIVER={{{driver}}};"
+            f"SERVER={server};"
+            f"DATABASE={database};"
+            f"UID={username};PWD={password};"
+            "TrustServerCertificate=yes;"
+        )
+        return pyodbc.connect(conn_str)
+
+        if pyodbc is None:
+            raise UserError(_("pyodbc is not installed on the server."))
+
     @api.model
     def import_interviews_from_mssql(self):
         """
@@ -1296,32 +1322,6 @@ class AbHrInterviewInherit(models.Model):
         - Interviewer mapping: MANUAL Arabic mapping using FULL interviewer_Name (titles kept)
         - Action: NO mapping (only accept if matches selection key)
         """
-
-        def _mssql_connect(self):
-            if not pyodbc:
-                raise UserError(_("pyodbc غير مثبت. نفّذ: pip install pyodbc"))
-
-            ICP = self.env["ir.config_parameter"].sudo()
-            driver = ICP.get_param("mssql.driver", "ODBC Driver 17 for SQL Server")
-            server = ICP.get_param("mssql.server")
-            database = ICP.get_param("mssql.database")
-            username = ICP.get_param("mssql.username")
-            password = ICP.get_param("mssql.password")
-
-            if not server or not database:
-                raise UserError(_("لازم تضبط system parameters: mssql.server و mssql.database"))
-
-            conn_str = (
-                f"DRIVER={{{driver}}};"
-                f"SERVER={server};"
-                f"DATABASE={database};"
-                f"UID={username};PWD={password};"
-                "TrustServerCertificate=yes;"
-            )
-            return pyodbc.connect(conn_str)
-
-        if pyodbc is None:
-            raise UserError(_("pyodbc is not installed on the server."))
 
         sql = """
         WITH q AS (
