@@ -2788,7 +2788,7 @@ class AbSalesPosAction extends Component {
         this.dialog.add(AbSalesPosBarcodeLinkDialog, {
             barcode,
             allowEdit: false,
-            onLink: async ({barcode: linkBarcode, productIds}) => {
+            onSave: async ({barcode: linkBarcode, productIds}) => {
                 await this._linkBarcodeProducts(linkBarcode, productIds);
             },
         });
@@ -2798,7 +2798,7 @@ class AbSalesPosAction extends Component {
         this.dialog.add(AbSalesPosBarcodeLinkDialog, {
             barcode: "",
             allowEdit: true,
-            onLink: async ({barcode: linkBarcode, productIds}) => {
+            onSave: async ({barcode: linkBarcode, productIds}) => {
                 await this._linkBarcodeProducts(linkBarcode, productIds);
             },
         });
@@ -2806,11 +2806,12 @@ class AbSalesPosAction extends Component {
 
     async _linkBarcodeProducts(barcode, productIds) {
         try {
-            await this.orm.call("ab_sales_pos_api", "pos_link_barcode_temp", [], {
+            const result = await this.orm.call("ab_sales_pos_api", "pos_link_barcode_temp", [], {
                 barcode,
                 product_ids: productIds,
             });
-            this.notification.add("Barcode linked successfully.", {type: "success"});
+            const count = Array.isArray(result?.product_ids) ? result.product_ids.length : 0;
+            this.notification.add(`Barcode links saved (${count} product(s)).`, {type: "success"});
             const bill = this.currentBill;
             if (bill) {
                 const storeId = bill.header?.store_id || false;
@@ -2821,7 +2822,7 @@ class AbSalesPosAction extends Component {
                 }
             }
         } catch (err) {
-            this.notification.add(err?.message || "Failed to link barcode.", {type: "danger"});
+            this.notification.add(err?.message || "Failed to save barcode links.", {type: "danger"});
         }
     }
 
