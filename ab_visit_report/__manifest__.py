@@ -4,7 +4,7 @@
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'application': True,
-    'depends': ['base', 'ab_hr', 'ab_store', 'abdin_telegram'],
+    'depends': ['base', 'ab_hr', 'ab_store', 'abdin_telegram', 'mail', 'abdin_css'],
     'data': [
         'security/security_groups.xml',
         'security/record_rules.xml',
@@ -13,8 +13,10 @@
         'views/menus.xml',
 
     ],
-    # 'assets': {
-    #     'web.assets_backend': [
-    #         '/ab_sales/static/src/js/read_barcode.js']}
+    'assets': {
+        'web.assets_backend': [
+            'ab_visit_report/static/src/scss/ab_visit_report.scss',
+        ],
+    },
 
 }

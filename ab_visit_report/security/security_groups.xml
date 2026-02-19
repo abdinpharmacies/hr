@@ -8,17 +8,14 @@
 
         <record id="group_ab_visit_report_admin" model="res.groups">
             <field name="name">Visit Report Admin</field>
-            <field name="category_id" ref="cat_ab_visit_report"/>
         </record>
 
         <record id="group_ab_visit_report_user" model="res.groups">
             <field name="name">Visit Report User</field>
-            <field name="category_id" ref="cat_ab_visit_report"/>
         </record>
 
         <record id="group_ab_visit_report_ro" model="res.groups">
             <field name="name">Visit Report Read Only</field>
-            <field name="category_id" ref="cat_ab_visit_report"/>
         </record>
 
         <record id="base.group_system" model="res.groups">
