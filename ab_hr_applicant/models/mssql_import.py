@@ -14,6 +14,23 @@ except ImportError:
     pyodbc = None
 
 
+action_mapping = {
+    "accepted-job offer": "accepted_job_offer",
+    "accepted job offer": "accepted_job_offer",
+    "accepted-short list": "accepted_short_list",
+    "accepted short list": "accepted_short_list",
+    "accepted-waiting list": "accepted_waiting_list",
+    "accepted waiting list": "accepted_waiting_list",
+    "training": "training",
+    "s.list": "s_list",
+    "s list": "s_list",
+    "rejected": "rejected",
+    "archived": "archived",
+    "advanced training": "advanced_training",
+    "duplicated training": "duplicated_training",
+}
+
+
 INTERVIEWER_AR_MAP = {
     "Dr.Sherif Mamdouh": "شريف ممدوح كامل محمود",
     "Dr.Mina Kameil": "مينا كميل عزمى غبرس",
@@ -1403,6 +1420,7 @@ class AbHrInterviewInherit(models.Model):
 
             # action without mapping (must be a selection key)
             action_val = rec.get("Acton")
+            action_val = action_mapping.get(action_val)
             action_key = action_val if action_val in action_keys else False
 
             vals = {
