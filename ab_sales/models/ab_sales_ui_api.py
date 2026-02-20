@@ -574,6 +574,7 @@ class AbSalesUiApi(models.TransientModel):
                 "name",
                 "product_card_name",
                 "code",
+                "is_service",
                 "default_price",
                 "allow_sell_fraction",
                 "eplus_serial",
@@ -617,7 +618,7 @@ class AbSalesUiApi(models.TransientModel):
         def _run_search(search_domain, sql_filter=None):
             search_domain = self._safe_domain("ab_product", search_domain)
 
-            if want_pos_balance_only and store_id:
+            if want_pos_balance_only and store_id and not raw_query:
                 params = [store_id]
                 extra_where = ""
                 if sql_filter:
@@ -715,10 +716,11 @@ class AbSalesUiApi(models.TransientModel):
                     row["has_balance"] = bool(total_balance > 0)
                     row["pos_balance"] = pos_balance
                     row["has_pos_balance"] = bool(pos_balance > 0)
+                    is_service_match = bool(raw_query and row.get("is_service"))
 
-                    if want_balance_only and not row["has_balance"]:
+                    if want_balance_only and not row["has_balance"] and not is_service_match:
                         continue
-                    if want_pos_balance_only and not row["has_pos_balance"]:
+                    if want_pos_balance_only and not row["has_pos_balance"] and not is_service_match:
                         continue
 
                     seen_ids.add(rid)

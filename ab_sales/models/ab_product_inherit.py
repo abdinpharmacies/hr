@@ -103,7 +103,9 @@ class AbProduct(models.Model):
 
         if operator != '=':  # that means it is '!='
             val = not val
-        return [('eplus_serial', 'in' if val else 'not in', eplus_serials)]
+        if val:
+            return ['|', ('is_service', '=', True), ('eplus_serial', 'in', eplus_serials)]
+        return [('eplus_serial', 'not in', eplus_serials)]
 
     def _search_has_pos_balance(self, operator, val):
         if operator not in ['=', '!='] or not isinstance(val, bool):
@@ -124,7 +126,9 @@ class AbProduct(models.Model):
 
         if operator != '=':  # that means it is '!='
             val = not val
-        return [('eplus_serial', 'in' if val else 'not in', eplus_serials)]
+        if val:
+            return ['|', ('is_service', '=', True), ('eplus_serial', 'in', eplus_serials)]
+        return [('eplus_serial', 'not in', eplus_serials)]
 
     def btn_get_stores_balance(self):
         html = self._get_all_stores_balance_html([self.eplus_serial])
