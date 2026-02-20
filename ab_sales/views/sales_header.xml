@@ -198,6 +198,8 @@
                     <field name="store_id"/>
                     <field name="eplus_serial"/>
                     <field name="id"/>
+                    <field name="line_ids" string="Product"
+                           filter_domain="[('line_ids.product_id', 'ilike', self)]"/>
                     <field name="customer_id"/>
                     <field name="customer_phone"/>
                     <field name="status"/>
