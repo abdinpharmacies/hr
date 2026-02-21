@@ -141,6 +141,17 @@ class AbdinSalesReturnHeader(models.Model):
         else:
             return "Pending"
 
+    def _get_return_adjustments(self, cur, sth_id, total_value, net_return):
+        """
+        Hook for inherited modules to customize return posting deltas.
+        """
+        self.ensure_one()
+        return {
+            'total_bill_after_disc_delta': float(total_value or 0.0),
+            'total_bill_net_delta': float(net_return or 0.0),
+            'fcs_current_balance_delta': float(net_return or 0.0),
+        }
+
     def action_clear_lines(self):
         self.line_ids.unlink()
 
@@ -396,6 +407,27 @@ class AbdinSalesReturnHeader(models.Model):
             net_return = total_value
             if abs(total_return_qty - total_sold_qty) < 0.01:
                 net_return = self.total_sales_net
+            return_adjustments = self._get_return_adjustments(
+                cur=cur,
+                sth_id=sth_id,
+                total_value=total_value,
+                net_return=net_return,
+            ) or {}
+            total_bill_after_disc_delta = float(
+                return_adjustments.get('total_bill_after_disc_delta', total_value) or 0.0
+            )
+            total_bill_net_delta = float(
+                return_adjustments.get('total_bill_net_delta', net_return) or 0.0
+            )
+            fcs_current_balance_delta = float(
+                return_adjustments.get('fcs_current_balance_delta', net_return) or 0.0
+            )
+            fh_value_delta = float(
+                return_adjustments.get('fh_value_delta', fcs_current_balance_delta) or 0.0
+            )
+            sales_return_payment_value = float(
+                return_adjustments.get('sales_return_payment_value', -fh_value_delta) or 0.0
+            )
 
             # 3) UPDATE sales_trans_h (نفس منطق السكريبت بتاعك تقريباً)
             cur.execute(f"""
@@ -412,8 +444,8 @@ class AbdinSalesReturnHeader(models.Model):
                          WHERE sth_id = {PARAM_STR}
                     """, (
                 total_value,
-                total_value,
-                net_return,
+                total_bill_after_disc_delta,
+                total_bill_net_delta,
                 int(emp_id),
                 int(emp_id),
                 int(sth_id),
@@ -436,7 +468,7 @@ class AbdinSalesReturnHeader(models.Model):
                         UPDATE F_Cash_Store
                            SET fcs_current_balance = fcs_current_balance - {PARAM_STR}
                          WHERE fcs_id = {PARAM_STR}
-                    """, (net_return, int(fcs_id)))
+                    """, (fcs_current_balance_delta, int(fcs_id)))
 
             note = f"مرتجع بيع على فاتورة رقم {sth_id}"
             cur.execute(f"""
@@ -455,7 +487,7 @@ class AbdinSalesReturnHeader(models.Model):
                                 {PARAM_STR}, {PARAM_STR},
                                 2, {PARAM_STR}, 0);
                     """, (
-                net_return,
+                fh_value_delta,
                 int(fcs_id),
                 note,
                 int(emp_id),
@@ -494,7 +526,7 @@ class AbdinSalesReturnHeader(models.Model):
                     int(self.sto_eplus_serial or 0),
                     sr_id,
                     int(fcs_id),
-                    -net_return,
+                    sales_return_payment_value,
                     pc_name,
                     int(emp_id),
                 ))
