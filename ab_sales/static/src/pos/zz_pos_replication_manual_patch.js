@@ -5,6 +5,20 @@ import {Dialog} from "@web/core/dialog/dialog";
 import {registry} from "@web/core/registry";
 import {patch} from "@web/core/utils/patch";
 
+function getRpcErrorMessage(err, fallback = "Failed to trigger cron.") {
+    if (!err) {
+        return fallback;
+    }
+    const data = err.data || err?.response?.data || {};
+    const rpcArgs = data?.["arguments"];
+    return (
+        data?.message ||
+        (Array.isArray(rpcArgs) && rpcArgs[0]) ||
+        err.message ||
+        fallback
+    );
+}
+
 class AbSalesPosReplicationDialog extends Component {
     static template = "ab_sales.PosReplicationDialog";
     static components = {Dialog};
@@ -62,13 +76,10 @@ class AbSalesPosReplicationDialog extends Component {
         this.state.running = true;
         this.state.message = "";
         try {
-            const result = await this.props.runCron(this.state.selectedCronId);
-            const name = result?.name || this.selectedCron?.name || "";
-            const message = result?.message || "Cron has been triggered.";
-            this.state.message = name ? `${name}: ${message}` : message;
-            await this.loadCrons();
+            await this.props.runCron(this.state.selectedCronId);
+            this.props.close();
         } catch (err) {
-            this.state.message = err?.message || "Failed to trigger cron.";
+            this.state.message = getRpcErrorMessage(err, "Failed to trigger cron.");
         } finally {
             this.state.running = false;
         }
