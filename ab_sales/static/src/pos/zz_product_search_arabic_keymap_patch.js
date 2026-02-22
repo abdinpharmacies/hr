@@ -149,6 +149,9 @@ if (PosAction) {
             if (!hasArabicChars(sourceQuery) && !hasLatinKeyboardChars(sourceQuery)) {
                 return;
             }
+            if (this.state.enableProductSearchKeyboardMapping === false) {
+                return;
+            }
             if ((this.state.productQuery || "").trim() !== sourceQuery) {
                 return;
             }
