@@ -8,8 +8,11 @@
     'assets': {
         'web.assets_backend': [
             'ab_widgets/static/src/ab_many2x_patch.js',
+            'ab_widgets/static/src/ab_many2x_keyboard_map_patch.js',
             'ab_widgets/static/src/ab_many2one.js',
+            'ab_widgets/static/src/ab_many2one_keyboard_context_patch.js',
             'ab_widgets/static/src/ab_many2one.xml',
+            'ab_widgets/static/src/ab_many2one_keyboard_context_patch.xml',
             'ab_widgets/static/src/ab_many2one.scss',
             'ab_widgets/static/src/ab_many2many.js',
             'ab_widgets/static/src/ab_many2many.xml',
