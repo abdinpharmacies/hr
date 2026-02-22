@@ -100,7 +100,7 @@ class AbSalesUiApiReplicationInherit(models.TransientModel):
             raise UserError(
                 _(
                     "You already consumed your chance for this cron interval. "
-                    "Please let another user try. Next chance: %s"
+                    "Please let another user try. Next chance: %s UTC"
                 )
                 % next_allowed_text
             )
