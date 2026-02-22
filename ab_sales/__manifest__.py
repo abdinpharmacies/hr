@@ -14,6 +14,7 @@
         'views/menus.xml',
         'views/pos_action.xml',
         'views/ab_sales_return.xml',
+        'views/ab_sales_return_server_action.xml',
         'views/sales_header.xml',
         'views/sales_line.xml',
         'views/ab_sales_configuration.xml',

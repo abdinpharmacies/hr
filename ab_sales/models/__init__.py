@@ -15,4 +15,5 @@ from . import ab_sales_pos_api
 from . import ab_sales_pos_customer
 from . import ab_sales_pos_balance_refresh
 from . import ab_sales_return_header
+from . import ab_sales_return_header_replication_trans_inherit
 from . import ab_sales_return_line
