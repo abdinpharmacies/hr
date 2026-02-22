@@ -69,8 +69,8 @@
                                 <th style="width: 32px;"></th>
                                 <th>Name</th>
                                 <th>User</th>
-                                <th>Next Call</th>
-                                <th>Last Call</th>
+                                <th>Next Call (UTC)</th>
+                                <th>Last Call (UTC)</th>
                             </tr>
                         </thead>
                         <tbody>
