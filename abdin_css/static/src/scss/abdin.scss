@@ -232,8 +232,9 @@ tfoot {
 */
 
 /* ###################### Wider Label Class ################ */
-/*
-.o_form_label:has(+ .wider-label) {
-  width: 25% !important;
+.o_form_view .o_cell.o_wrap_label:has(+ .o_cell.o_wrap_input .wider-label) {
+  flex: 0 0 60% !important;
+  max-width: 60% !important;
+  width: 60% !important;
+  white-space: nowrap !important;
 }
-*/
