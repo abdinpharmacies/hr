@@ -12,6 +12,7 @@ from . import ab_sales_ui_api_settings_inherit
 from . import ab_sales_ui_api_replication_inherit
 from . import ab_sales_ui_store_status
 from . import ab_sales_pos_api
+from . import ab_sales_unavailable_reason_required
 from . import ab_sales_pos_customer
 from . import ab_sales_pos_balance_refresh
 from . import ab_sales_return_header
