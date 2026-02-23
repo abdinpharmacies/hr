@@ -80,6 +80,15 @@ class AbSalesCashierApi(models.TransientModel):
         }
 
     @api.model
+    def _get_cashier_employee_eplus_id(self):
+        emp_id = 0
+        try:
+            emp_id = self.env["ab_sales_header"]._get_eplus_emp_id()
+        except Exception:
+            emp_id = 0
+        return self._safe_int(emp_id, 0) or 1
+
+    @api.model
     def _coerce_store(self, store_id=None, required=False, require_connection=False):
         Store = self.env["ab_store"].sudo()
         domain = self._store_domain_for_cashier()
@@ -317,7 +326,7 @@ class AbSalesCashierApi(models.TransientModel):
                 sth_flag,
                 total_bill_net,
                 total_bill,
-                emp_id,
+                cust_id,
                 sto_id,
                 sth_pc_name
             FROM sales_trans_h WITH (UPDLOCK, ROWLOCK)
@@ -329,8 +338,14 @@ class AbSalesCashierApi(models.TransientModel):
                SET sth_flag = 'C',
                    sth_cash = {PARAM_STR},
                    sth_rest = 0,
+                   total_bill_net = {PARAM_STR},
+                   total_bill = {PARAM_STR},
+                   temp_col8 = {PARAM_STR},
+                   total_bill_after_disc = {PARAM_STR},
                    sec_update_uid = {PARAM_STR},
-                   sec_update_date = GETDATE()
+                   sth_user_save_pend = {PARAM_STR},
+                   sec_update_date = GETDATE(),
+                   delivery_date = GETDATE()
              WHERE sth_id = {PARAM_STR}
                AND sto_id = {PARAM_STR}
         """
@@ -358,9 +373,12 @@ class AbSalesCashierApi(models.TransientModel):
                         total_bill_net = self._safe_float(header_row.get("total_bill_net"), 0.0)
                         total_bill = self._safe_float(header_row.get("total_bill"), 0.0)
                         collected_amount = total_bill_net or total_bill
-                        emp_id = self._safe_int(header_row.get("emp_id"), 1) or 1
+                        points_discount_value = max(0.0, total_bill - total_bill_net)
+                        cashier_emp_id = self._get_cashier_employee_eplus_id()
+                        cust_id = self._safe_int(header_row.get("cust_id"), 0)
                         sto_eplus_serial = self._safe_int(header_row.get("sto_id"), int(store.eplus_serial))
                         pc_name = (header_row.get("sth_pc_name") or self.env.user.login or "ODOO").strip()
+                        eplus_version = "13.0.86"
 
                         wallet_where = [
                             f"fcs_id = {PARAM_STR}",
@@ -380,6 +398,60 @@ class AbSalesCashierApi(models.TransientModel):
                         wallet_rows = cur.fetchall() or []
                         if not wallet_rows:
                             raise UserError(_("Selected wallet was not found for this store."))
+
+                        cur.execute(
+                            update_header_sql,
+                            (
+                                collected_amount,
+                                collected_amount,
+                                collected_amount,
+                                collected_amount,
+                                collected_amount,
+                                cashier_emp_id,
+                                cashier_emp_id,
+                                int(invoice_id),
+                                int(store.eplus_serial),
+                            ),
+                        )
+
+                        cur.execute(
+                            f"""
+                                INSERT INTO r_sales_trans_f (sth_id)
+                                SELECT {PARAM_STR}
+                                 WHERE NOT EXISTS (
+                                    SELECT 1
+                                      FROM r_sales_trans_f WITH (NOLOCK)
+                                     WHERE sth_id = {PARAM_STR}
+                                )
+                            """,
+                            (int(invoice_id), int(invoice_id)),
+                        )
+
+                        cur.execute(
+                            f"""
+                                UPDATE sales_trans_d WITH (ROWLOCK)
+                                   SET sec_update_date = GETDATE(),
+                                       sec_update_uid = {PARAM_STR},
+                                       itm_sell = ISNULL(itm_sell, 0),
+                                       itm_dis_per = 0
+                                 WHERE sth_id = {PARAM_STR}
+                            """,
+                            (cashier_emp_id, int(invoice_id)),
+                        )
+
+                        cur.execute(
+                            f"""
+                                UPDATE sales_trans_h WITH (ROWLOCK)
+                                   SET no_of_items = (
+                                       SELECT COUNT(1)
+                                         FROM sales_trans_d WITH (NOLOCK)
+                                        WHERE sth_id = {PARAM_STR}
+                                   )
+                                 WHERE sth_id = {PARAM_STR}
+                                   AND sto_id = {PARAM_STR}
+                            """,
+                            (int(invoice_id), int(invoice_id), int(store.eplus_serial)),
+                        )
 
                         cur.execute(
                             f"""
@@ -402,7 +474,7 @@ class AbSalesCashierApi(models.TransientModel):
                                     fh_form_type, fh_sto_id, fh_cost_sto_id
                                 )
                                 VALUES (1, 1, '', {PARAM_STR},
-                                        '1', 0,
+                                        '1', {PARAM_STR},
                                         '3', {PARAM_STR}, {PARAM_STR},
                                         {PARAM_STR}, GETDATE(),
                                         {PARAM_STR}, {PARAM_STR},
@@ -410,11 +482,12 @@ class AbSalesCashierApi(models.TransientModel):
                             """,
                             (
                                 collected_amount,
+                                cust_id,
                                 int(wallet_id),
                                 collect_note,
-                                emp_id,
+                                cashier_emp_id,
                                 pc_name,
-                                emp_id,
+                                cashier_emp_id,
                                 sto_eplus_serial,
                             ),
                         )
@@ -427,13 +500,126 @@ class AbSalesCashierApi(models.TransientModel):
                                     UPDATE F_Transaction_Header
                                        SET fh_code = fh_id
                                      WHERE fh_id = {PARAM_STR}
+                                       AND (fh_code = '' OR fh_code IS NULL)
                                 """,
                                 (int(fh_id),),
                             )
+                            cur.execute(
+                                f"""
+                                    UPDATE sales_trans_h WITH (ROWLOCK)
+                                       SET fh_id = {PARAM_STR}
+                                     WHERE sth_id = {PARAM_STR}
+                                       AND sto_id = {PARAM_STR}
+                                """,
+                                (int(fh_id), int(invoice_id), int(store.eplus_serial)),
+                            )
+
+                        if cust_id > 0:
+                            cur.execute(
+                                f"""
+                                    UPDATE customer
+                                       SET cust_curr_points = cust_curr_points - ({PARAM_STR} * ISNULL(pont2mony, 0))
+                                     WHERE cust_curr_points > 0
+                                       AND cust_id = {PARAM_STR}
+                                """,
+                                (
+                                    points_discount_value,
+                                    cust_id,
+                                ),
+                            )
 
                         cur.execute(
-                            update_header_sql,
-                            (collected_amount, emp_id, int(invoice_id), int(store.eplus_serial)),
+                            f"""
+                                INSERT INTO sales_trans_payment (
+                                    stp_sto_id, stp_sth_id, stp_pt_id, stp_fcs_id,
+                                    stp_value, stp_version, stp_pc_name, stp_insert_uid
+                                )
+                                VALUES (
+                                    {PARAM_STR}, {PARAM_STR}, 1, {PARAM_STR},
+                                    {PARAM_STR}, {PARAM_STR}, {PARAM_STR}, {PARAM_STR}
+                                )
+                            """,
+                            (
+                                sto_eplus_serial,
+                                int(invoice_id),
+                                int(wallet_id),
+                                collected_amount,
+                                eplus_version,
+                                pc_name,
+                                cashier_emp_id,
+                            ),
+                        )
+
+                        auto_doc_note = _("Sales invoice close #%s") % (int(invoice_id),)
+                        cur.execute(
+                            f"""
+                                INSERT INTO F_Auto_Doc_h (
+                                    fah_type, fah_sto_id, fah_form_name, fah_form_id,
+                                    fah_form_notes, fah_total_value, fah_description,
+                                    fah_ePlus_version, fah_starting_doc, sec_insert_uid,
+                                    fah_form_text, fah_computer_name
+                                )
+                                VALUES (
+                                    'PendingSalesBill', {PARAM_STR}, 'View_All_Pending_Sales_Bills_ar', {PARAM_STR},
+                                    '', 0, {PARAM_STR},
+                                    {PARAM_STR}, 0, {PARAM_STR},
+                                    'Pending Sales Bills', {PARAM_STR}
+                                )
+                            """,
+                            (
+                                sto_eplus_serial,
+                                int(invoice_id),
+                                auto_doc_note,
+                                eplus_version,
+                                cashier_emp_id,
+                                pc_name,
+                            ),
+                        )
+                        cur.execute("SELECT CAST(@@IDENTITY AS BIGINT) AS fah_id")
+                        auto_doc_rows = cur.fetchall() or []
+                        fah_id = self._safe_int(auto_doc_rows[0].get("fah_id") if auto_doc_rows else 0, 0)
+                        if fah_id:
+                            cur.execute(
+                                f"""
+                                    INSERT INTO F_Auto_Doc_d (
+                                        fad_fah_id, fad_group_id, fad_value,
+                                        fad_D_Account_id, fad_D_Account_name, fad_D_object, fad_D_object_id,
+                                        fad_C_Account_id, fad_C_Account_name, fad_C_object, fad_C_object_id,
+                                        sec_insert_uid
+                                    )
+                                    VALUES (
+                                        {PARAM_STR}, 4, {PARAM_STR},
+                                        ISNULL((SELECT TOP (1) fcs_ac_id FROM F_Cash_Store WITH (NOLOCK) WHERE fcs_id = {PARAM_STR}), 0),
+                                        'Cashier', 'Cshr', {PARAM_STR},
+                                        168, 'PendingSales', '0', 0,
+                                        {PARAM_STR}
+                                    )
+                                """,
+                                (
+                                    int(fah_id),
+                                    collected_amount,
+                                    int(wallet_id),
+                                    int(wallet_id),
+                                    cashier_emp_id,
+                                ),
+                            )
+                            cur.execute(
+                                f"""
+                                    UPDATE F_Auto_Doc_h
+                                       SET fah_total_value = {PARAM_STR}
+                                     WHERE fah_id = {PARAM_STR}
+                                """,
+                                (collected_amount, int(fah_id)),
+                            )
+
+                        cur.execute(
+                            f"""
+                                UPDATE sales_trans_d
+                                   SET std_id = 1
+                                 WHERE sth_id = {PARAM_STR}
+                                   AND std_id = 1
+                            """,
+                            (int(invoice_id),),
                         )
                         result_status = "saved"
                 if result_status == "saved":
