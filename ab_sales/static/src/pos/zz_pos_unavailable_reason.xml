@@ -5,11 +5,10 @@
                position="after">
             <t t-if="isUnavailableLine(line)">
                 <div class="mt-2 d-flex flex-column gap-1">
-                    <label class="small fw-semibold text-danger mb-0">Unavailable Reason</label>
                     <select class="form-select form-select-sm"
                             t-att-value="line.unavailable_reason || ''"
                             t-on-change="(ev) => updateLineUnavailableReason(line, ev.target.value)">
-                        <option value="">Select reason...</option>
+                        <option value="">Select unavailable reason...</option>
                         <option value="not_transferred">Not transferred yet from main store</option>
                         <option value="wrong_price">Wrong price in system</option>
                         <option value="stocktaking_error">Stocktaking error</option>
