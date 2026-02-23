@@ -55,12 +55,11 @@
                         <notebook>
                             <page string="Compliance">
                                 <group>
-                                    <field readonly="submitted" name="open_close_on_time" widget="boolean_toggle"
-                                           class="wider-label"/>
+                                    <field readonly="submitted" name="open_close_on_time" widget="boolean_toggle"/>
                                     <field readonly="submitted" name="open_close_noncompliance_days"/>
                                     <field readonly="submitted" name="pharmacists_union_card" widget="boolean_toggle"/>
                                     <field readonly="submitted" name="pharmacists_union_card_notes"/>
-                                    <field readonly="submitted" name="reserve_drugs_compliance"/>
+                                    <field readonly="submitted" class="wider-label" name="reserve_drugs_compliance"/>
                                     <field readonly="submitted" name="transfer_request_regular"
                                            widget="boolean_toggle"/>
                                     <field readonly="submitted" name="monthly_inventory_commitment"
@@ -75,7 +74,8 @@
                                 <group>
                                     <field readonly="submitted" name="sales_vs_last_year" class="wider-label"/>
                                     <field readonly="submitted" name="sales_vs_prev_month"/>
-                                    <field readonly="submitted" name="delivery_orders_growth_last_year"/>
+                                    <field readonly="submitted" name="delivery_orders_growth_last_year"
+                                           class="wider-label"/>
                                     <field readonly="submitted" name="delivery_orders_growth_prev_month"/>
                                     <field readonly="submitted" name="offers_sales_last_year"/>
                                     <field readonly="submitted" name="offers_sales_prev_month"/>
@@ -93,7 +93,7 @@
                                 <group>
                                     <field readonly="submitted" name="manager_visit_details" class="wider-label"/>
                                     <field readonly="submitted" name="branch_maintenance_notes"/>
-                                    <field readonly="submitted" name="supplies_and_uniforms_notes"/>
+                                    <field readonly="submitted" name="supplies_and_uniforms_notes" class="wider-label"/>
                                     <field readonly="submitted" name="it_issues_notes"/>
                                     <field readonly="submitted" name="customer_calls_response"/>
                                     <field readonly="submitted" name="branches_response"/>
