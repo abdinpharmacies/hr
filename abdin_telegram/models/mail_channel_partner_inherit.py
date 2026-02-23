@@ -2,7 +2,7 @@ from odoo import api, fields, models, _
 
 
 class MailChannelPartner(models.Model):
-    _name = 'mail.channel.partner'
-    _inherit = 'mail.channel.partner'
+    _name = 'discuss.channel.member'
+    _inherit = 'discuss.channel.member'
 
     is_cc = fields.Boolean(default=True)

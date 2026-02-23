@@ -6,11 +6,11 @@
           <field name="name">abdin_telegram list</field>
           <field name="model">abdin_telegram.abdin_telegram</field>
           <field name="arch" type="xml">
-            <tree>
+            <list>
               <field name="name"/>
               <field name="value"/>
               <field name="value2"/>
-            </tree>
+            </list>
           </field>
         </record>
     -->
@@ -20,7 +20,7 @@
         <record model="ir.actions.act_window" id="abdin_telegram.action_window">
           <field name="name">abdin_telegram window</field>
           <field name="res_model">abdin_telegram.abdin_telegram</field>
-          <field name="view_mode">tree,form</field>
+          <field name="view_mode">list,form</field>
         </record>
     -->
 
@@ -33,7 +33,7 @@
           <field name="code">
             action = {
               "type": "ir.actions.act_window",
-              "view_mode": "tree,form",
+              "view_mode": "list,form",
               "res_model": model._name,
             }
           </field>
