@@ -4,10 +4,10 @@
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Odoo Server 15.0\n"
+"Project-Id-Version: Odoo Server 19.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-02-01 12:05+0000\n"
-"PO-Revision-Date: 2026-02-01 12:05+0000\n"
+"POT-Creation-Date: 2026-02-23 10:33+0000\n"
+"PO-Revision-Date: 2026-02-23 10:33+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -28,6 +28,11 @@ msgstr ""
 #. module: ab_visit_report
 #: model:ir.model.fields.selection,name:ab_visit_report.selection__ab_visit_report_report__customer_data_commitment_percent__70
 msgid "70%"
+msgstr ""
+
+#. module: ab_visit_report
+#: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__active
+msgid "Active"
 msgstr ""
 
 #. module: ab_visit_report
@@ -59,11 +64,6 @@ msgid "Bathroom cleanliness (if any)"
 msgstr "نظافة الحمام (إن وجد)"
 
 #. module: ab_visit_report
-#: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__branch_commitment_to_delivery_values
-msgid "Branch Commitment To Delivery Values"
-msgstr ""
-
-#. module: ab_visit_report
 #: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__open_close_on_time
 msgid "Branch complies with opening/closing times"
 msgstr "التزام الفرع بمواعيد الفتح والغلق"
@@ -79,14 +79,19 @@ msgid "Branches refusing transfers (actions)"
 msgstr "الفروع الرافضة للتحويلات (الإجراءات)"
 
 #. module: ab_visit_report
-#: model_terms:ir.ui.view,arch_db:ab_visit_report.ab_visit_report_view_form
-msgid "Cleanliness"
-msgstr "النظافة"
+#: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__client_ip
+msgid "Client Ip"
+msgstr ""
 
 #. module: ab_visit_report
 #: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__column_40
 msgid "Column 40"
 msgstr "ملاحظات إضافية"
+
+#. module: ab_visit_report
+#: model:ir.model.fields.selection,name:ab_visit_report.selection__ab_visit_report_report__legal_documents_notes__commercial_register
+msgid "Commercial Register"
+msgstr "سجل تجاري"
 
 #. module: ab_visit_report
 #: model_terms:ir.ui.view,arch_db:ab_visit_report.ab_visit_report_view_form
@@ -116,14 +121,19 @@ msgstr "الرد على مكالمات/واتساب العملاء"
 #. module: ab_visit_report
 #: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__customer_data_commitment_percent
 msgid "Customer data coding compliance"
-msgstr "الالتزام بكتابة بيانات العملاء بشكل صحيح في ملاحظات الفواتير وفقا لنظام تكويد العملاء"
-"\n"
+msgstr ""
+"الالتزام بكتابة بيانات العملاء بشكل صحيح في ملاحظات الفواتير وفقا لنظام تكويد العملاء\n"
 "\n"
 
 #. module: ab_visit_report
 #: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__open_close_noncompliance_days
 msgid "Days of non-compliance (if any)"
 msgstr "أيام عدم الالتزام (إن وجدت)"
+
+#. module: ab_visit_report
+#: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__delivery_service_compliance
+msgid "Delivery Service Compliance"
+msgstr "الالتزام برسوم خدمات التوصيل"
 
 #. module: ab_visit_report
 #: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__delivery_orders_growth_prev_month
@@ -136,11 +146,6 @@ msgid "Delivery orders growth vs same month last year"
 msgstr "نمو طلبات التوصيل مقارنة بنفس الشهر العام السابق"
 
 #. module: ab_visit_report
-#: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__delivery_service_compliance
-msgid "Delivery service fees compliance"
-msgstr "الالتزام برسوم خدمات التوصيل"
-
-#. module: ab_visit_report
 #: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__display_name
 msgid "Display Name"
 msgstr ""
@@ -149,6 +154,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__zero_drugs_3_months
 msgid "Drug zero items (3 months sales)"
 msgstr "أصفار الدواء (مبيعات 3 أشهر)"
+
+#. module: ab_visit_report
+#: model:ir.model.fields.selection,name:ab_visit_report.selection__ab_visit_report_report__legal_documents_notes__eda_records
+msgid "EDA records (drugs - toxins - formulations)"
+msgstr "دفاتر هيئة الدواء ( مخدرات - سموم - تركيبات)"
 
 #. module: ab_visit_report
 #: model:ir.model.fields.selection,name:ab_visit_report.selection__ab_visit_report_report__bathroom_cleanliness_score__excellent
@@ -192,11 +202,6 @@ msgid "If not, mention shifts and actions"
 msgstr "في حال عدم التوفر، اذكر الشفتات والإجراء المتبع"
 
 #. module: ab_visit_report
-#: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report____last_update
-msgid "Last Modified on"
-msgstr ""
-
-#. module: ab_visit_report
 #: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__write_uid
 msgid "Last Updated by"
 msgstr ""
@@ -212,15 +217,14 @@ msgid "Legal documents availability"
 msgstr "توافر المستندات القانونية"
 
 #. module: ab_visit_report
+#: model:ir.model.fields.selection,name:ab_visit_report.selection__ab_visit_report_report__legal_documents_notes__license
+msgid "License"
+msgstr "صورة الرخصة"
+
+#. module: ab_visit_report
 #: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__manager_visit_details
 msgid "Manager clinic visits (count and details)"
 msgstr "زيارات مدير الفرع للعيادات (العدد والتفاصيل)"
-
-#. module: ab_visit_report
-#: code:addons/ab_visit_report/models/ab_visit_report.py:0
-#, python-format
-msgid "Message is posted successfully on telegram."
-msgstr "تم نشر الرسالة بنجاح على تيليجرام."
 
 #. module: ab_visit_report
 #: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__missing_job_ids
@@ -240,10 +244,9 @@ msgstr "توافر المهمات الشهرية والزي/الصناديق"
 #. module: ab_visit_report
 #: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__new_codes_count_percent
 msgid "New codes count and rate"
-msgstr "   "
-"\n"
+msgstr ""
+"   \n"
 "عدد الأكواد الجديدة و نسبتها"
-
 
 #. module: ab_visit_report
 #: model_terms:ir.ui.view,arch_db:ab_visit_report.ab_visit_report_view_form
@@ -261,6 +264,12 @@ msgid "Offers sales vs same month last year"
 msgstr "مبيعات العروض مقارنة بنفس الشهر العام السابق"
 
 #. module: ab_visit_report
+#. odoo-python
+#: code:addons/ab_visit_report/models/ab_visit_report.py:0
+msgid "Only admins can reopen submitted reports."
+msgstr "إعادة فتح التقرير مسموح للأدمن فقط!"
+
+#. module: ab_visit_report
 #: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__opening_balances_notes
 msgid "Opening balances notes"
 msgstr "ملاحظات الأرصدة الافتتاحية"
@@ -276,9 +285,10 @@ msgid "Pharmacists with union card on shifts"
 msgstr "وجود صيادلة بكارنيه النقابة في الشفتات"
 
 #. module: ab_visit_report
-#: model_terms:ir.ui.view,arch_db:ab_visit_report.ab_visit_report_view_form
-msgid "Post On Telegram"
-msgstr "إرسال على تيليجرام"
+#. odoo-python
+#: code:addons/ab_visit_report/models/ab_visit_report.py:0
+msgid "Please fill in the following fields before posting: %s"
+msgstr ""
 
 #. module: ab_visit_report
 #: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__region_id
@@ -286,9 +296,27 @@ msgid "Region"
 msgstr "المنطقة"
 
 #. module: ab_visit_report
+#: model_terms:ir.ui.view,arch_db:ab_visit_report.ab_visit_report_view_form
+msgid "Reopen"
+msgstr ""
+
+#. module: ab_visit_report
+#. odoo-python
+#: code:addons/ab_visit_report/models/ab_visit_report.py:0
+msgid "Report submitted successfully."
+msgstr ""
+
+#. module: ab_visit_report
+#: model:ir.model.fields.selection,name:ab_visit_report.selection__ab_visit_report_report__legal_documents_notes__required_seals
+msgid "Required Seals (pharmacy seal - toxins - expired)"
+msgstr "الأختام المطلوبة ( ختم الصيدلية - سموم - منتهي الصلاحية)"
+
+#. module: ab_visit_report
 #: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__reserve_drugs_compliance
 msgid "Reserve drugs compliance review by branch manager"
-msgstr "قيام مدير الفرع بمراجعة بيع أصناف ال    Reserve Drugs والتزام الفرع بشروط الصرف طبقا لتعليمات هيئة الدواء المصريه"
+msgstr ""
+"قيام مدير الفرع بمراجعة بيع أصناف ال    Reserve Drugs والتزام الفرع بشروط "
+"الصرف طبقا لتعليمات هيئة الدواء المصريه"
 
 #. module: ab_visit_report
 #: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__branches_response
@@ -336,6 +364,26 @@ msgid "Store"
 msgstr "الفرع"
 
 #. module: ab_visit_report
+#: model_terms:ir.ui.view,arch_db:ab_visit_report.ab_visit_report_view_form
+msgid "Submit"
+msgstr ""
+
+#. module: ab_visit_report
+#: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__submitted
+msgid "Submitted"
+msgstr ""
+
+#. module: ab_visit_report
+#: model:ir.model.fields.selection,name:ab_visit_report.selection__ab_visit_report_report__legal_documents_notes__tax_card
+msgid "Tax Card"
+msgstr "بطاقة ضريبية"
+
+#. module: ab_visit_report
+#: model:ir.model.fields.selection,name:ab_visit_report.selection__ab_visit_report_report__legal_documents_notes__technical_drawing
+msgid "Technical Drawing"
+msgstr "أصل الرسم"
+
+#. module: ab_visit_report
 #: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__temporary_item_clearance_value
 msgid "Temporary item clearance before visit (value if any)"
 msgstr "تصفية الصنف المؤقت قبل الزيارة (القيمة إن وجدت)"
@@ -368,7 +416,9 @@ msgstr "تم ملاحظة وجود أرصدة افتتاحية غير منطقي
 #. module: ab_visit_report
 #: model:ir.model.fields.selection,name:ab_visit_report.selection__ab_visit_report_report__reserve_drugs_compliance__there_are_violations_in_dispensing_operation
 msgid "There are violations in the dispensing operation"
-msgstr "يوجد اصناف تم صرفها بدون الالتزام بضوابط الصرف و تم تنبيه الفرع و تم تطبيق اللائحة"
+msgstr ""
+"يوجد اصناف تم صرفها بدون الالتزام بضوابط الصرف و تم تنبيه الفرع و تم تطبيق "
+"اللائحة"
 
 #. module: ab_visit_report
 #: model:ir.model.fields.selection,name:ab_visit_report.selection__ab_visit_report_report__opening_balances_notes__no_problem
@@ -386,6 +436,11 @@ msgid "User"
 msgstr "المستخدم"
 
 #. module: ab_visit_report
+#: model:ir.model.fields.selection,name:ab_visit_report.selection__ab_visit_report_report__legal_documents_notes__vat_certificate
+msgid "Vat Certificate"
+msgstr "شهادة القيمة المضافة"
+
+#. module: ab_visit_report
 #: model:ir.model.fields.selection,name:ab_visit_report.selection__ab_visit_report_report__bathroom_cleanliness_score__very_good
 #: model:ir.model.fields.selection,name:ab_visit_report.selection__ab_visit_report_report__cleanliness_floors_score__very_good
 #: model:ir.model.fields.selection,name:ab_visit_report.selection__ab_visit_report_report__cleanliness_shelves_score__very_good
@@ -394,7 +449,15 @@ msgid "Very Good"
 msgstr "جيد جدا"
 
 #. module: ab_visit_report
+#: model:ir.model.fields,field_description:ab_visit_report.field_ab_visit_report_report__visit_date
+msgid "Visit Date"
+msgstr "تاريخ الزيارة"
+
+#. module: ab_visit_report
+#. odoo-python
+#: code:addons/ab_visit_report/models/ab_visit_report.py:0
 #: model:ir.model,name:ab_visit_report.model_ab_visit_report_report
+#: model:ir.module.category,name:ab_visit_report.cat_ab_visit_report
 #: model:ir.ui.menu,name:ab_visit_report.ab_visit_report_menu_root
 #: model_terms:ir.ui.view,arch_db:ab_visit_report.ab_visit_report_view_form
 msgid "Visit Report"
@@ -411,9 +474,20 @@ msgid "Visit Report Read Only"
 msgstr "قراءة فقط لتقرير الزيارة"
 
 #. module: ab_visit_report
+#: model:res.groups,name:ab_visit_report.group_ab_visit_report_user
+msgid "Visit Report User"
+msgstr ""
+
+#. module: ab_visit_report
 #: model:ir.actions.act_window,name:ab_visit_report.ab_visit_report_action
 #: model:ir.ui.menu,name:ab_visit_report.ab_visit_report_menu_reports
 #: model_terms:ir.ui.view,arch_db:ab_visit_report.ab_visit_report_view_search
 #: model_terms:ir.ui.view,arch_db:ab_visit_report.ab_visit_report_view_tree
 msgid "Visit Reports"
 msgstr "تقارير زيارة الفروع"
+
+#. module: ab_visit_report
+#. odoo-python
+#: code:addons/ab_visit_report/models/ab_visit_report.py:0
+msgid "You cannot edit a submitted report!"
+msgstr "لا يمكنك تعديل تقرير تم ارساله بالفعل!"

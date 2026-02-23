@@ -91,9 +91,13 @@ class AbVisitReport(models.Model):
                                                 'There are unrealistic opening balances and currently are under review')],
                                               string="Opening balances notes", )
 
-    legal_documents_notes = fields.Text(
-        string="Legal documents availability",
-    )
+    legal_documents_notes = fields.Selection([('eda_records', 'EDA records (drugs - toxins - formulations)'),
+                                              ('required_seals', 'Required Seals (pharmacy seal - toxins - expired)'),
+                                              ('license', 'License'), ('technical_drawing', 'Technical Drawing'),
+                                              ('commercial_register', 'Commercial Register'),
+                                              ('tax_card', 'Tax Card'), ('vat_certificate', 'Vat Certificate')],
+                                             string="Legal documents availability")
+
     returns_without_reason_notes = fields.Selection([('no_problem', 'Returns are in good order'),
                                                      ('there_are_problems',
                                                       'There are some unclear returns, and they are currently under review')],
