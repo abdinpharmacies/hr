@@ -192,10 +192,11 @@ class AbHrEffectsWizard(models.Model):
 
     @api.depends('effect_month_count', 'effect_payroll_year_count', 'monthly_max_effect', 'yearly_max_effect')
     def _compute_html_effects_info(self):
-        monthly_limit = self.monthly_max_effect or _("No limit")
-        yearly_limit = self.yearly_max_effect or _("No limit")
+        for rec in self:
+            monthly_limit = rec.monthly_max_effect or _("No limit")
+            yearly_limit = rec.yearly_max_effect or _("No limit")
 
-        self.max_effects_info_html = f"""
+            rec.max_effects_info_html = f"""
                     <div style="font-size: 14px;">
                         <table style="width: 100%; border-collapse: collapse;">
                             <thead>
@@ -208,9 +209,9 @@ class AbHrEffectsWizard(models.Model):
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td style="padding: 8px; border: 1px solid #ccc;">{self.effect_month_count}</td>
+                                    <td style="padding: 8px; border: 1px solid #ccc;">{rec.effect_month_count}</td>
                                     <td style="padding: 8px; border: 1px solid #ccc;">{monthly_limit}</td>
-                                    <td style="padding: 8px; border: 1px solid #ccc;">{self.effect_payroll_year_count}
+                                    <td style="padding: 8px; border: 1px solid #ccc;">{rec.effect_payroll_year_count}
                                     </td>
                                     <td style="padding: 8px; border: 1px solid #ccc;">{yearly_limit}</td>
                                 </tr>
@@ -654,13 +655,15 @@ class AbHrEffectsWizard(models.Model):
 
     @api.depends('employee_id', 'effect_type_id', 'effect_date')
     def _compute_effect_month_count(self):
-        start, end = self._pay_period_bounds()
-        self.effect_month_count = self._get_count_between(start, end)
+        for rec in self:
+            start, end = rec._pay_period_bounds()
+            rec.effect_month_count = rec._get_count_between(start, end)
 
     @api.depends('employee_id', 'effect_type_id', 'effect_date')
     def _compute_effect_count_from_dec21(self):
-        start, end = self._get_payroll_year_bounds()
-        self.effect_payroll_year_count = self._get_count_between(start, end)
+        for rec in self:
+            start, end = rec._get_payroll_year_bounds()
+            rec.effect_payroll_year_count = rec._get_count_between(start, end)
 
     def _check_max(self, start, end, limit, msg, use_yearly_scope=False):
         if not limit:
@@ -931,36 +934,38 @@ class AbHrEffectsWizard(models.Model):
 
     @api.onchange('effect_weekday')
     def _onchange_effect_weekday(self):
-        dates = self._get_effect_weekday_options()
-        if dates:
-            self.effect_date = dates[0]
+        for rec in self:
+            dates = rec._get_effect_weekday_options()
+            if dates:
+                rec.effect_date = dates[0]
 
     @api.onchange('monthly_weekly_vacancies', 'weekly_vacation_work_permit')
     def _onchange_monthly_weekly_vacancies(self):
-        if self.weekly_vacation_work_permit and self.monthly_weekly_vacancies:
-            self.effect_date = self.monthly_weekly_vacancies
+        for rec in self:
+            if rec.weekly_vacation_work_permit and rec.monthly_weekly_vacancies:
+                rec.effect_date = rec.monthly_weekly_vacancies
 
     @api.onchange('employee_id', 'effect_type_id')
     def _onchange_all(self):
-        start, end = self._pay_period_bounds()
-        self.effect_month_count = self._get_count_between(start, end)
-        today = fields.Date.context_today(self)
-        y_start = date(today.year - 1, 12, 21)
-        y_end = date(today.year, 12, 20)
-        self.effect_payroll_year_count = self._get_count_between(y_start, y_end)
-        old_type = self._origin.effect_type_id
-
         clear_fields = ['effect_date', 'effect_weekday', 'hour_value', 'second_hour_value', 'end_date', 'effect_reason',
                         'monthly_weekly_vacancies', 'effect_numerical_value', 'periodic_effect', 'weekly_effect']
 
-        for fld in clear_fields:
-            setattr(self, fld, False)
+        for rec in self:
+            start, end = rec._pay_period_bounds()
+            rec.effect_month_count = rec._get_count_between(start, end)
+            today = fields.Date.context_today(rec)
+            y_start = date(today.year - 1, 12, 21)
+            y_end = date(today.year, 12, 20)
+            rec.effect_payroll_year_count = rec._get_count_between(y_start, y_end)
 
-        if (self.effect_type_id and self.effect_type_id.is_basic_effect
-                and not self.effect_type_id.basic_working_hour_number
-                and not self.effect_type_id.select_day_off_number):
-            fd, _ = self._pay_period_bounds()
-            self.effect_date = fd.strftime('%Y-%m-%d')
+            for fld in clear_fields:
+                setattr(rec, fld, False)
+
+            if (rec.effect_type_id and rec.effect_type_id.is_basic_effect
+                    and not rec.effect_type_id.basic_working_hour_number
+                    and not rec.effect_type_id.select_day_off_number):
+                fd, _ = rec._pay_period_bounds()
+                rec.effect_date = fd.strftime('%Y-%m-%d')
 
     @api.onchange('periodic_effect')
     def _onchange_periodic_effect(self):
@@ -968,8 +973,9 @@ class AbHrEffectsWizard(models.Model):
         clear_fields = ['effect_date', 'effect_weekday', 'hour_value', 'second_hour_value', 'end_date', 'effect_reason',
                         'monthly_weekly_vacancies', 'effect_numerical_value', 'weekly_effect']
 
-        for fld in clear_fields:
-            setattr(self, fld, False)
+        for rec in self:
+            for fld in clear_fields:
+                setattr(rec, fld, False)
 
     @api.onchange('weekly_effect')
     def _onchange_weekly_effect(self):
@@ -977,29 +983,34 @@ class AbHrEffectsWizard(models.Model):
         clear_fields = ['effect_date', 'effect_weekday', 'hour_value', 'second_hour_value', 'end_date', 'effect_reason',
                         'monthly_weekly_vacancies', 'effect_numerical_value', 'periodic_effect']
 
-        for fld in clear_fields:
-            setattr(self, fld, False)
+        for rec in self:
+            for fld in clear_fields:
+                setattr(rec, fld, False)
 
     @api.onchange('employee_id', 'supervision_type')
     def _onchange_supervision_type(self):
         current_user = self.env.user
         is_reviewer = current_user.has_group('ab_hr.group_ab_hr_payroll_reviewer')
         is_co = current_user.has_group('ab_hr.group_ab_hr_co')
-
         domain = [('is_day_off_date', '=', False)]
 
-        if self.supervision_type in ['myself', 'workplace_manager_job']:
-            domain = [('is_basic_effect', '=', False), ('weekly_day_off_integer', '=', 0)]
+        for idx, rec in enumerate(self):
+            rec_domain = [('is_day_off_date', '=', False)]
 
-        if not (is_reviewer or is_co):
-            domain.append(('select_day_off_number', '=', False))
-            domain.append(('basic_working_hour_number', '=', False))
+            if rec.supervision_type in ['myself', 'workplace_manager_job']:
+                rec_domain = [('is_basic_effect', '=', False), ('weekly_day_off_integer', '=', 0)]
 
-        employee_weekly_day_off_integer = self.employee_id.weekly_day_off_integer if self.employee_id else 0
-        if employee_weekly_day_off_integer:
-            domain += ['|',
-                       ('is_basic_effect', '=', False),
-                       ('weekly_day_off_integer', '<=', employee_weekly_day_off_integer)]
+            if not (is_reviewer or is_co):
+                rec_domain.append(('select_day_off_number', '=', False))
+                rec_domain.append(('basic_working_hour_number', '=', False))
+
+            employee_weekly_day_off_integer = rec.employee_id.weekly_day_off_integer if rec.employee_id else 0
+            if employee_weekly_day_off_integer:
+                rec_domain += ['|',
+                               ('is_basic_effect', '=', False),
+                               ('weekly_day_off_integer', '<=', employee_weekly_day_off_integer)]
+            if idx == 0:
+                domain = rec_domain
 
         return {'domain': {'effect_type_id': domain}}
 
