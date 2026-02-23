@@ -17,8 +17,7 @@
     'version': '19.0.1.0.0',
 
     # any module necessary for this one to work correctly
-    'depends': ['base', 'abdin_css',
-                'ab_hr', 'ab_product', 'ab_customer',
+    'depends': ['base', 'ab_hr', 'ab_product', 'ab_customer',
                 'ab_announcement', 'mail', 'ab_promo_program',
                 'integration_queue_job'],
 
