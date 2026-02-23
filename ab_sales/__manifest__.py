@@ -17,6 +17,7 @@
         'views/ab_sales_return_server_action.xml',
         'views/sales_header.xml',
         'views/sales_line.xml',
+        'views/ab_sales_unavailable_wizard_line_views.xml',
         'views/ab_sales_configuration.xml',
         'views/ab_sales_inventory.xml',
         'views/ab_product_inherit.xml',

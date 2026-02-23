@@ -143,6 +143,8 @@
                                                decoration-success="balance>0"
                                                decoration-danger="balance==0"/>
                                         <field name="net_amount" optional="show"/>
+                                        <field name="unavailable_reason" optional="hide"/>
+                                        <field name="unavailable_reason_other" optional="hide"/>
                                         <button name="btn_get_product_balance" type="object" icon="fa-cubes"
                                                 class="btn-primary"/>
                                     </list>
