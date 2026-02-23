@@ -41,7 +41,7 @@
                         <field readonly="submitted" name="submitted" invisible="1"/>
                         <group>
                             <group>
-                                <field readonly="submitted" name="user_id"/>
+                                <field readonly="1" name="user_id"/>
                                 <field readonly="submitted" name="visit_date"/>
                                 <field readonly="submitted" name="missing_job_ids" widget="many2many_tags"/>
 

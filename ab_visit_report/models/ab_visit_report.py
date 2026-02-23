@@ -243,6 +243,12 @@ class AbVisitReport(models.Model):
                     % ", ".join(missing)
                 )
 
+            client_ip = ""
+            if hasattr(self.env.user, "_client_ip"):
+                client_ip = self.env.user._client_ip()
+            if client_ip and not rec.client_ip:
+                rec.with_context(allow_submit_write=True).write({"client_ip": client_ip})
+
             subject = f"""<div>{fields_str['user_id']}: {rec.user_id.name}</div>
             <div>{fields_str['region_id']}: {rec.region_id.name or ''}</div>
             <div>{fields_str['store_id']}: {rec.store_id.name or ''}</div>
