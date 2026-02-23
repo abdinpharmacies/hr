@@ -1,6 +1,8 @@
+/*
 html {
   direction: rtl;
 }
+*/
 
 $table-dark-accent-bg: #e9ecef;
 $table-hover-bg: #d2e8d4;
@@ -22,11 +24,13 @@ $table-hover-bg: #d2e8d4;
   }
 }
 
+/*
 .o_form_view .o_form_sheet_bg {
   border-top: 1px solid #ddd;
   margin-top: -1px;
   z-index: 11;
 }
+*/
 
 
 /* ####################### Odoo-List View sticky headers  ########################################################## */
@@ -143,6 +147,7 @@ th.o_group_name {
 }
 
 /* ###################### Not clickable menu item ################# */
+/*
 .dropdown-header {
   color: rgba(103, 111, 118, 1) !important;
   border-left: #dee2e6 solid 0.2rem !important;
@@ -151,25 +156,33 @@ th.o_group_name {
   font-style: italic;
 
 }
+*/
 
 /* ###################### o_form_readonly VS o_form_editable DIFFERENT BG ################# */
+/*
 .o_form_readonly .o_form_sheet {
   background-color: rgba(255, 249, 249, 1) !important;
   border: rgba(255, 212, 59, 1) solid 0.1rem !important
 }
+*/
 
+/*
 .o_form_editable .o_form_sheet {
   background-color: rgba(248, 255, 248, 1) !important;
   border: rgba(100, 255, 100, 1) solid 0.1rem !important
 }
+*/
 
 /* ###################### MAKE .modal-content FULL HEIGHT ################ */
+/*
 .modal-content {
   min-height: 50% !important;
 }
+*/
 
 /* ###################### BUTTONS ARROWS ################ */
 
+/*
 .btn-arrow-right {
   position: relative;
 }
@@ -193,6 +206,7 @@ th.o_group_name {
 tfoot {
   background-color: #333 !important;
 }
+*/
 
 /* ###################### Bold Notebook Navs ################ */
 .o_notebook_headers .nav-item {
@@ -204,6 +218,7 @@ tfoot {
 }
 
 /* ###################### Form View 90% ################ */
+/*
 .o_form_view {
   .o_form_sheet_bg .o_form_sheet {
     max-width: 90% !important;
@@ -214,3 +229,11 @@ tfoot {
     max-width: none;
   }
 }
+*/
+
+/* ###################### Wider Label Class ################ */
+/*
+.o_form_label:has(+ .wider-label) {
+  width: 25% !important;
+}
+*/
