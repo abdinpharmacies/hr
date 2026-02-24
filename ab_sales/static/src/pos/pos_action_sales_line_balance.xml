@@ -17,6 +17,10 @@
                           t-attf-class="#{(((line.balance_total !== undefined &amp;&amp; line.balance_total !== null) ? line.balance_total : line.balance) || 0) > 0 ? 'fw-semibold text-success' : 'text-muted'}"
                           t-esc="formatQty(((line.balance_total !== undefined &amp;&amp; line.balance_total !== null) ? line.balance_total : line.balance) || 0)"/>
                 </button>
+                <span class="ab_pos_line_cell_code small text-muted text-center flex-grow-1 d-inline-flex align-items-center justify-content-center gap-1">
+                    <i class="fa fa-barcode" aria-hidden="true"/>
+                    <span t-esc="line.product_code || '-'"/>
+                </span>
                 <button type="button"
                         class="btn p-0 border-0 bg-transparent d-inline-flex align-items-center gap-1 text-muted ab_pos_line_btn_refresh_pos_balance"
                         t-on-click.stop="() => refreshLinePosBalance(line)"

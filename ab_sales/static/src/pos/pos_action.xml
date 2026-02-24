@@ -374,7 +374,6 @@
                                     <thead class="ab_pos_lines_table_head">
                                         <tr class="ab_pos_lines_head_row">
                                             <th class="ab_pos_lines_head_product">Product</th>
-                                            <th class="ab_pos_lines_head_code">Code</th>
                                             <th class="ab_pos_lines_head_qty">Qty</th>
                                             <th class="ab_pos_lines_head_uom">UoM</th>
                                             <th class="ab_pos_lines_head_sell_price">Sell Price</th>
@@ -400,7 +399,6 @@
                                                 <td class="ab_pos_line_cell_product">
                                                     <div class="fw-semibold ab-smaller-text ab_pos_line_product_name" t-esc="line.product_name"/>
                                                 </td>
-                                                <td class="ab_pos_line_cell_code" t-esc="line.product_code"/>
                                                 <td class="ab_pos_line_cell_qty">
                                                     <input class="form-control form-control-sm ab_pos_line_qty_input"
                                                            data-field="qty_str"
