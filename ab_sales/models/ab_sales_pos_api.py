@@ -337,36 +337,10 @@ class AbSalesPosApi(models.TransientModel):
 
     @api.model
     def _pos_unavailable_action(self, header):
-        if not header:
-            return None
-        unavailable_lines = header.line_ids.filtered(
-            lambda l: l.qty > 0 and (l.balance or 0.0) <= 0.0
-        )
-        if unavailable_lines and not self.env.context.get("allow_unavailable"):
-            line_vals = []
-            for line in unavailable_lines:
-                line_vals.append((0, 0, {
-                    "line_id": line.id,
-                }))
-            return {
-                "name": _("Sell without stock?"),
-                "type": "ir.actions.act_window",
-                "res_model": "ab_sales_unavailable_wizard",
-                "view_mode": "form",
-                "target": "new",
-                "context": {
-                    "default_header_id": header.id,
-                    "default_line_ids": line_vals,
-                },
-                "pos_header_id": header.id,
-            }
         return None
 
     @api.model
     def _pos_existing_header_action(self, header):
-        unavailable_action = self._pos_unavailable_action(header)
-        if unavailable_action:
-            return unavailable_action
         return {
             "type": "ir.actions.act_window",
             "name": _("Sales Header"),

@@ -31,8 +31,7 @@ class AbSalesUnavailableWizard(models.Model):
                 'unavailable_reason_other': w_line.unavailable_reason_other,
             })
 
-        # Now call submit again with context flag
-        return self.header_id.with_context(allow_unavailable=True).action_submit()
+        return self.header_id.action_submit()
 
     def action_cancel(self):
         return {'type': 'ir.actions.act_window_close'}

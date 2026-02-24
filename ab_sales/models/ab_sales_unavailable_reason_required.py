@@ -30,17 +30,4 @@ class AbSalesHeaderUnavailableReasonRequired(models.Model):
                     "If reason is 'Other', details are required.\n\n"
                     "Missing lines:\n%s"
                 ) % "\n".join(labels))
-
-        # Bypass the old wizard path and continue normal submit/push.
-        return super(
-            AbSalesHeaderUnavailableReasonRequired,
-            self.with_context(allow_unavailable=True),
-        ).action_submit()
-
-
-class AbSalesPosApiUnavailableReasonRequired(models.TransientModel):
-    _inherit = "ab_sales_pos_api"
-
-    def _pos_unavailable_action(self, header):
-        # Disable the old wizard action for POS and rely on header validation.
-        return None
+        return super().action_submit()

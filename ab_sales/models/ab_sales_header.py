@@ -1536,35 +1536,11 @@ class AbdinSalesHeader(models.Model):
         return super().unlink()
 
     def action_submit(self):
-        """Submit sale; if lines have no stock, ask user for reason."""
+        """Submit sale."""
         for header in self:
             if not (header.pos_client_token or "").strip():
                 raise UserError(_("Submit is only allowed for bills created from POS."))
-            unavailable_lines = header.line_ids.filtered(
-                lambda l: l.qty > 0 and (l.balance or 0.0) <= 0.0
-            )
-
-            if unavailable_lines and not self.env.context.get('allow_unavailable'):
-                # هنا المفروض تفتـح wizard، بس لسه مش متكامل في المثال
-                line_vals = []
-                for line in unavailable_lines:
-                    line_vals.append((0, 0, {
-                        'line_id': line.id,
-                    }))
-                return {
-                    'name': _('Sell without stock?'),
-                    'type': 'ir.actions.act_window',
-                    'res_model': 'ab_sales_unavailable_wizard',
-                    'view_mode': 'form',
-                    'target': 'new',
-                    'context': {
-                        'default_header_id': header.id,
-                        'default_line_ids': line_vals,
-                    },
-                }
-
             header.action_push_to_eplus()
-
         return True
 
     @api.model
