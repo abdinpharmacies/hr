@@ -4,18 +4,18 @@
        t-inherit="ab_sales.PosAction"
        t-inherit-mode="extension">
         <xpath expr="//div[contains(@class, 'o_ab_sales_pos_top_actions')]/button[i[contains(@class, 'fa-paper-plane')]]" position="replace">
-            <div class="o_ab_sales_pos_action_stack o_ab_sales_pos_action_stack--submit">
-                <button class="btn btn-success"
+            <div class="o_ab_sales_pos_action_stack o_ab_sales_pos_action_stack--submit ab_pos_action_stack_submit">
+                <button class="btn btn-success ab_pos_btn_submit_bill"
                         type="button"
                         t-on-click="submitCurrentBill"
                         t-att-disabled="state.submitting">
-                    <i class="fa fa-paper-plane" aria-hidden="true"/>
-                    <span>
+                    <i class="fa fa-paper-plane ab_pos_btn_submit_bill_icon" aria-hidden="true"/>
+                    <span class="ab_pos_btn_submit_bill_text">
                         <t t-if="state.submitting">Submitting...</t>
                     </span>
                 </button>
-                <button class="btn btn-outline-danger" type="button" t-on-click="removeCurrentBill">
-                    <i class="fa fa-trash" aria-hidden="true"/>
+                <button class="btn btn-outline-danger ab_pos_btn_remove_bill" type="button" t-on-click="removeCurrentBill">
+                    <i class="fa fa-trash ab_pos_btn_remove_bill_icon" aria-hidden="true"/>
                 </button>
             </div>
         </xpath>
@@ -23,18 +23,18 @@
         <xpath expr="//div[contains(@class, 'o_ab_sales_pos_top_actions')]/button[i[contains(@class, 'fa-trash')]]" position="replace"/>
 
         <xpath expr="//div[contains(@class, 'o_ab_sales_pos_top_actions')]/button[i[contains(@class, 'fa-list')]]" position="replace">
-            <div class="o_ab_sales_pos_action_stack o_ab_sales_pos_action_stack--nav">
-                <button class="btn btn-outline-secondary"
+            <div class="o_ab_sales_pos_action_stack o_ab_sales_pos_action_stack--nav ab_pos_action_stack_nav">
+                <button class="btn btn-outline-secondary ab_pos_btn_open_invoices"
                         type="button"
                         t-on-click="openSalesHeaders">
-                    <i class="fa fa-list" aria-hidden="true"/>
-                    <span>Invoices</span>
+                    <i class="fa fa-list ab_pos_btn_open_invoices_icon" aria-hidden="true"/>
+                    <span class="ab_pos_btn_open_invoices_text">Invoices</span>
                 </button>
-                <button class="btn btn-outline-secondary"
+                <button class="btn btn-outline-secondary ab_pos_btn_open_replication"
                         type="button"
                         t-on-click="openReplicationDialog">
-                    <i class="fa fa-refresh" aria-hidden="true"/>
-                    <span>Replication</span>
+                    <i class="fa fa-refresh ab_pos_btn_open_replication_icon" aria-hidden="true"/>
+                    <span class="ab_pos_btn_open_replication_text">Replication</span>
                 </button>
             </div>
         </xpath>
