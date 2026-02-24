@@ -21,6 +21,9 @@ const POS_SCALE_VALUE = 0.8;
 const BARCODE_START_KEY = "F12";
 const BARCODE_END_KEY = "Enter";
 const POS_UI_SETTINGS_PREFIX = "ab_sales_pos_ui_settings_v1";
+const POS_PRODUCT_COL_DEFAULT = 30;
+const POS_PRODUCT_COL_MIN = 20;
+const POS_PRODUCT_COL_MAX = 80;
 
 const getViewportRect = () => {
     if (typeof window === "undefined") {
@@ -888,6 +891,10 @@ class AbSalesPosAction extends Component {
         this.cacheKey = `${CACHE_PREFIX}_${session.user_id || 0}`;
         this.posUiSettingsKey = `${POS_UI_SETTINGS_PREFIX}_${session.user_id || 0}`;
         const initialPosUiSettings = this._loadPosUiSettingsLocal();
+        const initialProductColumnPercentRaw = Number(initialPosUiSettings.productColumnPercent);
+        const initialProductColumnPercent = Number.isFinite(initialProductColumnPercentRaw)
+            ? Math.max(POS_PRODUCT_COL_MIN, Math.min(POS_PRODUCT_COL_MAX, initialProductColumnPercentRaw))
+            : POS_PRODUCT_COL_DEFAULT;
         const viewport = getViewportRect();
         const defaultRect = {
             left: Math.round(viewport.width * 0.05),
@@ -909,6 +916,7 @@ class AbSalesPosAction extends Component {
             productQuery: "",
             productHasBalanceOnly: !!initialPosUiSettings.productHasBalanceOnly,
             productHasPosBalanceOnly: !!initialPosUiSettings.productHasPosBalanceOnly,
+            productColumnPercent: initialProductColumnPercent,
             posSettingsSaving: false,
             selectionIndex: -1,
             qtyBuffer: "",
@@ -1053,6 +1061,9 @@ class AbSalesPosAction extends Component {
         this._savePosUiSettingsLocal = this._savePosUiSettingsLocal.bind(this);
         this._currentPosUiSettings = this._currentPosUiSettings.bind(this);
         this._applyPosUiSettings = this._applyPosUiSettings.bind(this);
+        this._clampProductColumnPercent = this._clampProductColumnPercent.bind(this);
+        this._readProductColumnPercent = this._readProductColumnPercent.bind(this);
+        this._applyProductColumnPercent = this._applyProductColumnPercent.bind(this);
 
         this.shortcutHandlers = new Map([
             ["ArrowDown", this._onHotkeyArrowDown.bind(this)],
@@ -1085,6 +1096,7 @@ class AbSalesPosAction extends Component {
             this.searchProducts((this.state.productQuery || "").trim());
             this._syncWindowToViewport();
             this._applyPosScale();
+            this._applyProductColumnPercent(this.state.productColumnPercent);
             requestAnimationFrame(() => this._applyPosScale());
             setTimeout(() => this._applyPosScale(), 150);
             const rect = getViewportRect();
@@ -1143,7 +1155,38 @@ class AbSalesPosAction extends Component {
         return {
             productHasBalanceOnly: true,
             productHasPosBalanceOnly: true,
+            productColumnPercent: POS_PRODUCT_COL_DEFAULT,
         };
+    }
+
+    _clampProductColumnPercent(value) {
+        const pct = Number(value);
+        if (!Number.isFinite(pct)) {
+            return POS_PRODUCT_COL_DEFAULT;
+        }
+        return Math.max(POS_PRODUCT_COL_MIN, Math.min(POS_PRODUCT_COL_MAX, pct));
+    }
+
+    _readProductColumnPercent() {
+        const rootEl = this.el || this.productGridRef?.el;
+        let raw = rootEl?.style?.getPropertyValue?.("--pos-product-col") || "";
+        if (!raw && typeof window !== "undefined" && rootEl) {
+            raw = window.getComputedStyle(rootEl).getPropertyValue("--pos-product-col") || "";
+        }
+        const parsed = parseFloat(String(raw || "").replace("%", "").trim());
+        if (Number.isFinite(parsed)) {
+            return this._clampProductColumnPercent(parsed);
+        }
+        return this._clampProductColumnPercent(this.state.productColumnPercent);
+    }
+
+    _applyProductColumnPercent(value) {
+        const pct = this._clampProductColumnPercent(value);
+        const rootEl = this.el || this.productGridRef?.el;
+        if (rootEl?.style?.setProperty) {
+            rootEl.style.setProperty("--pos-product-col", `${pct}%`);
+        }
+        return pct;
     }
 
     _normalizePosUiSettings(payload) {
@@ -1159,6 +1202,11 @@ class AbSalesPosAction extends Component {
                 typeof raw.productHasPosBalanceOnly === "boolean"
                     ? raw.productHasPosBalanceOnly
                     : defaults.productHasPosBalanceOnly,
+            productColumnPercent: this._clampProductColumnPercent(
+                Number.isFinite(Number(raw.productColumnPercent))
+                    ? Number(raw.productColumnPercent)
+                    : defaults.productColumnPercent
+            ),
         };
     }
 
@@ -1188,6 +1236,7 @@ class AbSalesPosAction extends Component {
             ...this._posUiSettingsExtra,
             productHasBalanceOnly: !!this.state.productHasBalanceOnly,
             productHasPosBalanceOnly: !!this.state.productHasPosBalanceOnly,
+            productColumnPercent: this._readProductColumnPercent(),
         });
     }
 
@@ -1204,6 +1253,7 @@ class AbSalesPosAction extends Component {
         this._posUiSettingsExtra = extras;
         this.state.productHasBalanceOnly = !!settings.productHasBalanceOnly;
         this.state.productHasPosBalanceOnly = !!settings.productHasPosBalanceOnly;
+        this.state.productColumnPercent = this._applyProductColumnPercent(settings.productColumnPercent);
         if (persistLocal) {
             this._savePosUiSettingsLocal(settings);
         }
@@ -3468,8 +3518,8 @@ class AbSalesPosAction extends Component {
         }
         ev.preventDefault();
         const rect = grid.getBoundingClientRect();
-        const minPct = 20;
-        const maxPct = 80;
+        const minPct = POS_PRODUCT_COL_MIN;
+        const maxPct = POS_PRODUCT_COL_MAX;
         const rootEl = this.el || grid;
         const onMove = (moveEv) => {
             const clientX = moveEv.clientX;
@@ -3494,6 +3544,8 @@ class AbSalesPosAction extends Component {
             window.removeEventListener("pointerup", onUp);
             window.removeEventListener("pointercancel", onUp);
             document.body.style.cursor = "";
+            this.state.productColumnPercent = this._readProductColumnPercent();
+            this._savePosUiSettingsLocal(this._currentPosUiSettings());
         };
         window.addEventListener("pointermove", onMove);
         window.addEventListener("pointerup", onUp);
