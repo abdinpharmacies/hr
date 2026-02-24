@@ -12,6 +12,11 @@ class AbHrEffectsWizard(models.Model):
                                   default=lambda self: self._get_context_employee_id())
 
     effect_type_id = fields.Many2one('ab_hr_effect_type', string="Effect Type", required=True)
+    allowed_effect_type_ids = fields.Many2many(
+        'ab_hr_effect_type',
+        compute='_compute_allowed_effect_type_ids',
+        store=False,
+    )
 
     basic_effect = fields.Boolean(related='effect_type_id.is_basic_effect')
 
@@ -241,6 +246,39 @@ class AbHrEffectsWizard(models.Model):
                     or user.has_group('ab_hr.group_ab_hr_payroll_reviewer'))
         for rec in self:
             rec.can_edit_postsave = can_edit
+
+    def _get_effect_type_domain_for_supervision(self):
+        self.ensure_one()
+
+        user = self.env.user
+        is_reviewer = user.has_group('ab_hr.group_ab_hr_payroll_reviewer')
+        is_co = user.has_group('ab_hr.group_ab_hr_co')
+
+        domain = fields.Domain('is_day_off_date', '=', False)
+
+        if self.supervision_type in ['myself', 'workplace_manager_job']:
+            domain &= fields.Domain('is_basic_effect', '=', False)
+            domain &= fields.Domain('weekly_day_off_integer', '=', 0)
+
+        if not (is_reviewer or is_co):
+            domain &= fields.Domain('select_day_off_number', '=', False)
+            domain &= fields.Domain('basic_working_hour_number', '=', False)
+
+        employee_weekly_day_off_integer = self.employee_id.weekly_day_off_integer if self.employee_id else 0
+        if employee_weekly_day_off_integer:
+            domain &= (
+                    fields.Domain('is_basic_effect', '=', False)
+                    | fields.Domain('weekly_day_off_integer', '<=', employee_weekly_day_off_integer)
+            )
+
+        return list(domain)
+
+    @api.depends('employee_id', 'supervision_type')
+    @api.depends_context('uid')
+    def _compute_allowed_effect_type_ids(self):
+        effect_type_model = self.env['ab_hr_effect_type']
+        for rec in self:
+            rec.allowed_effect_type_ids = effect_type_model.search(rec._get_effect_type_domain_for_supervision())
 
     @api.depends('effect_type_id.double_approval', 'is_attendance_time_effect', 'hour_value', 'attendance_time')
     def _compute_double_approval(self):
@@ -989,30 +1027,9 @@ class AbHrEffectsWizard(models.Model):
 
     @api.onchange('employee_id', 'supervision_type')
     def _onchange_supervision_type(self):
-        current_user = self.env.user
-        is_reviewer = current_user.has_group('ab_hr.group_ab_hr_payroll_reviewer')
-        is_co = current_user.has_group('ab_hr.group_ab_hr_co')
-        domain = [('is_day_off_date', '=', False)]
-
-        for idx, rec in enumerate(self):
-            rec_domain = [('is_day_off_date', '=', False)]
-
-            if rec.supervision_type in ['myself', 'workplace_manager_job']:
-                rec_domain = [('is_basic_effect', '=', False), ('weekly_day_off_integer', '=', 0)]
-
-            if not (is_reviewer or is_co):
-                rec_domain.append(('select_day_off_number', '=', False))
-                rec_domain.append(('basic_working_hour_number', '=', False))
-
-            employee_weekly_day_off_integer = rec.employee_id.weekly_day_off_integer if rec.employee_id else 0
-            if employee_weekly_day_off_integer:
-                rec_domain += ['|',
-                               ('is_basic_effect', '=', False),
-                               ('weekly_day_off_integer', '<=', employee_weekly_day_off_integer)]
-            if idx == 0:
-                domain = rec_domain
-
-        return {'domain': {'effect_type_id': domain}}
+        for rec in self:
+            if rec.effect_type_id and rec.effect_type_id not in rec.allowed_effect_type_ids:
+                rec.effect_type_id = False
 
     def btn_change_status(self):
         target = self.env.context.get('effect_target')
