@@ -39,13 +39,17 @@
                                 invisible="status != 'delivered'"/>
                         <widget name="web_ribbon" title="Not Delivered"
                                 invisible="status != 'not_delivered'"/>
-                        <group string="Employee" col="4">
-                            <field name="user_id"/>
-                            <field name="employee_id"/>
-                            <field name="employee_code" readonly="1"/>
-                            <field name="department_id" readonly="1"/>
-                            <field name="job_id" readonly="1"/>
-                            <field name="termination_date" readonly="1"/>
+                        <group string="Employee" col="2">
+                            <group>
+                                <field name="user_id"/>
+                                <field name="employee_id"/>
+                                <field name="employee_code" readonly="1"/>
+                            </group>
+                            <group>
+                                <field name="department_id" readonly="1"/>
+                                <field name="job_id" readonly="1"/>
+                                <field name="termination_date" readonly="1"/>
+                            </group>
                         </group>
                         <group string="Dates">
                             <field name="delivery_date" class="oe_inline" style="width: 140px;"/>
