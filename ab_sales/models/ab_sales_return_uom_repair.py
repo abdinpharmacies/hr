@@ -42,18 +42,19 @@ class AbSalesReturnUomRepair(models.Model):
             except Exception:
                 continue
 
-        try:
-            allowed_store_ids = self.env["ab_sales_header"]._get_allowed_store_ids()
-        except Exception:
-            allowed_store_ids = self.env["ab_store"].search([("allow_sale", "=", True)]).ids
-
-        if parsed_store_ids:
-            target_store_ids = [sid for sid in parsed_store_ids if sid in allowed_store_ids]
-            if not target_store_ids:
-                raise UserError(_("No valid stores selected for repair."))
-        else:
-            target_store_ids = allowed_store_ids
-
+        # try:
+        #     allowed_store_ids = self.env["ab_sales_header"]._get_allowed_store_ids()
+        # except Exception:
+        #     allowed_store_ids = self.env["ab_store"].search([("allow_sale", "=", True)]).ids
+        #
+        # if parsed_store_ids:
+        #     target_store_ids = [sid for sid in parsed_store_ids if sid in allowed_store_ids]
+        #     if not target_store_ids:
+        #         raise UserError(_("No valid stores selected for repair."))
+        # else:
+        #     target_store_ids = allowed_store_ids
+        target_store_ids = parsed_store_ids
+        
         stores = self.env["ab_store"].browse(target_store_ids).exists()
         stores = stores.filtered(lambda s: s.ip1)
         if not stores:
@@ -163,10 +164,10 @@ class AbSalesReturnUomRepair(models.Model):
             }
             try:
                 with self.connect_eplus(
-                    server=store.ip1,
-                    autocommit=False,
-                    charset="UTF-8",
-                    param_str=PARAM_STR,
+                        server=store.ip1,
+                        autocommit=False,
+                        charset="UTF-8",
+                        param_str=PARAM_STR,
                 ) as conn:
                     cur = conn.cursor()
                     sql = detect_sql
