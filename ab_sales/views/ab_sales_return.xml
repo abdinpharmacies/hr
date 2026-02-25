@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <data>
-        <!-- Tree View للـ Header -->
+        <!-- Tree View -->
         <record id="ab_sales_return_header_view_tree" model="ir.ui.view">
             <field name="name">ab_sales_return_header_view_tree</field>
             <field name="model">ab_sales_return_header</field>
@@ -16,7 +16,7 @@
             </field>
         </record>
 
-        <!-- Form View للـ Header + Lines -->
+        <!-- Form View -->
         <record id="ab_sales_return_header_view_form" model="ir.ui.view">
             <field name="name">ab_sales_return_header_view_form</field>
             <field name="model">ab_sales_return_header</field>
@@ -24,7 +24,7 @@
 
                 <form string="Sales Return">
                     <header>
-                        <!-- Push to E-Plus: بعد الـ Confirm -->
+                        <!-- Push to E-Plus after confirmation -->
                         <button name="action_push_to_eplus_return"
                                 type="object"
                                 string="Push to E-Plus"
@@ -74,29 +74,39 @@
                                 <group>
                                     <field name="line_ids" nolabel="1">
                                         <list editable="bottom" create="0" delete="0">
-                                            <!-- الاسم الجديد بدل product_id -->
+                                            <!-- Product -->
                                             <field name="product_id" force_save="1"/>
-                                            <!-- كود الصنف في B-Connect -->
+                                            <!-- B-Connect item code -->
                                             <field name="itm_eplus_id"
                                                    force_save="1"/>
 
-                                            <!-- كميات -->
+                                            <!-- Quantities -->
                                             <field name="qty_sold" force_save="1"/>
                                             <field name="max_returnable_qty" force_save="1"/>
+                                            <field name="product_uom_category_id" invisible="1"/>
+                                            <field name="uom_id"
+                                                   force_save="1"
+                                                   domain="product_uom_category_id and [('category_id', '=', product_uom_category_id)] or [('id', '=', False)]"/>
                                             <field name="qty_str" force_save="1"/>
                                             <field name="qty" force_save="1" optional="hide"/>
+                                            <field name="qty_sold_source" optional="hide" force_save="1"/>
+                                            <field name="max_returnable_source" optional="hide" force_save="1"/>
+                                            <field name="source_itm_unit" optional="hide" force_save="1"/>
+                                            <field name="source_uom_factor" optional="hide" force_save="1"/>
+                                            <field name="item_unit1_unit2" optional="hide" force_save="1"/>
+                                            <field name="item_unit1_unit3" optional="hide" force_save="1"/>
 
-                                            <!-- أسعار -->
+                                            <!-- Prices -->
                                             <field name="sell_price" force_save="1"/>
                                             <field name="cost" force_save="1"/>
 
-                                            <!-- مفاتيح الربط (للمعلومية فقط) -->
+                                            <!-- Link keys -->
                                             <field name="c_id" optional="hide" force_save="1"/>
                                             <field name="std_id" optional="hide" force_save="1"/>
                                             <field name="sth_id" optional="hide" force_save="1"/>
                                             <field name="sto_id" optional="hide" force_save="1"/>
 
-                                            <!-- القيمة المحسوبة -->
+                                            <!-- Computed value -->
                                             <field name="line_value"/>
                                             <field name="itm_nexist" optional="hide" force_save="1"/>
                                         </list>
@@ -122,7 +132,7 @@
             </field>
         </record>
 
-        <!-- Pivot View (اختياري) -->
+        <!-- Pivot View -->
         <record id="ab_sales_return_header_view_pivot" model="ir.ui.view">
             <field name="name">ab_sales_return_header_view_pivot</field>
             <field name="model">ab_sales_return_header</field>

@@ -64,11 +64,13 @@ class AbSalesReturnHeaderReplicationTransInherit(models.Model):
                 item_id = int(line.itm_eplus_id or 0)
                 class_id = int(line.c_id or 0)
                 line_store_id = int(line.sto_id or store_id)
-                qty = float(line.qty or 0.0)
-                qty_expr = format(qty, "g")
+                qty = float(line._qty_to_source_unit() or 0.0)
+                source_factor = float(line._get_source_factor() or 1.0)
+                qty_small = qty * source_factor
+                qty_expr = format(qty_small, "g")
                 trans_qry = (
                     " UPDATE Item_Class_Store SET  itm_qty=itm_qty +"
-                    f"(SELECT ({qty_expr} * itm_unit1_unit3) FROM Item_catalog WHERE itm_id={item_id}) "
+                    f"{qty_expr} "
                     f",sec_update_uid='{emp_id}',sec_update_date=getdate() "
                     f"WHERE itm_id={item_id} AND c_id={class_id} AND sto_id={line_store_id}"
                 )
