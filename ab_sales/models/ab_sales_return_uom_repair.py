@@ -105,6 +105,14 @@ class AbSalesReturnUomRepair(models.Model):
                AND sto_id = {PARAM_STR}
         """
 
+        stock_current_sql = f"""
+            SELECT CAST(ISNULL(itm_qty, 0) AS DECIMAL(38,6))
+            FROM item_class_store
+            WHERE itm_id = {PARAM_STR}
+              AND c_id = {PARAM_STR}
+              AND sto_id = {PARAM_STR}
+        """
+
         stock_sum_sql = f"""
             SELECT CAST(ISNULL(SUM(itm_qty), 0) AS DECIMAL(38,6))
             FROM item_class_store
@@ -115,6 +123,10 @@ class AbSalesReturnUomRepair(models.Model):
         update_sd_sql = f"""
             UPDATE sales_trans_d
                SET itm_unit = 3,
+                   col1 = CASE
+                              WHEN ISNULL(col1, '') = '' THEN {PARAM_STR}
+                              ELSE col1 + ' | ' + {PARAM_STR}
+                          END,
                    sec_update_uid = {PARAM_STR},
                    sec_update_date = GETDATE(),
                    std_r_itm_purchase_unit = 1,
@@ -191,6 +203,13 @@ class AbSalesReturnUomRepair(models.Model):
                             continue
 
                         if not dry_run:
+                            cur.execute(stock_current_sql, (itm_id, c_id, sto_id))
+                            wrong_itm_qty = float((cur.fetchone() or [0.0])[0] or 0.0)
+                            corrected_itm_qty = wrong_itm_qty - over_added_small
+                            backup_text = (
+                                f"wrong_itm_qty={wrong_itm_qty:.6f}; "
+                                f"corrected_itm_qty={corrected_itm_qty:.6f}"
+                            )
                             cur.execute(
                                 update_stock_sql,
                                 (
@@ -206,6 +225,8 @@ class AbSalesReturnUomRepair(models.Model):
                             cur.execute(
                                 update_sd_sql,
                                 (
+                                    backup_text,
+                                    backup_text,
                                     emp_id,
                                     unit12,
                                     unit13,
@@ -250,4 +271,3 @@ class AbSalesReturnUomRepair(models.Model):
             summary["total_qty_correction_small"] += float(store_summary["qty_correction_small"])
 
         return summary
-
