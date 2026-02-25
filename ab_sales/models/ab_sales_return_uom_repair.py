@@ -114,6 +114,7 @@ class AbSalesReturnUomRepair(models.Model):
              WHERE itm_id = {PARAM_STR}
                AND c_id = {PARAM_STR}
                AND sto_id = {PARAM_STR}
+               AND itm_qty - {PARAM_STR} >= 0
         """
 
         stock_sum_sql = f"""
@@ -219,7 +220,7 @@ class AbSalesReturnUomRepair(models.Model):
                             max_removable = 0.0
                             for sr in stock_rows:
                                 row_qty = float((sr[1] or 0.0))
-                                max_removable += max(0.0, row_qty + 0.25)
+                                max_removable += max(0.0, row_qty)
 
                             if max_removable + 1e-6 < over_added_small:
                                 store_summary["skipped_rows"] += 1
@@ -234,20 +235,21 @@ class AbSalesReturnUomRepair(models.Model):
                                             "unit1_unit3": unit13,
                                             "over_added_small": over_added_small,
                                             "skipped": True,
-                                            "reason": "insufficient_ics_qty_capacity",
+                                            "reason": "insufficient_nonnegative_capacity",
                                         }
                                     )
                                 continue
 
                             cur.execute("SAVE TRANSACTION ab_uom_fix_row")
                             remain_to_subtract = float(over_added_small)
+                            failed_nonnegative_guard = False
                             for sr in stock_rows:
                                 if remain_to_subtract <= 1e-6:
                                     break
 
                                 row_c_id = int(sr[0] or 0)
                                 row_qty = float(sr[1] or 0.0)
-                                row_capacity = max(0.0, row_qty + 0.25)
+                                row_capacity = max(0.0, row_qty)
                                 if row_capacity <= 1e-9:
                                     continue
 
@@ -263,11 +265,15 @@ class AbSalesReturnUomRepair(models.Model):
                                         itm_id,
                                         row_c_id,
                                         sto_id,
+                                        row_take,
                                     ),
                                 )
+                                if int(cur.rowcount or 0) <= 0:
+                                    failed_nonnegative_guard = True
+                                    break
                                 remain_to_subtract -= row_take
 
-                            if remain_to_subtract > 1e-4:
+                            if failed_nonnegative_guard or remain_to_subtract > 1e-4:
                                 cur.execute("ROLLBACK TRANSACTION ab_uom_fix_row")
                                 store_summary["skipped_rows"] += 1
                                 if len(store_summary["sample_rows"]) < 20:
@@ -281,7 +287,7 @@ class AbSalesReturnUomRepair(models.Model):
                                             "unit1_unit3": unit13,
                                             "over_added_small": over_added_small,
                                             "skipped": True,
-                                            "reason": "partial_subtract_guard",
+                                            "reason": "nonnegative_guard_or_partial_subtract",
                                         }
                                     )
                                 continue
