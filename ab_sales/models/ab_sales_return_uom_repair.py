@@ -100,10 +100,10 @@ class AbSalesReturnUomRepair(models.Model):
             SELECT
                 c_id,
                 CAST(ISNULL(itm_qty, 0) AS DECIMAL(38,6)) AS itm_qty
-            FROM item_class_store WITH (UPDLOCK, ROWLOCK)
+            FROM item_class_store WITH (READPAST)
             WHERE itm_id = {PARAM_STR}
               AND sto_id = {PARAM_STR}
-            ORDER BY CASE WHEN c_id = {PARAM_STR} THEN 0 ELSE 1 END, c_id
+            ORDER BY c_id
         """
 
         update_stock_row_sql = f"""
@@ -171,6 +171,8 @@ class AbSalesReturnUomRepair(models.Model):
                         param_str=PARAM_STR,
                 ) as conn:
                     cur = conn.cursor()
+                    cur.execute("SET DEADLOCK_PRIORITY LOW")
+                    cur.execute("SET LOCK_TIMEOUT 2000")
                     sql = detect_sql
                     params = []
                     if parsed_header_ids:
@@ -208,73 +210,115 @@ class AbSalesReturnUomRepair(models.Model):
                             continue
 
                         if not dry_run:
-                            cur.execute(stock_rows_sql, (itm_id, sto_id, c_id))
-                            stock_rows = list(cur.fetchall() or [])
-                            wrong_itm_qty = sum(float((sr[1] or 0.0)) for sr in stock_rows)
-                            corrected_itm_qty = wrong_itm_qty - over_added_small
-                            backup_text = (
-                                f"wrong_itm_qty={wrong_itm_qty:.6f}; "
-                                f"corrected_itm_qty={corrected_itm_qty:.6f}"
-                            )
+                            try:
+                                cur.execute(stock_rows_sql, (itm_id, sto_id))
+                                stock_rows = list(cur.fetchall() or [])
+                                wrong_itm_qty = sum(float((sr[1] or 0.0)) for sr in stock_rows)
+                                corrected_itm_qty = wrong_itm_qty - over_added_small
+                                backup_text = (
+                                    f"wrong_itm_qty={wrong_itm_qty:.6f}; "
+                                    f"corrected_itm_qty={corrected_itm_qty:.6f}"
+                                )
 
-                            max_removable = 0.0
-                            for sr in stock_rows:
-                                row_qty = float((sr[1] or 0.0))
-                                max_removable += max(0.0, row_qty)
+                                max_removable = 0.0
+                                for sr in stock_rows:
+                                    row_qty = float((sr[1] or 0.0))
+                                    max_removable += max(0.0, row_qty)
 
-                            if max_removable + 1e-6 < over_added_small:
-                                store_summary["skipped_rows"] += 1
-                                if len(store_summary["sample_rows"]) < 20:
-                                    store_summary["sample_rows"].append(
-                                        {
-                                            "sth_id": sth_id,
-                                            "std_id": std_id,
-                                            "itm_id": itm_id,
-                                            "c_id": c_id,
-                                            "itm_back": itm_back,
-                                            "unit1_unit3": unit13,
-                                            "over_added_small": over_added_small,
-                                            "skipped": True,
-                                            "reason": "insufficient_nonnegative_capacity",
-                                        }
+                                if max_removable + 1e-6 < over_added_small:
+                                    store_summary["skipped_rows"] += 1
+                                    if len(store_summary["sample_rows"]) < 20:
+                                        store_summary["sample_rows"].append(
+                                            {
+                                                "sth_id": sth_id,
+                                                "std_id": std_id,
+                                                "itm_id": itm_id,
+                                                "c_id": c_id,
+                                                "itm_back": itm_back,
+                                                "unit1_unit3": unit13,
+                                                "over_added_small": over_added_small,
+                                                "skipped": True,
+                                                "reason": "insufficient_nonnegative_capacity",
+                                            }
+                                        )
+                                    continue
+
+                                cur.execute("SAVE TRANSACTION ab_uom_fix_row")
+                                remain_to_subtract = float(over_added_small)
+                                failed_nonnegative_guard = False
+                                for sr in stock_rows:
+                                    if remain_to_subtract <= 1e-6:
+                                        break
+
+                                    row_c_id = int(sr[0] or 0)
+                                    row_qty = float(sr[1] or 0.0)
+                                    row_capacity = max(0.0, row_qty)
+                                    if row_capacity <= 1e-9:
+                                        continue
+
+                                    row_take = min(remain_to_subtract, row_capacity)
+                                    if row_take <= 1e-9:
+                                        continue
+
+                                    cur.execute(
+                                        update_stock_row_sql,
+                                        (
+                                            row_take,
+                                            emp_id,
+                                            itm_id,
+                                            row_c_id,
+                                            sto_id,
+                                            row_take,
+                                        ),
                                     )
-                                continue
+                                    if int(cur.rowcount or 0) <= 0:
+                                        failed_nonnegative_guard = True
+                                        break
+                                    remain_to_subtract -= row_take
 
-                            cur.execute("SAVE TRANSACTION ab_uom_fix_row")
-                            remain_to_subtract = float(over_added_small)
-                            failed_nonnegative_guard = False
-                            for sr in stock_rows:
-                                if remain_to_subtract <= 1e-6:
-                                    break
-
-                                row_c_id = int(sr[0] or 0)
-                                row_qty = float(sr[1] or 0.0)
-                                row_capacity = max(0.0, row_qty)
-                                if row_capacity <= 1e-9:
+                                if failed_nonnegative_guard or remain_to_subtract > 1e-4:
+                                    cur.execute("ROLLBACK TRANSACTION ab_uom_fix_row")
+                                    store_summary["skipped_rows"] += 1
+                                    if len(store_summary["sample_rows"]) < 20:
+                                        store_summary["sample_rows"].append(
+                                            {
+                                                "sth_id": sth_id,
+                                                "std_id": std_id,
+                                                "itm_id": itm_id,
+                                                "c_id": c_id,
+                                                "itm_back": itm_back,
+                                                "unit1_unit3": unit13,
+                                                "over_added_small": over_added_small,
+                                                "skipped": True,
+                                                "reason": "nonnegative_guard_or_partial_subtract",
+                                            }
+                                        )
                                     continue
 
-                                row_take = min(remain_to_subtract, row_capacity)
-                                if row_take <= 1e-9:
-                                    continue
-
+                                cur.execute(stock_sum_sql, (itm_id, sto_id))
+                                stock_total = float((cur.fetchone() or [0.0])[0] or 0.0)
                                 cur.execute(
-                                    update_stock_row_sql,
+                                    update_sd_sql,
                                     (
-                                        row_take,
+                                        backup_text,
+                                        backup_text,
                                         emp_id,
+                                        unit12,
+                                        unit13,
+                                        stock_total,
+                                        sth_id,
                                         itm_id,
-                                        row_c_id,
-                                        sto_id,
-                                        row_take,
+                                        c_id,
+                                        std_id,
                                     ),
                                 )
-                                if int(cur.rowcount or 0) <= 0:
-                                    failed_nonnegative_guard = True
-                                    break
-                                remain_to_subtract -= row_take
 
-                            if failed_nonnegative_guard or remain_to_subtract > 1e-4:
-                                cur.execute("ROLLBACK TRANSACTION ab_uom_fix_row")
+                                conn.commit()
+                            except Exception as row_ex:
+                                try:
+                                    conn.rollback()
+                                except Exception:
+                                    pass
                                 store_summary["skipped_rows"] += 1
                                 if len(store_summary["sample_rows"]) < 20:
                                     store_summary["sample_rows"].append(
@@ -287,28 +331,11 @@ class AbSalesReturnUomRepair(models.Model):
                                             "unit1_unit3": unit13,
                                             "over_added_small": over_added_small,
                                             "skipped": True,
-                                            "reason": "nonnegative_guard_or_partial_subtract",
+                                            "reason": "row_exception",
+                                            "error": repr(row_ex),
                                         }
                                     )
                                 continue
-
-                            cur.execute(stock_sum_sql, (itm_id, sto_id))
-                            stock_total = float((cur.fetchone() or [0.0])[0] or 0.0)
-                            cur.execute(
-                                update_sd_sql,
-                                (
-                                    backup_text,
-                                    backup_text,
-                                    emp_id,
-                                    unit12,
-                                    unit13,
-                                    stock_total,
-                                    sth_id,
-                                    itm_id,
-                                    c_id,
-                                    std_id,
-                                ),
-                            )
 
                         store_summary["fixed_rows"] += 1
                         store_summary["qty_correction_small"] += over_added_small
