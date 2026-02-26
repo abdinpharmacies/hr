@@ -158,6 +158,8 @@ class AbTelegramWebhookController(http.Controller):
         if not text:
             return request.make_json_response({"ok": True, "echoed": False, "reason": "empty_text"})
 
+        sender_phone = ((message.get("contact") or {}).get("phone_number") or "").strip()
+
         try:
             outbound_markup = None
             if chat_type in {"group", "supergroup"}:
@@ -171,6 +173,11 @@ class AbTelegramWebhookController(http.Controller):
                         telegram_user_id=str(sender.get("id") or ""),
                         telegram_chat_id=str(chat_id),
                         text=text,
+                        username=(sender.get("username") or "").strip(),
+                        first_name=(sender.get("first_name") or "").strip(),
+                        last_name=(sender.get("last_name") or "").strip(),
+                        phone=sender_phone,
+                        language_code=(sender.get("language_code") or "").strip(),
                     )
 
                 if extra_payload.get("handled"):

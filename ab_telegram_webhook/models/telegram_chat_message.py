@@ -1,30 +1,30 @@
+import uuid
+
 from odoo import api, fields, models
 
 
 class AbTelegramChatMessage(models.Model):
-    _name = "ab.telegram.chat.message"
-    _description = "Telegram Chat Message"
-    _order = "message_datetime desc, id desc"
+    _name = "ab_telegram_chat_message"
+    _description = "Telegram OpenAI Chat Session"
+    _order = "last_message_datetime desc, id desc"
 
+    # Kept to remain compatible with existing table constraints/data.
     direction = fields.Selection(
         [("in", "User Message"), ("out", "Bot Response")],
         required=True,
+        default="in",
         index=True,
     )
     echo_status = fields.Selection(
         [("received", "Received"), ("echoed", "Echoed"), ("skipped", "Skipped"), ("failed", "Failed")],
         required=True,
-        default="received",
+        default="echoed",
         index=True,
     )
     processing_note = fields.Char()
     error_message = fields.Text()
-
     telegram_update_id = fields.Char(index=True)
     telegram_message_id = fields.Char(index=True)
-    telegram_chat_id = fields.Char(required=True, index=True)
-    telegram_user_id = fields.Char(index=True)
-
     chat_type = fields.Selection(
         [
             ("private", "Private"),
@@ -37,25 +37,38 @@ class AbTelegramChatMessage(models.Model):
         default="private",
         index=True,
     )
+    content_type = fields.Char(required=True, default="text")
+    content_text = fields.Text()
+    message_datetime = fields.Datetime(required=True, index=True, default=fields.Datetime.now)
+
+    telegram_chat_id = fields.Char(required=True, index=True)
+    telegram_user_id = fields.Char(required=True, index=True)
     username = fields.Char()
     first_name = fields.Char()
     last_name = fields.Char()
-    full_name = fields.Char(compute="_compute_full_name", store=True)
-    phone = fields.Char(help="Available only when Telegram contact is shared in message.")
+    phone = fields.Char()
     language_code = fields.Char()
+    full_name = fields.Char(compute="_compute_full_name", store=True)
 
-    content_type = fields.Char(required=True, default="text")
-    content_text = fields.Text()
-    has_media = fields.Boolean(default=False)
-    media_kinds = fields.Char(help="Detected media/update kinds, without storing file binaries.")
-
-    message_datetime = fields.Datetime(required=True, index=True, default=fields.Datetime.now)
-    response_to_message_id = fields.Many2one(
-        "ab.telegram.chat.message",
-        string="Response To",
-        ondelete="set null",
+    linked_user_id = fields.Many2one("res.users", ondelete="set null", index=True)
+    session_uuid = fields.Char(required=True, index=True, copy=False, default=lambda self: str(uuid.uuid4()))
+    session_status = fields.Selection(
+        [("open", "Open"), ("closed", "Closed")],
+        required=True,
+        default="open",
         index=True,
     )
+    close_reason = fields.Char()
+    token_limit = fields.Integer(default=1000)
+    token_count = fields.Integer(default=0)
+    openai_messages_json = fields.Json(
+        required=True,
+        default=lambda self: {"messages": []},
+        groups="base.group_system",
+        help="OpenAI conversation history as role/content pairs.",
+    )
+    started_at = fields.Datetime(required=True, default=fields.Datetime.now, index=True)
+    last_message_datetime = fields.Datetime(required=True, default=fields.Datetime.now, index=True)
 
     @api.depends("first_name", "last_name", "username", "telegram_user_id")
     def _compute_full_name(self):
@@ -63,7 +76,4 @@ class AbTelegramChatMessage(models.Model):
             name = " ".join(part for part in (rec.first_name, rec.last_name) if part)
             if not name and rec.username:
                 name = f"@{rec.username}"
-            if not name:
-                name = rec.telegram_user_id or "-"
-            rec.full_name = name
-
+            rec.full_name = name or rec.telegram_user_id or "-"
