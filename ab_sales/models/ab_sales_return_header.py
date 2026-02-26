@@ -420,7 +420,21 @@ class AbdinSalesReturnHeader(models.Model):
                 sto_id = int(line.sto_id or self.sto_eplus_serial or 0)
                 is_nexist = bool(line.itm_nexist)
                 missing_base_keys = (not itm_id) or (not std_id) or (not sto_id)
-                missing_class_key = (not c_id) and (not is_nexist)
+                allow_zero_c_id = is_nexist
+                if (not c_id) and (not allow_zero_c_id) and itm_id and sto_id:
+                    cur.execute(
+                        f"""
+                            SELECT COUNT(1)
+                            FROM Item_Class_Store
+                            WHERE itm_id = {PARAM_STR} AND sto_id = {PARAM_STR}
+                        """,
+                        (itm_id, sto_id),
+                    )
+                    ics_row = cur.fetchone()
+                    has_ics_rows = int(_to_native(ics_row[0] if ics_row else 0) or 0) > 0
+                    if not has_ics_rows:
+                        allow_zero_c_id = True
+                missing_class_key = (not c_id) and (not allow_zero_c_id)
                 if missing_base_keys or missing_class_key:
                     raise UserError(_("Missing key values for return line update."))
 
