@@ -423,7 +423,7 @@ class AbSalesCashierApi(models.TransientModel):
                             f"""
                                 UPDATE sales_trans_d WITH (ROWLOCK)
                                    SET sec_update_date = GETDATE(),
-                                       sec_update_uid = {PARAM_STR},
+                                       sec_update_uid = {PARAM_STR}
                                  WHERE sth_id = {PARAM_STR}
                             """,
                             (cashier_emp_id, int(invoice_id)),
