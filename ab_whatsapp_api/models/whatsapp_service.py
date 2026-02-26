@@ -15,6 +15,7 @@ class AbWhatsAppService(models.Model):
     _name = "ab.whatsapp.service"
     _description = "AB WhatsApp Service"
 
+    _TEMPLATE_PLACEHOLDER_REGEX = re.compile(r"\{\{\d+\}\}")
     _STATUS_RANK = {
         "": 0,
         "failed": 1,
@@ -251,6 +252,83 @@ class AbWhatsAppService(models.Model):
         if text_content:
             return text_content[:120]
         return f"[{message_type}]"
+
+    @api.model
+    def _template_body_preview(self, components: list[dict[str, Any]] | None) -> str:
+        for component in components or []:
+            if (component.get("type") or "").upper() != "BODY":
+                continue
+            text = (component.get("text") or "").strip()
+            if text:
+                return text
+        return ""
+
+    @api.model
+    def _template_has_placeholders(self, components: list[dict[str, Any]] | None) -> bool:
+        for component in components or []:
+            text = component.get("text")
+            if isinstance(text, str) and self._TEMPLATE_PLACEHOLDER_REGEX.search(text):
+                return True
+            example = component.get("example")
+            if isinstance(example, dict):
+                for value in example.values():
+                    if isinstance(value, str) and self._TEMPLATE_PLACEHOLDER_REGEX.search(value):
+                        return True
+                    if isinstance(value, list):
+                        for row in value:
+                            if isinstance(row, str) and self._TEMPLATE_PLACEHOLDER_REGEX.search(row):
+                                return True
+                            if isinstance(row, list):
+                                for item in row:
+                                    if isinstance(item, str) and self._TEMPLATE_PLACEHOLDER_REGEX.search(item):
+                                        return True
+        return False
+
+    @api.model
+    def _serialize_template(self, template) -> dict[str, Any]:
+        placeholder_indexes = self._template_required_placeholder_indexes(template)
+        return {
+            "id": template.id,
+            "template_uid": template.template_uid,
+            "name": template.name,
+            "language": template.language,
+            "status": template.status,
+            "category": template.category,
+            "quality_score": template.quality_score,
+            "body_preview": template.body_preview,
+            "has_placeholders": bool(placeholder_indexes),
+            "placeholder_indexes": placeholder_indexes,
+            "placeholder_count": len(placeholder_indexes),
+            "is_sendable": (template.status or "").upper() == "APPROVED",
+            "last_synced_at": fields.Datetime.to_string(template.last_synced_at)
+            if template.last_synced_at
+            else "",
+        }
+
+    @api.model
+    def _normalize_template_name(self, value: str | None) -> str:
+        normalized = re.sub(r"[^a-z0-9_]+", "_", (value or "").strip().lower())
+        normalized = re.sub(r"_+", "_", normalized).strip("_")
+        return normalized
+
+    @api.model
+    def _template_placeholder_indexes(self, body_text: str) -> list[int]:
+        indexes = {int(item) for item in re.findall(r"\{\{(\d+)\}\}", body_text or "")}
+        return sorted(indexes)
+
+    @api.model
+    def _template_required_placeholder_indexes(self, template) -> list[int]:
+        components = template.components_payload
+        if isinstance(components, list):
+            for component in components:
+                if (component.get("type") or "").upper() != "BODY":
+                    continue
+                text = component.get("text")
+                if isinstance(text, str):
+                    indexes = self._template_placeholder_indexes(text)
+                    if indexes:
+                        return indexes
+        return self._template_placeholder_indexes(template.body_preview or "")
 
     @api.model
     def _touch_contact_message_meta(self, contact, preview: str, at_datetime):
@@ -695,6 +773,299 @@ class AbWhatsAppService(models.Model):
 
         contact.unlink()
         return {"ok": True, "wa_id": normalized_wa_id}
+
+    @api.model
+    def api_list_templates(self) -> list[dict[str, Any]]:
+        templates = self.env["ab.whatsapp.template"].sudo().search(
+            [],
+            order="name asc, language asc, id desc",
+        )
+        return [self._serialize_template(template) for template in templates]
+
+    @api.model
+    def api_sync_templates(self, page_limit: int = 100) -> dict[str, Any]:
+        safe_page_limit = max(1, min(int(page_limit or 100), 100))
+        settings = self._settings()
+        waba_id = (settings["waba_id"] or "").strip()
+        if not waba_id:
+            raise UserError(
+                _(
+                    "Missing whatsapp_business_account_id in Odoo config. "
+                    "Set it in odoo.conf and restart Odoo."
+                )
+            )
+
+        token = self._require_token()
+        headers = self._graph_headers(token)
+        url = f"https://graph.facebook.com/{settings['api_version']}/{waba_id}/message_templates"
+        params: dict[str, Any] = {
+            "fields": "id,name,language,status,category,quality_score,components",
+            "limit": safe_page_limit,
+        }
+
+        Template = self.env["ab.whatsapp.template"].sudo()
+        now = fields.Datetime.now()
+        created_count = 0
+        updated_count = 0
+        fetched_count = 0
+
+        while True:
+            payload = self._get_graph_json(url=url, headers=headers, params=params)
+            rows = payload.get("data", []) or []
+            fetched_count += len(rows)
+
+            for row in rows:
+                template_uid = (row.get("id") or "").strip()
+                template_name = (row.get("name") or "").strip()
+                if not template_uid or not template_name:
+                    continue
+
+                components = row.get("components")
+                if not isinstance(components, list):
+                    components = []
+                quality_score = row.get("quality_score")
+                if isinstance(quality_score, dict):
+                    quality_score = (quality_score.get("score") or "").strip() or None
+                elif isinstance(quality_score, str):
+                    quality_score = quality_score.strip() or None
+                else:
+                    quality_score = None
+
+                vals = {
+                    "name": template_name,
+                    "language": (row.get("language") or "").strip() or "en_US",
+                    "status": (row.get("status") or "").strip() or None,
+                    "category": (row.get("category") or "").strip() or None,
+                    "quality_score": quality_score,
+                    "components_payload": components,
+                    "body_preview": self._template_body_preview(components) or None,
+                    "has_placeholders": self._template_has_placeholders(components),
+                    "raw_payload": row,
+                    "last_synced_at": now,
+                }
+
+                template = Template.search([("template_uid", "=", template_uid)], limit=1)
+                if template:
+                    template.write(vals)
+                    updated_count += 1
+                else:
+                    Template.create(
+                        {
+                            "template_uid": template_uid,
+                            **vals,
+                        }
+                    )
+                    created_count += 1
+
+            paging = payload.get("paging") or {}
+            next_link = (paging.get("next") or "").strip()
+            cursors = paging.get("cursors") or {}
+            next_after = (cursors.get("after") or "").strip()
+            if not next_link or not next_after:
+                break
+            params["after"] = next_after
+
+        templates = Template.search([], order="name asc, language asc, id desc")
+        return {
+            "ok": True,
+            "created": created_count,
+            "updated": updated_count,
+            "fetched": fetched_count,
+            "templates": [self._serialize_template(template) for template in templates],
+        }
+
+    @api.model
+    def api_submit_template(
+        self,
+        name: str,
+        body: str,
+        language: str = "en_US",
+        category: str = "UTILITY",
+    ) -> dict[str, Any]:
+        safe_name = self._normalize_template_name(name)
+        if not safe_name:
+            raise UserError(_("Template name is required."))
+        if len(safe_name) > 512:
+            raise UserError(_("Template name is too long (max 512 characters)."))
+
+        safe_body = (body or "").strip()
+        if not safe_body:
+            raise UserError(_("Template body is required."))
+        placeholder_indexes = self._template_placeholder_indexes(safe_body)
+
+        safe_language = (language or "").strip() or "en_US"
+        safe_category = (category or "UTILITY").strip().upper() or "UTILITY"
+        if safe_category not in {"UTILITY", "MARKETING", "AUTHENTICATION"}:
+            safe_category = "UTILITY"
+
+        settings = self._settings()
+        waba_id = (settings["waba_id"] or "").strip()
+        if not waba_id:
+            raise UserError(
+                _(
+                    "Missing whatsapp_business_account_id in Odoo config. "
+                    "Set it in odoo.conf and restart Odoo."
+                )
+            )
+
+        token = self._require_token()
+        url = f"https://graph.facebook.com/{settings['api_version']}/{waba_id}/message_templates"
+        body_component: dict[str, Any] = {
+            "type": "BODY",
+            "text": safe_body,
+        }
+        if placeholder_indexes:
+            body_component["example"] = {
+                "body_text": [[f"sample_{index}" for index in placeholder_indexes]],
+            }
+        payload = {
+            "name": safe_name,
+            "language": safe_language,
+            "category": safe_category,
+            "components": [body_component],
+        }
+        response = self._post_graph_json(url, payload, self._graph_headers(token))
+
+        template_uid = (response.get("id") or "").strip()
+        response_status = (response.get("status") or "PENDING").strip().upper() or "PENDING"
+        now = fields.Datetime.now()
+        template = self.env["ab.whatsapp.template"]
+        if template_uid:
+            Template = self.env["ab.whatsapp.template"].sudo()
+            existing = Template.search([("template_uid", "=", template_uid)], limit=1)
+            vals = {
+                "name": safe_name,
+                "language": safe_language,
+                "status": response_status,
+                "category": safe_category,
+                "quality_score": None,
+                "components_payload": payload["components"],
+                "body_preview": safe_body,
+                "has_placeholders": bool(placeholder_indexes),
+                "raw_payload": response,
+                "last_synced_at": now,
+            }
+            if existing:
+                existing.write(vals)
+                template = existing
+            else:
+                template = Template.create(
+                    {
+                        "template_uid": template_uid,
+                        **vals,
+                    }
+                )
+
+        return {
+            "ok": True,
+            "template_uid": template_uid,
+            "submitted_name": safe_name,
+            "status": response_status,
+            "template": self._serialize_template(template) if template else None,
+            "response": response,
+        }
+
+    @api.model
+    def api_send_template(
+        self,
+        to: str,
+        template_id: int,
+        contact_name: str | None = None,
+        phone_number_id: str | None = None,
+        template_params: list[str] | None = None,
+    ) -> dict[str, Any]:
+        normalized_to = self._normalize_wa_id(to)
+        if not normalized_to:
+            raise UserError(_("Recipient WhatsApp number is required."))
+
+        safe_template_id = int(template_id or 0)
+        if safe_template_id <= 0:
+            raise UserError(_("Template is required."))
+
+        template = self.env["ab.whatsapp.template"].sudo().browse(safe_template_id).exists()
+        if not template:
+            raise UserError(_("Template not found."))
+        if (template.status or "").upper() != "APPROVED":
+            raise UserError(_("Only APPROVED templates can be sent."))
+
+        required_placeholder_indexes = self._template_required_placeholder_indexes(template)
+        clean_template_params: list[str] = []
+        if template_params not in (None, False):
+            if not isinstance(template_params, list):
+                raise UserError(_("Template parameters must be a list of values."))
+            clean_template_params = [str(item or "").strip() for item in template_params]
+
+        if required_placeholder_indexes:
+            required_count = len(required_placeholder_indexes)
+            if len(clean_template_params) != required_count:
+                raise UserError(
+                    _(
+                        "Template requires %s parameter values for placeholders %s."
+                    )
+                    % (
+                        required_count,
+                        ", ".join(f"{{{{{item}}}}}" for item in required_placeholder_indexes),
+                    )
+                )
+            if any(not item for item in clean_template_params):
+                raise UserError(_("Template parameter values cannot be empty."))
+
+        settings = self._settings()
+        token = self._require_token()
+        sender_phone_number_id = self._resolve_sender_phone_number_id(
+            to_wa_id=normalized_to,
+            requested_phone_number_id=phone_number_id,
+        )
+
+        url = f"https://graph.facebook.com/{settings['api_version']}/{sender_phone_number_id}/messages"
+        payload = {
+            "messaging_product": "whatsapp",
+            "to": normalized_to,
+            "type": "template",
+            "template": {
+                "name": template.name,
+                "language": {
+                    "code": template.language,
+                },
+            },
+        }
+        if required_placeholder_indexes:
+            payload["template"]["components"] = [
+                {
+                    "type": "body",
+                    "parameters": [
+                        {"type": "text", "text": value}
+                        for value in clean_template_params
+                    ],
+                }
+            ]
+        response = self._post_graph_json(url, payload, self._graph_headers(token))
+        meta_message_id = ""
+        if response.get("messages"):
+            meta_message_id = response["messages"][0].get("id") or ""
+
+        preview_text = f"[template] {template.name} ({template.language})"
+        record = self._create_message(
+            direction="outgoing",
+            wa_id=normalized_to,
+            phone_number_id=sender_phone_number_id,
+            message_type="template",
+            text_content=preview_text,
+            status="sent",
+            meta_message_id=meta_message_id,
+            raw_payload={
+                "template_id": template.id,
+                "template_uid": template.template_uid,
+                "response": response,
+            },
+            contact_name=contact_name,
+        )
+        return {
+            "ok": True,
+            "message": self._serialize_message(record),
+            "template": self._serialize_template(template),
+            "response": response,
+        }
 
     @api.model
     def api_send_text(

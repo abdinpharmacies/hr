@@ -281,6 +281,15 @@
                                 <button
                                     type="button"
                                     class="abwa-action-btn secondary"
+                                    title="Templates"
+                                    aria-label="Templates"
+                                    t-on-click="onTemplateButtonClick"
+                                >
+                                    <i class="fa fa-clone"></i>
+                                </button>
+                                <button
+                                    type="button"
+                                    class="abwa-action-btn secondary"
                                     title="Emoji"
                                     aria-label="Emoji"
                                     t-on-click="onToggleEmojiPanelClick"
@@ -320,6 +329,134 @@
                     </section>
                 </div>
             </t>
+
+            <div
+                t-att-class="templateModalClass()"
+                t-on-click="onTemplateModalBackdropClick"
+            >
+                <div class="abwa-modal-card abwa-template-modal-card" t-on-click.stop="noop">
+                    <div class="abwa-modal-top">
+                        <h3>Send Template</h3>
+                        <button type="button" class="abwa-icon-btn" t-on-click="closeTemplateModal">X</button>
+                    </div>
+                    <div class="abwa-modal-body">
+                        <div class="abwa-template-form">
+                            <label>New Template Name</label>
+                            <input
+                                type="text"
+                                class="abwa-input"
+                                t-model="state.submitTemplateName"
+                                placeholder="order_ready_update"
+                            />
+
+                            <label>New Template Body</label>
+                            <textarea
+                                class="abwa-textarea"
+                                rows="3"
+                                t-model="state.submitTemplateBody"
+                                placeholder="Your order is ready for pickup."
+                            />
+
+                            <div class="abwa-template-form-grid">
+                                <div>
+                                    <label>Category</label>
+                                    <select class="abwa-input" t-model="state.submitTemplateCategory">
+                                        <option value="UTILITY">UTILITY</option>
+                                        <option value="MARKETING">MARKETING</option>
+                                        <option value="AUTHENTICATION">AUTHENTICATION</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label>Language</label>
+                                    <input
+                                        type="text"
+                                        class="abwa-input"
+                                        t-model="state.submitTemplateLanguage"
+                                        placeholder="en_US"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <label>Template</label>
+                        <select
+                            class="abwa-input"
+                            t-model="state.selectedTemplateId"
+                            t-on-change="onTemplateSelectionChange"
+                        >
+                            <option value="">Select template</option>
+                            <t t-foreach="state.templates" t-as="tmpl" t-key="tmpl.id">
+                                <option t-att-value="tmpl.id">
+                                    <t t-esc="templateOptionLabel(tmpl)"/>
+                                </option>
+                            </t>
+                        </select>
+
+                        <div t-if="selectedTemplate" class="abwa-template-preview">
+                            <div class="abwa-template-meta">
+                                <span class="abwa-template-tag">
+                                    <t t-esc="(selectedTemplate.status || 'UNKNOWN').toUpperCase()"/>
+                                </span>
+                                <span class="abwa-template-tag muted">
+                                    <t t-esc="selectedTemplate.category || 'GENERAL'"/>
+                                </span>
+                            </div>
+                            <p t-esc="selectedTemplate.body_preview || 'No template body preview.'"/>
+                        </div>
+
+                        <div
+                            t-if="selectedTemplate and templateParamFields().length"
+                            class="abwa-template-params"
+                        >
+                            <t t-foreach="templateParamFields()" t-as="paramField" t-key="paramField.key">
+                                <label t-esc="templateParamLabel(paramField.placeholderIndex)"/>
+                                <input
+                                    type="text"
+                                    class="abwa-input"
+                                    t-att-data-position="paramField.position"
+                                    t-att-value="templateParamValue(paramField.position)"
+                                    t-on-input="onTemplateParamInput"
+                                    placeholder="Enter parameter value"
+                                />
+                            </t>
+                        </div>
+
+                        <div
+                            t-if="selectedTemplate and !selectedTemplate.is_sendable"
+                            class="abwa-template-warning"
+                        >
+                            Only approved templates can be sent.
+                        </div>
+
+                        <div class="abwa-modal-actions abwa-template-actions">
+                            <button
+                                type="button"
+                                class="abwa-btn secondary"
+                                t-att-disabled="state.syncingTemplates || state.sendingTemplate || state.submittingTemplate || !canSubmitTemplate()"
+                                t-on-click="onSubmitTemplateClick"
+                            >
+                                Submit Template
+                            </button>
+                            <button
+                                type="button"
+                                class="abwa-btn secondary"
+                                t-att-disabled="state.syncingTemplates || state.sendingTemplate || state.submittingTemplate"
+                                t-on-click="onRefreshTemplatesClick"
+                            >
+                                Sync Templates
+                            </button>
+                            <button
+                                type="button"
+                                class="abwa-btn"
+                                t-att-disabled="state.syncingTemplates || state.sendingTemplate || state.submittingTemplate || !canSendSelectedTemplate()"
+                                t-on-click="onSendTemplateClick"
+                            >
+                                Send Template
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
             <div
                 t-att-class="modalClass()"

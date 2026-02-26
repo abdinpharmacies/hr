@@ -19,15 +19,26 @@ class AbWhatsAppDashboardAction extends Component {
             contacts: [],
             activeWaId: null,
             messages: [],
+            templates: [],
             showContactModal: false,
+            showTemplateModal: false,
             contactModalMode: "create",
             newContactName: "",
             newContactWaId: "",
+            selectedTemplateId: null,
+            submitTemplateName: "",
+            submitTemplateBody: "",
+            submitTemplateCategory: "UTILITY",
+            submitTemplateLanguage: "en_US",
+            templateParamValues: [],
             composeMessage: "",
             sendingText: false,
             sendingFile: false,
             sendingComposer: false,
             sendingReaction: false,
+            sendingTemplate: false,
+            syncingTemplates: false,
+            submittingTemplate: false,
             showEmojiPanel: false,
             replyToMetaMessageId: null,
             editingMessageId: null,
@@ -133,6 +144,14 @@ class AbWhatsAppDashboardAction extends Component {
 
     get isEditContactMode() {
         return this.state.contactModalMode === "edit";
+    }
+
+    get selectedTemplate() {
+        const selectedId = Number(this.state.selectedTemplateId || 0);
+        if (!selectedId) {
+            return null;
+        }
+        return (this.state.templates || []).find((item) => item.id === selectedId) || null;
     }
 
     contactModalTitle() {
@@ -459,10 +478,97 @@ class AbWhatsAppDashboardAction extends Component {
         return this.state.showContactModal ? "abwa-modal" : "abwa-modal hidden";
     }
 
+    templateModalClass() {
+        return this.state.showTemplateModal ? "abwa-modal" : "abwa-modal hidden";
+    }
+
+    templateOptionLabel(template) {
+        const name = (template?.name || "").trim() || "Unnamed";
+        const language = (template?.language || "").trim() || "en_US";
+        const status = (template?.status || "UNKNOWN").toUpperCase();
+        return `${name} [${language}] - ${status}`;
+    }
+
+    canSubmitTemplate() {
+        return Boolean((this.state.submitTemplateName || "").trim() && (this.state.submitTemplateBody || "").trim());
+    }
+
+    selectedTemplatePlaceholderIndexes() {
+        const template = this.selectedTemplate;
+        const indexes = template?.placeholder_indexes;
+        if (!Array.isArray(indexes)) {
+            return [];
+        }
+        return indexes
+            .map((value) => Number(value))
+            .filter((value) => Number.isInteger(value) && value > 0)
+            .sort((a, b) => a - b);
+    }
+
+    templateParamFields() {
+        return this.selectedTemplatePlaceholderIndexes().map((placeholderIndex, position) => ({
+            key: `${placeholderIndex}-${position}`,
+            placeholderIndex,
+            position,
+        }));
+    }
+
+    templateParamValue(position) {
+        return this.state.templateParamValues?.[position] || "";
+    }
+
+    templateParamLabel(placeholderIndex) {
+        return `Value for {{${placeholderIndex}}}`;
+    }
+
+    syncTemplateParameterState() {
+        const indexes = this.selectedTemplatePlaceholderIndexes();
+        const currentValues = Array.isArray(this.state.templateParamValues)
+            ? [...this.state.templateParamValues]
+            : [];
+        this.state.templateParamValues = indexes.map((_, position) => currentValues[position] || "");
+    }
+
+    onTemplateParamInput(ev) {
+        const position = Number(ev?.currentTarget?.dataset?.position ?? -1);
+        if (!Number.isInteger(position) || position < 0) {
+            return;
+        }
+        const value = ev?.currentTarget?.value || "";
+        const currentValues = Array.isArray(this.state.templateParamValues)
+            ? [...this.state.templateParamValues]
+            : [];
+        currentValues[position] = value;
+        this.state.templateParamValues = currentValues;
+    }
+
+    onTemplateSelectionChange(ev) {
+        const selectedId = Number(ev?.currentTarget?.value || 0);
+        this.state.selectedTemplateId = selectedId || null;
+        this.syncTemplateParameterState();
+    }
+
+    canSendSelectedTemplate() {
+        const template = this.selectedTemplate;
+        if (!template || !template.is_sendable) {
+            return false;
+        }
+        const requiredIndexes = this.selectedTemplatePlaceholderIndexes();
+        if (!requiredIndexes.length) {
+            return true;
+        }
+        const values = this.state.templateParamValues || [];
+        if (values.length < requiredIndexes.length) {
+            return false;
+        }
+        return requiredIndexes.every((_, position) => Boolean((values[position] || "").trim()));
+    }
+
     focusComposer() {
         if (
             !this.state.activeWaId ||
             this.state.showContactModal ||
+            this.state.showTemplateModal ||
             this.state.editingMessageId
         ) {
             return;
@@ -495,6 +601,10 @@ class AbWhatsAppDashboardAction extends Component {
             this.state.showContactModal = false;
             closed = true;
         }
+        if (this.state.showTemplateModal) {
+            this.state.showTemplateModal = false;
+            closed = true;
+        }
         if (closed) {
             this.focusComposer();
         }
@@ -517,7 +627,15 @@ class AbWhatsAppDashboardAction extends Component {
         try {
             await fn();
         } catch (error) {
-            const message = error?.message || "Unexpected error.";
+            const rpcMessage = error?.data?.message || error?.data?.arguments?.[0] || "";
+            let message = rpcMessage || error?.message || "Unexpected error.";
+            if (message === "Odoo Server Error") {
+                const debug = (error?.data?.debug || "").split("\n").map((line) => line.trim()).filter(Boolean);
+                const candidate = debug.reverse().find((line) => !line.startsWith("Traceback"));
+                if (candidate) {
+                    message = candidate;
+                }
+            }
             this.notification.add(message, { type: "danger" });
         }
     }
@@ -636,6 +754,49 @@ class AbWhatsAppDashboardAction extends Component {
 
     onModalBackdropClick() {
         this.closeContactModal();
+    }
+
+    closeTemplateModal() {
+        this.state.showTemplateModal = false;
+        this.state.templateParamValues = [];
+        this.focusComposer();
+    }
+
+    onTemplateModalBackdropClick() {
+        this.closeTemplateModal();
+    }
+
+    async onTemplateButtonClick() {
+        await this.safe(async () => {
+            if (!this.state.activeWaId) {
+                this.notification.add("Select a contact first.", { type: "warning" });
+                return;
+            }
+            this.state.showTemplateModal = true;
+            this.state.showEmojiPanel = false;
+            this.state.submitTemplateCategory = this.state.submitTemplateCategory || "UTILITY";
+            this.state.submitTemplateLanguage = this.state.submitTemplateLanguage || "en_US";
+            await this.loadTemplates({ sync: true, silent: true });
+            this.syncTemplateParameterState();
+        });
+    }
+
+    async onSubmitTemplateClick() {
+        await this.safe(async () => {
+            await this.submitTemplate();
+        });
+    }
+
+    async onRefreshTemplatesClick() {
+        await this.safe(async () => {
+            await this.loadTemplates({ sync: true });
+        });
+    }
+
+    async onSendTemplateClick() {
+        await this.safe(async () => {
+            await this.sendSelectedTemplate();
+        });
     }
 
     noop() {}
@@ -997,6 +1158,124 @@ class AbWhatsAppDashboardAction extends Component {
         await this.loadContacts();
         if (contact?.wa_id) {
             await this.selectContact(contact.wa_id);
+        }
+    }
+
+    async submitTemplate() {
+        const name = (this.state.submitTemplateName || "").trim();
+        const body = (this.state.submitTemplateBody || "").trim();
+        const category = (this.state.submitTemplateCategory || "UTILITY").trim().toUpperCase() || "UTILITY";
+        const language = (this.state.submitTemplateLanguage || "en_US").trim() || "en_US";
+
+        if (!name || !body) {
+            this.notification.add("Template name and body are required.", { type: "warning" });
+            return;
+        }
+
+        this.state.submittingTemplate = true;
+        try {
+            const result = await this.orm.call("ab.whatsapp.service", "api_submit_template", [], {
+                name: name,
+                body: body,
+                category: category,
+                language: language,
+            });
+
+            const submittedStatus = (result?.status || "PENDING").toUpperCase();
+            if (result?.template) {
+                const incoming = result.template;
+                this.state.templates = [
+                    incoming,
+                    ...(this.state.templates || []).filter((item) => item.id !== incoming.id),
+                ];
+                this.state.selectedTemplateId = incoming.id;
+                this.syncTemplateParameterState();
+            }
+
+            this.state.submitTemplateName = "";
+            this.state.submitTemplateBody = "";
+            this.notification.add(
+                `Template submitted to Meta. Current status: ${submittedStatus}. Use Sync Templates to refresh status.`,
+                { type: "success" }
+            );
+        } finally {
+            this.state.submittingTemplate = false;
+        }
+    }
+
+    async loadTemplates({ sync = false, silent = false } = {}) {
+        this.state.syncingTemplates = Boolean(sync);
+        try {
+            let templates = [];
+            if (sync) {
+                const result = await this.orm.call("ab.whatsapp.service", "api_sync_templates", [], {
+                    page_limit: 100,
+                });
+                templates = result?.templates || [];
+                if (!silent) {
+                    this.notification.add(
+                        `Templates synced. Fetched ${result?.fetched || 0}, created ${result?.created || 0}, updated ${result?.updated || 0}.`,
+                        { type: "success" }
+                    );
+                }
+            } else {
+                templates = await this.orm.call("ab.whatsapp.service", "api_list_templates", []);
+            }
+
+            this.state.templates = templates;
+            const selectedId = Number(this.state.selectedTemplateId || 0);
+            if (selectedId && templates.some((item) => item.id === selectedId)) {
+                return;
+            }
+            const defaultTemplate = templates.find((item) => item.is_sendable) || templates[0] || null;
+            this.state.selectedTemplateId = defaultTemplate ? defaultTemplate.id : null;
+            this.syncTemplateParameterState();
+        } finally {
+            this.state.syncingTemplates = false;
+        }
+    }
+
+    async sendSelectedTemplate() {
+        if (!this.state.activeWaId) {
+            this.notification.add("Select a contact first.", { type: "warning" });
+            return;
+        }
+
+        const template = this.selectedTemplate;
+        if (!template) {
+            this.notification.add("Select a template first.", { type: "warning" });
+            return;
+        }
+        if (!template.is_sendable) {
+            this.notification.add("Only approved templates can be sent.", { type: "warning" });
+            return;
+        }
+
+        const requiredIndexes = this.selectedTemplatePlaceholderIndexes();
+        const templateParams = requiredIndexes.map((_, position) =>
+            (this.state.templateParamValues?.[position] || "").trim()
+        );
+        if (requiredIndexes.length && templateParams.some((item) => !item)) {
+            this.notification.add("Fill all template parameter values first.", { type: "warning" });
+            return;
+        }
+
+        this.state.sendingTemplate = true;
+        try {
+            await this.orm.call("ab.whatsapp.service", "api_send_template", [], {
+                to: this.state.activeWaId,
+                template_id: template.id,
+                contact_name: this.activeContact?.name || null,
+                template_params: templateParams,
+            });
+            this.state.showTemplateModal = false;
+            this.notification.add("Template sent.", { type: "success" });
+            await this.loadContacts();
+            await this.loadConversation();
+            this.queueScrollToBottom(true);
+            this.focusComposer();
+        } finally {
+            this.state.sendingTemplate = false;
         }
     }
 
