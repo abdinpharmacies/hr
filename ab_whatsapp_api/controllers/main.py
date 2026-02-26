@@ -54,6 +54,8 @@ class AbWhatsAppWebhookController(http.Controller):
         csrf=False,
     )
     def media_proxy(self, message_id: int, **kwargs):
+        if not request.env.user.has_group("base.group_system"):
+            return request.make_response("Forbidden", status=403)
         try:
             data, mime_type, filename = (
                 request.env["ab.whatsapp.service"].sudo().get_message_media_content(message_id)

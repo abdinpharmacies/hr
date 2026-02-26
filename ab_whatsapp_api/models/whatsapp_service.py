@@ -6,7 +6,7 @@ from typing import Any
 import requests
 
 from odoo import api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.tools import config
 from odoo.tools.translate import _
 
@@ -23,6 +23,11 @@ class AbWhatsAppService(models.Model):
         "delivered": 2,
         "read": 3,
     }
+
+    @api.model
+    def _ensure_system_access(self):
+        if not self.env.user.has_group("base.group_system"):
+            raise AccessError(_("Only system administrators can access WhatsApp API."))
 
     @api.model
     def _config_value(self, key: str, default: str = "") -> str:
@@ -608,6 +613,7 @@ class AbWhatsAppService(models.Model):
 
     @api.model
     def api_health(self) -> dict[str, Any]:
+        self._ensure_system_access()
         settings = self._settings()
         return {
             "status": "ok",
@@ -617,6 +623,7 @@ class AbWhatsAppService(models.Model):
 
     @api.model
     def api_list_contacts(self, limit: int = 300) -> list[dict[str, Any]]:
+        self._ensure_system_access()
         safe_limit = max(1, min(int(limit or 300), 1000))
         Contact = self.env["ab.whatsapp.contact"].sudo()
         Message = self.env["ab.whatsapp.message"].sudo()
@@ -638,6 +645,7 @@ class AbWhatsAppService(models.Model):
 
     @api.model
     def api_list_conversation(self, wa_id: str, limit: int = 300) -> list[dict[str, Any]]:
+        self._ensure_system_access()
         normalized_wa_id = self._normalize_wa_id(wa_id)
         if not normalized_wa_id:
             return []
@@ -659,6 +667,7 @@ class AbWhatsAppService(models.Model):
 
     @api.model
     def api_mark_incoming_read(self, wa_id: str, limit: int = 100) -> dict[str, Any]:
+        self._ensure_system_access()
         normalized_wa_id = self._normalize_wa_id(wa_id)
         if not normalized_wa_id:
             return {"ok": False, "reason": "invalid_wa_id", "attempted": 0, "updated": 0, "failed": 0}
@@ -743,6 +752,7 @@ class AbWhatsAppService(models.Model):
         name: str | None = None,
         preferred_phone_number_id: str | None = None,
     ) -> dict[str, Any]:
+        self._ensure_system_access()
         normalized_wa_id = self._normalize_wa_id(wa_id)
         if not normalized_wa_id:
             raise UserError(_("WhatsApp number is required."))
@@ -760,6 +770,7 @@ class AbWhatsAppService(models.Model):
 
     @api.model
     def api_delete_contact(self, wa_id: str) -> dict[str, Any]:
+        self._ensure_system_access()
         normalized_wa_id = self._normalize_wa_id(wa_id)
         if not normalized_wa_id:
             raise UserError(_("WhatsApp number is required."))
@@ -776,6 +787,7 @@ class AbWhatsAppService(models.Model):
 
     @api.model
     def api_list_templates(self) -> list[dict[str, Any]]:
+        self._ensure_system_access()
         templates = self.env["ab.whatsapp.template"].sudo().search(
             [],
             order="name asc, language asc, id desc",
@@ -784,6 +796,7 @@ class AbWhatsAppService(models.Model):
 
     @api.model
     def api_sync_templates(self, page_limit: int = 100) -> dict[str, Any]:
+        self._ensure_system_access()
         safe_page_limit = max(1, min(int(page_limit or 100), 100))
         settings = self._settings()
         waba_id = (settings["waba_id"] or "").strip()
@@ -882,6 +895,7 @@ class AbWhatsAppService(models.Model):
         language: str = "en_US",
         category: str = "UTILITY",
     ) -> dict[str, Any]:
+        self._ensure_system_access()
         safe_name = self._normalize_template_name(name)
         if not safe_name:
             raise UserError(_("Template name is required."))
@@ -974,6 +988,7 @@ class AbWhatsAppService(models.Model):
         phone_number_id: str | None = None,
         template_params: list[str] | None = None,
     ) -> dict[str, Any]:
+        self._ensure_system_access()
         normalized_to = self._normalize_wa_id(to)
         if not normalized_to:
             raise UserError(_("Recipient WhatsApp number is required."))
@@ -1076,6 +1091,7 @@ class AbWhatsAppService(models.Model):
         phone_number_id: str | None = None,
         reply_to_meta_message_id: str | None = None,
     ) -> dict[str, Any]:
+        self._ensure_system_access()
         text = (message or "").strip()
         if not text:
             raise UserError(_("Message text is required."))
@@ -1137,6 +1153,7 @@ class AbWhatsAppService(models.Model):
         phone_number_id: str | None = None,
         reply_to_meta_message_id: str | None = None,
     ) -> dict[str, Any]:
+        self._ensure_system_access()
         normalized_to = self._normalize_wa_id(to)
         if not normalized_to:
             raise UserError(_("Recipient WhatsApp number is required."))
@@ -1227,6 +1244,7 @@ class AbWhatsAppService(models.Model):
         contact_name: str | None = None,
         phone_number_id: str | None = None,
     ) -> dict[str, Any]:
+        self._ensure_system_access()
         normalized_to = self._normalize_wa_id(to)
         if not normalized_to:
             raise UserError(_("Recipient WhatsApp number is required."))
@@ -1281,6 +1299,7 @@ class AbWhatsAppService(models.Model):
 
     @api.model
     def api_edit_message_local(self, message_id: int, new_text: str) -> dict[str, Any]:
+        self._ensure_system_access()
         safe_message_id = int(message_id or 0)
         if safe_message_id <= 0:
             raise UserError(_("Message id is required."))
@@ -1316,6 +1335,7 @@ class AbWhatsAppService(models.Model):
 
     @api.model
     def api_delete_message_local(self, message_id: int) -> dict[str, Any]:
+        self._ensure_system_access()
         safe_message_id = int(message_id or 0)
         if safe_message_id <= 0:
             raise UserError(_("Message id is required."))
@@ -1343,6 +1363,7 @@ class AbWhatsAppService(models.Model):
 
     @api.model
     def get_message_media_content(self, message_id: int) -> tuple[bytes, str, str]:
+        self._ensure_system_access()
         safe_message_id = int(message_id or 0)
         if safe_message_id <= 0:
             raise UserError(_("Message id is required."))

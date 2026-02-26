@@ -1,6 +1,6 @@
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from unittest.mock import patch
 
 
@@ -39,7 +39,7 @@ class TestAbWhatsAppApi(TransactionCase):
         message.invalidate_recordset(["status"])
         self.assertEqual(message.status, "read")
 
-    def test_internal_user_can_upsert_contact(self):
+    def test_internal_user_cannot_upsert_contact(self):
         company = self.env.company
         user = self.env["res.users"].with_context(no_reset_password=True).create(
             {
@@ -48,15 +48,13 @@ class TestAbWhatsAppApi(TransactionCase):
                 "email": "ab_whatsapp_internal_user@example.com",
                 "company_id": company.id,
                 "company_ids": [(6, 0, [company.id])],
-                "groups_id": [(6, 0, [self.env.ref("base.group_user").id])],
+                "group_ids": [(6, 0, [self.env.ref("base.group_user").id])],
             }
         )
 
         service = self.env["ab.whatsapp.service"].with_user(user)
-        payload = service.api_upsert_contact(wa_id="201555000222", name="Contact A")
-
-        self.assertEqual(payload["wa_id"], "201555000222")
-        self.assertEqual(payload["name"], "Contact A")
+        with self.assertRaises(AccessError):
+            service.api_upsert_contact(wa_id="201555000222", name="Contact A")
 
     def test_webhook_stores_reply_and_reaction_metadata(self):
         service = self.env["ab.whatsapp.service"].sudo()
