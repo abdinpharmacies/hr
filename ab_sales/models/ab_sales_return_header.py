@@ -418,7 +418,10 @@ class AbdinSalesReturnHeader(models.Model):
                 c_id = int(line.c_id or 0)
                 std_id = int(line.std_id or 0)
                 sto_id = int(line.sto_id or self.sto_eplus_serial or 0)
-                if not itm_id or not c_id or not std_id or not sto_id:
+                is_nexist = bool(line.itm_nexist)
+                missing_base_keys = (not itm_id) or (not std_id) or (not sto_id)
+                missing_class_key = (not c_id) and (not is_nexist)
+                if missing_base_keys or missing_class_key:
                     raise UserError(_("Missing key values for return line update."))
 
                 source_factor = float(line._get_source_factor())
@@ -461,7 +464,11 @@ class AbdinSalesReturnHeader(models.Model):
                                std_r_itm_unit1_unit2 = {PARAM_STR},
                                std_r_itm_unit1_unit3 = {PARAM_STR},
                                std_r_itm_stock = {PARAM_STR},
-                               itm_nexist = 0
+                               itm_nexist = CASE
+                                   WHEN ABS(ISNULL(qnty, 0) - (ISNULL(itm_back, 0) + {PARAM_STR})) <= 0.0001
+                                       THEN 0
+                                   ELSE itm_nexist
+                               END
                          WHERE sth_id = {PARAM_STR}
                            AND itm_id = {PARAM_STR}
                            AND c_id = {PARAM_STR}
@@ -478,6 +485,7 @@ class AbdinSalesReturnHeader(models.Model):
                         unit12,
                         unit13,
                         stock_small,
+                        q_back_source,
                         int(sth_id),
                         itm_id,
                         c_id,
