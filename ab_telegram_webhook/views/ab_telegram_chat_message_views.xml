@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <record id="view_ab_telegram_chat_message_list" model="ir.ui.view">
+            <field name="name">ab.telegram.chat.message.list</field>
+            <field name="model">ab.telegram.chat.message</field>
+            <field name="arch" type="xml">
+                <list string="Telegram Chats" create="0" delete="0" default_order="message_datetime desc">
+                    <field name="message_datetime"/>
+                    <field name="direction" widget="badge"/>
+                    <field name="echo_status" widget="badge"/>
+                    <field name="full_name"/>
+                    <field name="username"/>
+                    <field name="phone"/>
+                    <field name="content_type"/>
+                    <field name="content_text"/>
+                    <field name="has_media"/>
+                </list>
+            </field>
+        </record>
+
+        <record id="view_ab_telegram_chat_message_search" model="ir.ui.view">
+            <field name="name">ab.telegram.chat.message.search</field>
+            <field name="model">ab.telegram.chat.message</field>
+            <field name="arch" type="xml">
+                <search string="Telegram Chats">
+                    <field name="full_name"/>
+                    <field name="username"/>
+                    <field name="telegram_user_id"/>
+                    <field name="telegram_chat_id"/>
+                    <field name="content_text"/>
+                    <filter name="filter_inbound" string="User Messages" domain="[('direction', '=', 'in')]"/>
+                    <filter name="filter_outbound" string="Bot Responses" domain="[('direction', '=', 'out')]"/>
+                    <filter name="filter_echoed" string="Echoed" domain="[('echo_status', '=', 'echoed')]"/>
+                    <filter name="filter_failed" string="Failed" domain="[('echo_status', '=', 'failed')]"/>
+                    <separator string="Group By"/>
+                    <filter name="group_user" string="User" context="{'group_by': 'full_name'}"/>
+                    <filter name="group_status" string="Status" context="{'group_by': 'echo_status'}"/>
+                    <filter name="group_direction" string="Direction" context="{'group_by': 'direction'}"/>
+                    <filter name="group_day" string="Day" context="{'group_by': 'message_datetime:day'}"/>
+                </search>
+            </field>
+        </record>
+
+        <record id="view_ab_telegram_chat_message_form" model="ir.ui.view">
+            <field name="name">ab.telegram.chat.message.form</field>
+            <field name="model">ab.telegram.chat.message</field>
+            <field name="arch" type="xml">
+                <form string="Telegram Chat Message" create="0" delete="0">
+                    <sheet>
+                        <group>
+                            <group>
+                                <field name="message_datetime"/>
+                                <field name="direction" widget="badge"/>
+                                <field name="echo_status" widget="badge"/>
+                                <field name="processing_note"/>
+                            </group>
+                            <group>
+                                <field name="telegram_update_id"/>
+                                <field name="telegram_message_id"/>
+                                <field name="response_to_message_id"/>
+                                <field name="error_message"/>
+                            </group>
+                        </group>
+
+                        <group string="User and Chat">
+                            <group>
+                                <field name="full_name"/>
+                                <field name="username"/>
+                                <field name="phone"/>
+                                <field name="language_code"/>
+                            </group>
+                            <group>
+                                <field name="telegram_user_id"/>
+                                <field name="telegram_chat_id"/>
+                                <field name="chat_type"/>
+                            </group>
+                        </group>
+
+                        <group string="Message Content">
+                            <field name="content_type"/>
+                            <field name="content_text" nolabel="1"/>
+                            <group>
+                                <field name="has_media"/>
+                                <field name="media_kinds"/>
+                            </group>
+                        </group>
+                    </sheet>
+                </form>
+            </field>
+        </record>
+
+        <record id="action_ab_telegram_chat_message" model="ir.actions.act_window">
+            <field name="name">Telegram Chats</field>
+            <field name="res_model">ab.telegram.chat.message</field>
+            <field name="view_mode">list,form</field>
+            <field name="search_view_id" ref="view_ab_telegram_chat_message_search"/>
+            <field name="help" type="html">
+                <p class="o_view_nocontent_smiling_face">
+                    Telegram chat history will appear here.
+                </p>
+                <p>
+                    This log stores private user messages and bot text responses only (no file binaries).
+                </p>
+            </field>
+        </record>
+
+        <menuitem id="menu_ab_telegram_webhook_root"
+                  name="Telegram Webhook"
+                  groups="base.group_system"
+                  sequence="90"/>
+
+        <menuitem id="menu_ab_telegram_chat_message"
+                  name="Chats"
+                  parent="menu_ab_telegram_webhook_root"
+                  action="action_ab_telegram_chat_message"
+                  groups="base.group_system"
+                  sequence="10"/>
+    </data>
+</odoo>
