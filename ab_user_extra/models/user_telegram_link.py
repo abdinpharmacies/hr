@@ -1,12 +1,21 @@
+import json
+import logging
+import re
 import secrets
+import urllib.error
+import urllib.request
 
 from odoo import api, fields, models
-from odoo.exceptions import AccessDenied, ValidationError
+from odoo.exceptions import AccessDenied, AccessError, ValidationError
+from odoo.tools import config as odoo_config
+
+_logger = logging.getLogger(__name__)
 
 class AbUserTelegramLink(models.Model):
     _name = "ab.user.telegram.link"
     _description = "Telegram User Link"
     _order = "write_date desc, id desc"
+    _AI_MAX_LIMIT = 20
 
     _telegram_user_id_key = models.Constraint(
         "UNIQUE(telegram_user_id)",
@@ -19,6 +28,12 @@ class AbUserTelegramLink(models.Model):
 
     telegram_user_id = fields.Char(required=True, index=True, copy=False)
     telegram_chat_id = fields.Char(index=True, copy=False)
+    telegram_username = fields.Char(index=True, copy=False)
+    telegram_first_name = fields.Char(copy=False)
+    telegram_last_name = fields.Char(copy=False)
+    telegram_full_name = fields.Char(compute="_compute_telegram_full_name", store=True)
+    telegram_phone = fields.Char(copy=False)
+    telegram_language_code = fields.Char(copy=False)
     status = fields.Selection(
         [
             ("new", "New"),
@@ -45,6 +60,7 @@ class AbUserTelegramLink(models.Model):
     linked_at = fields.Datetime(copy=False)
     last_verified_at = fields.Datetime(copy=False)
     last_error = fields.Char(copy=False)
+    ai_context_token_limit = fields.Integer(default=1000, copy=False)
     display_name = fields.Char(compute="_compute_display_name", store=True)
 
     @api.constrains("pin")
@@ -53,6 +69,12 @@ class AbUserTelegramLink(models.Model):
             if not rec.pin or len(rec.pin) != 4 or not rec.pin.isdigit():
                 raise ValidationError("PIN must contain exactly 4 digits.")
 
+    @api.constrains("ai_context_token_limit")
+    def _check_ai_context_token_limit(self):
+        for rec in self:
+            if rec.ai_context_token_limit <= 0:
+                raise ValidationError("Context token limit must be greater than zero.")
+
     @api.depends("telegram_user_id", "user_id", "user_id.name")
     def _compute_display_name(self):
         for rec in self:
@@ -60,6 +82,14 @@ class AbUserTelegramLink(models.Model):
                 rec.display_name = f"{rec.user_id.name} ({rec.telegram_user_id})"
             else:
                 rec.display_name = rec.telegram_user_id or "-"
+
+    @api.depends("telegram_first_name", "telegram_last_name", "telegram_username", "telegram_user_id")
+    def _compute_telegram_full_name(self):
+        for rec in self:
+            name = " ".join(part for part in (rec.telegram_first_name, rec.telegram_last_name) if part)
+            if not name and rec.telegram_username:
+                name = f"@{rec.telegram_username}"
+            rec.telegram_full_name = name or rec.telegram_user_id or "-"
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -84,12 +114,20 @@ class AbUserTelegramLink(models.Model):
     def _default_keyboard_rows(self):
         return [
             ["Get My ID", "My PIN"],
+            ["AI Session"],
             ["Link Odoo Account", "Help"],
         ]
 
     @api.model
     def _cancel_keyboard_rows(self):
         return [["Cancel"]]
+
+    @api.model
+    def _session_keyboard_rows(self):
+        return [
+            ["Status", "New Session"],
+            ["Back"],
+        ]
 
     @api.model
     def _payload(self, text, note, keyboard_rows=None):
@@ -99,6 +137,531 @@ class AbUserTelegramLink(models.Model):
             "note": note,
             "keyboard_rows": keyboard_rows if keyboard_rows is not None else self._default_keyboard_rows(),
         }
+
+    @staticmethod
+    def _estimate_text_tokens(text):
+        text_value = str(text or "").strip()
+        if not text_value:
+            return 0
+        words = len(re.findall(r"\S+", text_value))
+        chars = len(text_value) // 4
+        return max(words, chars)
+
+    @classmethod
+    def _estimate_messages_tokens(cls, messages):
+        total = 0
+        for item in messages or []:
+            if not isinstance(item, dict):
+                continue
+            total += cls._estimate_text_tokens(item.get("content"))
+            total += 4
+        return total
+
+    @staticmethod
+    def _session_messages(session_json):
+        if isinstance(session_json, dict):
+            messages = session_json.get("messages")
+            return list(messages) if isinstance(messages, list) else []
+        if isinstance(session_json, list):
+            return list(session_json)
+        return []
+
+    def _active_ai_session(self):
+        self.ensure_one()
+        Chat = self.env["ab_telegram_chat_message"].sudo()
+        return Chat.search(
+            [
+                ("telegram_user_id", "=", self.telegram_user_id),
+                ("linked_user_id", "=", self.user_id.id),
+                ("session_status", "=", "open"),
+            ],
+            order="id desc",
+            limit=1,
+        )
+
+    def _open_ai_session(self):
+        self.ensure_one()
+        Chat = self.env["ab_telegram_chat_message"].sudo()
+        return Chat.create(
+            {
+                "direction": "out",
+                "echo_status": "echoed",
+                "processing_note": "ai_session_opened",
+                "telegram_chat_id": self.telegram_chat_id or self.telegram_user_id or "-",
+                "telegram_user_id": self.telegram_user_id,
+                "chat_type": "private",
+                "content_type": "json_context",
+                "content_text": "",
+                "message_datetime": fields.Datetime.now(),
+                "username": self.telegram_username,
+                "first_name": self.telegram_first_name,
+                "last_name": self.telegram_last_name,
+                "phone": self.telegram_phone,
+                "language_code": self.telegram_language_code,
+                "linked_user_id": self.user_id.id or False,
+                "session_status": "open",
+                "token_limit": int(self.ai_context_token_limit or 1000),
+                "token_count": 0,
+                "openai_messages_json": {"messages": []},
+                "started_at": fields.Datetime.now(),
+                "last_message_datetime": fields.Datetime.now(),
+            }
+        )
+
+    def _store_ai_turn(self, session, user_prompt, assistant_reply):
+        self.ensure_one()
+        messages = self._session_messages(session.openai_messages_json)
+        messages.append({"role": "user", "content": user_prompt or ""})
+        messages.append({"role": "assistant", "content": assistant_reply or ""})
+        token_count = self._estimate_messages_tokens(messages)
+        session.write(
+            {
+                "processing_note": "ai_turn_stored",
+                "content_text": False,
+                "openai_messages_json": {"messages": messages},
+                "token_count": token_count,
+                "token_limit": int(self.ai_context_token_limit or 1000),
+                "last_message_datetime": fields.Datetime.now(),
+                "linked_user_id": self.user_id.id or False,
+                "username": self.telegram_username,
+                "first_name": self.telegram_first_name,
+                "last_name": self.telegram_last_name,
+                "phone": self.telegram_phone,
+                "language_code": self.telegram_language_code,
+            }
+        )
+
+    def _rotate_ai_session_if_needed(self, incoming_user_prompt):
+        self.ensure_one()
+        session = self._active_ai_session()
+        if not session:
+            return self._open_ai_session(), False
+
+        token_limit = int(self.ai_context_token_limit or 1000)
+        pending_messages = self._session_messages(session.openai_messages_json) + [
+            {"role": "user", "content": incoming_user_prompt or ""}
+        ]
+        if self._estimate_messages_tokens(pending_messages) <= token_limit:
+            return session, False
+
+        session.write(
+            {
+                "session_status": "closed",
+                "close_reason": "token_limit_reached",
+                "processing_note": "ai_session_closed_by_limit",
+            }
+        )
+        return self._open_ai_session(), True
+
+    @api.model
+    def _get_openai_settings(self):
+        api_key = (
+            (odoo_config.get("openai_api_token") or "").strip()
+            or (odoo_config.get("openai_api_key") or "").strip()
+        )
+        base_url = (odoo_config.get("openai_base_url") or "https://api.openai.com/v1").strip()
+        configured_model = (odoo_config.get("openai_model") or "").strip()
+
+        model_candidates = []
+        if configured_model:
+            model_candidates.append(configured_model)
+        model_candidates.extend(["gpt-5.2", "gpt-5.1", "gpt-4.1-mini", "gpt-4.1"])
+
+        deduplicated_models = []
+        for model_name in model_candidates:
+            if model_name and model_name not in deduplicated_models:
+                deduplicated_models.append(model_name)
+
+        return {
+            "api_key": api_key,
+            "base_url": base_url,
+            "models": deduplicated_models,
+        }
+
+    @api.model
+    def _openai_chat_completions_url(self, base_url):
+        base = (base_url or "https://api.openai.com/v1").strip().rstrip("/")
+        if base.endswith("/chat/completions"):
+            return base
+        return f"{base}/chat/completions"
+
+    @api.model
+    def _extract_text_from_chat_completion(self, payload):
+        choices = payload.get("choices") or []
+        if not choices:
+            return ""
+
+        message = (choices[0] or {}).get("message") or {}
+        content = message.get("content")
+        if isinstance(content, str):
+            return content.strip()
+        if isinstance(content, list):
+            parts = []
+            for chunk in content:
+                if isinstance(chunk, dict) and chunk.get("type") == "text" and chunk.get("text"):
+                    parts.append(chunk["text"])
+            return "\n".join(parts).strip()
+        return ""
+
+    @api.model
+    def _call_openai_chat_completion(self, settings, messages, model_name):
+        url = self._openai_chat_completions_url(settings["base_url"])
+        payload = {
+            "model": model_name,
+            "messages": messages,
+            "temperature": 0.1,
+        }
+        request = urllib.request.Request(
+            url=url,
+            data=json.dumps(payload).encode("utf-8"),
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {settings['api_key']}",
+                "Content-Type": "application/json",
+            },
+        )
+        with urllib.request.urlopen(request, timeout=45) as response:  # noqa: S310
+            response_body = response.read().decode("utf-8")
+        completion_payload = json.loads(response_body or "{}")
+        return self._extract_text_from_chat_completion(completion_payload)
+
+    @api.model
+    def _call_openai_with_fallback(self, settings, messages):
+        last_error = ""
+        for model_name in settings["models"]:
+            try:
+                content = self._call_openai_chat_completion(settings, messages, model_name)
+                if content:
+                    return content, model_name
+            except urllib.error.HTTPError as exc:
+                try:
+                    error_body = exc.read().decode("utf-8")
+                except Exception:
+                    error_body = str(exc)
+                last_error = f"{exc.code}: {error_body}"
+            except Exception as exc:  # noqa: BLE001
+                last_error = str(exc)
+
+        if last_error:
+            _logger.warning("ab_user_extra: OpenAI call failed. %s", last_error)
+        return "", ""
+
+    @staticmethod
+    def _extract_json_object(text):
+        raw_text = (text or "").strip()
+        if not raw_text:
+            return {}
+
+        try:
+            return json.loads(raw_text)
+        except Exception:
+            pass
+
+        start = raw_text.find("{")
+        end = raw_text.rfind("}")
+        if start == -1 or end == -1 or end <= start:
+            return {}
+        try:
+            return json.loads(raw_text[start : end + 1])
+        except Exception:
+            return {}
+
+    @api.model
+    def _get_accessible_ai_models(self, user):
+        model_names = self.env["ir.model"].sudo().search([("model", "=like", "ab%")], order="model").mapped("model")
+        accessible = []
+        for model_name in model_names:
+            if model_name not in self.env:
+                continue
+            model_obj = self.env[model_name].with_user(user)
+            if model_obj.check_access_rights("read", raise_exception=False):
+                accessible.append(model_name)
+        return accessible
+
+    @staticmethod
+    def _extract_model_hints(prompt_text, allowed_models):
+        tokens = re.findall(r"\bab[\w.]+\b", (prompt_text or "").lower())
+        hinted_models = []
+        allowed_set = set(allowed_models or [])
+        for token in tokens:
+            variants = {token, token.replace(".", "_"), token.replace("_", ".")}
+            for variant in variants:
+                if variant in allowed_set and variant not in hinted_models:
+                    hinted_models.append(variant)
+        return hinted_models
+
+    @api.model
+    def _ai_plan(self, settings, prompt_text, allowed_models, history_messages=None):
+        hinted_models = self._extract_model_hints(prompt_text, allowed_models)
+        if not allowed_models:
+            return {}
+
+        messages = [
+            {
+                "role": "system",
+                "content": (
+                    "You are an Odoo query planner. Return JSON only.\n"
+                    "Allowed actions: query, clarify.\n"
+                    "For query return keys: action, model, domain, fields, limit.\n"
+                    "Rules: model must be from AVAILABLE_MODELS, read-only, limit <= 20."
+                ),
+            },
+            {
+                "role": "user",
+                "content": json.dumps(
+                    {
+                        "request": prompt_text,
+                        "conversation_history": history_messages or [],
+                        "available_models": allowed_models[:120],
+                        "model_hints": hinted_models,
+                        "json_examples": [
+                            {
+                                "action": "query",
+                                "model": "ab_hr_employee",
+                                "domain": [["name", "ilike", "ahmed"]],
+                                "fields": ["name", "work_email", "job_id"],
+                                "limit": 10,
+                            },
+                            {"action": "clarify", "message": "Please mention model name."},
+                        ],
+                    }
+                ),
+            },
+        ]
+        content, _model_used = self._call_openai_with_fallback(settings, messages)
+        plan = self._extract_json_object(content)
+        if plan:
+            return plan
+
+        if hinted_models:
+            fallback_search_value = (prompt_text or "").strip()
+            return {
+                "action": "query",
+                "model": hinted_models[0],
+                "domain": [["display_name", "ilike", fallback_search_value]] if fallback_search_value else [],
+                "fields": [],
+                "limit": 5,
+            }
+        return {}
+
+    @staticmethod
+    def _sanitize_domain(raw_domain, model_fields):
+        allowed_ops = {
+            "=",
+            "!=",
+            ">",
+            ">=",
+            "<",
+            "<=",
+            "ilike",
+            "like",
+            "in",
+            "not in",
+            "child_of",
+        }
+        if not isinstance(raw_domain, list):
+            return []
+
+        cleaned = []
+        for token in raw_domain:
+            if token in ("|", "&", "!"):
+                cleaned.append(token)
+                continue
+            if not isinstance(token, (list, tuple)) or len(token) != 3:
+                continue
+
+            field_name, operator, value = token
+            if (
+                isinstance(field_name, str)
+                and isinstance(operator, str)
+                and field_name in model_fields
+                and operator in allowed_ops
+            ):
+                cleaned.append((field_name, operator, value))
+        return cleaned
+
+    @staticmethod
+    def _safe_field_candidates(model_obj, requested_fields):
+        safe_types = {
+            "char",
+            "text",
+            "integer",
+            "float",
+            "monetary",
+            "boolean",
+            "date",
+            "datetime",
+            "selection",
+            "many2one",
+        }
+        blocked_name_parts = ("password", "passwd", "secret", "token", "api_key")
+
+        def is_safe_field(field_name):
+            field = model_obj._fields.get(field_name)
+            if not field:
+                return False
+            field_type = getattr(field, "type", None) or getattr(field, "ttype", None)
+            if field_type not in safe_types:
+                return False
+            lowered = field_name.lower()
+            return not any(part in lowered for part in blocked_name_parts)
+
+        valid_fields = []
+        for name in requested_fields or []:
+            if isinstance(name, str) and is_safe_field(name) and name not in valid_fields:
+                valid_fields.append(name)
+
+        if valid_fields:
+            return valid_fields
+
+        preferred_fields = [
+            "display_name",
+            "name",
+            "english_name",
+            "work_email",
+            "email",
+            "mobile_phone",
+            "work_phone",
+            "job_id",
+            "department_id",
+            "active",
+        ]
+        rec_name = model_obj._rec_name or "display_name"
+        if rec_name not in preferred_fields:
+            preferred_fields.insert(0, rec_name)
+
+        for field_name in preferred_fields:
+            if is_safe_field(field_name) and field_name not in valid_fields:
+                valid_fields.append(field_name)
+            if len(valid_fields) >= 8:
+                break
+        return valid_fields
+
+    @staticmethod
+    def _format_records_as_text(model_name, records, max_rows=10):
+        if not records:
+            return "No records found."
+
+        lines = [f"Model: {model_name}", f"Rows: {len(records)}"]
+        for idx, row in enumerate(records[:max_rows], start=1):
+            rendered = []
+            for key, value in row.items():
+                if isinstance(value, (list, tuple)) and len(value) == 2:
+                    value = value[1]
+                rendered.append(f"{key}={value}")
+            lines.append(f"{idx}. " + ", ".join(rendered))
+        return "\n".join(lines)
+
+    def _ai_answer_for_prompt(self, prompt_text):
+        self.ensure_one()
+        self._sync_password_state()
+        if self.status != "linked" or not self.user_id:
+            return self._payload(
+                "Your account is not linked. Select \"Link Odoo Account\" first.",
+                note="not_linked",
+            )
+
+        settings = self._get_openai_settings()
+        if not settings["api_key"]:
+            return self._payload(
+                "AI integration is not configured. Missing openai_api_token (or openai_api_key fallback) in server config.",
+                note="ai_not_configured",
+            )
+
+        session, is_new_session = self._rotate_ai_session_if_needed(prompt_text)
+        history_messages = self._session_messages(session.openai_messages_json)
+
+        allowed_models = self._get_accessible_ai_models(self.user_id)
+        if not allowed_models:
+            return self._payload(
+                "No readable business models found for your account.",
+                note="no_readable_models",
+            )
+
+        plan = self._ai_plan(
+            settings=settings,
+            prompt_text=prompt_text,
+            allowed_models=allowed_models,
+            history_messages=history_messages,
+        )
+        if not plan:
+            return self._payload(
+                "I could not understand your request. Please mention model name and what data you need.",
+                note="ai_clarify",
+            )
+
+        if plan.get("action") != "query":
+            clarify_msg = (plan.get("message") or "").strip() or (
+                "Please mention model name and what data you need."
+            )
+            return self._payload(clarify_msg, note="ai_clarify")
+
+        model_name = (plan.get("model") or "").strip()
+        if model_name not in allowed_models:
+            return self._payload(
+                "Requested model is not allowed for your account.",
+                note="ai_model_not_allowed",
+            )
+
+        model_obj = self.env[model_name].with_user(self.user_id)
+        if not model_obj.check_access_rights("read", raise_exception=False):
+            return self._payload(
+                "You do not have read access to this model.",
+                note="ai_access_denied",
+            )
+
+        domain = self._sanitize_domain(plan.get("domain"), model_obj._fields)
+        fields_to_read = self._safe_field_candidates(model_obj, plan.get("fields"))
+        limit = int(plan.get("limit") or 10)
+        limit = max(1, min(limit, self._AI_MAX_LIMIT))
+
+        try:
+            records = model_obj.search_read(domain=domain, fields=fields_to_read, limit=limit)
+        except (AccessDenied, AccessError):
+            return self._payload(
+                "You do not have access to the requested records.",
+                note="ai_access_denied",
+            )
+        except Exception:  # noqa: BLE001
+            _logger.exception("ab_user_extra: AI query execution failed.")
+            return self._payload(
+                "Failed to read requested data. Try a simpler request.",
+                note="ai_query_failed",
+            )
+
+        raw_result_text = self._format_records_as_text(model_name, records)
+        if not records:
+            return self._payload(raw_result_text, note="ai_no_data")
+
+        summarize_messages = [
+            {
+                "role": "system",
+                "content": (
+                    "Answer using only the provided records. "
+                    "Do not invent data. Keep answer concise."
+                ),
+            },
+            {
+                "role": "user",
+                "content": json.dumps(
+                    {
+                        "request": prompt_text,
+                        "model": model_name,
+                        "conversation_history": history_messages,
+                        "records": records,
+                    }
+                ),
+            },
+        ]
+        summary_text, _model_used = self._call_openai_with_fallback(settings, summarize_messages)
+        response_text = (summary_text or "").strip() or raw_result_text
+        if is_new_session:
+            response_text = (
+                "Context limit reached. I opened a new chat session for you.\n\n"
+                + response_text
+            )
+        self._store_ai_turn(session, prompt_text, response_text)
+        return self._payload(response_text, note="ai_answer_sent")
 
     @api.model
     def _fetch_password_hash(self, user_id):
@@ -134,18 +697,40 @@ class AbUserTelegramLink(models.Model):
         return user
 
     @api.model
-    def _get_or_create_link(self, telegram_user_id, telegram_chat_id):
+    @staticmethod
+    def _sanitize_profile_vals(profile_vals):
+        return {
+            "telegram_username": (profile_vals.get("username") or "").strip() or False,
+            "telegram_first_name": (profile_vals.get("first_name") or "").strip() or False,
+            "telegram_last_name": (profile_vals.get("last_name") or "").strip() or False,
+            "telegram_phone": (profile_vals.get("phone") or "").strip() or False,
+            "telegram_language_code": (profile_vals.get("language_code") or "").strip() or False,
+        }
+
+    @api.model
+    def _get_or_create_link(self, telegram_user_id, telegram_chat_id, profile_vals=None):
         link = self.sudo().search([("telegram_user_id", "=", telegram_user_id)], limit=1)
+        profile_clean = self._sanitize_profile_vals(profile_vals or {})
         if not link:
+            create_vals = {
+                "telegram_user_id": telegram_user_id,
+                "telegram_chat_id": telegram_chat_id or False,
+            }
+            create_vals.update(profile_clean)
             return self.sudo().create(
                 {
-                    "telegram_user_id": telegram_user_id,
-                    "telegram_chat_id": telegram_chat_id or False,
+                    **create_vals,
                 }
             )
 
+        write_vals = {}
         if telegram_chat_id and link.telegram_chat_id != telegram_chat_id:
-            link.write({"telegram_chat_id": telegram_chat_id})
+            write_vals["telegram_chat_id"] = telegram_chat_id
+        for key, value in profile_clean.items():
+            if value and link[key] != value:
+                write_vals[key] = value
+        if write_vals:
+            link.write(write_vals)
         return link
 
     def _sync_password_state(self):
@@ -177,6 +762,65 @@ class AbUserTelegramLink(models.Model):
                 "Please relink your account from menu."
             )
         return "Welcome. Use the menu to link your Odoo account or get your Telegram ID."
+
+    def _build_ai_session_menu_text(self):
+        self.ensure_one()
+        return (
+            "AI Session Menu\n"
+            "- Status: show consumed/remaining tokens\n"
+            "- New Session: start a fresh AI context"
+        )
+
+    def _handle_ai_status_request(self):
+        self.ensure_one()
+        self._sync_password_state()
+        if self.status != "linked" or not self.user_id:
+            return self._payload(
+                "Your account is not linked yet. Select \"Link Odoo Account\" first.",
+                note="not_linked",
+                keyboard_rows=self._session_keyboard_rows(),
+            )
+
+        session = self._active_ai_session()
+        token_limit = int(self.ai_context_token_limit or 1000)
+        token_count = 0
+        if session:
+            token_limit = int(session.token_limit or token_limit)
+            token_count = int(session.token_count or 0)
+
+        remain = max(token_limit - token_count, 0)
+        return self._payload(
+            f"Token usage: {token_count}/{token_limit}\nRemain: {remain}",
+            note="ai_status_sent",
+            keyboard_rows=self._session_keyboard_rows(),
+        )
+
+    def _handle_new_session_request(self):
+        self.ensure_one()
+        self._sync_password_state()
+        if self.status != "linked" or not self.user_id:
+            return self._payload(
+                "Your account is not linked yet. Select \"Link Odoo Account\" first.",
+                note="not_linked",
+                keyboard_rows=self._session_keyboard_rows(),
+            )
+
+        active = self._active_ai_session()
+        if active:
+            active.write(
+                {
+                    "session_status": "closed",
+                    "close_reason": "manual_new_session",
+                    "processing_note": "ai_session_closed_manually",
+                }
+            )
+
+        self._open_ai_session()
+        return self._payload(
+            "Started a new AI session. Previous context will not be used.",
+            note="ai_new_session_opened",
+            keyboard_rows=self._session_keyboard_rows(),
+        )
 
     def _start_link_flow(self):
         self.ensure_one()
@@ -290,14 +934,34 @@ class AbUserTelegramLink(models.Model):
         return self._payload(message, note="linked_success")
 
     @api.model
-    def bot_process_message(self, telegram_user_id, telegram_chat_id, text):
+    def bot_process_message(
+        self,
+        telegram_user_id,
+        telegram_chat_id,
+        text,
+        username="",
+        first_name="",
+        last_name="",
+        phone="",
+        language_code="",
+    ):
         telegram_user_id = str(telegram_user_id or "").strip()
         telegram_chat_id = str(telegram_chat_id or "").strip()
         text = (text or "").strip()
         if not telegram_user_id:
             return {"handled": False}
 
-        link = self._get_or_create_link(telegram_user_id, telegram_chat_id)
+        link = self._get_or_create_link(
+            telegram_user_id=telegram_user_id,
+            telegram_chat_id=telegram_chat_id,
+            profile_vals={
+                "username": username,
+                "first_name": first_name,
+                "last_name": last_name,
+                "phone": phone,
+                "language_code": language_code,
+            },
+        )
         link._sync_password_state()
         normalized = self._normalize_text(text)
 
@@ -325,7 +989,11 @@ class AbUserTelegramLink(models.Model):
                     "Commands:\n"
                     "- Get My ID: show Telegram user ID\n"
                     "- Link Odoo Account: start account linking\n"
-                    "- My PIN: show your 4-digit PIN"
+                    "- My PIN: show your 4-digit PIN\n"
+                    "- AI Session: open session submenu\n"
+                    "- Status: show token usage for current AI session\n"
+                    "- New Session: start fresh AI context\n"
+                    "- After linking, send any data question (example: list 5 employees from ab_hr_employee)"
                 ),
                 note="help_sent",
             )
@@ -336,6 +1004,22 @@ class AbUserTelegramLink(models.Model):
         if normalized in {"pin", "/pin", "my pin", "get my pin"}:
             return link._handle_pin_request()
 
+        if normalized in {"ai session", "session", "session menu", "/session"}:
+            return self._payload(
+                link._build_ai_session_menu_text(),
+                note="ai_session_menu_sent",
+                keyboard_rows=link._session_keyboard_rows(),
+            )
+
+        if normalized in {"status", "/status", "session status", "ai status"}:
+            return link._handle_ai_status_request()
+
+        if normalized in {"new session", "/newsession", "/new_session", "start new session"}:
+            return link._handle_new_session_request()
+
+        if normalized in {"back", "/back"}:
+            return self._payload(link._build_menu_text(), note="menu_sent")
+
         if normalized in {
             "link odoo account",
             "link account",
@@ -345,5 +1029,8 @@ class AbUserTelegramLink(models.Model):
             "/relink",
         }:
             return link._start_link_flow()
+
+        if link.status == "linked" and link.user_id:
+            return link._ai_answer_for_prompt(text)
 
         return self._payload(link._build_menu_text(), note="menu_sent")

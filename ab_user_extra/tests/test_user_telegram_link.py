@@ -1,4 +1,8 @@
+import json
+from unittest.mock import patch
+
 from odoo.exceptions import AccessError
+from odoo import fields
 from odoo.tests.common import TransactionCase
 
 
@@ -14,7 +18,7 @@ class TestUserTelegramLink(TransactionCase):
                 "login": "tg_link_user@example.com",
                 "email": "tg_link_user@example.com",
                 "password": "Pass#12345",
-                "groups_id": [(6, 0, [group_user.id])],
+                "group_ids": [(6, 0, [group_user.id])],
             }
         )
         self.normal_user = Users.create(
@@ -23,7 +27,7 @@ class TestUserTelegramLink(TransactionCase):
                 "login": "tg_normal_user@example.com",
                 "email": "tg_normal_user@example.com",
                 "password": "Pass#12345",
-                "groups_id": [(6, 0, [group_user.id])],
+                "group_ids": [(6, 0, [group_user.id])],
             }
         )
 
@@ -47,3 +51,98 @@ class TestUserTelegramLink(TransactionCase):
     def test_non_system_user_has_no_access(self):
         with self.assertRaises(AccessError):
             self.env["ab.user.telegram.link"].with_user(self.normal_user).search([])
+
+    def test_linked_user_can_query_data_with_ai_flow(self):
+        LinkModel = self.env["ab.user.telegram.link"].sudo()
+        admin_user = self.env.ref("base.user_admin")
+        link = LinkModel.create(
+            {
+                "telegram_user_id": "900010",
+                "telegram_chat_id": "900010",
+                "status": "linked",
+                "user_id": admin_user.id,
+                "login_email": admin_user.login,
+                "odoo_password_hash": LinkModel._fetch_password_hash(admin_user.id),
+                "linked_at": fields.Datetime.now(),
+            }
+        )
+
+        plan_json = json.dumps(
+            {
+                "action": "query",
+                "model": "ab.user.telegram.link",
+                "domain": [["telegram_user_id", "=", "900010"]],
+                "fields": ["telegram_user_id", "status", "pin"],
+                "limit": 1,
+            }
+        )
+
+        with (
+            patch.object(
+                type(LinkModel),
+                "_get_openai_settings",
+                return_value={
+                    "api_key": "test-key",
+                    "base_url": "https://api.openai.com/v1",
+                    "models": ["gpt-5.2"],
+                },
+            ),
+            patch.object(
+                type(LinkModel),
+                "_call_openai_with_fallback",
+                side_effect=[
+                    (plan_json, "gpt-5.2"),
+                    ("Here is your link status from Odoo records.", "gpt-5.2"),
+                ],
+            ),
+        ):
+            result = link.bot_process_message("900010", "900010", "show my link in ab.user.telegram.link")
+
+        self.assertEqual(result["note"], "ai_answer_sent")
+        self.assertIn("Odoo records", result["text"])
+
+    def test_ai_session_menu_status_and_new_session(self):
+        LinkModel = self.env["ab.user.telegram.link"].sudo()
+        ChatModel = self.env["ab_telegram_chat_message"].sudo()
+        admin_user = self.env.ref("base.user_admin")
+        link = LinkModel.create(
+            {
+                "telegram_user_id": "900020",
+                "telegram_chat_id": "900020",
+                "status": "linked",
+                "user_id": admin_user.id,
+                "login_email": admin_user.login,
+                "odoo_password_hash": LinkModel._fetch_password_hash(admin_user.id),
+                "linked_at": fields.Datetime.now(),
+                "ai_context_token_limit": 1000,
+            }
+        )
+        current_session = link._open_ai_session()
+        current_session.write({"token_count": 300, "token_limit": 1000})
+
+        menu_result = LinkModel.bot_process_message("900020", "900020", "AI Session")
+        self.assertEqual(menu_result["note"], "ai_session_menu_sent")
+        self.assertEqual(menu_result["keyboard_rows"], [["Status", "New Session"], ["Back"]])
+
+        status_result = LinkModel.bot_process_message("900020", "900020", "Status")
+        self.assertEqual(status_result["note"], "ai_status_sent")
+        self.assertIn("300/1000", status_result["text"])
+        self.assertIn("Remain: 700", status_result["text"])
+
+        new_session_result = LinkModel.bot_process_message("900020", "900020", "New Session")
+        self.assertEqual(new_session_result["note"], "ai_new_session_opened")
+
+        current_session.invalidate_recordset()
+        self.assertEqual(current_session.session_status, "closed")
+        self.assertEqual(current_session.close_reason, "manual_new_session")
+
+        opened_sessions = ChatModel.search(
+            [
+                ("telegram_user_id", "=", "900020"),
+                ("linked_user_id", "=", admin_user.id),
+                ("session_status", "=", "open"),
+            ],
+            order="id desc",
+            limit=1,
+        )
+        self.assertTrue(opened_sessions)

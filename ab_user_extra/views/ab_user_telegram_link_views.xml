@@ -8,10 +8,14 @@
                 <list string="Telegram User Links" default_order="write_date desc">
                     <field name="telegram_user_id"/>
                     <field name="telegram_chat_id"/>
+                    <field name="telegram_full_name"/>
+                    <field name="telegram_phone"/>
+                    <field name="telegram_language_code"/>
                     <field name="status" widget="badge"/>
                     <field name="user_id"/>
                     <field name="login_email"/>
                     <field name="pin"/>
+                    <field name="ai_context_token_limit"/>
                     <field name="linked_at"/>
                     <field name="last_verified_at"/>
                     <field name="last_error"/>
@@ -26,6 +30,9 @@
                 <search string="Telegram User Links">
                     <field name="telegram_user_id"/>
                     <field name="telegram_chat_id"/>
+                    <field name="telegram_full_name"/>
+                    <field name="telegram_phone"/>
+                    <field name="telegram_username"/>
                     <field name="user_id"/>
                     <field name="login_email"/>
                     <field name="status"/>
@@ -47,6 +54,10 @@
                             <group>
                                 <field name="telegram_user_id"/>
                                 <field name="telegram_chat_id"/>
+                                <field name="telegram_full_name"/>
+                                <field name="telegram_username"/>
+                                <field name="telegram_phone"/>
+                                <field name="telegram_language_code"/>
                                 <field name="status" widget="badge"/>
                                 <field name="last_error"/>
                             </group>
@@ -55,6 +66,7 @@
                                 <field name="login_email"/>
                                 <field name="pending_email"/>
                                 <field name="pin"/>
+                                <field name="ai_context_token_limit"/>
                             </group>
                         </group>
                         <group>
