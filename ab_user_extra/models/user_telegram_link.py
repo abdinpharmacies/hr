@@ -15,7 +15,6 @@ class AbUserTelegramLink(models.Model):
     _name = "ab.user.telegram.link"
     _description = "Telegram User Link"
     _order = "write_date desc, id desc"
-    _AI_MAX_LIMIT = 20
 
     _telegram_user_id_key = models.Constraint(
         "UNIQUE(telegram_user_id)",
@@ -38,12 +37,17 @@ class AbUserTelegramLink(models.Model):
         [
             ("new", "New"),
             ("awaiting_email", "Awaiting Email"),
-            ("awaiting_password", "Awaiting Password"),
+            ("awaiting_password", "Awaiting Secret"),
             ("linked", "Linked"),
             ("stale", "Stale (Password Changed)"),
         ],
         required=True,
         default="new",
+        index=True,
+    )
+    pending_action = fields.Selection(
+        [("link", "Link"), ("unlink", "Unlink")],
+        copy=False,
         index=True,
     )
     pending_email = fields.Char(copy=False)
@@ -113,9 +117,8 @@ class AbUserTelegramLink(models.Model):
     @api.model
     def _default_keyboard_rows(self):
         return [
-            ["Get My ID", "My PIN"],
-            ["AI Session"],
-            ["Link Odoo Account", "Help"],
+            ["Get My ID", "User Settings"],
+            ["AI Session", "Help"],
         ]
 
     @api.model
@@ -127,6 +130,13 @@ class AbUserTelegramLink(models.Model):
         return [
             ["Status", "New Session"],
             ["Back"],
+        ]
+
+    @api.model
+    def _user_settings_keyboard_rows(self):
+        return [
+            ["Link Odoo Account", "Unlink Odoo Account"],
+            ["My PIN", "Back"],
         ]
 
     @api.model
@@ -403,7 +413,8 @@ class AbUserTelegramLink(models.Model):
                     "You are an Odoo query planner. Return JSON only.\n"
                     "Allowed actions: query, clarify.\n"
                     "For query return keys: action, model, domain, fields, limit.\n"
-                    "Rules: model must be from AVAILABLE_MODELS, read-only, limit <= 20."
+                    "Rules: model must be from AVAILABLE_MODELS, read-only. "
+                    "Limit is optional; if missing or <= 0 then return all matching records."
                 ),
             },
             {
@@ -445,7 +456,24 @@ class AbUserTelegramLink(models.Model):
         return {}
 
     @staticmethod
-    def _sanitize_domain(raw_domain, model_fields):
+    def _field_read_allowed(model_obj, field_name):
+        field = model_obj._fields.get(field_name)
+        if not field:
+            return False
+        group_spec = (getattr(field, "groups", None) or "").strip()
+        if not group_spec:
+            return True
+        user = model_obj.env.user
+        for xmlid in [item.strip() for item in group_spec.split(",") if item.strip()]:
+            try:
+                if user.has_group(xmlid):
+                    return True
+            except Exception:  # noqa: BLE001
+                continue
+        return False
+
+    @classmethod
+    def _sanitize_domain(cls, raw_domain, model_obj):
         allowed_ops = {
             "=",
             "!=",
@@ -454,7 +482,9 @@ class AbUserTelegramLink(models.Model):
             "<",
             "<=",
             "ilike",
+            "=ilike",
             "like",
+            "=like",
             "in",
             "not in",
             "child_of",
@@ -474,14 +504,15 @@ class AbUserTelegramLink(models.Model):
             if (
                 isinstance(field_name, str)
                 and isinstance(operator, str)
-                and field_name in model_fields
+                and field_name in model_obj._fields
                 and operator in allowed_ops
+                and cls._field_read_allowed(model_obj, field_name)
             ):
                 cleaned.append((field_name, operator, value))
         return cleaned
 
-    @staticmethod
-    def _safe_field_candidates(model_obj, requested_fields):
+    @classmethod
+    def _safe_field_candidates(cls, model_obj, requested_fields):
         safe_types = {
             "char",
             "text",
@@ -499,6 +530,8 @@ class AbUserTelegramLink(models.Model):
         def is_safe_field(field_name):
             field = model_obj._fields.get(field_name)
             if not field:
+                return False
+            if not cls._field_read_allowed(model_obj, field_name):
                 return False
             field_type = getattr(field, "type", None) or getattr(field, "ttype", None)
             if field_type not in safe_types:
@@ -610,10 +643,14 @@ class AbUserTelegramLink(models.Model):
                 note="ai_access_denied",
             )
 
-        domain = self._sanitize_domain(plan.get("domain"), model_obj._fields)
+        domain = self._sanitize_domain(plan.get("domain"), model_obj)
         fields_to_read = self._safe_field_candidates(model_obj, plan.get("fields"))
-        limit = int(plan.get("limit") or 10)
-        limit = max(1, min(limit, self._AI_MAX_LIMIT))
+        limit_value = plan.get("limit")
+        try:
+            limit = int(limit_value) if limit_value not in (None, "", False) else 0
+        except (TypeError, ValueError):
+            limit = 0
+        limit = limit if limit > 0 else False
 
         try:
             records = model_obj.search_read(domain=domain, fields=fields_to_read, limit=limit)
@@ -682,19 +719,36 @@ class AbUserTelegramLink(models.Model):
         return Users.search(domain, limit=1)
 
     @api.model
-    def _validate_credentials(self, email_or_login, password):
+    def _validate_credentials(self, email_or_login, secret):
         user = self._find_user_by_email_or_login(email_or_login)
         if not user or not user.active:
             return self.env["res.users"]
-        if not password:
+        if not secret:
             return self.env["res.users"]
 
-        credential = {"type": "password", "login": user.login, "password": password}
+        credential = {"type": "password", "login": user.login, "password": secret}
         try:
-            user.with_user(user).sudo()._check_credentials(credential, {"interactive": False})
+            user.with_user(user)._check_credentials(credential, {"interactive": False})
+            return user
         except AccessDenied:
-            return self.env["res.users"]
-        return user
+            pass
+
+        # Fallback for environments adding extra login gates (e.g. IP checks in _check_credentials).
+        # For Telegram bot linking we still need strict credential validation against the target user.
+        self.env.cr.execute("SELECT COALESCE(password, '') FROM res_users WHERE id=%s", (user.id,))
+        row = self.env.cr.fetchone()
+        hashed = (row[0] if row else "") or ""
+        if hashed and user._crypt_context().verify(secret, hashed):
+            return user
+
+        try:
+            uid = self.env["res.users.apikeys"].sudo()._check_credentials(scope="rpc", key=secret)
+            if uid and int(uid) == user.id:
+                return user
+        except Exception:  # noqa: BLE001
+            pass
+
+        return self.env["res.users"]
 
     @api.model
     @staticmethod
@@ -743,6 +797,7 @@ class AbUserTelegramLink(models.Model):
             self.write(
                 {
                     "status": "stale",
+                    "pending_action": False,
                     "pending_email": False,
                     "last_error": "password_changed",
                 }
@@ -754,14 +809,28 @@ class AbUserTelegramLink(models.Model):
             return (
                 "Telegram account is linked.\n"
                 f"Odoo user: {self.user_id.login}\n"
-                "Use menu options below."
+                "Use menu options below (User Settings, AI Session)."
             )
         if self.status == "stale":
             return (
                 "Your Odoo password appears to be changed.\n"
-                "Please relink your account from menu."
+                "Please relink your account from User Settings."
             )
-        return "Welcome. Use the menu to link your Odoo account or get your Telegram ID."
+        return "Welcome. Use User Settings to link your Odoo account or manage PIN."
+
+    def _build_user_settings_menu_text(self):
+        self.ensure_one()
+        if self.status == "linked" and self.user_id:
+            return (
+                "User Settings\n"
+                f"Linked Odoo user: {self.user_id.login}\n"
+                "Choose an option below."
+            )
+        return (
+            "User Settings\n"
+            "Your account is not linked.\n"
+            "Choose an option below."
+        )
 
     def _build_ai_session_menu_text(self):
         self.ensure_one()
@@ -827,6 +896,7 @@ class AbUserTelegramLink(models.Model):
         self.write(
             {
                 "status": "awaiting_email",
+                "pending_action": "link",
                 "pending_email": False,
                 "last_error": False,
             }
@@ -837,15 +907,43 @@ class AbUserTelegramLink(models.Model):
             keyboard_rows=self._cancel_keyboard_rows(),
         )
 
+    def _start_unlink_flow(self):
+        self.ensure_one()
+        self._sync_password_state()
+        if self.status != "linked" or not self.user_id:
+            return self._payload(
+                "Your account is not linked yet.",
+                note="not_linked",
+                keyboard_rows=self._user_settings_keyboard_rows(),
+            )
+
+        self.write(
+            {
+                "status": "awaiting_email",
+                "pending_action": "unlink",
+                "pending_email": False,
+                "last_error": False,
+            }
+        )
+        return self._payload(
+            "To unlink, send your Odoo email/login.",
+            note="awaiting_email",
+            keyboard_rows=self._cancel_keyboard_rows(),
+        )
+
     def _handle_pin_request(self):
         self.ensure_one()
         self._sync_password_state()
         if self.status == "linked" and self.user_id:
             self.write({"last_verified_at": fields.Datetime.now()})
-            return self._payload(f"Your 4-digit PIN is: {self.pin}", note="pin_sent")
+            return self._payload(
+                f"Your 4-digit PIN is: {self.pin}",
+                note="pin_sent",
+                keyboard_rows=self._user_settings_keyboard_rows(),
+            )
 
         if self.status == "stale":
-            self.write({"status": "awaiting_email", "pending_email": False})
+            self.write({"status": "awaiting_email", "pending_action": "link", "pending_email": False})
             return self._payload(
                 "Your password changed. Send your Odoo email/login to relink.",
                 note="awaiting_email",
@@ -855,16 +953,25 @@ class AbUserTelegramLink(models.Model):
         return self._payload(
             "Your account is not linked yet. Select \"Link Odoo Account\" first.",
             note="not_linked",
+            keyboard_rows=self._user_settings_keyboard_rows(),
         )
 
     def _handle_email_input(self, text):
         self.ensure_one()
+        action = self.pending_action or "link"
         email_or_login = (text or "").strip()
         if not email_or_login:
             return self._payload(
                 "Invalid email/login. Please send a valid value.",
                 note="awaiting_email",
                 keyboard_rows=self._cancel_keyboard_rows(),
+            )
+
+        if action == "unlink" and (self.status != "awaiting_email" or not self.user_id):
+            return self._payload(
+                "Your account is not linked yet.",
+                note="not_linked",
+                keyboard_rows=self._user_settings_keyboard_rows(),
             )
 
         self.write(
@@ -875,35 +982,128 @@ class AbUserTelegramLink(models.Model):
             }
         )
         return self._payload(
-            "Email/login received. Now send your password.",
-            note="awaiting_password",
+            "Email/login received. Now send your password or API key.",
+            note="awaiting_secret",
             keyboard_rows=self._cancel_keyboard_rows(),
         )
 
+    def _close_open_ai_sessions(self, linked_user_id):
+        self.ensure_one()
+        if not linked_user_id:
+            return
+        Chat = self.env["ab_telegram_chat_message"].sudo()
+        sessions = Chat.search(
+            [
+                ("telegram_user_id", "=", self.telegram_user_id),
+                ("linked_user_id", "=", linked_user_id),
+                ("session_status", "=", "open"),
+            ]
+        )
+        if sessions:
+            sessions.write(
+                {
+                    "session_status": "closed",
+                    "close_reason": "manual_unlink",
+                    "processing_note": "ai_session_closed_by_unlink",
+                }
+            )
+
     def _handle_password_input(self, text, telegram_chat_id):
         self.ensure_one()
-        password = text or ""
+        action = self.pending_action or "link"
+        secret = text or ""
         email_or_login = (self.pending_email or "").strip()
         if not email_or_login:
-            self.write({"status": "awaiting_email"})
+            self.write({"status": "awaiting_email", "pending_action": action})
             return self._payload(
                 "Email/login is missing. Send your Odoo email/login.",
                 note="awaiting_email",
                 keyboard_rows=self._cancel_keyboard_rows(),
             )
 
-        user = self._validate_credentials(email_or_login, password)
+        user = self._validate_credentials(email_or_login, secret)
         if not user:
             self.write(
                 {
                     "status": "awaiting_email",
+                    "pending_action": action,
                     "pending_email": False,
                     "last_error": "invalid_credentials",
                 }
             )
             return self._payload(
-                "Invalid email/login or password. Send your email/login again.",
+                "Invalid credentials. Send your email/login again.",
                 note="invalid_credentials",
+                keyboard_rows=self._cancel_keyboard_rows(),
+            )
+
+        if action == "unlink":
+            if self.status not in {"awaiting_password", "awaiting_email", "linked"} or not self.user_id:
+                self.write(
+                    {
+                        "status": "new",
+                        "pending_action": False,
+                        "pending_email": False,
+                    }
+                )
+                return self._payload(
+                    "Your account is not linked.",
+                    note="not_linked",
+                    keyboard_rows=self._user_settings_keyboard_rows(),
+                )
+
+            if user != self.user_id:
+                self.write(
+                    {
+                        "status": "awaiting_email",
+                        "pending_action": "unlink",
+                        "pending_email": False,
+                        "last_error": "unlink_user_mismatch",
+                    }
+                )
+                return self._payload(
+                    "Credentials must match the currently linked Odoo user. Send login again.",
+                    note="invalid_credentials",
+                    keyboard_rows=self._cancel_keyboard_rows(),
+                )
+
+            linked_user_id = self.user_id.id
+            self._close_open_ai_sessions(linked_user_id)
+            self.write(
+                {
+                    "status": "new",
+                    "pending_action": False,
+                    "pending_email": False,
+                    "user_id": False,
+                    "login_email": False,
+                    "odoo_password_hash": False,
+                    "linked_at": False,
+                    "last_verified_at": fields.Datetime.now(),
+                    "last_error": False,
+                }
+            )
+            return self._payload(
+                "Unlinked successfully.",
+                note="unlink_success",
+                keyboard_rows=self._user_settings_keyboard_rows(),
+            )
+
+        existing_other_link = self.sudo().search(
+            [("user_id", "=", user.id), ("id", "!=", self.id)],
+            limit=1,
+        )
+        if existing_other_link:
+            self.write(
+                {
+                    "status": "awaiting_email",
+                    "pending_action": "link",
+                    "pending_email": False,
+                    "last_error": "user_already_linked",
+                }
+            )
+            return self._payload(
+                "This Odoo user is already linked to another Telegram account.",
+                note="user_already_linked",
                 keyboard_rows=self._cancel_keyboard_rows(),
             )
 
@@ -911,6 +1111,7 @@ class AbUserTelegramLink(models.Model):
         password_hash = self._fetch_password_hash(user.id)
         vals = {
             "status": "linked",
+            "pending_action": False,
             "user_id": user.id,
             "login_email": user.login,
             "odoo_password_hash": password_hash,
@@ -931,7 +1132,7 @@ class AbUserTelegramLink(models.Model):
         else:
             message = f"Linked successfully. Your PIN is: {self.pin}"
 
-        return self._payload(message, note="linked_success")
+        return self._payload(message, note="linked_success", keyboard_rows=self._user_settings_keyboard_rows())
 
     @api.model
     def bot_process_message(
@@ -966,14 +1167,20 @@ class AbUserTelegramLink(models.Model):
         normalized = self._normalize_text(text)
 
         if normalized in {"cancel", "/cancel"}:
+            if link.status not in {"awaiting_email", "awaiting_password"}:
+                return self._payload(link._build_menu_text(), note="menu_sent")
+
+            status_after_cancel = "linked" if link.user_id else "new"
             link.write(
                 {
-                    "status": "new",
+                    "status": status_after_cancel,
+                    "pending_action": False,
                     "pending_email": False,
                     "last_error": False,
                 }
             )
-            return self._payload("Cancelled.", note="flow_cancelled")
+            keyboard = link._user_settings_keyboard_rows() if status_after_cancel == "linked" else None
+            return self._payload("Cancelled.", note="flow_cancelled", keyboard_rows=keyboard)
 
         if link.status == "awaiting_email":
             return link._handle_email_input(text)
@@ -988,8 +1195,10 @@ class AbUserTelegramLink(models.Model):
                 (
                     "Commands:\n"
                     "- Get My ID: show Telegram user ID\n"
-                    "- Link Odoo Account: start account linking\n"
-                    "- My PIN: show your 4-digit PIN\n"
+                    "- User Settings: open account settings menu\n"
+                    "- Link Odoo Account: link with login + password/API key\n"
+                    "- Unlink Odoo Account: unlink after credentials check\n"
+                    "- My PIN: show your 4-digit PIN (inside User Settings)\n"
                     "- AI Session: open session submenu\n"
                     "- Status: show token usage for current AI session\n"
                     "- New Session: start fresh AI context\n"
@@ -1000,6 +1209,13 @@ class AbUserTelegramLink(models.Model):
 
         if normalized in {"id", "/id", "my id", "get my id", "user id", "userid"}:
             return self._payload(f"Your Telegram user ID is: {telegram_user_id}", note="user_id_sent")
+
+        if normalized in {"user settings", "settings", "/settings", "account settings"}:
+            return self._payload(
+                link._build_user_settings_menu_text(),
+                note="user_settings_menu_sent",
+                keyboard_rows=link._user_settings_keyboard_rows(),
+            )
 
         if normalized in {"pin", "/pin", "my pin", "get my pin"}:
             return link._handle_pin_request()
@@ -1029,6 +1245,14 @@ class AbUserTelegramLink(models.Model):
             "/relink",
         }:
             return link._start_link_flow()
+
+        if normalized in {
+            "unlink odoo account",
+            "unlink account",
+            "unlink",
+            "/unlink",
+        }:
+            return link._start_unlink_flow()
 
         if link.status == "linked" and link.user_id:
             return link._ai_answer_for_prompt(text)

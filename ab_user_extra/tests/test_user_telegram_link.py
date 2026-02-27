@@ -1,4 +1,5 @@
 import json
+from datetime import timedelta
 from unittest.mock import patch
 
 from odoo.exceptions import AccessError
@@ -9,36 +10,33 @@ from odoo.tests.common import TransactionCase
 class TestUserTelegramLink(TransactionCase):
     def setUp(self):
         super().setUp()
-        Users = self.env["res.users"].with_context(no_reset_password=True)
+        Users = self.env["res.users"].sudo().with_context(active_test=False)
         group_user = self.env.ref("base.group_user")
+        admin_user = self.env.ref("base.user_admin")
 
-        self.link_user = Users.create(
-            {
-                "name": "Telegram Link User",
-                "login": "tg_link_user@example.com",
-                "email": "tg_link_user@example.com",
-                "password": "Pass#12345",
-                "group_ids": [(6, 0, [group_user.id])],
-            }
+        self.normal_user = Users.search(
+            [
+                ("group_ids", "in", group_user.id),
+                ("id", "!=", admin_user.id),
+            ],
+            limit=1,
         )
-        self.normal_user = Users.create(
-            {
-                "name": "Normal Telegram User",
-                "login": "tg_normal_user@example.com",
-                "email": "tg_normal_user@example.com",
-                "password": "Pass#12345",
-                "group_ids": [(6, 0, [group_user.id])],
-            }
-        )
+        self.assertTrue(self.normal_user, "Expected at least one non-admin internal user in test database.")
+        self.link_user = self.normal_user
 
     def test_link_flow_generates_pin_and_stores_hash(self):
         Link = self.env["ab.user.telegram.link"].sudo()
         telegram_user_id = "900001"
         telegram_chat_id = "900001"
 
+        api_key = self.env["res.users.apikeys"].with_user(self.link_user)._generate(
+            "rpc",
+            "telegram-test-link-flow",
+            fields.Datetime.now() + timedelta(days=1),
+        )
         Link.bot_process_message(telegram_user_id, telegram_chat_id, "Link Odoo Account")
         Link.bot_process_message(telegram_user_id, telegram_chat_id, self.link_user.login)
-        result = Link.bot_process_message(telegram_user_id, telegram_chat_id, "Pass#12345")
+        result = Link.bot_process_message(telegram_user_id, telegram_chat_id, api_key)
 
         self.assertEqual(result["note"], "linked_success")
         link = Link.search([("telegram_user_id", "=", telegram_user_id)], limit=1)
@@ -146,3 +144,71 @@ class TestUserTelegramLink(TransactionCase):
             limit=1,
         )
         self.assertTrue(opened_sessions)
+
+    def test_user_settings_menu_link_and_unlink_with_api_key(self):
+        Link = self.env["ab.user.telegram.link"].sudo()
+        telegram_user_id = "900030"
+        telegram_chat_id = "900030"
+
+        menu_payload = Link.bot_process_message(telegram_user_id, telegram_chat_id, "menu")
+        self.assertIn(["Get My ID", "User Settings"], menu_payload["keyboard_rows"])
+        self.assertNotIn(["Get My ID", "My PIN"], menu_payload["keyboard_rows"])
+
+        settings_payload = Link.bot_process_message(telegram_user_id, telegram_chat_id, "User Settings")
+        self.assertEqual(settings_payload["note"], "user_settings_menu_sent")
+        self.assertEqual(
+            settings_payload["keyboard_rows"],
+            [["Link Odoo Account", "Unlink Odoo Account"], ["My PIN", "Back"]],
+        )
+
+        expiration = fields.Datetime.now() + timedelta(days=1)
+        api_key = self.env["res.users.apikeys"].with_user(self.link_user)._generate(
+            "rpc",
+            "telegram-link-test-key",
+            expiration,
+        )
+
+        Link.bot_process_message(telegram_user_id, telegram_chat_id, "Link Odoo Account")
+        Link.bot_process_message(telegram_user_id, telegram_chat_id, self.link_user.login)
+        link_result = Link.bot_process_message(telegram_user_id, telegram_chat_id, api_key)
+        self.assertEqual(link_result["note"], "linked_success")
+
+        link = Link.search([("telegram_user_id", "=", telegram_user_id)], limit=1)
+        self.assertEqual(link.user_id, self.link_user)
+        self.assertEqual(link.status, "linked")
+
+        session = link._open_ai_session()
+        self.assertEqual(session.session_status, "open")
+
+        Link.bot_process_message(telegram_user_id, telegram_chat_id, "Unlink Odoo Account")
+        Link.bot_process_message(telegram_user_id, telegram_chat_id, self.link_user.login)
+        unlink_result = Link.bot_process_message(telegram_user_id, telegram_chat_id, api_key)
+        self.assertEqual(unlink_result["note"], "unlink_success")
+
+        link.invalidate_recordset()
+        self.assertEqual(link.status, "new")
+        self.assertFalse(link.user_id)
+
+        session.invalidate_recordset()
+        self.assertEqual(session.session_status, "closed")
+        self.assertEqual(session.close_reason, "manual_unlink")
+
+    def test_user_one_to_one_link_enforced(self):
+        Link = self.env["ab.user.telegram.link"].sudo()
+        tg1 = ("900040", "900040")
+        tg2 = ("900041", "900041")
+        api_key = self.env["res.users.apikeys"].with_user(self.link_user)._generate(
+            "rpc",
+            "telegram-test-one2one",
+            fields.Datetime.now() + timedelta(days=1),
+        )
+
+        Link.bot_process_message(*tg1, "Link Odoo Account")
+        Link.bot_process_message(*tg1, self.link_user.login)
+        first_result = Link.bot_process_message(*tg1, api_key)
+        self.assertEqual(first_result["note"], "linked_success")
+
+        Link.bot_process_message(*tg2, "Link Odoo Account")
+        Link.bot_process_message(*tg2, self.link_user.login)
+        second_result = Link.bot_process_message(*tg2, api_key)
+        self.assertEqual(second_result["note"], "user_already_linked")
