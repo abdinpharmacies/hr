@@ -97,6 +97,7 @@
 
         <menuitem id="menu_ab_telegram_webhook_root"
                   name="Telegram Webhook"
+                  web_icon="ab_telegram_webhook,static/description/icon.png"
                   groups="base.group_system"
                   sequence="90"/>
 
