@@ -24,8 +24,8 @@ class TestUserTelegramLink(TransactionCase):
         self.assertTrue(self.normal_user, "Expected at least one non-admin internal user in test database.")
         self.link_user = self.normal_user
 
-    def test_link_flow_generates_pin_and_stores_hash(self):
-        Link = self.env["ab.user.telegram.link"].sudo()
+    def test_link_flow_generates_pin(self):
+        Link = self.env["ab_user_telegram_link"].sudo()
         telegram_user_id = "900001"
         telegram_chat_id = "900001"
 
@@ -44,14 +44,13 @@ class TestUserTelegramLink(TransactionCase):
         self.assertEqual(link.status, "linked")
         self.assertTrue(link.pin.isdigit())
         self.assertEqual(len(link.pin), 4)
-        self.assertEqual(link.odoo_password_hash, link._fetch_password_hash(self.link_user.id))
 
     def test_non_system_user_has_no_access(self):
         with self.assertRaises(AccessError):
-            self.env["ab.user.telegram.link"].with_user(self.normal_user).search([])
+            self.env["ab_user_telegram_link"].with_user(self.normal_user).search([])
 
     def test_linked_user_can_query_data_with_ai_flow(self):
-        LinkModel = self.env["ab.user.telegram.link"].sudo()
+        LinkModel = self.env["ab_user_telegram_link"].sudo()
         admin_user = self.env.ref("base.user_admin")
         link = LinkModel.create(
             {
@@ -60,7 +59,6 @@ class TestUserTelegramLink(TransactionCase):
                 "status": "linked",
                 "user_id": admin_user.id,
                 "login_email": admin_user.login,
-                "odoo_password_hash": LinkModel._fetch_password_hash(admin_user.id),
                 "linked_at": fields.Datetime.now(),
             }
         )
@@ -68,7 +66,7 @@ class TestUserTelegramLink(TransactionCase):
         plan_json = json.dumps(
             {
                 "action": "query",
-                "model": "ab.user.telegram.link",
+                "model": "ab_user_telegram_link",
                 "domain": [["telegram_user_id", "=", "900010"]],
                 "fields": ["telegram_user_id", "status", "pin"],
                 "limit": 1,
@@ -94,13 +92,13 @@ class TestUserTelegramLink(TransactionCase):
                 ],
             ),
         ):
-            result = link.bot_process_message("900010", "900010", "show my link in ab.user.telegram.link")
+            result = link.bot_process_message("900010", "900010", "show my link in ab_user_telegram_link")
 
         self.assertEqual(result["note"], "ai_answer_sent")
         self.assertIn("Odoo records", result["text"])
 
     def test_ai_session_menu_status_and_new_session(self):
-        LinkModel = self.env["ab.user.telegram.link"].sudo()
+        LinkModel = self.env["ab_user_telegram_link"].sudo()
         ChatModel = self.env["ab_telegram_chat_message"].sudo()
         admin_user = self.env.ref("base.user_admin")
         link = LinkModel.create(
@@ -110,7 +108,6 @@ class TestUserTelegramLink(TransactionCase):
                 "status": "linked",
                 "user_id": admin_user.id,
                 "login_email": admin_user.login,
-                "odoo_password_hash": LinkModel._fetch_password_hash(admin_user.id),
                 "linked_at": fields.Datetime.now(),
                 "ai_context_token_limit": 1000,
             }
@@ -146,7 +143,7 @@ class TestUserTelegramLink(TransactionCase):
         self.assertTrue(opened_sessions)
 
     def test_user_settings_menu_link_and_unlink_with_api_key(self):
-        Link = self.env["ab.user.telegram.link"].sudo()
+        Link = self.env["ab_user_telegram_link"].sudo()
         telegram_user_id = "900030"
         telegram_chat_id = "900030"
 
@@ -194,7 +191,7 @@ class TestUserTelegramLink(TransactionCase):
         self.assertEqual(session.close_reason, "manual_unlink")
 
     def test_user_one_to_one_link_enforced(self):
-        Link = self.env["ab.user.telegram.link"].sudo()
+        Link = self.env["ab_user_telegram_link"].sudo()
         tg1 = ("900040", "900040")
         tg2 = ("900041", "900041")
         api_key = self.env["res.users.apikeys"].with_user(self.link_user)._generate(
@@ -212,3 +209,35 @@ class TestUserTelegramLink(TransactionCase):
         Link.bot_process_message(*tg2, self.link_user.login)
         second_result = Link.bot_process_message(*tg2, api_key)
         self.assertEqual(second_result["note"], "user_already_linked")
+
+    def test_manual_link_by_admin_sets_linked_state(self):
+        LinkModel = self.env["ab_user_telegram_link"].sudo()
+        rec = LinkModel.create(
+            {
+                "telegram_user_id": "900050",
+                "telegram_chat_id": "900050",
+                "user_id": self.link_user.id,
+                "status": "new",
+            }
+        )
+        self.assertEqual(rec.status, "linked")
+        self.assertEqual(rec.user_id, self.link_user)
+        self.assertEqual(rec.login_email, self.link_user.login)
+        self.assertTrue(rec.linked_at)
+        self.assertTrue(rec.pin)
+
+    def test_password_change_sync_does_not_break_link(self):
+        LinkModel = self.env["ab_user_telegram_link"].sudo()
+        rec = LinkModel.create(
+            {
+                "telegram_user_id": "900060",
+                "telegram_chat_id": "900060",
+                "user_id": self.link_user.id,
+                "status": "linked",
+            }
+        )
+
+        rec._sync_password_state()
+        rec.invalidate_recordset()
+        self.assertEqual(rec.status, "linked")
+        self.assertEqual(rec.user_id, self.link_user)

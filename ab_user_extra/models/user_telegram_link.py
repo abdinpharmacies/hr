@@ -12,7 +12,7 @@ from odoo.tools import config as odoo_config
 _logger = logging.getLogger(__name__)
 
 class AbUserTelegramLink(models.Model):
-    _name = "ab.user.telegram.link"
+    _name = "ab_user_telegram_link"
     _description = "Telegram User Link"
     _order = "write_date desc, id desc"
 
@@ -54,10 +54,6 @@ class AbUserTelegramLink(models.Model):
 
     user_id = fields.Many2one("res.users", ondelete="set null", index=True)
     login_email = fields.Char(index=True, copy=False)
-    odoo_password_hash = fields.Char(
-        copy=False,
-        help="Stored encrypted password hash snapshot from res.users, used to detect password changes.",
-    )
 
     pin = fields.Char(required=True, copy=False, default=lambda self: self._generate_pin())
     pin_generated_at = fields.Datetime(copy=False)
@@ -98,16 +94,70 @@ class AbUserTelegramLink(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         now = fields.Datetime.now()
+        prepared_vals_list = []
         for vals in vals_list:
+            vals = dict(vals or {})
             if not vals.get("pin"):
                 vals["pin"] = self._generate_pin()
             if not vals.get("pin_generated_at"):
                 vals["pin_generated_at"] = now
-        return super().create(vals_list)
+            vals = self._prepare_manual_link_vals(vals, now=now)
+            prepared_vals_list.append(vals)
+        return super().create(prepared_vals_list)
+
+    def write(self, vals):
+        now = fields.Datetime.now()
+        if not isinstance(vals, dict) or "user_id" not in vals:
+            return super().write(vals)
+
+        for rec in self:
+            rec_vals = self._prepare_manual_link_vals(dict(vals), now=now, record=rec)
+            super(AbUserTelegramLink, rec).write(rec_vals)
+        return True
 
     @api.model
     def _generate_pin(self):
         return f"{secrets.randbelow(10000):04d}"
+
+    @staticmethod
+    def _is_truthy_id(value):
+        return bool(value and str(value).strip() not in {"0", "False", "false"})
+
+    def _prepare_manual_link_vals(self, vals, now=None, record=None):
+        values = dict(vals or {})
+        now = now or fields.Datetime.now()
+
+        if "user_id" not in values:
+            return values
+
+        if not self._is_truthy_id(values.get("user_id")):
+            values.setdefault("status", "new")
+            values.setdefault("pending_action", False)
+            values.setdefault("pending_email", False)
+            values.setdefault("login_email", False)
+            values.setdefault("linked_at", False)
+            return values
+
+        user = self.env["res.users"].sudo().browse(int(values["user_id"])).exists()
+        if not user:
+            return values
+
+        values["status"] = "linked"
+        values.setdefault("pending_action", False)
+        values.setdefault("pending_email", False)
+        values.setdefault("last_error", False)
+        values.setdefault("login_email", user.login)
+        values.setdefault("last_verified_at", now)
+
+        linked_at_present = bool(values.get("linked_at")) or bool(record and record.linked_at)
+        if not linked_at_present:
+            values.setdefault("linked_at", now)
+
+        return values
+
+    def _is_link_active(self):
+        self.ensure_one()
+        return bool(self.user_id and self.status in {"linked", "stale"})
 
     @staticmethod
     def _normalize_text(text):
@@ -588,7 +638,7 @@ class AbUserTelegramLink(models.Model):
     def _ai_answer_for_prompt(self, prompt_text):
         self.ensure_one()
         self._sync_password_state()
-        if self.status != "linked" or not self.user_id:
+        if not self._is_link_active():
             return self._payload(
                 "Your account is not linked. Select \"Link Odoo Account\" first.",
                 note="not_linked",
@@ -701,12 +751,6 @@ class AbUserTelegramLink(models.Model):
         return self._payload(response_text, note="ai_answer_sent")
 
     @api.model
-    def _fetch_password_hash(self, user_id):
-        self.env.cr.execute("SELECT COALESCE(password, '') FROM res_users WHERE id=%s", (user_id,))
-        row = self.env.cr.fetchone()
-        return row[0] if row else ""
-
-    @api.model
     def _find_user_by_email_or_login(self, email_or_login):
         login_value = (email_or_login or "").strip()
         if not login_value:
@@ -788,39 +832,31 @@ class AbUserTelegramLink(models.Model):
         return link
 
     def _sync_password_state(self):
-        self.ensure_one()
-        if self.status != "linked" or not self.user_id or not self.odoo_password_hash:
-            return
-
-        current_hash = self._fetch_password_hash(self.user_id.id)
-        if current_hash and current_hash != self.odoo_password_hash:
+        # Password changes must not modify Telegram link state.
+        if len(self) == 1 and self.status == "stale" and self.user_id:
             self.write(
                 {
-                    "status": "stale",
+                    "status": "linked",
                     "pending_action": False,
                     "pending_email": False,
-                    "last_error": "password_changed",
+                    "last_error": False,
                 }
             )
+        return
 
     def _build_menu_text(self):
         self.ensure_one()
-        if self.status == "linked" and self.user_id:
+        if self._is_link_active():
             return (
                 "Telegram account is linked.\n"
                 f"Odoo user: {self.user_id.login}\n"
                 "Use menu options below (User Settings, AI Session)."
             )
-        if self.status == "stale":
-            return (
-                "Your Odoo password appears to be changed.\n"
-                "Please relink your account from User Settings."
-            )
         return "Welcome. Use User Settings to link your Odoo account or manage PIN."
 
     def _build_user_settings_menu_text(self):
         self.ensure_one()
-        if self.status == "linked" and self.user_id:
+        if self._is_link_active():
             return (
                 "User Settings\n"
                 f"Linked Odoo user: {self.user_id.login}\n"
@@ -843,7 +879,7 @@ class AbUserTelegramLink(models.Model):
     def _handle_ai_status_request(self):
         self.ensure_one()
         self._sync_password_state()
-        if self.status != "linked" or not self.user_id:
+        if not self._is_link_active():
             return self._payload(
                 "Your account is not linked yet. Select \"Link Odoo Account\" first.",
                 note="not_linked",
@@ -867,7 +903,7 @@ class AbUserTelegramLink(models.Model):
     def _handle_new_session_request(self):
         self.ensure_one()
         self._sync_password_state()
-        if self.status != "linked" or not self.user_id:
+        if not self._is_link_active():
             return self._payload(
                 "Your account is not linked yet. Select \"Link Odoo Account\" first.",
                 note="not_linked",
@@ -910,7 +946,7 @@ class AbUserTelegramLink(models.Model):
     def _start_unlink_flow(self):
         self.ensure_one()
         self._sync_password_state()
-        if self.status != "linked" or not self.user_id:
+        if not self._is_link_active():
             return self._payload(
                 "Your account is not linked yet.",
                 note="not_linked",
@@ -934,20 +970,12 @@ class AbUserTelegramLink(models.Model):
     def _handle_pin_request(self):
         self.ensure_one()
         self._sync_password_state()
-        if self.status == "linked" and self.user_id:
+        if self._is_link_active():
             self.write({"last_verified_at": fields.Datetime.now()})
             return self._payload(
                 f"Your 4-digit PIN is: {self.pin}",
                 note="pin_sent",
                 keyboard_rows=self._user_settings_keyboard_rows(),
-            )
-
-        if self.status == "stale":
-            self.write({"status": "awaiting_email", "pending_action": "link", "pending_email": False})
-            return self._payload(
-                "Your password changed. Send your Odoo email/login to relink.",
-                note="awaiting_email",
-                keyboard_rows=self._cancel_keyboard_rows(),
             )
 
         return self._payload(
@@ -1038,7 +1066,7 @@ class AbUserTelegramLink(models.Model):
             )
 
         if action == "unlink":
-            if self.status not in {"awaiting_password", "awaiting_email", "linked"} or not self.user_id:
+            if self.status not in {"awaiting_password", "awaiting_email", "linked", "stale"} or not self.user_id:
                 self.write(
                     {
                         "status": "new",
@@ -1076,7 +1104,6 @@ class AbUserTelegramLink(models.Model):
                     "pending_email": False,
                     "user_id": False,
                     "login_email": False,
-                    "odoo_password_hash": False,
                     "linked_at": False,
                     "last_verified_at": fields.Datetime.now(),
                     "last_error": False,
@@ -1108,13 +1135,11 @@ class AbUserTelegramLink(models.Model):
             )
 
         was_linked = bool(self.linked_at)
-        password_hash = self._fetch_password_hash(user.id)
         vals = {
             "status": "linked",
             "pending_action": False,
             "user_id": user.id,
             "login_email": user.login,
-            "odoo_password_hash": password_hash,
             "pending_email": False,
             "last_error": False,
             "last_verified_at": fields.Datetime.now(),
@@ -1254,7 +1279,7 @@ class AbUserTelegramLink(models.Model):
         }:
             return link._start_unlink_flow()
 
-        if link.status == "linked" and link.user_id:
+        if link._is_link_active():
             return link._ai_answer_for_prompt(text)
 
         return self._payload(link._build_menu_text(), note="menu_sent")
