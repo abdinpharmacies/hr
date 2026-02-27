@@ -22,9 +22,10 @@ class AbTelegramWebhookSetup(models.AbstractModel):
         echo_start_ts = int(time.time())
         icp.set_param("ab_telegram_webhook.echo_start_ts", str(echo_start_ts))
 
-        default_webhook_url = (
-            f"https://ctrl.abdinpharmacies.com/ab_telegram_webhook/webhook?db={self.env.cr.dbname}"
-        )
+        base_url = (icp.get_param("web.base.url") or "").strip().rstrip("/")
+        if not base_url:
+            base_url = "https://ctrl.abdinpharmacies.com"
+        default_webhook_url = f"{base_url}/ab_telegram_webhook/webhook?db={self.env.cr.dbname}"
         webhook_url = (icp.get_param("telebot_webhook_url") or default_webhook_url).strip()
 
         try:

@@ -1,4 +1,5 @@
 import logging
+import threading
 from datetime import datetime, timezone
 
 import telebot
@@ -161,24 +162,46 @@ class AbTelegramWebhookController(http.Controller):
         sender_phone = ((message.get("contact") or {}).get("phone_number") or "").strip()
 
         try:
+            bot = telebot.TeleBot(token)
             outbound_markup = None
             if chat_type in {"group", "supergroup"}:
                 if not self._is_group_id_request(text):
                     return request.make_json_response({"ok": True, "echoed": False, "reason": "not_group_id_request"})
                 outbound_text = f"Group ID: {chat_id}"
             elif chat_type == "private":
-                extra_payload = {}
-                if "ab_user_telegram_link" in request.env:
-                    extra_payload = request.env["ab_user_telegram_link"].sudo().bot_process_message(
-                        telegram_user_id=str(sender.get("id") or ""),
-                        telegram_chat_id=str(chat_id),
-                        text=text,
-                        username=(sender.get("username") or "").strip(),
-                        first_name=(sender.get("first_name") or "").strip(),
-                        last_name=(sender.get("last_name") or "").strip(),
-                        phone=sender_phone,
-                        language_code=(sender.get("language_code") or "").strip(),
-                    )
+                typing_stop = threading.Event()
+
+                def _typing_pulse():
+                    while not typing_stop.is_set():
+                        try:
+                            bot.send_chat_action(chat_id, "typing")
+                        except Exception:
+                            _logger.debug("ab_telegram_webhook: failed to send chat action.", exc_info=True)
+                        typing_stop.wait(4)
+
+                typing_thread = threading.Thread(
+                    target=_typing_pulse,
+                    name=f"ab_tg_typing_{chat_id}",
+                    daemon=True,
+                )
+                typing_thread.start()
+                try:
+                    extra_payload = {}
+                    if "ab_user_telegram_link" in request.env:
+                        extra_payload = request.env["ab_user_telegram_link"].sudo().bot_process_message(
+                            telegram_user_id=str(sender.get("id") or ""),
+                            telegram_chat_id=str(chat_id),
+                            text=text,
+                            username=(sender.get("username") or "").strip(),
+                            first_name=(sender.get("first_name") or "").strip(),
+                            last_name=(sender.get("last_name") or "").strip(),
+                            phone=sender_phone,
+                            language_code=(sender.get("language_code") or "").strip(),
+                        )
+                finally:
+                    typing_stop.set()
+                    if typing_thread.is_alive():
+                        typing_thread.join(timeout=1)
 
                 if extra_payload.get("handled"):
                     outbound_text = (extra_payload.get("text") or "").strip() or "Done."
@@ -202,7 +225,6 @@ class AbTelegramWebhookController(http.Controller):
             else:
                 return request.make_json_response({"ok": True, "echoed": False, "reason": "chat_not_supported"})
 
-            bot = telebot.TeleBot(token)
             if outbound_markup:
                 bot.send_message(chat_id, outbound_text, reply_markup=outbound_markup)
             else:
