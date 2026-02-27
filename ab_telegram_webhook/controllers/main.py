@@ -168,8 +168,8 @@ class AbTelegramWebhookController(http.Controller):
                 outbound_text = f"Group ID: {chat_id}"
             elif chat_type == "private":
                 extra_payload = {}
-                if "ab.user.telegram.link" in request.env:
-                    extra_payload = request.env["ab.user.telegram.link"].sudo().bot_process_message(
+                if "ab_user_telegram_link" in request.env:
+                    extra_payload = request.env["ab_user_telegram_link"].sudo().bot_process_message(
                         telegram_user_id=str(sender.get("id") or ""),
                         telegram_chat_id=str(chat_id),
                         text=text,
