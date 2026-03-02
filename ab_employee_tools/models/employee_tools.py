@@ -5,7 +5,6 @@ from odoo.exceptions import ValidationError
 class EmployeeTools(models.Model):
     _name = "ab_employee_tools_employee_tools"
     _description = "Employee Tools"
-    _inherit = ["abdin_telegram"]
 
     user_id = fields.Many2one(
         "res.users",
@@ -71,7 +70,8 @@ class EmployeeTools(models.Model):
         for rec in self:
             if rec.employee_id and rec.employee_id.termination_date:
                 rec.termination_date = rec.employee_id.termination_date
-                rec._notify_termination_if_needed()
+
+                # rec._notify_termination_if_needed()
             else:
                 rec.termination_date = False
 
@@ -87,11 +87,48 @@ class EmployeeTools(models.Model):
                 _("Cannot deliver tools to an employee with a termination date set.")
             )
 
-    def _notify_termination_if_needed(self):
+
+# class AbHrEmployee(models.Model):
+#     _name = 'ab_hr_employee'
+#     _inherit = 'ab_hr_employee'
+#
+#     notify_termination = fields.Boolean(compute='_compute_notify_termination')
+#
+#     @api.depends('termination_date')
+#     def _compute_notify_termination(self):
+#         for rec in self:
+#             if rec.termination_date:
+#                 Tools = self.env['ab_employee_tools_employee_tools'].sudo()
+#
+
+class AbHrJobOccupied(models.Model):
+    _name = 'ab_hr_job_occupied'
+    _inherit = ['ab_hr_job_occupied', 'abdin_telegram']
+
+    def simulate_termination(self):
+        if self.termination_date:
+            self.termination_date = False
+        else:
+            self.termination_date = fields.Date.today()
+
+    def write(self, values):
+        res = super().write(values)
+        if 'termination_date' in values and values['termination_date']:
+            Tools = self.env['ab_employee_tools_employee_tools'].sudo()
+
+            for rec in self:
+                recs = Tools.search([('employee_id', 'in', self.employee_id.ids)])
+                if recs:
+                    self._notify_termination_if_needed(tools=', '.join(recs.mapped('line_ids.display_name')))
+        return res
+
+    @api.model
+    def _notify_termination_if_needed(self, tools=''):
         before = "<b>##### Employee Termination #####</b>\n\n"
         msg = (
             f"<div>Employee: {self.employee_id.name}</div>"
             f"<div>Termination Date: {self.termination_date}</div>"
+            f"<div>Employee Tools: {tools}</div>"
         )
         after = f"\n\nBy {self.env.user.name}"
         self.send_by_bot(
@@ -101,15 +138,3 @@ class EmployeeTools(models.Model):
             after=after,
             attachment=None,
         )
-        # rec.termination_notified = True
-
-
-class AbHrEmployee(models.Model):
-    _name = 'ab_hr_job_occupied'
-    _inherit = 'ab_hr_job_occupied'
-
-    def simulate_termination(self):
-        if self.termination_date:
-            self.termination_date = False
-        else:
-            self.termination_date = fields.Date.today()
