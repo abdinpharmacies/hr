@@ -52,7 +52,8 @@ class EmployeeTools(models.Model):
     termination_date = fields.Date(
         string="Termination Date",
         compute="_compute_termination_date",
-        store=False,
+        store=True,
+        compute_sudo=True,
     )
     termination_notified = fields.Boolean(default=False)
     notes = fields.Text()
@@ -65,11 +66,12 @@ class EmployeeTools(models.Model):
             display_name = f"{employee_name} - {delivery_date}".strip(" -")
             rec.display_name = display_name or _("Employee Tools")
 
-    @api.depends("employee_id", "employee_id.internal_working_employee")
+    @api.depends("employee_id", "employee_id.termination_date")
     def _compute_termination_date(self):
         for rec in self:
-            if rec.employee_id and not rec.employee_id.internal_working_employee:
-                rec.termination_date = max(rec.employee_id.job_occupied_ids.mapped('termination_date'))
+            if rec.employee_id and rec.employee_id.termination_date:
+                rec.termination_date = rec.employee_id.termination_date
+                rec._notify_termination_if_needed()
             else:
                 rec.termination_date = False
 
@@ -86,44 +88,28 @@ class EmployeeTools(models.Model):
             )
 
     def _notify_termination_if_needed(self):
-        for rec in self:
-            if rec.termination_date and not rec.termination_notified:
-                before = "<b>##### Employee Termination #####</b>\n\n"
-                msg = (
-                    f"<div>Employee: {rec.employee_id.name}</div>"
-                    f"<div>Termination Date: {rec.termination_date}</div>"
-                )
-                after = f"\n\nBy {self.env.user.name}"
-                rec.send_by_bot(
-                    rec.get_chat_id("telegram_employee_tools_group_chat_id"),
-                    msg=msg,
-                    before=before,
-                    after=after,
-                    attachment=None,
-                )
-                rec.termination_notified = True
+        before = "<b>##### Employee Termination #####</b>\n\n"
+        msg = (
+            f"<div>Employee: {self.employee_id.name}</div>"
+            f"<div>Termination Date: {self.termination_date}</div>"
+        )
+        after = f"\n\nBy {self.env.user.name}"
+        self.send_by_bot(
+            self.get_chat_id("telegram_employee_tools_group_chat_id"),
+            msg=msg,
+            before=before,
+            after=after,
+            attachment=None,
+        )
+        # rec.termination_notified = True
 
-    @api.model_create_multi
-    def create(self, vals_list):
-        recs = super().create(vals_list)
-        for rec in recs:
-            if rec.termination_date and (rec.status == "delivered" or rec.delivery_date):
-                raise ValidationError(
-                    _("Cannot deliver tools to an employee with a termination date set.")
-                )
-        recs._notify_termination_if_needed()
-        return recs
 
-    def write(self, vals):
-        if (
-            vals.get("status") == "delivered"
-            or ("delivery_date" in vals and vals.get("delivery_date"))
-        ):
-            self._check_delivery_allowed()
-        res = super().write(vals)
-        if "employee_id" in vals or "termination_date" in vals:
-            for rec in self:
-                if not rec.termination_date:
-                    rec.termination_notified = False
-        self._notify_termination_if_needed()
-        return res
+class AbHrEmployee(models.Model):
+    _name = 'ab_hr_job_occupied'
+    _inherit = 'ab_hr_job_occupied'
+
+    def simulate_termination(self):
+        if self.termination_date:
+            self.termination_date = False
+        else:
+            self.termination_date = fields.Date.today()
