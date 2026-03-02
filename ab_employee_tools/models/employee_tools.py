@@ -103,15 +103,16 @@ class EmployeeTools(models.Model):
                 )
                 rec.termination_notified = True
 
-    @api.model
-    def create(self, vals):
-        rec = super().create(vals)
-        if rec.termination_date and (rec.status == "delivered" or rec.delivery_date):
-            raise ValidationError(
-                _("Cannot deliver tools to an employee with a termination date set.")
-            )
-        rec._notify_termination_if_needed()
-        return rec
+    @api.model_create_multi
+    def create(self, vals_list):
+        recs = super().create(vals_list)
+        for rec in recs:
+            if rec.termination_date and (rec.status == "delivered" or rec.delivery_date):
+                raise ValidationError(
+                    _("Cannot deliver tools to an employee with a termination date set.")
+                )
+        recs._notify_termination_if_needed()
+        return recs
 
     def write(self, vals):
         if (

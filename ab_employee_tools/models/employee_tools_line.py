@@ -51,18 +51,20 @@ class EmployeeToolsLine(models.Model):
             raise ValidationError(_("Not enough available units for this tool type."))
         tool_type.qty_available = new_qty
 
-    @api.model
-    def create(self, vals):
-        employee_tools = self.env["ab_employee_tools_employee_tools"].browse(
-            vals.get("employee_tools_id")
-        )
-        if employee_tools:
-            self._check_edit_allowed(employee_tools)
-        rec = super().create(vals)
-        qty = rec.no_of_units or 0
-        if qty:
-            rec._adjust_inventory(rec.type_id, -qty)
-        return rec
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            employee_tools = self.env["ab_employee_tools_employee_tools"].browse(
+                vals.get("employee_tools_id")
+            )
+            if employee_tools:
+                self._check_edit_allowed(employee_tools)
+        recs = super().create(vals_list)
+        for rec in recs:
+            qty = rec.no_of_units or 0
+            if qty:
+                rec._adjust_inventory(rec.type_id, -qty)
+        return recs
 
     def write(self, vals):
         for rec in self:
