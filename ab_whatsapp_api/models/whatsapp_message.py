@@ -39,4 +39,4 @@ class AbWhatsAppMessage(models.Model):
     is_deleted = fields.Boolean(default=False, index=True)
     edited_from_text = fields.Text()
     edited_at = fields.Datetime()
-    raw_payload = fields.Json()
+    raw_payload = fields.Json(groups="base.group_system")

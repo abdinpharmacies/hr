@@ -11,8 +11,7 @@
             name="WhatsApp API"
             action="action_ab_whatsapp_dashboard"
             sequence="40"
-            groups="base.group_user"
+            groups="base.group_system"
         />
     </data>
 </odoo>
-

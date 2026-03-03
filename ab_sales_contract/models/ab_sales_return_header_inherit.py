@@ -67,14 +67,14 @@ class AbSalesReturnHeaderContract(models.Model):
             total_sold_qty = 0.0
             total_return_qty = 0.0
             for line in self.line_ids:
-                sold_qty = float(line.qty_sold or 0.0)
-                back_qty = float(line.qty or 0.0)
+                sold_qty = float(line.qty_sold_source or line._qty_to_source_unit(line.qty_sold or 0.0))
+                back_qty = float(line._qty_to_source_unit() or 0.0)
                 total_sold_qty += sold_qty
                 total_return_qty += back_qty
                 if back_qty <= 0.0:
                     continue
 
-                line_gross = back_qty * float(line.sell_price or 0.0)
+                line_gross = back_qty * float(line._price_to_source_unit(line.sell_price or 0.0))
                 discount_pct = discount_by_std.get(int(line.std_id or 0), 0.0)
                 line_after_discount = line_gross * (1.0 - (discount_pct / 100.0))
                 total_after_discount_return += line_after_discount

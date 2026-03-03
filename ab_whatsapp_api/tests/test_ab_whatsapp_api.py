@@ -1,5 +1,6 @@
 from odoo.tests import tagged
 from odoo.tests.common import TransactionCase
+from odoo.exceptions import AccessError, UserError
 from unittest.mock import patch
 
 
@@ -38,7 +39,7 @@ class TestAbWhatsAppApi(TransactionCase):
         message.invalidate_recordset(["status"])
         self.assertEqual(message.status, "read")
 
-    def test_internal_user_can_upsert_contact(self):
+    def test_internal_user_cannot_upsert_contact(self):
         company = self.env.company
         user = self.env["res.users"].with_context(no_reset_password=True).create(
             {
@@ -47,15 +48,13 @@ class TestAbWhatsAppApi(TransactionCase):
                 "email": "ab_whatsapp_internal_user@example.com",
                 "company_id": company.id,
                 "company_ids": [(6, 0, [company.id])],
-                "groups_id": [(6, 0, [self.env.ref("base.group_user").id])],
+                "group_ids": [(6, 0, [self.env.ref("base.group_user").id])],
             }
         )
 
         service = self.env["ab.whatsapp.service"].with_user(user)
-        payload = service.api_upsert_contact(wa_id="201555000222", name="Contact A")
-
-        self.assertEqual(payload["wa_id"], "201555000222")
-        self.assertEqual(payload["name"], "Contact A")
+        with self.assertRaises(AccessError):
+            service.api_upsert_contact(wa_id="201555000222", name="Contact A")
 
     def test_webhook_stores_reply_and_reaction_metadata(self):
         service = self.env["ab.whatsapp.service"].sudo()
@@ -239,3 +238,237 @@ class TestAbWhatsAppApi(TransactionCase):
 
         message.invalidate_recordset(["contact_id"])
         self.assertFalse(message.exists())
+
+    def test_sync_templates_stores_templates(self):
+        service = self.env["ab.whatsapp.service"].sudo()
+        mocked_settings = {
+            "token": "test-token",
+            "default_phone_number_id": "965292690006920",
+            "verify_token": "verify",
+            "waba_id": "1234567890",
+            "api_version": "v22.0",
+        }
+        mocked_response = {
+            "data": [
+                {
+                    "id": "123",
+                    "name": "order_ready",
+                    "language": "en_US",
+                    "status": "APPROVED",
+                    "category": "UTILITY",
+                    "quality_score": "GREEN",
+                    "components": [
+                        {"type": "BODY", "text": "Your order is ready."},
+                    ],
+                },
+                {
+                    "id": "124",
+                    "name": "order_eta",
+                    "language": "en_US",
+                    "status": "APPROVED",
+                    "category": "UTILITY",
+                    "quality_score": "GREEN",
+                    "components": [
+                        {"type": "BODY", "text": "Your order {{1}} is on the way."},
+                    ],
+                },
+            ],
+            "paging": {},
+        }
+
+        with patch.object(type(service), "_settings", return_value=mocked_settings), patch.object(
+            type(service), "_require_token", return_value="test-token"
+        ), patch.object(type(service), "_get_graph_json", return_value=mocked_response):
+            result = service.api_sync_templates(page_limit=100)
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["created"], 2)
+        self.assertEqual(result["fetched"], 2)
+
+        plain_template = self.env["ab.whatsapp.template"].sudo().search([("template_uid", "=", "123")], limit=1)
+        placeholder_template = self.env["ab.whatsapp.template"].sudo().search(
+            [("template_uid", "=", "124")],
+            limit=1,
+        )
+        self.assertTrue(plain_template.exists())
+        self.assertEqual(plain_template.body_preview, "Your order is ready.")
+        self.assertFalse(plain_template.has_placeholders)
+        self.assertTrue(placeholder_template.has_placeholders)
+
+    def test_send_template_creates_outgoing_message(self):
+        service = self.env["ab.whatsapp.service"].sudo()
+        template = self.env["ab.whatsapp.template"].sudo().create(
+            {
+                "name": "order_ready",
+                "template_uid": "901",
+                "language": "en_US",
+                "status": "APPROVED",
+                "category": "UTILITY",
+                "has_placeholders": False,
+            }
+        )
+        mocked_settings = {
+            "token": "test-token",
+            "default_phone_number_id": "965292690006920",
+            "verify_token": "verify",
+            "waba_id": "1234567890",
+            "api_version": "v22.0",
+        }
+        mocked_send_response = {"messages": [{"id": "wamid.TEMPLATE_SEND_1"}]}
+
+        with patch.object(type(service), "_settings", return_value=mocked_settings), patch.object(
+            type(service), "_require_token", return_value="test-token"
+        ), patch.object(
+            type(service),
+            "_resolve_sender_phone_number_id",
+            return_value="965292690006920",
+        ), patch.object(type(service), "_post_graph_json", return_value=mocked_send_response) as mock_post:
+            result = service.api_send_template(
+                to="201555000777",
+                template_id=template.id,
+                contact_name="Template Contact",
+            )
+
+        self.assertTrue(result["ok"])
+        payload = mock_post.call_args[0][1]
+        self.assertEqual(payload["type"], "template")
+        self.assertEqual(payload["template"]["name"], "order_ready")
+        self.assertEqual(payload["template"]["language"]["code"], "en_US")
+
+        message = self.env["ab.whatsapp.message"].sudo().search(
+            [("meta_message_id", "=", "wamid.TEMPLATE_SEND_1")],
+            limit=1,
+        )
+        self.assertTrue(message.exists())
+        self.assertEqual(message.message_type, "template")
+        self.assertIn("order_ready", message.text_content or "")
+
+    def test_submit_template_creates_template_on_meta_and_local(self):
+        service = self.env["ab.whatsapp.service"].sudo()
+        mocked_settings = {
+            "token": "test-token",
+            "default_phone_number_id": "965292690006920",
+            "verify_token": "verify",
+            "waba_id": "1234567890",
+            "api_version": "v22.0",
+        }
+        mocked_response = {
+            "id": "321",
+            "status": "PENDING",
+            "category": "UTILITY",
+        }
+
+        with patch.object(type(service), "_settings", return_value=mocked_settings), patch.object(
+            type(service), "_require_token", return_value="test-token"
+        ), patch.object(type(service), "_post_graph_json", return_value=mocked_response) as mock_post:
+            result = service.api_submit_template(
+                name="Order Ready Update",
+                body="Your order is ready for pickup.",
+                language="en_US",
+                category="UTILITY",
+            )
+
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["template_uid"], "321")
+        self.assertEqual(result["status"], "PENDING")
+        payload = mock_post.call_args[0][1]
+        self.assertEqual(payload["name"], "order_ready_update")
+        self.assertEqual(payload["language"], "en_US")
+        self.assertEqual(payload["category"], "UTILITY")
+        self.assertEqual(payload["components"][0]["text"], "Your order is ready for pickup.")
+
+        template = self.env["ab.whatsapp.template"].sudo().search([("template_uid", "=", "321")], limit=1)
+        self.assertTrue(template.exists())
+        self.assertEqual(template.name, "order_ready_update")
+        self.assertEqual(template.status, "PENDING")
+
+    def test_submit_template_with_placeholders_adds_example_payload(self):
+        service = self.env["ab.whatsapp.service"].sudo()
+        mocked_settings = {
+            "token": "test-token",
+            "default_phone_number_id": "965292690006920",
+            "verify_token": "verify",
+            "waba_id": "1234567890",
+            "api_version": "v22.0",
+        }
+        mocked_response = {
+            "id": "654",
+            "status": "PENDING",
+            "category": "UTILITY",
+        }
+
+        with patch.object(type(service), "_settings", return_value=mocked_settings), patch.object(
+            type(service), "_require_token", return_value="test-token"
+        ), patch.object(type(service), "_post_graph_json", return_value=mocked_response) as mock_post:
+            result = service.api_submit_template(
+                name="Order Delivery ETA",
+                body="Order {{1}} will arrive at {{2}}.",
+                language="en_US",
+                category="UTILITY",
+            )
+
+        self.assertTrue(result["ok"])
+        payload = mock_post.call_args[0][1]
+        body_component = payload["components"][0]
+        self.assertEqual(body_component["text"], "Order {{1}} will arrive at {{2}}.")
+        self.assertEqual(body_component["example"]["body_text"], [["sample_1", "sample_2"]])
+
+        template = self.env["ab.whatsapp.template"].sudo().search([("template_uid", "=", "654")], limit=1)
+        self.assertTrue(template.exists())
+        self.assertTrue(template.has_placeholders)
+
+    def test_send_template_with_placeholders_uses_template_params(self):
+        service = self.env["ab.whatsapp.service"].sudo()
+        template = self.env["ab.whatsapp.template"].sudo().create(
+            {
+                "name": "order_delivery_eta",
+                "template_uid": "777",
+                "language": "en_US",
+                "status": "APPROVED",
+                "category": "UTILITY",
+                "body_preview": "Order {{1}} will arrive at {{2}}.",
+                "has_placeholders": True,
+                "components_payload": [
+                    {"type": "BODY", "text": "Order {{1}} will arrive at {{2}}."},
+                ],
+            }
+        )
+        mocked_settings = {
+            "token": "test-token",
+            "default_phone_number_id": "965292690006920",
+            "verify_token": "verify",
+            "waba_id": "1234567890",
+            "api_version": "v22.0",
+        }
+        mocked_send_response = {"messages": [{"id": "wamid.TEMPLATE_SEND_2"}]}
+
+        with patch.object(type(service), "_settings", return_value=mocked_settings), patch.object(
+            type(service), "_require_token", return_value="test-token"
+        ), patch.object(
+            type(service),
+            "_resolve_sender_phone_number_id",
+            return_value="965292690006920",
+        ), patch.object(type(service), "_post_graph_json", return_value=mocked_send_response) as mock_post:
+            result = service.api_send_template(
+                to="201555000888",
+                template_id=template.id,
+                template_params=["A100", "10:30 AM"],
+            )
+
+        self.assertTrue(result["ok"])
+        payload = mock_post.call_args[0][1]
+        self.assertEqual(payload["template"]["name"], "order_delivery_eta")
+        self.assertEqual(
+            payload["template"]["components"][0]["parameters"],
+            [
+                {"type": "text", "text": "A100"},
+                {"type": "text", "text": "10:30 AM"},
+            ],
+        )
+
+        with self.assertRaises(UserError):
+            service.api_send_template(
+                to="201555000888",
+                template_id=template.id,
+                template_params=["A100"],
+            )

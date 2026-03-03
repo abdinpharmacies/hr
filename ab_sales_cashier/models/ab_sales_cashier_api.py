@@ -20,9 +20,9 @@ class AbSalesCashierApi(models.TransientModel):
     def _require_cashier_access(self):
         user = self.env.user
         if (
-            user.has_group("base.group_system")
-            or user.has_group("ab_sales.group_ab_sales_manager")
-            or user.has_group("ab_sales.group_ab_sales_cashier")
+                user.has_group("base.group_system")
+                or user.has_group("ab_sales.group_ab_sales_manager")
+                or user.has_group("ab_sales.group_ab_sales_cashier")
         ):
             return
         raise AccessError(_("You do not have access to the cashier screen."))
@@ -197,10 +197,10 @@ class AbSalesCashierApi(models.TransientModel):
             ORDER BY h.sec_insert_date DESC, h.sth_id DESC
         """
         with self.connect_eplus(
-            server=store.ip1,
-            param_str=PARAM_STR,
-            charset="CP1256",
-            propagate_error=True,
+                server=store.ip1,
+                param_str=PARAM_STR,
+                charset="CP1256",
+                propagate_error=True,
         ) as conn:
             with conn.cursor(as_dict=True) as cur:
                 cur.execute(sql, (int(store.eplus_serial),))
@@ -237,10 +237,10 @@ class AbSalesCashierApi(models.TransientModel):
               AND h.sto_id = {PARAM_STR}
         """
         with self.connect_eplus(
-            server=store.ip1,
-            param_str=PARAM_STR,
-            charset="CP1256",
-            propagate_error=True,
+                server=store.ip1,
+                param_str=PARAM_STR,
+                charset="CP1256",
+                propagate_error=True,
         ) as conn:
             with conn.cursor(as_dict=True) as cur:
                 cur.execute(sql, (int(invoice_id), int(store.eplus_serial)))
@@ -270,10 +270,10 @@ class AbSalesCashierApi(models.TransientModel):
             ORDER BY d.std_id
         """
         with self.connect_eplus(
-            server=store.ip1,
-            param_str=PARAM_STR,
-            charset="CP1256",
-            propagate_error=True,
+                server=store.ip1,
+                param_str=PARAM_STR,
+                charset="CP1256",
+                propagate_error=True,
         ) as conn:
             with conn.cursor(as_dict=True) as cur:
                 cur.execute(sql, (int(invoice_id),))
@@ -282,10 +282,10 @@ class AbSalesCashierApi(models.TransientModel):
     @api.model
     def _fetch_store_wallets_from_bconnect(self, store):
         with self.connect_eplus(
-            server=store.ip1,
-            param_str=PARAM_STR,
-            charset="CP1256",
-            propagate_error=True,
+                server=store.ip1,
+                param_str=PARAM_STR,
+                charset="CP1256",
+                propagate_error=True,
         ) as conn:
             with conn.cursor(as_dict=True) as cur:
                 sql = f"""
@@ -338,10 +338,6 @@ class AbSalesCashierApi(models.TransientModel):
                SET sth_flag = 'C',
                    sth_cash = {PARAM_STR},
                    sth_rest = 0,
-                   total_bill_net = {PARAM_STR},
-                   total_bill = {PARAM_STR},
-                   temp_col8 = {PARAM_STR},
-                   total_bill_after_disc = {PARAM_STR},
                    sec_update_uid = {PARAM_STR},
                    sth_user_save_pend = {PARAM_STR},
                    sec_update_date = GETDATE(),
@@ -350,11 +346,11 @@ class AbSalesCashierApi(models.TransientModel):
                AND sto_id = {PARAM_STR}
         """
         with self.connect_eplus(
-            server=store.ip1,
-            param_str=PARAM_STR,
-            charset="CP1256",
-            autocommit=False,
-            propagate_error=True,
+                server=store.ip1,
+                param_str=PARAM_STR,
+                charset="CP1256",
+                autocommit=False,
+                propagate_error=True,
         ) as conn:
             try:
                 with conn.cursor(as_dict=True) as cur:
@@ -403,10 +399,6 @@ class AbSalesCashierApi(models.TransientModel):
                             update_header_sql,
                             (
                                 collected_amount,
-                                collected_amount,
-                                collected_amount,
-                                collected_amount,
-                                collected_amount,
                                 cashier_emp_id,
                                 cashier_emp_id,
                                 int(invoice_id),
@@ -431,26 +423,10 @@ class AbSalesCashierApi(models.TransientModel):
                             f"""
                                 UPDATE sales_trans_d WITH (ROWLOCK)
                                    SET sec_update_date = GETDATE(),
-                                       sec_update_uid = {PARAM_STR},
-                                       itm_sell = ISNULL(itm_sell, 0),
-                                       itm_dis_per = 0
+                                       sec_update_uid = {PARAM_STR}
                                  WHERE sth_id = {PARAM_STR}
                             """,
                             (cashier_emp_id, int(invoice_id)),
-                        )
-
-                        cur.execute(
-                            f"""
-                                UPDATE sales_trans_h WITH (ROWLOCK)
-                                   SET no_of_items = (
-                                       SELECT COUNT(1)
-                                         FROM sales_trans_d WITH (NOLOCK)
-                                        WHERE sth_id = {PARAM_STR}
-                                   )
-                                 WHERE sth_id = {PARAM_STR}
-                                   AND sto_id = {PARAM_STR}
-                            """,
-                            (int(invoice_id), int(invoice_id), int(store.eplus_serial)),
                         )
 
                         cur.execute(
@@ -612,15 +588,6 @@ class AbSalesCashierApi(models.TransientModel):
                                 (collected_amount, int(fah_id)),
                             )
 
-                        cur.execute(
-                            f"""
-                                UPDATE sales_trans_d
-                                   SET std_id = 1
-                                 WHERE sth_id = {PARAM_STR}
-                                   AND std_id = 1
-                            """,
-                            (int(invoice_id),),
-                        )
                         result_status = "saved"
                 if result_status == "saved":
                     conn.commit()

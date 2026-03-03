@@ -9,6 +9,7 @@ class AbSalesUiApiSettingsInherit(models.TransientModel):
     _POS_UI_SETTINGS_DEFAULTS = {
         "productHasBalanceOnly": True,
         "productHasPosBalanceOnly": True,
+        "productColumnPercent": 30.0,
         "enableProductSearchKeyboardMapping": True,
         "enableAbMany2oneKeyboardMapping": True,
     }

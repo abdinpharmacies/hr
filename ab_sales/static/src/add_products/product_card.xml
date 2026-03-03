@@ -23,11 +23,12 @@
                             <i class="fa fa-barcode" aria-hidden="true"/>
                             <small class="text-truncate" t-esc="p.code || ''"/>
                         </div>
-                        <div class="d-inline-flex align-items-center gap-1 text-muted">
-                            <i class="fa fa-shopping-cart" aria-hidden="true" title="Balance"/>
+                        <div class="d-inline-flex align-items-center gap-1 text-muted ab_pos_product_card_pos_balance">
                             <t t-if="p.pos_balance !== undefined and p.pos_balance !== null">
-                                <small t-esc="formatQty(p.pos_balance)"/>
+                                <small class="ab_pos_product_card_pos_balance_text" t-esc="formatQty(p.pos_balance)"/>
                             </t>
+                            <i class="fa fa-shopping-cart ab_pos_product_card_pos_balance_icon" aria-hidden="true"
+                               title="Balance"/>
                         </div>
                     </div>
                     <div class="d-flex align-items-center gap-1 flex-wrap">
@@ -67,9 +68,9 @@
                                 <span style="cursor:pointer;"
                                       t-attf-class="#{(p.balance || 0) > 0 ? 'fw-semibold text-success' : 'text-muted'}"
                                       t-esc="formatQty(p.balance || 0)"/>
-                                <i style="cursor:pointer;"
-                                   t-attf-class="#{(p.balance || 0) > 0 ? 'fa fa-cubes text-success' : 'fa fa-cubes text-muted'}"
-                                   aria-hidden="true"/>
+                                        <i style="cursor:pointer;"
+                                           t-attf-class="#{(p.balance || 0) > 0 ? 'fa fa-cubes text-success' : 'fa fa-cubes text-muted'}"
+                                           aria-hidden="true"/>
                             </button>
                         </div>
                     </div>

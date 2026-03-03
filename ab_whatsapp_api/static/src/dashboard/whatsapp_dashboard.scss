@@ -535,6 +535,11 @@
   overflow: hidden;
 }
 
+.o_ab_whatsapp_dashboard .abwa-template-modal-card {
+  width: 96vw;
+  max-width: 620px;
+}
+
 .o_ab_whatsapp_dashboard .abwa-modal-top {
   border-bottom: 1px solid var(--abwa-line);
   padding: 12px 14px;
@@ -576,6 +581,80 @@
   gap: 8px;
 }
 
+.o_ab_whatsapp_dashboard .abwa-template-preview {
+  margin-top: 10px;
+  border: 1px solid var(--abwa-line);
+  border-radius: 9px;
+  padding: 10px;
+  background: #f8fbff;
+}
+
+.o_ab_whatsapp_dashboard .abwa-template-preview p {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.86rem;
+}
+
+.o_ab_whatsapp_dashboard .abwa-template-meta {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.o_ab_whatsapp_dashboard .abwa-template-tag {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid rgba(16, 42, 67, 0.16);
+  background: rgba(15, 140, 124, 0.1);
+  color: #0b5f52;
+}
+
+.o_ab_whatsapp_dashboard .abwa-template-tag.muted {
+  background: rgba(96, 112, 137, 0.15);
+  color: #445168;
+}
+
+.o_ab_whatsapp_dashboard .abwa-template-warning {
+  margin-top: 10px;
+  border: 1px solid #f0c36d;
+  background: #fff7e5;
+  color: #7a5300;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.83rem;
+}
+
+.o_ab_whatsapp_dashboard .abwa-template-params {
+  margin-top: 10px;
+  border: 1px solid var(--abwa-line);
+  border-radius: 9px;
+  padding: 10px;
+  background: #ffffff;
+}
+
+.o_ab_whatsapp_dashboard .abwa-template-form {
+  border: 1px solid var(--abwa-line);
+  border-radius: 9px;
+  padding: 10px;
+  background: #f8fbff;
+}
+
+.o_ab_whatsapp_dashboard .abwa-template-form-grid {
+  margin-top: 4px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.o_ab_whatsapp_dashboard .abwa-template-actions {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
 @media (max-width: 1140px) {
   .o_ab_whatsapp_dashboard .abwa-compose-actions {
     justify-content: flex-start;
@@ -602,5 +681,13 @@
   .o_ab_whatsapp_dashboard .abwa-compose-actions {
     justify-content: flex-start;
     flex-wrap: wrap;
+  }
+
+  .o_ab_whatsapp_dashboard .abwa-template-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .o_ab_whatsapp_dashboard .abwa-template-actions {
+    grid-template-columns: 1fr;
   }
 }
