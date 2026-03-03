@@ -17,6 +17,12 @@
                   action="tools_type_action"
                   groups="ab_employee_tools.group_ab_employee_tools_admin,ab_employee_tools.group_ab_employee_tools_user,ab_employee_tools.group_ab_employee_tools_ro"
                   sequence="20"/>
+        <menuitem id="ab_employee_tools_menu_inventory"
+                  name="Tools Inventory"
+                  parent="ab_employee_tools_menu_root"
+                  action="employee_tools_inventory_move_action"
+                  groups="ab_employee_tools.group_ab_employee_tools_admin,ab_employee_tools.group_ab_employee_tools_user,ab_employee_tools.group_ab_employee_tools_ro"
+                  sequence="30"/>
 
     </data>
 </odoo>

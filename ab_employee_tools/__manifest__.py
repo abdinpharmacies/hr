@@ -9,6 +9,7 @@
         'security/record_rules.xml',
         'security/ir.model.access.csv',
         'views/tools_type_views.xml',
+        'views/inventory_move_views.xml',
         'views/employee_tools_views.xml',
         'views/menus.xml',
     ],

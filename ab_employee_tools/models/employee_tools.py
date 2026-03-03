@@ -77,7 +77,18 @@ class EmployeeTools(models.Model):
 
     def action_submit(self):
         self._check_delivery_allowed()
+        move_model = self.env["ab_employee_tools.inventory_move"]
         for rec in self:
+            for line in rec.line_ids:
+                qty = line.no_of_units or 0
+                if qty:
+                    move_model.create(
+                        {
+                            "movement_type": "issue",
+                            "type_id": line.type_id.id,
+                            "quantity": qty,
+                        }
+                    )
             rec.status = "delivered"
 
     def _check_delivery_allowed(self):
