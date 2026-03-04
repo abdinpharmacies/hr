@@ -636,6 +636,91 @@ class AbSalesBillWizardAction extends Component {
         const isPos = format === "pos_80mm";
         const widthStyle = isPos ? "width:80mm;" : "width:210mm;";
         const fontSize = isPos ? "10px" : "12px";
+        const widthChars = isPos ? 48 : 80;
+        const qtyCol = isPos ? 5 : 9;
+        const priceCol = isPos ? 6 : 9;
+        const totalCol = isPos ? 6 : 9;
+        const itemCol = Math.max(12, widthChars - qtyCol - priceCol - totalCol - 3);
+        const divider = ".".repeat(widthChars);
+        const lines = String(receiptText || "").replaceAll("\r", "").split("\n");
+        const itemHeaderRegex = /^\s*Item\s+Qty\s+Price\s+Total\s*$/;
+        const codeRegex = /^[A-Za-z0-9._-]{2,30}$/;
+
+        const renderPlainLine = (line) => `<div class="line">${escapeHtml(line || "")}</div>`;
+        const renderFirstItemLine = (line) => {
+            if (!line || line.length < itemCol + 2) {
+                return `<div class="line line-item-name">${escapeHtml(line || "")}</div>`;
+            }
+            const item = (line || "").slice(0, itemCol);
+            const qty = (line || "").slice(itemCol + 1, itemCol + 1 + qtyCol).trim();
+            const price = (line || "").slice(itemCol + 2 + qtyCol, itemCol + 2 + qtyCol + priceCol).trim();
+            const total = (line || "").slice(itemCol + 3 + qtyCol + priceCol, itemCol + 3 + qtyCol + priceCol + totalCol).trim();
+            return `<div class="line"><span class="line-item-name">${escapeHtml(item)}</span> <span class="line-col qty">${escapeHtml(qty)}</span> <span class="line-col price">${escapeHtml(price)}</span> <span class="line-col total">${escapeHtml(total)}</span></div>`;
+        };
+        const renderItemEntry = (entryLines) => {
+            if (!entryLines.length) {
+                return "";
+            }
+            const out = [renderFirstItemLine(entryLines[0])];
+            for (const extra of entryLines.slice(1)) {
+                const trimmed = String(extra || "").trim();
+                if (!trimmed) {
+                    out.push(renderPlainLine(""));
+                    continue;
+                }
+                if (/^Sold without balance$/i.test(trimmed) || codeRegex.test(trimmed)) {
+                    out.push(renderPlainLine(extra));
+                } else {
+                    out.push(`<div class="line line-item-name">${escapeHtml(extra || "")}</div>`);
+                }
+            }
+            return out.join("");
+        };
+
+        const rendered = [];
+        let inItems = false;
+        let itemHeaderSeen = false;
+        let currentEntry = [];
+        const flushEntry = () => {
+            if (!currentEntry.length) {
+                return;
+            }
+            rendered.push(renderItemEntry(currentEntry));
+            currentEntry = [];
+        };
+
+        for (const rawLine of lines) {
+            const line = String(rawLine || "");
+            if (!itemHeaderSeen && itemHeaderRegex.test(line)) {
+                itemHeaderSeen = true;
+                rendered.push(renderPlainLine(line));
+                continue;
+            }
+            if (itemHeaderSeen && !inItems && line === divider) {
+                inItems = true;
+                rendered.push(renderPlainLine(line));
+                continue;
+            }
+            if (inItems) {
+                if (line === divider) {
+                    flushEntry();
+                    inItems = false;
+                    rendered.push(renderPlainLine(line));
+                    continue;
+                }
+                if (!line.trim()) {
+                    flushEntry();
+                    rendered.push(renderPlainLine(line));
+                    continue;
+                }
+                currentEntry.push(line);
+                continue;
+            }
+            rendered.push(renderPlainLine(line));
+        }
+        flushEntry();
+        const renderedLinesHtml = rendered.join("");
+
         return `<!doctype html>
 <html>
 <head>
@@ -653,19 +738,38 @@ class AbSalesBillWizardAction extends Component {
     }
     pre {
         margin: 0;
-        white-space: pre;
-        overflow-x: hidden;
+        display: none;
+    }
+    .text-lines {
+        overflow-x: auto;
         font-family: "Courier New", monospace;
         font-size: ${fontSize};
         line-height: 1.35;
-        font-weight: 700;
+        font-weight: 400;
         color: #111;
+    }
+    .line {
+        white-space: pre;
+    }
+    .line-item-name {
+        font-weight: 700;
+    }
+    .line-col {
+        display: inline-block;
+        text-align: right;
+    }
+    .line-col.qty { width: ${qtyCol}ch; }
+    .line-col.price { width: ${priceCol}ch; }
+    .line-col.total { width: ${totalCol}ch; }
+    .line > .line-item-name:first-child {
+        display: inline-block;
+        width: ${itemCol}ch;
     }
 </style>
 </head>
 <body>
     <div class="receipt-wrap">
-        <pre>${escapeHtml(receiptText || "")}</pre>
+        <div class="text-lines">${renderedLinesHtml}</div>
     </div>
 </body>
 </html>`;
