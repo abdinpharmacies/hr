@@ -388,6 +388,7 @@ class AbdinSalesReturnHeader(models.Model):
             'type': 'ir.actions.act_window',
             'res_model': 'ab_sales_return_header',
             'view_mode': 'form',
+            'views': [[False, 'form']],
             'res_id': self.id,
             'target': target,
         }
@@ -851,6 +852,7 @@ class AbdinSalesReturnHeader(models.Model):
             'type': 'ir.actions.act_window',
             'res_model': 'ab_sales_return_header',
             'view_mode': 'form',
+            'views': [[False, 'form']],
             'res_id': self.id,
             'target': target,
         }

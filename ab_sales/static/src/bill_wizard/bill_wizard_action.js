@@ -1,7 +1,7 @@
 /** @odoo-module **/
 
 import {registry} from "@web/core/registry";
-import {Component, onMounted, onWillStart, onWillUnmount, useRef, useState} from "@odoo/owl";
+import {Component, onMounted, onWillStart, useRef, useState} from "@odoo/owl";
 import {useService} from "@web/core/utils/hooks";
 
 const escapeHtml = (raw) =>
@@ -20,11 +20,22 @@ class AbSalesBillWizardAction extends Component {
         this.action = useService("action");
         this.notification = useService("notification");
 
-        this.searchInputRef = useRef("searchInput");
-        this._searchTimer = null;
+        this.productSearchInputRef = useRef("productSearchInput");
 
         this.state = useState({
-            query: "",
+            filters: {
+                productQuery: "",
+                customerQuery: "",
+                eplusSerial: "",
+                dateStart: "",
+                dateEnd: "",
+            },
+            pagination: {
+                page: 1,
+                perPage: 20,
+                pageCount: 1,
+                totalCount: 0,
+            },
             items: [],
             selectedId: null,
             details: null,
@@ -36,7 +47,12 @@ class AbSalesBillWizardAction extends Component {
             openingReturn: false,
         });
 
-        this.onSearchInput = this.onSearchInput.bind(this);
+        this.onFilterInput = this.onFilterInput.bind(this);
+        this.onFilterKeydown = this.onFilterKeydown.bind(this);
+        this.applyFilters = this.applyFilters.bind(this);
+        this.resetFilters = this.resetFilters.bind(this);
+        this.goToPreviousPage = this.goToPreviousPage.bind(this);
+        this.goToNextPage = this.goToNextPage.bind(this);
         this.loadBills = this.loadBills.bind(this);
         this.selectBill = this.selectBill.bind(this);
         this.loadDetails = this.loadDetails.bind(this);
@@ -50,29 +66,43 @@ class AbSalesBillWizardAction extends Component {
             await this.loadBills();
         });
         onMounted(() => {
-            this.searchInputRef.el?.focus?.();
-        });
-        onWillUnmount(() => {
-            if (this._searchTimer) {
-                clearTimeout(this._searchTimer);
-                this._searchTimer = null;
-            }
+            this.productSearchInputRef.el?.focus?.();
         });
     }
 
-    async loadBills() {
+    _searchPayload(page = null) {
+        const targetPage = Math.max(1, parseInt(page || this.state.pagination.page || 1, 10) || 1);
+        return {
+            product_query: (this.state.filters.productQuery || "").trim(),
+            customer_query: (this.state.filters.customerQuery || "").trim(),
+            eplus_serial: (this.state.filters.eplusSerial || "").trim(),
+            date_start: this.state.filters.dateStart || false,
+            date_end: this.state.filters.dateEnd || false,
+            page: targetPage,
+            per_page: 20,
+        };
+    }
+
+    async loadBills({page = null} = {}) {
         if (this.state.loadingList) {
             return;
         }
         this.state.loadingList = true;
         try {
-            const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_search", [], {
-                query: this.state.query || "",
-                limit: 80,
-            });
+            const result = await this.orm.call(
+                "ab_sales_ui_api",
+                "bill_wizard_search",
+                [],
+                this._searchPayload(page)
+            );
             const items = Array.isArray(result?.items) ? result.items : [];
             this.state.items = items;
             this.state.isSearch = !!result?.is_search;
+            const pagination = result?.pagination || {};
+            this.state.pagination.page = Math.max(1, parseInt(pagination.page || 1, 10) || 1);
+            this.state.pagination.perPage = Math.max(1, parseInt(pagination.per_page || 20, 10) || 20);
+            this.state.pagination.pageCount = Math.max(1, parseInt(pagination.page_count || 1, 10) || 1);
+            this.state.pagination.totalCount = Math.max(0, parseInt(pagination.total_count || 0, 10) || 0);
 
             const selectedStillExists = items.some((row) => row.id === this.state.selectedId);
             if (!selectedStillExists) {
@@ -91,14 +121,55 @@ class AbSalesBillWizardAction extends Component {
         }
     }
 
-    onSearchInput(ev) {
-        this.state.query = ev.target.value || "";
-        if (this._searchTimer) {
-            clearTimeout(this._searchTimer);
+    onFilterInput(filterKey, ev) {
+        if (!Object.prototype.hasOwnProperty.call(this.state.filters, filterKey)) {
+            return;
         }
-        this._searchTimer = setTimeout(() => {
-            this.loadBills();
-        }, 220);
+        this.state.filters[filterKey] = ev.target.value || "";
+    }
+
+    onFilterKeydown(ev) {
+        if (ev.key !== "Enter") {
+            return;
+        }
+        ev.preventDefault();
+        this.applyFilters();
+    }
+
+    async applyFilters() {
+        await this.loadBills({page: 1});
+    }
+
+    async resetFilters() {
+        this.state.filters.productQuery = "";
+        this.state.filters.customerQuery = "";
+        this.state.filters.eplusSerial = "";
+        this.state.filters.dateStart = "";
+        this.state.filters.dateEnd = "";
+        await this.loadBills({page: 1});
+    }
+
+    async goToPreviousPage() {
+        if (this.state.loadingList) {
+            return;
+        }
+        const current = this.state.pagination.page || 1;
+        if (current <= 1) {
+            return;
+        }
+        await this.loadBills({page: current - 1});
+    }
+
+    async goToNextPage() {
+        if (this.state.loadingList) {
+            return;
+        }
+        const current = this.state.pagination.page || 1;
+        const maxPage = this.state.pagination.pageCount || 1;
+        if (current >= maxPage) {
+            return;
+        }
+        await this.loadBills({page: current + 1});
     }
 
     async selectBill(billId) {

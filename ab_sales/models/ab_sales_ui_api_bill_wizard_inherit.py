@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
-from datetime import timedelta
+import math
+from datetime import datetime, time, timedelta
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
@@ -10,54 +11,116 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     _inherit = "ab_sales_ui_api"
 
     @api.model
-    def _bill_wizard_domain(self, query=""):
-        query = (query or "").strip()
-        domain = fields.Domain("status", "in", ["pending", "saved"])
+    def _bill_wizard_like(self, value):
+        value = " ".join(str(value or "").strip().split())
+        if not value:
+            return ""
+        return "%" + value.replace("*", "%").replace(" ", "%") + "%"
 
-        if not query:
+    @api.model
+    def _bill_wizard_domain(self, product_query="", customer_query="", date_start=False, date_end=False, eplus_serial=""):
+        domain = fields.Domain("status", "in", ["pending", "saved"])
+        is_search = False
+
+        product_query = " ".join(str(product_query or "").strip().split())
+        if product_query:
+            is_search = True
+            query_like = self._bill_wizard_like(product_query)
+            Product = self.env["ab_product"]
+            product_domain = fields.Domain("code", "=ilike", product_query) | fields.Domain("name", "=ilike", query_like)
+            if "product_card_name" in Product._fields:
+                product_domain |= fields.Domain("product_card_name", "=ilike", query_like)
+            product_ids = Product.search(list(product_domain), limit=400).ids
+            if not product_ids:
+                domain &= fields.Domain("id", "=", 0)
+            else:
+                domain &= fields.Domain("line_ids.product_id", "in", product_ids)
+
+        customer_query = " ".join(str(customer_query or "").strip().split())
+        if customer_query:
+            is_search = True
+            customer_like = self._bill_wizard_like(customer_query)
+            customer_domain = (
+                fields.Domain("bill_customer_name", "=ilike", customer_like)
+                | fields.Domain("new_customer_name", "=ilike", customer_like)
+                | fields.Domain("bill_customer_phone", "=ilike", customer_like)
+                | fields.Domain("new_customer_phone", "=ilike", customer_like)
+                | fields.Domain("customer_id.name", "=ilike", customer_like)
+                | fields.Domain("customer_id.mobile_phone", "=ilike", customer_like)
+                | fields.Domain("customer_id.work_phone", "=ilike", customer_like)
+                | fields.Domain("customer_id.delivery_phone", "=ilike", customer_like)
+            )
+            domain &= customer_domain
+
+        eplus_serial = str(eplus_serial or "").strip()
+        if eplus_serial:
+            is_search = True
+            if not eplus_serial.isdigit():
+                domain &= fields.Domain("id", "=", 0)
+            else:
+                domain &= fields.Domain("eplus_serial", "=", int(eplus_serial))
+
+        start_date = False
+        end_date = False
+        if date_start:
+            try:
+                start_date = fields.Date.to_date(date_start)
+            except Exception:
+                start_date = False
+        if date_end:
+            try:
+                end_date = fields.Date.to_date(date_end)
+            except Exception:
+                end_date = False
+
+        if start_date or end_date:
+            is_search = True
+        if start_date and end_date and end_date < start_date:
+            start_date, end_date = end_date, start_date
+        if start_date:
+            domain &= fields.Domain("create_date", ">=", datetime.combine(start_date, time.min))
+        if end_date:
+            domain &= fields.Domain("create_date", "<=", datetime.combine(end_date, time.max))
+
+        if not is_search:
             cutoff = fields.Datetime.now() - timedelta(hours=1)
             domain &= fields.Domain("create_date", ">=", cutoff)
-            return list(domain)
-
-        query_domains = []
-        if query.isdigit():
-            query_num = int(query)
-            query_domains.append(fields.Domain("eplus_serial", "=", query_num))
-            query_domains.append(fields.Domain("id", "=", query_num))
-
-        Product = self.env["ab_product"]
-        product_domain = fields.Domain("name", "ilike", query) | fields.Domain("code", "ilike", query)
-        if "product_card_name" in Product._fields:
-            product_domain |= fields.Domain("product_card_name", "ilike", query)
-        product_ids = Product.search(list(product_domain), limit=120).ids
-        if product_ids:
-            query_domains.append(fields.Domain("line_ids.product_id", "in", product_ids))
-
-        if not query_domains:
-            domain &= fields.Domain("id", "=", 0)
-            return list(domain)
-
-        search_domain = query_domains[0]
-        for clause in query_domains[1:]:
-            search_domain |= clause
-        domain &= search_domain
-        return list(domain)
+        return list(domain), is_search
 
     @api.model
     def _bill_wizard_header_payload(self, header):
+        customer_name = (header.bill_customer_name or "").strip() or (header.customer_id.display_name or "")
+        customer_phone = (
+            (header.bill_customer_phone or "").strip()
+            or (header.new_customer_phone or "").strip()
+            or (header.customer_mobile or "").strip()
+            or (header.customer_phone or "").strip()
+        )
+        customer_address = (
+            (header.bill_customer_address or "").strip()
+            or (header.invoice_address or "").strip()
+            or (header.customer_address or "").strip()
+            or (header.new_customer_address or "").strip()
+        )
         return {
             "id": int(header.id),
             "eplus_serial": int(header.eplus_serial or 0),
             "status": header.status or "",
             "store_id": header.store_id.id if header.store_id else False,
             "store_name": header.store_id.display_name if header.store_id else "",
-            "customer_name": (header.bill_customer_name or "").strip() or (header.customer_id.display_name or ""),
-            "customer_phone": (header.bill_customer_phone or "").strip(),
+            "customer_name": customer_name,
+            "customer_phone": customer_phone,
+            "customer_address": customer_address,
             "number_of_products": int(header.number_of_products or 0),
             "total_price": float(header.total_price or 0.0),
             "total_net_amount": float(header.total_net_amount or 0.0),
             "notes": (header.description or "").strip(),
             "create_date": header.create_date,
+            "created_uid": (
+                f"{header.create_uid.display_name} ({header.create_uid.id})"
+                if header.create_uid
+                else ""
+            ),
             "can_return": bool(header.eplus_serial and header.status in ("pending", "saved")),
         }
 
@@ -78,14 +141,63 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         return header
 
     @api.model
-    def bill_wizard_search(self, query="", limit=40):
-        domain = self._bill_wizard_domain(query=query)
-        limit = max(1, min(200, int(limit or 40)))
-        headers = self.env["ab_sales_header"].search(domain, order="create_date desc, id desc", limit=limit)
+    def bill_wizard_search(
+        self,
+        product_query="",
+        customer_query="",
+        date_start=False,
+        date_end=False,
+        eplus_serial="",
+        page=1,
+        per_page=20,
+        query="",
+        limit=0,
+    ):
+        legacy_query = (query or "").strip()
+        if legacy_query and not any([product_query, customer_query, date_start, date_end, eplus_serial]):
+            if legacy_query.isdigit():
+                eplus_serial = legacy_query
+            else:
+                product_query = legacy_query
+
+        domain, is_search = self._bill_wizard_domain(
+            product_query=product_query,
+            customer_query=customer_query,
+            date_start=date_start,
+            date_end=date_end,
+            eplus_serial=eplus_serial,
+        )
+        per_page = 20
+        try:
+            page = int(page or 1)
+        except Exception:
+            page = 1
+        page = max(page, 1)
+
+        Header = self.env["ab_sales_header"]
+        total_count = Header.search_count(domain)
+        page_count = max(1, int(math.ceil(total_count / float(per_page)))) if total_count else 1
+        if page > page_count:
+            page = page_count
+        offset = (page - 1) * per_page if total_count else 0
+
+        headers = Header.search(domain, order="create_date desc, id desc", limit=per_page, offset=offset)
         return {
             "items": [self._bill_wizard_header_payload(h) for h in headers],
-            "query": (query or "").strip(),
-            "is_search": bool((query or "").strip()),
+            "is_search": bool(is_search),
+            "filters": {
+                "product_query": (product_query or "").strip(),
+                "customer_query": (customer_query or "").strip(),
+                "date_start": date_start or False,
+                "date_end": date_end or False,
+                "eplus_serial": (eplus_serial or "").strip(),
+            },
+            "pagination": {
+                "page": page,
+                "per_page": per_page,
+                "page_count": page_count,
+                "total_count": total_count,
+            },
         }
 
     @api.model
@@ -99,18 +211,18 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                     "line_id": int(line.id),
                     "product_id": line.product_id.id if line.product_id else False,
                     "product_name": line.product_id.display_name if line.product_id else "",
-                    "product_code": line.product_code or "",
+                    "product_code": line.product_code or (line.product_id.code if line.product_id else ""),
                     "qty": float(line.qty or 0.0),
                     "sell_price": float(line.sell_price or 0.0),
                     "net_amount": float(line.net_amount or 0.0),
                     "balance": float(line.balance or 0.0),
                     "unavailable_reason": line.unavailable_reason or "",
                     "unavailable_reason_other": line.unavailable_reason_other or "",
+                    "sold_without_balance": bool(line.products_not_exist),
                 }
             )
 
         payload = self._bill_wizard_header_payload(header)
-        payload["customer_address"] = (header.bill_customer_address or "").strip()
         payload["lines"] = line_items
         return payload
 
