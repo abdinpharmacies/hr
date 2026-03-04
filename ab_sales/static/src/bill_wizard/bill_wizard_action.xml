@@ -1,5 +1,52 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
+    <t t-name="ab_sales.BillWizardPrintDialog">
+        <Dialog title="'Print Receipt'" size="'md'">
+            <div class="d-flex flex-column gap-3">
+                <div>
+                    <label class="form-label">Paper Size</label>
+                    <select class="form-select"
+                            t-att-value="state.printFormat"
+                            t-on-input="onFormatInput">
+                        <option value="a4">A4</option>
+                        <option value="pos_80mm">POS 80mm</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label">Printer</label>
+                    <div class="d-flex gap-2">
+                        <select class="form-select"
+                                t-att-value="state.printerName"
+                                t-on-input="onPrinterInput">
+                            <option value="">System dialog (choose on print)</option>
+                            <t t-foreach="state.availablePrinters || []" t-as="printerName" t-key="printerName">
+                                <option t-att-value="printerName" t-esc="printerName"/>
+                            </t>
+                        </select>
+                        <button class="btn btn-outline-secondary"
+                                type="button"
+                                t-att-disabled="state.loadingPrinters"
+                                t-on-click="refreshPrinters">
+                            Refresh
+                        </button>
+                    </div>
+                    <div class="form-text">
+                        Selected printer is saved as default for next print operations.
+                    </div>
+                </div>
+                <div class="d-flex justify-content-end gap-2">
+                    <button class="btn btn-secondary" type="button" t-on-click="cancel">Cancel</button>
+                    <button class="btn btn-primary"
+                            type="button"
+                            t-att-disabled="state.saving"
+                            t-on-click="confirm">
+                        Print
+                    </button>
+                </div>
+            </div>
+        </Dialog>
+    </t>
+
     <t t-name="ab_sales.BillWizardAction">
         <div class="o_ab_sales_bill_wizard">
             <div class="o_ab_sales_bill_wizard_header">

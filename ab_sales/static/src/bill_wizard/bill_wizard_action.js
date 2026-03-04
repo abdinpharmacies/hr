@@ -2,6 +2,7 @@
 
 import {registry} from "@web/core/registry";
 import {Component, onMounted, onWillStart, useRef, useState} from "@odoo/owl";
+import {Dialog} from "@web/core/dialog/dialog";
 import {useService} from "@web/core/utils/hooks";
 
 const escapeHtml = (raw) =>
@@ -12,6 +13,95 @@ const escapeHtml = (raw) =>
         .replaceAll('"', "&quot;")
         .replaceAll("'", "&#39;");
 
+const formatReceiptText = (raw) => {
+    const text = String(raw || "").trim();
+    if (!text) {
+        return "";
+    }
+    return escapeHtml(text).replace(/\r?\n/g, "<br/>");
+};
+
+class AbSalesBillWizardPrintDialog extends Component {
+    static template = "ab_sales.BillWizardPrintDialog";
+    static components = {Dialog};
+    static props = {
+        printerName: {type: String, optional: true},
+        printFormat: {type: String, optional: true},
+        availablePrinters: {type: Array, optional: true},
+        onRefreshPrinters: {type: Function, optional: true},
+        onConfirm: Function,
+        close: Function,
+    };
+
+    setup() {
+        const initialPrinterName = this.props.printerName || "";
+        const initialPrinters = Array.isArray(this.props.availablePrinters) ? [...this.props.availablePrinters] : [];
+        if (initialPrinterName && !initialPrinters.includes(initialPrinterName)) {
+            initialPrinters.unshift(initialPrinterName);
+        }
+        this.state = useState({
+            printerName: initialPrinterName,
+            printFormat: this.props.printFormat || "a4",
+            availablePrinters: initialPrinters,
+            loadingPrinters: false,
+            saving: false,
+        });
+        this.onPrinterInput = this.onPrinterInput.bind(this);
+        this.onFormatInput = this.onFormatInput.bind(this);
+        this.refreshPrinters = this.refreshPrinters.bind(this);
+        this.confirm = this.confirm.bind(this);
+        this.cancel = this.cancel.bind(this);
+    }
+
+    onPrinterInput(ev) {
+        this.state.printerName = ev.target.value || "";
+    }
+
+    onFormatInput(ev) {
+        const value = String(ev.target.value || "a4").trim();
+        this.state.printFormat = value === "pos_80mm" ? "pos_80mm" : "a4";
+    }
+
+    async refreshPrinters() {
+        if (!this.props.onRefreshPrinters || this.state.loadingPrinters) {
+            return;
+        }
+        this.state.loadingPrinters = true;
+        try {
+            const printers = await this.props.onRefreshPrinters();
+            this.state.availablePrinters = Array.isArray(printers) ? printers : [];
+        } finally {
+            this.state.loadingPrinters = false;
+        }
+    }
+
+    async confirm() {
+        if (this.state.saving) {
+            return;
+        }
+        this.state.saving = true;
+        try {
+            if (this.props.onConfirm) {
+                await this.props.onConfirm({
+                    printerName: this.state.printerName || "",
+                    printFormat: this.state.printFormat || "a4",
+                });
+            }
+            if (this.props.close) {
+                this.props.close();
+            }
+        } finally {
+            this.state.saving = false;
+        }
+    }
+
+    cancel() {
+        if (this.props.close) {
+            this.props.close();
+        }
+    }
+}
+
 class AbSalesBillWizardAction extends Component {
     static template = "ab_sales.BillWizardAction";
 
@@ -19,6 +109,7 @@ class AbSalesBillWizardAction extends Component {
         this.orm = useService("orm");
         this.action = useService("action");
         this.notification = useService("notification");
+        this.dialog = useService("dialog");
 
         this.productSearchInputRef = useRef("productSearchInput");
 
@@ -45,6 +136,12 @@ class AbSalesBillWizardAction extends Component {
             loadingDetails: false,
             savingNotes: false,
             openingReturn: false,
+            loadingPrintOptions: false,
+            printerName: "",
+            receiptHeader: "Sales Receipt",
+            receiptFooter: "Thank you.",
+            availablePrinters: [],
+            defaultPrintFormat: "a4",
         });
 
         this.onFilterInput = this.onFilterInput.bind(this);
@@ -59,10 +156,13 @@ class AbSalesBillWizardAction extends Component {
         this.saveNotes = this.saveNotes.bind(this);
         this.openReturn = this.openReturn.bind(this);
         this.printReceipt = this.printReceipt.bind(this);
+        this.loadPrintOptions = this.loadPrintOptions.bind(this);
+        this.openPrintDialog = this.openPrintDialog.bind(this);
         this.formatMoney = this.formatMoney.bind(this);
         this.formatDateTime = this.formatDateTime.bind(this);
 
         onWillStart(async () => {
+            await this.loadPrintOptions({silent: true});
             await this.loadBills();
         });
         onMounted(() => {
@@ -130,6 +230,34 @@ class AbSalesBillWizardAction extends Component {
             }
         }
         return fallback;
+    }
+
+    async loadPrintOptions({silent = false} = {}) {
+        if (this.state.loadingPrintOptions) {
+            return this.state.availablePrinters;
+        }
+        this.state.loadingPrintOptions = true;
+        try {
+            const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_get_print_options", [], {});
+            this.state.printerName = (result?.printer_name || "").trim();
+            this.state.receiptHeader = result?.receipt_header || "Sales Receipt";
+            this.state.receiptFooter = result?.receipt_footer || "Thank you.";
+            const printers = (Array.isArray(result?.available_printers) ? result.available_printers : [])
+                .map((name) => String(name || "").trim())
+                .filter((name) => !!name);
+            if (this.state.printerName && !printers.includes(this.state.printerName)) {
+                printers.unshift(this.state.printerName);
+            }
+            this.state.availablePrinters = printers;
+            return this.state.availablePrinters;
+        } catch (err) {
+            if (!silent) {
+                this.notification.add(this._getErrorMessage(err, "Failed to load printer options."), {type: "warning"});
+            }
+            return this.state.availablePrinters;
+        } finally {
+            this.state.loadingPrintOptions = false;
+        }
     }
 
     async loadBills({page = null} = {}) {
@@ -297,76 +425,259 @@ class AbSalesBillWizardAction extends Component {
         }
     }
 
-    printReceipt() {
+    _lineAmount(line) {
+        const qty = parseFloat(line?.qty || 0) || 0;
+        const price = parseFloat(line?.sell_price || 0) || 0;
+        const net = parseFloat(line?.net_amount || NaN);
+        if (Number.isFinite(net)) {
+            return net;
+        }
+        return qty * price;
+    }
+
+    _buildA4ReceiptHtml(bill, options = {}) {
+        const lines = Array.isArray(bill?.lines) ? bill.lines : [];
+        const printerName = (options.printerName || "").trim();
+        const headerText = formatReceiptText(options.receiptHeader || this.state.receiptHeader || "Sales Receipt");
+        const footerText = formatReceiptText(options.receiptFooter || this.state.receiptFooter || "Thank you.");
+
+        let total = 0;
+        const linesHtml = lines
+            .map((line) => {
+                const amount = this._lineAmount(line);
+                total += amount;
+                return `
+                    <tr>
+                        <td>${escapeHtml(line.product_code || "")}</td>
+                        <td>${escapeHtml(line.product_name || "")}</td>
+                        <td style="text-align:right">${this.formatMoney(line.qty || 0)}</td>
+                        <td style="text-align:right">${this.formatMoney(line.sell_price || 0)}</td>
+                        <td style="text-align:right">${this.formatMoney(amount)}</td>
+                    </tr>
+                `;
+            })
+            .join("");
+
+        return `
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<title>Bill ${escapeHtml(bill.eplus_serial || bill.id)}</title>
+<style>
+    @page { size: A4; margin: 12mm; }
+    body { font-family: Segoe UI, Arial, sans-serif; color: #111; font-size: 12px; }
+    .header { margin-bottom: 10px; }
+    .title { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+    .meta div { margin-bottom: 2px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+    th, td { border: 1px solid #ddd; padding: 6px; }
+    th { background: #f8f8f8; text-align: left; }
+    .totals { margin-top: 12px; text-align: right; font-weight: 700; }
+    .footer { margin-top: 18px; text-align: center; color: #444; font-size: 11px; }
+</style>
+</head>
+<body>
+    <div class="header">
+        ${headerText ? `<div class="title">${headerText}</div>` : ""}
+        <div class="meta">
+            <div><strong>Bill:</strong> ${escapeHtml(bill.eplus_serial || bill.id)}</div>
+            <div><strong>Status:</strong> ${escapeHtml(bill.status || "")}</div>
+            <div><strong>Date:</strong> ${escapeHtml(this.formatDateTime(bill.create_date))}</div>
+            <div><strong>Store:</strong> ${escapeHtml(bill.store_name || "")}</div>
+            <div><strong>Customer:</strong> ${escapeHtml(bill.customer_name || "")}</div>
+            ${printerName ? `<div><strong>Printer:</strong> ${escapeHtml(printerName)}</div>` : ""}
+        </div>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>Code</th>
+                <th>Product</th>
+                <th>Qty</th>
+                <th>Price</th>
+                <th>Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            ${linesHtml}
+        </tbody>
+    </table>
+    <div class="totals">Net Total: ${escapeHtml(this.formatMoney(total))}</div>
+    ${footerText ? `<div class="footer">${footerText}</div>` : ""}
+    <script>
+        window.onload = function () { window.focus(); window.print(); };
+        window.onafterprint = function () { window.close(); };
+    </script>
+</body>
+</html>`;
+    }
+
+    _buildPosReceiptHtml(bill, options = {}) {
+        const lines = Array.isArray(bill?.lines) ? bill.lines : [];
+        const printerName = (options.printerName || "").trim();
+        const headerText = formatReceiptText(options.receiptHeader || this.state.receiptHeader || "Sales Receipt");
+        const footerText = formatReceiptText(options.receiptFooter || this.state.receiptFooter || "Thank you.");
+
+        let subtotal = 0;
+        const linesHtml = lines
+            .map((line) => {
+                const amount = this._lineAmount(line);
+                subtotal += amount;
+                return `
+                    <tr>
+                        <td class="col-item">
+                            <div class="item-name">${escapeHtml(line.product_name || "")}</div>
+                            <div class="item-code">${escapeHtml(line.product_code || "")}</div>
+                        </td>
+                        <td class="col-qty">${this.formatMoney(line.qty || 0)}</td>
+                        <td class="col-price">${this.formatMoney(line.sell_price || 0)}</td>
+                        <td class="col-total">${this.formatMoney(amount)}</td>
+                    </tr>
+                `;
+            })
+            .join("");
+
+        return `
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<title>Receipt</title>
+<style>
+    @page { size: 80mm auto; margin: 4mm; }
+    html, body { width: 80mm; margin: 0; padding: 0; }
+    body { font-family: "Courier New", monospace; font-size: 11px; color: #111; }
+    .receipt-header { text-align: center; font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+    .meta { font-size: 10px; display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+    .meta-row { display: flex; justify-content: space-between; gap: 6px; }
+    .divider { border-top: 1px dashed #333; margin: 6px 0; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { font-size: 10px; padding: 2px 0; vertical-align: top; }
+    th { text-align: left; font-weight: 700; border-bottom: 1px solid #333; padding-bottom: 4px; }
+    .col-item { width: 48%; }
+    .col-qty { width: 12%; text-align: right; }
+    .col-price { width: 18%; text-align: right; }
+    .col-total { width: 22%; text-align: right; }
+    .item-name { font-weight: 600; }
+    .item-code { font-size: 9px; color: #555; }
+    .totals { margin-top: 6px; font-size: 11px; }
+    .total-row { display: flex; justify-content: space-between; gap: 6px; margin: 2px 0; }
+    .total-row.bold { font-weight: 700; font-size: 12px; }
+    .receipt-footer { text-align: center; margin-top: 10px; font-size: 10px; }
+</style>
+</head>
+<body>
+    <div class="receipt">
+        ${headerText ? `<div class="receipt-header">${headerText}</div>` : ""}
+        <div class="meta">
+            <div class="meta-row"><span>Date</span><span>${escapeHtml(this.formatDateTime(bill.create_date))}</span></div>
+            <div class="meta-row"><span>Bill</span><span>${escapeHtml(bill.eplus_serial || bill.id)}</span></div>
+            <div class="meta-row"><span>Store</span><span>${escapeHtml(bill.store_name || "")}</span></div>
+            ${bill.customer_name ? `<div class="meta-row"><span>Customer</span><span>${escapeHtml(bill.customer_name)}</span></div>` : ""}
+            ${printerName ? `<div class="meta-row"><span>Printer</span><span>${escapeHtml(printerName)}</span></div>` : ""}
+        </div>
+        <div class="divider"></div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Item</th>
+                    <th class="col-qty">Qty</th>
+                    <th class="col-price">Price</th>
+                    <th class="col-total">Total</th>
+                </tr>
+            </thead>
+            <tbody>${linesHtml}</tbody>
+        </table>
+        <div class="divider"></div>
+        <div class="totals">
+            <div class="total-row"><span>Items</span><span>${lines.length}</span></div>
+            <div class="total-row bold"><span>Total</span><span>${this.formatMoney(subtotal)}</span></div>
+        </div>
+        ${footerText ? `<div class="receipt-footer">${footerText}</div>` : ""}
+    </div>
+    <script>
+        window.onload = function () { window.focus(); window.print(); };
+        window.onafterprint = function () { window.close(); };
+    </script>
+</body>
+</html>`;
+    }
+
+    _openPrintWindow(html, format = "a4") {
+        const specs = format === "pos_80mm" ? "width=360,height=900" : "width=900,height=720";
+        const win = window.open("", "_blank", specs);
+        if (!win) {
+            this.notification.add("Popup blocked. Allow popups to print.", {type: "warning"});
+            return;
+        }
+        win.document.open();
+        win.document.write(html);
+        win.document.close();
+    }
+
+    async _confirmPrintAndPrint(payload) {
+        const bill = this.state.details;
+        if (!bill) {
+            return;
+        }
+        const selectedPrinter = String(payload?.printerName || "").trim();
+        const printFormat = payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4";
+
+        if (selectedPrinter !== (this.state.printerName || "").trim()) {
+            try {
+                const result = await this.orm.call("ab_sales_ui_api", "set_printer_settings", [], {
+                    printer_name: selectedPrinter,
+                });
+                this.state.printerName = (result?.printer_name || selectedPrinter || "").trim();
+                this.state.receiptHeader = result?.receipt_header || this.state.receiptHeader;
+                this.state.receiptFooter = result?.receipt_footer || this.state.receiptFooter;
+                this.notification.add("Default printer updated.", {type: "success"});
+            } catch (err) {
+                this.notification.add(this._getErrorMessage(err, "Failed to save default printer."), {type: "danger"});
+            }
+        }
+
+        this.state.defaultPrintFormat = printFormat;
+        const html = printFormat === "pos_80mm"
+            ? this._buildPosReceiptHtml(bill, {
+                printerName: selectedPrinter || this.state.printerName || "",
+                receiptHeader: this.state.receiptHeader,
+                receiptFooter: this.state.receiptFooter,
+            })
+            : this._buildA4ReceiptHtml(bill, {
+                printerName: selectedPrinter || this.state.printerName || "",
+                receiptHeader: this.state.receiptHeader,
+                receiptFooter: this.state.receiptFooter,
+            });
+        this._openPrintWindow(html, printFormat);
+    }
+
+    async openPrintDialog() {
+        await this.loadPrintOptions({silent: true});
+        this.dialog.add(AbSalesBillWizardPrintDialog, {
+            printerName: this.state.printerName || "",
+            printFormat: this.state.defaultPrintFormat || "a4",
+            availablePrinters: this.state.availablePrinters || [],
+            onRefreshPrinters: async () => this.loadPrintOptions(),
+            onConfirm: async (payload) => {
+                await this._confirmPrintAndPrint(payload || {});
+            },
+        });
+    }
+
+    async printReceipt() {
         const bill = this.state.details;
         if (!bill) {
             this.notification.add("Select a bill first.", {type: "warning"});
             return;
         }
         const lines = Array.isArray(bill.lines) ? bill.lines : [];
-        const linesHtml = lines
-            .map(
-                (line) => `
-                    <tr>
-                        <td>${escapeHtml(line.product_code || "")}</td>
-                        <td>${escapeHtml(line.product_name || "")}</td>
-                        <td style="text-align:right">${this.formatMoney(line.qty || 0)}</td>
-                        <td style="text-align:right">${this.formatMoney(line.sell_price || 0)}</td>
-                        <td style="text-align:right">${this.formatMoney(line.net_amount || 0)}</td>
-                    </tr>
-                `
-            )
-            .join("");
-
-        const receiptHtml = `
-            <html>
-                <head>
-                    <title>Bill ${escapeHtml(bill.eplus_serial || bill.id)}</title>
-                    <style>
-                        body { font-family: Segoe UI, Arial, sans-serif; padding: 16px; color: #111; }
-                        h2 { margin: 0 0 8px 0; }
-                        .meta { margin-bottom: 12px; line-height: 1.5; }
-                        table { border-collapse: collapse; width: 100%; font-size: 12px; }
-                        th, td { border: 1px solid #ddd; padding: 6px; }
-                        th { background: #f8f8f8; text-align: left; }
-                        .totals { margin-top: 12px; font-weight: 700; }
-                    </style>
-                </head>
-                <body>
-                    <h2>Sales Bill Receipt</h2>
-                    <div class="meta">
-                        <div><strong>Bill:</strong> ${escapeHtml(bill.eplus_serial || bill.id)}</div>
-                        <div><strong>Status:</strong> ${escapeHtml(bill.status || "")}</div>
-                        <div><strong>Date:</strong> ${escapeHtml(this.formatDateTime(bill.create_date))}</div>
-                        <div><strong>Store:</strong> ${escapeHtml(bill.store_name || "")}</div>
-                        <div><strong>Customer:</strong> ${escapeHtml(bill.customer_name || "")}</div>
-                    </div>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Code</th>
-                                <th>Product</th>
-                                <th>Qty</th>
-                                <th>Price</th>
-                                <th>Net</th>
-                            </tr>
-                        </thead>
-                        <tbody>${linesHtml}</tbody>
-                    </table>
-                    <div class="totals">Net Total: ${escapeHtml(this.formatMoney(bill.total_net_amount || 0))}</div>
-                </body>
-            </html>
-        `;
-        const win = window.open("", "_blank", "width=900,height=720");
-        if (!win) {
-            this.notification.add("Popup blocked. Allow popups to print.", {type: "warning"});
+        if (!lines.length) {
+            this.notification.add("No lines to print.", {type: "warning"});
             return;
         }
-        win.document.open();
-        win.document.write(receiptHtml);
-        win.document.close();
-        win.focus();
-        win.print();
+        await this.openPrintDialog();
     }
 
     formatMoney(value) {

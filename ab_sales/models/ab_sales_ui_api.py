@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
 
+import os
+import shutil
+import subprocess
 from datetime import timedelta
 
 from odoo import api, fields, models, _
@@ -43,6 +46,83 @@ class AbSalesUiApi(models.TransientModel):
         if receipt_footer is not None:
             config.set_param(self._POS_RECEIPT_FOOTER_PARAM, (receipt_footer or "").strip())
         return self.get_printer_settings()
+
+    @api.model
+    def _list_available_printer_names(self):
+        names = []
+
+        if os.name == "nt":
+            try:
+                import win32print  # type: ignore
+
+                flags = win32print.PRINTER_ENUM_LOCAL | win32print.PRINTER_ENUM_CONNECTIONS
+                for row in win32print.EnumPrinters(flags):
+                    name = row[2] if len(row) > 2 else ""
+                    if name:
+                        names.append(str(name).strip())
+            except Exception:
+                try:
+                    result = subprocess.run(
+                        [
+                            "powershell",
+                            "-NoProfile",
+                            "-Command",
+                            "Get-Printer | Select-Object -ExpandProperty Name",
+                        ],
+                        capture_output=True,
+                        text=True,
+                        timeout=5,
+                        check=False,
+                    )
+                    if result.returncode == 0:
+                        for line in (result.stdout or "").splitlines():
+                            name = (line or "").strip()
+                            if name:
+                                names.append(name)
+                except Exception:
+                    pass
+        else:
+            try:
+                if shutil.which("lpstat"):
+                    result = subprocess.run(
+                        ["lpstat", "-a"],
+                        capture_output=True,
+                        text=True,
+                        timeout=5,
+                        check=False,
+                    )
+                    if result.returncode == 0:
+                        for line in (result.stdout or "").splitlines():
+                            text = (line or "").strip()
+                            if not text:
+                                continue
+                            name = text.split()[0]
+                            if name:
+                                names.append(name)
+            except Exception:
+                pass
+
+        seen = set()
+        unique = []
+        for name in names:
+            normalized = str(name or "").strip()
+            if not normalized:
+                continue
+            key = normalized.casefold()
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(normalized)
+        unique.sort(key=lambda n: n.casefold())
+        return unique
+
+    @api.model
+    def bill_wizard_get_print_options(self):
+        settings = self.get_printer_settings()
+        return {
+            **settings,
+            "available_printers": self._list_available_printer_names(),
+        }
 
     @api.model
     def _normalize_pos_ui_settings(self, settings):
