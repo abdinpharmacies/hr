@@ -8,6 +8,7 @@
                 <list string="Replica Databases" multi_edit="1">
                     <field name="name"/>
                     <field name="db_serial"/>
+                    <field name="return_allowed_days" optional="show"/>
                     <field name="default_sales_store_id" optional="show"/>
                     <field name="active" optional="show"/>
                 </list>
@@ -23,6 +24,7 @@
                         <group>
                             <field name="name"/>
                             <field name="db_serial" readonly="1"/>
+                            <field name="return_allowed_days"/>
                             <field name="active"/>
                         </group>
                         <group string="Sales Stores">

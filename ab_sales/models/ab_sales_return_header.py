@@ -4,7 +4,7 @@ from typing import Literal
 
 from odoo import api, fields, models
 from odoo.tools.translate import _
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 import decimal
 import logging
 
@@ -137,6 +137,32 @@ class AbdinSalesReturnHeader(models.Model):
             return "Saved"
         else:
             return "Pending"
+
+    def _validate_invoice_return_window(self, sth_id):
+        """Validate current invoice age against current replica return policy using Odoo create_date."""
+        self.ensure_one()
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        allowed_days = max(1, int((replica_db.return_allowed_days if replica_db else 14) or 14))
+        source_header = self.env['ab_sales_header'].sudo().search(
+            [
+                ('eplus_serial', '=', int(sth_id)),
+                ('store_id', '=', self.store_id.id),
+            ],
+            order='id desc',
+            limit=1,
+        )
+        if not source_header or not source_header.create_date:
+            raise UserError(_("Source invoice was not found in Odoo; cannot validate return period."))
+
+        now_date = fields.Datetime.context_timestamp(self, fields.Datetime.now()).date()
+        invoice_date = fields.Datetime.context_timestamp(self, source_header.create_date).date()
+        invoice_age_days = max((now_date - invoice_date).days, 0)
+        if invoice_age_days > allowed_days:
+            raise UserError(
+                _(
+                    "Return not allowed. Invoice age (%s days) exceeded allowed return period (%s days)."
+                ) % (invoice_age_days, allowed_days)
+            )
 
     def _get_return_adjustments(self, cur, sth_id, total_value, net_return):
         """
@@ -395,6 +421,8 @@ class AbdinSalesReturnHeader(models.Model):
                 raise UserError(_("Invoice does not Exist"))
             elif invoice_status == 'Pending':
                 raise UserError(_("Invoice is Pending. Save it first!"))
+
+            self._validate_invoice_return_window(sth_id=sth_id)
 
             emp_id = self.env['ab_sales_header']._get_eplus_emp_id()
             if not emp_id:
@@ -771,12 +799,18 @@ class AbdinSalesReturnHeader(models.Model):
             conn.commit()
             self.status = 'saved'
 
+        except (UserError, ValidationError):
+            try:
+                conn.rollback()
+            except Exception as e2:
+                _logger.warning(repr(e2))
+            raise
         except Exception as ex:
             try:
                 conn.rollback()
             except Exception as e2:
                 _logger.warning(repr(e2))
-            raise UserError(_("E-Plus return push failed: %s") % repr(ex))
+            raise UserError(_("E-Plus return push failed: %s") % str(ex))
         finally:
             pass
     def _validate_return(self):
