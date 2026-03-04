@@ -633,22 +633,32 @@ class AbSalesBillWizardAction extends Component {
     }
 
     _buildTextPreviewHtml(receiptText, format = "a4", title = "Sales Receipt") {
-        const widthStyle = format === "pos_80mm" ? "max-width:80mm;" : "max-width:210mm;";
+        const isPos = format === "pos_80mm";
+        const widthStyle = isPos ? "width:80mm;" : "width:210mm;";
+        const fontSize = isPos ? "10px" : "12px";
         return `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8"/>
 <title>${escapeHtml(title)}</title>
 <style>
-    body { margin: 0; padding: 12px; background: #f5f5f5; }
-    .receipt-wrap { margin: 0 auto; ${widthStyle} background: #fff; border: 1px solid #ddd; padding: 12px; }
+    body { margin: 0; padding: 8px; background: #f5f5f5; }
+    .receipt-wrap {
+        margin: 0 auto;
+        ${widthStyle}
+        background: #fff;
+        border: 1px solid #ddd;
+        box-sizing: border-box;
+        padding: 0 2mm 3mm 2mm;
+    }
     pre {
         margin: 0;
-        white-space: pre-wrap;
-        word-break: break-word;
+        white-space: pre;
+        overflow-x: hidden;
         font-family: "Courier New", monospace;
-        font-size: 12px;
+        font-size: ${fontSize};
         line-height: 1.35;
+        font-weight: 700;
         color: #111;
     }
 </style>

@@ -104,11 +104,26 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         width = max(20, int(width or 48))
         left_text = str(left or "")
         right_text = str(right or "")
+        max_right = max(1, width - 12)
+        if len(right_text) > max_right:
+            right_text = right_text[:max_right]
         max_left = max(1, width - len(right_text) - 1)
         if len(left_text) > max_left:
             left_text = left_text[:max_left]
         spaces = max(1, width - len(left_text) - len(right_text))
         return f"{left_text}{' ' * spaces}{right_text}"
+
+    @api.model
+    def _bill_wizard_truncate(self, value, max_len):
+        text = str(value or "")
+        max_len = int(max_len or 0)
+        if max_len <= 0:
+            return ""
+        if len(text) <= max_len:
+            return text
+        if max_len <= 3:
+            return text[:max_len]
+        return text[: max_len - 3] + "..."
 
     @api.model
     def _bill_wizard_build_print_text(
@@ -130,9 +145,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             date_local = dt_local.strftime("%Y-%m-%d %H:%M:%S")
 
         customer_name = (header.bill_customer_name or "").strip() or (header.customer_id.display_name or "")
-        qty_col = 7 if width <= 48 else 9
-        price_col = 7 if width <= 48 else 9
-        total_col = 7 if width <= 48 else 9
+        qty_col = 5 if width <= 48 else 9
+        price_col = 6 if width <= 48 else 9
+        total_col = 6 if width <= 48 else 9
         gaps = 3
         item_col = max(12, width - qty_col - price_col - total_col - gaps)
 
@@ -157,6 +172,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         out.append(self._bill_wizard_align_pair("Store", header.store_id.display_name if header.store_id else "", width))
         if customer_name:
             out.append(self._bill_wizard_align_pair("Customer", customer_name, width))
+        if header.create_uid:
+            out.append(self._bill_wizard_align_pair("Employee", str(header.create_uid.id), width))
         out.append(divider)
         out.append(_line_with_amounts("Item", "Qty", "Price", "Total"))
         out.append(divider)
@@ -170,6 +187,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             product_name = (line.product_id.display_name or "").strip()
             product_code = (line.product_code or (line.product_id.code if line.product_id else "") or "").strip()
             wrapped_name = textwrap.wrap(product_name, width=item_col) if product_name else [""]
+            if len(wrapped_name) > 3:
+                wrapped_name = wrapped_name[:3]
+                wrapped_name[-1] = self._bill_wizard_truncate(wrapped_name[-1], item_col)
             qty_text = self._bill_wizard_compact_money(qty)
             price_text = self._bill_wizard_compact_money(price)
             total_text = self._bill_wizard_compact_money(line_total)
