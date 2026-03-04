@@ -29,6 +29,7 @@ class AbSalesBillWizardPrintDialog extends Component {
         printFormat: {type: String, optional: true},
         availablePrinters: {type: Array, optional: true},
         onRefreshPrinters: {type: Function, optional: true},
+        onPreview: {type: Function, optional: true},
         onConfirm: Function,
         close: Function,
     };
@@ -49,6 +50,7 @@ class AbSalesBillWizardPrintDialog extends Component {
         this.onPrinterInput = this.onPrinterInput.bind(this);
         this.onFormatInput = this.onFormatInput.bind(this);
         this.refreshPrinters = this.refreshPrinters.bind(this);
+        this.preview = this.preview.bind(this);
         this.confirm = this.confirm.bind(this);
         this.cancel = this.cancel.bind(this);
     }
@@ -93,6 +95,16 @@ class AbSalesBillWizardPrintDialog extends Component {
         } finally {
             this.state.saving = false;
         }
+    }
+
+    async preview() {
+        if (this.state.saving || !this.props.onPreview) {
+            return;
+        }
+        await this.props.onPreview({
+            printerName: this.state.printerName || "",
+            printFormat: this.state.printFormat || "a4",
+        });
     }
 
     cancel() {
@@ -438,7 +450,6 @@ class AbSalesBillWizardAction extends Component {
 
     _buildA4ReceiptHtml(bill, options = {}) {
         const lines = Array.isArray(bill?.lines) ? bill.lines : [];
-        const printerName = (options.printerName || "").trim();
         const headerText = formatReceiptText(options.receiptHeader || this.state.receiptHeader || "Sales Receipt");
         const footerText = formatReceiptText(options.receiptFooter || this.state.receiptFooter || "Thank you.");
         const autoPrint = options.autoPrint !== false;
@@ -488,7 +499,6 @@ class AbSalesBillWizardAction extends Component {
             <div><strong>Date:</strong> ${escapeHtml(this.formatDateTime(bill.create_date))}</div>
             <div><strong>Store:</strong> ${escapeHtml(bill.store_name || "")}</div>
             <div><strong>Customer:</strong> ${escapeHtml(bill.customer_name || "")}</div>
-            ${printerName ? `<div><strong>Printer:</strong> ${escapeHtml(printerName)}</div>` : ""}
         </div>
     </div>
     <table>
@@ -518,7 +528,6 @@ class AbSalesBillWizardAction extends Component {
 
     _buildPosReceiptHtml(bill, options = {}) {
         const lines = Array.isArray(bill?.lines) ? bill.lines : [];
-        const printerName = (options.printerName || "").trim();
         const headerText = formatReceiptText(options.receiptHeader || this.state.receiptHeader || "Sales Receipt");
         const footerText = formatReceiptText(options.receiptFooter || this.state.receiptFooter || "Thank you.");
         const autoPrint = options.autoPrint !== false;
@@ -579,7 +588,6 @@ class AbSalesBillWizardAction extends Component {
             <div class="meta-row"><span>Bill</span><span>${escapeHtml(bill.eplus_serial || bill.id)}</span></div>
             <div class="meta-row"><span>Store</span><span>${escapeHtml(bill.store_name || "")}</span></div>
             ${bill.customer_name ? `<div class="meta-row"><span>Customer</span><span>${escapeHtml(bill.customer_name)}</span></div>` : ""}
-            ${printerName ? `<div class="meta-row"><span>Printer</span><span>${escapeHtml(printerName)}</span></div>` : ""}
         </div>
         <div class="divider"></div>
         <table>
@@ -622,6 +630,35 @@ class AbSalesBillWizardAction extends Component {
         if (focus) {
             win.focus();
         }
+    }
+
+    _buildTextPreviewHtml(receiptText, format = "a4", title = "Sales Receipt") {
+        const widthStyle = format === "pos_80mm" ? "max-width:80mm;" : "max-width:210mm;";
+        return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<title>${escapeHtml(title)}</title>
+<style>
+    body { margin: 0; padding: 12px; background: #f5f5f5; }
+    .receipt-wrap { margin: 0 auto; ${widthStyle} background: #fff; border: 1px solid #ddd; padding: 12px; }
+    pre {
+        margin: 0;
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-family: "Courier New", monospace;
+        font-size: 12px;
+        line-height: 1.35;
+        color: #111;
+    }
+</style>
+</head>
+<body>
+    <div class="receipt-wrap">
+        <pre>${escapeHtml(receiptText || "")}</pre>
+    </div>
+</body>
+</html>`;
     }
 
     async _confirmPrintAndPrint(payload) {
@@ -672,6 +709,9 @@ class AbSalesBillWizardAction extends Component {
             printFormat: this.state.defaultPrintFormat || "a4",
             availablePrinters: this.state.availablePrinters || [],
             onRefreshPrinters: async () => this.loadPrintOptions(),
+            onPreview: async (payload) => {
+                await this.previewReceipt(payload || {});
+            },
             onConfirm: async (payload) => {
                 await this._confirmPrintAndPrint(payload || {});
             },
@@ -692,7 +732,7 @@ class AbSalesBillWizardAction extends Component {
         await this.openPrintDialog();
     }
 
-    async previewReceipt() {
+    async previewReceipt(payload = {}) {
         const bill = this.state.details;
         if (!bill) {
             this.notification.add("Select a bill first.", {type: "warning"});
@@ -704,21 +744,24 @@ class AbSalesBillWizardAction extends Component {
             return;
         }
         await this.loadPrintOptions({silent: true});
-        const format = this.state.defaultPrintFormat === "pos_80mm" ? "pos_80mm" : "a4";
-        const html = format === "pos_80mm"
-            ? this._buildPosReceiptHtml(bill, {
-                printerName: this.state.printerName || "",
-                receiptHeader: this.state.receiptHeader,
-                receiptFooter: this.state.receiptFooter,
-                autoPrint: false,
-            })
-            : this._buildA4ReceiptHtml(bill, {
-                printerName: this.state.printerName || "",
-                receiptHeader: this.state.receiptHeader,
-                receiptFooter: this.state.receiptFooter,
-                autoPrint: false,
+        const format = payload?.printFormat === "pos_80mm"
+            ? "pos_80mm"
+            : (this.state.defaultPrintFormat === "pos_80mm" ? "pos_80mm" : "a4");
+        try {
+            const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_render_print_text", [], {
+                header_id: this.state.selectedId,
+                print_format: format,
             });
-        this._openPrintWindow(html, format, {focus: true});
+            const content = String(result?.content || "").trim();
+            if (!content) {
+                this.notification.add("Nothing to preview.", {type: "warning"});
+                return;
+            }
+            const html = this._buildTextPreviewHtml(content, format, this.state.receiptHeader || "Sales Receipt");
+            this._openPrintWindow(html, format, {focus: true});
+        } catch (err) {
+            this.notification.add(this._getErrorMessage(err, "Preview failed."), {type: "danger"});
+        }
     }
 
     formatMoney(value) {

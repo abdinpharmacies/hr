@@ -36,6 +36,12 @@
                 </div>
                 <div class="d-flex justify-content-end gap-2">
                     <button class="btn btn-secondary" type="button" t-on-click="cancel">Cancel</button>
+                    <button class="btn btn-outline-info"
+                            type="button"
+                            t-att-disabled="state.saving"
+                            t-on-click="preview">
+                        Preview
+                    </button>
                     <button class="btn btn-primary"
                             type="button"
                             t-att-disabled="state.saving"
@@ -201,11 +207,6 @@
                                         type="button"
                                         t-on-click="printReceipt">
                                     <i class="fa fa-print" aria-hidden="true"/> Print Receipt
-                                </button>
-                                <button class="btn btn-outline-secondary btn-sm"
-                                        type="button"
-                                        t-on-click="previewReceipt">
-                                    <i class="fa fa-eye" aria-hidden="true"/> Preview
                                 </button>
                                 <button class="btn btn-outline-danger btn-sm"
                                         type="button"

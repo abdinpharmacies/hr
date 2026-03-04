@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 
 import math
+import textwrap
 from datetime import datetime, time, timedelta
 
-from odoo import api, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 
 
@@ -117,10 +118,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         print_format="a4",
         receipt_header="",
         receipt_footer="",
-        printer_name="",
     ):
-        width = 96 if print_format == "a4" else 48
-        divider = "-" * width
+        width = 80 if print_format == "a4" else 48
+        divider = "." * width
         out = []
         header_text = (receipt_header or "").strip()
         footer_text = (receipt_footer or "").strip()
@@ -130,50 +130,56 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             date_local = dt_local.strftime("%Y-%m-%d %H:%M:%S")
 
         customer_name = (header.bill_customer_name or "").strip() or (header.customer_id.display_name or "")
-        customer_phone = (
-            (header.bill_customer_phone or "").strip()
-            or (header.new_customer_phone or "").strip()
-            or (header.customer_mobile or "").strip()
-            or (header.customer_phone or "").strip()
-        )
+        qty_col = 7 if width <= 48 else 9
+        price_col = 7 if width <= 48 else 9
+        total_col = 7 if width <= 48 else 9
+        gaps = 3
+        item_col = max(12, width - qty_col - price_col - total_col - gaps)
+
+        def _line_with_amounts(item_label, qty_value="", price_value="", total_value=""):
+            return (
+                str(item_label or "")[:item_col].ljust(item_col)
+                + " "
+                + str(qty_value or "")[:qty_col].rjust(qty_col)
+                + " "
+                + str(price_value or "")[:price_col].rjust(price_col)
+                + " "
+                + str(total_value or "")[:total_col].rjust(total_col)
+            )
 
         if header_text:
-            out.extend(header_text.splitlines())
+            for header_line in header_text.splitlines():
+                clean_line = str(header_line or "").strip()
+                out.append(clean_line.center(width) if clean_line else "")
             out.append(divider)
-        out.append(self._bill_wizard_align_pair("Bill", str(header.eplus_serial or header.id or ""), width))
         out.append(self._bill_wizard_align_pair("Date", date_local, width))
+        out.append(self._bill_wizard_align_pair("Bill", str(header.eplus_serial or header.id or ""), width))
         out.append(self._bill_wizard_align_pair("Store", header.store_id.display_name if header.store_id else "", width))
-        out.append(self._bill_wizard_align_pair("Status", header.status or "", width))
         if customer_name:
             out.append(self._bill_wizard_align_pair("Customer", customer_name, width))
-        if customer_phone:
-            out.append(self._bill_wizard_align_pair("Phone", customer_phone, width))
-        if printer_name:
-            out.append(self._bill_wizard_align_pair("Printer", printer_name, width))
+        out.append(divider)
+        out.append(_line_with_amounts("Item", "Qty", "Price", "Total"))
         out.append(divider)
 
         total_value = 0.0
-        for index, line in enumerate(lines, 1):
+        for line in lines:
             qty = float(line.qty or 0.0)
             price = float(line.sell_price or 0.0)
             line_total = float(line.net_amount or (qty * price))
             total_value += line_total
             product_name = (line.product_id.display_name or "").strip()
             product_code = (line.product_code or (line.product_id.code if line.product_id else "") or "").strip()
-
-            title = f"{index}. {product_code} {product_name}".strip()
-            if len(title) > width:
-                title = title[:width]
-            out.append(title)
-            out.append(
-                self._bill_wizard_align_pair(
-                    f"{self._bill_wizard_compact_money(qty)} x {self._bill_wizard_compact_money(price)}",
-                    self._bill_wizard_compact_money(line_total),
-                    width,
-                )
-            )
+            wrapped_name = textwrap.wrap(product_name, width=item_col) if product_name else [""]
+            qty_text = self._bill_wizard_compact_money(qty)
+            price_text = self._bill_wizard_compact_money(price)
+            total_text = self._bill_wizard_compact_money(line_total)
+            out.append(_line_with_amounts(wrapped_name[0], qty_text, price_text, total_text))
+            for chunk in wrapped_name[1:]:
+                out.append(str(chunk or "")[:item_col])
+            if product_code:
+                out.append(product_code[:width])
             if line.products_not_exist:
-                warn = "!! Sold without balance"
+                warn = "Sold without balance"
                 out.append(warn[:width])
             out.append("")
 
@@ -184,6 +190,24 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             out.append(divider)
             out.extend(footer_text.splitlines())
         return "\n".join(out).strip()
+
+    @api.model
+    def _bill_wizard_prepare_print_content(self, header_id, print_format="a4"):
+        header = self._bill_wizard_get_readable_header(header_id)
+        lines = self.env["ab_sales_line"].search([("header_id", "=", header.id)], order="id asc")
+        if not lines:
+            raise UserError(_("No lines to print."))
+
+        fmt = "pos_80mm" if str(print_format or "").strip() == "pos_80mm" else "a4"
+        settings = self.get_printer_settings()
+        content = self._bill_wizard_build_print_text(
+            header=header,
+            lines=lines,
+            print_format=fmt,
+            receipt_header=settings.get("receipt_header") or "Sales Receipt",
+            receipt_footer=settings.get("receipt_footer") or "Thank you.",
+        )
+        return header, lines, fmt, settings, content
 
     @api.model
     def _bill_wizard_header_payload(self, header):
@@ -342,23 +366,24 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             raise UserError("You do not have access to sales return yet.")
 
     @api.model
-    def bill_wizard_direct_print(self, header_id, print_format="a4", printer_name=""):
-        header = self._bill_wizard_get_readable_header(header_id)
-        lines = self.env["ab_sales_line"].search([("header_id", "=", header.id)], order="id asc")
-        if not lines:
-            raise UserError(_("No lines to print."))
-
-        fmt = "pos_80mm" if str(print_format or "").strip() == "pos_80mm" else "a4"
-        settings = self.get_printer_settings()
-        selected_printer = str(printer_name or settings.get("printer_name") or "").strip()
-        content = self._bill_wizard_build_print_text(
-            header=header,
-            lines=lines,
-            print_format=fmt,
-            receipt_header=settings.get("receipt_header") or "Sales Receipt",
-            receipt_footer=settings.get("receipt_footer") or "Thank you.",
-            printer_name=selected_printer,
+    def bill_wizard_render_print_text(self, header_id, print_format="a4"):
+        _header, _lines, fmt, _settings, content = self._bill_wizard_prepare_print_content(
+            header_id=header_id,
+            print_format=print_format,
         )
+        return {
+            "ok": True,
+            "content": content,
+            "print_format": fmt,
+        }
+
+    @api.model
+    def bill_wizard_direct_print(self, header_id, print_format="a4", printer_name=""):
+        _header, _lines, fmt, settings, content = self._bill_wizard_prepare_print_content(
+            header_id=header_id,
+            print_format=print_format,
+        )
+        selected_printer = str(printer_name or settings.get("printer_name") or "").strip()
         self._direct_print_text(content, printer_name=selected_printer)
         return {
             "ok": True,
