@@ -202,6 +202,11 @@
                                         t-on-click="printReceipt">
                                     <i class="fa fa-print" aria-hidden="true"/> Print Receipt
                                 </button>
+                                <button class="btn btn-outline-secondary btn-sm"
+                                        type="button"
+                                        t-on-click="previewReceipt">
+                                    <i class="fa fa-eye" aria-hidden="true"/> Preview
+                                </button>
                                 <button class="btn btn-outline-danger btn-sm"
                                         type="button"
                                         t-att-disabled="state.openingReturn || !state.details.can_return"

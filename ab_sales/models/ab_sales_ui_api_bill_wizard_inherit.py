@@ -88,6 +88,104 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         return list(domain), is_search
 
     @api.model
+    def _bill_wizard_compact_money(self, value):
+        try:
+            parsed = float(value or 0.0)
+        except Exception:
+            parsed = 0.0
+        text = f"{parsed:.2f}"
+        if "." in text:
+            text = text.rstrip("0").rstrip(".")
+        return text or "0"
+
+    @api.model
+    def _bill_wizard_align_pair(self, left, right, width):
+        width = max(20, int(width or 48))
+        left_text = str(left or "")
+        right_text = str(right or "")
+        max_left = max(1, width - len(right_text) - 1)
+        if len(left_text) > max_left:
+            left_text = left_text[:max_left]
+        spaces = max(1, width - len(left_text) - len(right_text))
+        return f"{left_text}{' ' * spaces}{right_text}"
+
+    @api.model
+    def _bill_wizard_build_print_text(
+        self,
+        header,
+        lines,
+        print_format="a4",
+        receipt_header="",
+        receipt_footer="",
+        printer_name="",
+    ):
+        width = 96 if print_format == "a4" else 48
+        divider = "-" * width
+        out = []
+        header_text = (receipt_header or "").strip()
+        footer_text = (receipt_footer or "").strip()
+        date_local = ""
+        if header.create_date:
+            dt_local = fields.Datetime.context_timestamp(self, header.create_date)
+            date_local = dt_local.strftime("%Y-%m-%d %H:%M:%S")
+
+        customer_name = (header.bill_customer_name or "").strip() or (header.customer_id.display_name or "")
+        customer_phone = (
+            (header.bill_customer_phone or "").strip()
+            or (header.new_customer_phone or "").strip()
+            or (header.customer_mobile or "").strip()
+            or (header.customer_phone or "").strip()
+        )
+
+        if header_text:
+            out.extend(header_text.splitlines())
+            out.append(divider)
+        out.append(self._bill_wizard_align_pair("Bill", str(header.eplus_serial or header.id or ""), width))
+        out.append(self._bill_wizard_align_pair("Date", date_local, width))
+        out.append(self._bill_wizard_align_pair("Store", header.store_id.display_name if header.store_id else "", width))
+        out.append(self._bill_wizard_align_pair("Status", header.status or "", width))
+        if customer_name:
+            out.append(self._bill_wizard_align_pair("Customer", customer_name, width))
+        if customer_phone:
+            out.append(self._bill_wizard_align_pair("Phone", customer_phone, width))
+        if printer_name:
+            out.append(self._bill_wizard_align_pair("Printer", printer_name, width))
+        out.append(divider)
+
+        total_value = 0.0
+        for index, line in enumerate(lines, 1):
+            qty = float(line.qty or 0.0)
+            price = float(line.sell_price or 0.0)
+            line_total = float(line.net_amount or (qty * price))
+            total_value += line_total
+            product_name = (line.product_id.display_name or "").strip()
+            product_code = (line.product_code or (line.product_id.code if line.product_id else "") or "").strip()
+
+            title = f"{index}. {product_code} {product_name}".strip()
+            if len(title) > width:
+                title = title[:width]
+            out.append(title)
+            out.append(
+                self._bill_wizard_align_pair(
+                    f"{self._bill_wizard_compact_money(qty)} x {self._bill_wizard_compact_money(price)}",
+                    self._bill_wizard_compact_money(line_total),
+                    width,
+                )
+            )
+            if line.products_not_exist:
+                warn = "!! Sold without balance"
+                out.append(warn[:width])
+            out.append("")
+
+        out.append(divider)
+        out.append(self._bill_wizard_align_pair("Items", str(len(lines)), width))
+        out.append(self._bill_wizard_align_pair("Total", self._bill_wizard_compact_money(total_value), width))
+        if footer_text:
+            out.append(divider)
+            out.extend(footer_text.splitlines())
+        return "\n".join(out).strip()
+
+    @api.model
     def _bill_wizard_header_payload(self, header):
         customer_name = (header.bill_customer_name or "").strip() or (header.customer_id.display_name or "")
         customer_phone = (
@@ -242,3 +340,28 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             return header.action_open_sales_return()
         except AccessError:
             raise UserError("You do not have access to sales return yet.")
+
+    @api.model
+    def bill_wizard_direct_print(self, header_id, print_format="a4", printer_name=""):
+        header = self._bill_wizard_get_readable_header(header_id)
+        lines = self.env["ab_sales_line"].search([("header_id", "=", header.id)], order="id asc")
+        if not lines:
+            raise UserError(_("No lines to print."))
+
+        fmt = "pos_80mm" if str(print_format or "").strip() == "pos_80mm" else "a4"
+        settings = self.get_printer_settings()
+        selected_printer = str(printer_name or settings.get("printer_name") or "").strip()
+        content = self._bill_wizard_build_print_text(
+            header=header,
+            lines=lines,
+            print_format=fmt,
+            receipt_header=settings.get("receipt_header") or "Sales Receipt",
+            receipt_footer=settings.get("receipt_footer") or "Thank you.",
+            printer_name=selected_printer,
+        )
+        self._direct_print_text(content, printer_name=selected_printer)
+        return {
+            "ok": True,
+            "printer_name": selected_printer,
+            "print_format": fmt,
+        }

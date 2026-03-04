@@ -156,6 +156,7 @@ class AbSalesBillWizardAction extends Component {
         this.saveNotes = this.saveNotes.bind(this);
         this.openReturn = this.openReturn.bind(this);
         this.printReceipt = this.printReceipt.bind(this);
+        this.previewReceipt = this.previewReceipt.bind(this);
         this.loadPrintOptions = this.loadPrintOptions.bind(this);
         this.openPrintDialog = this.openPrintDialog.bind(this);
         this.formatMoney = this.formatMoney.bind(this);
@@ -440,6 +441,7 @@ class AbSalesBillWizardAction extends Component {
         const printerName = (options.printerName || "").trim();
         const headerText = formatReceiptText(options.receiptHeader || this.state.receiptHeader || "Sales Receipt");
         const footerText = formatReceiptText(options.receiptFooter || this.state.receiptFooter || "Thank you.");
+        const autoPrint = options.autoPrint !== false;
 
         let total = 0;
         const linesHtml = lines
@@ -505,10 +507,11 @@ class AbSalesBillWizardAction extends Component {
     </table>
     <div class="totals">Net Total: ${escapeHtml(this.formatMoney(total))}</div>
     ${footerText ? `<div class="footer">${footerText}</div>` : ""}
+    ${autoPrint ? `
     <script>
         window.onload = function () { window.focus(); window.print(); };
         window.onafterprint = function () { window.close(); };
-    </script>
+    </script>` : ""}
 </body>
 </html>`;
     }
@@ -518,6 +521,7 @@ class AbSalesBillWizardAction extends Component {
         const printerName = (options.printerName || "").trim();
         const headerText = formatReceiptText(options.receiptHeader || this.state.receiptHeader || "Sales Receipt");
         const footerText = formatReceiptText(options.receiptFooter || this.state.receiptFooter || "Thank you.");
+        const autoPrint = options.autoPrint !== false;
 
         let subtotal = 0;
         const linesHtml = lines
@@ -596,15 +600,16 @@ class AbSalesBillWizardAction extends Component {
         </div>
         ${footerText ? `<div class="receipt-footer">${footerText}</div>` : ""}
     </div>
+    ${autoPrint ? `
     <script>
         window.onload = function () { window.focus(); window.print(); };
         window.onafterprint = function () { window.close(); };
-    </script>
+    </script>` : ""}
 </body>
 </html>`;
     }
 
-    _openPrintWindow(html, format = "a4") {
+    _openPrintWindow(html, format = "a4", {focus = true} = {}) {
         const specs = format === "pos_80mm" ? "width=360,height=900" : "width=900,height=720";
         const win = window.open("", "_blank", specs);
         if (!win) {
@@ -614,6 +619,9 @@ class AbSalesBillWizardAction extends Component {
         win.document.open();
         win.document.write(html);
         win.document.close();
+        if (focus) {
+            win.focus();
+        }
     }
 
     async _confirmPrintAndPrint(payload) {
@@ -639,18 +647,22 @@ class AbSalesBillWizardAction extends Component {
         }
 
         this.state.defaultPrintFormat = printFormat;
-        const html = printFormat === "pos_80mm"
-            ? this._buildPosReceiptHtml(bill, {
-                printerName: selectedPrinter || this.state.printerName || "",
-                receiptHeader: this.state.receiptHeader,
-                receiptFooter: this.state.receiptFooter,
-            })
-            : this._buildA4ReceiptHtml(bill, {
-                printerName: selectedPrinter || this.state.printerName || "",
-                receiptHeader: this.state.receiptHeader,
-                receiptFooter: this.state.receiptFooter,
+        try {
+            const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_direct_print", [], {
+                header_id: this.state.selectedId,
+                print_format: printFormat,
+                printer_name: selectedPrinter || this.state.printerName || "",
             });
-        this._openPrintWindow(html, printFormat);
+            const finalPrinter = (result?.printer_name || selectedPrinter || this.state.printerName || "").trim();
+            this.notification.add(
+                finalPrinter
+                    ? `Print command sent to '${finalPrinter}'.`
+                    : "Print command sent to default system printer.",
+                {type: "success"}
+            );
+        } catch (err) {
+            this.notification.add(this._getErrorMessage(err, "Direct print failed."), {type: "danger"});
+        }
     }
 
     async openPrintDialog() {
@@ -678,6 +690,35 @@ class AbSalesBillWizardAction extends Component {
             return;
         }
         await this.openPrintDialog();
+    }
+
+    async previewReceipt() {
+        const bill = this.state.details;
+        if (!bill) {
+            this.notification.add("Select a bill first.", {type: "warning"});
+            return;
+        }
+        const lines = Array.isArray(bill.lines) ? bill.lines : [];
+        if (!lines.length) {
+            this.notification.add("No lines to preview.", {type: "warning"});
+            return;
+        }
+        await this.loadPrintOptions({silent: true});
+        const format = this.state.defaultPrintFormat === "pos_80mm" ? "pos_80mm" : "a4";
+        const html = format === "pos_80mm"
+            ? this._buildPosReceiptHtml(bill, {
+                printerName: this.state.printerName || "",
+                receiptHeader: this.state.receiptHeader,
+                receiptFooter: this.state.receiptFooter,
+                autoPrint: false,
+            })
+            : this._buildA4ReceiptHtml(bill, {
+                printerName: this.state.printerName || "",
+                receiptHeader: this.state.receiptHeader,
+                receiptFooter: this.state.receiptFooter,
+                autoPrint: false,
+            });
+        this._openPrintWindow(html, format, {focus: true});
     }
 
     formatMoney(value) {

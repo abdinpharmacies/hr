@@ -5,10 +5,9 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  background:
-    radial-gradient(700px 380px at -12% -8%, rgba(13, 148, 136, 0.12), transparent 65%),
-    radial-gradient(700px 380px at 110% 0%, rgba(245, 158, 11, 0.12), transparent 65%),
-    #f6f8fb;
+  background: radial-gradient(700px 380px at -12% -8%, rgba(13, 148, 136, 0.12), transparent 65%),
+  radial-gradient(700px 380px at 110% 0%, rgba(245, 158, 11, 0.12), transparent 65%),
+  #f6f8fb;
 }
 
 .o_ab_sales_bill_wizard_header {
@@ -95,6 +94,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  height: 100%;
 }
 
 .o_ab_sales_bill_wizard_pager {

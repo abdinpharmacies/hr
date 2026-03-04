@@ -125,6 +125,67 @@ class AbSalesUiApi(models.TransientModel):
         }
 
     @api.model
+    def _direct_print_text(self, text_content, printer_name=""):
+        content = str(text_content or "").strip()
+        if not content:
+            raise UserError(_("Nothing to print."))
+
+        printer_name = str(printer_name or "").strip()
+        if os.name == "nt":
+            ps_script = (
+                "[Console]::InputEncoding = [System.Text.Encoding]::UTF8; "
+                "$printer=$env:AB_PRINT_PRINTER; "
+                "$content=[Console]::In.ReadToEnd(); "
+                "if ([string]::IsNullOrWhiteSpace($content)) { throw 'Nothing to print.' }; "
+                "if ([string]::IsNullOrWhiteSpace($printer)) { "
+                "  $content | Out-Printer "
+                "} else { "
+                "  $content | Out-Printer -Name $printer "
+                "}"
+            )
+            env = os.environ.copy()
+            env["AB_PRINT_PRINTER"] = printer_name
+            result = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Command",
+                    ps_script,
+                ],
+                input=content + "\n",
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=env,
+                timeout=25,
+                check=False,
+            )
+            if result.returncode != 0:
+                err = (result.stderr or result.stdout or "").strip()
+                raise UserError(_("Direct print failed: %s") % (err or _("PowerShell print command failed.")))
+        else:
+            if not shutil.which("lp"):
+                raise UserError(_("Direct print is not available on this server (missing 'lp')."))
+            cmd = ["lp"]
+            if printer_name:
+                cmd.extend(["-d", printer_name])
+            result = subprocess.run(
+                cmd,
+                input=content + "\n",
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=25,
+                check=False,
+            )
+            if result.returncode != 0:
+                err = (result.stderr or result.stdout or "").strip()
+                raise UserError(_("Direct print failed: %s") % (err or _("lp command failed.")))
+
+        return {"ok": True}
+
+    @api.model
     def _normalize_pos_ui_settings(self, settings):
         defaults = dict(self._POS_UI_SETTINGS_DEFAULTS)
         payload = dict(settings or {}) if isinstance(settings, dict) else {}
