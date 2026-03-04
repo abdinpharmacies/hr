@@ -17,7 +17,7 @@
             <field name="name">rule_ab_visit_report_report_all</field>
             <field name="model_id" ref="model_ab_visit_report_report"/>
             <field name="groups" eval="[(4, ref('group_ab_visit_report_ro'))]"/>
-            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="domain_force">[('store_id', 'in', user.ab_department_ids.store_id.ids)]</field>
             <field name="perm_read" eval="1"/>
             <field name="perm_write" eval="0"/>
             <field name="perm_create" eval="0"/>

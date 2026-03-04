@@ -43,7 +43,9 @@
                             <group>
                                 <field readonly="1" name="user_id"/>
                                 <field readonly="submitted" name="visit_date"/>
-                                <field readonly="submitted" name="missing_job_ids" widget="many2many_tags"/>
+                                <field readonly="submitted" name="missing_job_ids"
+                                       placeholder="Leave empty if there are no missing jobs"
+                                       widget="many2many_tags"/>
 
                             </group>
                             <group>
@@ -65,7 +67,9 @@
                                     <field readonly="submitted" name="monthly_inventory_commitment"
                                            widget="boolean_toggle"/>
                                     <field readonly="submitted" name="opening_balances_notes"/>
-                                    <field readonly="submitted" name="legal_documents_notes"/>
+                                    <field readonly="submitted" name="legal_documents_notes" invisible="1"/>
+                                    <field readonly="submitted" name="legal_document_notes"
+                                           widget="many2many_tags"/>
                                     <field readonly="submitted" name="returns_without_reason_notes"/>
                                     <field readonly="submitted" name="attendance_tampering_notes"/>
                                 </group>
@@ -95,8 +99,10 @@
                                     <field readonly="submitted" name="branch_maintenance_notes"/>
                                     <field readonly="submitted" name="supplies_and_uniforms_notes" class="wider-label"/>
                                     <field readonly="submitted" name="it_issues_notes"/>
-                                    <field readonly="submitted" name="customer_calls_response"/>
-                                    <field readonly="submitted" name="branches_response"/>
+                                    <field readonly="submitted" name="customer_calls_response"
+                                           widget="boolean_toggle"/>
+                                    <field readonly="submitted" name="branches_response"
+                                           widget="boolean_toggle"/>
                                     <field readonly="submitted" name="transfer_refusals_notes"/>
                                     <field readonly="submitted" name="delivery_service_compliance"/>
                                     <field readonly="submitted" name="cleanliness_floors_score"/>
@@ -137,6 +143,38 @@
             <field name="res_model">ab_visit_report_report</field>
             <field name="view_mode">list,form</field>
             <field name="search_view_id" ref="ab_visit_report_view_search"/>
+        </record>
+
+        <record id="ab_visit_report_legal_documents_note_view_list" model="ir.ui.view">
+            <field name="name">ab_visit_report_legal_documents_note.list</field>
+            <field name="model">ab_visit_report_legal_documents_note</field>
+            <field name="arch" type="xml">
+                <list string="Legal Document Notes">
+                    <field name="name"/>
+                    <field name="active"/>
+                </list>
+            </field>
+        </record>
+
+        <record id="ab_visit_report_legal_documents_note_view_form" model="ir.ui.view">
+            <field name="name">ab_visit_report_legal_documents_note.form</field>
+            <field name="model">ab_visit_report_legal_documents_note</field>
+            <field name="arch" type="xml">
+                <form string="Legal Document Note">
+                    <sheet>
+                        <group>
+                            <field name="name"/>
+                            <field name="active"/>
+                        </group>
+                    </sheet>
+                </form>
+            </field>
+        </record>
+
+        <record id="ab_visit_report_legal_documents_note_action" model="ir.actions.act_window">
+            <field name="name">Legal Document Notes</field>
+            <field name="res_model">ab_visit_report_legal_documents_note</field>
+            <field name="view_mode">list,form</field>
         </record>
     </data>
 </odoo>

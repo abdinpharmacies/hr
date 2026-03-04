@@ -97,6 +97,10 @@ class AbVisitReport(models.Model):
                                               ('commercial_register', 'Commercial Register'),
                                               ('tax_card', 'Tax Card'), ('vat_certificate', 'Vat Certificate')],
                                              string="Legal documents availability")
+    legal_document_notes = fields.Many2many(
+        "ab_visit_report_legal_documents_note",
+        string="Legal document notes",
+    )
 
     returns_without_reason_notes = fields.Selection([('no_problem', 'Returns are in good order'),
                                                      ('there_are_problems',
@@ -215,7 +219,6 @@ class AbVisitReport(models.Model):
             "branches_response",
             "transfer_refusals_notes",
             "new_codes_count_percent",
-            "missing_job_ids",
             "attendance_tampering_notes",
             "cleanliness_floors_score",
             "cleanliness_shelves_score",
