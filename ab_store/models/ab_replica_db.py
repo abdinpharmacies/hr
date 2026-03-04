@@ -20,6 +20,11 @@ class AbReplicaDB(models.Model):
         copy=False,
     )
     active = fields.Boolean(default=True)
+    return_allowed_days = fields.Integer(
+        string="Return Allowed Days",
+        default=14,
+        required=True,
+    )
 
     allowed_sales_store_ids = fields.Many2many(
         "ab_store",
@@ -62,6 +67,12 @@ class AbReplicaDB(models.Model):
         for rec in self:
             if rec.db_serial <= 0:
                 raise ValidationError(_("Replica DB serial must be a positive integer."))
+
+    @api.constrains("return_allowed_days")
+    def _check_return_allowed_days_non_negative(self):
+        for rec in self:
+            if rec.return_allowed_days < 1:
+                raise ValidationError(_("Return allowed days must be at least 1 day."))
 
     @api.constrains("default_sales_store_id", "allowed_sales_store_ids")
     def _check_default_store_allowed(self):
