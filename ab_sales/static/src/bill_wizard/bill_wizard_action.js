@@ -83,6 +83,55 @@ class AbSalesBillWizardAction extends Component {
         };
     }
 
+    _getErrorMessage(err, fallbackMessage) {
+        const fallback = fallbackMessage || "Unexpected error.";
+        const blocked = new Set(["odoo server error", "rpc_error"]);
+        const normalize = (msg) => String(msg || "").trim();
+        const safe = (msg) => {
+            const text = normalize(msg);
+            if (!text) {
+                return "";
+            }
+            if (blocked.has(text.toLowerCase())) {
+                return "";
+            }
+            return text;
+        };
+
+        const directCandidates = [
+            err?.data?.message,
+            Array.isArray(err?.data?.arguments) ? err.data.arguments[0] : "",
+            err?.cause?.data?.message,
+            Array.isArray(err?.cause?.data?.arguments) ? err.cause.data.arguments[0] : "",
+            err?.message,
+        ];
+        for (const candidate of directCandidates) {
+            const msg = safe(candidate);
+            if (msg) {
+                return msg;
+            }
+        }
+
+        const debug = normalize(err?.data?.debug || err?.cause?.data?.debug || "");
+        if (debug) {
+            const quotedMatch = debug.match(/(?:UserError|ValidationError)\((['"])([\s\S]*?)\1\)/);
+            if (quotedMatch && quotedMatch[2]) {
+                const parsed = safe(quotedMatch[2]);
+                if (parsed) {
+                    return parsed;
+                }
+            }
+            const plainMatch = debug.match(/(?:UserError|ValidationError):\s*([^\n\r]+)/);
+            if (plainMatch && plainMatch[1]) {
+                const parsed = safe(plainMatch[1]);
+                if (parsed) {
+                    return parsed;
+                }
+            }
+        }
+        return fallback;
+    }
+
     async loadBills({page = null} = {}) {
         if (this.state.loadingList) {
             return;
@@ -115,7 +164,7 @@ class AbSalesBillWizardAction extends Component {
             }
             await this.loadDetails(this.state.selectedId);
         } catch (err) {
-            this.notification.add(err?.message || "Failed to load bills.", {type: "danger"});
+            this.notification.add(this._getErrorMessage(err, "Failed to load bills."), {type: "danger"});
         } finally {
             this.state.loadingList = false;
         }
@@ -196,7 +245,7 @@ class AbSalesBillWizardAction extends Component {
             this.state.details = payload || null;
             this.state.notesDraft = payload?.notes || "";
         } catch (err) {
-            this.notification.add(err?.message || "Failed to load bill details.", {type: "danger"});
+            this.notification.add(this._getErrorMessage(err, "Failed to load bill details."), {type: "danger"});
         } finally {
             this.state.loadingDetails = false;
         }
@@ -223,7 +272,7 @@ class AbSalesBillWizardAction extends Component {
             }
             this.notification.add("Notes saved.", {type: "success"});
         } catch (err) {
-            this.notification.add(err?.message || "Failed to save notes.", {type: "danger"});
+            this.notification.add(this._getErrorMessage(err, "Failed to save notes."), {type: "danger"});
         } finally {
             this.state.savingNotes = false;
         }
@@ -242,7 +291,7 @@ class AbSalesBillWizardAction extends Component {
                 await this.action.doAction(actionDef);
             }
         } catch (err) {
-            this.notification.add(err?.message || "Return action is not available.", {type: "warning"});
+            this.notification.add(this._getErrorMessage(err, "Return action is not available."), {type: "warning"});
         } finally {
             this.state.openingReturn = false;
         }
