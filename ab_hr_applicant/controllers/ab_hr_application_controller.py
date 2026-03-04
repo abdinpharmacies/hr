@@ -1,10 +1,20 @@
 # -*- coding: utf-8 -*-
+import io
+import random
+import string
+import time
+from datetime import datetime, date
+
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
 from odoo import http
 from odoo.http import request
-from datetime import datetime, date
 from dateutil.relativedelta import relativedelta
 from odoo.exceptions import ValidationError
 
+
+CAPTCHA_SESSION_KEY = 'ab_hr_applicant_captcha'
+CAPTCHA_TTL_SECONDS = 180
 
 ALLOWED_FIELDS = {
     'name', 'national_identity', 'military_status', 'birth_date',
@@ -17,8 +27,116 @@ ALLOWED_FIELDS = {
 
 
 class AbHrWebsiteApplication(http.Controller):
+    def _generate_captcha_code(self, length=5):
+        return ''.join(random.choice(string.digits) for _i in range(length))
 
-    @http.route('/jobs/apply', type='http', auth='user', website=True, csrf=True)
+    def _get_captcha_font(self, size=36):
+        font_paths = [
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+            '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+        ]
+        for path in font_paths:
+            try:
+                return ImageFont.truetype(path, size)
+            except Exception:
+                continue
+        return ImageFont.load_default()
+
+    def _build_captcha_image(self, code):
+        width, height = 220, 74
+        image = Image.new('RGB', (width, height), (246, 248, 251))
+        draw = ImageDraw.Draw(image)
+        resampling = Image.Resampling.BICUBIC if hasattr(Image, 'Resampling') else Image.BICUBIC
+
+        for _i in range(280):
+            draw.point(
+                (random.randint(0, width - 1), random.randint(0, height - 1)),
+                fill=(
+                    random.randint(120, 205),
+                    random.randint(120, 205),
+                    random.randint(120, 205),
+                ),
+            )
+
+        for _i in range(8):
+            draw.line(
+                (
+                    random.randint(0, width - 1),
+                    random.randint(0, height - 1),
+                    random.randint(0, width - 1),
+                    random.randint(0, height - 1),
+                ),
+                fill=(
+                    random.randint(165, 230),
+                    random.randint(165, 230),
+                    random.randint(165, 230),
+                ),
+                width=1,
+            )
+
+        x = 14
+        for char in code:
+            char_font = self._get_captcha_font(random.randint(34, 42))
+            char_canvas = Image.new('RGBA', (60, 60), (255, 255, 255, 0))
+            char_draw = ImageDraw.Draw(char_canvas)
+            char_draw.text(
+                (10, 4),
+                char,
+                font=char_font,
+                fill=(
+                    random.randint(18, 70),
+                    random.randint(18, 70),
+                    random.randint(18, 70),
+                ),
+            )
+            rotated = char_canvas.rotate(
+                random.randint(-35, 35),
+                resample=resampling,
+                expand=True,
+            )
+            image.paste(rotated, (x, random.randint(6, 16)), rotated)
+            x += random.randint(36, 40)
+
+        for _i in range(3):
+            points = []
+            base_y = random.randint(18, height - 16)
+            for x_pos in range(0, width + 1, 16):
+                points.append((x_pos, base_y + random.randint(-12, 12)))
+            draw.line(
+                points,
+                fill=(
+                    random.randint(28, 95),
+                    random.randint(28, 95),
+                    random.randint(28, 95),
+                ),
+                width=random.randint(2, 3),
+            )
+
+        for _i in range(6):
+            x0 = random.randint(0, width - 46)
+            y0 = random.randint(0, height - 30)
+            x1 = x0 + random.randint(30, 68)
+            y1 = y0 + random.randint(16, 34)
+            draw.arc(
+                (x0, y0, x1, y1),
+                start=random.randint(0, 180),
+                end=random.randint(181, 360),
+                fill=(
+                    random.randint(95, 160),
+                    random.randint(95, 160),
+                    random.randint(95, 160),
+                ),
+                width=1,
+            )
+
+        image = image.filter(ImageFilter.GaussianBlur(0.6))
+        image = image.filter(ImageFilter.SHARPEN)
+        stream = io.BytesIO()
+        image.save(stream, format='PNG')
+        return stream.getvalue()
+
+    @http.route('/jobs/apply', type='http', auth='public', website=True, csrf=True)
     def apply_form(self, **kw):
         env = request.env
         jobs = env['ab_hr_job'].sudo().search([])
@@ -42,7 +160,24 @@ class AbHrWebsiteApplication(http.Controller):
             'selected_job_id': selected_job_id,
         })
 
-    @http.route('/jobs/cities_http', type='http', auth='user', website=True, methods=['GET'])
+    @http.route('/jobs/captcha/image', type='http', auth='public', website=True, methods=['GET'], csrf=False, sitemap=False)
+    def captcha_image(self, **kw):
+        code = self._generate_captcha_code()
+        request.session[CAPTCHA_SESSION_KEY] = {
+            'code': code,
+            'created_at': int(time.time()),
+        }
+        image_bytes = self._build_captcha_image(code)
+        return request.make_response(
+            image_bytes,
+            headers=[
+                ('Content-Type', 'image/png'),
+                ('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0'),
+                ('Pragma', 'no-cache'),
+            ],
+        )
+
+    @http.route('/jobs/cities_http', type='http', auth='public', website=True, methods=['GET'])
     def get_cities_http(self, governorate_id=None, **kw):
         try:
             gid = int(governorate_id or 0)
@@ -53,9 +188,23 @@ class AbHrWebsiteApplication(http.Controller):
         data = [{'id': c.id, 'name': c.name} for c in cities]
         return request.make_json_response(data)
 
-    @http.route('/jobs/apply/submit', type='http', auth='user', methods=['POST'], website=True, csrf=True)
+    @http.route('/jobs/apply/submit', type='http', auth='public', methods=['POST'], website=True, csrf=True)
     def apply_submit(self, **post):
         env = request.env
+        captcha_payload = request.session.get(CAPTCHA_SESSION_KEY)
+        entered_captcha = (post.get('captcha_input') or '').strip()
+        request.session.pop(CAPTCHA_SESSION_KEY, None)
+
+        expected_captcha = captcha_payload
+        created_at = 0
+        if isinstance(captcha_payload, dict):
+            expected_captcha = captcha_payload.get('code')
+            created_at = captcha_payload.get('created_at') or 0
+
+        is_expired = bool(created_at and (time.time() - float(created_at) > CAPTCHA_TTL_SECONDS))
+
+        if not expected_captcha or entered_captcha != expected_captcha or is_expired:
+            return request.redirect('/jobs/apply?error=Invalid%20verification%20code.%20Please%20try%20again.')
 
         vals = {}
         for k in ALLOWED_FIELDS:
@@ -175,6 +324,6 @@ class AbHrWebsiteApplication(http.Controller):
 
         return request.redirect('/jobs/apply/thanks')
 
-    @http.route('/jobs/apply/thanks', type='http', auth='user', website=True)
+    @http.route('/jobs/apply/thanks', type='http', auth='public', website=True)
     def apply_thanks(self, **kw):
         return request.render('ab_hr_applicant.website_apply_thanks', {})

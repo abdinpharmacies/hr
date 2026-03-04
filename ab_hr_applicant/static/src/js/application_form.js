@@ -1,153 +1,437 @@
-odoo.define("ab_hr_applicant.application_form", [], function (require) {
-  "use strict";
+/** @odoo-module **/
 
-  console.log("✅ application_form.js loaded (odoo.define)");
+const APPLICATION_DRAFT_KEY = "ab_hr_applicant_form_draft_v1";
 
-  function byId(id) {
+function byId(id) {
     return document.getElementById(id);
-  }
+}
 
-  function clearRowInputs(row) {
+function debounce(fn, delay = 250) {
+    let timer = null;
+    return (...args) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn(...args), delay);
+    };
+}
+
+function readDraft() {
+    try {
+        const raw = sessionStorage.getItem(APPLICATION_DRAFT_KEY);
+        return raw ? JSON.parse(raw) : null;
+    } catch {
+        return null;
+    }
+}
+
+function writeDraft(data) {
+    try {
+        sessionStorage.setItem(APPLICATION_DRAFT_KEY, JSON.stringify(data));
+    } catch {
+        // Ignore storage write failures (private mode / quota).
+    }
+}
+
+function clearDraft() {
+    try {
+        sessionStorage.removeItem(APPLICATION_DRAFT_KEY);
+    } catch {
+        // Ignore storage delete failures.
+    }
+}
+
+function clearRowInputs(row) {
     row.querySelectorAll("input, select, textarea").forEach((el) => {
-      if (el.type === "checkbox" || el.type === "radio") el.checked = false;
-      else el.value = "";
+        if (el.type === "checkbox" || el.type === "radio") {
+            el.checked = false;
+        } else {
+            el.value = "";
+        }
     });
-  }
+}
 
-  async function loadCities(govId) {
+async function loadCities(govId) {
     const city = byId("city_select");
-    if (!city) return;
+    if (!city) {
+        return;
+    }
 
+    const selectedCity = city.dataset.selectedCity || "";
     city.innerHTML = '<option value="">Loading...</option>';
 
     try {
-      const resp = await fetch(
-        `/jobs/cities_http?governorate_id=${encodeURIComponent(govId)}`,
-        { method: "GET" }
-      );
+        const resp = await fetch(`/jobs/cities_http?governorate_id=${encodeURIComponent(govId)}`, {
+            method: "GET",
+        });
 
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        if (!resp.ok) {
+            throw new Error(`HTTP ${resp.status}`);
+        }
 
-      const data = await resp.json();
-
-      city.innerHTML = '<option value="">Choose...</option>';
-      (data || []).forEach((item) => {
-        const opt = document.createElement("option");
-        opt.value = item.id;
-        opt.textContent = item.name;
-        city.appendChild(opt);
-      });
-    } catch (e) {
-      console.error("❌ loadCities error:", e);
-      city.innerHTML = '<option value="">Error loading cities</option>';
+        const data = await resp.json();
+        city.innerHTML = '<option value="">Choose...</option>';
+        (data || []).forEach((item) => {
+            const opt = document.createElement("option");
+            opt.value = String(item.id);
+            opt.textContent = item.name;
+            if (selectedCity && selectedCity === String(item.id)) {
+                opt.selected = true;
+            }
+            city.appendChild(opt);
+        });
+        city.dataset.selectedCity = "";
+    } catch {
+        city.innerHTML = '<option value="">Error loading cities</option>';
     }
-  }
+}
 
-  function cloneRow(container, rowSelector) {
+function cloneRow(container, rowSelector) {
     const first = container.querySelector(rowSelector);
-    if (!first) return null;
-
+    if (!first) {
+        return null;
+    }
     const row = first.cloneNode(true);
     clearRowInputs(row);
     container.appendChild(row);
     return row;
-  }
+}
 
-  function init() {
-    console.log("✅ init() running");
+function collectRowData(row, fieldNames) {
+    const data = {};
+    for (const fieldName of fieldNames) {
+        const field = row.querySelector(`[name="${fieldName}"]`);
+        data[fieldName] = field ? field.value : "";
+    }
+    return data;
+}
 
-    // ===== Governorate -> City =====
+function rowHasData(data) {
+    return Object.values(data).some((value) => String(value || "").trim() !== "");
+}
+
+function restoreRows(container, rowSelector, rowsData) {
+    if (!container) {
+        return;
+    }
+
+    const target = rowsData.length || 1;
+    let rows = Array.from(container.querySelectorAll(rowSelector));
+    while (rows.length < target) {
+        cloneRow(container, rowSelector);
+        rows = Array.from(container.querySelectorAll(rowSelector));
+    }
+    while (rows.length > target) {
+        rows[rows.length - 1].remove();
+        rows = Array.from(container.querySelectorAll(rowSelector));
+    }
+
+    if (!rowsData.length) {
+        clearRowInputs(rows[0]);
+        return;
+    }
+
+    rowsData.forEach((rowData, index) => {
+        const row = rows[index];
+        Object.entries(rowData).forEach(([fieldName, fieldValue]) => {
+            const field = row.querySelector(`[name="${fieldName}"]`);
+            if (field) {
+                field.value = fieldValue || "";
+            }
+        });
+    });
+}
+
+function collectFormDraft(form, getCurrentStep) {
+    const values = {};
+    form.querySelectorAll("input[name], select[name], textarea[name]").forEach((field) => {
+        const { name } = field;
+        if (!name || name === "csrf_token" || name === "captcha_input" || name.endsWith("[]")) {
+            return;
+        }
+        if (field.type === "checkbox") {
+            values[name] = field.checked;
+        } else if (field.type === "radio") {
+            if (field.checked) {
+                values[name] = field.value;
+            } else if (!(name in values)) {
+                values[name] = "";
+            }
+        } else {
+            values[name] = field.value;
+        }
+    });
+
+    const expRows = Array.from(form.querySelectorAll("#exp_container .exp_row"))
+        .map((row) =>
+            collectRowData(row, [
+                "exp_company[]",
+                "exp_title[]",
+                "exp_from[]",
+                "exp_to[]",
+                "exp_reason[]",
+                "exp_salary[]",
+            ])
+        )
+        .filter(rowHasData);
+
+    const courseRows = Array.from(form.querySelectorAll("#course_container .course_row"))
+        .map((row) =>
+            collectRowData(row, [
+                "course_specialty[]",
+                "course_org[]",
+                "course_period[]",
+                "course_grade[]",
+            ])
+        )
+        .filter(rowHasData);
+
+    return {
+        values,
+        expRows,
+        courseRows,
+        step: getCurrentStep ? getCurrentStep() : 0,
+    };
+}
+
+function applyDraftToForm(form, draft) {
+    if (!draft || !draft.values) {
+        return;
+    }
+
+    const values = draft.values;
+    form.querySelectorAll("input[name], select[name], textarea[name]").forEach((field) => {
+        const { name } = field;
+        if (!name || name === "csrf_token" || name === "captcha_input" || name.endsWith("[]")) {
+            return;
+        }
+        if (!(name in values)) {
+            return;
+        }
+
+        const savedValue = values[name];
+        if (field.type === "checkbox") {
+            field.checked = Boolean(savedValue);
+        } else if (field.type === "radio") {
+            field.checked = String(savedValue || "") === field.value;
+        } else {
+            field.value = savedValue == null ? "" : String(savedValue);
+        }
+    });
+
+    const city = byId("city_select");
+    if (city && values.city_id) {
+        city.dataset.selectedCity = String(values.city_id);
+    }
+
+    restoreRows(byId("exp_container"), ".exp_row", draft.expRows || []);
+    restoreRows(byId("course_container"), ".course_row", draft.courseRows || []);
+}
+
+function validateCurrentStep(stepElement) {
+    if (!stepElement) {
+        return true;
+    }
+    const fields = stepElement.querySelectorAll("input, select, textarea");
+    for (const field of fields) {
+        if (field.type === "hidden" || field.disabled) {
+            continue;
+        }
+        if (!field.checkValidity()) {
+            field.reportValidity();
+            return false;
+        }
+    }
+    return true;
+}
+
+function initWizard(initialStep = 0, onStepChange = null) {
+    const steps = Array.from(document.querySelectorAll(".application-step"));
+    const indicators = Array.from(document.querySelectorAll(".step-indicator"));
+    const stepCounter = byId("application_step_counter");
+    const prevBtn = byId("prev_step_btn");
+    const nextBtn = byId("next_step_btn");
+    const submitBtn = byId("submit_step_btn");
+
+    if (!steps.length || !prevBtn || !nextBtn || !submitBtn) {
+        return;
+    }
+
+    let currentStep = Math.max(0, Math.min(Number(initialStep) || 0, steps.length - 1));
+
+    function renderStep() {
+        steps.forEach((step, index) => {
+            step.classList.toggle("d-none", index !== currentStep);
+        });
+
+        indicators.forEach((indicator, index) => {
+            indicator.classList.remove("text-bg-primary", "text-bg-secondary", "text-bg-success");
+            if (index < currentStep) {
+                indicator.classList.add("text-bg-success");
+            } else if (index === currentStep) {
+                indicator.classList.add("text-bg-primary");
+            } else {
+                indicator.classList.add("text-bg-secondary");
+            }
+        });
+
+        if (stepCounter) {
+            stepCounter.textContent = `Step ${currentStep + 1} of ${steps.length}`;
+        }
+        if (onStepChange) {
+            onStepChange(currentStep);
+        }
+
+        prevBtn.classList.toggle("d-none", currentStep === 0);
+        nextBtn.classList.toggle("d-none", currentStep === steps.length - 1);
+        submitBtn.classList.toggle("d-none", currentStep !== steps.length - 1);
+    }
+
+    nextBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        if (!validateCurrentStep(steps[currentStep])) {
+            return;
+        }
+        if (currentStep < steps.length - 1) {
+            currentStep += 1;
+            renderStep();
+        }
+    });
+
+    prevBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        if (currentStep > 0) {
+            currentStep -= 1;
+            renderStep();
+        }
+    });
+
+    renderStep();
+    return {
+        getCurrentStep: () => currentStep,
+    };
+}
+
+function init() {
+    if (window.location.pathname.startsWith("/jobs/apply/thanks")) {
+        clearDraft();
+        return;
+    }
+
+    const form = byId("job_application_form");
+    if (!form) {
+        return;
+    }
+
+    const draft = readDraft();
+    applyDraftToForm(form, draft);
+
+    let wizardApi = null;
+    const queueDraftSave = debounce(() => {
+        writeDraft(collectFormDraft(form, () => (wizardApi ? wizardApi.getCurrentStep() : 0)));
+    });
+
     const gov = byId("gov_select");
     const city = byId("city_select");
 
-    if (!gov || !city) {
-      console.warn("⚠️ gov_select/city_select not found - check IDs in QWeb");
-      return;
+    if (gov && city) {
+        if (gov.value) {
+            loadCities(gov.value);
+        }
+
+        gov.addEventListener("change", () => {
+            if (!gov.value) {
+                city.innerHTML = '<option value="">Choose governorate first...</option>';
+                city.dataset.selectedCity = "";
+                return;
+            }
+            loadCities(gov.value);
+        });
     }
 
-    if (gov.value) loadCities(gov.value);
-
-    gov.addEventListener("change", function () {
-      const govId = gov.value;
-      if (!govId) {
-        city.innerHTML = '<option value="">Choose governorate first...</option>';
-        return;
-      }
-      loadCities(govId);
-    });
-
-    // ===== Gender -> Military Status (Professional) =====
     const gender = byId("gender_select");
     const military = byId("military_status_select");
-
     if (gender && military) {
-      function syncMilitary() {
-        if (gender.value === "female") {
-          military.value = "unrequired";
-          military.disabled = true;
-        } else {
-          military.disabled = false;
-        }
-      }
-      gender.addEventListener("change", syncMilitary);
-      syncMilitary();
+        const syncMilitary = () => {
+            if (gender.value === "female") {
+                military.value = "unrequired";
+                military.disabled = true;
+            } else {
+                military.disabled = false;
+            }
+        };
+        gender.addEventListener("change", syncMilitary);
+        syncMilitary();
     }
 
-    // ===== Add Experience =====
     const expBtn = byId("add_exp");
     const expContainer = byId("exp_container");
-
     if (expBtn && expContainer) {
-      expBtn.addEventListener("click", function (e) {
-        e.preventDefault();
-        const row = cloneRow(expContainer, ".exp_row");
-        if (!row) console.warn("⚠️ .exp_row not found in #exp_container");
-      });
+        expBtn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            cloneRow(expContainer, ".exp_row");
+            queueDraftSave();
+        });
     }
 
-    // ===== Add Course =====
     const courseBtn = byId("add_course");
     const courseContainer = byId("course_container");
-
     if (courseBtn && courseContainer) {
-      courseBtn.addEventListener("click", function (e) {
-        e.preventDefault();
-        const row = cloneRow(courseContainer, ".course_row");
-        if (!row) console.warn("⚠️ .course_row not found in #course_container");
-      });
+        courseBtn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            cloneRow(courseContainer, ".course_row");
+            queueDraftSave();
+        });
     }
 
-    // ===== Remove Rows (delegated) =====
-    document.body.addEventListener("click", function (e) {
-      const btn = e.target.closest(".remove_row");
-      if (!btn) return;
+    const captchaImage = byId("captcha_image");
+    const refreshCaptchaBtn = byId("refresh_captcha_btn");
+    if (captchaImage && refreshCaptchaBtn) {
+        refreshCaptchaBtn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            captchaImage.src = `/jobs/captcha/image?ts=${Date.now()}`;
+        });
+    }
 
-      e.preventDefault();
+    form.addEventListener("click", (ev) => {
+        const btn = ev.target.closest(".remove_row");
+        if (!btn) {
+            return;
+        }
+        ev.preventDefault();
 
-      const row = btn.closest(".row");
-      if (!row) return;
+        const row = btn.closest(".exp_row, .course_row");
+        if (!row) {
+            return;
+        }
 
-      const expParent = row.closest("#exp_container");
-      const courseParent = row.closest("#course_container");
+        const expParent = row.closest("#exp_container");
+        if (expParent) {
+            const count = expParent.querySelectorAll(".exp_row").length;
+            if (count > 1) {
+                row.remove();
+                queueDraftSave();
+            }
+            return;
+        }
 
-      if (expParent) {
-        const count = expParent.querySelectorAll(".exp_row").length;
-        if (count <= 1) return;
-        row.remove();
-        return;
-      }
-
-      if (courseParent) {
-        const count = courseParent.querySelectorAll(".course_row").length;
-        if (count <= 1) return;
-        row.remove();
-      }
+        const courseParent = row.closest("#course_container");
+        if (courseParent) {
+            const count = courseParent.querySelectorAll(".course_row").length;
+            if (count > 1) {
+                row.remove();
+                queueDraftSave();
+            }
+        }
     });
-  }
 
-  if (document.readyState === "loading") {
+    form.addEventListener("input", queueDraftSave);
+    form.addEventListener("change", queueDraftSave);
+
+    wizardApi = initWizard(draft && Number.isInteger(draft.step) ? draft.step : 0, queueDraftSave);
+    queueDraftSave();
+}
+
+if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);
-  } else {
+} else {
     init();
-  }
-});
+}

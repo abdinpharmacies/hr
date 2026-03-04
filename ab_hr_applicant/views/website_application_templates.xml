@@ -19,165 +19,133 @@
                                 </div>
                             </t>
 
-                            <form action="/jobs/apply/submit" method="post" class="card p-4 shadow-sm">
+                            <form id="job_application_form" action="/jobs/apply/submit" method="post" class="card border-0 p-4 p-md-5 shadow-sm">
                                 <input type="hidden" name="csrf_token" t-att-value="request.csrf_token()"/>
 
                                 <div class="row g-3">
 
-                                    <div class="col-md-8">
-                                        <label class="form-label">Full Name (Arabic – 4 Words) *</label>
-                                        <input class="form-control" name="name" required="required" pattern="^([\u0600-\u06FF]+(\s+|$)){4,}$" minlength="15" maxlength="500" title="Please enter a full name in Arabic with at least 4 words" t-att-value="post.get('name') if post else ''"/>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label">National ID *</label>
-                                        <input name="national_identity" class="form-control" required="required" inputmode="numeric" pattern="\d{14}" minlength="14" maxlength="14" title="National ID must be exactly 14 digits"/>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <label class="form-label">Mobile *</label>
-                                        <input name="mobile" class="form-control" required="required" inputmode="numeric" pattern="\d{11}" minlength="11" maxlength="11" title="Mobile number must be exactly 11 digits"/>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <label class="form-label">Email</label>
-                                        <input class="form-control" name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" pattern="^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$" title="Please enter a valid email address" t-att-value="post.get('email') if post else ''"/>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label">Birth Date *</label>
-                                        <input type="date" class="form-control" name="birth_date" required="required" t-att-max="max_birth_date" title="Age must be 18+"/>
-                                    </div>
-
-                                    <div class="col-md-4">
-                                        <label class="form-label">Gender *</label>
-                                        <select class="form-select" name="gender" id="gender_select" required="required">
-                                            <option value="">Choose...</option>
-                                            <option value="male">Male</option>
-                                            <option value="female">Female</option>
-                                        </select>
-                                    </div>
-
-                                    <div class="col-md-4">
-                                        <label class="form-label">Military Status *</label>
-                                        <select class="form-select" name="military_status" id="military_status_select" required="required">
-                                            <option value="">Choose...</option>
-                                            <option value="perform">Perform</option>
-                                            <option value="did_not_perform">Did not perform</option>
-                                            <option value="delayed">Delayed</option>
-                                            <option value="exempt">Exempt</option>
-                                            <option value="unrequired">Unrequired</option>
-                                        </select>
-                                    </div>
-
-                                    <div class="col-md-4">
-                                        <label class="form-label">Religion *</label>
-                                        <select class="form-select" name="religion" required="required">
-                                            <option value="">Choose...</option>
-                                            <option value="muslim">Muslim</option>
-                                            <option value="christian">Christian</option>
-                                            <option value="jewish">Jewish</option>
-                                        </select>
-                                    </div>
-
-                                    <div class="col-md-4">
-                                        <label class="form-label">Marital Status *</label>
-                                        <select class="form-select" name="marital_status" required="required">
-                                            <option value="">Choose...</option>
-                                            <option value="single">Single</option>
-                                            <option value="married">Married</option>
-                                            <option value="divorced">Divorced</option>
-                                            <option value="widower">Widower</option>
-                                        </select>
-                                    </div>
-
-                                    <div class="col-md-4">
-                                        <label class="form-label">Qualification *</label>
-                                        <input class="form-control" name="qualification" pattern="^[\u0600-\u06FF\s]+$" minlength="5" maxlength="500" title="Please enter a valid Arabic qualification" required="required"/>
-                                    </div>
-
-                                    <div class="col-md-4">
-                                        <label class="form-label">Graduate Date *</label>
-                                        <input type="date" class="form-control" name="graduate_date" required="required"/>
-                                    </div>
-
-                                    <!-- nationality hidden => Egypt -->
-                                    <input type="hidden" name="nationality" t-att-value="egypt.id"/>
-
-                                    <div class="col-md-4">
-                                        <label class="form-label">Type *</label>
-                                        <select class="form-select" name="type_of_form" required="required">
-                                            <option value="">Choose...</option>
-                                            <option value="recruit">Recruit</option>
-                                            <option value="training">Training</option>
-                                        </select>
-                                    </div>
-
-                                    <div class="col-md-5">
-                                        <label class="form-label">Required Job *</label>
-                                        <select class="form-select" name="job_id" required="required">
-                                            <option value="">Choose...</option>
-                                            <t t-foreach="jobs" t-as="j">
-                                                <option t-att-value="j.id"  t-att-selected="'selected' if (selected_job_id and j.id == selected_job_id) else None">
-                                                    <t t-esc="j.name"/>
-                                                </option>
-                                            </t>
-                                        </select>
-                                    </div>
-
-                                    <div class="col-md-3">
-                                        <label class="form-label">Expected Salary *</label>
-                                        <input type="number" class="form-control" name="expected_salary" required="required" min="0" max="100000" step="1" title="Maximum salary allowed is 30000"/>
-
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <label class="form-label">Governorate *</label>
-                                        <select class="form-select" name="governorate_id" id="gov_select" required="required">
-                                            <option value="">Choose...</option>
-                                            <t t-foreach="govs" t-as="g">
-                                                <option t-att-value="g.id">
-                                                    <t t-esc="g.name"/>
-                                                </option>
-                                            </t>
-                                        </select>
-                                    </div>
-
-                                    <div class="col-md-6">
-                                        <label class="form-label">City *</label>
-                                        <select class="form-select" name="city_id" id="city_select" required="required">
-                                            <option value="">Choose governorate first...</option>
-                                        </select>
-                                    </div>
-
                                     <div class="col-12">
-                                        <label class="form-label">Address *</label>
-                                        <input class="form-control" name="address" pattern="^[\u0600-\u06FF\s]+$" minlength="5" maxlength="500" title="Please enter a valid Arabic address" required="required"/>
+                                        <div class="d-flex flex-wrap gap-2" id="application_steps_indicator">
+                                            <span class="badge rounded-pill text-bg-primary px-3 py-2 step-indicator" data-step="0">1. Personal Information</span>
+                                            <span class="badge rounded-pill text-bg-secondary px-3 py-2 step-indicator" data-step="1">2. Experience</span>
+                                            <span class="badge rounded-pill text-bg-secondary px-3 py-2 step-indicator" data-step="2">3. Courses</span>
+                                            <span class="badge rounded-pill text-bg-secondary px-3 py-2 step-indicator" data-step="3">4. Job Details</span>
+                                        </div>
+                                        <div class="small text-muted mt-2" id="application_step_counter">Step 1 of 4</div>
                                     </div>
 
+                                    <div class="col-12 application-step" data-step="0">
+                                        <h5 class="mb-3">Personal Information</h5>
+                                        <div class="row g-3">
+                                            <div class="col-md-8">
+                                                <label class="form-label">Full Name (Arabic – 4 Words) *</label>
+                                                <input class="form-control" name="name" required="required" pattern="^([\u0600-\u06FF]+(\s+|$)){4,}$" minlength="15" maxlength="500" title="Please enter a full name in Arabic with at least 4 words" t-att-value="post.get('name') if post else ''"/>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label class="form-label">National ID *</label>
+                                                <input name="national_identity" class="form-control" required="required" inputmode="numeric" pattern="\d{14}" minlength="14" maxlength="14" title="National ID must be exactly 14 digits" t-att-value="post.get('national_identity') if post else ''"/>
+                                            </div>
 
-                                    <div class="col-12 mt-3">
-                                        <h5 class="mb-2">Work Shifts</h5>
-                                        <div class="d-flex flex-wrap gap-3">
-                                            <label class="form-check">
-                                                <input class="form-check-input" type="checkbox" name="morning" checked="checked"/>
-                                                <span class="form-check-label">Morning</span>
-                                            </label>
-                                            <label class="form-check">
-                                                <input class="form-check-input" type="checkbox" name="evening" checked="checked"/>
-                                                <span class="form-check-label">Evening</span>
-                                            </label>
-                                            <label class="form-check">
-                                                <input class="form-check-input" type="checkbox" name="after_midnight" checked="checked"/>
-                                                <span class="form-check-label">After Midnight</span>
-                                            </label>
+                                            <div class="col-md-6">
+                                                <label class="form-label">Mobile *</label>
+                                                <input name="mobile" class="form-control" required="required" inputmode="numeric" pattern="\d{11}" minlength="11" maxlength="11" title="Mobile number must be exactly 11 digits" t-att-value="post.get('mobile') if post else ''"/>
+                                            </div>
+
+                                            <div class="col-md-6">
+                                                <label class="form-label">Email</label>
+                                                <input class="form-control" name="email" type="email" inputmode="email" autocomplete="email" maxlength="120" pattern="^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$" title="Please enter a valid email address" t-att-value="post.get('email') if post else ''"/>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label class="form-label">Birth Date *</label>
+                                                <input type="date" class="form-control" name="birth_date" required="required" t-att-max="max_birth_date" title="Age must be 18+" t-att-value="post.get('birth_date') if post else ''"/>
+                                            </div>
+
+                                            <div class="col-md-4">
+                                                <label class="form-label">Gender *</label>
+                                                <select class="form-select" name="gender" id="gender_select" required="required">
+                                                    <option value="">Choose...</option>
+                                                    <option value="male" t-att-selected="'selected' if (post and post.get('gender') == 'male') else None">Male</option>
+                                                    <option value="female" t-att-selected="'selected' if (post and post.get('gender') == 'female') else None">Female</option>
+                                                </select>
+                                            </div>
+
+                                            <div class="col-md-4">
+                                                <label class="form-label">Military Status *</label>
+                                                <select class="form-select" name="military_status" id="military_status_select" required="required">
+                                                    <option value="">Choose...</option>
+                                                    <option value="perform" t-att-selected="'selected' if (post and post.get('military_status') == 'perform') else None">Perform</option>
+                                                    <option value="did_not_perform" t-att-selected="'selected' if (post and post.get('military_status') == 'did_not_perform') else None">Did not perform</option>
+                                                    <option value="delayed" t-att-selected="'selected' if (post and post.get('military_status') == 'delayed') else None">Delayed</option>
+                                                    <option value="exempt" t-att-selected="'selected' if (post and post.get('military_status') == 'exempt') else None">Exempt</option>
+                                                    <option value="unrequired" t-att-selected="'selected' if (post and post.get('military_status') == 'unrequired') else None">Unrequired</option>
+                                                </select>
+                                            </div>
+
+                                            <div class="col-md-4">
+                                                <label class="form-label">Religion *</label>
+                                                <select class="form-select" name="religion" required="required">
+                                                    <option value="">Choose...</option>
+                                                    <option value="muslim" t-att-selected="'selected' if (post and post.get('religion') == 'muslim') else None">Muslim</option>
+                                                    <option value="christian" t-att-selected="'selected' if (post and post.get('religion') == 'christian') else None">Christian</option>
+                                                    <option value="jewish" t-att-selected="'selected' if (post and post.get('religion') == 'jewish') else None">Jewish</option>
+                                                </select>
+                                            </div>
+
+                                            <div class="col-md-4">
+                                                <label class="form-label">Marital Status *</label>
+                                                <select class="form-select" name="marital_status" required="required">
+                                                    <option value="">Choose...</option>
+                                                    <option value="single" t-att-selected="'selected' if (post and post.get('marital_status') == 'single') else None">Single</option>
+                                                    <option value="married" t-att-selected="'selected' if (post and post.get('marital_status') == 'married') else None">Married</option>
+                                                    <option value="divorced" t-att-selected="'selected' if (post and post.get('marital_status') == 'divorced') else None">Divorced</option>
+                                                    <option value="widower" t-att-selected="'selected' if (post and post.get('marital_status') == 'widower') else None">Widower</option>
+                                                </select>
+                                            </div>
+
+                                            <div class="col-md-4">
+                                                <label class="form-label">Qualification *</label>
+                                                <input class="form-control" name="qualification" pattern="^[\u0600-\u06FF\s]+$" minlength="5" maxlength="500" title="Please enter a valid Arabic qualification" required="required" t-att-value="post.get('qualification') if post else ''"/>
+                                            </div>
+
+                                            <div class="col-md-4">
+                                                <label class="form-label">Graduate Date *</label>
+                                                <input type="date" class="form-control" name="graduate_date" required="required" t-att-value="post.get('graduate_date') if post else ''"/>
+                                            </div>
+
+                                            <input type="hidden" name="nationality" t-att-value="post.get('nationality') if post else egypt.id"/>
+
+                                            <div class="col-md-6">
+                                                <label class="form-label">Governorate *</label>
+                                                <select class="form-select" name="governorate_id" id="gov_select" required="required">
+                                                    <option value="">Choose...</option>
+                                                    <t t-foreach="govs" t-as="g">
+                                                        <option t-att-value="g.id" t-att-selected="'selected' if (post and post.get('governorate_id') and post.get('governorate_id') == str(g.id)) else None">
+                                                            <t t-esc="g.name"/>
+                                                        </option>
+                                                    </t>
+                                                </select>
+                                            </div>
+
+                                            <div class="col-md-6">
+                                                <label class="form-label">City *</label>
+                                                <select class="form-select" name="city_id" id="city_select" required="required" t-att-data-selected-city="post.get('city_id') if post else ''">
+                                                    <option value="">Choose governorate first...</option>
+                                                </select>
+                                            </div>
+
+                                            <div class="col-12">
+                                                <label class="form-label">Address *</label>
+                                                <input class="form-control" name="address" pattern="^[\u0600-\u06FF\s]+$" minlength="5" maxlength="500" title="Please enter a valid Arabic address" required="required" t-att-value="post.get('address') if post else ''"/>
+                                            </div>
                                         </div>
                                     </div>
 
-                                    <!-- Experience -->
-                                    <div class="col-12 mt-4">
+                                    <div class="col-12 application-step d-none" data-step="1">
                                         <div class="d-flex justify-content-between align-items-center">
                                             <h5 class="mb-2">Experience</h5>
                                             <button type="button" class="btn btn-outline-primary btn-sm" id="add_exp">Add</button>
                                         </div>
+                                        <div class="small text-muted mb-2">Add your previous work experience records (optional).</div>
 
                                         <div id="exp_container" class="mt-2">
                                             <div class="row g-2 exp_row border rounded p-2 mb-2">
@@ -206,12 +174,12 @@
                                         </div>
                                     </div>
 
-                                    <!-- Courses -->
-                                    <div class="col-12 mt-4">
+                                    <div class="col-12 application-step d-none" data-step="2">
                                         <div class="d-flex justify-content-between align-items-center">
                                             <h5 class="mb-2">Courses</h5>
                                             <button type="button" class="btn btn-outline-primary btn-sm" id="add_course">Add</button>
                                         </div>
+                                        <div class="small text-muted mb-2">List training courses and certifications (optional).</div>
 
                                         <div id="course_container" class="mt-2">
                                             <div class="row g-2 course_row border rounded p-2 mb-2">
@@ -234,10 +202,79 @@
                                         </div>
                                     </div>
 
-                                    <div class="col-12 mt-4">
-                                        <button class="btn btn-primary btn-lg w-100" type="submit">
-                      Submit Application
-                                        </button>
+                                    <div class="col-12 application-step d-none" data-step="3">
+                                        <h5 class="mb-3">Job Details</h5>
+                                        <div class="row g-3">
+                                            <div class="col-md-4">
+                                                <label class="form-label">Type *</label>
+                                                <select class="form-select" name="type_of_form" required="required">
+                                                    <option value="">Choose...</option>
+                                                    <option value="recruit" t-att-selected="'selected' if (post and post.get('type_of_form') == 'recruit') else None">Recruit</option>
+                                                    <option value="training" t-att-selected="'selected' if (post and post.get('type_of_form') == 'training') else None">Training</option>
+                                                </select>
+                                            </div>
+
+                                            <div class="col-md-5">
+                                                <label class="form-label">Required Job *</label>
+                                                <select class="form-select" name="job_id" required="required">
+                                                    <option value="">Choose...</option>
+                                                    <t t-foreach="jobs" t-as="j">
+                                                        <option t-att-value="j.id" t-att-selected="'selected' if ((post and post.get('job_id') and post.get('job_id') == str(j.id)) or (selected_job_id and j.id == selected_job_id)) else None">
+                                                            <t t-esc="j.name"/>
+                                                        </option>
+                                                    </t>
+                                                </select>
+                                            </div>
+
+                                            <div class="col-md-3">
+                                                <label class="form-label">Expected Salary *</label>
+                                                <input type="number" class="form-control" name="expected_salary" required="required" min="0" max="100000" step="1" title="Maximum salary allowed is 100000" t-att-value="post.get('expected_salary') if post else ''"/>
+                                            </div>
+
+                                            <div class="col-12 mt-2">
+                                                <h6 class="mb-2">Preferred Work Shifts</h6>
+                                                <div class="d-flex flex-wrap gap-3">
+                                                    <label class="form-check">
+                                                        <input class="form-check-input" type="checkbox" name="morning" t-att-checked="'checked' if (not post or post.get('morning')) else None"/>
+                                                        <span class="form-check-label">Morning</span>
+                                                    </label>
+                                                    <label class="form-check">
+                                                        <input class="form-check-input" type="checkbox" name="evening" t-att-checked="'checked' if (not post or post.get('evening')) else None"/>
+                                                        <span class="form-check-label">Evening</span>
+                                                    </label>
+                                                    <label class="form-check">
+                                                        <input class="form-check-input" type="checkbox" name="after_midnight" t-att-checked="'checked' if (not post or post.get('after_midnight')) else None"/>
+                                                        <span class="form-check-label">After Midnight</span>
+                                                    </label>
+                                                </div>
+                                            </div>
+
+                                            <div class="col-12 mt-2">
+                                                <h6 class="mb-2">Human Verification</h6>
+                                                <div class="row g-2 align-items-center">
+                                                    <div class="col-md-5">
+                                                        <img id="captcha_image" src="/jobs/captcha/image" alt="Verification code" class="img-fluid border rounded p-2 bg-light"/>
+                                                    </div>
+                                                    <div class="col-md-2">
+                                                        <label class="form-label d-none d-md-block">&#160;</label>
+                                                        <button type="button" class="btn btn-outline-secondary w-100" id="refresh_captcha_btn" style="height: 38px;">
+                                                            <i class="fa fa-refresh" aria-hidden="true"/>
+                                                            <span class="visually-hidden">Refresh CAPTCHA</span>
+                                                        </button>
+                                                    </div>
+                                                    <div class="col-md-5">
+                                                        <label class="form-label">Enter Code *</label>
+                                                        <input class="form-control" name="captcha_input" required="required" minlength="5" maxlength="5" pattern="\d{5}" inputmode="numeric" placeholder="5-digit code" title="Enter the 5-digit verification code from the image"/>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-12 mt-4 d-flex justify-content-between align-items-center">
+                                        <button type="button" class="btn btn-outline-secondary d-none" id="prev_step_btn">Previous</button>
+                                        <button type="button" class="btn btn-primary ms-auto" id="next_step_btn">Next</button>
+                                        <button class="btn btn-primary btn-lg d-none ms-auto" id="submit_step_btn" type="submit">Submit Application</button>
                                     </div>
 
                                 </div>
