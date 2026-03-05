@@ -2,7 +2,7 @@
 
 import math
 import textwrap
-from datetime import datetime, time, timedelta
+from datetime import datetime, time
 from html import escape as html_escape
 
 from odoo import _, api, fields, models
@@ -84,9 +84,6 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         if end_date:
             domain &= fields.Domain("create_date", "<=", datetime.combine(end_date, time.max))
 
-        if not is_search:
-            cutoff = fields.Datetime.now() - timedelta(hours=1)
-            domain &= fields.Domain("create_date", ">=", cutoff)
         return list(domain), is_search
 
     @api.model
@@ -486,13 +483,18 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         page = max(page, 1)
 
         Header = self.env["ab_sales_header"]
-        total_count = Header.search_count(domain)
-        page_count = max(1, int(math.ceil(total_count / float(per_page)))) if total_count else 1
-        if page > page_count:
-            page = page_count
-        offset = (page - 1) * per_page if total_count else 0
-
-        headers = Header.search(domain, order="create_date desc, id desc", limit=per_page, offset=offset)
+        if not is_search:
+            headers = Header.search(domain, order="create_date desc, id desc", limit=20, offset=0)
+            total_count = len(headers)
+            page = 1
+            page_count = 1
+        else:
+            total_count = Header.search_count(domain)
+            page_count = max(1, int(math.ceil(total_count / float(per_page)))) if total_count else 1
+            if page > page_count:
+                page = page_count
+            offset = (page - 1) * per_page if total_count else 0
+            headers = Header.search(domain, order="create_date desc, id desc", limit=per_page, offset=offset)
         return {
             "items": [self._bill_wizard_header_payload(h) for h in headers],
             "is_search": bool(is_search),

@@ -59,7 +59,7 @@
                 <div class="o_ab_sales_bill_wizard_title_block">
                     <h3 class="o_ab_sales_bill_wizard_title">Bill Wizard</h3>
                     <div class="o_ab_sales_bill_wizard_subtitle">
-                        <t t-if="!state.isSearch">Showing pending/saved bills from last 1 hour.</t>
+                        <t t-if="!state.isSearch">Showing latest 20 pending/saved bills.</t>
                         <t t-else="">Search result includes old bills too.</t>
                     </div>
                 </div>
