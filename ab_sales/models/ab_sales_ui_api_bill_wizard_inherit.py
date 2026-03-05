@@ -257,6 +257,13 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             record_type=record_type,
         )
         serial_text = self._bill_wizard_header_serial_text(header, record_type=record_type)
+        if header.employee_id:
+            employee_name = header.employee_id.display_name
+        elif header.create_uid:
+            employee_name = header.create_uid.display_name
+        else:
+            employee_name = ''
+
         qty_col = 5 if width <= 48 else 9
         price_col = 6 if width <= 48 else 9
         total_col = 6 if width <= 48 else 9
@@ -285,8 +292,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             self._bill_wizard_align_pair("Store", header.store_id.display_name if header.store_id else "", width))
         if customer_name:
             out.append(self._bill_wizard_align_pair("Customer", customer_name, width))
-        if header.create_uid:
-            out.append(self._bill_wizard_align_pair("Employee", str(header.create_uid.id), width))
+        if employee_name:
+            out.append(self._bill_wizard_align_pair("Employee", employee_name, width))
         out.append(divider)
         out.append(_line_with_amounts("Item", "Qty", "Price", "Total"))
         out.append(divider)
@@ -351,7 +358,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             header,
             record_type=record_type,
         )
-        employee_text = str(header.create_uid.id) if header.create_uid else ""
+        employee_text = (header.create_uid.display_name or "").strip() if header.create_uid else ""
         header_text = (receipt_header or "").strip()
         date_local = ""
         if header.create_date:
