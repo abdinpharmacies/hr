@@ -20,7 +20,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         return "%" + value.replace("*", "%").replace(" ", "%") + "%"
 
     @api.model
-    def _bill_wizard_domain(self, product_query="", customer_query="", date_start=False, date_end=False, eplus_serial=""):
+    def _bill_wizard_domain(self, product_query="", customer_query="", date_start=False, date_end=False,
+                            eplus_serial=""):
         domain = fields.Domain("status", "in", ["pending", "saved"])
         is_search = False
 
@@ -29,7 +30,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             is_search = True
             query_like = self._bill_wizard_like(product_query)
             Product = self.env["ab_product"]
-            product_domain = fields.Domain("code", "=ilike", product_query) | fields.Domain("name", "=ilike", query_like)
+            product_domain = fields.Domain("code", "=ilike", product_query) | fields.Domain("name", "=ilike",
+                                                                                            query_like)
             if "product_card_name" in Product._fields:
                 product_domain |= fields.Domain("product_card_name", "=ilike", query_like)
             product_ids = Product.search(list(product_domain), limit=400).ids
@@ -43,14 +45,14 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             is_search = True
             customer_like = self._bill_wizard_like(customer_query)
             customer_domain = (
-                fields.Domain("bill_customer_name", "=ilike", customer_like)
-                | fields.Domain("new_customer_name", "=ilike", customer_like)
-                | fields.Domain("bill_customer_phone", "=ilike", customer_like)
-                | fields.Domain("new_customer_phone", "=ilike", customer_like)
-                | fields.Domain("customer_id.name", "=ilike", customer_like)
-                | fields.Domain("customer_id.mobile_phone", "=ilike", customer_like)
-                | fields.Domain("customer_id.work_phone", "=ilike", customer_like)
-                | fields.Domain("customer_id.delivery_phone", "=ilike", customer_like)
+                    fields.Domain("bill_customer_name", "=ilike", customer_like)
+                    | fields.Domain("new_customer_name", "=ilike", customer_like)
+                    | fields.Domain("bill_customer_phone", "=ilike", customer_like)
+                    | fields.Domain("new_customer_phone", "=ilike", customer_like)
+                    | fields.Domain("customer_id.name", "=ilike", customer_like)
+                    | fields.Domain("customer_id.mobile_phone", "=ilike", customer_like)
+                    | fields.Domain("customer_id.work_phone", "=ilike", customer_like)
+                    | fields.Domain("customer_id.delivery_phone", "=ilike", customer_like)
             )
             domain &= customer_domain
 
@@ -124,13 +126,102 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         return text[: max_len - 3] + "..."
 
     @api.model
+    def _bill_wizard_sales_customer_parts(self, header):
+        customer_name = (header.bill_customer_name or "").strip() or (header.customer_id.display_name or "")
+        customer_phone = (
+                (header.bill_customer_phone or "").strip()
+                or (header.new_customer_phone or "").strip()
+                or (header.customer_mobile or "").strip()
+                or (header.customer_phone or "").strip()
+        )
+        customer_address = (
+                (header.bill_customer_address or "").strip()
+                or (header.invoice_address or "").strip()
+                or (header.customer_address or "").strip()
+                or (header.new_customer_address or "").strip()
+        )
+        return customer_name, customer_phone, customer_address
+
+    @api.model
+    def _bill_wizard_return_source_header(self, return_header):
+        if not return_header or not return_header.origin_header_id:
+            return self.env["ab_sales_header"]
+        domain = [("eplus_serial", "=", int(return_header.origin_header_id))]
+        if return_header.store_id:
+            domain.append(("store_id", "=", return_header.store_id.id))
+        return self.env["ab_sales_header"].sudo().search(domain, order="id desc", limit=1)
+
+    @api.model
+    def _bill_wizard_header_customer_parts(self, header, record_type="sale"):
+        if record_type == "return":
+            source_header = self._bill_wizard_return_source_header(header)
+            if source_header:
+                return self._bill_wizard_sales_customer_parts(source_header)
+            return "", "", ""
+        return self._bill_wizard_sales_customer_parts(header)
+
+    @api.model
+    def _bill_wizard_decode_ref(self, header_id):
+        try:
+            parsed = int(header_id or 0)
+        except Exception:
+            parsed = 0
+        if not parsed:
+            raise UserError("Invalid bill id.")
+        if parsed < 0:
+            return "return", abs(parsed)
+        return "sale", parsed
+
+    @api.model
+    def _bill_wizard_get_record_from_ref(self, header_id):
+        record_type, record_id = self._bill_wizard_decode_ref(header_id)
+        if record_type == "sale":
+            return record_type, self._bill_wizard_get_readable_header(record_id)
+        header = self.env["ab_sales_return_header"].browse(record_id).exists()
+        if not header:
+            raise UserError("Bill not found.")
+        header.check_access_rights("read")
+        header.check_access_rule("read")
+        return record_type, header
+
+    @api.model
+    def _bill_wizard_header_serial_text(self, header, record_type="sale"):
+        if record_type == "return":
+            return str(header.origin_header_id or header.id or "")
+        return str(header.eplus_serial or header.id or "")
+
+    @api.model
+    def _bill_wizard_extract_line_values(self, line):
+        qty_raw = getattr(line, "qty", None)
+        qty = float(qty_raw or 0.0)
+        price = float(getattr(line, "sell_price", 0.0) or 0.0)
+        net_amount = getattr(line, "net_amount", None)
+        line_total = float(net_amount) if net_amount not in (None, False) else (qty * price)
+        product = getattr(line, "product_id", False)
+        product_name = (product.display_name or "").strip() if product else ""
+        product_code = (getattr(line, "product_code", "") or (product.code if product else "") or "").strip()
+        sold_without_balance = bool(
+            getattr(line, "products_not_exist", False)
+            or getattr(line, "itm_nexist", False)
+        )
+        return {
+            "qty": qty,
+            "price": price,
+            "line_total": line_total,
+            "product_name": product_name,
+            "product_code": product_code,
+            "sold_without_balance": sold_without_balance,
+        }
+
+    @api.model
     def _bill_wizard_build_print_text(
-        self,
-        header,
-        lines,
-        print_format="a4",
-        receipt_header="",
-        receipt_footer="",
+            self,
+            header,
+            lines,
+            print_format="a4",
+            receipt_header="",
+            receipt_footer="",
+            record_type="sale",
     ):
         width = 80 if print_format == "a4" else 48
         divider = "." * width
@@ -142,7 +233,11 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             dt_local = fields.Datetime.context_timestamp(self, header.create_date)
             date_local = dt_local.strftime("%Y-%m-%d %H:%M:%S")
 
-        customer_name = (header.bill_customer_name or "").strip() or (header.customer_id.display_name or "")
+        customer_name, _customer_phone, _customer_address = self._bill_wizard_header_customer_parts(
+            header,
+            record_type=record_type,
+        )
+        serial_text = self._bill_wizard_header_serial_text(header, record_type=record_type)
         qty_col = 5 if width <= 48 else 9
         price_col = 6 if width <= 48 else 9
         total_col = 6 if width <= 48 else 9
@@ -151,13 +246,13 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
         def _line_with_amounts(item_label, qty_value="", price_value="", total_value=""):
             return (
-                str(item_label or "")[:item_col].ljust(item_col)
-                + " "
-                + str(qty_value or "")[:qty_col].rjust(qty_col)
-                + " "
-                + str(price_value or "")[:price_col].rjust(price_col)
-                + " "
-                + str(total_value or "")[:total_col].rjust(total_col)
+                    str(item_label or "")[:item_col].ljust(item_col)
+                    + " "
+                    + str(qty_value or "")[:qty_col].rjust(qty_col)
+                    + " "
+                    + str(price_value or "")[:price_col].rjust(price_col)
+                    + " "
+                    + str(total_value or "")[:total_col].rjust(total_col)
             )
 
         if header_text:
@@ -166,8 +261,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                 out.append(clean_line.center(width) if clean_line else "")
             out.append(divider)
         out.append(self._bill_wizard_align_pair("Date", date_local, width))
-        out.append(self._bill_wizard_align_pair("Bill", str(header.eplus_serial or header.id or ""), width))
-        out.append(self._bill_wizard_align_pair("Store", header.store_id.display_name if header.store_id else "", width))
+        out.append(self._bill_wizard_align_pair("Bill", serial_text, width))
+        out.append(
+            self._bill_wizard_align_pair("Store", header.store_id.display_name if header.store_id else "", width))
         if customer_name:
             out.append(self._bill_wizard_align_pair("Customer", customer_name, width))
         if header.create_uid:
@@ -178,12 +274,13 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
         total_value = 0.0
         for line in lines:
-            qty = float(line.qty or 0.0)
-            price = float(line.sell_price or 0.0)
-            line_total = float(line.net_amount or (qty * price))
+            line_data = self._bill_wizard_extract_line_values(line)
+            qty = line_data["qty"]
+            price = line_data["price"]
+            line_total = line_data["line_total"]
             total_value += line_total
-            product_name = (line.product_id.display_name or "").strip()
-            product_code = (line.product_code or (line.product_id.code if line.product_id else "") or "").strip()
+            product_name = line_data["product_name"]
+            product_code = line_data["product_code"]
             wrapped_name = textwrap.wrap(product_name, width=item_col) if product_name else [""]
             if len(wrapped_name) > 3:
                 wrapped_name = wrapped_name[:3]
@@ -196,7 +293,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                 out.append(str(chunk or "")[:item_col])
             if product_code:
                 out.append(product_code[:width])
-            if line.products_not_exist:
+            if line_data["sold_without_balance"]:
                 warn = "Sold without balance"
                 out.append(warn[:width])
             out.append("")
@@ -211,18 +308,24 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
     @api.model
     def _bill_wizard_build_print_html(
-        self,
-        header,
-        lines,
-        print_format="pos_80mm",
+            self,
+            header,
+            lines,
+            print_format="pos_80mm",
+            receipt_header="",
+            record_type="sale",
     ):
         is_pos = str(print_format or "").strip() == "pos_80mm"
         page_size = "80mm auto" if is_pos else "A4 portrait"
         page_margin = "3mm"
         paper_width = "80mm" if is_pos else "210mm"
         receipt_width = "77mm" if is_pos else "100%"
-        customer_name = (header.bill_customer_name or "").strip() or (header.customer_id.display_name or "")
+        customer_name, _customer_phone, _customer_address = self._bill_wizard_header_customer_parts(
+            header,
+            record_type=record_type,
+        )
         employee_text = str(header.create_uid.id) if header.create_uid else ""
+        header_text = (receipt_header or "").strip()
         date_local = ""
         if header.create_date:
             dt_local = fields.Datetime.context_timestamp(self, header.create_date)
@@ -231,12 +334,13 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         subtotal = 0.0
         rows = []
         for line in lines:
-            qty = float(line.qty or 0.0)
-            price = float(line.sell_price or 0.0)
-            line_total = float(line.net_amount or (qty * price))
+            line_data = self._bill_wizard_extract_line_values(line)
+            qty = line_data["qty"]
+            price = line_data["price"]
+            line_total = line_data["line_total"]
             subtotal += line_total
-            product_name = (line.product_id.display_name or "").strip() if line.product_id else ""
-            product_code = (line.product_code or (line.product_id.code if line.product_id else "") or "").strip()
+            product_name = line_data["product_name"]
+            product_code = line_data["product_code"]
             rows.append(
                 f"""
                 <tr>
@@ -254,10 +358,11 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         lines_html = "\n".join(rows)
         total_text = self._bill_wizard_compact_money(subtotal)
         store_name = html_escape(header.store_id.display_name if header.store_id else "")
-        serial_text = html_escape(str(header.eplus_serial or header.id or ""))
+        serial_text = html_escape(self._bill_wizard_header_serial_text(header, record_type=record_type))
         date_html = html_escape(date_local)
         customer_name_html = html_escape(customer_name)
         employee_html = html_escape(employee_text)
+        receipt_header_html = html_escape(header_text)
 
         return f"""<!doctype html>
 <html>
@@ -285,6 +390,12 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         width: {receipt_width};
         margin: 0 auto;
         box-sizing: border-box;
+    }}
+    .receipt-header {{
+        text-align: center;
+        font-size: 14px;
+        font-weight: 700;
+        margin-bottom: 4px;
     }}
     .meta {{
         font-size: 10px;
@@ -347,6 +458,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 </head>
 <body>
     <div class="receipt">
+        {"<div class=\"receipt-header\">%s</div>" % receipt_header_html if header_text else ""}
         <div class="meta">
             <div class="meta-row"><span>Date</span><span>{date_html}</span></div>
             <div class="meta-row"><span>Bill</span><span>{serial_text}</span></div>
@@ -379,58 +491,154 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
     @api.model
     def _bill_wizard_prepare_print_content(self, header_id, print_format="a4"):
-        header = self._bill_wizard_get_readable_header(header_id)
-        lines = self.env["ab_sales_line"].search([("header_id", "=", header.id)], order="id asc")
+        record_type, header = self._bill_wizard_get_record_from_ref(header_id)
+        settings = self.get_printer_settings()
+        if record_type == "return":
+            lines = self.env["ab_sales_return_line"].search([("header_id", "=", header.id)], order="id asc")
+            receipt_header = "Sales Return Receipt"
+        else:
+            lines = self.env["ab_sales_line"].search([("header_id", "=", header.id)], order="id asc")
+            receipt_header = settings.get("receipt_header") or "Sales Receipt"
         if not lines:
             raise UserError(_("No lines to print."))
 
         fmt = "pos_80mm" if str(print_format or "").strip() == "pos_80mm" else "a4"
-        settings = self.get_printer_settings()
         content = self._bill_wizard_build_print_text(
             header=header,
             lines=lines,
             print_format=fmt,
-            receipt_header=settings.get("receipt_header") or "Sales Receipt",
+            receipt_header=receipt_header,
             receipt_footer=settings.get("receipt_footer") or "Thank you.",
+            record_type=record_type,
         )
-        return header, lines, fmt, settings, content
+        return record_type, header, lines, fmt, settings, content
 
     @api.model
-    def _bill_wizard_header_payload(self, header):
-        customer_name = (header.bill_customer_name or "").strip() or (header.customer_id.display_name or "")
-        customer_phone = (
-            (header.bill_customer_phone or "").strip()
-            or (header.new_customer_phone or "").strip()
-            or (header.customer_mobile or "").strip()
-            or (header.customer_phone or "").strip()
+    def _bill_wizard_header_payload(self, header, record_type="sale"):
+        customer_name, customer_phone, customer_address = self._bill_wizard_header_customer_parts(
+            header,
+            record_type=record_type,
         )
-        customer_address = (
-            (header.bill_customer_address or "").strip()
-            or (header.invoice_address or "").strip()
-            or (header.customer_address or "").strip()
-            or (header.new_customer_address or "").strip()
-        )
+        if record_type == "return":
+            payload_id = -int(header.id)
+            eplus_serial = int(header.origin_header_id or 0)
+            number_of_products = int(len(header.line_ids))
+            total_price = float(header.total_return_value or 0.0)
+            total_net_amount = float(header.total_return_value or 0.0)
+            notes = (header.notes or "").strip()
+            can_return = False
+            doc_type = "return"
+        else:
+            payload_id = int(header.id)
+            eplus_serial = int(header.eplus_serial or 0)
+            number_of_products = int(header.number_of_products or 0)
+            total_price = float(header.total_price or 0.0)
+            total_net_amount = float(header.total_net_amount or 0.0)
+            notes = (header.description or "").strip()
+            can_return = bool(header.eplus_serial and header.status in ("pending", "saved"))
+            doc_type = "sale"
         return {
-            "id": int(header.id),
-            "eplus_serial": int(header.eplus_serial or 0),
+            "id": payload_id,
+            "eplus_serial": eplus_serial,
             "status": header.status or "",
             "store_id": header.store_id.id if header.store_id else False,
             "store_name": header.store_id.display_name if header.store_id else "",
             "customer_name": customer_name,
             "customer_phone": customer_phone,
             "customer_address": customer_address,
-            "number_of_products": int(header.number_of_products or 0),
-            "total_price": float(header.total_price or 0.0),
-            "total_net_amount": float(header.total_net_amount or 0.0),
-            "notes": (header.description or "").strip(),
+            "number_of_products": number_of_products,
+            "total_price": total_price,
+            "total_net_amount": total_net_amount,
+            "notes": notes,
             "create_date": header.create_date,
             "created_uid": (
                 f"{header.create_uid.display_name} ({header.create_uid.id})"
                 if header.create_uid
                 else ""
             ),
-            "can_return": bool(header.eplus_serial and header.status in ("pending", "saved")),
+            "can_return": can_return,
+            "document_type": doc_type,
         }
+
+    @api.model
+    def _bill_wizard_return_domain(
+            self,
+            product_query="",
+            customer_query="",
+            date_start=False,
+            date_end=False,
+            eplus_serial="",
+    ):
+        domain = fields.Domain("status", "in", ["pending", "saved"])
+        is_search = False
+
+        product_query = " ".join(str(product_query or "").strip().split())
+        if product_query:
+            is_search = True
+            query_like = self._bill_wizard_like(product_query)
+            Product = self.env["ab_product"]
+            product_domain = fields.Domain("code", "=ilike", product_query) | fields.Domain("name", "=ilike",
+                                                                                            query_like)
+            if "product_card_name" in Product._fields:
+                product_domain |= fields.Domain("product_card_name", "=ilike", query_like)
+            product_ids = Product.search(list(product_domain), limit=400).ids
+            if not product_ids:
+                domain &= fields.Domain("id", "=", 0)
+            else:
+                domain &= fields.Domain("line_ids.product_id", "in", product_ids)
+
+        customer_query = " ".join(str(customer_query or "").strip().split())
+        if customer_query:
+            is_search = True
+            customer_like = self._bill_wizard_like(customer_query)
+            source_domain = (
+                    fields.Domain("bill_customer_name", "=ilike", customer_like)
+                    | fields.Domain("new_customer_name", "=ilike", customer_like)
+                    | fields.Domain("bill_customer_phone", "=ilike", customer_like)
+                    | fields.Domain("new_customer_phone", "=ilike", customer_like)
+                    | fields.Domain("customer_id.name", "=ilike", customer_like)
+                    | fields.Domain("customer_id.mobile_phone", "=ilike", customer_like)
+                    | fields.Domain("customer_id.work_phone", "=ilike", customer_like)
+                    | fields.Domain("customer_id.delivery_phone", "=ilike", customer_like)
+            )
+            source_headers = self.env["ab_sales_header"].search(list(source_domain), limit=1200)
+            serials = [int(s) for s in source_headers.mapped("eplus_serial") if s]
+            if not serials:
+                domain &= fields.Domain("id", "=", 0)
+            else:
+                domain &= fields.Domain("origin_header_id", "in", serials)
+
+        eplus_serial = str(eplus_serial or "").strip()
+        if eplus_serial:
+            is_search = True
+            if not eplus_serial.isdigit():
+                domain &= fields.Domain("id", "=", 0)
+            else:
+                domain &= fields.Domain("origin_header_id", "=", int(eplus_serial))
+
+        start_date = False
+        end_date = False
+        if date_start:
+            try:
+                start_date = fields.Date.to_date(date_start)
+            except Exception:
+                start_date = False
+        if date_end:
+            try:
+                end_date = fields.Date.to_date(date_end)
+            except Exception:
+                end_date = False
+
+        if start_date or end_date:
+            is_search = True
+        if start_date and end_date and end_date < start_date:
+            start_date, end_date = end_date, start_date
+        if start_date:
+            domain &= fields.Domain("create_date", ">=", datetime.combine(start_date, time.min))
+        if end_date:
+            domain &= fields.Domain("create_date", "<=", datetime.combine(end_date, time.max))
+
+        return list(domain), is_search
 
     @api.model
     def _bill_wizard_get_readable_header(self, header_id):
@@ -450,16 +658,16 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
     @api.model
     def bill_wizard_search(
-        self,
-        product_query="",
-        customer_query="",
-        date_start=False,
-        date_end=False,
-        eplus_serial="",
-        page=1,
-        per_page=20,
-        query="",
-        limit=0,
+            self,
+            product_query="",
+            customer_query="",
+            date_start=False,
+            date_end=False,
+            eplus_serial="",
+            page=1,
+            per_page=20,
+            query="",
+            limit=0,
     ):
         legacy_query = (query or "").strip()
         if legacy_query and not any([product_query, customer_query, date_start, date_end, eplus_serial]):
@@ -475,6 +683,14 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             date_end=date_end,
             eplus_serial=eplus_serial,
         )
+        return_domain, return_is_search = self._bill_wizard_return_domain(
+            product_query=product_query,
+            customer_query=customer_query,
+            date_start=date_start,
+            date_end=date_end,
+            eplus_serial=eplus_serial,
+        )
+        is_search = bool(is_search or return_is_search)
         per_page = 20
         try:
             page = int(page or 1)
@@ -483,20 +699,47 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         page = max(page, 1)
 
         Header = self.env["ab_sales_header"]
+        ReturnHeader = self.env["ab_sales_return_header"]
+
+        def _sort_key(pair):
+            rec = pair[1]
+            dt = rec.create_date
+            if isinstance(dt, str):
+                try:
+                    dt = fields.Datetime.to_datetime(dt)
+                except Exception:
+                    dt = False
+            return (dt or datetime.min, rec.id)
+
         if not is_search:
-            headers = Header.search(domain, order="create_date desc, id desc", limit=20, offset=0)
-            total_count = len(headers)
+            sale_headers = Header.search(domain, order="create_date desc, id desc", limit=20, offset=0)
+            return_headers = ReturnHeader.search(return_domain, order="create_date desc, id desc", limit=20, offset=0)
+            merged = [("sale", h) for h in sale_headers] + [("return", h) for h in return_headers]
+            merged.sort(key=_sort_key, reverse=True)
+            merged = merged[:20]
+            total_count = len(merged)
             page = 1
             page_count = 1
+            headers_payload = [self._bill_wizard_header_payload(rec, record_type=rec_type) for rec_type, rec in merged]
         else:
-            total_count = Header.search_count(domain)
+            sale_count = Header.search_count(domain)
+            return_count = ReturnHeader.search_count(return_domain)
+            total_count = sale_count + return_count
             page_count = max(1, int(math.ceil(total_count / float(per_page)))) if total_count else 1
             if page > page_count:
                 page = page_count
             offset = (page - 1) * per_page if total_count else 0
-            headers = Header.search(domain, order="create_date desc, id desc", limit=per_page, offset=offset)
+            fetch_limit = max(20, offset + per_page)
+            sale_headers = Header.search(domain, order="create_date desc, id desc", limit=fetch_limit, offset=0)
+            return_headers = ReturnHeader.search(return_domain, order="create_date desc, id desc", limit=fetch_limit,
+                                                 offset=0)
+            merged = [("sale", h) for h in sale_headers] + [("return", h) for h in return_headers]
+            merged.sort(key=_sort_key, reverse=True)
+            page_slice = merged[offset:offset + per_page]
+            headers_payload = [self._bill_wizard_header_payload(rec, record_type=rec_type) for rec_type, rec in
+                               page_slice]
         return {
-            "items": [self._bill_wizard_header_payload(h) for h in headers],
+            "items": headers_payload,
             "is_search": bool(is_search),
             "filters": {
                 "product_query": (product_query or "").strip(),
@@ -515,40 +758,49 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
     @api.model
     def bill_wizard_details(self, header_id):
-        header = self._bill_wizard_get_readable_header(header_id)
-        lines = self.env["ab_sales_line"].search([("header_id", "=", header.id)], order="id asc")
+        record_type, header = self._bill_wizard_get_record_from_ref(header_id)
+        if record_type == "return":
+            lines = self.env["ab_sales_return_line"].search([("header_id", "=", header.id)], order="id asc")
+        else:
+            lines = self.env["ab_sales_line"].search([("header_id", "=", header.id)], order="id asc")
         line_items = []
         for line in lines:
+            line_data = self._bill_wizard_extract_line_values(line)
             line_items.append(
                 {
                     "line_id": int(line.id),
                     "product_id": line.product_id.id if line.product_id else False,
                     "product_name": line.product_id.display_name if line.product_id else "",
-                    "product_code": line.product_code or (line.product_id.code if line.product_id else ""),
-                    "qty": float(line.qty or 0.0),
-                    "sell_price": float(line.sell_price or 0.0),
-                    "net_amount": float(line.net_amount or 0.0),
-                    "balance": float(line.balance or 0.0),
-                    "unavailable_reason": line.unavailable_reason or "",
-                    "unavailable_reason_other": line.unavailable_reason_other or "",
-                    "sold_without_balance": bool(line.products_not_exist),
+                    "product_code": line_data["product_code"],
+                    "qty": line_data["qty"],
+                    "sell_price": line_data["price"],
+                    "net_amount": line_data["line_total"],
+                    "balance": float(getattr(line, "balance", 0.0) or getattr(line, "max_returnable_qty", 0.0) or 0.0),
+                    "unavailable_reason": getattr(line, "unavailable_reason", "") or "",
+                    "unavailable_reason_other": getattr(line, "unavailable_reason_other", "") or "",
+                    "sold_without_balance": line_data["sold_without_balance"],
                 }
             )
 
-        payload = self._bill_wizard_header_payload(header)
+        payload = self._bill_wizard_header_payload(header, record_type=record_type)
         payload["lines"] = line_items
         return payload
 
     @api.model
     def bill_wizard_update_notes(self, header_id, notes=""):
-        header = self._bill_wizard_get_readable_header(header_id)
+        record_type, header = self._bill_wizard_get_record_from_ref(header_id)
         clean_notes = (notes or "").strip()
-        header.sudo().write({"description": clean_notes})
-        return self._bill_wizard_header_payload(header.sudo())
+        if record_type == "return":
+            header.sudo().write({"notes": clean_notes})
+        else:
+            header.sudo().write({"description": clean_notes})
+        return self._bill_wizard_header_payload(header.sudo(), record_type=record_type)
 
     @api.model
     def bill_wizard_open_return_action(self, header_id):
-        header = self._bill_wizard_get_readable_header(header_id)
+        record_type, header = self._bill_wizard_get_record_from_ref(header_id)
+        if record_type != "sale":
+            raise UserError("Return action is available for sales bills only.")
         if not header.eplus_serial:
             raise UserError("This bill has no ePlus serial.")
         try:
@@ -558,7 +810,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
     @api.model
     def bill_wizard_render_print_text(self, header_id, print_format="a4"):
-        _header, _lines, fmt, _settings, content = self._bill_wizard_prepare_print_content(
+        _record_type, _header, _lines, fmt, _settings, content = self._bill_wizard_prepare_print_content(
             header_id=header_id,
             print_format=print_format,
         )
@@ -570,7 +822,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
     @api.model
     def bill_wizard_direct_print(self, header_id, print_format="a4", printer_name=""):
-        header, lines, fmt, settings, content = self._bill_wizard_prepare_print_content(
+        record_type, header, lines, fmt, settings, content = self._bill_wizard_prepare_print_content(
             header_id=header_id,
             print_format=print_format,
         )
@@ -586,6 +838,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                 header=header,
                 lines=lines,
                 print_format=fmt,
+                receipt_header="Sales Return Receipt" if record_type == "return" else (
+                            settings.get("receipt_header") or "Sales Receipt"),
+                record_type=record_type,
             )
             self._direct_print_html(html_content, printer_name=selected_printer)
         else:

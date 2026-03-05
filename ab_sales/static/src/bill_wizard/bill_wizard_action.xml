@@ -138,9 +138,15 @@
                                         t-on-click="() => selectBill(bill.id)">
                                     <div class="o_ab_sales_bill_wizard_list_row">
                                         <strong>#<t t-esc="bill.eplus_serial || bill.id"/></strong>
-                                        <span class="badge"
-                                              t-att-class="bill.status === 'saved' ? 'text-bg-success' : 'text-bg-info'"
-                                              t-esc="bill.status"/>
+                                        <div class="d-flex gap-1 align-items-center">
+                                            <span class="badge"
+                                                  t-att-class="bill.document_type === 'return' ? 'text-bg-danger' : 'text-bg-secondary'">
+                                                <t t-esc="bill.document_type === 'return' ? 'Return' : 'Sales'"/>
+                                            </span>
+                                            <span class="badge"
+                                                  t-att-class="bill.status === 'saved' ? 'text-bg-success' : 'text-bg-info'"
+                                                  t-esc="bill.status"/>
+                                        </div>
                                     </div>
                                     <div class="o_ab_sales_bill_wizard_list_row o_ab_sales_bill_wizard_list_row_muted">
                                         <span t-esc="bill.store_name || '-'"/>
@@ -194,6 +200,12 @@
                                     <span><i class="fa fa-building" aria-hidden="true"/> <t t-esc="state.details.store_name || '-'"/></span>
                                     <span><i class="fa fa-user" aria-hidden="true"/> <t t-esc="state.details.customer_name || '-'"/></span>
                                     <span><i class="fa fa-cubes" aria-hidden="true"/> <t t-esc="state.details.number_of_products || 0"/></span>
+                                    <span>
+                                        <span class="badge"
+                                              t-att-class="state.details.document_type === 'return' ? 'text-bg-danger' : 'text-bg-secondary'">
+                                            <t t-esc="state.details.document_type === 'return' ? 'Return' : 'Sales'"/>
+                                        </span>
+                                    </span>
                                     <span><i class="fa fa-flag" aria-hidden="true"/> <t t-esc="state.details.status || ''"/></span>
                                 </div>
                                 <div class="o_ab_sales_bill_wizard_bill_meta_line">
