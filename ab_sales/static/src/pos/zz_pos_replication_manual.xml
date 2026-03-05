@@ -26,7 +26,7 @@
             <div class="o_ab_sales_pos_action_stack o_ab_sales_pos_action_stack--nav ab_pos_action_stack_nav">
                 <button class="btn btn-outline-secondary ab_pos_btn_open_invoices"
                         type="button"
-                        t-on-click="openSalesHeaders">
+                        t-on-click="openBillWizard">
                     <i class="fa fa-list ab_pos_btn_open_invoices_icon" aria-hidden="true"/>
                     <span class="ab_pos_btn_open_invoices_text">Invoices</span>
                 </button>

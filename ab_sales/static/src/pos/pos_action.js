@@ -1010,7 +1010,7 @@ class AbSalesPosAction extends Component {
         this.loadLineDetails = this.loadLineDetails.bind(this);
         this.removeLine = this.removeLine.bind(this);
         this.submitCurrentBill = this.submitCurrentBill.bind(this);
-        this.openSalesHeaders = this.openSalesHeaders.bind(this);
+        this.openBillWizard = this.openBillWizard.bind(this);
         this.openStoresBalance = this.openStoresBalance.bind(this);
         this.scheduleLinePosBalanceRefresh = this.scheduleLinePosBalanceRefresh.bind(this);
         this._refreshPosBalancesForLines = this._refreshPosBalancesForLines.bind(this);
@@ -3410,14 +3410,12 @@ class AbSalesPosAction extends Component {
         });
     }
 
-    async openSalesHeaders() {
+    async openBillWizard() {
         this.action.doAction({
-            type: "ir.actions.act_window",
-            name: "Sales Headers",
-            res_model: "ab_sales_header",
-            view_mode: "list,form",
-            views: [[false, "list"], [false, "form"]],
-        }, {newWindow: true});
+            type: "ir.actions.client",
+            name: "Bill Wizard",
+            tag: "ab_sales.bill_wizard",
+        });
     }
 
     async submitCurrentBill() {
