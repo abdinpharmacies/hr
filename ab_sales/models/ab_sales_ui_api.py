@@ -20,7 +20,10 @@ class AbSalesUiApi(models.TransientModel):
     _POS_UI_SETTINGS_DEFAULTS = {
         "productHasBalanceOnly": True,
         "productHasPosBalanceOnly": True,
+        "bill_wizard_printer_name": "",
+        "bill_wizard_print_format": "a4",
     }
+
     @api.model
     def get_printer_settings(self):
         config = self.env["ir.config_parameter"].sudo()
@@ -119,9 +122,58 @@ class AbSalesUiApi(models.TransientModel):
     @api.model
     def bill_wizard_get_print_options(self):
         settings = self.get_printer_settings()
+        user_settings = self._bill_wizard_get_user_print_preferences()
         return {
-            **settings,
+            "printer_name": user_settings.get("printer_name") or settings.get("printer_name") or "",
+            "print_format": user_settings.get("print_format") or "a4",
+            "receipt_header": settings.get("receipt_header") or "Sales Receipt",
+            "receipt_footer": settings.get("receipt_footer") or "Thank you.",
             "available_printers": self._list_available_printer_names(),
+        }
+
+    @api.model
+    def _bill_wizard_get_user_print_preferences(self):
+        self._require_models("ab_sales_pos_settings")
+        settings_model = self.env["ab_sales_pos_settings"].sudo()
+        record = settings_model.search([("user_id", "=", self.env.uid)], limit=1)
+        payload = self._normalize_pos_ui_settings(record.settings_json if record else {})
+        print_format = "pos_80mm" if payload.get("bill_wizard_print_format") == "pos_80mm" else "a4"
+        printer_name = str(payload.get("bill_wizard_printer_name") or "").strip()
+
+        print(printer_name, print_format)
+        return {
+            "printer_name": printer_name,
+            "print_format": print_format,
+        }
+
+    @api.model
+    def bill_wizard_set_print_preferences(self, printer_name="", print_format="a4"):
+        self._require_models("ab_sales_pos_settings")
+        settings_model = self.env["ab_sales_pos_settings"].sudo()
+        record = settings_model.search([("user_id", "=", self.env.uid)], limit=1)
+        normalized = self._normalize_pos_ui_settings(record.settings_json if record else {})
+        normalized["bill_wizard_printer_name"] = str(printer_name or "").strip()
+        normalized["bill_wizard_print_format"] = "pos_80mm" if str(print_format or "").strip() == "pos_80mm" else "a4"
+        now = fields.Datetime.now()
+        if record:
+            record.write(
+                {
+                    "settings_json": normalized,
+                    "last_synced_at": now,
+                }
+            )
+        else:
+            record = settings_model.create(
+                {
+                    "user_id": self.env.uid,
+                    "settings_version": 1,
+                    "last_synced_at": now,
+                    "settings_json": normalized,
+                }
+            )
+        return {
+            "printer_name": normalized["bill_wizard_printer_name"],
+            "print_format": normalized["bill_wizard_print_format"],
         }
 
     @api.model
@@ -484,11 +536,11 @@ class AbSalesUiApi(models.TransientModel):
         if not header:
             return ""
         phone = (
-            header.bill_customer_phone
-            or header.customer_phone
-            or header.customer_mobile
-            or header.new_customer_phone
-            or ""
+                header.bill_customer_phone
+                or header.customer_phone
+                or header.customer_mobile
+                or header.new_customer_phone
+                or ""
         )
         return self._normalize_phone(phone)
 
@@ -691,14 +743,14 @@ class AbSalesUiApi(models.TransientModel):
 
     @api.model
     def search_products(
-        self,
-        query="",
-        limit=60,
-        has_balance=True,
-        has_pos_balance=False,
-        header_id=None,
-        store_id=None,
-        customer_phone=None,
+            self,
+            query="",
+            limit=60,
+            has_balance=True,
+            has_pos_balance=False,
+            header_id=None,
+            store_id=None,
+            customer_phone=None,
     ):
         self._require_models("ab_product", "ab_product_uom")
         Product = self.env["ab_product"]
@@ -999,14 +1051,14 @@ class AbSalesUiApi(models.TransientModel):
             )
 
         last_address = (
-            (header.bill_customer_address or "").strip()
-            or (header.invoice_address or "").strip()
-            or (header.customer_address or "").strip()
+                (header.bill_customer_address or "").strip()
+                or (header.invoice_address or "").strip()
+                or (header.customer_address or "").strip()
         )
         display_name = (
-            (header.bill_customer_name or "").strip()
-            or (header.customer_id.display_name if header.customer_id else "")
-            or customer_name
+                (header.bill_customer_name or "").strip()
+                or (header.customer_id.display_name if header.customer_id else "")
+                or customer_name
         )
 
         return {

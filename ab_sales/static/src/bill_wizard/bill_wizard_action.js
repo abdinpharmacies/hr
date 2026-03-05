@@ -245,6 +245,7 @@ class AbSalesBillWizardAction extends Component {
         try {
             const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_get_print_options", [], {});
             this.state.printerName = (result?.printer_name || "").trim();
+            this.state.defaultPrintFormat = result?.print_format === "pos_80mm" ? "pos_80mm" : "a4";
             this.state.receiptHeader = result?.receipt_header || "Sales Receipt";
             this.state.receiptFooter = result?.receipt_footer || "Thank you.";
             const printers = (Array.isArray(result?.available_printers) ? result.available_printers : [])
@@ -554,7 +555,7 @@ class AbSalesBillWizardAction extends Component {
         display: none;
     }
     .text-lines {
-        overflow-x: auto;
+        overflow-x: visible;
         font-family: "Courier New", monospace;
         font-size: ${fontSize};
         line-height: 1.35;
@@ -596,21 +597,18 @@ class AbSalesBillWizardAction extends Component {
         const selectedPrinter = String(payload?.printerName || "").trim();
         const printFormat = payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4";
 
-        if (selectedPrinter !== (this.state.printerName || "").trim()) {
-            try {
-                const result = await this.orm.call("ab_sales_ui_api", "set_printer_settings", [], {
-                    printer_name: selectedPrinter,
-                });
-                this.state.printerName = (result?.printer_name || selectedPrinter || "").trim();
-                this.state.receiptHeader = result?.receipt_header || this.state.receiptHeader;
-                this.state.receiptFooter = result?.receipt_footer || this.state.receiptFooter;
-                this.notification.add("Default printer updated.", {type: "success"});
-            } catch (err) {
-                this.notification.add(this._getErrorMessage(err, "Failed to save default printer."), {type: "danger"});
-            }
+        try {
+            const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_set_print_preferences", [], {
+                printer_name: selectedPrinter,
+                print_format: printFormat,
+            });
+            this.state.printerName = (result?.printer_name || selectedPrinter || "").trim();
+            this.state.defaultPrintFormat = result?.print_format === "pos_80mm" ? "pos_80mm" : "a4";
+        } catch (err) {
+            this.notification.add(this._getErrorMessage(err, "Failed to save print preferences."), {type: "danger"});
+            return;
         }
 
-        this.state.defaultPrintFormat = printFormat;
         try {
             const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_direct_print", [], {
                 header_id: this.state.selectedId,

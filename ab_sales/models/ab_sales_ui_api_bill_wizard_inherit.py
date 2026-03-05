@@ -403,7 +403,13 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             header_id=header_id,
             print_format=print_format,
         )
-        selected_printer = str(printer_name or settings.get("printer_name") or "").strip()
+        user_prefs = self._bill_wizard_get_user_print_preferences()
+        selected_printer = str(
+            printer_name
+            or user_prefs.get("printer_name")
+            or settings.get("printer_name")
+            or ""
+        ).strip()
         self._direct_print_text(content, printer_name=selected_printer)
         return {
             "ok": True,
