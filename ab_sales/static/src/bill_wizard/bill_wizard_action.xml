@@ -7,7 +7,7 @@
                     <label class="form-label">Paper Size</label>
                     <select class="form-select"
                             t-att-value="state.printFormat"
-                            t-on-input="onFormatInput">
+                            t-on-change="onFormatInput">
                         <option value="a4">A4</option>
                         <option value="pos_80mm">POS 80mm</option>
                     </select>
@@ -17,7 +17,7 @@
                     <div class="d-flex gap-2">
                         <select class="form-select"
                                 t-att-value="state.printerName"
-                                t-on-input="onPrinterInput">
+                                t-on-change="onPrinterInput">
                             <option value="">System dialog (choose on print)</option>
                             <t t-foreach="state.availablePrinters || []" t-as="printerName" t-key="printerName">
                                 <option t-att-value="printerName" t-esc="printerName"/>

@@ -28,12 +28,18 @@ class AbSalesBillWizardPrintDialog extends Component {
 
     setup() {
         const initialPrinterName = this.props.printerName || "";
-        const initialPrinters = Array.isArray(this.props.availablePrinters) ? [...this.props.availablePrinters] : [];
-        if (initialPrinterName && !initialPrinters.includes(initialPrinterName)) {
+        const initialPrinters = Array.isArray(this.props.availablePrinters)
+            ? this.props.availablePrinters.map((name) => String(name || "").trim()).filter((name) => !!name)
+            : [];
+        const initialPrinterLower = initialPrinterName.trim().toLowerCase();
+        if (initialPrinterName && !initialPrinters.some((name) => name.toLowerCase() === initialPrinterLower)) {
             initialPrinters.unshift(initialPrinterName);
         }
+        const canonicalInitialPrinter = initialPrinterName
+            ? (initialPrinters.find((name) => name.toLowerCase() === initialPrinterLower) || initialPrinterName)
+            : "";
         this.state = useState({
-            printerName: initialPrinterName,
+            printerName: canonicalInitialPrinter,
             printFormat: this.props.printFormat || "a4",
             availablePrinters: initialPrinters,
             loadingPrinters: false,
@@ -63,7 +69,17 @@ class AbSalesBillWizardPrintDialog extends Component {
         this.state.loadingPrinters = true;
         try {
             const printers = await this.props.onRefreshPrinters();
-            this.state.availablePrinters = Array.isArray(printers) ? printers : [];
+            this.state.availablePrinters = Array.isArray(printers)
+                ? printers.map((name) => String(name || "").trim()).filter((name) => !!name)
+                : [];
+            const current = (this.state.printerName || "").trim();
+            const currentLower = current.toLowerCase();
+            if (currentLower) {
+                const canonical = this.state.availablePrinters.find((name) => name.toLowerCase() === currentLower);
+                if (canonical) {
+                    this.state.printerName = canonical;
+                }
+            }
         } finally {
             this.state.loadingPrinters = false;
         }
@@ -254,8 +270,15 @@ class AbSalesBillWizardAction extends Component {
                 const printers = (Array.isArray(result?.available_printers) ? result.available_printers : [])
                     .map((name) => String(name || "").trim())
                     .filter((name) => !!name);
-                if (this.state.printerName && !printers.includes(this.state.printerName)) {
+                const printerLower = (this.state.printerName || "").toLowerCase();
+                if (this.state.printerName && !printers.some((name) => name.toLowerCase() === printerLower)) {
                     printers.unshift(this.state.printerName);
+                }
+                const canonical = printerLower
+                    ? printers.find((name) => name.toLowerCase() === printerLower)
+                    : "";
+                if (canonical) {
+                    this.state.printerName = canonical;
                 }
                 this.state.availablePrinters = printers;
                 return this.state.availablePrinters;
@@ -596,21 +619,50 @@ class AbSalesBillWizardAction extends Component {
 </html>`;
     }
 
+    async _saveBillWizardPrintPreferences(payload = {}) {
+        const selectedPrinter = String(
+            payload?.printerName !== undefined ? payload.printerName : (this.state.printerName || "")
+        ).trim();
+        const selectedFormat = payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4";
+        const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_set_print_preferences", [], {
+            printer_name: selectedPrinter,
+            print_format: selectedFormat,
+        });
+        this.state.printerName = (result?.printer_name || selectedPrinter || "").trim();
+        this.state.defaultPrintFormat = result?.print_format === "pos_80mm" ? "pos_80mm" : "a4";
+        const lower = (this.state.printerName || "").toLowerCase();
+        if (this.state.printerName && !this.state.availablePrinters.some((name) => String(name || "").toLowerCase() === lower)) {
+            this.state.availablePrinters = [this.state.printerName, ...(this.state.availablePrinters || [])];
+        }
+        if (this.state.printerName) {
+            const canonical = (this.state.availablePrinters || []).find(
+                (name) => String(name || "").toLowerCase() === lower
+            );
+            if (canonical) {
+                this.state.printerName = canonical;
+            }
+        }
+        return {
+            printerName: this.state.printerName,
+            printFormat: this.state.defaultPrintFormat,
+        };
+    }
+
     async _confirmPrintAndPrint(payload) {
         const bill = this.state.details;
         if (!bill) {
             return;
         }
-        const selectedPrinter = String(payload?.printerName || "").trim();
+        const selectedPrinter = String(
+            payload?.printerName !== undefined ? payload.printerName : (this.state.printerName || "")
+        ).trim();
         const printFormat = payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4";
 
         try {
-            const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_set_print_preferences", [], {
-                printer_name: selectedPrinter,
-                print_format: printFormat,
+            await this._saveBillWizardPrintPreferences({
+                printerName: selectedPrinter,
+                printFormat: printFormat,
             });
-            this.state.printerName = (result?.printer_name || selectedPrinter || "").trim();
-            this.state.defaultPrintFormat = result?.print_format === "pos_80mm" ? "pos_80mm" : "a4";
         } catch (err) {
             this.notification.add(this._getErrorMessage(err, "Failed to save print preferences."), {type: "danger"});
             return;
@@ -676,10 +728,15 @@ class AbSalesBillWizardAction extends Component {
             return;
         }
         await this.loadPrintOptions({silent: true});
-        const format = payload?.printFormat === "pos_80mm"
-            ? "pos_80mm"
+        const hasPayloadFormat = Object.prototype.hasOwnProperty.call(payload || {}, "printFormat");
+        const format = hasPayloadFormat
+            ? (payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4")
             : (this.state.defaultPrintFormat === "pos_80mm" ? "pos_80mm" : "a4");
         try {
+            await this._saveBillWizardPrintPreferences({
+                printerName: payload?.printerName,
+                printFormat: format,
+            });
             const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_render_print_text", [], {
                 header_id: this.state.selectedId,
                 print_format: format,

@@ -140,7 +140,6 @@ class AbSalesUiApi(models.TransientModel):
         print_format = "pos_80mm" if payload.get("bill_wizard_print_format") == "pos_80mm" else "a4"
         printer_name = str(payload.get("bill_wizard_printer_name") or "").strip()
 
-        print(printer_name, print_format)
         return {
             "printer_name": printer_name,
             "print_format": print_format,
