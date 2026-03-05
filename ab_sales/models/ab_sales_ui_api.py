@@ -278,14 +278,32 @@ class AbSalesUiApi(models.TransientModel):
                 "  }; "
                 "  Add-Type -AssemblyName System.Windows.Forms; "
                 "  $script:printed = $false; "
+                "  $script:printErr = ''; "
+                "  $isVirtual = $false; "
+                "  if (-not [string]::IsNullOrWhiteSpace($printer)) { "
+                "    $pn = $printer.ToLowerInvariant(); "
+                "    if ($pn.Contains('pdf') -or $pn.Contains('xps') -or $pn.Contains('onenote') -or $pn.Contains('fax')) { "
+                "      $isVirtual = $true; "
+                "    } "
+                "  }; "
                 "  $browser = New-Object System.Windows.Forms.WebBrowser; "
                 "  $browser.ScriptErrorsSuppressed = $true; "
                 "  $handler = [System.Windows.Forms.WebBrowserDocumentCompletedEventHandler]{ "
                 "    param($sender,$args) "
                 "    if ($sender.ReadyState -eq [System.Windows.Forms.WebBrowserReadyState]::Complete -and -not $script:printed) { "
-                "      Start-Sleep -Milliseconds 300; "
-                "      $sender.Print(); "
-                "      $script:printed = $true; "
+                "      try { "
+                "        Start-Sleep -Milliseconds 300; "
+                "        if ($isVirtual) { "
+                "          $ok = $sender.ShowPrintDialog(); "
+                "          if (-not $ok) { $script:printErr = 'Print canceled.' } "
+                "        } else { "
+                "          $sender.Print(); "
+                "        } "
+                "      } catch { "
+                "        $script:printErr = $_.Exception.Message; "
+                "      } finally { "
+                "        $script:printed = $true; "
+                "      } "
                 "    } "
                 "  }; "
                 "  $browser.add_DocumentCompleted($handler); "
@@ -297,6 +315,7 @@ class AbSalesUiApi(models.TransientModel):
                 "    Start-Sleep -Milliseconds 100; "
                 "  }; "
                 "  if (-not $script:printed) { throw 'HTML print timeout.' }; "
+                "  if (-not [string]::IsNullOrWhiteSpace($script:printErr)) { throw $script:printErr }; "
                 "  Start-Sleep -Milliseconds 1000; "
                 "} finally { "
                 "  if (Test-Path -LiteralPath $pageSetupKey) { "
@@ -316,7 +335,6 @@ class AbSalesUiApi(models.TransientModel):
                 [
                     "powershell",
                     "-NoProfile",
-                    "-NonInteractive",
                     "-Sta",
                     "-Command",
                     ps_script,
