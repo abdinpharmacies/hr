@@ -114,6 +114,7 @@ class AbSalesBillWizardAction extends Component {
         this.action = useService("action");
         this.notification = useService("notification");
         this.dialog = useService("dialog");
+        this._loadPrintOptionsPromise = null;
 
         this.productSearchInputRef = useRef("productSearchInput");
 
@@ -238,32 +239,38 @@ class AbSalesBillWizardAction extends Component {
     }
 
     async loadPrintOptions({silent = false} = {}) {
-        if (this.state.loadingPrintOptions) {
-            return this.state.availablePrinters;
+        if (this._loadPrintOptionsPromise) {
+            return this._loadPrintOptionsPromise;
         }
-        this.state.loadingPrintOptions = true;
-        try {
-            const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_get_print_options", [], {});
-            this.state.printerName = (result?.printer_name || "").trim();
-            this.state.defaultPrintFormat = result?.print_format === "pos_80mm" ? "pos_80mm" : "a4";
-            this.state.receiptHeader = result?.receipt_header || "Sales Receipt";
-            this.state.receiptFooter = result?.receipt_footer || "Thank you.";
-            const printers = (Array.isArray(result?.available_printers) ? result.available_printers : [])
-                .map((name) => String(name || "").trim())
-                .filter((name) => !!name);
-            if (this.state.printerName && !printers.includes(this.state.printerName)) {
-                printers.unshift(this.state.printerName);
+
+        this._loadPrintOptionsPromise = (async () => {
+            this.state.loadingPrintOptions = true;
+            try {
+                const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_get_print_options", [], {});
+                this.state.printerName = (result?.printer_name || "").trim();
+                this.state.defaultPrintFormat = result?.print_format === "pos_80mm" ? "pos_80mm" : "a4";
+                this.state.receiptHeader = result?.receipt_header || "Sales Receipt";
+                this.state.receiptFooter = result?.receipt_footer || "Thank you.";
+                const printers = (Array.isArray(result?.available_printers) ? result.available_printers : [])
+                    .map((name) => String(name || "").trim())
+                    .filter((name) => !!name);
+                if (this.state.printerName && !printers.includes(this.state.printerName)) {
+                    printers.unshift(this.state.printerName);
+                }
+                this.state.availablePrinters = printers;
+                return this.state.availablePrinters;
+            } catch (err) {
+                if (!silent) {
+                    this.notification.add(this._getErrorMessage(err, "Failed to load printer options."), {type: "warning"});
+                }
+                return this.state.availablePrinters;
+            } finally {
+                this.state.loadingPrintOptions = false;
+                this._loadPrintOptionsPromise = null;
             }
-            this.state.availablePrinters = printers;
-            return this.state.availablePrinters;
-        } catch (err) {
-            if (!silent) {
-                this.notification.add(this._getErrorMessage(err, "Failed to load printer options."), {type: "warning"});
-            }
-            return this.state.availablePrinters;
-        } finally {
-            this.state.loadingPrintOptions = false;
-        }
+        })();
+
+        return this._loadPrintOptionsPromise;
     }
 
     async loadBills({page = null} = {}) {
