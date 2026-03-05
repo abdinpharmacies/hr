@@ -257,7 +257,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             record_type=record_type,
         )
         serial_text = self._bill_wizard_header_serial_text(header, record_type=record_type)
-        if header.employee_id:
+        if hasattr(header, 'employee_id') and header.employee_id:
             employee_name = header.employee_id.display_name
         elif header.create_uid:
             employee_name = header.create_uid.display_name
