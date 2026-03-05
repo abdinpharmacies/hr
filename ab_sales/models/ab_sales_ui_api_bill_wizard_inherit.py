@@ -218,27 +218,14 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         header,
         lines,
         print_format="pos_80mm",
-        receipt_header="",
-        receipt_footer="",
-        printer_name="",
     ):
         is_pos = str(print_format or "").strip() == "pos_80mm"
         page_size = "80mm auto" if is_pos else "A4 portrait"
-        page_margin = "4mm" if is_pos else "10mm"
-        body_width = "80mm" if is_pos else "210mm"
+        page_margin = "3mm"
+        paper_width = "80mm" if is_pos else "210mm"
+        receipt_width = "77mm" if is_pos else "100%"
         customer_name = (header.bill_customer_name or "").strip() or (header.customer_id.display_name or "")
-        customer_phone = (
-            (header.bill_customer_phone or "").strip()
-            or (header.new_customer_phone or "").strip()
-            or (header.customer_mobile or "").strip()
-            or (header.customer_phone or "").strip()
-        )
-        customer_address = (
-            (header.bill_customer_address or "").strip()
-            or (header.invoice_address or "").strip()
-            or (header.customer_address or "").strip()
-            or (header.new_customer_address or "").strip()
-        )
+        employee_text = str(header.create_uid.id) if header.create_uid else ""
         date_local = ""
         if header.create_date:
             dt_local = fields.Datetime.context_timestamp(self, header.create_date)
@@ -269,22 +256,18 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
         lines_html = "\n".join(rows)
         total_text = self._bill_wizard_compact_money(subtotal)
-        title_html = html_escape(receipt_header or "Sales Receipt")
-        footer_html = html_escape(receipt_footer or "Thank you.").replace("\n", "<br/>")
-        printer_html = html_escape(printer_name or "")
         store_name = html_escape(header.store_id.display_name if header.store_id else "")
         serial_text = html_escape(str(header.eplus_serial or header.id or ""))
         date_html = html_escape(date_local)
         customer_name_html = html_escape(customer_name)
-        customer_phone_html = html_escape(customer_phone)
-        customer_address_html = html_escape(customer_address)
+        employee_html = html_escape(employee_text)
 
         return f"""<!doctype html>
 <html>
 <head>
 <meta charset="utf-8"/>
 <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
-<title>{title_html}</title>
+<title></title>
 <style>
     @page {{
         size: {page_size};
@@ -293,7 +276,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     html, body {{
         margin: 0;
         padding: 0;
-        width: {body_width};
+        width: {paper_width};
         height: auto;
     }}
     body {{
@@ -302,13 +285,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         color: #111;
     }}
     .receipt {{
-        width: 100%;
-    }}
-    .receipt-header {{
-        text-align: center;
-        font-size: 14px;
-        font-weight: 700;
-        margin-bottom: 4px;
+        width: {receipt_width};
+        margin: 0 auto;
+        box-sizing: border-box;
     }}
     .meta {{
         font-size: 10px;
@@ -329,10 +308,11 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     table {{
         width: 100%;
         border-collapse: collapse;
+        table-layout: fixed;
     }}
     th, td {{
         font-size: 10px;
-        padding: 2px 0;
+        padding: 1px 0;
         vertical-align: top;
     }}
     th {{
@@ -341,10 +321,10 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         border-bottom: 1px solid #333;
         padding-bottom: 4px;
     }}
-    .col-item {{ width: 48%; }}
-    .col-qty {{ width: 12%; text-align: right; }}
-    .col-price {{ width: 18%; text-align: right; }}
-    .col-total {{ width: 22%; text-align: right; }}
+    .col-item {{ width: 62%; }}
+    .col-qty {{ width: 8%; text-align: right; white-space: nowrap; }}
+    .col-price {{ width: 14%; text-align: right; white-space: nowrap; }}
+    .col-total {{ width: 16%; text-align: right; white-space: nowrap; }}
     .item-name {{ font-weight: 600; }}
     .item-code {{ font-size: 9px; color: #555; }}
     .totals {{
@@ -370,15 +350,12 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 </head>
 <body>
     <div class="receipt">
-        <div class="receipt-header">{title_html}</div>
         <div class="meta">
             <div class="meta-row"><span>Date</span><span>{date_html}</span></div>
             <div class="meta-row"><span>Bill</span><span>{serial_text}</span></div>
             <div class="meta-row"><span>Store</span><span>{store_name}</span></div>
             {"<div class=\"meta-row\"><span>Customer</span><span>%s</span></div>" % customer_name_html if customer_name else ""}
-            {"<div class=\"meta-row\"><span>Phone</span><span>%s</span></div>" % customer_phone_html if customer_phone else ""}
-            {"<div class=\"meta-row\"><span>Address</span><span>%s</span></div>" % customer_address_html if customer_address else ""}
-            {"<div class=\"meta-row\"><span>Printer</span><span>%s</span></div>" % printer_html if printer_name else ""}
+            {"<div class=\"meta-row\"><span>Employee</span><span>%s</span></div>" % employee_html if employee_text else ""}
         </div>
         <div class="divider"></div>
         <table>
@@ -399,7 +376,6 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             <div class="total-row"><span>Items</span><span>{len(lines)}</span></div>
             <div class="total-row bold"><span>Total</span><span>{html_escape(total_text)}</span></div>
         </div>
-        <div class="receipt-footer">{footer_html}</div>
     </div>
 </body>
 </html>"""
@@ -608,11 +584,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                 header=header,
                 lines=lines,
                 print_format=fmt,
-                receipt_header=settings.get("receipt_header") or "Sales Receipt",
-                receipt_footer=settings.get("receipt_footer") or "Thank you.",
-                printer_name=selected_printer,
             )
             self._direct_print_html(html_content, printer_name=selected_printer)
+            self._direct_print_pos_cut(printer_name=selected_printer)
         else:
             self._direct_print_text(content, printer_name=selected_printer)
         return {

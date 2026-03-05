@@ -259,7 +259,17 @@ class AbSalesUiApi(models.TransientModel):
                 "if ([string]::IsNullOrWhiteSpace($path) -or -not (Test-Path -LiteralPath $path)) { throw 'Print file not found.' }; "
                 "$oldDefault=''; "
                 "$network=$null; "
+                "$pageSetupKey='HKCU:\\Software\\Microsoft\\Internet Explorer\\PageSetup'; "
+                "$oldHeader=$null; "
+                "$oldFooter=$null; "
                 "try { "
+                "  if (Test-Path -LiteralPath $pageSetupKey) { "
+                "    $pageSetup = Get-ItemProperty -Path $pageSetupKey -ErrorAction SilentlyContinue; "
+                "    $oldHeader = $pageSetup.header; "
+                "    $oldFooter = $pageSetup.footer; "
+                "    Set-ItemProperty -Path $pageSetupKey -Name header -Value ''; "
+                "    Set-ItemProperty -Path $pageSetupKey -Name footer -Value ''; "
+                "  }; "
                 "  if (-not [string]::IsNullOrWhiteSpace($printer)) { "
                 "    $current = Get-CimInstance Win32_Printer -Filter \"Default=True\" | Select-Object -First 1; "
                 "    if ($current) { $oldDefault = $current.Name }; "
@@ -289,6 +299,10 @@ class AbSalesUiApi(models.TransientModel):
                 "  if (-not $script:printed) { throw 'HTML print timeout.' }; "
                 "  Start-Sleep -Milliseconds 1000; "
                 "} finally { "
+                "  if (Test-Path -LiteralPath $pageSetupKey) { "
+                "    if ($null -ne $oldHeader) { try { Set-ItemProperty -Path $pageSetupKey -Name header -Value $oldHeader } catch {} }; "
+                "    if ($null -ne $oldFooter) { try { Set-ItemProperty -Path $pageSetupKey -Name footer -Value $oldFooter } catch {} }; "
+                "  }; "
                 "  if ($network -and $oldDefault -and ($oldDefault -ne $printer)) { "
                 "    try { $network.SetDefaultPrinter($oldDefault) } catch {} "
                 "  } "
@@ -321,6 +335,60 @@ class AbSalesUiApi(models.TransientModel):
             if temp_path and os.path.exists(temp_path):
                 try:
                     os.unlink(temp_path)
+                except Exception:
+                    pass
+
+        return {"ok": True}
+
+    @api.model
+    def _direct_print_pos_cut(self, printer_name=""):
+        if os.name != "nt":
+            return {"ok": False}
+        try:
+            import win32print  # type: ignore
+        except Exception:
+            return {"ok": False}
+
+        target_printer = str(printer_name or "").strip()
+        if not target_printer:
+            try:
+                target_printer = str(win32print.GetDefaultPrinter() or "").strip()
+            except Exception:
+                target_printer = ""
+        if not target_printer:
+            return {"ok": False}
+
+        printer_handle = None
+        doc_started = False
+        page_started = False
+        try:
+            printer_handle = win32print.OpenPrinter(target_printer)
+            win32print.StartDocPrinter(printer_handle, 1, ("Odoo POS Cut", None, "RAW"))
+            doc_started = True
+            win32print.StartPagePrinter(printer_handle)
+            page_started = True
+            # Feed a little and cut. Ignored safely by non ESC/POS printers.
+            win32print.WritePrinter(printer_handle, b"\n\n\n\x1dV\x41\x03")
+            win32print.EndPagePrinter(printer_handle)
+            page_started = False
+            win32print.EndDocPrinter(printer_handle)
+            doc_started = False
+        except Exception:
+            pass
+        finally:
+            if page_started and printer_handle:
+                try:
+                    win32print.EndPagePrinter(printer_handle)
+                except Exception:
+                    pass
+            if doc_started and printer_handle:
+                try:
+                    win32print.EndDocPrinter(printer_handle)
+                except Exception:
+                    pass
+            if printer_handle:
+                try:
+                    win32print.ClosePrinter(printer_handle)
                 except Exception:
                     pass
 
