@@ -478,15 +478,16 @@ class AbSalesBillWizardAction extends Component {
 
     _buildTextPreviewHtml(receiptText, format = "a4", title = "Sales Receipt") {
         const isPos = format === "pos_80mm";
-        const widthStyle = isPos ? "width:80mm;" : "width:210mm;";
+        const widthStyle = isPos ? "width:74mm;" : "width:210mm;";
         const pageSize = isPos ? "80mm auto" : "A4 portrait";
         const printBodyWidth = isPos ? "80mm" : "210mm";
-        const printReceiptPadding = isPos ? "0 1.5mm 2mm 1.5mm" : "0";
-        const fontSize = isPos ? "10px" : "12px";
-        const widthChars = isPos ? 48 : 80;
-        const qtyCol = isPos ? 5 : 9;
-        const priceCol = isPos ? 6 : 9;
-        const totalCol = isPos ? 6 : 9;
+        const printReceiptWidth = isPos ? "74mm" : "210mm";
+        const printReceiptPadding = isPos ? "0 1mm 2mm 1mm" : "0";
+        const fontSize = isPos ? "15px" : "18px";
+        const widthChars = isPos ? 44 : 80;
+        const qtyCol = isPos ? 6 : 9;
+        const priceCol = isPos ? 7 : 9;
+        const totalCol = isPos ? 8 : 9;
         const itemCol = Math.max(12, widthChars - qtyCol - priceCol - totalCol - 3);
         const divider = ".".repeat(widthChars);
         const lines = String(receiptText || "").replaceAll("\r", "").split("\n");
@@ -600,14 +601,14 @@ class AbSalesBillWizardAction extends Component {
         font-family: "Courier New", monospace;
         font-size: ${fontSize};
         line-height: 1.35;
-        font-weight: 400;
+        font-weight: 700;
         color: #111;
     }
     .line {
         white-space: pre;
     }
     .line-item-name {
-        font-weight: 700;
+        font-weight: 800;
     }
     .line-col {
         display: inline-block;
@@ -629,9 +630,10 @@ class AbSalesBillWizardAction extends Component {
             padding: 0;
         }
         .receipt-wrap {
-            width: ${printBodyWidth};
-            margin: 0;
             border: 0;
+            box-sizing: border-box;
+            width: ${printReceiptWidth};
+            margin: 0 auto;
             padding: ${printReceiptPadding};
         }
     }

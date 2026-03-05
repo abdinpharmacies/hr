@@ -242,7 +242,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             receipt_footer="",
             record_type="sale",
     ):
-        width = 80 if print_format == "a4" else 48
+        width = 80 if print_format == "a4" else 44
         divider = "." * width
         out = []
         header_text = (receipt_header or "").strip()
@@ -264,9 +264,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         else:
             employee_name = ''
 
-        qty_col = 5 if width <= 48 else 9
-        price_col = 6 if width <= 48 else 9
-        total_col = 6 if width <= 48 else 9
+        qty_col = 6 if width <= 48 else 9
+        price_col = 7 if width <= 48 else 9
+        total_col = 8 if width <= 48 else 9
         gaps = 3
         item_col = max(12, width - qty_col - price_col - total_col - gaps)
 
@@ -323,9 +323,6 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                 out.append(str(chunk or "")[:item_col])
             if product_code:
                 out.append(product_code[:width])
-            if line_data["sold_without_balance"]:
-                warn = "Sold without balance"
-                out.append(warn[:width])
             out.append("")
 
         out.append(divider)
@@ -353,7 +350,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         page_size = "80mm auto" if (is_pos and not pos_on_a4) else "A4 portrait"
         page_margin = "3mm"  # if (is_pos and not pos_on_a4) else "8mm"
         paper_width = "80mm" if (is_pos and not pos_on_a4) else "210mm"
-        receipt_width = "77mm" if is_pos else "100%"
+        receipt_width = "74mm" if is_pos else "100%"
         customer_name, _customer_phone, _customer_address = self._bill_wizard_header_customer_parts(
             header,
             record_type=record_type,
@@ -421,7 +418,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     }}
     body {{
         font-family: "Courier New", monospace;
-        font-size: 11px;
+        font-size: 16px;
+        font-weight: 700;
         color: #111;
     }}
     .receipt {{
@@ -431,12 +429,12 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     }}
     .receipt-header {{
         text-align: center;
-        font-size: 14px;
+        font-size: 21px;
         font-weight: 700;
         margin-bottom: 4px;
     }}
     .meta {{
-        font-size: 10px;
+        font-size: 15px;
         display: flex;
         flex-direction: column;
         gap: 2px;
@@ -457,7 +455,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         table-layout: fixed;
     }}
     th, td {{
-        font-size: 10px;
+        font-size: 15px;
         padding: 1px 0;
         vertical-align: top;
     }}
@@ -467,15 +465,15 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         border-bottom: 1px solid #333;
         padding-bottom: 4px;
     }}
-    .col-item {{ width: 62%; }}
-    .col-qty {{ width: 8%; text-align: right; white-space: nowrap; }}
-    .col-price {{ width: 14%; text-align: right; white-space: nowrap; }}
-    .col-total {{ width: 16%; text-align: right; white-space: nowrap; }}
-    .item-name {{ font-weight: 600; }}
-    .item-code {{ font-size: 9px; color: #555; }}
+    .col-item {{ width: 55%; }}
+    .col-qty {{ width: 11%; text-align: right; white-space: nowrap; }}
+    .col-price {{ width: 16%; text-align: right; white-space: nowrap; }}
+    .col-total {{ width: 18%; text-align: right; white-space: nowrap; }}
+    .item-name {{ font-weight: 800; }}
+    .item-code {{ font-size: 13px; color: #555; }}
     .totals {{
         margin-top: 6px;
-        font-size: 11px;
+        font-size: 16px;
     }}
     .total-row {{
         display: flex;
@@ -485,7 +483,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     }}
     .total-row.bold {{
         font-weight: 700;
-        font-size: 12px;
+        font-size: 18px;
     }}
     .receipt-footer {{
         text-align: center;
