@@ -586,7 +586,6 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                 print_format=fmt,
             )
             self._direct_print_html(html_content, printer_name=selected_printer)
-            self._direct_print_pos_cut(printer_name=selected_printer)
         else:
             self._direct_print_text(content, printer_name=selected_printer)
         return {

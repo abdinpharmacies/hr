@@ -360,27 +360,17 @@ class AbSalesUiApi(models.TransientModel):
 
         printer_handle = None
         doc_started = False
-        page_started = False
         try:
             printer_handle = win32print.OpenPrinter(target_printer)
             win32print.StartDocPrinter(printer_handle, 1, ("Odoo POS Cut", None, "RAW"))
             doc_started = True
-            win32print.StartPagePrinter(printer_handle)
-            page_started = True
-            # Feed a little and cut. Ignored safely by non ESC/POS printers.
-            win32print.WritePrinter(printer_handle, b"\n\n\n\x1dV\x41\x03")
-            win32print.EndPagePrinter(printer_handle)
-            page_started = False
+            # Cut only, no extra paper feed, to avoid blank tail output.
+            win32print.WritePrinter(printer_handle, b"\x1dV\x00")
             win32print.EndDocPrinter(printer_handle)
             doc_started = False
         except Exception:
             pass
         finally:
-            if page_started and printer_handle:
-                try:
-                    win32print.EndPagePrinter(printer_handle)
-                except Exception:
-                    pass
             if doc_started and printer_handle:
                 try:
                     win32print.EndDocPrinter(printer_handle)
