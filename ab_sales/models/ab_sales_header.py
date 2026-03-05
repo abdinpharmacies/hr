@@ -839,6 +839,10 @@ class AbdinSalesHeader(models.Model):
     # -------------------------------------------------
     def action_push_to_eplus(self):
         self.ensure_one()
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        if not replica_db:
+            raise UserError(_("This is not Replica DB"))
+
         self.line_ids._recompute_inventory_json()
 
         self._validate_before_push()
