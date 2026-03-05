@@ -479,6 +479,9 @@ class AbSalesBillWizardAction extends Component {
     _buildTextPreviewHtml(receiptText, format = "a4", title = "Sales Receipt") {
         const isPos = format === "pos_80mm";
         const widthStyle = isPos ? "width:80mm;" : "width:210mm;";
+        const pageSize = isPos ? "80mm auto" : "A4 portrait";
+        const printBodyWidth = isPos ? "80mm" : "210mm";
+        const printReceiptPadding = isPos ? "0 1.5mm 2mm 1.5mm" : "0";
         const fontSize = isPos ? "10px" : "12px";
         const widthChars = isPos ? 48 : 80;
         const qtyCol = isPos ? 5 : 9;
@@ -571,6 +574,14 @@ class AbSalesBillWizardAction extends Component {
 <meta charset="utf-8"/>
 <title>${escapeHtml(title)}</title>
 <style>
+    @page {
+        size: ${pageSize};
+        margin: 0;
+    }
+    html, body {
+        margin: 0;
+        padding: 0;
+    }
     body { margin: 0; padding: 8px; background: #f5f5f5; }
     .receipt-wrap {
         margin: 0 auto;
@@ -608,6 +619,21 @@ class AbSalesBillWizardAction extends Component {
     .line > .line-item-name:first-child {
         display: inline-block;
         width: ${itemCol}ch;
+    }
+    @media print {
+        html, body {
+            width: ${printBodyWidth};
+            background: #fff;
+        }
+        body {
+            padding: 0;
+        }
+        .receipt-wrap {
+            width: ${printBodyWidth};
+            margin: 0;
+            border: 0;
+            padding: ${printReceiptPadding};
+        }
     }
 </style>
 </head>

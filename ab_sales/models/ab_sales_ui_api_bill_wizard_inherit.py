@@ -3,6 +3,7 @@
 import math
 import textwrap
 from datetime import datetime, time, timedelta
+from html import escape as html_escape
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
@@ -212,6 +213,198 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         return "\n".join(out).strip()
 
     @api.model
+    def _bill_wizard_build_print_html(
+        self,
+        header,
+        lines,
+        print_format="pos_80mm",
+        receipt_header="",
+        receipt_footer="",
+        printer_name="",
+    ):
+        is_pos = str(print_format or "").strip() == "pos_80mm"
+        page_size = "80mm auto" if is_pos else "A4 portrait"
+        page_margin = "4mm" if is_pos else "10mm"
+        body_width = "80mm" if is_pos else "210mm"
+        customer_name = (header.bill_customer_name or "").strip() or (header.customer_id.display_name or "")
+        customer_phone = (
+            (header.bill_customer_phone or "").strip()
+            or (header.new_customer_phone or "").strip()
+            or (header.customer_mobile or "").strip()
+            or (header.customer_phone or "").strip()
+        )
+        customer_address = (
+            (header.bill_customer_address or "").strip()
+            or (header.invoice_address or "").strip()
+            or (header.customer_address or "").strip()
+            or (header.new_customer_address or "").strip()
+        )
+        date_local = ""
+        if header.create_date:
+            dt_local = fields.Datetime.context_timestamp(self, header.create_date)
+            date_local = dt_local.strftime("%Y-%m-%d %H:%M:%S")
+
+        subtotal = 0.0
+        rows = []
+        for line in lines:
+            qty = float(line.qty or 0.0)
+            price = float(line.sell_price or 0.0)
+            line_total = float(line.net_amount or (qty * price))
+            subtotal += line_total
+            product_name = (line.product_id.display_name or "").strip() if line.product_id else ""
+            product_code = (line.product_code or (line.product_id.code if line.product_id else "") or "").strip()
+            rows.append(
+                f"""
+                <tr>
+                    <td class="col-item">
+                        <div class="item-name">{html_escape(product_name)}</div>
+                        <div class="item-code">{html_escape(product_code)}</div>
+                    </td>
+                    <td class="col-qty">{html_escape(self._bill_wizard_compact_money(qty))}</td>
+                    <td class="col-price">{html_escape(self._bill_wizard_compact_money(price))}</td>
+                    <td class="col-total">{html_escape(self._bill_wizard_compact_money(line_total))}</td>
+                </tr>
+                """
+            )
+
+        lines_html = "\n".join(rows)
+        total_text = self._bill_wizard_compact_money(subtotal)
+        title_html = html_escape(receipt_header or "Sales Receipt")
+        footer_html = html_escape(receipt_footer or "Thank you.").replace("\n", "<br/>")
+        printer_html = html_escape(printer_name or "")
+        store_name = html_escape(header.store_id.display_name if header.store_id else "")
+        serial_text = html_escape(str(header.eplus_serial or header.id or ""))
+        date_html = html_escape(date_local)
+        customer_name_html = html_escape(customer_name)
+        customer_phone_html = html_escape(customer_phone)
+        customer_address_html = html_escape(customer_address)
+
+        return f"""<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+<title>{title_html}</title>
+<style>
+    @page {{
+        size: {page_size};
+        margin: {page_margin};
+    }}
+    html, body {{
+        margin: 0;
+        padding: 0;
+        width: {body_width};
+        height: auto;
+    }}
+    body {{
+        font-family: "Courier New", monospace;
+        font-size: 11px;
+        color: #111;
+    }}
+    .receipt {{
+        width: 100%;
+    }}
+    .receipt-header {{
+        text-align: center;
+        font-size: 14px;
+        font-weight: 700;
+        margin-bottom: 4px;
+    }}
+    .meta {{
+        font-size: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin-bottom: 6px;
+    }}
+    .meta-row {{
+        display: flex;
+        justify-content: space-between;
+        gap: 6px;
+    }}
+    .divider {{
+        border-top: 1px dashed #333;
+        margin: 6px 0;
+    }}
+    table {{
+        width: 100%;
+        border-collapse: collapse;
+    }}
+    th, td {{
+        font-size: 10px;
+        padding: 2px 0;
+        vertical-align: top;
+    }}
+    th {{
+        text-align: left;
+        font-weight: 700;
+        border-bottom: 1px solid #333;
+        padding-bottom: 4px;
+    }}
+    .col-item {{ width: 48%; }}
+    .col-qty {{ width: 12%; text-align: right; }}
+    .col-price {{ width: 18%; text-align: right; }}
+    .col-total {{ width: 22%; text-align: right; }}
+    .item-name {{ font-weight: 600; }}
+    .item-code {{ font-size: 9px; color: #555; }}
+    .totals {{
+        margin-top: 6px;
+        font-size: 11px;
+    }}
+    .total-row {{
+        display: flex;
+        justify-content: space-between;
+        gap: 6px;
+        margin: 2px 0;
+    }}
+    .total-row.bold {{
+        font-weight: 700;
+        font-size: 12px;
+    }}
+    .receipt-footer {{
+        text-align: center;
+        margin-top: 10px;
+        font-size: 10px;
+    }}
+</style>
+</head>
+<body>
+    <div class="receipt">
+        <div class="receipt-header">{title_html}</div>
+        <div class="meta">
+            <div class="meta-row"><span>Date</span><span>{date_html}</span></div>
+            <div class="meta-row"><span>Bill</span><span>{serial_text}</span></div>
+            <div class="meta-row"><span>Store</span><span>{store_name}</span></div>
+            {"<div class=\"meta-row\"><span>Customer</span><span>%s</span></div>" % customer_name_html if customer_name else ""}
+            {"<div class=\"meta-row\"><span>Phone</span><span>%s</span></div>" % customer_phone_html if customer_phone else ""}
+            {"<div class=\"meta-row\"><span>Address</span><span>%s</span></div>" % customer_address_html if customer_address else ""}
+            {"<div class=\"meta-row\"><span>Printer</span><span>%s</span></div>" % printer_html if printer_name else ""}
+        </div>
+        <div class="divider"></div>
+        <table>
+            <thead>
+                <tr>
+                    <th>Item</th>
+                    <th class="col-qty">Qty</th>
+                    <th class="col-price">Price</th>
+                    <th class="col-total">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {lines_html}
+            </tbody>
+        </table>
+        <div class="divider"></div>
+        <div class="totals">
+            <div class="total-row"><span>Items</span><span>{len(lines)}</span></div>
+            <div class="total-row bold"><span>Total</span><span>{html_escape(total_text)}</span></div>
+        </div>
+        <div class="receipt-footer">{footer_html}</div>
+    </div>
+</body>
+</html>"""
+
+    @api.model
     def _bill_wizard_prepare_print_content(self, header_id, print_format="a4"):
         header = self._bill_wizard_get_readable_header(header_id)
         lines = self.env["ab_sales_line"].search([("header_id", "=", header.id)], order="id asc")
@@ -399,7 +592,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
     @api.model
     def bill_wizard_direct_print(self, header_id, print_format="a4", printer_name=""):
-        _header, _lines, fmt, settings, content = self._bill_wizard_prepare_print_content(
+        header, lines, fmt, settings, content = self._bill_wizard_prepare_print_content(
             header_id=header_id,
             print_format=print_format,
         )
@@ -410,7 +603,18 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             or settings.get("printer_name")
             or ""
         ).strip()
-        self._direct_print_text(content, printer_name=selected_printer)
+        if fmt == "pos_80mm":
+            html_content = self._bill_wizard_build_print_html(
+                header=header,
+                lines=lines,
+                print_format=fmt,
+                receipt_header=settings.get("receipt_header") or "Sales Receipt",
+                receipt_footer=settings.get("receipt_footer") or "Thank you.",
+                printer_name=selected_printer,
+            )
+            self._direct_print_html(html_content, printer_name=selected_printer)
+        else:
+            self._direct_print_text(content, printer_name=selected_printer)
         return {
             "ok": True,
             "printer_name": selected_printer,

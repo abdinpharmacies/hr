@@ -3,6 +3,7 @@
 import os
 import shutil
 import subprocess
+import tempfile
 from datetime import timedelta
 
 from odoo import api, fields, models, _
@@ -233,6 +234,95 @@ class AbSalesUiApi(models.TransientModel):
             if result.returncode != 0:
                 err = (result.stderr or result.stdout or "").strip()
                 raise UserError(_("Direct print failed: %s") % (err or _("lp command failed.")))
+
+        return {"ok": True}
+
+    @api.model
+    def _direct_print_html(self, html_content, printer_name=""):
+        content = str(html_content or "").strip()
+        if not content:
+            raise UserError(_("Nothing to print."))
+
+        printer_name = str(printer_name or "").strip()
+        if os.name != "nt":
+            raise UserError(_("HTML direct print is only available on Windows server."))
+
+        temp_path = ""
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", suffix=".html", delete=False, encoding="utf-8") as temp_file:
+                temp_file.write(content)
+                temp_path = temp_file.name
+
+            ps_script = (
+                "$printer=$env:AB_PRINT_PRINTER; "
+                "$path=$env:AB_PRINT_HTML; "
+                "if ([string]::IsNullOrWhiteSpace($path) -or -not (Test-Path -LiteralPath $path)) { throw 'Print file not found.' }; "
+                "$oldDefault=''; "
+                "$network=$null; "
+                "try { "
+                "  if (-not [string]::IsNullOrWhiteSpace($printer)) { "
+                "    $current = Get-CimInstance Win32_Printer -Filter \"Default=True\" | Select-Object -First 1; "
+                "    if ($current) { $oldDefault = $current.Name }; "
+                "    $network = New-Object -ComObject WScript.Network; "
+                "    $network.SetDefaultPrinter($printer); "
+                "  }; "
+                "  Add-Type -AssemblyName System.Windows.Forms; "
+                "  $script:printed = $false; "
+                "  $browser = New-Object System.Windows.Forms.WebBrowser; "
+                "  $browser.ScriptErrorsSuppressed = $true; "
+                "  $handler = [System.Windows.Forms.WebBrowserDocumentCompletedEventHandler]{ "
+                "    param($sender,$args) "
+                "    if ($sender.ReadyState -eq [System.Windows.Forms.WebBrowserReadyState]::Complete -and -not $script:printed) { "
+                "      Start-Sleep -Milliseconds 300; "
+                "      $sender.Print(); "
+                "      $script:printed = $true; "
+                "    } "
+                "  }; "
+                "  $browser.add_DocumentCompleted($handler); "
+                "  $uri = [System.Uri]::new($path).AbsoluteUri; "
+                "  $browser.Navigate($uri); "
+                "  $sw = [System.Diagnostics.Stopwatch]::StartNew(); "
+                "  while (-not $script:printed -and $sw.Elapsed.TotalSeconds -lt 20) { "
+                "    [System.Windows.Forms.Application]::DoEvents(); "
+                "    Start-Sleep -Milliseconds 100; "
+                "  }; "
+                "  if (-not $script:printed) { throw 'HTML print timeout.' }; "
+                "  Start-Sleep -Milliseconds 1000; "
+                "} finally { "
+                "  if ($network -and $oldDefault -and ($oldDefault -ne $printer)) { "
+                "    try { $network.SetDefaultPrinter($oldDefault) } catch {} "
+                "  } "
+                "}"
+            )
+
+            env = os.environ.copy()
+            env["AB_PRINT_PRINTER"] = printer_name
+            env["AB_PRINT_HTML"] = temp_path
+            result = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Sta",
+                    "-Command",
+                    ps_script,
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=env,
+                timeout=40,
+                check=False,
+            )
+            if result.returncode != 0:
+                err = (result.stderr or result.stdout or "").strip()
+                raise UserError(_("Direct print failed: %s") % (err or _("PowerShell HTML print command failed.")))
+        finally:
+            if temp_path and os.path.exists(temp_path):
+                try:
+                    os.unlink(temp_path)
+                except Exception:
+                    pass
 
         return {"ok": True}
 
