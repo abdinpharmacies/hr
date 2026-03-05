@@ -273,12 +273,16 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         out.append(divider)
 
         total_value = 0.0
+        item_count = 0
         for line in lines:
             line_data = self._bill_wizard_extract_line_values(line)
             qty = line_data["qty"]
+            if record_type == "return" and math.isclose(qty, 0.0, rel_tol=0.0, abs_tol=1e-9):
+                continue
             price = line_data["price"]
             line_total = line_data["line_total"]
             total_value += line_total
+            item_count += 1
             product_name = line_data["product_name"]
             product_code = line_data["product_code"]
             wrapped_name = textwrap.wrap(product_name, width=item_col) if product_name else [""]
@@ -299,7 +303,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             out.append("")
 
         out.append(divider)
-        out.append(self._bill_wizard_align_pair("Items", str(len(lines)), width))
+        out.append(self._bill_wizard_align_pair("Items", str(item_count), width))
         out.append(self._bill_wizard_align_pair("Total", self._bill_wizard_compact_money(total_value), width))
         if footer_text:
             out.append(divider)
@@ -332,13 +336,17 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             date_local = dt_local.strftime("%Y-%m-%d %H:%M:%S")
 
         subtotal = 0.0
+        item_count = 0
         rows = []
         for line in lines:
             line_data = self._bill_wizard_extract_line_values(line)
             qty = line_data["qty"]
+            if record_type == "return" and math.isclose(qty, 0.0, rel_tol=0.0, abs_tol=1e-9):
+                continue
             price = line_data["price"]
             line_total = line_data["line_total"]
             subtotal += line_total
+            item_count += 1
             product_name = line_data["product_name"]
             product_code = line_data["product_code"]
             rows.append(
@@ -482,7 +490,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         </table>
         <div class="divider"></div>
         <div class="totals">
-            <div class="total-row"><span>Items</span><span>{len(lines)}</span></div>
+            <div class="total-row"><span>Items</span><span>{item_count}</span></div>
             <div class="total-row bold"><span>Total</span><span>{html_escape(total_text)}</span></div>
         </div>
     </div>
@@ -494,7 +502,10 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         record_type, header = self._bill_wizard_get_record_from_ref(header_id)
         settings = self.get_printer_settings()
         if record_type == "return":
-            lines = self.env["ab_sales_return_line"].search([("header_id", "=", header.id)], order="id asc")
+            lines = self.env["ab_sales_return_line"].search(
+                [("header_id", "=", header.id), ("qty", "!=", 0)],
+                order="id asc",
+            )
             receipt_header = "Sales Return Receipt"
         else:
             lines = self.env["ab_sales_line"].search([("header_id", "=", header.id)], order="id asc")
@@ -760,7 +771,10 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     def bill_wizard_details(self, header_id):
         record_type, header = self._bill_wizard_get_record_from_ref(header_id)
         if record_type == "return":
-            lines = self.env["ab_sales_return_line"].search([("header_id", "=", header.id)], order="id asc")
+            lines = self.env["ab_sales_return_line"].search(
+                [("header_id", "=", header.id), ("qty", "!=", 0)],
+                order="id asc",
+            )
         else:
             lines = self.env["ab_sales_line"].search([("header_id", "=", header.id)], order="id asc")
         line_items = []
