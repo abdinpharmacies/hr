@@ -4,6 +4,10 @@ import os
 import shutil
 import subprocess
 import tempfile
+import ipaddress
+import socket
+import json
+import re
 from datetime import timedelta
 
 from odoo import api, fields, models, _
@@ -106,6 +110,14 @@ class AbSalesUiApi(models.TransientModel):
             except Exception:
                 pass
 
+        return self._bill_wizard_normalize_printer_names(names)
+
+    @api.model
+    def _bill_wizard_normalize_printer_names(self, names):
+        if isinstance(names, str):
+            names = [names]
+        elif not isinstance(names, (list, tuple, set)):
+            names = [names] if names else []
         seen = set()
         unique = []
         for name in names:
@@ -119,6 +131,227 @@ class AbSalesUiApi(models.TransientModel):
             unique.append(normalized)
         unique.sort(key=lambda n: n.casefold())
         return unique
+
+    @api.model
+    def _bill_wizard_expand_ip_range(self, start_ip, end_ip, max_hosts=256):
+        try:
+            start_addr = ipaddress.ip_address(str(start_ip or "").strip())
+            end_addr = ipaddress.ip_address(str(end_ip or "").strip())
+        except ValueError:
+            raise UserError(_("Invalid IP range."))
+        if start_addr.version != 4 or end_addr.version != 4:
+            raise UserError(_("Only IPv4 ranges are supported."))
+        start_int = int(start_addr)
+        end_int = int(end_addr)
+        if end_int < start_int:
+            start_int, end_int = end_int, start_int
+        count = end_int - start_int + 1
+        if count > int(max_hosts or 256):
+            raise UserError(_("IP range is too large. Maximum is %s addresses.") % int(max_hosts or 256))
+        return [str(ipaddress.IPv4Address(num)) for num in range(start_int, end_int + 1)]
+
+    @api.model
+    def _bill_wizard_windows_discover_and_install_shared(self, start_ip, end_ip):
+        script = r"""
+$start=$env:AB_SCAN_START
+$end=$env:AB_SCAN_END
+function IpToInt($ip) {
+  $parts = $ip.Split('.')
+  if ($parts.Count -ne 4) { return 0 }
+  return ([int]$parts[0] -shl 24) -bor ([int]$parts[1] -shl 16) -bor ([int]$parts[2] -shl 8) -bor [int]$parts[3]
+}
+function IntToIp($intValue) {
+  $a = ($intValue -shr 24) -band 255
+  $b = ($intValue -shr 16) -band 255
+  $c = ($intValue -shr 8) -band 255
+  $d = $intValue -band 255
+  return "$a.$b.$c.$d"
+}
+$discovered = New-Object System.Collections.Generic.List[string]
+$installed = New-Object System.Collections.Generic.List[string]
+$existing = @{}
+try {
+  Get-Printer -ErrorAction SilentlyContinue | ForEach-Object {
+    $name = [string]$_.Name
+    if (-not [string]::IsNullOrWhiteSpace($name)) { $existing[$name.ToLowerInvariant()] = $true }
+  }
+} catch {}
+$startInt = IpToInt $start
+$endInt = IpToInt $end
+if ($endInt -lt $startInt) {
+  $tmp = $startInt
+  $startInt = $endInt
+  $endInt = $tmp
+}
+for ($i = $startInt; $i -le $endInt; $i++) {
+  $ip = IntToIp $i
+  $rows = @()
+  try {
+    $rows = Get-CimInstance Win32_Printer -ComputerName $ip -ErrorAction Stop |
+      Where-Object { $_.Shared -and -not [string]::IsNullOrWhiteSpace($_.ShareName) }
+  } catch {}
+  foreach ($row in $rows) {
+    $share = [string]$row.ShareName
+    if ([string]::IsNullOrWhiteSpace($share)) { continue }
+    $conn = "\\{0}\{1}" -f $ip, $share
+    if (-not $discovered.Contains($conn)) { $discovered.Add($conn) }
+    $key = $conn.ToLowerInvariant()
+    if (-not $existing.ContainsKey($key)) {
+      try {
+        Add-Printer -ConnectionName $conn -ErrorAction Stop | Out-Null
+        $existing[$key] = $true
+        if (-not $installed.Contains($conn)) { $installed.Add($conn) }
+      } catch {}
+    }
+  }
+}
+@{
+  discovered = @($discovered)
+  installed = @($installed)
+} | ConvertTo-Json -Compress -Depth 5
+"""
+        env = os.environ.copy()
+        env["AB_SCAN_START"] = str(start_ip or "").strip()
+        env["AB_SCAN_END"] = str(end_ip or "").strip()
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", script],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env=env,
+            timeout=180,
+            check=False,
+        )
+        if result.returncode != 0:
+            err = (result.stderr or result.stdout or "").strip()
+            raise UserError(_("Printer discovery failed: %s") % (err or _("PowerShell command failed.")))
+        payload = {}
+        try:
+            payload = json.loads((result.stdout or "").strip() or "{}")
+        except Exception:
+            payload = {}
+        discovered = self._bill_wizard_normalize_printer_names(payload.get("discovered") or [])
+        installed = self._bill_wizard_normalize_printer_names(payload.get("installed") or [])
+        return discovered, installed
+
+    @api.model
+    def _bill_wizard_linux_printer_exists(self, queue_name):
+        if not shutil.which("lpstat"):
+            return False
+        result = subprocess.run(
+            ["lpstat", "-p", str(queue_name or "").strip()],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        return result.returncode == 0
+
+    @api.model
+    def _bill_wizard_port_open(self, ip_text, port, timeout=0.35):
+        try:
+            with socket.create_connection((str(ip_text or "").strip(), int(port)), timeout=float(timeout or 0.35)):
+                return True
+        except Exception:
+            return False
+
+    @api.model
+    def _bill_wizard_linux_install_queue(self, queue_name, device_uri, model_name):
+        if self._bill_wizard_linux_printer_exists(queue_name):
+            return False
+        result = subprocess.run(
+            ["lpadmin", "-p", queue_name, "-E", "-v", device_uri, "-m", model_name],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        if result.returncode != 0:
+            return False
+        return True
+
+    @api.model
+    def _bill_wizard_linux_safe_queue_name(self, prefix, ip_text, suffix=""):
+        raw = f"{prefix}_{str(ip_text or '').replace('.', '_')}_{str(suffix or '')}"
+        clean = re.sub(r"[^A-Za-z0-9_]+", "_", raw).strip("_")
+        return clean[:60] if clean else f"{prefix}_queue"
+
+    @api.model
+    def _bill_wizard_linux_smb_printer_shares(self, ip_text):
+        if not shutil.which("smbclient"):
+            return []
+        target = f"//{str(ip_text or '').strip()}"
+        result = subprocess.run(
+            ["smbclient", "-N", "-L", target],
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+        )
+        if result.returncode != 0:
+            return []
+        shares = []
+        for line in (result.stdout or "").splitlines():
+            text = str(line or "").rstrip()
+            if not text:
+                continue
+            parts = re.split(r"\s{2,}", text.strip())
+            if len(parts) < 2:
+                continue
+            share_name = str(parts[0] or "").strip()
+            share_type = str(parts[1] or "").strip().lower()
+            if share_name and "printer" in share_type:
+                shares.append(share_name)
+        return self._bill_wizard_normalize_printer_names(shares)
+
+    @api.model
+    def _bill_wizard_linux_discover_and_install_shared(self, ip_list):
+        if not shutil.which("lpadmin"):
+            raise UserError(_("Printer discovery is not available on this server (missing lpadmin)."))
+        discovered = []
+        installed = []
+        for ip_text in ip_list:
+            safe_ip = str(ip_text or "").strip()
+            if not safe_ip:
+                continue
+            queue_suffix = safe_ip.replace(".", "_")
+            smb_shares = self._bill_wizard_linux_smb_printer_shares(safe_ip)
+            for share in smb_shares:
+                queue = self._bill_wizard_linux_safe_queue_name("NET_SMB", safe_ip, share)
+                discovered.append(queue)
+                if self._bill_wizard_linux_install_queue(queue, f"smb://{safe_ip}/{share}", "raw"):
+                    installed.append(queue)
+            if self._bill_wizard_port_open(safe_ip, 631):
+                queue = f"NET_IPP_{queue_suffix}"
+                discovered.append(queue)
+                if self._bill_wizard_linux_install_queue(queue, f"ipp://{safe_ip}/ipp/print", "everywhere"):
+                    installed.append(queue)
+                continue
+            if self._bill_wizard_port_open(safe_ip, 9100):
+                queue = f"NET_RAW_{queue_suffix}"
+                discovered.append(queue)
+                if self._bill_wizard_linux_install_queue(queue, f"socket://{safe_ip}:9100", "raw"):
+                    installed.append(queue)
+        return (
+            self._bill_wizard_normalize_printer_names(discovered),
+            self._bill_wizard_normalize_printer_names(installed),
+        )
+
+    @api.model
+    def bill_wizard_discover_shared_printers(self, start_ip="", end_ip=""):
+        ip_list = self._bill_wizard_expand_ip_range(start_ip, end_ip, max_hosts=256)
+        if os.name == "nt":
+            discovered, installed = self._bill_wizard_windows_discover_and_install_shared(start_ip, end_ip)
+        else:
+            discovered, installed = self._bill_wizard_linux_discover_and_install_shared(ip_list)
+        return {
+            "ok": True,
+            "discovered_count": len(discovered),
+            "installed_count": len(installed),
+            "discovered_printers": discovered,
+            "installed_printers": installed,
+            "available_printers": self._list_available_printer_names(),
+        }
 
     @api.model
     def bill_wizard_get_print_options(self):

@@ -29,6 +29,12 @@
                                 t-on-click="refreshPrinters">
                             Refresh
                         </button>
+                        <button class="btn btn-outline-primary"
+                                type="button"
+                                t-att-disabled="state.loadingPrinters"
+                                t-on-click="discoverPrinters">
+                            Discover
+                        </button>
                     </div>
                     <div class="form-text">
                         Selected printer is saved as default for next print operations.

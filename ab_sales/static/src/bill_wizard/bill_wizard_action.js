@@ -21,6 +21,7 @@ class AbSalesBillWizardPrintDialog extends Component {
         printFormat: {type: String, optional: true},
         availablePrinters: {type: Array, optional: true},
         onRefreshPrinters: {type: Function, optional: true},
+        onDiscoverPrinters: {type: Function, optional: true},
         onPreview: {type: Function, optional: true},
         onConfirm: Function,
         close: Function,
@@ -48,6 +49,7 @@ class AbSalesBillWizardPrintDialog extends Component {
         this.onPrinterInput = this.onPrinterInput.bind(this);
         this.onFormatInput = this.onFormatInput.bind(this);
         this.refreshPrinters = this.refreshPrinters.bind(this);
+        this.discoverPrinters = this.discoverPrinters.bind(this);
         this.preview = this.preview.bind(this);
         this.confirm = this.confirm.bind(this);
         this.cancel = this.cancel.bind(this);
@@ -72,6 +74,40 @@ class AbSalesBillWizardPrintDialog extends Component {
             this.state.availablePrinters = Array.isArray(printers)
                 ? printers.map((name) => String(name || "").trim()).filter((name) => !!name)
                 : [];
+            const current = (this.state.printerName || "").trim();
+            const currentLower = current.toLowerCase();
+            if (currentLower) {
+                const canonical = this.state.availablePrinters.find((name) => name.toLowerCase() === currentLower);
+                if (canonical) {
+                    this.state.printerName = canonical;
+                }
+            }
+        } finally {
+            this.state.loadingPrinters = false;
+        }
+    }
+
+    async discoverPrinters() {
+        if (!this.props.onDiscoverPrinters || this.state.loadingPrinters) {
+            return;
+        }
+        const startIp = String(window.prompt("Start IP", "") || "").trim();
+        if (!startIp) {
+            return;
+        }
+        const endIp = String(window.prompt("End IP", startIp) || "").trim();
+        if (!endIp) {
+            return;
+        }
+        this.state.loadingPrinters = true;
+        try {
+            const printers = await this.props.onDiscoverPrinters({
+                startIp: startIp,
+                endIp: endIp,
+            });
+            this.state.availablePrinters = Array.isArray(printers)
+                ? printers.map((name) => String(name || "").trim()).filter((name) => !!name)
+                : this.state.availablePrinters;
             const current = (this.state.printerName || "").trim();
             const currentLower = current.toLowerCase();
             if (currentLower) {
@@ -179,6 +215,7 @@ class AbSalesBillWizardAction extends Component {
         this.printReceipt = this.printReceipt.bind(this);
         this.previewReceipt = this.previewReceipt.bind(this);
         this.loadPrintOptions = this.loadPrintOptions.bind(this);
+        this.discoverServerSharedPrinters = this.discoverServerSharedPrinters.bind(this);
         this.openPrintDialog = this.openPrintDialog.bind(this);
         this.formatMoney = this.formatMoney.bind(this);
         this.formatDateTime = this.formatDateTime.bind(this);
@@ -294,6 +331,47 @@ class AbSalesBillWizardAction extends Component {
         })();
 
         return this._loadPrintOptionsPromise;
+    }
+
+    async discoverServerSharedPrinters(startIp, endIp) {
+        const startText = String(startIp || "").trim();
+        const endText = String(endIp || "").trim();
+        if (!startText || !endText) {
+            this.notification.add("Start IP and End IP are required.", {type: "warning"});
+            return this.state.availablePrinters || [];
+        }
+        try {
+            const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_discover_shared_printers", [], {
+                start_ip: startText,
+                end_ip: endText,
+            });
+            const printers = (Array.isArray(result?.available_printers) ? result.available_printers : [])
+                .map((name) => String(name || "").trim())
+                .filter((name) => !!name);
+            const current = (this.state.printerName || "").trim();
+            const currentLower = current.toLowerCase();
+            if (current && !printers.some((name) => name.toLowerCase() === currentLower)) {
+                printers.unshift(current);
+            }
+            const canonical = currentLower
+                ? printers.find((name) => name.toLowerCase() === currentLower)
+                : "";
+            if (canonical) {
+                this.state.printerName = canonical;
+            }
+            this.state.availablePrinters = printers;
+
+            const installedCount = parseInt(result?.installed_count || 0, 10) || 0;
+            const discoveredCount = parseInt(result?.discovered_count || 0, 10) || 0;
+            this.notification.add(
+                `Discovery completed. Discovered ${discoveredCount}, installed ${installedCount}.`,
+                {type: "success"}
+            );
+            return this.state.availablePrinters;
+        } catch (err) {
+            this.notification.add(this._getErrorMessage(err, "Printer discovery failed."), {type: "danger"});
+            return this.state.availablePrinters || [];
+        }
     }
 
     async loadBills({page = null} = {}) {
@@ -721,6 +799,10 @@ class AbSalesBillWizardAction extends Component {
             printFormat: this.state.defaultPrintFormat || "a4",
             availablePrinters: this.state.availablePrinters || [],
             onRefreshPrinters: async () => this.loadPrintOptions(),
+            onDiscoverPrinters: async (payload = {}) => this.discoverServerSharedPrinters(
+                payload?.startIp,
+                payload?.endIp,
+            ),
             onPreview: async (payload) => {
                 await this.previewReceipt(payload || {});
             },
