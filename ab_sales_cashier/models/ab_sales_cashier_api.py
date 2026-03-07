@@ -124,6 +124,20 @@ class AbSalesCashierApi(models.TransientModel):
         return value.lower() if value else ""
 
     @api.model
+    def _normalize_document_type(self, document_type):
+        value = str(document_type or "sale").strip().lower()
+        return "return" if value == "return" else "sale"
+
+    @api.model
+    def _payload_sort_datetime(self, payload_row):
+        value = payload_row.get("create_date") or payload_row.get("write_date")
+        try:
+            parsed = fields.Datetime.to_datetime(value)
+            return parsed or datetime.min
+        except Exception:
+            return datetime.min
+
+    @api.model
     def _pending_header_payload_from_bconnect(self, row, store):
         invoice_id = self._safe_int(row.get("sth_id"), 0)
         create_date = row.get("sec_insert_date")
@@ -144,7 +158,129 @@ class AbSalesCashierApi(models.TransientModel):
             "store_name": store.display_name if store else "",
             "note": row.get("sth_notice") or "",
             "payment_method": "",
+            "document_type": "sale",
         }
+
+    @api.model
+    def _source_sale_header_for_return(self, return_header):
+        if not return_header or not return_header.origin_header_id:
+            return self.env["ab_sales_header"].sudo().browse()
+        domain = [("eplus_serial", "=", int(return_header.origin_header_id))]
+        if return_header.store_id:
+            domain.append(("store_id", "=", return_header.store_id.id))
+        return self.env["ab_sales_header"].sudo().search(domain, order="id desc", limit=1)
+
+    @api.model
+    def _pending_return_header_payload_from_odoo(self, return_header):
+        source_header = self._source_sale_header_for_return(return_header)
+        customer_name = _("Sales Return")
+        customer_phone = ""
+        if source_header:
+            customer_name = (
+                source_header.bill_customer_name
+                or source_header.new_customer_name
+                or (source_header.customer_id and source_header.customer_id.display_name)
+                or customer_name
+            )
+            customer_phone = (
+                source_header.bill_customer_phone
+                or source_header.new_customer_phone
+                or source_header.customer_mobile
+                or source_header.customer_phone
+                or ""
+            )
+        total_amount = self._safe_float(
+            return_header.total_return_value or return_header.total_sales_net,
+            0.0,
+        )
+        if not total_amount:
+            total_amount = sum(self._safe_float(line.line_value, 0.0) for line in return_header.line_ids)
+        invoice_number = return_header.origin_header_id or return_header.id
+        return {
+            "id": int(return_header.id),
+            "invoice_number": str(invoice_number),
+            "status": (return_header.status or "").strip().lower() or "pending",
+            "create_date": self._serialize_datetime(return_header.create_date),
+            "write_date": self._serialize_datetime(return_header.write_date or return_header.create_date),
+            "customer_name": (customer_name or "").strip() or _("Sales Return"),
+            "customer_phone": (customer_phone or "").strip(),
+            "total_amount": total_amount,
+            "item_count": len(return_header.line_ids),
+            "store_name": return_header.store_id.display_name if return_header.store_id else "",
+            "note": return_header.notes or "",
+            "payment_method": "",
+            "document_type": "return",
+        }
+
+    @api.model
+    def _return_line_payload_from_odoo(self, line):
+        qty = self._safe_float(line.qty, 0.0)
+        sell_price = self._safe_float(line.sell_price, 0.0)
+        net_amount = self._safe_float(line.line_value, 0.0)
+        if not net_amount:
+            net_amount = qty * sell_price
+        product_name = line.product_id.display_name if line.product_id else ""
+        product_code = ""
+        if line.product_id:
+            if "code" in line.product_id._fields:
+                product_code = line.product_id.code or ""
+            elif "default_code" in line.product_id._fields:
+                product_code = line.product_id.default_code or ""
+        if not product_code and line.itm_eplus_id:
+            product_code = str(int(line.itm_eplus_id))
+        if not product_name:
+            product_name = product_code or str(line.id)
+        return {
+            "id": int(line.id),
+            "product_name": product_name,
+            "product_code": product_code,
+            "qty": qty,
+            "qty_str": line.qty_str or str(qty),
+            "uom_name": line.uom_id.display_name if line.uom_id else "",
+            "sell_price": sell_price,
+            "net_amount": net_amount,
+        }
+
+    @api.model
+    def _fetch_pending_return_headers_from_odoo(self, store, limit):
+        ReturnHeader = self.env["ab_sales_return_header"].sudo()
+        return ReturnHeader.search(
+            [
+                ("status", "=", "pending"),
+                ("store_id", "=", store.id),
+            ],
+            order="create_date desc, id desc",
+            limit=int(limit),
+        )
+
+    @api.model
+    def _get_cashier_return_header(self, store, return_id, pending_only=False):
+        domain = [
+            ("id", "=", int(return_id)),
+            ("store_id", "=", store.id),
+        ]
+        if pending_only:
+            domain.append(("status", "=", "pending"))
+        return self.env["ab_sales_return_header"].sudo().search(domain, limit=1)
+
+    @api.model
+    def _get_cashier_sale_header_for_print(self, store, invoice_id):
+        Header = self.env["ab_sales_header"].sudo()
+        invoice_serial = int(invoice_id)
+        if store:
+            header = Header.search(
+                [("store_id", "=", store.id), ("eplus_serial", "=", invoice_serial)],
+                order="id desc",
+                limit=1,
+            )
+            if header:
+                return header
+        # Fallback to any store so cashier uses the same Odoo bill as Bill Wizard.
+        return Header.search(
+            [("eplus_serial", "=", invoice_serial)],
+            order="id desc",
+            limit=1,
+        )
 
     @api.model
     def _line_payload_from_bconnect(self, row):
@@ -599,6 +735,23 @@ class AbSalesCashierApi(models.TransientModel):
         return result_status, current_flag, collected_amount
 
     @api.model
+    def _save_pending_return_in_odoo(self, store, return_id):
+        return_header = self._get_cashier_return_header(store=store, return_id=return_id, pending_only=False)
+        if not return_header:
+            return "not_found", "", 0.0
+        status = (return_header.status or "").strip().lower()
+        amount = self._safe_float(return_header.total_return_value or return_header.total_sales_net, 0.0)
+
+        if status == "saved":
+            return "already_saved", status, amount
+        if status != "pending":
+            return "invalid_status", status, amount
+
+        # Run in sudo mode to bypass ACL for cashier users.
+        return_header.sudo().action_push_to_eplus_return()
+        return "saved", "saved", amount
+
+    @api.model
     def _sync_odoo_header_status(self, store, invoice_id):
         Header = self.env["ab_sales_header"].sudo()
         headers = Header.search([
@@ -636,8 +789,13 @@ class AbSalesCashierApi(models.TransientModel):
         limit = self._safe_int(limit, 300)
         limit = max(20, min(2000, limit))
         store = self._coerce_store(store_id=store_id, required=True, require_connection=True)
-        rows = self._fetch_pending_headers_from_bconnect(store=store, limit=limit)
-        payload = [self._pending_header_payload_from_bconnect(row, store) for row in rows]
+        sale_rows = self._fetch_pending_headers_from_bconnect(store=store, limit=limit)
+        sale_payload = [self._pending_header_payload_from_bconnect(row, store) for row in sale_rows]
+        return_headers = self._fetch_pending_return_headers_from_odoo(store=store, limit=limit)
+        return_payload = [self._pending_return_header_payload_from_odoo(header) for header in return_headers]
+        payload = sale_payload + return_payload
+        payload.sort(key=self._payload_sort_datetime, reverse=True)
+        payload = payload[:limit]
         return {
             "invoices": payload,
             "total_pending": len(payload),
@@ -647,12 +805,25 @@ class AbSalesCashierApi(models.TransientModel):
         }
 
     @api.model
-    def get_invoice_snapshot(self, invoice_id, store_id=None):
+    def get_invoice_snapshot(self, invoice_id, store_id=None, document_type="sale"):
         self._require_cashier_access()
         invoice_id = self._safe_int(invoice_id, 0)
         if not invoice_id:
             raise UserError(_("Invalid invoice id."))
         store = self._coerce_store(store_id=store_id, required=True, require_connection=True)
+        document_type = self._normalize_document_type(document_type)
+        if document_type == "return":
+            return_header = self._get_cashier_return_header(store=store, return_id=invoice_id, pending_only=False)
+            if not return_header:
+                raise UserError(_("Return document not found."))
+            snapshot = self._pending_return_header_payload_from_odoo(return_header)
+            lines = [self._return_line_payload_from_odoo(line) for line in return_header.line_ids.sorted("id")]
+            snapshot["lines"] = lines
+            snapshot["line_count"] = len(lines)
+            if not snapshot["total_amount"] and lines:
+                snapshot["total_amount"] = sum(self._safe_float(line.get("net_amount"), 0.0) for line in lines)
+            return snapshot
+
         header_row = self._fetch_invoice_snapshot_header_from_bconnect(store=store, invoice_id=invoice_id)
         if not header_row:
             raise UserError(_("Invoice not found."))
@@ -663,6 +834,40 @@ class AbSalesCashierApi(models.TransientModel):
         if not snapshot["total_amount"] and snapshot["lines"]:
             snapshot["total_amount"] = sum(line.get("net_amount", 0.0) for line in snapshot["lines"])
         return snapshot
+
+    @api.model
+    def get_invoice_print_ref(self, invoice_id, store_id=None, document_type="sale"):
+        self._require_cashier_access()
+        invoice_id = self._safe_int(invoice_id, 0)
+        if not invoice_id:
+            raise UserError(_("Invalid invoice id."))
+        document_type = self._normalize_document_type(document_type)
+        store = self.env["ab_store"].sudo().browse()
+        parsed_store_id = self._safe_int(store_id, 0)
+        if parsed_store_id:
+            store = self._coerce_store(store_id=parsed_store_id, required=False, require_connection=False)
+        if document_type == "return":
+            if store:
+                return_header = self._get_cashier_return_header(store=store, return_id=invoice_id, pending_only=False)
+            else:
+                return_header = self.env["ab_sales_return_header"].sudo().search([("id", "=", invoice_id)], limit=1)
+            if not return_header:
+                raise UserError(_("Return document not found."))
+            return {
+                "header_ref": -int(return_header.id),
+                "document_type": "return",
+            }
+
+        sale_header = self._get_cashier_sale_header_for_print(store=store, invoice_id=invoice_id)
+        if not sale_header:
+            return {
+                "header_ref": False,
+                "document_type": "sale",
+            }
+        return {
+            "header_ref": int(sale_header.id),
+            "document_type": "sale",
+        }
 
     @api.model
     def get_store_wallets(self, store_id=None):
@@ -677,41 +882,63 @@ class AbSalesCashierApi(models.TransientModel):
         }
 
     @api.model
-    def save_pending_invoice(self, invoice_id, request_id=None, store_id=None, wallet_id=None):
+    def save_pending_invoice(self, invoice_id, request_id=None, store_id=None, wallet_id=None, document_type="sale"):
         self._require_cashier_access()
         invoice_id = self._safe_int(invoice_id, 0)
         if not invoice_id:
             raise UserError(_("Invalid invoice id."))
         store = self._coerce_store(store_id=store_id, required=True, require_connection=True)
-        status, current_flag, collected_amount = self._save_pending_invoice_in_bconnect(
-            store=store,
-            invoice_id=invoice_id,
-            wallet_id=wallet_id,
-        )
+        document_type = self._normalize_document_type(document_type)
+        status = ""
+        current_flag = ""
+        collected_amount = 0.0
+        if document_type == "return":
+            result = self._save_pending_return_in_odoo(
+                store=store,
+                return_id=invoice_id,
+            )
+            if not isinstance(result, (tuple, list)) or len(result) < 3:
+                raise UserError(_("Unexpected return save response."))
+            status, current_flag, collected_amount = result[0], result[1], result[2]
+        else:
+            status, current_flag, collected_amount = self._save_pending_invoice_in_bconnect(
+                store=store,
+                invoice_id=invoice_id,
+                wallet_id=wallet_id,
+            )
 
         if status == "not_found":
             raise UserError(_("Invoice not found."))
 
         if status == "saved":
-            self._sync_odoo_header_status(store=store, invoice_id=invoice_id)
+            if document_type == "sale":
+                self._sync_odoo_header_status(store=store, invoice_id=invoice_id)
+            result_wallet_id = self._safe_int(wallet_id, 0) or False
+            if document_type != "sale":
+                result_wallet_id = False
             return {
                 "status": "saved",
                 "invoice_id": invoice_id,
                 "request_id": request_id or "",
                 "saved_at": fields.Datetime.now(),
                 "store_id": store.id,
-                "wallet_id": self._safe_int(wallet_id, 0) or False,
+                "wallet_id": result_wallet_id,
+                "document_type": document_type,
                 "collected_amount": collected_amount,
             }
 
         if status == "already_saved":
+            result_wallet_id = self._safe_int(wallet_id, 0) or False
+            if document_type != "sale":
+                result_wallet_id = False
             return {
                 "status": "already_saved",
                 "invoice_id": invoice_id,
                 "request_id": request_id or "",
                 "saved_at": fields.Datetime.now(),
                 "store_id": store.id,
-                "wallet_id": self._safe_int(wallet_id, 0) or False,
+                "wallet_id": result_wallet_id,
+                "document_type": document_type,
             }
 
         return {
@@ -720,4 +947,5 @@ class AbSalesCashierApi(models.TransientModel):
             "request_id": request_id or "",
             "current_status": current_flag or "",
             "store_id": store.id,
+            "document_type": document_type,
         }
