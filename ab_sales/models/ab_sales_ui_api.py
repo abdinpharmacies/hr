@@ -455,17 +455,21 @@ for ($i = $startInt; $i -le $endInt; $i++) {
             cmd = ["lp"]
             if printer_name:
                 cmd.extend(["-d", printer_name])
+
+            # thermal_slk fallback uses CP1256 bytes. Keep UTF-8 for other printers.
+            encoding_name = "cp1256" if printer_name.lower() == "thermal_slk" else "utf-8"
+            payload = (content + "\n").encode(encoding_name, errors="replace")
             result = subprocess.run(
                 cmd,
-                input=content + "\n",
+                input=payload,
                 capture_output=True,
-                text=True,
-                encoding="utf-8",
+                text=False,
                 timeout=25,
                 check=False,
             )
             if result.returncode != 0:
-                err = (result.stderr or result.stdout or "").strip()
+                err_bytes = result.stderr or result.stdout or b""
+                err = err_bytes.decode("utf-8", errors="replace").strip()
                 raise UserError(_("Direct print failed: %s") % (err or _("lp command failed.")))
 
         return {"ok": True}
@@ -478,7 +482,81 @@ for ($i = $startInt; $i -le $endInt; $i++) {
 
         printer_name = str(printer_name or "").strip()
         if os.name != "nt":
-            raise UserError(_("HTML direct print is only available on Windows server."))
+            if not shutil.which("wkhtmltopdf"):
+                raise UserError(_("HTML direct print is not available on this server (missing 'wkhtmltopdf')."))
+            if not shutil.which("lp"):
+                raise UserError(_("Direct print is not available on this server (missing 'lp')."))
+            if printer_name:
+                queue_info = subprocess.run(
+                    ["lpoptions", "-p", printer_name],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=10,
+                    check=False,
+                )
+                queue_text = (queue_info.stdout or "") + "\n" + (queue_info.stderr or "")
+                if "local raw printer" in queue_text.lower():
+                    raise UserError(_(
+                        "Printer '%s' is a raw queue. HTML/PDF print is blocked to avoid binary garbage output. "
+                        "Use text print or configure a non-raw driver queue."
+                    ) % printer_name)
+
+            temp_html_path = ""
+            temp_pdf_path = ""
+            try:
+                with tempfile.NamedTemporaryFile(mode="w", suffix=".html", delete=False, encoding="utf-8") as temp_html:
+                    temp_html.write(content)
+                    temp_html_path = temp_html.name
+                fd, temp_pdf_path = tempfile.mkstemp(suffix=".pdf")
+                os.close(fd)
+
+                pdf_result = subprocess.run(
+                    [
+                        "wkhtmltopdf",
+                        "--encoding",
+                        "utf-8",
+                        "--quiet",
+                        temp_html_path,
+                        temp_pdf_path,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=60,
+                    check=False,
+                )
+                if pdf_result.returncode != 0:
+                    err = (pdf_result.stderr or pdf_result.stdout or "").strip()
+                    raise UserError(_("Direct print failed: %s") % (err or _("wkhtmltopdf command failed.")))
+
+                lp_cmd = ["lp"]
+                if printer_name:
+                    lp_cmd.extend(["-d", printer_name])
+                lp_cmd.append(temp_pdf_path)
+                lp_result = subprocess.run(
+                    lp_cmd,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=40,
+                    check=False,
+                )
+                if lp_result.returncode != 0:
+                    err = (lp_result.stderr or lp_result.stdout or "").strip()
+                    raise UserError(_("Direct print failed: %s") % (err or _("lp command failed.")))
+            finally:
+                if temp_html_path and os.path.exists(temp_html_path):
+                    try:
+                        os.unlink(temp_html_path)
+                    except Exception:
+                        pass
+                if temp_pdf_path and os.path.exists(temp_pdf_path):
+                    try:
+                        os.unlink(temp_pdf_path)
+                    except Exception:
+                        pass
+            return {"ok": True}
 
         temp_path = ""
         try:

@@ -225,6 +225,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             "pos",
             "80mm",
             "58mm",
+            "thermal_slk_drv",
+            "thermal_slk_escpos",
             "xprinter",
             "xp-",
             "bixolon",
