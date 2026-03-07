@@ -223,6 +223,18 @@ class AbdinSalesReturnHeader(models.Model):
     def action_clear_lines(self):
         self.line_ids.unlink()
 
+    def action_set_pending(self):
+        for rec in self:
+            if rec.status == 'saved':
+                raise UserError(_("Saved returns cannot be moved back to pending."))
+            if rec.status == 'pending':
+                continue
+            if rec.status != 'prepending':
+                raise UserError(_("Only prepending returns can be moved to pending."))
+            rec._validate_return()
+            rec.status = 'pending'
+        return True
+
     def action_load_lines(self):
         """Load source sales lines from B-Connect and map them to return lines."""
         self.ensure_one()
@@ -426,7 +438,10 @@ class AbdinSalesReturnHeader(models.Model):
             if invoice_status == 'Not Exist':
                 raise UserError(_("Invoice does not Exist"))
             elif invoice_status == 'Pending':
-                raise UserError(_("Invoice is Pending. Save it first!"))
+                raise UserError(
+                    _("Source sales invoice #%s is still pending. Save the source invoice first, then push the return.")
+                    % sth_id
+                )
 
             self._validate_invoice_return_window(sth_id=sth_id)
 

@@ -4,6 +4,7 @@ import math
 import textwrap
 from datetime import datetime, time
 from html import escape as html_escape
+from types import SimpleNamespace
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
@@ -127,18 +128,20 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
     @api.model
     def _bill_wizard_sales_customer_parts(self, header):
-        customer_name = (header.bill_customer_name or "").strip() or (header.customer_id.display_name or "")
+        customer_rec = getattr(header, "customer_id", False)
+        customer_display = getattr(customer_rec, "display_name", "") if customer_rec else ""
+        customer_name = (str(getattr(header, "bill_customer_name", "") or "").strip() or customer_display or "").strip()
         customer_phone = (
-                (header.bill_customer_phone or "").strip()
-                or (header.new_customer_phone or "").strip()
-                or (header.customer_mobile or "").strip()
-                or (header.customer_phone or "").strip()
+                (str(getattr(header, "bill_customer_phone", "") or "").strip())
+                or (str(getattr(header, "new_customer_phone", "") or "").strip())
+                or (str(getattr(header, "customer_mobile", "") or "").strip())
+                or (str(getattr(header, "customer_phone", "") or "").strip())
         )
         customer_address = (
-                (header.bill_customer_address or "").strip()
-                or (header.invoice_address or "").strip()
-                or (header.customer_address or "").strip()
-                or (header.new_customer_address or "").strip()
+                (str(getattr(header, "bill_customer_address", "") or "").strip())
+                or (str(getattr(header, "invoice_address", "") or "").strip())
+                or (str(getattr(header, "customer_address", "") or "").strip())
+                or (str(getattr(header, "new_customer_address", "") or "").strip())
         )
         return customer_name, customer_phone, customer_address
 
@@ -157,7 +160,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             source_header = self._bill_wizard_return_source_header(header)
             if source_header:
                 return self._bill_wizard_sales_customer_parts(source_header)
-            return "", "", ""
+            return self._bill_wizard_sales_customer_parts(header)
         return self._bill_wizard_sales_customer_parts(header)
 
     @api.model
@@ -552,6 +555,168 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             record_type=record_type,
         )
         return record_type, header, lines, fmt, settings, content
+
+    @api.model
+    def _bill_wizard_payload_float(self, value, default=0.0):
+        try:
+            return float(value)
+        except Exception:
+            return float(default or 0.0)
+
+    @api.model
+    def _bill_wizard_payload_datetime(self, value):
+        if not value:
+            return fields.Datetime.now()
+        try:
+            parsed = fields.Datetime.to_datetime(value)
+            return parsed or fields.Datetime.now()
+        except Exception:
+            return fields.Datetime.now()
+
+    @api.model
+    def _bill_wizard_payload_header_proxy(self, header_payload):
+        payload = header_payload if isinstance(header_payload, dict) else {}
+
+        def _txt(*keys):
+            for key in keys:
+                value = str(payload.get(key) or "").strip()
+                if value:
+                    return value
+            return ""
+
+        store_name = _txt("store_name")
+        store_id = int(self._bill_wizard_payload_float(payload.get("store_id"), default=0.0) or 0)
+        customer_name = _txt("customer_name", "bill_customer_name", "new_customer_name")
+        employee_name = _txt("employee_name")
+        serial_text = _txt("eplus_serial", "invoice_number", "local_number", "id")
+        origin_header_id = int(self._bill_wizard_payload_float(payload.get("origin_header_id"), default=0.0) or 0)
+
+        store_proxy = SimpleNamespace(id=store_id, display_name=store_name) if store_name or store_id else False
+        customer_proxy = SimpleNamespace(id=0, display_name=customer_name)
+        employee_proxy = SimpleNamespace(id=0, display_name=employee_name) if employee_name else False
+
+        header_id = int(self._bill_wizard_payload_float(payload.get("id"), default=0.0) or 0)
+        return SimpleNamespace(
+            id=header_id,
+            eplus_serial=serial_text,
+            origin_header_id=origin_header_id,
+            create_date=self._bill_wizard_payload_datetime(payload.get("create_date")),
+            store_id=store_proxy,
+            customer_id=customer_proxy,
+            create_uid=employee_proxy,
+            employee_id=employee_proxy,
+            bill_customer_name=_txt("bill_customer_name", "customer_name", "new_customer_name"),
+            bill_customer_phone=_txt("bill_customer_phone", "customer_phone", "customer_mobile", "new_customer_phone"),
+            bill_customer_address=_txt("bill_customer_address", "invoice_address", "customer_address", "new_customer_address"),
+            customer_name=_txt("customer_name", "bill_customer_name", "new_customer_name"),
+            customer_phone=_txt("customer_phone", "customer_mobile", "bill_customer_phone", "new_customer_phone"),
+            customer_mobile=_txt("customer_mobile", "customer_phone", "bill_customer_phone", "new_customer_phone"),
+            customer_address=_txt("customer_address", "bill_customer_address", "invoice_address", "new_customer_address"),
+            invoice_address=_txt("invoice_address", "bill_customer_address", "customer_address", "new_customer_address"),
+            new_customer_name=_txt("new_customer_name"),
+            new_customer_phone=_txt("new_customer_phone"),
+            new_customer_address=_txt("new_customer_address"),
+        )
+
+    @api.model
+    def _bill_wizard_payload_line_proxies(self, lines_payload):
+        proxies = []
+        for raw_line in lines_payload if isinstance(lines_payload, list) else []:
+            line = raw_line if isinstance(raw_line, dict) else {}
+            qty = self._bill_wizard_payload_float(line.get("qty"), default=0.0)
+            if not qty:
+                qty = self._bill_wizard_payload_float(line.get("qty_str"), default=0.0)
+            price = self._bill_wizard_payload_float(line.get("sell_price"), default=0.0)
+            line_total = self._bill_wizard_payload_float(line.get("net_amount"), default=qty * price)
+            product_name = str(line.get("product_name") or "").strip()
+            product_code = str(line.get("product_code") or "").strip()
+            product_proxy = SimpleNamespace(display_name=product_name, code=product_code) if (
+                product_name or product_code
+            ) else False
+            proxies.append(
+                SimpleNamespace(
+                    qty=qty,
+                    sell_price=price,
+                    net_amount=line_total,
+                    product_id=product_proxy,
+                    product_code=product_code,
+                    products_not_exist=bool(line.get("sold_without_balance")),
+                    itm_nexist=bool(line.get("sold_without_balance")),
+                )
+            )
+        return proxies
+
+    @api.model
+    def _bill_wizard_prepare_payload_print_content(self, payload=None, print_format="a4"):
+        payload = payload if isinstance(payload, dict) else {}
+        header_payload = payload.get("header") if isinstance(payload.get("header"), dict) else {}
+        lines_payload = payload.get("lines") if isinstance(payload.get("lines"), list) else []
+        if not lines_payload:
+            raise UserError(_("No lines to print."))
+
+        settings = self.get_printer_settings()
+        fmt = "pos_80mm" if str(print_format or "").strip() == "pos_80mm" else "a4"
+        record_type = "return" if str(payload.get("document_type") or "").strip().lower() == "return" else "sale"
+        header_proxy = self._bill_wizard_payload_header_proxy(header_payload)
+        line_proxies = self._bill_wizard_payload_line_proxies(lines_payload)
+        if not line_proxies:
+            raise UserError(_("No lines to print."))
+
+        receipt_header = "Sales Return Receipt" if record_type == "return" else (
+            settings.get("receipt_header") or "Sales Receipt"
+        )
+        content = self._bill_wizard_build_print_text(
+            header=header_proxy,
+            lines=line_proxies,
+            print_format=fmt,
+            receipt_header=receipt_header,
+            receipt_footer=settings.get("receipt_footer") or "Thank you.",
+            record_type=record_type,
+        )
+        return record_type, header_proxy, line_proxies, fmt, settings, content, receipt_header
+
+    @api.model
+    def bill_wizard_render_print_text_from_payload(self, payload=None, print_format="a4"):
+        _record_type, _header, _lines, fmt, _settings, content, _receipt_header = self._bill_wizard_prepare_payload_print_content(
+            payload=payload,
+            print_format=print_format,
+        )
+        return {
+            "ok": True,
+            "content": content,
+            "print_format": fmt,
+        }
+
+    @api.model
+    def bill_wizard_direct_print_from_payload(self, payload=None, print_format="a4", printer_name=""):
+        record_type, header, lines, fmt, settings, content, receipt_header = self._bill_wizard_prepare_payload_print_content(
+            payload=payload,
+            print_format=print_format,
+        )
+        user_prefs = self._bill_wizard_get_user_print_preferences()
+        selected_printer = str(
+            printer_name
+            or user_prefs.get("printer_name")
+            or settings.get("printer_name")
+            or ""
+        ).strip()
+        if fmt == "pos_80mm" and self._bill_wizard_is_probably_pos_printer(selected_printer):
+            html_content = self._bill_wizard_build_print_html(
+                header=header,
+                lines=lines,
+                print_format=fmt,
+                receipt_header=receipt_header,
+                record_type=record_type,
+                printer_name=selected_printer,
+            )
+            self._direct_print_html(html_content, printer_name=selected_printer)
+        else:
+            self._direct_print_text(content, printer_name=selected_printer)
+        return {
+            "ok": True,
+            "printer_name": selected_printer,
+            "print_format": fmt,
+        }
 
     @api.model
     def _bill_wizard_header_payload(self, header, record_type="sale"):
