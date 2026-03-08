@@ -13,6 +13,7 @@ from datetime import timedelta
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
+from odoo.tools.misc import find_in_path
 
 
 class AbSalesUiApi(models.TransientModel):
@@ -29,6 +30,13 @@ class AbSalesUiApi(models.TransientModel):
         "bill_wizard_printer_name": "",
         "bill_wizard_print_format": "a4",
     }
+
+    @api.model
+    def _find_required_binary(self, binary_name):
+        try:
+            return find_in_path(binary_name)
+        except IOError:
+            raise UserError(_("Direct print is not available on this server (missing '%s').") % binary_name)
 
     @api.model
     def get_printer_settings(self):
@@ -484,10 +492,8 @@ for ($i = $startInt; $i -le $endInt; $i++) {
         if not content:
             raise UserError(_("Nothing to print."))
 
-        required_commands = ("wkhtmltoimage", "lp")
-        for cmd_name in required_commands:
-            if not shutil.which(cmd_name):
-                raise UserError(_("Direct print is not available on this server (missing '%s').") % cmd_name)
+        wkhtmltoimage_bin = self._find_required_binary("wkhtmltoimage")
+        lp_bin = self._find_required_binary("lp")
 
         try:
             from escpos.printer import File as EscposFile  # type: ignore
@@ -511,7 +517,7 @@ for ($i = $startInt; $i -le $endInt; $i++) {
 
             image_result = subprocess.run(
                 [
-                    "wkhtmltoimage",
+                    wkhtmltoimage_bin,
                     "--encoding",
                     "utf-8",
                     "--format",
@@ -565,7 +571,7 @@ for ($i = $startInt; $i -le $endInt; $i++) {
             except Exception as exc:
                 raise UserError(_("Direct print failed while building ESC/POS binary: %s") % str(exc))
 
-            lp_cmd = ["lp"]
+            lp_cmd = [lp_bin]
             selected_printer = str(printer_name or "").strip()
             if selected_printer:
                 lp_cmd.extend(["-d", selected_printer])
