@@ -49,6 +49,21 @@ SMB1 disabled -- no workgroup available
 lpstat -p
 # OUTPUT like: printer thermal_slk is idle.  enabled since Fri Mar  6 17:10:59 2026
 ----------------------------------------------------
+# Install arabic on linux
+
+sudo apt install language-pack-ar language-pack-ar-base
+
+sudo apt install locales
+
+sudo locale-gen ar_EG.UTF-8
+
+sudo update-locale LANG=en_US.UTF-8
+
+sudo apt install fonts-noto-core fonts-noto-ui-core fonts-noto-extra fonts-dejavu
+
+
+
+locale
 
 
 
