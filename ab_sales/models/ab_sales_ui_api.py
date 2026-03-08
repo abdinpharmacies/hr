@@ -484,7 +484,7 @@ for ($i = $startInt; $i -le $endInt; $i++) {
         if not content:
             raise UserError(_("Nothing to print."))
 
-        required_commands = ("wkhtmltopdf", "pdftoppm", "convert", "lp")
+        required_commands = ("wkhtmltoimage", "lp")
         for cmd_name in required_commands:
             if not shutil.which(cmd_name):
                 raise UserError(_("Direct print is not available on this server (missing '%s').") % cmd_name)
@@ -495,102 +495,76 @@ for ($i = $startInt; $i -le $endInt; $i++) {
             raise UserError(_(
                 "Python package 'python-escpos' is required for ESC/POS binary printing: %s"
             ) % str(exc))
+        try:
+            from PIL import Image, ImageChops, ImageOps  # type: ignore
+        except Exception as exc:
+            raise UserError(_("Python package 'Pillow' is required for POS image processing: %s") % str(exc))
 
         with tempfile.TemporaryDirectory(prefix="odoo_print_bin_") as tmpdir:
             workdir = Path(tmpdir)
             html_file = workdir / "receipt.html"
-            pdf_file = workdir / "receipt.pdf"
-            png_prefix = workdir / "receipt"
+            raw_png = workdir / "receipt-raw.png"
+            final_png = workdir / "receipt-final.png"
             escpos_bin = workdir / "receipt-print.bin"
 
             html_file.write_text(content, encoding="utf-8")
 
-            wk_cmd = [
-                "wkhtmltopdf",
-                "--encoding",
-                "utf-8",
-                "--page-width",
-                "80mm",
-                "--page-height",
-                "200mm",
-                "--margin-top",
-                "0",
-                "--margin-bottom",
-                "0",
-                "--margin-left",
-                "1",
-                "--margin-right",
-                "1",
-                str(html_file),
-                str(pdf_file),
-            ]
-
-            wk_result = subprocess.run(
-                wk_cmd,
+            image_result = subprocess.run(
+                [
+                    "wkhtmltoimage",
+                    "--encoding",
+                    "utf-8",
+                    "--format",
+                    "png",
+                    "--quality",
+                    "100",
+                    "--enable-local-file-access",
+                    "--width",
+                    "640",
+                    str(html_file),
+                    str(raw_png),
+                ],
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
                 timeout=60,
                 check=False,
             )
-            if wk_result.returncode != 0:
-                err = (wk_result.stderr or wk_result.stdout or "").strip()
-                raise UserError(_("Direct print failed: %s") % (err or _("wkhtmltopdf command failed.")))
+            if image_result.returncode != 0:
+                err = (image_result.stderr or image_result.stdout or "").strip()
+                raise UserError(_("Direct print failed: %s") % (err or _("wkhtmltoimage command failed.")))
 
-            ppm_result = subprocess.run(
-                [
-                    "pdftoppm",
-                    "-png",
-                    str(pdf_file),
-                    str(png_prefix),
-                ],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                timeout=40,
-                check=False,
-            )
-            if ppm_result.returncode != 0:
-                err = (ppm_result.stderr or ppm_result.stdout or "").strip()
-                raise UserError(_("Direct print failed: %s") % (err or _("pdftoppm command failed.")))
-
-            raw_pages = sorted(workdir.glob("receipt-*.png"))
-            if not raw_pages:
+            if not raw_png.exists():
                 raise UserError(_("Direct print failed: receipt image was not generated."))
 
-            final_pages = []
-            for index, raw_page in enumerate(raw_pages, start=1):
-                final_page = workdir / f"receipt-final-{index}.png"
-                convert_cmd = [
-                    "convert",
-                    str(raw_page),
-                    "-trim",
-                    "+repage",
-                    "-bordercolor",
-                    "white",
-                    "-border",
-                    "12x24",
-                    "-resize",
-                    "512x",
-                    str(final_page),
-                ]
-                convert_result = subprocess.run(
-                    convert_cmd,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    timeout=40,
-                    check=False,
-                )
-                if convert_result.returncode != 0:
-                    err = (convert_result.stderr or convert_result.stdout or "").strip()
-                    raise UserError(_("Direct print failed: %s") % (err or _("ImageMagick convert command failed.")))
-                final_pages.append(final_page)
+            try:
+                side_padding_px = 12
+                extra_bottom_px = 24
+                target_width_px = 512
+                resampling = getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.LANCZOS)
+
+                with Image.open(raw_png) as image:
+                    image = image.convert("RGB")
+                    white_bg = Image.new("RGB", image.size, "white")
+                    diff = ImageChops.difference(image, white_bg)
+                    bbox = diff.getbbox()
+                    if bbox:
+                        image = image.crop(bbox)
+                    image = ImageOps.expand(
+                        image,
+                        border=(side_padding_px, 0, side_padding_px, extra_bottom_px),
+                        fill="white",
+                    )
+                    if image.width > 0 and image.width != target_width_px:
+                        target_height = max(1, int(round((image.height * target_width_px) / float(image.width))))
+                        image = image.resize((target_width_px, target_height), resample=resampling)
+                    image.save(final_png, format="PNG")
+            except Exception as exc:
+                raise UserError(_("Direct print failed while processing POS image: %s") % str(exc))
 
             try:
                 printer = EscposFile(str(escpos_bin))
-                for final_page in final_pages:
-                    printer.image(str(final_page))
+                printer.image(str(final_png))
                 printer.cut()
                 printer.close()
             except Exception as exc:
