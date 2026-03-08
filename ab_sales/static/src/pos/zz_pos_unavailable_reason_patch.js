@@ -4,6 +4,7 @@ import {registry} from "@web/core/registry";
 import {patch} from "@web/core/utils/patch";
 
 const PosAction = registry.category("actions").get("ab_sales.pos");
+const UNAVAILABLE_REASON_DIFF = 0.025;
 
 if (PosAction) {
     patch(PosAction.prototype, {
@@ -56,7 +57,7 @@ if (PosAction) {
                 ? posBalance
                 : (Number.isFinite(line?.balance) ? line.balance : parseFloat(line?.balance || 0) || 0);
             const qty = Number.isFinite(line?.qty) ? line.qty : (parseFloat(line?.qty || 0) || 0);
-            return qty > 0 && sourceBalance <= 0;
+            return qty > 0 && (qty - sourceBalance) > UNAVAILABLE_REASON_DIFF;
         },
 
         updateLineUnavailableReason(line, value) {
@@ -87,11 +88,12 @@ if (PosAction) {
             const sourceLines = targetBill?.lines || [];
             const baseLines = Array.isArray(kwargs?.lines) ? kwargs.lines : [];
             payload.lines = baseLines.map((line, idx) => {
-                const source = sourceLines[idx] || {};
+                const source = sourceLines[idx] || line || {};
+                const requireReason = this.isUnavailableLine(source);
                 return {
                     ...line,
-                    unavailable_reason: source.unavailable_reason || false,
-                    unavailable_reason_other: (source.unavailable_reason_other || "").trim(),
+                    unavailable_reason: requireReason ? (source.unavailable_reason || false) : false,
+                    unavailable_reason_other: requireReason ? (source.unavailable_reason_other || "").trim() : "",
                 };
             });
             return payload;

@@ -8,15 +8,16 @@
             <field name="arch" type="xml">
                 <xpath expr="//field[@name='line_ids']/list/field[@name='unavailable_reason']" position="attributes">
                     <attribute name="optional">show</attribute>
-                    <attribute name="required">qty &gt; 0 and balance &lt;= 0</attribute>
+                    <attribute name="required">(qty - balance) &gt; 0.025</attribute>
+                    <attribute name="invisible">(qty - balance) &lt;= 0.025</attribute>
                 </xpath>
 
                 <xpath expr="//field[@name='line_ids']/list/field[@name='unavailable_reason_other']"
                        position="attributes">
                     <attribute name="optional">show</attribute>
-                    <attribute name="required">qty &gt; 0 and balance &lt;= 0 and unavailable_reason == 'other'</attribute>
-                    <attribute name="invisible">unavailable_reason != 'other'</attribute>
-                    <attribute name="placeholder">Required for unavailable products</attribute>
+                    <attribute name="required">(qty - balance) &gt; 0.025 and unavailable_reason == 'other'</attribute>
+                    <attribute name="invisible">(qty - balance) &lt;= 0.025 or unavailable_reason != 'other'</attribute>
+                    <attribute name="placeholder">Required when qty exceeds balance</attribute>
                 </xpath>
             </field>
         </record>
