@@ -697,6 +697,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             or settings.get("printer_name")
             or ""
         ).strip()
+        if fmt == "pos_80mm" and selected_printer and not self._bill_wizard_is_probably_pos_printer(selected_printer):
+            raise UserError(_("POS 80mm format requires a thermal ESC/POS printer queue."))
         html_content = self._bill_wizard_build_print_html(
             header=header,
             lines=lines,
@@ -1039,6 +1041,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             or settings.get("printer_name")
             or ""
         ).strip()
+        if fmt == "pos_80mm" and selected_printer and not self._bill_wizard_is_probably_pos_printer(selected_printer):
+            raise UserError(_("POS 80mm format requires a thermal ESC/POS printer queue."))
         html_content = self._bill_wizard_build_print_html(
             header=header,
             lines=lines,

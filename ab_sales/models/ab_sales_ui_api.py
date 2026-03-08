@@ -476,7 +476,7 @@ for ($i = $startInt; $i -le $endInt; $i++) {
         return {"ok": True}
 
     @api.model
-    def _direct_print_linux_escpos_bin(self, html_content, printer_name="", print_format="a4"):
+    def _direct_print_linux_escpos_bin(self, html_content, printer_name=""):
         if os.name == "nt":
             raise UserError(_("ESC/POS binary print is only supported on Linux servers."))
 
@@ -496,7 +496,6 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                 "Python package 'python-escpos' is required for ESC/POS binary printing: %s"
             ) % str(exc))
 
-        fmt = "pos_80mm" if str(print_format or "").strip() == "pos_80mm" else "a4"
         with tempfile.TemporaryDirectory(prefix="odoo_print_bin_") as tmpdir:
             workdir = Path(tmpdir)
             html_file = workdir / "receipt.html"
@@ -510,40 +509,21 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                 "wkhtmltopdf",
                 "--encoding",
                 "utf-8",
+                "--page-width",
+                "80mm",
+                "--page-height",
+                "200mm",
+                "--margin-top",
+                "0",
+                "--margin-bottom",
+                "0",
+                "--margin-left",
+                "1",
+                "--margin-right",
+                "1",
+                str(html_file),
+                str(pdf_file),
             ]
-            if fmt == "pos_80mm":
-                wk_cmd.extend(
-                    [
-                        "--page-width",
-                        "80mm",
-                        "--page-height",
-                        "200mm",
-                        "--margin-top",
-                        "0",
-                        "--margin-bottom",
-                        "0",
-                        "--margin-left",
-                        "1",
-                        "--margin-right",
-                        "1",
-                    ]
-                )
-            else:
-                wk_cmd.extend(
-                    [
-                        "--page-size",
-                        "A4",
-                        "--margin-top",
-                        "8",
-                        "--margin-bottom",
-                        "8",
-                        "--margin-left",
-                        "8",
-                        "--margin-right",
-                        "8",
-                    ]
-                )
-            wk_cmd.extend([str(html_file), str(pdf_file)])
 
             wk_result = subprocess.run(
                 wk_cmd,
@@ -579,43 +559,39 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                 raise UserError(_("Direct print failed: receipt image was not generated."))
 
             final_pages = []
-            if fmt == "pos_80mm":
-                for index, raw_page in enumerate(raw_pages, start=1):
-                    final_page = workdir / f"receipt-final-{index}.png"
-                    convert_cmd = [
-                        "convert",
-                        str(raw_page),
-                        "-trim",
-                        "+repage",
-                        "-bordercolor",
-                        "white",
-                        "-border",
-                        "12x24",
-                        "-resize",
-                        "512x",
-                        str(final_page),
-                    ]
-                    convert_result = subprocess.run(
-                        convert_cmd,
-                        capture_output=True,
-                        text=True,
-                        encoding="utf-8",
-                        timeout=40,
-                        check=False,
-                    )
-                    if convert_result.returncode != 0:
-                        err = (convert_result.stderr or convert_result.stdout or "").strip()
-                        raise UserError(_("Direct print failed: %s") % (err or _("ImageMagick convert command failed.")))
-                    final_pages.append(final_page)
-            else:
-                final_pages = raw_pages
+            for index, raw_page in enumerate(raw_pages, start=1):
+                final_page = workdir / f"receipt-final-{index}.png"
+                convert_cmd = [
+                    "convert",
+                    str(raw_page),
+                    "-trim",
+                    "+repage",
+                    "-bordercolor",
+                    "white",
+                    "-border",
+                    "12x24",
+                    "-resize",
+                    "512x",
+                    str(final_page),
+                ]
+                convert_result = subprocess.run(
+                    convert_cmd,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=40,
+                    check=False,
+                )
+                if convert_result.returncode != 0:
+                    err = (convert_result.stderr or convert_result.stdout or "").strip()
+                    raise UserError(_("Direct print failed: %s") % (err or _("ImageMagick convert command failed.")))
+                final_pages.append(final_page)
 
             try:
                 printer = EscposFile(str(escpos_bin))
                 for final_page in final_pages:
                     printer.image(str(final_page))
-                if fmt == "pos_80mm":
-                    printer.cut()
+                printer.cut()
                 printer.close()
             except Exception as exc:
                 raise UserError(_("Direct print failed while building ESC/POS binary: %s") % str(exc))
@@ -647,11 +623,88 @@ for ($i = $startInt; $i -le $endInt; $i++) {
 
         printer_name = str(printer_name or "").strip()
         if os.name != "nt":
-            return self._direct_print_linux_escpos_bin(
-                content,
-                printer_name=printer_name,
-                print_format=print_format,
-            )
+            fmt = "pos_80mm" if str(print_format or "").strip() == "pos_80mm" else "a4"
+            if fmt == "pos_80mm":
+                return self._direct_print_linux_escpos_bin(
+                    content,
+                    printer_name=printer_name,
+                )
+
+            if not shutil.which("wkhtmltopdf"):
+                raise UserError(_("HTML direct print is not available on this server (missing 'wkhtmltopdf')."))
+            if not shutil.which("lp"):
+                raise UserError(_("Direct print is not available on this server (missing 'lp')."))
+            if printer_name:
+                queue_info = subprocess.run(
+                    ["lpoptions", "-p", printer_name],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=10,
+                    check=False,
+                )
+                queue_text = (queue_info.stdout or "") + "\n" + (queue_info.stderr or "")
+                if "local raw printer" in queue_text.lower():
+                    raise UserError(_(
+                        "Printer '%s' is a raw queue. HTML/PDF print is blocked to avoid binary garbage output. "
+                        "Use text print or configure a non-raw driver queue."
+                    ) % printer_name)
+
+            temp_html_path = ""
+            temp_pdf_path = ""
+            try:
+                with tempfile.NamedTemporaryFile(mode="w", suffix=".html", delete=False, encoding="utf-8") as temp_html:
+                    temp_html.write(content)
+                    temp_html_path = temp_html.name
+                fd, temp_pdf_path = tempfile.mkstemp(suffix=".pdf")
+                os.close(fd)
+
+                pdf_result = subprocess.run(
+                    [
+                        "wkhtmltopdf",
+                        "--encoding",
+                        "utf-8",
+                        "--quiet",
+                        temp_html_path,
+                        temp_pdf_path,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=60,
+                    check=False,
+                )
+                if pdf_result.returncode != 0:
+                    err = (pdf_result.stderr or pdf_result.stdout or "").strip()
+                    raise UserError(_("Direct print failed: %s") % (err or _("wkhtmltopdf command failed.")))
+
+                lp_cmd = ["lp"]
+                if printer_name:
+                    lp_cmd.extend(["-d", printer_name])
+                lp_cmd.append(temp_pdf_path)
+                lp_result = subprocess.run(
+                    lp_cmd,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=40,
+                    check=False,
+                )
+                if lp_result.returncode != 0:
+                    err = (lp_result.stderr or lp_result.stdout or "").strip()
+                    raise UserError(_("Direct print failed: %s") % (err or _("lp command failed.")))
+            finally:
+                if temp_html_path and os.path.exists(temp_html_path):
+                    try:
+                        os.unlink(temp_html_path)
+                    except Exception:
+                        pass
+                if temp_pdf_path and os.path.exists(temp_pdf_path):
+                    try:
+                        os.unlink(temp_pdf_path)
+                    except Exception:
+                        pass
+            return {"ok": True}
 
         temp_path = ""
         try:
