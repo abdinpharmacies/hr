@@ -348,12 +348,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             printer_name="",
     ):
         is_pos = str(print_format or "").strip() == "pos_80mm"
-        is_thermal_target = self._bill_wizard_is_probably_pos_printer(printer_name)
-        has_named_printer = bool(str(printer_name or "").strip())
-        pos_on_a4 = bool(is_pos and has_named_printer and not is_thermal_target)
-        page_size = "80mm auto" if (is_pos and not pos_on_a4) else "A4 portrait"
-        page_margin = "3mm"  # if (is_pos and not pos_on_a4) else "8mm"
-        paper_width = "80mm" if (is_pos and not pos_on_a4) else "210mm"
+        page_size = "80mm auto" if is_pos else "A4 portrait"
+        page_margin = "3mm" if is_pos else "8mm"
+        paper_width = "80mm" if is_pos else "210mm"
         receipt_width = "74mm" if is_pos else "100%"
         customer_name, _customer_phone, _customer_address = self._bill_wizard_header_customer_parts(
             header,
@@ -700,18 +697,19 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             or settings.get("printer_name")
             or ""
         ).strip()
-        if fmt == "pos_80mm" and self._bill_wizard_is_probably_pos_printer(selected_printer):
-            html_content = self._bill_wizard_build_print_html(
-                header=header,
-                lines=lines,
-                print_format=fmt,
-                receipt_header=receipt_header,
-                record_type=record_type,
-                printer_name=selected_printer,
-            )
-            self._direct_print_html(html_content, printer_name=selected_printer)
-        else:
-            self._direct_print_text(content, printer_name=selected_printer)
+        html_content = self._bill_wizard_build_print_html(
+            header=header,
+            lines=lines,
+            print_format=fmt,
+            receipt_header=receipt_header,
+            record_type=record_type,
+            printer_name=selected_printer,
+        )
+        self._direct_print_html(
+            html_content,
+            printer_name=selected_printer,
+            print_format=fmt,
+        )
         return {
             "ok": True,
             "printer_name": selected_printer,
@@ -1041,19 +1039,20 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             or settings.get("printer_name")
             or ""
         ).strip()
-        if fmt == "pos_80mm" and self._bill_wizard_is_probably_pos_printer(selected_printer):
-            html_content = self._bill_wizard_build_print_html(
-                header=header,
-                lines=lines,
-                print_format=fmt,
-                receipt_header="Sales Return Receipt" if record_type == "return" else (
-                        settings.get("receipt_header") or "Sales Receipt"),
-                record_type=record_type,
-                printer_name=selected_printer,
-            )
-            self._direct_print_html(html_content, printer_name=selected_printer)
-        else:
-            self._direct_print_text(content, printer_name=selected_printer)
+        html_content = self._bill_wizard_build_print_html(
+            header=header,
+            lines=lines,
+            print_format=fmt,
+            receipt_header="Sales Return Receipt" if record_type == "return" else (
+                    settings.get("receipt_header") or "Sales Receipt"),
+            record_type=record_type,
+            printer_name=selected_printer,
+        )
+        self._direct_print_html(
+            html_content,
+            printer_name=selected_printer,
+            print_format=fmt,
+        )
         return {
             "ok": True,
             "printer_name": selected_printer,
