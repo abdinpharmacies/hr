@@ -540,13 +540,6 @@ for ($i = $startInt; $i -le $endInt; $i++) {
             try:
                 side_padding_px = 12
                 extra_bottom_px = 24
-                target_width_px = 512
-                resampling = getattr(getattr(Image, "Resampling", None), "LANCZOS", None)
-                if resampling is None:
-                    resampling = getattr(Image, "LANCZOS", None)
-                if resampling is None:
-                    # Pillow<10 compatibility.
-                    resampling = getattr(Image, "ANTIALIAS", 1)
 
                 with Image.open(raw_png) as image:
                     image = image.convert("RGB")
@@ -560,9 +553,6 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                         border=(side_padding_px, 0, side_padding_px, extra_bottom_px),
                         fill="white",
                     )
-                    if image.width > 0 and image.width != target_width_px:
-                        target_height = max(1, int(round((image.height * target_width_px) / float(image.width))))
-                        image = image.resize((target_width_px, target_height), resample=resampling)
                     image.save(final_png, format="PNG")
             except Exception as exc:
                 raise UserError(_("Direct print failed while processing POS image: %s") % str(exc))
