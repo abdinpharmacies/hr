@@ -541,7 +541,12 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                 side_padding_px = 12
                 extra_bottom_px = 24
                 target_width_px = 512
-                resampling = getattr(getattr(Image, "Resampling", Image), "LANCZOS", Image.LANCZOS)
+                resampling = getattr(getattr(Image, "Resampling", None), "LANCZOS", None)
+                if resampling is None:
+                    resampling = getattr(Image, "LANCZOS", None)
+                if resampling is None:
+                    # Pillow<10 compatibility.
+                    resampling = getattr(Image, "ANTIALIAS", 1)
 
                 with Image.open(raw_png) as image:
                     image = image.convert("RGB")
