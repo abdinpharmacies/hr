@@ -1,4 +1,4 @@
-/** @odoo-module **/
+﻿/** @odoo-module **/
 
 import { registry } from "@web/core/registry";
 import { Component, onMounted, onWillStart, onWillUnmount, useExternalListener, useState } from "@odoo/owl";
@@ -337,7 +337,7 @@ class AbSalesCashierAction extends Component {
             this.state.allowedStoreIds = Array.isArray(payload?.allowed_store_ids) ? payload.allowed_store_ids : [];
             this.state.defaultStoreId = toNumber(payload?.default_store_id, 0) || null;
         } catch (err) {
-            this.notification.add(this._rpcError(err, "ط·ع¾ط·آ¹ط·آ°ط·آ± ط·ع¾ط·آ­ط¸â€¦ط¸ظ¹ط¸â€‍ ط·آ¥ط·آ¹ط·آ¯ط·آ§ط·آ¯ط·آ§ط·ع¾ ط·آ´ط·آ§ط·آ´ط·آ© ط·آ§ط¸â€‍ط¸ئ’ط·آ§ط·آ´ط¸ظ¹ط¸ظ¹ط·آ±."), {
+            this.notification.add(this._rpcError(err, "ط·آ·ط¹آ¾ط·آ·ط¢آ¹ط·آ·ط¢آ°ط·آ·ط¢آ± ط·آ·ط¹آ¾ط·آ·ط¢آ­ط·آ¸أ¢â‚¬آ¦ط·آ¸ط¸آ¹ط·آ¸أ¢â‚¬â€چ ط·آ·ط¢آ¥ط·آ·ط¢آ¹ط·آ·ط¢آ¯ط·آ·ط¢آ§ط·آ·ط¢آ¯ط·آ·ط¢آ§ط·آ·ط¹آ¾ ط·آ·ط¢آ´ط·آ·ط¢آ§ط·آ·ط¢آ´ط·آ·ط¢آ© ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¦â€™ط·آ·ط¢آ§ط·آ·ط¢آ´ط·آ¸ط¸آ¹ط·آ¸ط¸آ¹ط·آ·ط¢آ±."), {
                 type: "warning",
             });
         }
@@ -510,7 +510,7 @@ class AbSalesCashierAction extends Component {
             this.state.connected = false;
             this.state.loadingInitial = false;
             if (manual || wasConnected) {
-                this.notification.add(this._rpcError(err, "ط·ع¾ط·آ¹ط·آ°ط·آ± ط¸â€¦ط·آ²ط·آ§ط¸â€¦ط¸â€ ط·آ© ط·آ§ط¸â€‍ط¸ظ¾ط¸ث†ط·آ§ط·ع¾ط¸ظ¹ط·آ± ط·آ§ط¸â€‍ط¸â€¦ط·آ¹ط¸â€‍ط¸â€ڑط·آ©."), {
+                this.notification.add(this._rpcError(err, "ط·آ·ط¹آ¾ط·آ·ط¢آ¹ط·آ·ط¢آ°ط·آ·ط¢آ± ط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ²ط·آ·ط¢آ§ط·آ¸أ¢â‚¬آ¦ط·آ¸أ¢â‚¬آ ط·آ·ط¢آ© ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¾ط·آ¸ط«â€ ط·آ·ط¢آ§ط·آ·ط¹آ¾ط·آ¸ط¸آ¹ط·آ·ط¢آ± ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ¹ط·آ¸أ¢â‚¬â€چط·آ¸أ¢â‚¬ع‘ط·آ·ط¢آ©."), {
                     type: "danger",
                 });
             }
@@ -570,7 +570,7 @@ class AbSalesCashierAction extends Component {
         const documentType = String(raw?.document_type || "sale").toLowerCase() === "return" ? "return" : "sale";
         const key = id ? `${documentType}:${id}` : "";
         const invoiceNumber = raw?.invoice_number || id;
-        const customerName = (raw?.customer_name || "").trim() || "ط·آ¹ط¸â€¦ط¸ظ¹ط¸â€‍ ط¸â€ ط¸â€ڑط·آ¯ط¸ظ¹";
+        const customerName = (raw?.customer_name || "").trim() || "\u0628\u062f\u0648\u0646 \u0639\u0645\u064a\u0644";
         const customerPhone = (raw?.customer_phone || "").trim();
         const totalAmount = toNumber(raw?.total_amount, 0);
         const itemCount = toNumber(raw?.item_count, 0);
@@ -667,7 +667,7 @@ class AbSalesCashierAction extends Component {
             if (currentSeq !== this._snapshotSeq) {
                 return;
             }
-            this.notification.add(this._rpcError(err, "ط·ع¾ط·آ¹ط·آ°ط·آ± ط·ع¾ط·آ­ط¸â€¦ط¸ظ¹ط¸â€‍ ط·ع¾ط¸ظ¾ط·آ§ط·آµط¸ظ¹ط¸â€‍ ط·آ§ط¸â€‍ط¸ظ¾ط·آ§ط·ع¾ط¸ث†ط·آ±ط·آ©."), {
+            this.notification.add(this._rpcError(err, "ط·آ·ط¹آ¾ط·آ·ط¢آ¹ط·آ·ط¢آ°ط·آ·ط¢آ± ط·آ·ط¹آ¾ط·آ·ط¢آ­ط·آ¸أ¢â‚¬آ¦ط·آ¸ط¸آ¹ط·آ¸أ¢â‚¬â€چ ط·آ·ط¹آ¾ط·آ¸ط¸آ¾ط·آ·ط¢آ§ط·آ·ط¢آµط·آ¸ط¸آ¹ط·آ¸أ¢â‚¬â€چ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¾ط·آ·ط¢آ§ط·آ·ط¹آ¾ط·آ¸ط«â€ ط·آ·ط¢آ±ط·آ·ط¢آ©."), {
                 type: "danger",
             });
         } finally {
@@ -758,21 +758,21 @@ class AbSalesCashierAction extends Component {
                 this.state.newArrivalsCount = this.newInvoiceIds.size;
                 this.clearSelection();
                 this.state.listVersion += 1;
-                this.notification.add("ط·ع¾ط¸â€¦ ط·آ­ط¸ظ¾ط·آ¸ ط·آ§ط¸â€‍ط¸ظ¾ط·آ§ط·ع¾ط¸ث†ط·آ±ط·آ© ط·آ¨ط¸â€ ط·آ¬ط·آ§ط·آ­.", { type: "success" });
+                this.notification.add("ط·آ·ط¹آ¾ط·آ¸أ¢â‚¬آ¦ ط·آ·ط¢آ­ط·آ¸ط¸آ¾ط·آ·ط¢آ¸ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¾ط·آ·ط¢آ§ط·آ·ط¹آ¾ط·آ¸ط«â€ ط·آ·ط¢آ±ط·آ·ط¢آ© ط·آ·ط¢آ¨ط·آ¸أ¢â‚¬آ ط·آ·ط¢آ¬ط·آ·ط¢آ§ط·آ·ط¢آ­.", { type: "success" });
                 return;
             }
 
             if (status === "invalid_status") {
                 const current = result?.current_status || "";
-                this.state.saveError = `ط·ع¾ط·آ¹ط·آ°ط·آ± ط·آ§ط¸â€‍ط·آ­ط¸ظ¾ط·آ¸: ط·آ§ط¸â€‍ط·آ­ط·آ§ط¸â€‍ط·آ© ط·آ§ط¸â€‍ط·آ­ط·آ§ط¸â€‍ط¸ظ¹ط·آ© ${current || "-"}.`;
+                this.state.saveError = `ط·آ·ط¹آ¾ط·آ·ط¢آ¹ط·آ·ط¢آ°ط·آ·ط¢آ± ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ­ط·آ¸ط¸آ¾ط·آ·ط¢آ¸: ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ­ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ© ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ­ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¹ط·آ·ط¢آ© ${current || "-"}.`;
                 this.notification.add(this.state.saveError, { type: "warning" });
                 return;
             }
 
-            this.state.saveError = "ط·ع¾ط·آ¹ط·آ°ط·آ± ط·آ­ط¸ظ¾ط·آ¸ ط·آ§ط¸â€‍ط¸ظ¾ط·آ§ط·ع¾ط¸ث†ط·آ±ط·آ©ط·إ’ ط·آ­ط·آ§ط¸ث†ط¸â€‍ ط¸â€¦ط·آ±ط·آ© ط·آ£ط·آ®ط·آ±ط¸â€°.";
+            this.state.saveError = "ط·آ·ط¹آ¾ط·آ·ط¢آ¹ط·آ·ط¢آ°ط·آ·ط¢آ± ط·آ·ط¢آ­ط·آ¸ط¸آ¾ط·آ·ط¢آ¸ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¾ط·آ·ط¢آ§ط·آ·ط¹آ¾ط·آ¸ط«â€ ط·آ·ط¢آ±ط·آ·ط¢آ©ط·آ·ط¥â€™ ط·آ·ط¢آ­ط·آ·ط¢آ§ط·آ¸ط«â€ ط·آ¸أ¢â‚¬â€چ ط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ±ط·آ·ط¢آ© ط·آ·ط¢آ£ط·آ·ط¢آ®ط·آ·ط¢آ±ط·آ¸أ¢â‚¬آ°.";
             this.notification.add(this.state.saveError, { type: "danger" });
         } catch (err) {
-            this.state.saveError = this._rpcError(err, "ط¸ظ¾ط·آ´ط¸â€‍ ط·آ­ط¸ظ¾ط·آ¸ ط·آ§ط¸â€‍ط¸ظ¾ط·آ§ط·ع¾ط¸ث†ط·آ±ط·آ©.");
+            this.state.saveError = this._rpcError(err, "ط·آ¸ط¸آ¾ط·آ·ط¢آ´ط·آ¸أ¢â‚¬â€چ ط·آ·ط¢آ­ط·آ¸ط¸آ¾ط·آ·ط¢آ¸ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¾ط·آ·ط¢آ§ط·آ·ط¹آ¾ط·آ¸ط«â€ ط·آ·ط¢آ±ط·آ·ط¢آ©.");
             this.notification.add(this.state.saveError, { type: "danger" });
         } finally {
             this.state.isSaving = false;
