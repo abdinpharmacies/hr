@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="bill_wizard_receipt_print_html_pos">
+        <html>
+            <head>
+                <meta charset="utf-8"/>
+                <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+                <title></title>
+            </head>
+            <body class="m-0 p-0 fw-bold text-dark"
+                  style="width:100%;height:auto;font-family:'Courier New',monospace;font-size:18px;">
+                <div class="container-fluid p-0 m-0" style="width:100%;box-sizing:border-box;">
+                    <t t-if="receipt_header">
+                        <div class="text-center fw-bold mb-1" style="font-size:24px;" t-esc="receipt_header"/>
+                    </t>
+
+                    <div class="mb-2" style="font-size:17px;">
+                        <div class="d-flex justify-content-between gap-2">
+                            <span>Date</span>
+                            <span t-esc="date_value"/>
+                        </div>
+                        <div class="d-flex justify-content-between gap-2">
+                            <span>Bill</span>
+                            <span t-esc="serial_text"/>
+                        </div>
+                        <div class="d-flex justify-content-between gap-2">
+                            <span>Store</span>
+                            <span t-esc="store_name"/>
+                        </div>
+                        <t t-if="customer_name">
+                            <div class="d-flex justify-content-between gap-2">
+                                <span>Customer</span>
+                                <span t-esc="customer_name"/>
+                            </div>
+                        </t>
+                        <t t-if="employee_name">
+                            <div class="d-flex justify-content-between gap-2">
+                                <span>Employee</span>
+                                <span t-esc="employee_name"/>
+                            </div>
+                        </t>
+                    </div>
+
+                    <hr class="my-1" style="border-top:1px dashed #333;opacity:1;"/>
+
+                    <table class="table table-borderless table-sm mb-0 w-100"
+                           style="table-layout:fixed;font-size:17px;">
+                        <thead>
+                            <tr>
+                                <th class="fw-bold text-start pb-1"
+                                    style="width:55%;border-bottom:1px solid #333;">Item</th>
+                                <th class="fw-bold text-end pb-1 text-nowrap"
+                                    style="width:11%;border-bottom:1px solid #333;">Qty</th>
+                                <th class="fw-bold text-end pb-1 text-nowrap"
+                                    style="width:16%;border-bottom:1px solid #333;">Price</th>
+                                <th class="fw-bold text-end pb-1 text-nowrap"
+                                    style="width:18%;border-bottom:1px solid #333;">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <t t-foreach="lines" t-as="line">
+                                <tr>
+                                    <td class="align-top py-0" style="width:55%;">
+                                        <div class="fw-bolder" t-esc="line['product_name']"/>
+                                        <div class="text-muted" style="font-size:14px;" t-esc="line['product_code']"/>
+                                    </td>
+                                    <td class="align-top text-end text-nowrap py-0"
+                                        style="width:11%;"
+                                        t-esc="line['qty_text']"/>
+                                    <td class="align-top text-end text-nowrap py-0"
+                                        style="width:16%;"
+                                        t-esc="line['price_text']"/>
+                                    <td class="align-top text-end text-nowrap py-0"
+                                        style="width:18%;"
+                                        t-esc="line['line_total_text']"/>
+                                </tr>
+                            </t>
+                        </tbody>
+                    </table>
+
+                    <hr class="my-1" style="border-top:1px dashed #333;opacity:1;"/>
+
+                    <div class="mt-1" style="font-size:18px;">
+                        <div class="d-flex justify-content-between gap-2 my-0">
+                            <span>Items</span>
+                            <span t-esc="item_count"/>
+                        </div>
+                        <div class="d-flex justify-content-between gap-2 fw-bold my-0" style="font-size:20px;">
+                            <span>Total</span>
+                            <span t-esc="total_text"/>
+                        </div>
+                    </div>
+                </div>
+            </body>
+        </html>
+    </template>
+
+    <template id="bill_wizard_receipt_print_html_a4">
+        <html>
+            <head>
+                <meta charset="utf-8"/>
+                <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+                <title></title>
+            </head>
+            <body class="m-0 p-3 fw-bold text-dark"
+                  style="width:210mm;height:auto;font-family:'Courier New',monospace;font-size:16px;">
+                <div class="container-fluid p-0" style="width:100%;box-sizing:border-box;">
+                    <t t-if="receipt_header">
+                        <div class="text-center fw-bold mb-1" style="font-size:21px;" t-esc="receipt_header"/>
+                    </t>
+
+                    <div class="mb-2" style="font-size:15px;">
+                        <div class="d-flex justify-content-between gap-2">
+                            <span>Date</span>
+                            <span t-esc="date_value"/>
+                        </div>
+                        <div class="d-flex justify-content-between gap-2">
+                            <span>Bill</span>
+                            <span t-esc="serial_text"/>
+                        </div>
+                        <div class="d-flex justify-content-between gap-2">
+                            <span>Store</span>
+                            <span t-esc="store_name"/>
+                        </div>
+                        <t t-if="customer_name">
+                            <div class="d-flex justify-content-between gap-2">
+                                <span>Customer</span>
+                                <span t-esc="customer_name"/>
+                            </div>
+                        </t>
+                        <t t-if="employee_name">
+                            <div class="d-flex justify-content-between gap-2">
+                                <span>Employee</span>
+                                <span t-esc="employee_name"/>
+                            </div>
+                        </t>
+                    </div>
+
+                    <hr class="my-1" style="border-top:1px dashed #333;opacity:1;"/>
+
+                    <table class="table table-borderless table-sm mb-0 w-100"
+                           style="table-layout:fixed;font-size:15px;">
+                        <thead>
+                            <tr>
+                                <th class="fw-bold text-start pb-1"
+                                    style="width:55%;border-bottom:1px solid #333;">Item</th>
+                                <th class="fw-bold text-end pb-1 text-nowrap"
+                                    style="width:11%;border-bottom:1px solid #333;">Qty</th>
+                                <th class="fw-bold text-end pb-1 text-nowrap"
+                                    style="width:16%;border-bottom:1px solid #333;">Price</th>
+                                <th class="fw-bold text-end pb-1 text-nowrap"
+                                    style="width:18%;border-bottom:1px solid #333;">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <t t-foreach="lines" t-as="line">
+                                <tr>
+                                    <td class="align-top py-0" style="width:55%;">
+                                        <div class="fw-bolder" t-esc="line['product_name']"/>
+                                        <div class="text-muted" style="font-size:13px;" t-esc="line['product_code']"/>
+                                    </td>
+                                    <td class="align-top text-end text-nowrap py-0"
+                                        style="width:11%;"
+                                        t-esc="line['qty_text']"/>
+                                    <td class="align-top text-end text-nowrap py-0"
+                                        style="width:16%;"
+                                        t-esc="line['price_text']"/>
+                                    <td class="align-top text-end text-nowrap py-0"
+                                        style="width:18%;"
+                                        t-esc="line['line_total_text']"/>
+                                </tr>
+                            </t>
+                        </tbody>
+                    </table>
+
+                    <hr class="my-1" style="border-top:1px dashed #333;opacity:1;"/>
+
+                    <div class="mt-1" style="font-size:16px;">
+                        <div class="d-flex justify-content-between gap-2 my-0">
+                            <span>Items</span>
+                            <span t-esc="item_count"/>
+                        </div>
+                        <div class="d-flex justify-content-between gap-2 fw-bold my-0" style="font-size:18px;">
+                            <span>Total</span>
+                            <span t-esc="total_text"/>
+                        </div>
+                    </div>
+                </div>
+            </body>
+        </html>
+    </template>
+</odoo>

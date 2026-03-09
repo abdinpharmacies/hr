@@ -3,7 +3,6 @@
 import math
 import textwrap
 from datetime import datetime, time
-from html import escape as html_escape
 from types import SimpleNamespace
 
 from odoo import _, api, fields, models
@@ -348,10 +347,6 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             printer_name="",
     ):
         is_pos = str(print_format or "").strip() == "pos_80mm"
-        page_size = "80mm auto" if is_pos else "A4 portrait"
-        page_margin = "0" if is_pos else "8mm"
-        paper_width = "100%" if is_pos else "210mm"
-        receipt_width = "100%" if is_pos else "100%"
         customer_name, _customer_phone, _customer_address = self._bill_wizard_header_customer_parts(
             header,
             record_type=record_type,
@@ -365,7 +360,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
         subtotal = 0.0
         item_count = 0
-        rows = []
+        rendered_rows = []
         for line in lines:
             line_data = self._bill_wizard_extract_line_values(line)
             qty = line_data["qty"]
@@ -377,161 +372,35 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             item_count += 1
             product_name = line_data["product_name"]
             product_code = line_data["product_code"]
-            rows.append(
-                f"""
-                <tr>
-                    <td class="col-item">
-                        <div class="item-name">{html_escape(product_name)}</div>
-                        <div class="item-code">{html_escape(product_code)}</div>
-                    </td>
-                    <td class="col-qty">{html_escape(self._bill_wizard_compact_money(qty))}</td>
-                    <td class="col-price">{html_escape(self._bill_wizard_compact_money(price))}</td>
-                    <td class="col-total">{html_escape(self._bill_wizard_compact_money(line_total))}</td>
-                </tr>
-                """
-            )
+            rendered_rows.append({
+                "product_name": product_name,
+                "product_code": product_code,
+                "qty_text": self._bill_wizard_compact_money(qty),
+                "price_text": self._bill_wizard_compact_money(price),
+                "line_total_text": self._bill_wizard_compact_money(line_total),
+            })
 
-        lines_html = "\n".join(rows)
         total_text = self._bill_wizard_compact_money(subtotal)
-        store_name = html_escape(header.store_id.display_name if header.store_id else "")
-        serial_text = html_escape(self._bill_wizard_header_serial_text(header, record_type=record_type))
-        date_html = html_escape(date_local)
-        customer_name_html = html_escape(customer_name)
-        employee_html = html_escape(employee_text)
-        receipt_header_html = html_escape(header_text)
-        body_font_size = "18px" if is_pos else "16px"
-        header_font_size = "24px" if is_pos else "21px"
-        meta_font_size = "17px" if is_pos else "15px"
-        table_font_size = "17px" if is_pos else "15px"
-        item_code_font_size = "14px" if is_pos else "13px"
-        totals_font_size = "18px" if is_pos else "16px"
-        totals_bold_font_size = "20px" if is_pos else "18px"
-
-        return f"""<!doctype html>
-<html>
-<head>
-<meta charset="utf-8"/>
-<meta http-equiv="X-UA-Compatible" content="IE=edge"/>
-<title></title>
-<style>
-    @page {{
-        size: {page_size};
-        margin: {page_margin};
-    }}
-    html, body {{
-        margin: 0;
-        padding: 0;
-        width: {paper_width};
-        height: auto;
-    }}
-    body {{
-        font-family: "Courier New", monospace;
-        font-size: {body_font_size};
-        font-weight: 700;
-        color: #111;
-    }}
-    .receipt {{
-        width: {receipt_width};
-        margin: 0 auto;
-        box-sizing: border-box;
-    }}
-    .receipt-header {{
-        text-align: center;
-        font-size: {header_font_size};
-        font-weight: 700;
-        margin-bottom: 4px;
-    }}
-    .meta {{
-        font-size: {meta_font_size};
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        margin-bottom: 6px;
-    }}
-    .meta-row {{
-        display: flex;
-        justify-content: space-between;
-        gap: 6px;
-    }}
-    .divider {{
-        border-top: 1px dashed #333;
-        margin: 6px 0;
-    }}
-    table {{
-        width: 100%;
-        border-collapse: collapse;
-        table-layout: fixed;
-    }}
-    th, td {{
-        font-size: {table_font_size};
-        padding: 1px 0;
-        vertical-align: top;
-    }}
-    th {{
-        text-align: left;
-        font-weight: 700;
-        border-bottom: 1px solid #333;
-        padding-bottom: 4px;
-    }}
-    .col-item {{ width: 55%; }}
-    .col-qty {{ width: 11%; text-align: right; white-space: nowrap; }}
-    .col-price {{ width: 16%; text-align: right; white-space: nowrap; }}
-    .col-total {{ width: 18%; text-align: right; white-space: nowrap; }}
-    .item-name {{ font-weight: 800; }}
-    .item-code {{ font-size: {item_code_font_size}; color: #555; }}
-    .totals {{
-        margin-top: 6px;
-        font-size: {totals_font_size};
-    }}
-    .total-row {{
-        display: flex;
-        justify-content: space-between;
-        gap: 6px;
-        margin: 2px 0;
-    }}
-    .total-row.bold {{
-        font-weight: 700;
-        font-size: {totals_bold_font_size};
-    }}
-    .receipt-footer {{
-        text-align: center;
-        margin-top: 10px;
-        font-size: 10px;
-    }}
-</style>
-</head>
-<body>
-    <div class="receipt">
-        {"<div class=\"receipt-header\">%s</div>" % receipt_header_html if header_text else ""}
-        <div class="meta">
-            <div class="meta-row"><span>Date</span><span>{date_html}</span></div>
-            <div class="meta-row"><span>Bill</span><span>{serial_text}</span></div>
-            <div class="meta-row"><span>Store</span><span>{store_name}</span></div>
-            {"<div class=\"meta-row\"><span>Customer</span><span>%s</span></div>" % customer_name_html if customer_name else ""}
-            {"<div class=\"meta-row\"><span>Employee</span><span>%s</span></div>" % employee_html if employee_text else ""}
-        </div>
-        <div class="divider"></div>
-        <table>
-            <thead>
-                <tr>
-                    <th>Item</th>
-                    <th class="col-qty">Qty</th>
-                    <th class="col-price">Price</th>
-                    <th class="col-total">Total</th>
-                </tr>
-            </thead>
-            <tbody>
-                {lines_html}
-            </tbody>
-        </table>
-        <div class="divider"></div>
-        <div class="totals">
-            <div class="total-row"><span>Items</span><span>{item_count}</span></div>
-            <div class="total-row bold"><span>Total</span><span>{html_escape(total_text)}</span></div>
-        </div>
-    </div>
-</body>
-</html>"""
+        template_xmlid = (
+            "ab_sales.bill_wizard_receipt_print_html_pos"
+            if is_pos else "ab_sales.bill_wizard_receipt_print_html_a4"
+        )
+        values = {
+            "receipt_header": header_text,
+            "date_value": date_local,
+            "serial_text": self._bill_wizard_header_serial_text(header, record_type=record_type),
+            "store_name": header.store_id.display_name if header.store_id else "",
+            "customer_name": customer_name,
+            "employee_name": employee_text,
+            "lines": rendered_rows,
+            "item_count": item_count,
+            "total_text": total_text,
+            "printer_name": str(printer_name or "").strip(),
+        }
+        rendered = self.env["ir.qweb"]._render(template_xmlid, values)
+        if isinstance(rendered, bytes):
+            return rendered.decode("utf-8", errors="replace")
+        return str(rendered)
 
     @api.model
     def _bill_wizard_prepare_print_content(self, header_id, print_format="a4"):
