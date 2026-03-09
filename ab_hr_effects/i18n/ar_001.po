@@ -79,6 +79,7 @@ msgid "Annual leave"
 msgstr "إجازة سنوي"
 
 #. module: ab_hr_effects
+#: model:ab_hr_effect_type,name:ab_hr_effects.ab_effect_type_basic_working_hour_number
 msgid "Basic Working Hour Number"
 msgstr "ساعات العمل طبقا للاتفاق"
 
@@ -745,7 +746,7 @@ msgid "Set or change fingerprint out"
 msgstr "تحديد أو تعديل بصمة انصراف"
 
 #. module: ab_hr_effects
-#: model:ab_hr_effect_type,name:ab_hr_effects.ab_effect_type_set_or_change_the_fifth_weekly_day_off
+#: model:ab_hr_effect_type,name:ab_hr_effects.ab_effect_type_set_or_change_fifth_weekly_day_off
 msgid "Set or change the fifth weekly day off"
 msgstr "تحديد أو تعديل خامس يوم إجازة اسبوعية"
 
@@ -755,32 +756,32 @@ msgid "Set or change the first weekly day off"
 msgstr "تحديد أو تعديل أول يوم إجازة اسبوعية"
 
 #. module: ab_hr_effects
-#: model:ab_hr_effect_type,name:ab_hr_effects.ab_effect_type_set_or_change_the_fourth_weekly_day_off
+#: model:ab_hr_effect_type,name:ab_hr_effects.ab_effect_type_set_or_change_fourth_weekly_day_off
 msgid "Set or change the fourth weekly day off"
 msgstr "تحديد أو تعديل رابع يوم إجازة اسبوعية"
 
 #. module: ab_hr_effects
-#: model:ab_hr_effect_type,name:ab_hr_effects.ab_effect_type_set_or_change_the_general_attendance_time
+#: model:ab_hr_effect_type,name:ab_hr_effects.ab_effect_type_set_or_change_general_attendance_time
 msgid "Set or change the general attendance time"
 msgstr "تحديد أو تعديل ميعاد الحضور العام"
 
 #. module: ab_hr_effects
-#: model:ab_hr_effect_type,name:ab_hr_effects.ab_effect_type_set_or_change_the_second_weekly_day_off
+#: model:ab_hr_effect_type,name:ab_hr_effects.ab_effect_type_set_or_change_second_weekly_day_off
 msgid "Set or change the second weekly day off"
 msgstr "تحديد أو تعديل ثاني يوم إجازة اسبوعية"
 
 #. module: ab_hr_effects
-#: model:ab_hr_effect_type,name:ab_hr_effects.ab_effect_type_set_or_change_the_sixth_weekly_day_off
+#: model:ab_hr_effect_type,name:ab_hr_effects.ab_effect_type_set_or_change_sixth_weekly_day_off
 msgid "Set or change the sixth weekly day off"
 msgstr "تحديد أو تعديل سادس يوم إجازة اسبوعية"
 
 #. module: ab_hr_effects
-#: model:ab_hr_effect_type,name:ab_hr_effects.ab_effect_type_set_or_change_the_third_weekly_day_off
+#: model:ab_hr_effect_type,name:ab_hr_effects.ab_effect_type_set_or_change_third_weekly_day_off
 msgid "Set or change the third weekly day off"
 msgstr "تحديد أو تعديل ثالث يوم إجازة اسبوعية"
 
 #. module: ab_hr_effects
-#: model:ab_hr_effect_type,name:ab_hr_effects.ab_effect_type_set_or_change_the_weekly_day_off_number
+#: model:ab_hr_effect_type,name:ab_hr_effects.ab_effect_type_set_or_change_weekly_day_off_number
 msgid "Set or change the weekly day off number"
 msgstr "تحديد أو تعديل عدد أيام الإجازة الاسبوعية"
 
@@ -961,6 +962,7 @@ msgid "Weekly days off must be selected in order: first, then second, and so on.
 msgstr "يجب اختيار الإجازات الأسبوعية بالترتيب: الأولى ثم الثانية وهكذا."
 
 #. module: ab_hr_effects
+#: model:ab_hr_effect_type,name:ab_hr_effects.ab_effect_type_work_permit_during_weekly_day_off
 msgid "Work Permit During Weekly Day Off"
 msgstr "عمل في إجازة اسبوعية بإذن"
 
