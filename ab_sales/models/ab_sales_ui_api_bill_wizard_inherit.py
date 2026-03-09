@@ -349,9 +349,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     ):
         is_pos = str(print_format or "").strip() == "pos_80mm"
         page_size = "80mm auto" if is_pos else "A4 portrait"
-        page_margin = "3mm" if is_pos else "8mm"
-        paper_width = "80mm" if is_pos else "210mm"
-        receipt_width = "74mm" if is_pos else "100%"
+        page_margin = "0" if is_pos else "8mm"
+        paper_width = "100%" if is_pos else "210mm"
+        receipt_width = "100%" if is_pos else "100%"
         customer_name, _customer_phone, _customer_address = self._bill_wizard_header_customer_parts(
             header,
             record_type=record_type,
