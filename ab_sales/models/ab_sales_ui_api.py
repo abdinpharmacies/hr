@@ -526,7 +526,7 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                     "100",
                     "--enable-local-file-access",
                     "--width",
-                    "640",
+                    "512",
                     str(html_file),
                     str(raw_png),
                 ],
@@ -544,7 +544,7 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                 raise UserError(_("Direct print failed: receipt image was not generated."))
 
             try:
-                side_padding_px = 12
+                side_padding_px = 0
                 extra_bottom_px = 24
 
                 with Image.open(raw_png) as image:
@@ -553,7 +553,8 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                     diff = ImageChops.difference(image, white_bg)
                     bbox = diff.getbbox()
                     if bbox:
-                        image = image.crop(bbox)
+                        _left, top, _right, bottom = bbox
+                        image = image.crop((0, top, image.width, bottom))
                     image = ImageOps.expand(
                         image,
                         border=(side_padding_px, 0, side_padding_px, extra_bottom_px),

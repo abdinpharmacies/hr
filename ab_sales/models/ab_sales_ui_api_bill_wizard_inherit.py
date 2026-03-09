@@ -399,6 +399,13 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         customer_name_html = html_escape(customer_name)
         employee_html = html_escape(employee_text)
         receipt_header_html = html_escape(header_text)
+        body_font_size = "18px" if is_pos else "16px"
+        header_font_size = "24px" if is_pos else "21px"
+        meta_font_size = "17px" if is_pos else "15px"
+        table_font_size = "17px" if is_pos else "15px"
+        item_code_font_size = "14px" if is_pos else "13px"
+        totals_font_size = "18px" if is_pos else "16px"
+        totals_bold_font_size = "20px" if is_pos else "18px"
 
         return f"""<!doctype html>
 <html>
@@ -419,7 +426,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     }}
     body {{
         font-family: "Courier New", monospace;
-        font-size: 16px;
+        font-size: {body_font_size};
         font-weight: 700;
         color: #111;
     }}
@@ -430,12 +437,12 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     }}
     .receipt-header {{
         text-align: center;
-        font-size: 21px;
+        font-size: {header_font_size};
         font-weight: 700;
         margin-bottom: 4px;
     }}
     .meta {{
-        font-size: 15px;
+        font-size: {meta_font_size};
         display: flex;
         flex-direction: column;
         gap: 2px;
@@ -456,7 +463,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         table-layout: fixed;
     }}
     th, td {{
-        font-size: 15px;
+        font-size: {table_font_size};
         padding: 1px 0;
         vertical-align: top;
     }}
@@ -471,10 +478,10 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     .col-price {{ width: 16%; text-align: right; white-space: nowrap; }}
     .col-total {{ width: 18%; text-align: right; white-space: nowrap; }}
     .item-name {{ font-weight: 800; }}
-    .item-code {{ font-size: 13px; color: #555; }}
+    .item-code {{ font-size: {item_code_font_size}; color: #555; }}
     .totals {{
         margin-top: 6px;
-        font-size: 16px;
+        font-size: {totals_font_size};
     }}
     .total-row {{
         display: flex;
@@ -484,7 +491,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     }}
     .total-row.bold {{
         font-weight: 700;
-        font-size: 18px;
+        font-size: {totals_bold_font_size};
     }}
     .receipt-footer {{
         text-align: center;
