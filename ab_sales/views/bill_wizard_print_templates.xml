@@ -81,7 +81,7 @@
                                     <t t-if="line['product_code']">
                                         <tr>
                                             <td colspan="4"
-                                                style="padding:0 0 1px 0;font-size:18px;color:#333;word-break:break-word;overflow-wrap:anywhere;unicode-bidi:plaintext;"
+                                                style="padding:0 0 10px 0;font-size:12px;color:#333;word-break:break-word;overflow-wrap:anywhere;unicode-bidi:plaintext;"
                                                 t-esc="line['product_code']"/>
                                         </tr>
                                     </t>
@@ -91,10 +91,12 @@
                     </div>
 
                     <table style="width:376px;table-layout:fixed;border-collapse:collapse;font-size:18px;margin-top:3px;">
-                        <tr>
-                            <td style="width:188px;padding:0;">Items</td>
-                            <td style="width:188px;text-align:right;padding:0;" t-esc="item_count"/>
-                        </tr>
+                        <!--
+                                <tr>
+                                    <td style="width:188px;padding:0;">Items</td>
+                                    <td style="width:188px;text-align:right;padding:0;" t-esc="item_count"/>
+                                </tr>
+                        -->
                         <tr>
                             <td style="width:188px;padding:0;font-size:18px;font-weight:700;">Total</td>
                             <td style="width:188px;text-align:right;padding:0;font-size:18px;font-weight:700;"
