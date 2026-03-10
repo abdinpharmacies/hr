@@ -11,6 +11,7 @@
         'security/ir.model.access.csv',
         'views/ab_visit_report_views.xml',
         'views/menus.xml',
+        'data/legal_documents_note.xml'
 
     ],
     'assets': {

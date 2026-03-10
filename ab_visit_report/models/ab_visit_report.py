@@ -98,7 +98,7 @@ class AbVisitReport(models.Model):
                                               ('tax_card', 'Tax Card'), ('vat_certificate', 'Vat Certificate')],
                                              string="Legal documents availability")
     legal_document_notes = fields.Many2many(
-        "ab_visit_report_legal_documents_note",
+        "ab_visit_report_legal_document_notes",
         string="Legal document notes",
     )
 
@@ -182,6 +182,17 @@ class AbVisitReport(models.Model):
 
     active = fields.Boolean(default=True)
     submitted = fields.Boolean(default=False)
+    status = fields.Selection(
+        [("saved", "Saved"), ("submitted", "Submitted")],
+        compute="_compute_status",
+        store=True,
+        readonly=True,
+    )
+
+    @api.depends("submitted")
+    def _compute_status(self):
+        for rec in self:
+            rec.status = "submitted" if rec.submitted else "saved"
 
     def btn_submit(self):
         required_fields = [
@@ -210,7 +221,7 @@ class AbVisitReport(models.Model):
             "zero_cosmetics_3_months",
             "monthly_inventory_commitment",
             "opening_balances_notes",
-            "legal_documents_notes",
+            "legal_document_notes",
             "returns_without_reason_notes",
             "temporary_item_clearance_value",
             "high_value_returns_match",

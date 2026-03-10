@@ -5,12 +5,15 @@
             <field name="name">ab_visit_report_report.tree</field>
             <field name="model">ab_visit_report_report</field>
             <field name="arch" type="xml">
-                <list string="Visit Reports">
+                <list string="Visit Reports"
+                      decoration-success="status == 'submitted'"
+                      decoration-muted="status == 'saved'">
                     <field name="user_id"/>
                     <field name="client_ip"/>
                     <field name="visit_date"/>
                     <field name="region_id"/>
                     <field name="store_id"/>
+                    <field name="status"/>
                     <field name="open_close_on_time"/>
                     <field name="pharmacists_union_card"/>
                     <field name="transfer_request_regular"/>
@@ -38,10 +41,15 @@
                                 groups="ab_visit_report.group_ab_visit_report_admin"/>
                     </header>
                     <sheet>
+                        <widget name="web_ribbon" title="Submitted" bg_color="bg-success"
+                                invisible="status != 'submitted'"/>
+                        <widget name="web_ribbon" title="Saved" bg_color="bg-secondary"
+                                invisible="status != 'saved'"/>
                         <field readonly="submitted" name="submitted" invisible="1"/>
                         <group>
                             <group>
                                 <field readonly="1" name="user_id"/>
+                                <field readonly="1" name="status" invisible="1"/>
                                 <field readonly="submitted" name="visit_date"/>
                                 <field readonly="submitted" name="missing_job_ids"
                                        placeholder="Leave empty if there are no missing jobs"
@@ -145,9 +153,9 @@
             <field name="search_view_id" ref="ab_visit_report_view_search"/>
         </record>
 
-        <record id="ab_visit_report_legal_documents_note_view_list" model="ir.ui.view">
-            <field name="name">ab_visit_report_legal_documents_note.list</field>
-            <field name="model">ab_visit_report_legal_documents_note</field>
+        <record id="ab_visit_report_legal_document_notes_view_list" model="ir.ui.view">
+            <field name="name">ab_visit_report_legal_document_notes.list</field>
+            <field name="model">ab_visit_report_legal_document_notes</field>
             <field name="arch" type="xml">
                 <list string="Legal Document Notes">
                     <field name="name"/>
@@ -156,9 +164,9 @@
             </field>
         </record>
 
-        <record id="ab_visit_report_legal_documents_note_view_form" model="ir.ui.view">
-            <field name="name">ab_visit_report_legal_documents_note.form</field>
-            <field name="model">ab_visit_report_legal_documents_note</field>
+        <record id="ab_visit_report_legal_document_notes_view_form" model="ir.ui.view">
+            <field name="name">ab_visit_report_legal_document_notes.form</field>
+            <field name="model">ab_visit_report_legal_document_notes</field>
             <field name="arch" type="xml">
                 <form string="Legal Document Note">
                     <sheet>
@@ -171,9 +179,9 @@
             </field>
         </record>
 
-        <record id="ab_visit_report_legal_documents_note_action" model="ir.actions.act_window">
+        <record id="ab_visit_report_legal_document_notes_action" model="ir.actions.act_window">
             <field name="name">Legal Document Notes</field>
-            <field name="res_model">ab_visit_report_legal_documents_note</field>
+            <field name="res_model">ab_visit_report_legal_document_notes</field>
             <field name="view_mode">list,form</field>
         </record>
     </data>

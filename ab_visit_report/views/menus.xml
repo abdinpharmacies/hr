@@ -20,7 +20,7 @@
                 id="ab_visit_report_menu_legal_documents_note"
                 name="Legal Document Notes"
                 parent="ab_visit_report_menu_root"
-                action="ab_visit_report_legal_documents_note_action"
+                action="ab_visit_report_legal_document_notes_action"
                 groups="ab_visit_report.group_ab_visit_report_admin"
                 sequence="20"
         />
