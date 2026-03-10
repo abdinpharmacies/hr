@@ -425,12 +425,12 @@ class AbPrinter(models.Model):
                 "png",
                 "--quality",
                 "100",
-                "--enable-local-file-access",
-                "--width",
-                "512",
-                str(html_file),
-                str(raw_png),
-            ],
+                    "--enable-local-file-access",
+                    "--width",
+                    "464",
+                    str(html_file),
+                    str(raw_png),
+                ],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -506,6 +506,13 @@ class AbPrinter(models.Model):
             f"<p>Time: {now_text}</p>"
             f"<p>Protocol: {self._selection_label('protocol', self.protocol)}</p>"
             f"<p>Paper: {self._selection_label('paper_size', self.paper_size)}</p>"
+            f"<p>Branch: العروبة 1 سوهاج</p>"
+            f"<p>العميل: عميل 1 وهمي</p>"
+            f"<p>-------------------------</p>"
+            f"<p>Cataflam 50 mg 9 sachets</p>"
+            f"<p>Abimol 500 TAB</p>"
+            f"<p>Bristaflam 50 tab</p>"
+            f"<p>__________________________</p>"
             "</body></html>"
         )
         self.dispatch_print_html(html_content, print_format=self.paper_size)
