@@ -425,12 +425,12 @@ class AbPrinter(models.Model):
                 "png",
                 "--quality",
                 "100",
-                    "--enable-local-file-access",
-                    "--width",
-                    "464",
-                    str(html_file),
-                    str(raw_png),
-                ],
+                "--enable-local-file-access",
+                "--width",
+                "560",
+                str(html_file),
+                str(raw_png),
+            ],
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -458,6 +458,8 @@ class AbPrinter(models.Model):
                     border=(0, 0, 0, 24),
                     fill="white",
                 )
+                image = image.convert("L")
+                image = image.point(lambda px: 0 if px < 170 else 255, mode="1")
                 image.save(final_png, format="PNG")
         except Exception as exc:
             raise UserError(_("POS image processing failed: %s") % self._sanitize_error(str(exc)))
