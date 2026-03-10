@@ -183,16 +183,12 @@ class AbVisitReport(models.Model):
     active = fields.Boolean(default=True)
     submitted = fields.Boolean(default=False)
     status = fields.Selection(
-        [("saved", "Saved"), ("submitted", "Submitted")],
-        compute="_compute_status",
-        store=True,
+        [("entry", "Entry"), ("saved", "Saved"), ("submitted", "Submitted")],
+        default="entry",
+        required=True,
+        index=True,
         readonly=True,
     )
-
-    @api.depends("submitted")
-    def _compute_status(self):
-        for rec in self:
-            rec.status = "submitted" if rec.submitted else "saved"
 
     def btn_submit(self):
         required_fields = [
@@ -282,7 +278,9 @@ class AbVisitReport(models.Model):
                 after=after,
                 attachment=None,
             )
-            rec.with_context(allow_submit_write=True).write({"submitted": True})
+            rec.with_context(allow_submit_write=True).write(
+                {"submitted": True, "status": "submitted"}
+            )
 
             title = _("Report submitted successfully.")
             status = "success"
@@ -307,12 +305,18 @@ class AbVisitReport(models.Model):
                 if is_admin and set(vals.keys()) == {"submitted"} and not vals.get("submitted"):
                     return super().write(vals)
                 raise ValidationError(_("You cannot edit a submitted report."))
+            if "submitted" in vals:
+                vals["status"] = "submitted" if vals.get("submitted") else "saved"
+            elif "status" not in vals:
+                vals["status"] = "saved"
         return super().write(vals)
 
     def btn_reopen(self):
         if not self.env.user.has_group("ab_visit_report.group_ab_visit_report_admin"):
             raise ValidationError(_("Only admins can reopen submitted reports."))
-        self.with_context(allow_submit_write=True).write({"submitted": False})
+        self.with_context(allow_submit_write=True).write(
+            {"submitted": False, "status": "saved"}
+        )
         return True
 
     @api.depends("store_id", "region_id")
@@ -331,4 +335,9 @@ class AbVisitReport(models.Model):
         if client_ip:
             for vals in vals_list:
                 vals.setdefault("client_ip", client_ip)
+        for vals in vals_list:
+            if vals.get("submitted"):
+                vals.setdefault("status", "submitted")
+            else:
+                vals.setdefault("status", "saved")
         return super().create(vals_list)

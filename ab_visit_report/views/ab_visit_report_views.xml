@@ -7,7 +7,8 @@
             <field name="arch" type="xml">
                 <list string="Visit Reports"
                       decoration-success="status == 'submitted'"
-                      decoration-muted="status == 'saved'">
+                      decoration-primary="status == 'saved'"
+                      decoration-muted="status == 'entry'">
                     <field name="user_id"/>
                     <field name="client_ip"/>
                     <field name="visit_date"/>
@@ -43,8 +44,10 @@
                     <sheet>
                         <widget name="web_ribbon" title="Submitted" bg_color="bg-success"
                                 invisible="status != 'submitted'"/>
-                        <widget name="web_ribbon" title="Saved" bg_color="bg-secondary"
+                        <widget name="web_ribbon" title="Saved" bg_color="bg-primary"
                                 invisible="status != 'saved'"/>
+                        <widget name="web_ribbon" title="Entry" bg_color="bg-secondary"
+                                invisible="status != 'entry'"/>
                         <field readonly="submitted" name="submitted" invisible="1"/>
                         <group>
                             <group>
