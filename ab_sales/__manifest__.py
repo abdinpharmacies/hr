@@ -22,6 +22,7 @@
         'views/sales_line.xml',
         'views/ab_sales_unavailable_wizard_line_views.xml',
         'views/ab_sales_configuration.xml',
+        'views/ab_printer_views.xml',
         'views/ab_sales_inventory.xml',
         'views/ab_product_inherit.xml',
         'views/ab_product_balance_wizard.xml',

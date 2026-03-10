@@ -561,37 +561,95 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         }
 
     @api.model
-    def bill_wizard_direct_print_from_payload(self, payload=None, print_format="a4", printer_name=""):
-        record_type, header, lines, fmt, settings, content, receipt_header = self._bill_wizard_prepare_payload_print_content(
+    def bill_wizard_render_print_html_from_payload(self, payload=None, print_format="a4"):
+        record_type, header, lines, fmt, _settings, _content, receipt_header = self._bill_wizard_prepare_payload_print_content(
             payload=payload,
             print_format=print_format,
         )
-        user_prefs = self._bill_wizard_get_user_print_preferences()
-        selected_printer = str(
-            printer_name
-            or user_prefs.get("printer_name")
-            or settings.get("printer_name")
-            or ""
-        ).strip()
-        if fmt == "pos_80mm" and selected_printer and not self._bill_wizard_is_probably_pos_printer(selected_printer):
-            raise UserError(_("POS 80mm format requires a thermal ESC/POS printer queue."))
         html_content = self._bill_wizard_build_print_html(
             header=header,
             lines=lines,
             print_format=fmt,
             receipt_header=receipt_header,
             record_type=record_type,
-            printer_name=selected_printer,
-        )
-        self._direct_print_html(
-            html_content,
-            printer_name=selected_printer,
-            print_format=fmt,
+            printer_name="",
         )
         return {
             "ok": True,
-            "printer_name": selected_printer,
+            "content": html_content,
             "print_format": fmt,
+        }
+
+    @api.model
+    def bill_wizard_direct_print_from_payload(
+            self,
+            payload=None,
+            print_format="a4",
+            printer_name="",
+            printer_id=0,
+            selected_printer=None,
+    ):
+        record_type, header, lines, fmt, settings, content, receipt_header = self._bill_wizard_prepare_payload_print_content(
+            payload=payload,
+            print_format=print_format,
+        )
+        user_prefs = self._bill_wizard_get_user_print_preferences()
+        selected_payload = selected_printer if isinstance(selected_printer, dict) else {}
+        try:
+            requested_printer_id = int(printer_id or selected_payload.get("id") or user_prefs.get("printer_id") or 0)
+        except Exception:
+            requested_printer_id = 0
+        requested_printer_name = str(
+            printer_name
+            or selected_payload.get("label")
+            or selected_payload.get("name")
+            or user_prefs.get("printer_name")
+            or settings.get("printer_name")
+            or ""
+        ).strip()
+        selected_printer_rec = self._bill_wizard_resolve_selected_printer(
+            printer_id=requested_printer_id,
+            printer_name=requested_printer_name,
+            print_format=fmt,
+        )
+        selected_printer_label = selected_printer_rec.build_display_label() if selected_printer_rec else requested_printer_name
+        if not selected_printer_rec and requested_printer_id:
+            selected_printer_label = ""
+        selected_format = (
+            selected_printer_rec.paper_size if selected_printer_rec and selected_printer_rec.paper_size in ("pos_80mm", "a4")
+            else fmt
+        )
+        if (
+                not selected_printer_rec
+                and selected_format == "pos_80mm"
+                and selected_printer_label
+                and not self._bill_wizard_is_probably_pos_printer(selected_printer_label)
+        ):
+            raise UserError(_("POS 80mm format requires a thermal ESC/POS printer queue."))
+        html_content = self._bill_wizard_build_print_html(
+            header=header,
+            lines=lines,
+            print_format=selected_format,
+            receipt_header=receipt_header,
+            record_type=record_type,
+            printer_name=selected_printer_label,
+        )
+        if selected_printer_rec:
+            selected_printer_rec.dispatch_print_html(
+                html_content,
+                print_format=selected_format,
+            )
+        else:
+            self._direct_print_html(
+                html_content,
+                printer_name=selected_printer_label,
+                print_format=selected_format,
+            )
+        return {
+            "ok": True,
+            "printer_id": selected_printer_rec.id if selected_printer_rec else 0,
+            "printer_name": selected_printer_label,
+            "print_format": selected_format,
         }
 
     @api.model
@@ -905,36 +963,96 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         }
 
     @api.model
-    def bill_wizard_direct_print(self, header_id, print_format="a4", printer_name=""):
-        record_type, header, lines, fmt, settings, content = self._bill_wizard_prepare_print_content(
+    def bill_wizard_render_print_html(self, header_id, print_format="a4"):
+        record_type, header, lines, fmt, settings, _content = self._bill_wizard_prepare_print_content(
             header_id=header_id,
             print_format=print_format,
         )
-        user_prefs = self._bill_wizard_get_user_print_preferences()
-        selected_printer = str(
-            printer_name
-            or user_prefs.get("printer_name")
-            or settings.get("printer_name")
-            or ""
-        ).strip()
-        if fmt == "pos_80mm" and selected_printer and not self._bill_wizard_is_probably_pos_printer(selected_printer):
-            raise UserError(_("POS 80mm format requires a thermal ESC/POS printer queue."))
         html_content = self._bill_wizard_build_print_html(
             header=header,
             lines=lines,
             print_format=fmt,
             receipt_header="Sales Return Receipt" if record_type == "return" else (
-                    settings.get("receipt_header") or "Sales Receipt"),
+                settings.get("receipt_header") or "Sales Receipt"
+            ),
             record_type=record_type,
-            printer_name=selected_printer,
-        )
-        self._direct_print_html(
-            html_content,
-            printer_name=selected_printer,
-            print_format=fmt,
+            printer_name="",
         )
         return {
             "ok": True,
-            "printer_name": selected_printer,
+            "content": html_content,
             "print_format": fmt,
+        }
+
+    @api.model
+    def bill_wizard_direct_print(
+            self,
+            header_id,
+            print_format="a4",
+            printer_name="",
+            printer_id=0,
+            selected_printer=None,
+    ):
+        record_type, header, lines, fmt, settings, content = self._bill_wizard_prepare_print_content(
+            header_id=header_id,
+            print_format=print_format,
+        )
+        user_prefs = self._bill_wizard_get_user_print_preferences()
+        selected_payload = selected_printer if isinstance(selected_printer, dict) else {}
+        try:
+            requested_printer_id = int(printer_id or selected_payload.get("id") or user_prefs.get("printer_id") or 0)
+        except Exception:
+            requested_printer_id = 0
+        requested_printer_name = str(
+            printer_name
+            or selected_payload.get("label")
+            or selected_payload.get("name")
+            or user_prefs.get("printer_name")
+            or settings.get("printer_name")
+            or ""
+        ).strip()
+        selected_printer_rec = self._bill_wizard_resolve_selected_printer(
+            printer_id=requested_printer_id,
+            printer_name=requested_printer_name,
+            print_format=fmt,
+        )
+        selected_printer_label = selected_printer_rec.build_display_label() if selected_printer_rec else requested_printer_name
+        if not selected_printer_rec and requested_printer_id:
+            selected_printer_label = ""
+        selected_format = (
+            selected_printer_rec.paper_size if selected_printer_rec and selected_printer_rec.paper_size in ("pos_80mm", "a4")
+            else fmt
+        )
+        if (
+                not selected_printer_rec
+                and selected_format == "pos_80mm"
+                and selected_printer_label
+                and not self._bill_wizard_is_probably_pos_printer(selected_printer_label)
+        ):
+            raise UserError(_("POS 80mm format requires a thermal ESC/POS printer queue."))
+        html_content = self._bill_wizard_build_print_html(
+            header=header,
+            lines=lines,
+            print_format=selected_format,
+            receipt_header="Sales Return Receipt" if record_type == "return" else (
+                    settings.get("receipt_header") or "Sales Receipt"),
+            record_type=record_type,
+            printer_name=selected_printer_label,
+        )
+        if selected_printer_rec:
+            selected_printer_rec.dispatch_print_html(
+                html_content,
+                print_format=selected_format,
+            )
+        else:
+            self._direct_print_html(
+                html_content,
+                printer_name=selected_printer_label,
+                print_format=selected_format,
+            )
+        return {
+            "ok": True,
+            "printer_id": selected_printer_rec.id if selected_printer_rec else 0,
+            "printer_name": selected_printer_label,
+            "print_format": selected_format,
         }

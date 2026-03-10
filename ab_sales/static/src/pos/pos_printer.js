@@ -3,9 +3,23 @@
 import {Component, useState} from "@odoo/owl";
 import {Dialog} from "@web/core/dialog/dialog";
 import {AbSalesBillWizardPrintDialog} from "../bill_wizard/print_dialog";
-import {buildBillWizardTextPreviewHtml, openBillWizardPrintWindow} from "../bill_wizard/print_preview";
 
 const DEFAULT_PRINT_FORMAT = "a4";
+
+const openBillWizardPrintWindow = (html, format = "a4", {focus = true} = {}) => {
+    const specs = format === "pos_80mm" ? "width=360,height=900" : "width=900,height=720";
+    const win = window.open("", "_blank", specs);
+    if (!win) {
+        return null;
+    }
+    win.document.open();
+    win.document.write(String(html || ""));
+    win.document.close();
+    if (focus) {
+        win.focus();
+    }
+    return win;
+};
 
 const toFiniteNumber = (value, fallback = 0) => {
     const parsed = Number(value);
@@ -26,6 +40,41 @@ const getRpcErrorMessage = (err, fallback = "Failed to print receipt.") => {
     const data = err?.data || err?.response?.data || {};
     const args = data?.arguments;
     return data?.message || (Array.isArray(args) && args[0]) || err?.message || fallback;
+};
+
+const normalizePrinterRecords = (records) => {
+    const out = [];
+    for (const raw of Array.isArray(records) ? records : []) {
+        if (!raw || typeof raw !== "object") {
+            continue;
+        }
+        const id = Number.parseInt(raw.id || 0, 10) || 0;
+        const label = String(raw.label || raw.name || "").trim();
+        if (!id || !label) {
+            continue;
+        }
+        out.push({
+            id: id,
+            name: String(raw.name || "").trim(),
+            label: label,
+            protocol: String(raw.protocol || "").trim(),
+            paper_size: String(raw.paper_size || "").trim() === "pos_80mm" ? "pos_80mm" : "a4",
+            ip: String(raw.ip || "").trim(),
+            port: Number.parseInt(raw.port || 9100, 10) || 9100,
+            printer_name: String(raw.printer_name || "").trim(),
+            username: String(raw.username || "").trim(),
+            is_default: !!raw.is_default,
+        });
+    }
+    return out;
+};
+
+const findPrinterById = (records, printerId) => {
+    const parsed = Number.parseInt(printerId || 0, 10) || 0;
+    if (!parsed) {
+        return null;
+    }
+    return (Array.isArray(records) ? records : []).find((rec) => rec.id === parsed) || null;
 };
 
 const buildBillWizardPayload = (bill, parseQtyExpression) => {
@@ -142,6 +191,7 @@ class AbSalesPosPrinterDialog extends Component {
 }
 
 export const printerStateDefaults = () => ({
+    printerId: 0,
     printerName: "",
     receiptHeader: "",
     receiptFooter: "",
@@ -150,30 +200,19 @@ export const printerStateDefaults = () => ({
 });
 
 export const bindPrinterActions = (ctx, {parseQtyExpression}) => {
-    const normalizePrinters = (names) => (Array.isArray(names) ? names : [])
-        .map((name) => String(name || "").trim())
-        .filter((name) => !!name);
-
     ctx._loadPrintOptions = async ({silent = false} = {}) => {
         try {
             const result = await ctx.orm.call("ab_sales_ui_api", "bill_wizard_get_print_options", [], {});
-            ctx.state.printerName = (result?.printer_name || "").trim();
-            ctx.state.defaultPrintFormat = result?.print_format === "pos_80mm" ? "pos_80mm" : "a4";
+            const printerRecords = normalizePrinterRecords(result?.available_printer_records);
+            ctx.state.availablePrinters = printerRecords;
+            const selectedId = Number.parseInt(result?.printer_id || 0, 10) || 0;
+            const selected = findPrinterById(printerRecords, selectedId);
+            ctx.state.printerId = selected ? selected.id : 0;
+            ctx.state.printerName = selected?.label || String(result?.printer_name || "").trim();
+            ctx.state.defaultPrintFormat = selected?.paper_size || (result?.print_format === "pos_80mm" ? "pos_80mm" : "a4");
             ctx.state.receiptHeader = result?.receipt_header || "Sales Receipt";
             ctx.state.receiptFooter = result?.receipt_footer || "Thank you.";
-            const printers = normalizePrinters(result?.available_printers);
-            const printerLower = (ctx.state.printerName || "").toLowerCase();
-            if (ctx.state.printerName && !printers.some((name) => name.toLowerCase() === printerLower)) {
-                printers.unshift(ctx.state.printerName);
-            }
-            const canonical = printerLower
-                ? printers.find((name) => name.toLowerCase() === printerLower)
-                : "";
-            if (canonical) {
-                ctx.state.printerName = canonical;
-            }
-            ctx.state.availablePrinters = printers;
-            return printers;
+            return printerRecords;
         } catch (err) {
             if (!silent) {
                 ctx.notification.add(getRpcErrorMessage(err, "Failed to load printer options."), {type: "warning"});
@@ -194,26 +233,22 @@ export const bindPrinterActions = (ctx, {parseQtyExpression}) => {
                 start_ip: startText,
                 end_ip: endText,
             });
-            const printers = normalizePrinters(result?.available_printers);
-            const current = (ctx.state.printerName || "").trim();
-            const currentLower = current.toLowerCase();
-            if (current && !printers.some((name) => name.toLowerCase() === currentLower)) {
-                printers.unshift(current);
+            const printers = normalizePrinterRecords(result?.available_printer_records);
+            if (printers.length) {
+                ctx.state.availablePrinters = printers;
             }
-            const canonical = currentLower
-                ? printers.find((name) => name.toLowerCase() === currentLower)
-                : "";
-            if (canonical) {
-                ctx.state.printerName = canonical;
+            const selected = findPrinterById(ctx.state.availablePrinters, ctx.state.printerId);
+            if (selected) {
+                ctx.state.printerName = selected.label;
+                ctx.state.defaultPrintFormat = selected.paper_size;
             }
-            ctx.state.availablePrinters = printers;
             const installedCount = parseInt(result?.installed_count || 0, 10) || 0;
             const discoveredCount = parseInt(result?.discovered_count || 0, 10) || 0;
             ctx.notification.add(
                 `Discovery completed. Discovered ${discoveredCount}, installed ${installedCount}.`,
                 {type: "success"}
             );
-            return printers;
+            return ctx.state.availablePrinters || [];
         } catch (err) {
             ctx.notification.add(getRpcErrorMessage(err, "Printer discovery failed."), {type: "danger"});
             return ctx.state.availablePrinters || [];
@@ -221,29 +256,29 @@ export const bindPrinterActions = (ctx, {parseQtyExpression}) => {
     };
 
     ctx._saveBillWizardPrintPreferences = async (payload = {}) => {
-        const selectedPrinter = String(
+        const selectedId = Number.parseInt(
+            payload?.printerId !== undefined ? payload.printerId : (ctx.state.printerId || 0),
+            10
+        ) || 0;
+        const selectedRecord = findPrinterById(ctx.state.availablePrinters, selectedId) || payload?.printer || null;
+        const selectedPrinter = selectedRecord?.label || String(
             payload?.printerName !== undefined ? payload.printerName : (ctx.state.printerName || "")
         ).trim();
-        const selectedFormat = payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4";
+        const selectedFormat = selectedRecord?.paper_size || (payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4");
         const result = await ctx.orm.call("ab_sales_ui_api", "bill_wizard_set_print_preferences", [], {
+            printer_id: selectedId,
             printer_name: selectedPrinter,
             print_format: selectedFormat,
         });
-        ctx.state.printerName = (result?.printer_name || selectedPrinter || "").trim();
-        ctx.state.defaultPrintFormat = result?.print_format === "pos_80mm" ? "pos_80mm" : "a4";
-        const lower = (ctx.state.printerName || "").toLowerCase();
-        if (ctx.state.printerName && !ctx.state.availablePrinters.some((name) => String(name || "").toLowerCase() === lower)) {
-            ctx.state.availablePrinters = [ctx.state.printerName, ...(ctx.state.availablePrinters || [])];
-        }
-        if (ctx.state.printerName) {
-            const canonical = (ctx.state.availablePrinters || []).find((name) => String(name || "").toLowerCase() === lower);
-            if (canonical) {
-                ctx.state.printerName = canonical;
-            }
-        }
+        ctx.state.printerId = Number.parseInt(result?.printer_id || selectedId || 0, 10) || 0;
+        const canonical = findPrinterById(ctx.state.availablePrinters, ctx.state.printerId);
+        ctx.state.printerName = canonical?.label || (result?.printer_name || selectedPrinter || "").trim();
+        ctx.state.defaultPrintFormat = canonical?.paper_size || (result?.print_format === "pos_80mm" ? "pos_80mm" : "a4");
         return {
+            printerId: ctx.state.printerId,
             printerName: ctx.state.printerName,
             printFormat: ctx.state.defaultPrintFormat,
+            printer: canonical || selectedRecord || null,
         };
     };
 
@@ -257,15 +292,24 @@ export const bindPrinterActions = (ctx, {parseQtyExpression}) => {
         }
         await ctx._loadPrintOptions({silent: true});
         const hasPayloadFormat = Object.prototype.hasOwnProperty.call(payload || {}, "printFormat");
-        const format = hasPayloadFormat
-            ? (payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4")
-            : (ctx.state.defaultPrintFormat === "pos_80mm" ? "pos_80mm" : DEFAULT_PRINT_FORMAT);
+        const selectedId = Number.parseInt(
+            payload?.printerId !== undefined ? payload.printerId : (ctx.state.printerId || 0),
+            10
+        ) || 0;
+        const selectedRecord = findPrinterById(ctx.state.availablePrinters, selectedId) || payload?.printer || null;
+        const format = selectedRecord?.paper_size || (
+            hasPayloadFormat
+                ? (payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4")
+                : (ctx.state.defaultPrintFormat === "pos_80mm" ? "pos_80mm" : DEFAULT_PRINT_FORMAT)
+        );
         try {
             await ctx._saveBillWizardPrintPreferences({
+                printerId: selectedId,
                 printerName: payload?.printerName,
                 printFormat: format,
+                printer: selectedRecord,
             });
-            const result = await ctx.orm.call("ab_sales_ui_api", "bill_wizard_render_print_text_from_payload", [], {
+            const result = await ctx.orm.call("ab_sales_ui_api", "bill_wizard_render_print_html_from_payload", [], {
                 payload: ctx._buildCurrentBillPrintPayload(),
                 print_format: format,
             });
@@ -274,8 +318,7 @@ export const bindPrinterActions = (ctx, {parseQtyExpression}) => {
                 ctx.notification.add("Nothing to preview.", {type: "warning"});
                 return;
             }
-            const html = buildBillWizardTextPreviewHtml(content, format, ctx.state.receiptHeader || "Sales Receipt");
-            const win = openBillWizardPrintWindow(html, format, {focus: true});
+            const win = openBillWizardPrintWindow(content, format, {focus: true});
             if (!win) {
                 ctx.notification.add("Popup blocked. Allow popups to print.", {type: "warning"});
             }
@@ -289,14 +332,21 @@ export const bindPrinterActions = (ctx, {parseQtyExpression}) => {
         if (!bill || !bill.lines?.length) {
             return;
         }
-        const selectedPrinter = String(
+        const selectedId = Number.parseInt(
+            payload?.printerId !== undefined ? payload.printerId : (ctx.state.printerId || 0),
+            10
+        ) || 0;
+        const selectedRecord = findPrinterById(ctx.state.availablePrinters, selectedId) || payload?.printer || null;
+        const selectedPrinter = selectedRecord?.label || String(
             payload?.printerName !== undefined ? payload.printerName : (ctx.state.printerName || "")
         ).trim();
-        const printFormat = payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4";
+        const printFormat = selectedRecord?.paper_size || (payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4");
         try {
             await ctx._saveBillWizardPrintPreferences({
+                printerId: selectedId,
                 printerName: selectedPrinter,
                 printFormat: printFormat,
+                printer: selectedRecord,
             });
         } catch (err) {
             ctx.notification.add(getRpcErrorMessage(err, "Failed to save print preferences."), {type: "danger"});
@@ -306,9 +356,12 @@ export const bindPrinterActions = (ctx, {parseQtyExpression}) => {
             const result = await ctx.orm.call("ab_sales_ui_api", "bill_wizard_direct_print_from_payload", [], {
                 payload: ctx._buildCurrentBillPrintPayload(),
                 print_format: printFormat,
+                printer_id: selectedId,
                 printer_name: selectedPrinter || ctx.state.printerName || "",
+                selected_printer: selectedRecord || false,
             });
             const finalPrinter = (result?.printer_name || selectedPrinter || ctx.state.printerName || "").trim();
+            ctx.state.printerId = Number.parseInt(result?.printer_id || ctx.state.printerId || 0, 10) || 0;
             ctx.notification.add(
                 finalPrinter
                     ? `Print command sent to '${finalPrinter}'.`
@@ -332,14 +385,11 @@ export const bindPrinterActions = (ctx, {parseQtyExpression}) => {
         }
         await ctx._loadPrintOptions({silent: true});
         ctx.dialog.add(AbSalesBillWizardPrintDialog, {
+            printerId: ctx.state.printerId || 0,
             printerName: ctx.state.printerName || "",
             printFormat: ctx.state.defaultPrintFormat || DEFAULT_PRINT_FORMAT,
             availablePrinters: ctx.state.availablePrinters || [],
             onRefreshPrinters: async () => ctx._loadPrintOptions(),
-            onDiscoverPrinters: async (payload = {}) => ctx._discoverServerSharedPrinters(
-                payload?.startIp,
-                payload?.endIp
-            ),
             onPreview: async (payload) => {
                 await ctx._previewCurrentBillReceipt(payload || {});
             },

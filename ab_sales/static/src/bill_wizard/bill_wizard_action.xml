@@ -16,11 +16,11 @@
                     <label class="form-label">Printer</label>
                     <div class="d-flex gap-2">
                         <select class="form-select"
-                                t-att-value="state.printerName"
+                                t-att-value="state.printerId || 0"
                                 t-on-change="onPrinterInput">
-                            <option value="">System dialog (choose on print)</option>
-                            <t t-foreach="state.availablePrinters || []" t-as="printerName" t-key="printerName">
-                                <option t-att-value="printerName" t-esc="printerName"/>
+                            <option value="0">System dialog (choose on print)</option>
+                            <t t-foreach="state.availablePrinters || []" t-as="printer" t-key="printer.id">
+                                <option t-att-value="printer.id" t-esc="printer.label"/>
                             </t>
                         </select>
                         <button class="btn btn-outline-secondary"
@@ -29,12 +29,14 @@
                                 t-on-click="refreshPrinters">
                             Refresh
                         </button>
-                        <button class="btn btn-outline-primary"
-                                type="button"
-                                t-att-disabled="state.loadingPrinters"
-                                t-on-click="discoverPrinters">
-                            Discover
-                        </button>
+                        <t t-if="props.onDiscoverPrinters">
+                            <button class="btn btn-outline-primary"
+                                    type="button"
+                                    t-att-disabled="state.loadingPrinters"
+                                    t-on-click="discoverPrinters">
+                                Discover
+                            </button>
+                        </t>
                     </div>
                     <div class="form-text">
                         Selected printer is saved as default for next print operations.

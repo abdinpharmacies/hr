@@ -27,6 +27,7 @@ class AbSalesUiApi(models.TransientModel):
     _POS_UI_SETTINGS_DEFAULTS = {
         "productHasBalanceOnly": True,
         "productHasPosBalanceOnly": True,
+        "bill_wizard_printer_id": 0,
         "bill_wizard_printer_name": "",
         "bill_wizard_print_format": "a4",
     }
@@ -366,12 +367,28 @@ for ($i = $startInt; $i -le $endInt; $i++) {
     def bill_wizard_get_print_options(self):
         settings = self.get_printer_settings()
         user_settings = self._bill_wizard_get_user_print_preferences()
+        printers = self.env["ab_printer"].sudo().get_active_printers()
+        selected_printer = self._bill_wizard_resolve_selected_printer(
+            printer_id=user_settings.get("printer_id"),
+            printer_name=user_settings.get("printer_name"),
+            print_format=user_settings.get("print_format"),
+        )
+        selected_name = selected_printer.build_display_label() if selected_printer else (
+            user_settings.get("printer_name") or settings.get("printer_name") or ""
+        )
+        selected_format = (
+            selected_printer.paper_size if selected_printer and selected_printer.paper_size in ("pos_80mm", "a4")
+            else user_settings.get("print_format")
+        ) or "a4"
         return {
-            "printer_name": user_settings.get("printer_name") or settings.get("printer_name") or "",
-            "print_format": user_settings.get("print_format") or "a4",
+            "printer_id": selected_printer.id if selected_printer else 0,
+            "printer_name": selected_name,
+            "print_format": "pos_80mm" if selected_format == "pos_80mm" else "a4",
             "receipt_header": settings.get("receipt_header") or "Sales Receipt",
             "receipt_footer": settings.get("receipt_footer") or "Thank you.",
-            "available_printers": self._list_available_printer_names(),
+            "available_printers": [rec.build_display_label() for rec in printers],
+            "available_printer_records": printers.to_print_payload(),
+            "default_printer_id": selected_printer.id if selected_printer else 0,
         }
 
     @api.model
@@ -382,20 +399,63 @@ for ($i = $startInt; $i -le $endInt; $i++) {
         payload = self._normalize_pos_ui_settings(record.settings_json if record else {})
         print_format = "pos_80mm" if payload.get("bill_wizard_print_format") == "pos_80mm" else "a4"
         printer_name = str(payload.get("bill_wizard_printer_name") or "").strip()
+        try:
+            printer_id = int(payload.get("bill_wizard_printer_id") or 0)
+        except Exception:
+            printer_id = 0
 
         return {
+            "printer_id": printer_id,
             "printer_name": printer_name,
             "print_format": print_format,
         }
 
     @api.model
-    def bill_wizard_set_print_preferences(self, printer_name="", print_format="a4"):
+    def _bill_wizard_resolve_selected_printer(self, printer_id=0, printer_name="", print_format="a4", allow_fallback=True):
+        Printer = self.env["ab_printer"].sudo()
+        try:
+            printer_id_int = int(printer_id or 0)
+        except Exception:
+            printer_id_int = 0
+        selected = Printer.browse(printer_id_int).exists()
+        if selected and selected.active:
+            return selected
+        if printer_name:
+            name_lower = str(printer_name or "").strip().lower()
+            active = Printer.get_active_printers()
+            matched = active.filtered(lambda p: p.build_display_label().lower() == name_lower)
+            if matched:
+                return matched[:1]
+        if not allow_fallback:
+            return Printer
+        preferred_size = "pos_80mm" if str(print_format or "").strip() == "pos_80mm" else "a4"
+        return Printer.get_default_printer(preferred_size) or Printer.get_default_printer()
+
+    @api.model
+    def bill_wizard_set_print_preferences(self, printer_name="", print_format="a4", printer_id=0):
         self._require_models("ab_sales_pos_settings")
         settings_model = self.env["ab_sales_pos_settings"].sudo()
         record = settings_model.search([("user_id", "=", self.env.uid)], limit=1)
         normalized = self._normalize_pos_ui_settings(record.settings_json if record else {})
-        normalized["bill_wizard_printer_name"] = str(printer_name or "").strip()
-        normalized["bill_wizard_print_format"] = "pos_80mm" if str(print_format or "").strip() == "pos_80mm" else "a4"
+        try:
+            printer_id_int = int(printer_id or 0)
+        except Exception:
+            printer_id_int = 0
+        has_explicit_printer = bool(printer_id_int or str(printer_name or "").strip())
+        selected_printer = self._bill_wizard_resolve_selected_printer(
+            printer_id=printer_id_int,
+            printer_name=printer_name,
+            print_format=print_format,
+            allow_fallback=has_explicit_printer,
+        )
+        normalized["bill_wizard_printer_id"] = selected_printer.id if selected_printer else 0
+        normalized["bill_wizard_printer_name"] = (
+            selected_printer.build_display_label() if selected_printer else str(printer_name or "").strip()
+        )
+        normalized["bill_wizard_print_format"] = (
+            selected_printer.paper_size if selected_printer and selected_printer.paper_size in ("pos_80mm", "a4")
+            else ("pos_80mm" if str(print_format or "").strip() == "pos_80mm" else "a4")
+        )
         now = fields.Datetime.now()
         if record:
             record.write(
@@ -414,6 +474,7 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                 }
             )
         return {
+            "printer_id": normalized["bill_wizard_printer_id"],
             "printer_name": normalized["bill_wizard_printer_name"],
             "print_format": normalized["bill_wizard_print_format"],
         }
