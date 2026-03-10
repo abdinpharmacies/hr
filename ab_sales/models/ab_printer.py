@@ -427,7 +427,7 @@ class AbPrinter(models.Model):
                 "100",
                 "--enable-local-file-access",
                 "--width",
-                "560",
+                "512",
                 str(html_file),
                 str(raw_png),
             ],
@@ -459,7 +459,7 @@ class AbPrinter(models.Model):
                     fill="white",
                 )
                 image = image.convert("L")
-                image = image.point(lambda px: 0 if px < 170 else 255, mode="1")
+                image = image.point(lambda px: 0 if px < 188 else 255, mode="1")
                 image.save(final_png, format="PNG")
         except Exception as exc:
             raise UserError(_("POS image processing failed: %s") % self._sanitize_error(str(exc)))
