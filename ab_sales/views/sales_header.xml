@@ -157,6 +157,10 @@
                                         <field name="origin_header_id"/>
                                         <field name="store_id"/>
                                         <field name="status" widget="badge"/>
+                                        <button name="action_set_pending" type="object"
+                                                string="Set Pending"
+                                                class="btn-primary"
+                                                invisible="status != 'prepending'"/>
                                         <field name="total_return_qty"/>
                                         <field name="total_return_value"/>
                                         <field name="total_sales_net" optional="hide"/>

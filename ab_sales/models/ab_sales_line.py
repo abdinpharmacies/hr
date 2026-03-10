@@ -99,6 +99,8 @@ class AbdinSalesLines(models.Model):
         help="Explain in more detail if you chose 'Other'.",
     )
 
+    active = fields.Boolean(default=True)
+
     # ------------------------------------------------------------------ #
     # HTML of available prices
     # ------------------------------------------------------------------ #

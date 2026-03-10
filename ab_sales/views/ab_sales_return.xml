@@ -24,6 +24,11 @@
 
                 <form string="Sales Return">
                     <header>
+                        <button name="action_set_pending"
+                                type="object"
+                                string="Set Pending"
+                                class="btn-primary"
+                                invisible="status != 'prepending'"/>
                         <!-- Push to E-Plus after confirmation -->
                         <button name="action_push_to_eplus_return"
                                 type="object"

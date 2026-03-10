@@ -1,4 +1,4 @@
-/** @odoo-module **/
+﻿/** @odoo-module **/
 
 import { registry } from "@web/core/registry";
 import { Component, onMounted, onWillStart, onWillUnmount, useExternalListener, useState } from "@odoo/owl";
@@ -6,6 +6,8 @@ import { Dialog } from "@web/core/dialog/dialog";
 import { useService } from "@web/core/utils/hooks";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 import { Many2One } from "@web/views/fields/many2one/many2one";
+import { AbSalesBillWizardPrintDialog } from "@ab_sales/bill_wizard/print_dialog";
+import { buildBillWizardTextPreviewHtml, openBillWizardPrintWindow } from "@ab_sales/bill_wizard/print_preview";
 
 const DEFAULT_POLL_MIN_SECONDS = 5;
 const DEFAULT_POLL_MAX_SECONDS = 20;
@@ -26,18 +28,6 @@ const randomInRange = (min, max) => {
     const safeMax = Math.max(safeMin, Math.floor(toNumber(max, DEFAULT_POLL_MAX_SECONDS)));
     return safeMin + Math.floor(Math.random() * (safeMax - safeMin + 1));
 };
-
-const escapeHtml = (value) => {
-    const raw = String(value ?? "");
-    return raw
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#39;");
-};
-
-const formatReceiptText = (value) => escapeHtml(value || "").replace(/\r?\n/g, "<br/>");
 
 const isTypingTarget = (target) => {
     if (!target) {
@@ -199,18 +189,20 @@ class AbSalesCashierAction extends Component {
             selectedStoreName: "",
             pendingCount: 0,
             newArrivalsCount: 0,
-            selectedInvoiceId: null,
+            selectedInvoiceKey: null,
             selectedInvoiceSnapshot: null,
             selectedStale: false,
             loadingSnapshot: false,
             isSaving: false,
             saveError: "",
-            highlightedInvoiceId: null,
+            highlightedInvoiceKey: null,
             lastSavedSnapshot: null,
             listVersion: 0,
             printerName: "",
             receiptHeader: "",
             receiptFooter: "",
+            availablePrinters: [],
+            defaultPrintFormat: "a4",
             lastSyncLabel: "",
         });
 
@@ -325,11 +317,11 @@ class AbSalesCashierAction extends Component {
     }
 
     onInvoiceCardClick(ev) {
-        const invoiceId = toNumber(ev.currentTarget?.dataset?.invoiceId, 0);
-        if (!invoiceId) {
+        const invoiceKey = String(ev.currentTarget?.dataset?.invoiceKey || "").trim();
+        if (!invoiceKey) {
             return;
         }
-        this.selectInvoice(invoiceId);
+        this.selectInvoice(invoiceKey);
     }
 
     async loadBootstrap() {
@@ -345,7 +337,7 @@ class AbSalesCashierAction extends Component {
             this.state.allowedStoreIds = Array.isArray(payload?.allowed_store_ids) ? payload.allowed_store_ids : [];
             this.state.defaultStoreId = toNumber(payload?.default_store_id, 0) || null;
         } catch (err) {
-            this.notification.add(this._rpcError(err, "تعذر تحميل إعدادات شاشة الكاشيير."), {
+            this.notification.add(this._rpcError(err, "ط·آ·ط¹آ¾ط·آ·ط¢آ¹ط·آ·ط¢آ°ط·آ·ط¢آ± ط·آ·ط¹آ¾ط·آ·ط¢آ­ط·آ¸أ¢â‚¬آ¦ط·آ¸ط¸آ¹ط·آ¸أ¢â‚¬â€چ ط·آ·ط¢آ¥ط·آ·ط¢آ¹ط·آ·ط¢آ¯ط·آ·ط¢آ§ط·آ·ط¢آ¯ط·آ·ط¢آ§ط·آ·ط¹آ¾ ط·آ·ط¢آ´ط·آ·ط¢آ§ط·آ·ط¢آ´ط·آ·ط¢آ© ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¦â€™ط·آ·ط¢آ§ط·آ·ط¢آ´ط·آ¸ط¸آ¹ط·آ¸ط¸آ¹ط·آ·ط¢آ±."), {
                 type: "warning",
             });
         }
@@ -518,7 +510,7 @@ class AbSalesCashierAction extends Component {
             this.state.connected = false;
             this.state.loadingInitial = false;
             if (manual || wasConnected) {
-                this.notification.add(this._rpcError(err, "تعذر مزامنة الفواتير المعلقة."), {
+                this.notification.add(this._rpcError(err, "ط·آ·ط¹آ¾ط·آ·ط¢آ¹ط·آ·ط¢آ°ط·آ·ط¢آ± ط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ²ط·آ·ط¢آ§ط·آ¸أ¢â‚¬آ¦ط·آ¸أ¢â‚¬آ ط·آ·ط¢آ© ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¾ط·آ¸ط«â€ ط·آ·ط¢آ§ط·آ·ط¹آ¾ط·آ¸ط¸آ¹ط·آ·ط¢آ± ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ¹ط·آ¸أ¢â‚¬â€چط·آ¸أ¢â‚¬ع‘ط·آ·ط¢آ©."), {
                     type: "danger",
                 });
             }
@@ -541,22 +533,24 @@ class AbSalesCashierAction extends Component {
     }
 
     applyIncomingInvoices(rawInvoices) {
-        const selectedId = this.state.selectedInvoiceId;
+        const selectedKey = this.state.selectedInvoiceKey;
         const nextMap = new Map();
         for (const raw of rawInvoices || []) {
             const normalized = this.normalizeInvoice(raw);
-            nextMap.set(normalized.id, normalized);
+            if (normalized.key) {
+                nextMap.set(normalized.key, normalized);
+            }
         }
 
         const nextNewSet = new Set();
-        for (const invoiceId of this.newInvoiceIds) {
-            if (nextMap.has(invoiceId) && invoiceId !== selectedId) {
-                nextNewSet.add(invoiceId);
+        for (const invoiceKey of this.newInvoiceIds) {
+            if (nextMap.has(invoiceKey) && invoiceKey !== selectedKey) {
+                nextNewSet.add(invoiceKey);
             }
         }
-        for (const [invoiceId] of nextMap) {
-            if (!this.pendingInvoices.has(invoiceId) && invoiceId !== selectedId) {
-                nextNewSet.add(invoiceId);
+        for (const [invoiceKey] of nextMap) {
+            if (!this.pendingInvoices.has(invoiceKey) && invoiceKey !== selectedKey) {
+                nextNewSet.add(invoiceKey);
             }
         }
 
@@ -564,8 +558,8 @@ class AbSalesCashierAction extends Component {
         this.newInvoiceIds = nextNewSet;
         this.state.pendingCount = this.pendingInvoices.size;
         this.state.newArrivalsCount = this.newInvoiceIds.size;
-        if (selectedId) {
-            this.state.selectedStale = !this.pendingInvoices.has(selectedId);
+        if (selectedKey) {
+            this.state.selectedStale = !this.pendingInvoices.has(selectedKey);
         }
         this.ensureHighlightedInvoice();
         this.state.listVersion += 1;
@@ -573,8 +567,10 @@ class AbSalesCashierAction extends Component {
 
     normalizeInvoice(raw) {
         const id = toNumber(raw?.id, 0);
+        const documentType = String(raw?.document_type || "sale").toLowerCase() === "return" ? "return" : "sale";
+        const key = id ? `${documentType}:${id}` : "";
         const invoiceNumber = raw?.invoice_number || id;
-        const customerName = (raw?.customer_name || "").trim() || "عميل نقدي";
+        const customerName = (raw?.customer_name || "").trim() || "\u0628\u062f\u0648\u0646 \u0639\u0645\u064a\u0644";
         const customerPhone = (raw?.customer_phone || "").trim();
         const totalAmount = toNumber(raw?.total_amount, 0);
         const itemCount = toNumber(raw?.item_count, 0);
@@ -586,6 +582,8 @@ class AbSalesCashierAction extends Component {
         const createDateMs = this._toDateMs(createDate);
         return {
             id,
+            key,
+            documentType,
             invoiceNumber,
             customerName,
             customerPhone,
@@ -605,23 +603,24 @@ class AbSalesCashierAction extends Component {
     ensureHighlightedInvoice() {
         const rows = this.visibleInvoices;
         if (!rows.length) {
-            this.state.highlightedInvoiceId = null;
+            this.state.highlightedInvoiceKey = null;
             return;
         }
-        const selectedId = this.state.selectedInvoiceId;
-        if (selectedId && rows.some((row) => row.id === selectedId)) {
-            this.state.highlightedInvoiceId = selectedId;
+        const selectedKey = this.state.selectedInvoiceKey;
+        if (selectedKey && rows.some((row) => row.key === selectedKey)) {
+            this.state.highlightedInvoiceKey = selectedKey;
             return;
         }
-        const currentHighlight = this.state.highlightedInvoiceId;
-        if (currentHighlight && rows.some((row) => row.id === currentHighlight)) {
+        const currentHighlight = this.state.highlightedInvoiceKey;
+        if (currentHighlight && rows.some((row) => row.key === currentHighlight)) {
             return;
         }
-        this.state.highlightedInvoiceId = rows[0].id;
+        this.state.highlightedInvoiceKey = rows[0].key;
     }
 
-    async selectInvoice(invoiceId, { forceReload = false } = {}) {
-        if (!invoiceId) {
+    async selectInvoice(invoiceKey, { forceReload = false } = {}) {
+        const key = String(invoiceKey || "").trim();
+        if (!key) {
             return;
         }
         const selectedStoreId = toNumber(this.state.selectedStoreId, 0);
@@ -629,9 +628,16 @@ class AbSalesCashierAction extends Component {
             this.notification.add("Select a store first.", { type: "warning" });
             return;
         }
+        let selectedRow = this.pendingInvoices.get(key);
+        if (!selectedRow && this.state.selectedInvoiceSnapshot?.key === key) {
+            selectedRow = this.state.selectedInvoiceSnapshot;
+        }
+        if (!selectedRow) {
+            return;
+        }
         if (
             !forceReload
-            && this.state.selectedInvoiceId === invoiceId
+            && this.state.selectedInvoiceKey === key
             && this.state.selectedInvoiceSnapshot
             && !this.state.selectedStale
         ) {
@@ -641,26 +647,27 @@ class AbSalesCashierAction extends Component {
         this.state.loadingSnapshot = true;
         this.state.saveError = "";
         try {
-            const snapshot = await this.orm.call("ab_sales_cashier_api", "get_invoice_snapshot", [invoiceId], {
+            const snapshot = await this.orm.call("ab_sales_cashier_api", "get_invoice_snapshot", [selectedRow.id], {
                 store_id: selectedStoreId,
+                document_type: selectedRow.documentType || "sale",
             });
             if (currentSeq !== this._snapshotSeq) {
                 return;
             }
             const normalized = this.normalizeSnapshot(snapshot);
-            this.state.selectedInvoiceId = normalized.id;
+            this.state.selectedInvoiceKey = normalized.key;
             this.state.selectedInvoiceSnapshot = normalized;
             this.state.selectedStale = false;
-            this.state.highlightedInvoiceId = normalized.id;
-            if (this.newInvoiceIds.has(normalized.id)) {
-                this.newInvoiceIds.delete(normalized.id);
+            this.state.highlightedInvoiceKey = normalized.key;
+            if (this.newInvoiceIds.has(normalized.key)) {
+                this.newInvoiceIds.delete(normalized.key);
                 this.state.newArrivalsCount = this.newInvoiceIds.size;
             }
         } catch (err) {
             if (currentSeq !== this._snapshotSeq) {
                 return;
             }
-            this.notification.add(this._rpcError(err, "تعذر تحميل تفاصيل الفاتورة."), {
+            this.notification.add(this._rpcError(err, "ط·آ·ط¹آ¾ط·آ·ط¢آ¹ط·آ·ط¢آ°ط·آ·ط¢آ± ط·آ·ط¹آ¾ط·آ·ط¢آ­ط·آ¸أ¢â‚¬آ¦ط·آ¸ط¸آ¹ط·آ¸أ¢â‚¬â€چ ط·آ·ط¹آ¾ط·آ¸ط¸آ¾ط·آ·ط¢آ§ط·آ·ط¢آµط·آ¸ط¸آ¹ط·آ¸أ¢â‚¬â€چ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¾ط·آ·ط¢آ§ط·آ·ط¹آ¾ط·آ¸ط«â€ ط·آ·ط¢آ±ط·آ·ط¢آ©."), {
                 type: "danger",
             });
         } finally {
@@ -691,14 +698,14 @@ class AbSalesCashierAction extends Component {
     }
 
     async refreshSelectedSnapshot() {
-        if (!this.state.selectedInvoiceId) {
+        if (!this.state.selectedInvoiceKey) {
             return;
         }
-        await this.selectInvoice(this.state.selectedInvoiceId, { forceReload: true });
+        await this.selectInvoice(this.state.selectedInvoiceKey, { forceReload: true });
     }
 
     clearSelection() {
-        this.state.selectedInvoiceId = null;
+        this.state.selectedInvoiceKey = null;
         this.state.selectedInvoiceSnapshot = null;
         this.state.selectedStale = false;
         this.state.loadingSnapshot = false;
@@ -719,18 +726,22 @@ class AbSalesCashierAction extends Component {
         if (!snapshot?.id) {
             return;
         }
-        const walletId = await this.chooseWalletForSave();
-        if (!walletId) {
-            return;
+        let walletId = null;
+        if (snapshot.documentType === "sale") {
+            walletId = await this.chooseWalletForSave();
+            if (!walletId) {
+                return;
+            }
         }
         this.state.isSaving = true;
         this.state.saveError = "";
-        const callRequestId = requestId(`cashier_save_${snapshot.id}`);
+        const callRequestId = requestId(`cashier_save_${snapshot.documentType || "sale"}_${snapshot.id}`);
         try {
             const result = await this.orm.call("ab_sales_cashier_api", "save_pending_invoice", [snapshot.id], {
                 request_id: callRequestId,
                 store_id: selectedStoreId,
-                wallet_id: walletId,
+                wallet_id: walletId || false,
+                document_type: snapshot.documentType || "sale",
             });
             const status = result?.status || "";
             if (status === "saved" || status === "already_saved") {
@@ -739,29 +750,29 @@ class AbSalesCashierAction extends Component {
                     status: "saved",
                     savedAt: result?.saved_at || new Date().toISOString(),
                 };
-                this.savedInvoices.set(savedSnapshot.id, savedSnapshot);
+                this.savedInvoices.set(savedSnapshot.key, savedSnapshot);
                 this.state.lastSavedSnapshot = savedSnapshot;
-                this.pendingInvoices.delete(savedSnapshot.id);
-                this.newInvoiceIds.delete(savedSnapshot.id);
+                this.pendingInvoices.delete(savedSnapshot.key);
+                this.newInvoiceIds.delete(savedSnapshot.key);
                 this.state.pendingCount = this.pendingInvoices.size;
                 this.state.newArrivalsCount = this.newInvoiceIds.size;
                 this.clearSelection();
                 this.state.listVersion += 1;
-                this.notification.add("تم حفظ الفاتورة بنجاح.", { type: "success" });
+                this.notification.add("ط·آ·ط¹آ¾ط·آ¸أ¢â‚¬آ¦ ط·آ·ط¢آ­ط·آ¸ط¸آ¾ط·آ·ط¢آ¸ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¾ط·آ·ط¢آ§ط·آ·ط¹آ¾ط·آ¸ط«â€ ط·آ·ط¢آ±ط·آ·ط¢آ© ط·آ·ط¢آ¨ط·آ¸أ¢â‚¬آ ط·آ·ط¢آ¬ط·آ·ط¢آ§ط·آ·ط¢آ­.", { type: "success" });
                 return;
             }
 
             if (status === "invalid_status") {
                 const current = result?.current_status || "";
-                this.state.saveError = `تعذر الحفظ: الحالة الحالية ${current || "-"}.`;
+                this.state.saveError = `ط·آ·ط¹آ¾ط·آ·ط¢آ¹ط·آ·ط¢آ°ط·آ·ط¢آ± ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ­ط·آ¸ط¸آ¾ط·آ·ط¢آ¸: ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ­ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ© ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ­ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¹ط·آ·ط¢آ© ${current || "-"}.`;
                 this.notification.add(this.state.saveError, { type: "warning" });
                 return;
             }
 
-            this.state.saveError = "تعذر حفظ الفاتورة، حاول مرة أخرى.";
+            this.state.saveError = "ط·آ·ط¹آ¾ط·آ·ط¢آ¹ط·آ·ط¢آ°ط·آ·ط¢آ± ط·آ·ط¢آ­ط·آ¸ط¸آ¾ط·آ·ط¢آ¸ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¾ط·آ·ط¢آ§ط·آ·ط¹آ¾ط·آ¸ط«â€ ط·آ·ط¢آ±ط·آ·ط¢آ©ط·آ·ط¥â€™ ط·آ·ط¢آ­ط·آ·ط¢آ§ط·آ¸ط«â€ ط·آ¸أ¢â‚¬â€چ ط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ±ط·آ·ط¢آ© ط·آ·ط¢آ£ط·آ·ط¢آ®ط·آ·ط¢آ±ط·آ¸أ¢â‚¬آ°.";
             this.notification.add(this.state.saveError, { type: "danger" });
         } catch (err) {
-            this.state.saveError = this._rpcError(err, "فشل حفظ الفاتورة.");
+            this.state.saveError = this._rpcError(err, "ط·آ¸ط¸آ¾ط·آ·ط¢آ´ط·آ¸أ¢â‚¬â€چ ط·آ·ط¢آ­ط·آ¸ط¸آ¾ط·آ·ط¢آ¸ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¾ط·آ·ط¢آ§ط·آ·ط¹آ¾ط·آ¸ط«â€ ط·آ·ط¢آ±ط·آ·ط¢آ©.");
             this.notification.add(this.state.saveError, { type: "danger" });
         } finally {
             this.state.isSaving = false;
@@ -780,17 +791,17 @@ class AbSalesCashierAction extends Component {
 
     invoiceCardClass(invoice) {
         const classes = ["ab_cashier_invoice_card"];
-        if (invoice.id === this.state.selectedInvoiceId) {
+        if (invoice.key === this.state.selectedInvoiceKey) {
             classes.push("is-selected");
         }
-        if (invoice.id === this.state.highlightedInvoiceId) {
+        if (invoice.key === this.state.highlightedInvoiceKey) {
             classes.push("is-highlighted");
         }
         return classes.join(" ");
     }
 
-    isInvoiceNew(invoiceId) {
-        return this.newInvoiceIds.has(invoiceId);
+    isInvoiceNew(invoiceKey) {
+        return this.newInvoiceIds.has(invoiceKey);
     }
 
     formatMoney(value) {
@@ -841,14 +852,14 @@ class AbSalesCashierAction extends Component {
         if (!rows.length) {
             return;
         }
-        const currentId = this.state.highlightedInvoiceId || this.state.selectedInvoiceId;
-        let index = rows.findIndex((row) => row.id === currentId);
+        const currentKey = this.state.highlightedInvoiceKey || this.state.selectedInvoiceKey;
+        let index = rows.findIndex((row) => row.key === currentKey);
         if (index < 0) {
             index = 0;
         } else {
             index = (index + step + rows.length) % rows.length;
         }
-        this.state.highlightedInvoiceId = rows[index].id;
+        this.state.highlightedInvoiceKey = rows[index].key;
     }
 
     async openHighlightedInvoice() {
@@ -856,8 +867,8 @@ class AbSalesCashierAction extends Component {
         if (!rows.length) {
             return;
         }
-        const currentId = this.state.highlightedInvoiceId || rows[0].id;
-        await this.selectInvoice(currentId);
+        const currentKey = this.state.highlightedInvoiceKey || rows[0].key;
+        await this.selectInvoice(currentKey);
     }
 
     onKeyDown(ev) {
@@ -900,120 +911,261 @@ class AbSalesCashierAction extends Component {
         }
     }
 
-    printReceipt() {
+    _buildSnapshotPrintPayload(snapshot) {
+        const snapshotId = toNumber(snapshot?.id, 0);
+        const isReturn = snapshot?.documentType === "return";
+        return {
+            document_type: isReturn ? "return" : "sale",
+            header: {
+                id: snapshotId || "",
+                invoice_number: snapshot?.invoiceNumber || "",
+                eplus_serial: snapshot?.invoiceNumber || snapshotId || "",
+                origin_header_id: isReturn ? (toNumber(snapshot?.invoiceNumber, 0) || false) : false,
+                create_date: snapshot?.createDate || snapshot?.capturedAt || new Date().toISOString(),
+                store_name: snapshot?.storeName || "",
+                customer_name: snapshot?.customerName || "",
+                customer_phone: snapshot?.customerPhone || "",
+                bill_customer_name: snapshot?.customerName || "",
+                bill_customer_phone: snapshot?.customerPhone || "",
+                employee_name: this.state.deviceName || "",
+            },
+            lines: (snapshot?.lines || []).map((line) => ({
+                product_name: line?.productName || "",
+                product_code: line?.productCode || "",
+                qty: toNumber(line?.qty, 0),
+                qty_str: line?.qtyLabel || String(toNumber(line?.qty, 0)),
+                sell_price: toNumber(line?.sellPrice, 0),
+                net_amount: toNumber(line?.netAmount, 0),
+            })),
+        };
+    }
+
+    async _loadPrintOptions({ silent = false } = {}) {
+        try {
+            const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_get_print_options", [], {});
+            this.state.printerName = (result?.printer_name || "").trim();
+            this.state.defaultPrintFormat = result?.print_format === "pos_80mm" ? "pos_80mm" : "a4";
+            this.state.receiptHeader = result?.receipt_header || "Sales Receipt";
+            this.state.receiptFooter = result?.receipt_footer || "Thank you.";
+            const printers = (Array.isArray(result?.available_printers) ? result.available_printers : [])
+                .map((name) => String(name || "").trim())
+                .filter((name) => !!name);
+            const lower = (this.state.printerName || "").toLowerCase();
+            if (this.state.printerName && !printers.some((name) => name.toLowerCase() === lower)) {
+                printers.unshift(this.state.printerName);
+            }
+            const canonical = lower ? printers.find((name) => name.toLowerCase() === lower) : "";
+            if (canonical) {
+                this.state.printerName = canonical;
+            }
+            this.state.availablePrinters = printers;
+            return printers;
+        } catch (err) {
+            if (!silent) {
+                this.notification.add(this._rpcError(err, "Failed to load printer options."), { type: "warning" });
+            }
+            return this.state.availablePrinters || [];
+        }
+    }
+
+    async _discoverServerSharedPrinters(startIp, endIp) {
+        const startText = String(startIp || "").trim();
+        const endText = String(endIp || "").trim();
+        if (!startText || !endText) {
+            this.notification.add("Start IP and End IP are required.", { type: "warning" });
+            return this.state.availablePrinters || [];
+        }
+        try {
+            const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_discover_shared_printers", [], {
+                start_ip: startText,
+                end_ip: endText,
+            });
+            const printers = (Array.isArray(result?.available_printers) ? result.available_printers : [])
+                .map((name) => String(name || "").trim())
+                .filter((name) => !!name);
+            const current = (this.state.printerName || "").trim();
+            const lower = current.toLowerCase();
+            if (current && !printers.some((name) => name.toLowerCase() === lower)) {
+                printers.unshift(current);
+            }
+            const canonical = lower ? printers.find((name) => name.toLowerCase() === lower) : "";
+            if (canonical) {
+                this.state.printerName = canonical;
+            }
+            this.state.availablePrinters = printers;
+            const installedCount = parseInt(result?.installed_count || 0, 10) || 0;
+            const discoveredCount = parseInt(result?.discovered_count || 0, 10) || 0;
+            this.notification.add(
+                `Discovery completed. Discovered ${discoveredCount}, installed ${installedCount}.`,
+                { type: "success" }
+            );
+            return this.state.availablePrinters;
+        } catch (err) {
+            this.notification.add(this._rpcError(err, "Printer discovery failed."), { type: "danger" });
+            return this.state.availablePrinters || [];
+        }
+    }
+
+    async _saveBillWizardPrintPreferences(payload = {}) {
+        const selectedPrinter = String(
+            payload?.printerName !== undefined ? payload.printerName : (this.state.printerName || "")
+        ).trim();
+        const selectedFormat = payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4";
+        const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_set_print_preferences", [], {
+            printer_name: selectedPrinter,
+            print_format: selectedFormat,
+        });
+        this.state.printerName = (result?.printer_name || selectedPrinter || "").trim();
+        this.state.defaultPrintFormat = result?.print_format === "pos_80mm" ? "pos_80mm" : "a4";
+        const lower = (this.state.printerName || "").toLowerCase();
+        if (this.state.printerName && !this.state.availablePrinters.some((name) => String(name || "").toLowerCase() === lower)) {
+            this.state.availablePrinters = [this.state.printerName, ...(this.state.availablePrinters || [])];
+        }
+        if (this.state.printerName) {
+            const canonical = (this.state.availablePrinters || []).find((name) => String(name || "").toLowerCase() === lower);
+            if (canonical) {
+                this.state.printerName = canonical;
+            }
+        }
+        return {
+            printerName: this.state.printerName,
+            printFormat: this.state.defaultPrintFormat,
+        };
+    }
+
+    async _resolveSnapshotBillWizardRef(snapshot) {
+        const snapshotId = toNumber(snapshot?.id, 0);
+        if (!snapshotId) {
+            return false;
+        }
+        const selectedStoreId = toNumber(this.state.selectedStoreId, 0) || false;
+        const documentType = snapshot?.documentType === "return" ? "return" : "sale";
+        try {
+            const result = await this.orm.call("ab_sales_cashier_api", "get_invoice_print_ref", [], {
+                invoice_id: snapshotId,
+                store_id: selectedStoreId,
+                document_type: documentType,
+            });
+            const ref = toNumber(result?.header_ref, 0);
+            return ref || false;
+        } catch {
+            return false;
+        }
+    }
+
+    async _previewSnapshotReceipt(snapshot, payload = {}) {
+        const printPayload = this._buildSnapshotPrintPayload(snapshot);
+        await this._loadPrintOptions({ silent: true });
+        const hasPayloadFormat = Object.prototype.hasOwnProperty.call(payload || {}, "printFormat");
+        const format = hasPayloadFormat
+            ? (payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4")
+            : (this.state.defaultPrintFormat === "pos_80mm" ? "pos_80mm" : "a4");
+        try {
+            await this._saveBillWizardPrintPreferences({
+                printerName: payload?.printerName,
+                printFormat: format,
+            });
+            const headerRef = await this._resolveSnapshotBillWizardRef(snapshot);
+            const result = headerRef
+                ? await this.orm.call("ab_sales_ui_api", "bill_wizard_render_print_text", [], {
+                    header_id: headerRef,
+                    print_format: format,
+                })
+                : await this.orm.call("ab_sales_ui_api", "bill_wizard_render_print_text_from_payload", [], {
+                    payload: printPayload,
+                    print_format: format,
+                });
+            const content = String(result?.content || "").trim();
+            if (!content) {
+                this.notification.add("Nothing to preview.", { type: "warning" });
+                return;
+            }
+            const title = snapshot.documentType === "return"
+                ? "Sales Return Receipt"
+                : (this.state.receiptHeader || "Sales Receipt");
+            const html = buildBillWizardTextPreviewHtml(content, format, title);
+            const win = openBillWizardPrintWindow(html, format, { focus: true });
+            if (!win) {
+                this.notification.add("Pop-up blocked. Allow popups to print.", { type: "warning" });
+            }
+        } catch (err) {
+            this.notification.add(this._rpcError(err, "Preview failed."), { type: "danger" });
+        }
+    }
+
+    async _confirmSnapshotPrint(snapshot, payload = {}) {
+        const printPayload = this._buildSnapshotPrintPayload(snapshot);
+        const selectedPrinter = String(
+            payload?.printerName !== undefined ? payload.printerName : (this.state.printerName || "")
+        ).trim();
+        const printFormat = payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4";
+        try {
+            await this._saveBillWizardPrintPreferences({
+                printerName: selectedPrinter,
+                printFormat: printFormat,
+            });
+        } catch (err) {
+            this.notification.add(this._rpcError(err, "Failed to save print preferences."), { type: "danger" });
+            return;
+        }
+        try {
+            const headerRef = await this._resolveSnapshotBillWizardRef(snapshot);
+            const result = headerRef
+                ? await this.orm.call("ab_sales_ui_api", "bill_wizard_direct_print", [], {
+                    header_id: headerRef,
+                    print_format: printFormat,
+                    printer_name: selectedPrinter || this.state.printerName || "",
+                })
+                : await this.orm.call("ab_sales_ui_api", "bill_wizard_direct_print_from_payload", [], {
+                    payload: printPayload,
+                    print_format: printFormat,
+                    printer_name: selectedPrinter || this.state.printerName || "",
+                });
+            const finalPrinter = (result?.printer_name || selectedPrinter || this.state.printerName || "").trim();
+            this.notification.add(
+                finalPrinter
+                    ? `Print command sent to '${finalPrinter}'.`
+                    : "Print command sent to default system printer.",
+                { type: "success" }
+            );
+        } catch (err) {
+            this.notification.add(this._rpcError(err, "Direct print failed."), { type: "danger" });
+        }
+    }
+
+    async _openSnapshotPrintDialog(snapshot) {
+        await this._loadPrintOptions({ silent: true });
+        this.dialog.add(AbSalesBillWizardPrintDialog, {
+            printerName: this.state.printerName || "",
+            printFormat: this.state.defaultPrintFormat || "a4",
+            availablePrinters: this.state.availablePrinters || [],
+            onRefreshPrinters: async () => this._loadPrintOptions(),
+            onDiscoverPrinters: async (payload = {}) => this._discoverServerSharedPrinters(
+                payload?.startIp,
+                payload?.endIp,
+            ),
+            onPreview: async (payload) => {
+                await this._previewSnapshotReceipt(snapshot, payload || {});
+            },
+            onConfirm: async (payload) => {
+                await this._confirmSnapshotPrint(snapshot, payload || {});
+            },
+        });
+    }
+
+    async printReceipt() {
         const snapshot = this.state.selectedInvoiceSnapshot || this.state.lastSavedSnapshot;
         if (!snapshot) {
-            this.notification.add("اختر فاتورة أولاً للطباعة.", { type: "warning" });
+            this.notification.add("Select invoice first for printing.", { type: "warning" });
             return;
         }
         if (!snapshot.lines?.length) {
-            this.notification.add("لا توجد أصناف للطباعة.", { type: "warning" });
+            this.notification.add("No items to print.", { type: "warning" });
             return;
         }
-        const html = this.buildReceiptHtml(snapshot);
-        const printWindow = window.open("", "_blank", "width=420,height=860");
-        if (!printWindow) {
-            this.notification.add("Pop-up blocked. Allow popups to print.", { type: "warning" });
-            return;
-        }
-        printWindow.document.open();
-        printWindow.document.write(html);
-        printWindow.document.close();
+        await this._openSnapshotPrintDialog(snapshot);
     }
 
-    buildReceiptHtml(snapshot) {
-        const linesHtml = (snapshot.lines || [])
-            .map(
-                (line) => `
-                <tr>
-                    <td class="i-name">
-                        <div>${escapeHtml(line.productName || "")}</div>
-                        <small>${escapeHtml(line.productCode || "")}</small>
-                    </td>
-                    <td class="i-qty">${escapeHtml(this.formatQty(line.qty))}</td>
-                    <td class="i-price">${escapeHtml(this.formatMoney(line.sellPrice))}</td>
-                    <td class="i-total">${escapeHtml(this.formatMoney(line.netAmount))}</td>
-                </tr>
-            `
-            )
-            .join("");
-        const headerText = formatReceiptText(this.state.receiptHeader || "Sales Receipt");
-        const footerText = formatReceiptText(this.state.receiptFooter || "Thank you.");
-        const printDate = this.formatDateTime(new Date());
-        const customerName = snapshot.customerName || "";
-        const customerPhone = snapshot.customerPhone || "";
-        return `
-<!doctype html>
-<html>
-<head>
-    <meta charset="utf-8"/>
-    <title>Receipt</title>
-    <style>
-        @page { size: 80mm auto; margin: 4mm; }
-        html, body { margin: 0; padding: 0; width: 80mm; }
-        body { font-family: "Courier New", monospace; color: #111; font-size: 11px; }
-        .receipt { width: 100%; }
-        .title { font-weight: 700; text-align: center; margin-bottom: 4px; font-size: 14px; }
-        .meta { display: flex; flex-direction: column; gap: 2px; font-size: 10px; margin-bottom: 6px; }
-        .row { display: flex; justify-content: space-between; gap: 6px; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 2px 0; font-size: 10px; }
-        th { border-bottom: 1px solid #333; text-align: left; }
-        .i-name { width: 47%; }
-        .i-qty { width: 12%; text-align: right; }
-        .i-price { width: 18%; text-align: right; }
-        .i-total { width: 23%; text-align: right; }
-        .line { border-top: 1px dashed #666; margin: 6px 0; }
-        .totals { margin-top: 6px; }
-        .t-row { display: flex; justify-content: space-between; }
-        .t-row.total { font-size: 12px; font-weight: 700; }
-        .footer { margin-top: 8px; text-align: center; font-size: 10px; }
-    </style>
-</head>
-<body>
-    <div class="receipt">
-        <div class="title">${headerText}</div>
-        <div class="meta">
-            <div class="row"><span>Invoice</span><span>${escapeHtml(snapshot.invoiceNumber)}</span></div>
-            <div class="row"><span>Date</span><span>${escapeHtml(printDate)}</span></div>
-            <div class="row"><span>Store</span><span>${escapeHtml(snapshot.storeName || "-")}</span></div>
-            <div class="row"><span>Cashier Device</span><span>${escapeHtml(this.state.deviceName || "-")}</span></div>
-            <div class="row"><span>Printer</span><span>${escapeHtml(this.state.printerName || "-")}</span></div>
-            ${customerName ? `<div class="row"><span>Customer</span><span>${escapeHtml(customerName)}</span></div>` : ""}
-            ${customerPhone ? `<div class="row"><span>Phone</span><span>${escapeHtml(customerPhone)}</span></div>` : ""}
-        </div>
-        <div class="line"></div>
-        <table>
-            <thead>
-                <tr>
-                    <th>Item</th>
-                    <th class="i-qty">Qty</th>
-                    <th class="i-price">Price</th>
-                    <th class="i-total">Total</th>
-                </tr>
-            </thead>
-            <tbody>${linesHtml}</tbody>
-        </table>
-        <div class="line"></div>
-        <div class="totals">
-            <div class="t-row"><span>Items</span><span>${escapeHtml(snapshot.lineCount || snapshot.lines.length)}</span></div>
-            <div class="t-row total"><span>Total</span><span>${escapeHtml(this.formatMoney(snapshot.totalAmount))}</span></div>
-        </div>
-        <div class="footer">${footerText}</div>
-    </div>
-    <script>
-        window.onload = function () {
-            window.focus();
-            window.print();
-        };
-        window.onafterprint = function () {
-            window.close();
-        };
-    </script>
-</body>
-</html>
-`;
-    }
 }
 
 registry.category("actions").add("ab_sales.cashier", AbSalesCashierAction);

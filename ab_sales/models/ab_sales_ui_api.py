@@ -1,9 +1,19 @@
 # -*- coding: utf-8 -*-
 
+import os
+import shutil
+import subprocess
+import tempfile
+import ipaddress
+import socket
+import json
+import re
+from pathlib import Path
 from datetime import timedelta
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
+from odoo.tools.misc import find_in_path
 
 
 class AbSalesUiApi(models.TransientModel):
@@ -17,7 +27,18 @@ class AbSalesUiApi(models.TransientModel):
     _POS_UI_SETTINGS_DEFAULTS = {
         "productHasBalanceOnly": True,
         "productHasPosBalanceOnly": True,
+        "bill_wizard_printer_id": 0,
+        "bill_wizard_printer_name": "",
+        "bill_wizard_print_format": "a4",
     }
+
+    @api.model
+    def _find_required_binary(self, binary_name):
+        try:
+            return find_in_path(binary_name)
+        except IOError:
+            raise UserError(_("Direct print is not available on this server (missing '%s').") % binary_name)
+
     @api.model
     def get_printer_settings(self):
         config = self.env["ir.config_parameter"].sudo()
@@ -43,6 +64,839 @@ class AbSalesUiApi(models.TransientModel):
         if receipt_footer is not None:
             config.set_param(self._POS_RECEIPT_FOOTER_PARAM, (receipt_footer or "").strip())
         return self.get_printer_settings()
+
+    @api.model
+    def _list_available_printer_names(self):
+        names = []
+
+        if os.name == "nt":
+            try:
+                import win32print  # type: ignore
+
+                flags = win32print.PRINTER_ENUM_LOCAL | win32print.PRINTER_ENUM_CONNECTIONS
+                for row in win32print.EnumPrinters(flags):
+                    name = row[2] if len(row) > 2 else ""
+                    if name:
+                        names.append(str(name).strip())
+            except Exception:
+                try:
+                    result = subprocess.run(
+                        [
+                            "powershell",
+                            "-NoProfile",
+                            "-Command",
+                            "Get-Printer | Select-Object -ExpandProperty Name",
+                        ],
+                        capture_output=True,
+                        text=True,
+                        timeout=5,
+                        check=False,
+                    )
+                    if result.returncode == 0:
+                        for line in (result.stdout or "").splitlines():
+                            name = (line or "").strip()
+                            if name:
+                                names.append(name)
+                except Exception:
+                    pass
+        else:
+            try:
+                if shutil.which("lpstat"):
+                    result = subprocess.run(
+                        ["lpstat", "-a"],
+                        capture_output=True,
+                        text=True,
+                        timeout=5,
+                        check=False,
+                    )
+                    if result.returncode == 0:
+                        for line in (result.stdout or "").splitlines():
+                            text = (line or "").strip()
+                            if not text:
+                                continue
+                            name = text.split()[0]
+                            if name:
+                                names.append(name)
+            except Exception:
+                pass
+
+        return self._bill_wizard_normalize_printer_names(names)
+
+    @api.model
+    def _bill_wizard_normalize_printer_names(self, names):
+        if isinstance(names, str):
+            names = [names]
+        elif not isinstance(names, (list, tuple, set)):
+            names = [names] if names else []
+        seen = set()
+        unique = []
+        for name in names:
+            normalized = str(name or "").strip()
+            if not normalized:
+                continue
+            key = normalized.casefold()
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(normalized)
+        unique.sort(key=lambda n: n.casefold())
+        return unique
+
+    @api.model
+    def _bill_wizard_expand_ip_range(self, start_ip, end_ip, max_hosts=256):
+        try:
+            start_addr = ipaddress.ip_address(str(start_ip or "").strip())
+            end_addr = ipaddress.ip_address(str(end_ip or "").strip())
+        except ValueError:
+            raise UserError(_("Invalid IP range."))
+        if start_addr.version != 4 or end_addr.version != 4:
+            raise UserError(_("Only IPv4 ranges are supported."))
+        start_int = int(start_addr)
+        end_int = int(end_addr)
+        if end_int < start_int:
+            start_int, end_int = end_int, start_int
+        count = end_int - start_int + 1
+        if count > int(max_hosts or 256):
+            raise UserError(_("IP range is too large. Maximum is %s addresses.") % int(max_hosts or 256))
+        return [str(ipaddress.IPv4Address(num)) for num in range(start_int, end_int + 1)]
+
+    @api.model
+    def _bill_wizard_windows_discover_and_install_shared(self, start_ip, end_ip):
+        script = r"""
+$start=$env:AB_SCAN_START
+$end=$env:AB_SCAN_END
+function IpToInt($ip) {
+  $parts = $ip.Split('.')
+  if ($parts.Count -ne 4) { return 0 }
+  return ([int]$parts[0] -shl 24) -bor ([int]$parts[1] -shl 16) -bor ([int]$parts[2] -shl 8) -bor [int]$parts[3]
+}
+function IntToIp($intValue) {
+  $a = ($intValue -shr 24) -band 255
+  $b = ($intValue -shr 16) -band 255
+  $c = ($intValue -shr 8) -band 255
+  $d = $intValue -band 255
+  return "$a.$b.$c.$d"
+}
+$discovered = New-Object System.Collections.Generic.List[string]
+$installed = New-Object System.Collections.Generic.List[string]
+$existing = @{}
+try {
+  Get-Printer -ErrorAction SilentlyContinue | ForEach-Object {
+    $name = [string]$_.Name
+    if (-not [string]::IsNullOrWhiteSpace($name)) { $existing[$name.ToLowerInvariant()] = $true }
+  }
+} catch {}
+$startInt = IpToInt $start
+$endInt = IpToInt $end
+if ($endInt -lt $startInt) {
+  $tmp = $startInt
+  $startInt = $endInt
+  $endInt = $tmp
+}
+for ($i = $startInt; $i -le $endInt; $i++) {
+  $ip = IntToIp $i
+  $rows = @()
+  try {
+    $rows = Get-CimInstance Win32_Printer -ComputerName $ip -ErrorAction Stop |
+      Where-Object { $_.Shared -and -not [string]::IsNullOrWhiteSpace($_.ShareName) }
+  } catch {}
+  foreach ($row in $rows) {
+    $share = [string]$row.ShareName
+    if ([string]::IsNullOrWhiteSpace($share)) { continue }
+    $conn = "\\{0}\{1}" -f $ip, $share
+    if (-not $discovered.Contains($conn)) { $discovered.Add($conn) }
+    $key = $conn.ToLowerInvariant()
+    if (-not $existing.ContainsKey($key)) {
+      try {
+        Add-Printer -ConnectionName $conn -ErrorAction Stop | Out-Null
+        $existing[$key] = $true
+        if (-not $installed.Contains($conn)) { $installed.Add($conn) }
+      } catch {}
+    }
+  }
+}
+@{
+  discovered = @($discovered)
+  installed = @($installed)
+} | ConvertTo-Json -Compress -Depth 5
+"""
+        env = os.environ.copy()
+        env["AB_SCAN_START"] = str(start_ip or "").strip()
+        env["AB_SCAN_END"] = str(end_ip or "").strip()
+        result = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", script],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env=env,
+            timeout=180,
+            check=False,
+        )
+        if result.returncode != 0:
+            err = (result.stderr or result.stdout or "").strip()
+            raise UserError(_("Printer discovery failed: %s") % (err or _("PowerShell command failed.")))
+        payload = {}
+        try:
+            payload = json.loads((result.stdout or "").strip() or "{}")
+        except Exception:
+            payload = {}
+        discovered = self._bill_wizard_normalize_printer_names(payload.get("discovered") or [])
+        installed = self._bill_wizard_normalize_printer_names(payload.get("installed") or [])
+        return discovered, installed
+
+    @api.model
+    def _bill_wizard_linux_printer_exists(self, queue_name):
+        if not shutil.which("lpstat"):
+            return False
+        result = subprocess.run(
+            ["lpstat", "-p", str(queue_name or "").strip()],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        return result.returncode == 0
+
+    @api.model
+    def _bill_wizard_port_open(self, ip_text, port, timeout=0.35):
+        try:
+            with socket.create_connection((str(ip_text or "").strip(), int(port)), timeout=float(timeout or 0.35)):
+                return True
+        except Exception:
+            return False
+
+    @api.model
+    def _bill_wizard_linux_install_queue(self, queue_name, device_uri, model_name):
+        if self._bill_wizard_linux_printer_exists(queue_name):
+            return False
+        result = subprocess.run(
+            ["lpadmin", "-p", queue_name, "-E", "-v", device_uri, "-m", model_name],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        if result.returncode != 0:
+            return False
+        return True
+
+    @api.model
+    def _bill_wizard_linux_safe_queue_name(self, prefix, ip_text, suffix=""):
+        raw = f"{prefix}_{str(ip_text or '').replace('.', '_')}_{str(suffix or '')}"
+        clean = re.sub(r"[^A-Za-z0-9_]+", "_", raw).strip("_")
+        return clean[:60] if clean else f"{prefix}_queue"
+
+    @api.model
+    def _bill_wizard_linux_smb_printer_shares(self, ip_text):
+        if not shutil.which("smbclient"):
+            return []
+        target = f"//{str(ip_text or '').strip()}"
+        result = subprocess.run(
+            ["smbclient", "-N", "-L", target],
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+        )
+        if result.returncode != 0:
+            return []
+        shares = []
+        for line in (result.stdout or "").splitlines():
+            text = str(line or "").rstrip()
+            if not text:
+                continue
+            parts = re.split(r"\s{2,}", text.strip())
+            if len(parts) < 2:
+                continue
+            share_name = str(parts[0] or "").strip()
+            share_type = str(parts[1] or "").strip().lower()
+            if share_name and "printer" in share_type:
+                shares.append(share_name)
+        return self._bill_wizard_normalize_printer_names(shares)
+
+    @api.model
+    def _bill_wizard_linux_discover_and_install_shared(self, ip_list):
+        if not shutil.which("lpadmin"):
+            raise UserError(_("Printer discovery is not available on this server (missing lpadmin)."))
+        discovered = []
+        installed = []
+        for ip_text in ip_list:
+            safe_ip = str(ip_text or "").strip()
+            if not safe_ip:
+                continue
+            queue_suffix = safe_ip.replace(".", "_")
+            smb_shares = self._bill_wizard_linux_smb_printer_shares(safe_ip)
+            for share in smb_shares:
+                queue = self._bill_wizard_linux_safe_queue_name("NET_SMB", safe_ip, share)
+                discovered.append(queue)
+                if self._bill_wizard_linux_install_queue(queue, f"smb://{safe_ip}/{share}", "raw"):
+                    installed.append(queue)
+            if self._bill_wizard_port_open(safe_ip, 631):
+                queue = f"NET_IPP_{queue_suffix}"
+                discovered.append(queue)
+                if self._bill_wizard_linux_install_queue(queue, f"ipp://{safe_ip}/ipp/print", "everywhere"):
+                    installed.append(queue)
+                continue
+            if self._bill_wizard_port_open(safe_ip, 9100):
+                queue = f"NET_RAW_{queue_suffix}"
+                discovered.append(queue)
+                if self._bill_wizard_linux_install_queue(queue, f"socket://{safe_ip}:9100", "raw"):
+                    installed.append(queue)
+        return (
+            self._bill_wizard_normalize_printer_names(discovered),
+            self._bill_wizard_normalize_printer_names(installed),
+        )
+
+    @api.model
+    def bill_wizard_discover_shared_printers(self, start_ip="", end_ip=""):
+        ip_list = self._bill_wizard_expand_ip_range(start_ip, end_ip, max_hosts=256)
+        if os.name == "nt":
+            discovered, installed = self._bill_wizard_windows_discover_and_install_shared(start_ip, end_ip)
+        else:
+            discovered, installed = self._bill_wizard_linux_discover_and_install_shared(ip_list)
+        return {
+            "ok": True,
+            "discovered_count": len(discovered),
+            "installed_count": len(installed),
+            "discovered_printers": discovered,
+            "installed_printers": installed,
+            "available_printers": self._list_available_printer_names(),
+        }
+
+    @api.model
+    def bill_wizard_get_print_options(self):
+        settings = self.get_printer_settings()
+        user_settings = self._bill_wizard_get_user_print_preferences()
+        printers = self.env["ab_printer"].sudo().get_active_printers()
+        selected_printer = self._bill_wizard_resolve_selected_printer(
+            printer_id=user_settings.get("printer_id"),
+            printer_name=user_settings.get("printer_name"),
+            print_format=user_settings.get("print_format"),
+        )
+        selected_name = selected_printer.build_display_label() if selected_printer else (
+            user_settings.get("printer_name") or settings.get("printer_name") or ""
+        )
+        selected_format = (
+            selected_printer.paper_size if selected_printer and selected_printer.paper_size in ("pos_80mm", "a4")
+            else user_settings.get("print_format")
+        ) or "a4"
+        return {
+            "printer_id": selected_printer.id if selected_printer else 0,
+            "printer_name": selected_name,
+            "print_format": "pos_80mm" if selected_format == "pos_80mm" else "a4",
+            "receipt_header": settings.get("receipt_header") or "Sales Receipt",
+            "receipt_footer": settings.get("receipt_footer") or "Thank you.",
+            "available_printers": [rec.build_display_label() for rec in printers],
+            "available_printer_records": printers.to_print_payload(),
+            "default_printer_id": selected_printer.id if selected_printer else 0,
+        }
+
+    @api.model
+    def _bill_wizard_get_user_print_preferences(self):
+        self._require_models("ab_sales_pos_settings")
+        settings_model = self.env["ab_sales_pos_settings"].sudo()
+        record = settings_model.search([("user_id", "=", self.env.uid)], limit=1)
+        payload = self._normalize_pos_ui_settings(record.settings_json if record else {})
+        print_format = "pos_80mm" if payload.get("bill_wizard_print_format") == "pos_80mm" else "a4"
+        printer_name = str(payload.get("bill_wizard_printer_name") or "").strip()
+        try:
+            printer_id = int(payload.get("bill_wizard_printer_id") or 0)
+        except Exception:
+            printer_id = 0
+
+        return {
+            "printer_id": printer_id,
+            "printer_name": printer_name,
+            "print_format": print_format,
+        }
+
+    @api.model
+    def _bill_wizard_resolve_selected_printer(self, printer_id=0, printer_name="", print_format="a4", allow_fallback=True):
+        Printer = self.env["ab_printer"].sudo()
+        try:
+            printer_id_int = int(printer_id or 0)
+        except Exception:
+            printer_id_int = 0
+        selected = Printer.browse(printer_id_int).exists()
+        if selected and selected.active:
+            return selected
+        if printer_name:
+            name_lower = str(printer_name or "").strip().lower()
+            active = Printer.get_active_printers()
+            matched = active.filtered(lambda p: p.build_display_label().lower() == name_lower)
+            if matched:
+                return matched[:1]
+        if not allow_fallback:
+            return Printer
+        preferred_size = "pos_80mm" if str(print_format or "").strip() == "pos_80mm" else "a4"
+        return Printer.get_default_printer(preferred_size) or Printer.get_default_printer()
+
+    @api.model
+    def bill_wizard_set_print_preferences(self, printer_name="", print_format="a4", printer_id=0):
+        self._require_models("ab_sales_pos_settings")
+        settings_model = self.env["ab_sales_pos_settings"].sudo()
+        record = settings_model.search([("user_id", "=", self.env.uid)], limit=1)
+        normalized = self._normalize_pos_ui_settings(record.settings_json if record else {})
+        try:
+            printer_id_int = int(printer_id or 0)
+        except Exception:
+            printer_id_int = 0
+        has_explicit_printer = bool(printer_id_int or str(printer_name or "").strip())
+        selected_printer = self._bill_wizard_resolve_selected_printer(
+            printer_id=printer_id_int,
+            printer_name=printer_name,
+            print_format=print_format,
+            allow_fallback=has_explicit_printer,
+        )
+        normalized["bill_wizard_printer_id"] = selected_printer.id if selected_printer else 0
+        normalized["bill_wizard_printer_name"] = (
+            selected_printer.build_display_label() if selected_printer else str(printer_name or "").strip()
+        )
+        normalized["bill_wizard_print_format"] = (
+            selected_printer.paper_size if selected_printer and selected_printer.paper_size in ("pos_80mm", "a4")
+            else ("pos_80mm" if str(print_format or "").strip() == "pos_80mm" else "a4")
+        )
+        now = fields.Datetime.now()
+        if record:
+            record.write(
+                {
+                    "settings_json": normalized,
+                    "last_synced_at": now,
+                }
+            )
+        else:
+            record = settings_model.create(
+                {
+                    "user_id": self.env.uid,
+                    "settings_version": 1,
+                    "last_synced_at": now,
+                    "settings_json": normalized,
+                }
+            )
+        return {
+            "printer_id": normalized["bill_wizard_printer_id"],
+            "printer_name": normalized["bill_wizard_printer_name"],
+            "print_format": normalized["bill_wizard_print_format"],
+        }
+
+    @api.model
+    def _direct_print_text(self, text_content, printer_name=""):
+        content = str(text_content or "").strip()
+        if not content:
+            raise UserError(_("Nothing to print."))
+
+        printer_name = str(printer_name or "").strip()
+        if os.name == "nt":
+            ps_script = (
+                "[Console]::InputEncoding = [System.Text.Encoding]::UTF8; "
+                "$printer=$env:AB_PRINT_PRINTER; "
+                "$content=[Console]::In.ReadToEnd(); "
+                "if ([string]::IsNullOrWhiteSpace($content)) { throw 'Nothing to print.' }; "
+                "if ([string]::IsNullOrWhiteSpace($printer)) { "
+                "  $content | Out-Printer "
+                "} else { "
+                "  $content | Out-Printer -Name $printer "
+                "}"
+            )
+            env = os.environ.copy()
+            env["AB_PRINT_PRINTER"] = printer_name
+            result = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-Command",
+                    ps_script,
+                ],
+                input=content + "\n",
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=env,
+                timeout=25,
+                check=False,
+            )
+            if result.returncode != 0:
+                err = (result.stderr or result.stdout or "").strip()
+                raise UserError(_("Direct print failed: %s") % (err or _("PowerShell print command failed.")))
+        else:
+            if not shutil.which("lp"):
+                raise UserError(_("Direct print is not available on this server (missing 'lp')."))
+            cmd = ["lp"]
+            if printer_name:
+                cmd.extend(["-d", printer_name])
+
+            # thermal_slk fallback uses CP1256 bytes. Keep UTF-8 for other printers.
+            encoding_name = "cp1256" if printer_name.lower() == "thermal_slk" else "utf-8"
+            payload = (content + "\n").encode(encoding_name, errors="replace")
+            result = subprocess.run(
+                cmd,
+                input=payload,
+                capture_output=True,
+                text=False,
+                timeout=25,
+                check=False,
+            )
+            if result.returncode != 0:
+                err_bytes = result.stderr or result.stdout or b""
+                err = err_bytes.decode("utf-8", errors="replace").strip()
+                raise UserError(_("Direct print failed: %s") % (err or _("lp command failed.")))
+
+        return {"ok": True}
+
+    @api.model
+    def _direct_print_linux_escpos_bin(self, html_content, printer_name=""):
+        if os.name == "nt":
+            raise UserError(_("ESC/POS binary print is only supported on Linux servers."))
+
+        content = str(html_content or "").strip()
+        if not content:
+            raise UserError(_("Nothing to print."))
+
+        wkhtmltoimage_bin = self._find_required_binary("wkhtmltoimage")
+        lp_bin = self._find_required_binary("lp")
+
+        try:
+            from escpos.printer import File as EscposFile  # type: ignore
+        except Exception as exc:
+            raise UserError(_(
+                "Python package 'python-escpos' is required for ESC/POS binary printing: %s"
+            ) % str(exc))
+        try:
+            from PIL import Image, ImageChops, ImageOps  # type: ignore
+        except Exception as exc:
+            raise UserError(_("Python package 'Pillow' is required for POS image processing: %s") % str(exc))
+
+        with tempfile.TemporaryDirectory(prefix="odoo_print_bin_") as tmpdir:
+            workdir = Path(tmpdir)
+            html_file = workdir / "receipt.html"
+            raw_png = workdir / "receipt-raw.png"
+            final_png = workdir / "receipt-final.png"
+            escpos_bin = workdir / "receipt-print.bin"
+
+            html_file.write_text(content, encoding="utf-8")
+
+            image_result = subprocess.run(
+                [
+                    wkhtmltoimage_bin,
+                    "--encoding",
+                    "utf-8",
+                    "--format",
+                    "png",
+                    "--quality",
+                    "100",
+                    "--enable-local-file-access",
+                    "--width",
+                    "512",
+                    str(html_file),
+                    str(raw_png),
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=60,
+                check=False,
+            )
+            if image_result.returncode != 0:
+                err = (image_result.stderr or image_result.stdout or "").strip()
+                raise UserError(_("Direct print failed: %s") % (err or _("wkhtmltoimage command failed.")))
+
+            if not raw_png.exists():
+                raise UserError(_("Direct print failed: receipt image was not generated."))
+
+            try:
+                side_padding_px = 0
+                extra_bottom_px = 24
+
+                with Image.open(raw_png) as image:
+                    image = image.convert("RGB")
+                    white_bg = Image.new("RGB", image.size, "white")
+                    diff = ImageChops.difference(image, white_bg)
+                    bbox = diff.getbbox()
+                    if bbox:
+                        _left, top, _right, bottom = bbox
+                        image = image.crop((0, top, image.width, bottom))
+                    image = ImageOps.expand(
+                        image,
+                        border=(side_padding_px, 0, side_padding_px, extra_bottom_px),
+                        fill="white",
+                    )
+                    image.save(final_png, format="PNG")
+            except Exception as exc:
+                raise UserError(_("Direct print failed while processing POS image: %s") % str(exc))
+
+            try:
+                printer = EscposFile(str(escpos_bin))
+                printer.image(str(final_png))
+                printer.cut()
+                printer.close()
+            except Exception as exc:
+                raise UserError(_("Direct print failed while building ESC/POS binary: %s") % str(exc))
+
+            lp_cmd = [lp_bin]
+            selected_printer = str(printer_name or "").strip()
+            if selected_printer:
+                lp_cmd.extend(["-d", selected_printer])
+            lp_cmd.append(str(escpos_bin))
+            lp_result = subprocess.run(
+                lp_cmd,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=40,
+                check=False,
+            )
+            if lp_result.returncode != 0:
+                err = (lp_result.stderr or lp_result.stdout or "").strip()
+                raise UserError(_("Direct print failed: %s") % (err or _("lp command failed.")))
+
+        return {"ok": True}
+
+    @api.model
+    def _direct_print_html(self, html_content, printer_name="", print_format="a4"):
+        content = str(html_content or "").strip()
+        if not content:
+            raise UserError(_("Nothing to print."))
+
+        printer_name = str(printer_name or "").strip()
+        if os.name != "nt":
+            fmt = "pos_80mm" if str(print_format or "").strip() == "pos_80mm" else "a4"
+            if fmt == "pos_80mm":
+                return self._direct_print_linux_escpos_bin(
+                    content,
+                    printer_name=printer_name,
+                )
+
+            if not shutil.which("wkhtmltopdf"):
+                raise UserError(_("HTML direct print is not available on this server (missing 'wkhtmltopdf')."))
+            if not shutil.which("lp"):
+                raise UserError(_("Direct print is not available on this server (missing 'lp')."))
+            if printer_name:
+                queue_info = subprocess.run(
+                    ["lpoptions", "-p", printer_name],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=10,
+                    check=False,
+                )
+                queue_text = (queue_info.stdout or "") + "\n" + (queue_info.stderr or "")
+                if "local raw printer" in queue_text.lower():
+                    raise UserError(_(
+                        "Printer '%s' is a raw queue. HTML/PDF print is blocked to avoid binary garbage output. "
+                        "Use text print or configure a non-raw driver queue."
+                    ) % printer_name)
+
+            temp_html_path = ""
+            temp_pdf_path = ""
+            try:
+                with tempfile.NamedTemporaryFile(mode="w", suffix=".html", delete=False, encoding="utf-8") as temp_html:
+                    temp_html.write(content)
+                    temp_html_path = temp_html.name
+                fd, temp_pdf_path = tempfile.mkstemp(suffix=".pdf")
+                os.close(fd)
+
+                pdf_result = subprocess.run(
+                    [
+                        "wkhtmltopdf",
+                        "--encoding",
+                        "utf-8",
+                        "--quiet",
+                        temp_html_path,
+                        temp_pdf_path,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=60,
+                    check=False,
+                )
+                if pdf_result.returncode != 0:
+                    err = (pdf_result.stderr or pdf_result.stdout or "").strip()
+                    raise UserError(_("Direct print failed: %s") % (err or _("wkhtmltopdf command failed.")))
+
+                lp_cmd = ["lp"]
+                if printer_name:
+                    lp_cmd.extend(["-d", printer_name])
+                lp_cmd.append(temp_pdf_path)
+                lp_result = subprocess.run(
+                    lp_cmd,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    timeout=40,
+                    check=False,
+                )
+                if lp_result.returncode != 0:
+                    err = (lp_result.stderr or lp_result.stdout or "").strip()
+                    raise UserError(_("Direct print failed: %s") % (err or _("lp command failed.")))
+            finally:
+                if temp_html_path and os.path.exists(temp_html_path):
+                    try:
+                        os.unlink(temp_html_path)
+                    except Exception:
+                        pass
+                if temp_pdf_path and os.path.exists(temp_pdf_path):
+                    try:
+                        os.unlink(temp_pdf_path)
+                    except Exception:
+                        pass
+            return {"ok": True}
+
+        temp_path = ""
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", suffix=".html", delete=False, encoding="utf-8") as temp_file:
+                temp_file.write(content)
+                temp_path = temp_file.name
+
+            ps_script = (
+                "$printer=$env:AB_PRINT_PRINTER; "
+                "$path=$env:AB_PRINT_HTML; "
+                "if ([string]::IsNullOrWhiteSpace($path) -or -not (Test-Path -LiteralPath $path)) { throw 'Print file not found.' }; "
+                "$oldDefault=''; "
+                "$network=$null; "
+                "$pageSetupKey='HKCU:\\Software\\Microsoft\\Internet Explorer\\PageSetup'; "
+                "$oldHeader=$null; "
+                "$oldFooter=$null; "
+                "try { "
+                "  if (Test-Path -LiteralPath $pageSetupKey) { "
+                "    $pageSetup = Get-ItemProperty -Path $pageSetupKey -ErrorAction SilentlyContinue; "
+                "    $oldHeader = $pageSetup.header; "
+                "    $oldFooter = $pageSetup.footer; "
+                "    Set-ItemProperty -Path $pageSetupKey -Name header -Value ''; "
+                "    Set-ItemProperty -Path $pageSetupKey -Name footer -Value ''; "
+                "  }; "
+                "  if (-not [string]::IsNullOrWhiteSpace($printer)) { "
+                "    $current = Get-CimInstance Win32_Printer -Filter \"Default=True\" | Select-Object -First 1; "
+                "    if ($current) { $oldDefault = $current.Name }; "
+                "    $network = New-Object -ComObject WScript.Network; "
+                "    $network.SetDefaultPrinter($printer); "
+                "  }; "
+                "  Add-Type -AssemblyName System.Windows.Forms; "
+                "  $script:printed = $false; "
+                "  $script:printErr = ''; "
+                "  $isVirtual = $false; "
+                "  if (-not [string]::IsNullOrWhiteSpace($printer)) { "
+                "    $pn = $printer.ToLowerInvariant(); "
+                "    if ($pn.Contains('pdf') -or $pn.Contains('xps') -or $pn.Contains('onenote') -or $pn.Contains('fax')) { "
+                "      $isVirtual = $true; "
+                "    } "
+                "  }; "
+                "  $browser = New-Object System.Windows.Forms.WebBrowser; "
+                "  $browser.ScriptErrorsSuppressed = $true; "
+                "  $handler = [System.Windows.Forms.WebBrowserDocumentCompletedEventHandler]{ "
+                "    param($sender,$args) "
+                "    if ($sender.ReadyState -eq [System.Windows.Forms.WebBrowserReadyState]::Complete -and -not $script:printed) { "
+                "      try { "
+                "        Start-Sleep -Milliseconds 300; "
+                "        if ($isVirtual) { "
+                "          $ok = $sender.ShowPrintDialog(); "
+                "          if (-not $ok) { $script:printErr = 'Print canceled.' } "
+                "        } else { "
+                "          $sender.Print(); "
+                "        } "
+                "      } catch { "
+                "        $script:printErr = $_.Exception.Message; "
+                "      } finally { "
+                "        $script:printed = $true; "
+                "      } "
+                "    } "
+                "  }; "
+                "  $browser.add_DocumentCompleted($handler); "
+                "  $uri = [System.Uri]::new($path).AbsoluteUri; "
+                "  $browser.Navigate($uri); "
+                "  $sw = [System.Diagnostics.Stopwatch]::StartNew(); "
+                "  while (-not $script:printed -and $sw.Elapsed.TotalSeconds -lt 20) { "
+                "    [System.Windows.Forms.Application]::DoEvents(); "
+                "    Start-Sleep -Milliseconds 100; "
+                "  }; "
+                "  if (-not $script:printed) { throw 'HTML print timeout.' }; "
+                "  if (-not [string]::IsNullOrWhiteSpace($script:printErr)) { throw $script:printErr }; "
+                "  Start-Sleep -Milliseconds 1000; "
+                "} finally { "
+                "  if (Test-Path -LiteralPath $pageSetupKey) { "
+                "    if ($null -ne $oldHeader) { try { Set-ItemProperty -Path $pageSetupKey -Name header -Value $oldHeader } catch {} }; "
+                "    if ($null -ne $oldFooter) { try { Set-ItemProperty -Path $pageSetupKey -Name footer -Value $oldFooter } catch {} }; "
+                "  }; "
+                "  if ($network -and $oldDefault -and ($oldDefault -ne $printer)) { "
+                "    try { $network.SetDefaultPrinter($oldDefault) } catch {} "
+                "  } "
+                "}"
+            )
+
+            env = os.environ.copy()
+            env["AB_PRINT_PRINTER"] = printer_name
+            env["AB_PRINT_HTML"] = temp_path
+            result = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-Sta",
+                    "-Command",
+                    ps_script,
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                env=env,
+                timeout=40,
+                check=False,
+            )
+            if result.returncode != 0:
+                err = (result.stderr or result.stdout or "").strip()
+                raise UserError(_("Direct print failed: %s") % (err or _("PowerShell HTML print command failed.")))
+        finally:
+            if temp_path and os.path.exists(temp_path):
+                try:
+                    os.unlink(temp_path)
+                except Exception:
+                    pass
+
+        return {"ok": True}
+
+    @api.model
+    def _direct_print_pos_cut(self, printer_name=""):
+        if os.name != "nt":
+            return {"ok": False}
+        try:
+            import win32print  # type: ignore
+        except Exception:
+            return {"ok": False}
+
+        target_printer = str(printer_name or "").strip()
+        if not target_printer:
+            try:
+                target_printer = str(win32print.GetDefaultPrinter() or "").strip()
+            except Exception:
+                target_printer = ""
+        if not target_printer:
+            return {"ok": False}
+
+        printer_handle = None
+        doc_started = False
+        try:
+            printer_handle = win32print.OpenPrinter(target_printer)
+            win32print.StartDocPrinter(printer_handle, 1, ("Odoo POS Cut", None, "RAW"))
+            doc_started = True
+            # Cut only, no extra paper feed, to avoid blank tail output.
+            win32print.WritePrinter(printer_handle, b"\x1dV\x00")
+            win32print.EndDocPrinter(printer_handle)
+            doc_started = False
+        except Exception:
+            pass
+        finally:
+            if doc_started and printer_handle:
+                try:
+                    win32print.EndDocPrinter(printer_handle)
+                except Exception:
+                    pass
+            if printer_handle:
+                try:
+                    win32print.ClosePrinter(printer_handle)
+                except Exception:
+                    pass
+
+        return {"ok": True}
 
     @api.model
     def _normalize_pos_ui_settings(self, settings):
@@ -343,11 +1197,11 @@ class AbSalesUiApi(models.TransientModel):
         if not header:
             return ""
         phone = (
-            header.bill_customer_phone
-            or header.customer_phone
-            or header.customer_mobile
-            or header.new_customer_phone
-            or ""
+                header.bill_customer_phone
+                or header.customer_phone
+                or header.customer_mobile
+                or header.new_customer_phone
+                or ""
         )
         return self._normalize_phone(phone)
 
@@ -550,14 +1404,14 @@ class AbSalesUiApi(models.TransientModel):
 
     @api.model
     def search_products(
-        self,
-        query="",
-        limit=60,
-        has_balance=True,
-        has_pos_balance=False,
-        header_id=None,
-        store_id=None,
-        customer_phone=None,
+            self,
+            query="",
+            limit=60,
+            has_balance=True,
+            has_pos_balance=False,
+            header_id=None,
+            store_id=None,
+            customer_phone=None,
     ):
         self._require_models("ab_product", "ab_product_uom")
         Product = self.env["ab_product"]
@@ -858,14 +1712,14 @@ class AbSalesUiApi(models.TransientModel):
             )
 
         last_address = (
-            (header.bill_customer_address or "").strip()
-            or (header.invoice_address or "").strip()
-            or (header.customer_address or "").strip()
+                (header.bill_customer_address or "").strip()
+                or (header.invoice_address or "").strip()
+                or (header.customer_address or "").strip()
         )
         display_name = (
-            (header.bill_customer_name or "").strip()
-            or (header.customer_id.display_name if header.customer_id else "")
-            or customer_name
+                (header.bill_customer_name or "").strip()
+                or (header.customer_id.display_name if header.customer_id else "")
+                or customer_name
         )
 
         return {

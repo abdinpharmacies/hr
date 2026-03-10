@@ -223,6 +223,18 @@ class AbdinSalesReturnHeader(models.Model):
     def action_clear_lines(self):
         self.line_ids.unlink()
 
+    def action_set_pending(self):
+        for rec in self:
+            if rec.status == 'saved':
+                raise UserError(_("Saved returns cannot be moved back to pending."))
+            if rec.status == 'pending':
+                continue
+            if rec.status != 'prepending':
+                raise UserError(_("Only prepending returns can be moved to pending."))
+            rec._validate_return()
+            rec.status = 'pending'
+        return True
+
     def action_load_lines(self):
         """Load source sales lines from B-Connect and map them to return lines."""
         self.ensure_one()
@@ -362,7 +374,7 @@ class AbdinSalesReturnHeader(models.Model):
             vals_db = dict(vals, header_id=self.id)
             if existing:
                 selected_uom = existing.uom_id or (
-                    vals_db.get('uom_id') and Uom.browse(vals_db['uom_id']).exists()
+                        vals_db.get('uom_id') and Uom.browse(vals_db['uom_id']).exists()
                 )
                 source_factor = float(vals_db.get('source_uom_factor') or 1.0) or 1.0
                 if selected_uom:
@@ -373,8 +385,10 @@ class AbdinSalesReturnHeader(models.Model):
                         if default_uom:
                             default_factor = float(default_uom.factor or source_factor or 1.0) or source_factor
                     vals_db['uom_id'] = int(selected_uom.id)
-                    vals_db['qty_sold'] = self._to_display_qty(vals_db.get('qty_sold_source', 0.0), source_factor, target_factor)
-                    vals_db['max_returnable_qty'] = self._to_display_qty(vals_db.get('max_returnable_source', 0.0), source_factor, target_factor)
+                    vals_db['qty_sold'] = self._to_display_qty(vals_db.get('qty_sold_source', 0.0), source_factor,
+                                                               target_factor)
+                    vals_db['max_returnable_qty'] = self._to_display_qty(vals_db.get('max_returnable_source', 0.0),
+                                                                         source_factor, target_factor)
                     source_sell = float(vals_db.get('sell_price') or 0.0) * source_factor / max(default_factor, 1e-9)
                     source_cost = float(vals_db.get('cost') or 0.0) * source_factor / max(default_factor, 1e-9)
                     vals_db['sell_price'] = self._to_display_price(source_sell, source_factor, target_factor)
@@ -388,6 +402,7 @@ class AbdinSalesReturnHeader(models.Model):
             'type': 'ir.actions.act_window',
             'res_model': 'ab_sales_return_header',
             'view_mode': 'form',
+            'views': [[False, 'form']],
             'res_id': self.id,
             'target': target,
         }
@@ -396,6 +411,9 @@ class AbdinSalesReturnHeader(models.Model):
         """
         Execute return on B-Connect with UoM-aware posting.
         """
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        if not replica_db:
+            raise UserError(_("This is not Replica DB"))
         self.ensure_one()
         self.action_load_lines()
         self._validate_return()
@@ -420,7 +438,10 @@ class AbdinSalesReturnHeader(models.Model):
             if invoice_status == 'Not Exist':
                 raise UserError(_("Invoice does not Exist"))
             elif invoice_status == 'Pending':
-                raise UserError(_("Invoice is Pending. Save it first!"))
+                raise UserError(
+                    _("Source sales invoice #%s is still pending. Save the source invoice first, then push the return.")
+                    % sth_id
+                )
 
             self._validate_invoice_return_window(sth_id=sth_id)
 
@@ -539,9 +560,9 @@ class AbdinSalesReturnHeader(models.Model):
                 max_return_source = float(line.max_returnable_source or 0.0)
                 existing_back_source = max(sold_source - max_return_source, 0.0)
                 should_split = (
-                    existing_back_source <= 1e-4
-                    and q_back_source > 1e-4
-                    and (sold_source - q_back_source) > 1e-4
+                        existing_back_source <= 1e-4
+                        and q_back_source > 1e-4
+                        and (sold_source - q_back_source) > 1e-4
                 )
 
                 if should_split:
@@ -813,6 +834,7 @@ class AbdinSalesReturnHeader(models.Model):
             raise UserError(_("E-Plus return push failed: %s") % str(ex))
         finally:
             pass
+
     def _validate_return(self):
         """Validate quantities before push."""
         if self.status == 'saved':
@@ -851,6 +873,7 @@ class AbdinSalesReturnHeader(models.Model):
             'type': 'ir.actions.act_window',
             'res_model': 'ab_sales_return_header',
             'view_mode': 'form',
+            'views': [[False, 'form']],
             'res_id': self.id,
             'target': target,
         }

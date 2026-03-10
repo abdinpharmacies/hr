@@ -163,22 +163,23 @@ class AbHrJobOccupied(models.Model):
 
     # التحكم في عرض تواريخ الشهر السابق عبر زر واحد
     def action_toggle_delay_to_send_effect(self):
-        for rec in self:
-            user = self.env.user
-            is_reviewer = user.has_group('ab_hr.group_ab_hr_payroll_reviewer')
-            is_co = user.has_group('ab_hr.group_ab_hr_co')
-            can_add_effect = rec._can_user_add_effect(user)
+        self.ensure_one()
+        self = self.with_context(replication=True)
+        user = self.env.user
+        is_reviewer = user.has_group('ab_hr.group_ab_hr_payroll_reviewer')
+        is_co = user.has_group('ab_hr.group_ab_hr_co')
+        can_add_effect = self._can_user_add_effect(user)
 
-            if rec.delay_to_send_effect:
-                if not can_add_effect:
-                    raise UserError(
-                        _("You don't have the authority to disable -show previous month dates- for this job"))
-                rec.sudo().write({'delay_to_send_effect': False})
-            else:
-                if not (is_co or is_reviewer):
-                    raise UserError(
-                        _("You don't have the authority to enable -show previous month dates- for this job"))
-                rec.sudo().write({'delay_to_send_effect': True})
+        if self.delay_to_send_effect:
+            if not can_add_effect:
+                raise UserError(
+                    _("You don't have the authority to disable -show previous month dates- for this job"))
+            self.sudo().write({'delay_to_send_effect': False})
+        else:
+            if not (is_co or is_reviewer):
+                raise UserError(
+                    _("You don't have the authority to enable -show previous month dates- for this job"))
+            self.sudo().write({'delay_to_send_effect': True})
 
     def _can_user_add_effect(self, user):
         group_payroll_reviewer = self.env.ref('ab_hr.group_ab_hr_payroll_reviewer')
@@ -235,12 +236,16 @@ class AbHrJobOccupied(models.Model):
         PayrollEffectType = self.env['ab_hr_effect_type']
         allowed_dates = self._get_allowed_effect_date_selection()
         valid_dates_set = {d[0] for d in allowed_dates}
-        all_weekly_days = set(self.day_off_dates.mapped('weekly_day_off_integer'))
+        all_weekly_days = {int(v) for v in self.day_off_dates.mapped('weekly_day_off_integer') if v}
+        weekly_day_key_by_order = {}
+        for rec in self.day_off.filtered(lambda r: r.active and r.effect_value and r.weekly_day_off_integer):
+            weekly_day_key_by_order[int(rec.weekly_day_off_integer)] = (rec.effect_value or '').lower()
+        if not all_weekly_days:
+            all_weekly_days = set(weekly_day_key_by_order.keys())
 
-        def get_target_dates(weekday_index):
-            day_name = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
-            if 1 <= weekday_index <= 7:
-                weekday_key = day_name[weekday_index - 1]
+        def get_target_dates(day_off_order):
+            weekday_key = weekly_day_key_by_order.get(day_off_order)
+            if weekday_key:
                 weekday_map = {'monday': 0, 'tuesday': 1, 'wednesday': 2,
                                'thursday': 3, 'friday': 4, 'saturday': 5, 'sunday': 6}
                 weekday_idx = weekday_map.get(weekday_key)

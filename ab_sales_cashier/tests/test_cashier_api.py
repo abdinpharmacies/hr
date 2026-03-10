@@ -19,6 +19,18 @@ class TestCashierApi(TransactionCase):
             "status": "pending",
             "eplus_serial": 900001,
         })
+        self.local_pending_return = self.env["ab_sales_return_header"].create({
+            "store_id": self.store.id,
+            "status": "pending",
+            "origin_header_id": 900001,
+            "notes": "pending return from cashier test",
+        })
+        self.local_pending_return_line = self.env["ab_sales_return_line"].create({
+            "header_id": self.local_pending_return.id,
+            "qty_str": "2",
+            "sell_price": 25.0,
+            "itm_eplus_id": 555,
+        })
 
         group_user = self.env.ref("base.group_user")
         group_cashier = self.env.ref("ab_sales.group_ab_sales_cashier")
@@ -70,8 +82,8 @@ class TestCashierApi(TransactionCase):
             self.assertEqual(result["wallet_id"], 7)
             self.assertEqual(result["collected_amount"], 150.5)
 
-            self.local_pending_header.invalidate_cache(["status"])
-            self.assertEqual(self.local_pending_header.status, "saved")
+            refreshed_header = self.env["ab_sales_header"].browse(self.local_pending_header.id)
+            self.assertEqual(refreshed_header.status, "saved")
 
             second_result = api.save_pending_invoice(900001, request_id="req_2", store_id=self.store.id, wallet_id=7)
             self.assertEqual(second_result["status"], "already_saved")
@@ -126,6 +138,55 @@ class TestCashierApi(TransactionCase):
             payload = api.get_store_wallets(store_id=self.store.id)
             self.assertEqual(payload["default_wallet_id"], 11)
             self.assertEqual(len(payload["wallets"]), 2)
+
+    def test_pending_list_includes_pending_returns(self):
+        api = self.env["ab_sales_cashier_api"].with_user(self.cashier_user)
+        model_cls = type(api)
+        with patch.object(model_cls, "_fetch_pending_headers_from_bconnect", return_value=[]):
+            payload = api.get_pending_invoices(limit=200, store_id=self.store.id)
+        rows = [row for row in payload["invoices"] if row.get("document_type") == "return"]
+        self.assertTrue(rows)
+        self.assertIn(self.local_pending_return.id, {row["id"] for row in rows})
+
+    def test_return_snapshot_and_save(self):
+        api = self.env["ab_sales_cashier_api"].with_user(self.cashier_user)
+        snapshot = api.get_invoice_snapshot(
+            self.local_pending_return.id,
+            store_id=self.store.id,
+            document_type="return",
+        )
+        self.assertEqual(snapshot["document_type"], "return")
+        self.assertEqual(snapshot["id"], self.local_pending_return.id)
+        self.assertEqual(snapshot["line_count"], 1)
+
+        model_cls = type(self.env["ab_sales_return_header"])
+
+        def _mock_push_to_eplus(recordset):
+            recordset.write({"status": "saved"})
+            return True
+
+        with patch.object(model_cls, "action_push_to_eplus_return", autospec=True, side_effect=_mock_push_to_eplus):
+            result = api.save_pending_invoice(
+                self.local_pending_return.id,
+                request_id="req_ret_1",
+                store_id=self.store.id,
+                document_type="return",
+            )
+        self.assertEqual(result["status"], "saved")
+        self.assertEqual(result["document_type"], "return")
+        self.assertFalse(result["wallet_id"])
+
+        refreshed_return = self.env["ab_sales_return_header"].browse(self.local_pending_return.id)
+        self.assertEqual(refreshed_return.status, "saved")
+
+        second_result = api.save_pending_invoice(
+            self.local_pending_return.id,
+            request_id="req_ret_2",
+            store_id=self.store.id,
+            document_type="return",
+        )
+        self.assertEqual(second_result["status"], "already_saved")
+        self.assertEqual(second_result["document_type"], "return")
 
     def test_cashier_access_required(self):
         api = self.env["ab_sales_cashier_api"].with_user(self.normal_user)

@@ -1,6 +1,7 @@
 from . import ab_sales_inventory
 from . import ab_sales_header
 from . import ab_sales_line
+from . import ab_printer
 from . import ab_product_inherit
 from . import ab_product_rank
 from . import ab_sales_pos_settings

@@ -4,7 +4,7 @@ from odoo.tools.translate import _
 
 class AbSalesUnavailableWizard(models.Model):
     _name = 'ab_sales_unavailable_wizard'
-    _description = 'Reason for selling products without stock'
+    _description = 'Reason for selling products exceeding available stock'
 
     header_id = fields.Many2one(
         'ab_sales_header',
@@ -16,7 +16,7 @@ class AbSalesUnavailableWizard(models.Model):
     line_ids = fields.One2many(
         'ab_sales_unavailable_wizard_line',
         'wizard_id',
-        string="Lines without stock",
+        string="Lines exceeding available stock",
     )
 
     def action_confirm(self):
@@ -39,7 +39,7 @@ class AbSalesUnavailableWizard(models.Model):
 
 class AbSalesUnavailableWizardLine(models.Model):
     _name = 'ab_sales_unavailable_wizard_line'
-    _description = 'Lines with zero / unavailable stock in sale'
+    _description = 'Lines where requested qty exceeds available stock'
 
     wizard_id = fields.Many2one(
         'ab_sales_unavailable_wizard',

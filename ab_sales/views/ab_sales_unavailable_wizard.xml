@@ -9,7 +9,7 @@
                 <form string="No Stock Warning">
                     <div>
                         <div>
-                            Some products have no stock in this store.
+                            Some products exceed available stock in this store.
                         </div>
                         <div>
                             Please choose a reason for each line you still want to sell.
@@ -19,7 +19,7 @@
                         <field name="header_id" readonly="1"/>
                     </group>
 
-                    <group string="Lines with no stock">
+                    <group string="Lines exceeding available stock">
                         <field name="line_ids">
                             <list editable="bottom">
                                 <field name="line_id" readonly="1"/>

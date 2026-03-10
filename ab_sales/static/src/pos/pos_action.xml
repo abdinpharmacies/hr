@@ -140,7 +140,7 @@
                                     <div class="o_ab_sales_pos_top_stack ab_pos_topbar_stack_store">
                                         <div class="o_ab_sales_pos_top_group ab_pos_topbar_group_store">
                                         <div class="o_ab_sales_pos_field_row ab_pos_store_field_row">
-                                            <ABMany2one class="ab_pos_store_field_m2o"
+                                            <ABMany2one
                                                     relation="'ab_store'"
                                                     value="storeValue()"
                                                     onUpdate="onStoreM2OUpdate"
@@ -193,7 +193,7 @@
                                              t-ref="customerM2O"
                                              t-on-input="onCustomerInput"
                                              t-on-pointerdown="onCustomerPointerDown">
-                                            <ABMany2one class="ab_pos_customer_field_m2o"
+                                            <ABMany2one
                                                     relation="'ab_customer'"
                                                     value="customerValue()"
                                                     onUpdate="onCustomerM2OUpdate"
@@ -279,7 +279,7 @@
                             </button>
                             <button class="btn btn-outline-secondary ab_pos_btn_open_invoices"
                                     type="button"
-                                    t-on-click="openSalesHeaders">
+                                    t-on-click="openBillWizard">
                                 <i class="fa fa-list ab_pos_btn_open_invoices_icon" aria-hidden="true"/>
                                 <span class="ab_pos_btn_open_invoices_text">Invoices</span>
                             </button>
@@ -406,7 +406,7 @@
                                                            t-on-input="(ev) => updateLineQty(line, ev.target.value)"/>
                                                 </td>
                                                 <td class="ab_pos_line_cell_uom">
-                                                    <ABMany2one class="ab_pos_line_uom_m2o"
+                                                    <ABMany2one
                                                             relation="'ab_product_uom'"
                                                             value="lineUomValue(line)"
                                                             onUpdate="(value) => onLineUomUpdate(line, value)"

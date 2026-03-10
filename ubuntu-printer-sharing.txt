@@ -1,0 +1,71 @@
+On Ubuntu 24.04, do exactly this:
+
+sudo apt update
+sudo apt install -y cups cups-client smbclient
+sudo systemctl enable --now cups
+
+sudo usermod -aG lpadmin odoo19
+id odoo19
+  
+If id odoo19 does not show lpadmin, log out/in or restart
+service session, then:
+
+sudo systemctl restart cups
+sudo systemctl restart odoo19
+
+If your Odoo service name differs:
+
+systemctl list-units --type=service | grep -i odoo
+
+Then test permissions with Odoo user:
+
+sudo -u odoo19 lpstat -r  
+sudo -u odoo19 lpstat -p
+sudo -u odoo19 lpadmin --help >/dev/null
+----------------------------------------------------
+  
+# remove current printer
+sudo -u odoo19 lpadmin -x thermal_slk
+----------------------------------------------------
+
+# connect new printer user and pass 192.168.1.151
+sudo -u odoo19 lpadmin -p thermal_slk -E -v smb://26-CASHER_151\\26-SALES_154:%40dm%21n2020@192.168.1.151/SLK-TL320 -m raw
+----------------------------------------------------
+# list Shared on 192.168.1.151
+smbclient -L //192.168.1.151 -N
+# OUTPUT:
+        Sharename       Type      Comment
+        ---------       ----      -------
+        ADMIN$          Disk      Remote Admin
+        C$              Disk      Default share
+        E$              Disk      Default share
+        IPC$            IPC       Remote IPC
+        print$          Disk      Printer Drivers
+        SLK-TL320       Printer   SLK-TL320
+        Users           Disk      
+SMB1 disabled -- no workgroup available
+----------------------------------------------------
+# List all configured printers on Ubuntu Server
+lpstat -p
+# OUTPUT like: printer thermal_slk is idle.  enabled since Fri Mar  6 17:10:59 2026
+----------------------------------------------------
+# Install arabic on linux
+
+sudo apt install language-pack-ar language-pack-ar-base
+
+sudo apt install locales
+
+sudo locale-gen ar_EG.UTF-8
+
+sudo update-locale LANG=en_US.UTF-8
+
+sudo apt install fonts-noto-core fonts-noto-ui-core fonts-noto-extra fonts-dejavu
+
+
+
+locale
+
+
+
+
+

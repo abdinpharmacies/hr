@@ -85,18 +85,19 @@
                             <div class="ab_cashier_empty">لا توجد فواتير معلّقة مطابقة للبحث الحالي.</div>
                         </t>
                         <t t-else="">
-                            <t t-foreach="visibleInvoices" t-as="invoice" t-key="invoice.id">
+                            <t t-foreach="visibleInvoices" t-as="invoice" t-key="invoice.key">
                                 <button type="button"
-                                        t-att-data-invoice-id="invoice.id"
+                                        t-att-data-invoice-key="invoice.key"
                                         t-att-class="invoiceCardClass(invoice)"
                                         t-on-click="onInvoiceCardClick">
                                     <div class="ab_invoice_top">
                                         <strong>#<t t-esc="invoice.invoiceNumber"/></strong>
-                                        <span class="badge text-bg-warning">معلّقة</span>
+                                        <span class="badge text-bg-warning" t-if="invoice.documentType === 'sale'">معلّقة</span>
+                                        <span class="badge text-bg-info" t-else="">مرتجع معلّق</span>
                                     </div>
                                     <div class="ab_invoice_meta">
                                         <span t-esc="invoice.createDateLabel"/>
-                                        <span t-if="isInvoiceNew(invoice.id)" class="badge text-bg-info">جديد</span>
+                                        <span t-if="isInvoiceNew(invoice.key)" class="badge text-bg-info">جديد</span>
                                     </div>
                                     <div class="ab_invoice_customer">
                                         <span t-esc="invoice.customerName"/>
@@ -116,12 +117,13 @@
                     <t t-if="selectedInvoice">
                         <div class="ab_cashier_invoice_header">
                             <div>
-                                <h3>فاتورة رقم #<t t-esc="selectedInvoice.invoiceNumber"/></h3>
+                                <h3 t-if="selectedInvoice.documentType === 'sale'">فاتورة رقم #<t t-esc="selectedInvoice.invoiceNumber"/></h3>
+                                <h3 t-else="">مرتجع رقم #<t t-esc="selectedInvoice.invoiceNumber"/></h3>
                                 <div class="ab_cashier_summary_meta">
                                     <span>العميل: <t t-esc="selectedInvoice.customerName || '-'"/></span>
                                     <span>الموبايل: <t t-esc="selectedInvoice.customerPhone || '-'"/></span>
                                     <span>الإجمالي: <t t-esc="formatMoney(selectedInvoice.totalAmount)"/></span>
-                                    <span>طريقة الدفع: <t t-esc="selectedInvoice.paymentMethod || '-'"/></span>
+                                    <span t-if="selectedInvoice.documentType === 'sale'">طريقة الدفع: <t t-esc="selectedInvoice.paymentMethod || '-'"/></span>
                                 </div>
                                 <p class="ab_cashier_note" t-if="selectedInvoice.note">
                                     <strong>ملاحظة:</strong>
@@ -187,6 +189,7 @@
                                     t-on-click="saveSelectedInvoice"
                                     t-att-disabled="state.isSaving or state.loadingSnapshot">
                                 <t t-if="state.isSaving">...جاري الحفظ</t>
+                                <t t-elif="selectedInvoice.documentType === 'return'">ترحيل المرتجع (F10)</t>
                                 <t t-else="">حفظ الفاتورة (F10)</t>
                             </button>
                             <button class="btn btn-outline-primary btn-lg"
@@ -206,7 +209,8 @@
 
                     <t t-elif="lastSavedInvoice">
                         <div class="ab_cashier_saved_state">
-                            <h3>تم حفظ الفاتورة</h3>
+                            <h3 t-if="lastSavedInvoice.documentType === 'sale'">تم حفظ الفاتورة</h3>
+                            <h3 t-else="">تم ترحيل المرتجع</h3>
                             <p>
                                 #<t t-esc="lastSavedInvoice.invoiceNumber"/> بحالة
                                 <span class="badge text-bg-success">محفوظة</span>

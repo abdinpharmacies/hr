@@ -366,12 +366,13 @@ class AbdinSalesHeader(models.Model):
         readonly=True,
         compute_sudo=True,
     )
+    active = fields.Boolean(default=True)
 
     @api.model
     def _get_allowed_store_ids(self):
         replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
         if not replica_db:
-            raise UserError(_("This is not Replica DB"))
+            return []
         stores = replica_db.allowed_sales_store_ids.filtered("allow_sale")
         return stores.ids
 
@@ -839,6 +840,10 @@ class AbdinSalesHeader(models.Model):
     # -------------------------------------------------
     def action_push_to_eplus(self):
         self.ensure_one()
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        if not replica_db:
+            raise UserError(_("This is not Replica DB"))
+
         self.line_ids._recompute_inventory_json()
 
         self._validate_before_push()
@@ -1592,6 +1597,7 @@ class AbdinSalesHeader(models.Model):
                 with self.connect_eplus(server=store.ip1, param_str=PARAM_STR, charset='CP1256') as conn:
                     with conn.cursor() as crx:
                         saved_serials = []
+                        missing_serials = set()
                         for chunk in _chunks(serials, 2000):
                             placeholders = ",".join([PARAM_STR] * len(chunk))
                             sql = f"""
@@ -1601,14 +1607,18 @@ class AbdinSalesHeader(models.Model):
                             """
                             params = tuple(chunk)
                             crx.execute(sql, params)
-                            for row in crx.fetchall():
+                            rows = crx.fetchall()
+                            found_serials = set()
+                            for row in rows:
                                 try:
                                     sth_id = int(row[0])
                                     sth_flag = (row[1] or "").strip()
                                 except Exception:
                                     continue
+                                found_serials.add(sth_id)
                                 if sth_flag == 'C':
                                     saved_serials.append(sth_id)
+                            missing_serials.update(set(chunk) - found_serials)
 
                         if saved_serials:
                             Header.search([
@@ -1616,6 +1626,17 @@ class AbdinSalesHeader(models.Model):
                                 ('store_id', '=', store.id),
                                 ('eplus_serial', 'in', list(set(saved_serials))),
                             ]).write({'status': 'saved'})
+
+                        if missing_serials:
+                            headers_to_archive = Header.search([
+                                ('status', '=', 'pending'),
+                                ('store_id', '=', store.id),
+                                ('eplus_serial', 'in', list(missing_serials)),
+                                ('active', '=', True),
+                            ])
+                            if headers_to_archive:
+                                headers_to_archive.line_ids.write({'active': False})
+                                headers_to_archive.write({'active': False})
             except Exception as ex:
                 _logger.error(
                     "Pending status sync failed for store %s (ip=%s): %s",
