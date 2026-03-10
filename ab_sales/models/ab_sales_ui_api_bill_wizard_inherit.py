@@ -130,18 +130,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         customer_rec = getattr(header, "customer_id", False)
         customer_display = getattr(customer_rec, "display_name", "") if customer_rec else ""
         customer_name = (str(getattr(header, "bill_customer_name", "") or "").strip() or customer_display or "").strip()
-        customer_phone = (
-                (str(getattr(header, "bill_customer_phone", "") or "").strip())
-                or (str(getattr(header, "new_customer_phone", "") or "").strip())
-                or (str(getattr(header, "customer_mobile", "") or "").strip())
-                or (str(getattr(header, "customer_phone", "") or "").strip())
-        )
-        customer_address = (
-                (str(getattr(header, "bill_customer_address", "") or "").strip())
-                or (str(getattr(header, "invoice_address", "") or "").strip())
-                or (str(getattr(header, "customer_address", "") or "").strip())
-                or (str(getattr(header, "new_customer_address", "") or "").strip())
-        )
+        customer_phone = str(getattr(header, "bill_customer_phone", "") or "").strip()
+        customer_address = str(getattr(header, "bill_customer_address", "") or "").strip()
         return customer_name, customer_phone, customer_address
 
     @api.model
@@ -391,6 +381,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             "serial_text": self._bill_wizard_header_serial_text(header, record_type=record_type),
             "store_name": header.store_id.display_name if header.store_id else "",
             "customer_name": customer_name,
+            "customer_phone": _customer_phone,
+            "customer_address": _customer_address,
             "employee_name": employee_text,
             "lines": rendered_rows,
             "item_count": item_count,
@@ -480,12 +472,15 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             employee_id=employee_proxy,
             bill_customer_name=_txt("bill_customer_name", "customer_name", "new_customer_name"),
             bill_customer_phone=_txt("bill_customer_phone", "customer_phone", "customer_mobile", "new_customer_phone"),
-            bill_customer_address=_txt("bill_customer_address", "invoice_address", "customer_address", "new_customer_address"),
+            bill_customer_address=_txt("bill_customer_address", "invoice_address", "customer_address",
+                                       "new_customer_address"),
             customer_name=_txt("customer_name", "bill_customer_name", "new_customer_name"),
             customer_phone=_txt("customer_phone", "customer_mobile", "bill_customer_phone", "new_customer_phone"),
             customer_mobile=_txt("customer_mobile", "customer_phone", "bill_customer_phone", "new_customer_phone"),
-            customer_address=_txt("customer_address", "bill_customer_address", "invoice_address", "new_customer_address"),
-            invoice_address=_txt("invoice_address", "bill_customer_address", "customer_address", "new_customer_address"),
+            customer_address=_txt("customer_address", "bill_customer_address", "invoice_address",
+                                  "new_customer_address"),
+            invoice_address=_txt("invoice_address", "bill_customer_address", "customer_address",
+                                 "new_customer_address"),
             new_customer_name=_txt("new_customer_name"),
             new_customer_phone=_txt("new_customer_phone"),
             new_customer_address=_txt("new_customer_address"),
@@ -504,7 +499,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             product_name = str(line.get("product_name") or "").strip()
             product_code = str(line.get("product_code") or "").strip()
             product_proxy = SimpleNamespace(display_name=product_name, code=product_code) if (
-                product_name or product_code
+                    product_name or product_code
             ) else False
             proxies.append(
                 SimpleNamespace(
@@ -536,7 +531,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             raise UserError(_("No lines to print."))
 
         receipt_header = "Sales Return Receipt" if record_type == "return" else (
-            settings.get("receipt_header") or "Sales Receipt"
+                settings.get("receipt_header") or "Sales Receipt"
         )
         content = self._bill_wizard_build_print_text(
             header=header_proxy,
@@ -616,7 +611,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         if not selected_printer_rec and requested_printer_id:
             selected_printer_label = ""
         selected_format = (
-            selected_printer_rec.paper_size if selected_printer_rec and selected_printer_rec.paper_size in ("pos_80mm", "a4")
+            selected_printer_rec.paper_size if selected_printer_rec and selected_printer_rec.paper_size in ("pos_80mm",
+                                                                                                            "a4")
             else fmt
         )
         if (
@@ -973,7 +969,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             lines=lines,
             print_format=fmt,
             receipt_header="Sales Return Receipt" if record_type == "return" else (
-                settings.get("receipt_header") or "Sales Receipt"
+                    settings.get("receipt_header") or "Sales Receipt"
             ),
             record_type=record_type,
             printer_name="",
@@ -1020,7 +1016,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         if not selected_printer_rec and requested_printer_id:
             selected_printer_label = ""
         selected_format = (
-            selected_printer_rec.paper_size if selected_printer_rec and selected_printer_rec.paper_size in ("pos_80mm", "a4")
+            selected_printer_rec.paper_size if selected_printer_rec and selected_printer_rec.paper_size in ("pos_80mm",
+                                                                                                            "a4")
             else fmt
         )
         if (
