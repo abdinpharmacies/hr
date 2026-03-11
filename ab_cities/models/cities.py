@@ -8,4 +8,4 @@ class city(models.Model):
     _description = 'city'
 
     name = fields.Char(required=True, index=True)
-    state_id = fields.Many2one('res.country.state', string='State', required=True, index=True, translate=True)
+    state_id = fields.Many2one('res.country.state', string='State', required=True, index=True)
