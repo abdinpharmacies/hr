@@ -8,7 +8,7 @@ class AbHrJobPost(models.Model):
     _order = 'status asc, registration_start desc, sequence asc, id desc'
 
     name = fields.Char(string='Title', compute='_compute_name', store=True)
-    job_id = fields.Many2one('ab_hr_job', string='Job', required=True, ondelete='restrict')
+    job_id = fields.Many2one('ab_required_job', string='Job', required=True, ondelete='restrict')
     city_id = fields.Many2one('ab_city', string='City')
 
     registration_start = fields.Datetime(string='Registration Start', required=True)

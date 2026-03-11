@@ -7,6 +7,7 @@
             <field name="arch" type="xml">
                 <list string="Interviews" default_order="interview_date desc">
                     <field name="applicant_id"/>
+                    <field name="required_job_id" optional="show"/>
                     <field name="interviewer_id"/>
                     <field name="interview_date"/>
                     <field name="action" widget="badge" decoration-danger="action in ('rejected','s_list')" decoration-info="action in ('training','advanced_training','duplicated_training','re_appraisal_interview')" decoration-success="action in ('accepted_job_offer','accepted_short_list','accepted_waiting_list')" decoration-warning="action in ('archived')"/>
@@ -43,6 +44,7 @@
                             <group string="Schedule">
                                 <!-- <field name="applicant_id" required="1"/>
                                 <field name="interviewer_id" required="1"/> -->
+                                <field name="required_job_id" readonly="1"/>
                                 <field name="interview_date" required="1"/>
                                 <!-- <field name="active"/> -->
                             </group>

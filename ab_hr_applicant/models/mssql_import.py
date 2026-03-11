@@ -631,14 +631,9 @@ class AbHrApplication(models.Model):
 
         # 2) If mapped empty -> unknown
 
-        Job = self.env["ab_hr_job"].sudo()
-        rec = Job.search([("name", "=ilike", target)], limit=1)
-
-        if not rec:
-            # official job not created in Odoo yet
-            return None
-
-        return rec.id
+        RequiredJob = self.env["ab_required_job"].sudo()
+        required_job = RequiredJob.search([("name", "=ilike", target)], limit=1)
+        return required_job.id or None
 
     # =========================
     # Smart Date API (inside model)
@@ -834,10 +829,13 @@ class AbHrApplication(models.Model):
     # Default Unknown Records
     # =========================
     def _unknown_job(self):
-        job = self.env["ab_hr_job"].sudo().search([("name", "=", "غير محدد")], limit=1)
-        if not job:
-            job = self.env["ab_hr_job"].sudo().create({"name": "غير محدد"})
-        return job.id
+        RequiredJob = self.env["ab_required_job"].sudo()
+        required_job = RequiredJob.search([("name", "=", "غير محدد")], limit=1)
+        if not required_job:
+            required_job = RequiredJob.search([], order="id", limit=1)
+        if not required_job:
+            raise UserError(_("No Required Job found. Please create at least one Required Job before import."))
+        return required_job.id
 
     def _unknown_city(self):
         city = self.env["ab_city"].sudo().search([("name", "=", "غير محدد")], limit=1)
@@ -1183,9 +1181,9 @@ class AbHrApplication(models.Model):
 
                 # job
                 # job (strict by map: link or empty; no create)
-                job_id = self._resolve_job_by_map(cache, app_id_sql, data.get("Job_Name"))
+                required_job_id = self._resolve_job_by_map(cache, app_id_sql, data.get("Job_Name"))
 
-                if policy == "skip" and (gov_id is False or gov_id is None or city_id is None or job_id is None):
+                if policy == "skip" and (gov_id is False or gov_id is None or city_id is None or required_job_id is None):
                     self._log_import(app_id_sql, "m2o", "Skipped بسبب مرجع غير موجود", payload={
                         "Governo_ar": data.get("Governo"),
                         "Governo_mapped": GOV_TRANSLATE.get(_norm(data.get("Governo")) or ""),
@@ -1220,7 +1218,7 @@ class AbHrApplication(models.Model):
 
                     "governorate_id": gov_id or False,
                     "city_id": city_id or False,
-                    "job_id": job_id or False,
+                    "required_job_id": required_job_id or False,
 
                     "morning": bool(data.get("W_Morning")),
                     "evening": bool(data.get("W_After")),

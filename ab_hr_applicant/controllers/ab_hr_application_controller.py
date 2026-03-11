@@ -21,7 +21,7 @@ ALLOWED_FIELDS = {
     'governorate_id', 'city_id', 'address', 'religion',
     'mobile', 'telephone', 'email', 'gender', 'qualification',
     'nationality', 'graduate_date', 'marital_status',
-    'type_of_form', 'job_id', 'expected_salary',
+    'type_of_form', 'required_job_id', 'expected_salary',
     'bconnect_experience', 'morning', 'evening', 'after_midnight',
 }
 
@@ -139,15 +139,20 @@ class AbHrWebsiteApplication(http.Controller):
     @http.route('/jobs/apply', type='http', auth='public', website=True, csrf=True)
     def apply_form(self, **kw):
         env = request.env
-        jobs = env['ab_hr_job'].sudo().search([])
+        jobs = env['ab_required_job'].sudo().search([('is_publish', '=', True)])
         egypt = env['res.country'].sudo().search([('code', '=', 'EG')], limit=1)
         govs = env['res.country.state'].sudo().search([('country_id', '=', egypt.id)])
         max_birth_date = (date.today() - relativedelta(years=18)).isoformat()
         selected_job_id = False
-        if kw.get('job_id'):
+        selected_param = kw.get('required_job_id') or kw.get('job_id')
+        if selected_param:
             try:
-                selected_job_id = int(kw.get('job_id'))
+                selected_job_id = int(selected_param)
             except Exception:
+                selected_job_id = False
+        if selected_job_id:
+            selected_job = env['ab_required_job'].sudo().browse(selected_job_id)
+            if not selected_job.exists():
                 selected_job_id = False
 
         return request.render('ab_hr_applicant.website_apply_form', {
@@ -185,7 +190,7 @@ class AbHrWebsiteApplication(http.Controller):
             gid = 0
 
         cities = request.env['ab_city'].sudo().search([('state_id', '=', gid)])
-        data = [{'id': c.id, 'name': c.name} for c in cities]
+        data = [{'id': c.id, 'name': c.display_name} for c in cities]
         return request.make_json_response(data)
 
     @http.route('/jobs/apply/submit', type='http', auth='public', methods=['POST'], website=True, csrf=True)
@@ -210,14 +215,21 @@ class AbHrWebsiteApplication(http.Controller):
         for k in ALLOWED_FIELDS:
             if k in post:
                 vals[k] = post.get(k)
+        if not vals.get('required_job_id') and post.get('job_id'):
+            vals['required_job_id'] = post.get('job_id')
 
-        int_fields = ['governorate_id', 'city_id', 'nationality', 'job_id', 'expected_salary']
+        int_fields = ['governorate_id', 'city_id', 'nationality', 'required_job_id', 'expected_salary']
         for f in int_fields:
             if vals.get(f):
                 try:
                     vals[f] = int(vals[f])
                 except Exception:
                     vals[f] = False
+
+        if vals.get('required_job_id'):
+            selected_job = env['ab_required_job'].sudo().browse(vals['required_job_id'])
+            if not selected_job.exists():
+                vals['required_job_id'] = False
 
         bool_fields = ['bconnect_experience', 'morning', 'evening', 'after_midnight']
         for f in bool_fields:
@@ -231,7 +243,7 @@ class AbHrWebsiteApplication(http.Controller):
             'name', 'national_identity', 'birth_date', 'gender',
             'governorate_id', 'city_id', 'address', 'religion',
             'mobile', 'qualification', 'graduate_date', 'marital_status',
-            'type_of_form', 'job_id', 'expected_salary', 'nationality'
+            'type_of_form', 'required_job_id', 'expected_salary', 'nationality'
         ]
         for rf in required_fields:
             if not vals.get(rf):
@@ -281,7 +293,7 @@ class AbHrWebsiteApplication(http.Controller):
         vals['trainingcourses_ids'] = course_commands
 
         Application = env['ab_hr_application'].sudo()
-        jobs = env['ab_hr_job'].sudo().search([])
+        jobs = env['ab_required_job'].sudo().search([('is_publish', '=', True)])
 
         egypt = env['res.country'].sudo().search([('code', '=', 'EG')], limit=1)
         govs = env['res.country.state'].sudo().search([('country_id', '=', egypt.id)])
@@ -295,7 +307,7 @@ class AbHrWebsiteApplication(http.Controller):
 
             existing = Application.search([
                 ('national_identity', '=', vals.get('national_identity')),
-                ('job_id', '=', vals.get('job_id')),
+                ('required_job_id', '=', vals.get('required_job_id')),
             ], limit=1)
 
             if existing:
