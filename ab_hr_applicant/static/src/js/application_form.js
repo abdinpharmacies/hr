@@ -1,6 +1,25 @@
 /** @odoo-module **/
 
 const APPLICATION_DRAFT_KEY = "ab_hr_applicant_form_draft_v1";
+const IS_ARABIC_UI = document.documentElement.lang.startsWith("ar");
+
+function runtimeText(key) {
+    const ar = {
+        loading: "جار التحميل...",
+        choose: "اختر...",
+        chooseGovernorateFirst: "اختر المحافظة أولًا...",
+        errorLoadingCities: "حدث خطأ أثناء تحميل المدن",
+        stepTemplate: "الخطوة %s من %s",
+    };
+    const en = {
+        loading: "Loading...",
+        choose: "Choose...",
+        chooseGovernorateFirst: "Choose governorate first...",
+        errorLoadingCities: "Error loading cities",
+        stepTemplate: "Step %s of %s",
+    };
+    return (IS_ARABIC_UI ? ar : en)[key];
+}
 
 function byId(id) {
     return document.getElementById(id);
@@ -56,7 +75,7 @@ async function loadCities(govId) {
     }
 
     const selectedCity = city.dataset.selectedCity || "";
-    city.innerHTML = '<option value="">Loading...</option>';
+    city.innerHTML = `<option value="">${runtimeText("loading")}</option>`;
 
     try {
         const resp = await fetch(`/jobs/cities_http?governorate_id=${encodeURIComponent(govId)}`, {
@@ -68,7 +87,7 @@ async function loadCities(govId) {
         }
 
         const data = await resp.json();
-        city.innerHTML = '<option value="">Choose...</option>';
+        city.innerHTML = `<option value="">${runtimeText("choose")}</option>`;
         (data || []).forEach((item) => {
             const opt = document.createElement("option");
             opt.value = String(item.id);
@@ -80,7 +99,7 @@ async function loadCities(govId) {
         });
         city.dataset.selectedCity = "";
     } catch {
-        city.innerHTML = '<option value="">Error loading cities</option>';
+        city.innerHTML = `<option value="">${runtimeText("errorLoadingCities")}</option>`;
     }
 }
 
@@ -247,6 +266,8 @@ function initWizard(initialStep = 0, onStepChange = null) {
     const steps = Array.from(document.querySelectorAll(".application-step"));
     const indicators = Array.from(document.querySelectorAll(".step-indicator"));
     const stepCounter = byId("application_step_counter");
+    const progressBar = byId("application_progress_bar");
+    const progressRoot = progressBar ? progressBar.closest(".progress") : null;
     const prevBtn = byId("prev_step_btn");
     const nextBtn = byId("next_step_btn");
     const submitBtn = byId("submit_step_btn");
@@ -274,7 +295,16 @@ function initWizard(initialStep = 0, onStepChange = null) {
         });
 
         if (stepCounter) {
-            stepCounter.textContent = `Step ${currentStep + 1} of ${steps.length}`;
+            const template = stepCounter.dataset.stepTemplate || runtimeText("stepTemplate");
+            stepCounter.textContent = template.replace("%s", String(currentStep + 1)).replace("%s", String(steps.length));
+        }
+        if (progressBar) {
+            const progress = Math.round(((currentStep + 1) / steps.length) * 100);
+            progressBar.style.width = `${progress}%`;
+            progressBar.setAttribute("aria-valuenow", String(progress));
+            if (progressRoot) {
+                progressRoot.setAttribute("aria-valuenow", String(progress));
+            }
         }
         if (onStepChange) {
             onStepChange(currentStep);
@@ -339,7 +369,7 @@ function init() {
 
         gov.addEventListener("change", () => {
             if (!gov.value) {
-                city.innerHTML = '<option value="">Choose governorate first...</option>';
+                city.innerHTML = `<option value="">${runtimeText("chooseGovernorateFirst")}</option>`;
                 city.dataset.selectedCity = "";
                 return;
             }

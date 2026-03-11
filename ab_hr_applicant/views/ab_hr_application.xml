@@ -6,10 +6,10 @@
             <field name="model">ab_hr_application</field>
             <field name="arch" type="xml">
                 <list>
-                   <field name="mssql_app_id" />
+                    <field name="code"/>
                     <field name="name"/>
                     <field name="national_identity"/>
-                    <field name="job_id"/>
+                    <field name="required_job_id"/>
                     <field name="mobile"/>
                     <field name="governorate_id"/>
                     <field name="city_id"/>
@@ -46,6 +46,10 @@
                                 <field name="name" placeholder="Full name (4 parts)" class="o_text_overflow"/>
                             </h1>
                             <div class="text-muted">
+                                <span class="me-2">Code:</span>
+                                <field name="code" class="oe_inline"/>
+                            </div>
+                            <div class="text-muted">
                                 <span class="me-2">National ID:</span>
                                 <field name="national_identity" class="oe_inline"/>
                             </div>
@@ -53,7 +57,7 @@
                         <group>
                             <group string="Application">
                                 <field name="type_of_form"/>
-                                <field name="job_id"/>
+                                <field name="required_job_id"/>
                                 <field name="expected_salary"/>
                                 <field name="bconnect_experience"/>
                             </group>
@@ -150,7 +154,7 @@
 
                 <kanban class="o_kanban_small_column">
                     <field name="name"/>
-                    <field name="job_id"/>
+                    <field name="required_job_id"/>
                     <field name="mobile"/>
                     <field name="email"/>
                     <field name="last_action"/>
@@ -165,7 +169,7 @@
                                             <field name="name"/>
                                         </strong>
                                         <div class="text-muted small">
-                                            <field name="job_id"/>
+                                            <field name="required_job_id"/>
                                         </div>
                                     </div>
 
@@ -223,25 +227,61 @@
             </field>
         </record>
 
+        <record id="ab_hr_application_search_view" model="ir.ui.view">
+            <field name="name">ab.hr.application.search</field>
+            <field name="model">ab_hr_application</field>
+            <field name="arch" type="xml">
+                <search string="Applications">
+                    <field name="name"/>
+                    <field name="code"/>
+                    <field name="national_identity"/>
+                    <field name="mobile"/>
+                    <field name="required_job_id"/>
+                    <field name="governorate_id"/>
+                    <field name="city_id"/>
+                    <field name="type_of_form"/>
+                    <field name="gender"/>
+                    <field name="marital_status"/>
+                    <field name="military_status"/>
+                    <field name="qualification"/>
+                    <field name="create_uid"/>
+
+                    <separator/>
+
+                    <filter name="filter_recruit" string="Recruit" domain="[('type_of_form','=','recruit')]"/>
+                    <filter name="filter_training" string="Training" domain="[('type_of_form','=','training')]"/>
+                    <filter name="filter_has_email" string="Has Email" domain="[('email','!=',False)]"/>
+                    <filter name="filter_bconnect" string="Bconnect Experience" domain="[('bconnect_experience','=',True)]"/>
+                    <filter name="filter_morning" string="Morning Shift" domain="[('morning','=',True)]"/>
+                    <filter name="filter_evening" string="Evening Shift" domain="[('evening','=',True)]"/>
+                    <filter name="filter_after_midnight" string="After Midnight Shift" domain="[('after_midnight','=',True)]"/>
+
+                    <group>
+                        <filter name="group_by_required_job" string="Required Job" context="{'group_by': 'required_job_id'}"/>
+                        <filter name="group_by_governorate" string="Governorate" context="{'group_by': 'governorate_id'}"/>
+                        <filter name="group_by_city" string="City" context="{'group_by': 'city_id'}"/>
+                        <filter name="group_by_type" string="Form Type" context="{'group_by': 'type_of_form'}"/>
+                        <filter name="group_by_gender" string="Gender" context="{'group_by': 'gender'}"/>
+                        <filter name="group_by_marital" string="Marital Status" context="{'group_by': 'marital_status'}"/>
+                        <filter name="group_by_military" string="Military Status" context="{'group_by': 'military_status'}"/>
+                        <filter name="group_by_creator" string="Created By" context="{'group_by': 'create_uid'}"/>
+                        <filter name="group_by_create_date" string="Created Date" context="{'group_by': 'create_date:day'}"/>
+                    </group>
+                </search>
+            </field>
+        </record>
+
 
         <record id="ab_hr_application_action" model="ir.actions.act_window">
             <field name="name">Applications</field>
             <field name="res_model">ab_hr_application</field>
             <field name="view_mode">list,form,kanban,graph,pivot</field>
+            <field name="search_view_id" ref="ab_hr_application_search_view"/>
             <field name="help" type="html">
                 <p class="o_view_nocontent_smiling_face">
                     Schedule interviews for applicants.
                 </p>
             </field>
-        </record>
-        <record id="action_report_ab_hr_application" model="ir.actions.report">
-            <field name="name">Application</field>
-            <field name="model">ab_hr_application</field>
-            <field name="report_type">qweb-pdf</field>
-            <field name="report_name">ab_hr_applicant.report_ab_hr_application</field>
-            <field name="report_file">ab_hr_applicant.report_ab_hr_application</field>
-            <field name="binding_model_id" ref="model_ab_hr_application"/>
-            <field name="binding_type">report</field>
         </record>
         <menuitem id="ab_hr_application_menu" name="Applications" parent="ab_hr.menu_root"/>
         <menuitem id="ab_hr_application" name="Applications" parent="ab_hr_application_menu" action="ab_hr_application_action"/>

@@ -23,7 +23,7 @@
                   <t t-if="p.city_id">
                     <p class="text-muted mb-2">
                       <i class="fa fa-map-marker me-1"/>
-                      <t t-esc="p.city_id.name"/>
+                      <t t-esc="p.city_id.display_name"/>
                     </p>
                   </t>
 
@@ -58,7 +58,7 @@
                   <div class="mt-auto">
                     <t t-if="p.status == 'available'">
                       <a class="btn btn-primary w-100"
-                         t-att-href="'/jobs/apply?job_id=%s' % p.job_id.id">
+                         t-att-href="'/jobs/apply?required_job_id=%s' % p.job_id.id">
                         Apply Now
                       </a>
                     </t>

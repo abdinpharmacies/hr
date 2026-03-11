@@ -10,7 +10,11 @@ class AbdinInterviews(models.Model):
     interviewer_id = fields.Many2one('ab_hr_employee', required=True)
     interview_date = fields.Datetime(required=True)
     active = fields.Boolean(default=True)
-    job_id = fields.Many2one(related='applicant_id.job_id', string="Job")
+    required_job_id = fields.Many2one(
+        'ab_required_job',
+        related='applicant_id.required_job_id',
+        string="Required Job",
+    )
     type_of_form = fields.Selection(related='applicant_id.type_of_form', string="Type of Form")
 
     action = fields.Selection(

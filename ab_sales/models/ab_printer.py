@@ -458,6 +458,8 @@ class AbPrinter(models.Model):
                     border=(0, 0, 0, 24),
                     fill="white",
                 )
+                image = image.convert("L")
+                image = image.point(lambda px: 0 if px < 188 else 255, mode="1")
                 image.save(final_png, format="PNG")
         except Exception as exc:
             raise UserError(_("POS image processing failed: %s") % self._sanitize_error(str(exc)))
@@ -506,6 +508,13 @@ class AbPrinter(models.Model):
             f"<p>Time: {now_text}</p>"
             f"<p>Protocol: {self._selection_label('protocol', self.protocol)}</p>"
             f"<p>Paper: {self._selection_label('paper_size', self.paper_size)}</p>"
+            f"<p>Branch: العروبة 1 سوهاج</p>"
+            f"<p>العميل: عميل 1 وهمي</p>"
+            f"<p>-------------------------</p>"
+            f"<p>Cataflam 50 mg 9 sachets</p>"
+            f"<p>Abimol 500 TAB</p>"
+            f"<p>Bristaflam 50 tab</p>"
+            f"<p>__________________________</p>"
             "</body></html>"
         )
         self.dispatch_print_html(html_content, print_format=self.paper_size)

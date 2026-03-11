@@ -11,7 +11,40 @@ class hrabdin(models.Model):
     _name = 'ab_hr_application'
     _description = "Abdin HR Applicants"
 
+    _unique_application_code = models.Constraint(
+        "UNIQUE(code)",
+        "Application code must be unique.",
+    )
+
+    @api.model
+    def _default_required_job_id(self):
+        RequiredJob = self.env['ab_required_job'].sudo()
+        ctx = self.env.context or {}
+
+        required_job_id = ctx.get('default_required_job_id') or ctx.get('required_job_id')
+        if required_job_id:
+            required_job = RequiredJob.browse(required_job_id)
+            if required_job.exists():
+                return required_job.id
+
+        legacy_job_id = ctx.get('default_job_id') or ctx.get('job_id')
+        if legacy_job_id:
+            required_job = RequiredJob.browse(legacy_job_id)
+            if required_job.exists():
+                return required_job.id
+            mapped_job = RequiredJob.search([('job_id', '=', legacy_job_id)], limit=1)
+            if mapped_job:
+                return mapped_job.id
+
+        unknown_job = RequiredJob.search([('name', '=', 'غير محدد')], limit=1)
+        if unknown_job:
+            return unknown_job.id
+
+        fallback_job = RequiredJob.search([], order='id', limit=1)
+        return fallback_job.id if fallback_job else False
+
     name = fields.Char(required=True)
+    code = fields.Char(string='Code', readonly=True, copy=False, index=True)
     national_identity = fields.Char(required=True)
     military_status = fields.Selection(
         selection=[('perform', 'Perform'),
@@ -45,7 +78,12 @@ class hrabdin(models.Model):
     experience_ids = fields.One2many('ab_hr_experience', 'applicant_id')
     trainingcourses_ids = fields.One2many('ab_hr_course', 'applicant_id')
     type_of_form = fields.Selection(selection=[('recruit', 'Recruit'), ('training', 'Training')], required=True)
-    job_id = fields.Many2one('ab_hr_job', required=True)
+    required_job_id = fields.Many2one(
+        'ab_required_job',
+        required=True,
+        string='Required Job',
+        default=lambda self: self._default_required_job_id(),
+    )
     expected_salary = fields.Integer(required=True)
     bconnect_experience = fields.Boolean()
     morning = fields.Boolean(default=True)
@@ -74,17 +112,59 @@ class hrabdin(models.Model):
             [('name', 'ilike', 'Egy')], limit=1)
         return egypt.id
 
+    @api.model
+    def _next_application_code(self):
+        sequence = self.env['ir.sequence'].sudo()
+        for _attempt in range(30):
+            code = sequence.next_by_code('ab_hr_application.code')
+            if code and not self.sudo().search_count([('code', '=ilike', code)]):
+                return code
+        return f"APP/{int(fields.Datetime.now().timestamp())}"
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if vals.get('code'):
+                continue
+
+            mssql_app_id = vals.get('mssql_app_id')
+            if mssql_app_id:
+                try:
+                    mssql_number = int(mssql_app_id)
+                except (TypeError, ValueError):
+                    mssql_number = 0
+
+                if mssql_number > 0:
+                    candidate = f'APP/{mssql_number}'
+                    if not self.sudo().search_count([('code', '=ilike', candidate)]):
+                        vals['code'] = candidate
+                        continue
+
+            vals['code'] = self._next_application_code()
+
+        return super().create(vals_list)
+
     # _sql_constraints = [
-    #     ('unique_Aplicant', 'unique (name,type_of_form,job_id)', 'Name must be unique!'),
+    #     ('unique_Aplicant', 'unique (name,type_of_form,required_job_id)', 'Name must be unique!'),
     # ]
 
     @api.depends("Interviews_ids", "Interviews_ids.action", "Interviews_ids.interview_date", "Interviews_ids.applicant_id")
     def _get_action_default(self):
+        if not self:
+            return
+
+        interviews = self.env['ab_hr_interview'].sudo().search(
+            [('applicant_id', 'in', self.ids)],
+            order='applicant_id, interview_date desc, id desc',
+        )
+        latest_action_by_applicant = {}
+        for interview in interviews:
+            applicant_id = interview.applicant_id.id
+            if applicant_id not in latest_action_by_applicant:
+                latest_action_by_applicant[applicant_id] = interview.action
+
         for record in self:
-            record.last_action = self.env['ab_hr_interview'].sudo().search([('applicant_id', '=', record.id)],
-                                                                           order='interview_date desc',
-                                                                           limit=1).action
-            print(record.last_action)
+            record.last_action = latest_action_by_applicant.get(record.id, False)
 
     @api.constrains('name', 'national_identity', 'birth_date', 'mobile', 'experience_ids', 'expected_salary', 'morning',
                     'evening', 'after_midnight')
