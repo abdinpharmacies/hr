@@ -79,6 +79,10 @@ class EPlusConnect(models.AbstractModel):
     _connection_pool = {}
     _connection_health_cache = {}
 
+    @staticmethod
+    def is_port_open(host, port=1433, timeout=2):
+        return is_port_open(host, port, timeout)
+
     def decrypt_password(self):
         encrypted_password = bytes(self.env['ir.config_parameter'].sudo().get_param("bconnect_crypt_pass"), 'utf-8')
         cipher = Fernet(bytes(DECRYPTION_KEY, 'utf-8'))
