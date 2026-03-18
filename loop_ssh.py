@@ -27,7 +27,7 @@ git -C {REPO_PATH} pull
 echo "Restarting service..."
 systemctl stop {SERVICE_NAME}
 
-sudo -u odoo19 /opt/odoo19/venv19/bin/python /opt/odoo19/server/odoo-bin -d abdin_replica19 -i ab_contract --addons-path=/opt/odoo19/server/addons,/opt/odoo19/custom-addons --stop-after-init
+sudo -u odoo19 /opt/odoo19/venv19/bin/python /opt/odoo19/server/odoo-bin -d abdin_replica19 -i ab_contract,ab_sales_models_replication --addons-path=/opt/odoo19/server/addons,/opt/odoo19/custom-addons --stop-after-init
 
 
 systemctl start {SERVICE_NAME}
