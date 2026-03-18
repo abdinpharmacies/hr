@@ -9,7 +9,7 @@ from psycopg2 import OperationalError
 
 class AbSalesUiApiReplicationInherit(models.TransientModel):
     _inherit = "ab_sales_ui_api"
-    _POS_REPLICATION_CRON_PREFIX = "Replicate"
+    _POS_REPLICATION_CRON_PREFIX = "ab_odoo_replication"
 
     @api.model
     def pos_replication_active_crons(self):
