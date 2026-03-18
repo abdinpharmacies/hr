@@ -206,6 +206,26 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         }
 
     @api.model
+    def _bill_wizard_receipt_total_value(self, header, record_type="sale", fallback_total=0.0):
+        try:
+            fallback_value = float(fallback_total or 0.0)
+        except Exception:
+            fallback_value = 0.0
+        if record_type == "return":
+            fields_to_try = ("total_return_value", "total_net_amount", "total_price")
+        else:
+            fields_to_try = ("total_net_amount", "total_price")
+        for field_name in fields_to_try:
+            value = getattr(header, field_name, None)
+            if value in (None, False):
+                continue
+            try:
+                return float(value)
+            except Exception:
+                continue
+        return fallback_value
+
+    @api.model
     def _bill_wizard_is_probably_pos_printer(self, printer_name):
         text = str(printer_name or "").strip().lower()
         if not text:
@@ -319,8 +339,13 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             out.append("")
 
         out.append(divider)
+        receipt_total_value = self._bill_wizard_receipt_total_value(
+            header,
+            record_type=record_type,
+            fallback_total=total_value,
+        )
         out.append(self._bill_wizard_align_pair("Items", str(item_count), width))
-        out.append(self._bill_wizard_align_pair("Total", self._bill_wizard_compact_money(total_value), width))
+        out.append(self._bill_wizard_align_pair("Total", self._bill_wizard_compact_money(receipt_total_value), width))
         if footer_text:
             out.append(divider)
             out.extend(footer_text.splitlines())
@@ -370,7 +395,12 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                 "line_total_text": self._bill_wizard_compact_money(line_total),
             })
 
-        total_text = self._bill_wizard_compact_money(subtotal)
+        receipt_total_value = self._bill_wizard_receipt_total_value(
+            header,
+            record_type=record_type,
+            fallback_total=subtotal,
+        )
+        total_text = self._bill_wizard_compact_money(receipt_total_value)
         template_xmlid = (
             "ab_sales.bill_wizard_receipt_print_html_pos"
             if is_pos else "ab_sales.bill_wizard_receipt_print_html_a4"
@@ -461,6 +491,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         employee_proxy = SimpleNamespace(id=0, display_name=employee_name) if employee_name else False
 
         header_id = int(self._bill_wizard_payload_float(payload.get("id"), default=0.0) or 0)
+        total_price_raw = payload.get("total_price") if "total_price" in payload else None
+        total_net_amount_raw = payload.get("total_net_amount") if "total_net_amount" in payload else None
+        total_return_value_raw = payload.get("total_return_value") if "total_return_value" in payload else None
         return SimpleNamespace(
             id=header_id,
             eplus_serial=serial_text,
@@ -479,6 +512,21 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             customer_mobile=_txt("customer_mobile", "customer_phone", "bill_customer_phone", "new_customer_phone"),
             customer_address=_txt("customer_address", "bill_customer_address", "invoice_address",
                                   "new_customer_address"),
+            total_price=(
+                self._bill_wizard_payload_float(total_price_raw, default=0.0)
+                if total_price_raw is not None and total_price_raw != ""
+                else None
+            ),
+            total_net_amount=(
+                self._bill_wizard_payload_float(total_net_amount_raw, default=0.0)
+                if total_net_amount_raw is not None and total_net_amount_raw != ""
+                else None
+            ),
+            total_return_value=(
+                self._bill_wizard_payload_float(total_return_value_raw, default=0.0)
+                if total_return_value_raw is not None and total_return_value_raw != ""
+                else None
+            ),
             invoice_address=_txt("invoice_address", "bill_customer_address", "customer_address",
                                  "new_customer_address"),
             new_customer_name=_txt("new_customer_name"),
