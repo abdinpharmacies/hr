@@ -1,13 +1,13 @@
 ﻿/** @odoo-module **/
 
-import { registry } from "@web/core/registry";
-import { Component, onMounted, onWillStart, onWillUnmount, useExternalListener, useState } from "@odoo/owl";
-import { Dialog } from "@web/core/dialog/dialog";
-import { useService } from "@web/core/utils/hooks";
-import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
-import { Many2One } from "@web/views/fields/many2one/many2one";
-import { AbSalesBillWizardPrintDialog } from "@ab_sales/bill_wizard/print_dialog";
-import { openBillWizardPrintWindow } from "@ab_sales/bill_wizard/print_preview";
+import {registry} from "@web/core/registry";
+import {Component, onMounted, onWillStart, onWillUnmount, useExternalListener, useState} from "@odoo/owl";
+import {Dialog} from "@web/core/dialog/dialog";
+import {useService} from "@web/core/utils/hooks";
+import {FormViewDialog} from "@web/views/view_dialogs/form_view_dialog";
+import {Many2One} from "@web/views/fields/many2one/many2one";
+import {AbSalesBillWizardPrintDialog} from "@ab_sales/bill_wizard/print_dialog";
+import {openBillWizardPrintWindow} from "@ab_sales/bill_wizard/print_preview";
 
 const DEFAULT_POLL_MIN_SECONDS = 5;
 const DEFAULT_POLL_MAX_SECONDS = 20;
@@ -79,10 +79,10 @@ const requestId = (prefix = "req") => `${prefix}_${Date.now()}_${Math.random().t
 
 class AbSalesCashierStoreDialog extends Component {
     static template = "ab_sales.CashierStoreDialog";
-    static components = { Dialog, Many2One };
+    static components = {Dialog, Many2One};
     static props = {
-        domain: { type: Array, optional: true },
-        defaultStoreId: { optional: true },
+        domain: {type: Array, optional: true},
+        defaultStoreId: {optional: true},
         onSelect: Function,
         close: Function,
     };
@@ -90,7 +90,7 @@ class AbSalesCashierStoreDialog extends Component {
     setup() {
         const defaultId = toNumber(this.props.defaultStoreId, 0);
         this.state = useState({
-            store: defaultId ? { id: defaultId, display_name: "" } : false,
+            store: defaultId ? {id: defaultId, display_name: ""} : false,
         });
         this.storeDomain = this.storeDomain.bind(this);
         this.onStoreUpdate = this.onStoreUpdate.bind(this);
@@ -129,10 +129,10 @@ class AbSalesCashierStoreDialog extends Component {
 
 class AbSalesCashierWalletDialog extends Component {
     static template = "ab_sales.CashierWalletDialog";
-    static components = { Dialog };
+    static components = {Dialog};
     static props = {
         wallets: Array,
-        defaultWalletId: { optional: true },
+        defaultWalletId: {optional: true},
         onSelect: Function,
         close: Function,
     };
@@ -145,7 +145,7 @@ class AbSalesCashierWalletDialog extends Component {
         });
         this.onWalletChange = this.onWalletChange.bind(this);
         this.walletLabel = this.walletLabel.bind(this);
-        this.confirm = this.confirm.bind(this);
+        this.saveWallet = this.saveWallet.bind(this);
         this.cancel = this.cancel.bind(this);
         onWillUnmount(() => {
             if (!this._done && this.props.onSelect) {
@@ -163,8 +163,11 @@ class AbSalesCashierWalletDialog extends Component {
         return name;
     }
 
-    confirm() {
-        const walletId = toNumber(this.state.walletId, 0);
+    saveWallet() {
+        let walletId = toNumber(this.state.walletId, 0);
+        if (!walletId) {
+            walletId = toNumber(this.props.defaultWalletId, 0) || toNumber((this.props.wallets || [])[0]?.id, 0);
+        }
         if (!walletId) {
             return;
         }
@@ -252,14 +255,14 @@ class AbSalesCashierAction extends Component {
         this.chooseWalletForSave = this.chooseWalletForSave.bind(this);
         this.openCloseCashierDialog = this.openCloseCashierDialog.bind(this);
 
-        useExternalListener(window, "keydown", this.onKeyDown, { capture: true });
+        useExternalListener(window, "keydown", this.onKeyDown, {capture: true});
 
         onWillStart(async () => {
             await this.loadBootstrap();
             await this.loadStores();
             await this._applyInitialStore();
             if (this.state.selectedStoreId) {
-                await this.refreshPending({ manual: false });
+                await this.refreshPending({manual: false});
             } else {
                 this.state.loadingInitial = false;
             }
@@ -373,7 +376,7 @@ class AbSalesCashierAction extends Component {
             this.state.allowedStoreIds = Array.isArray(payload?.allowed_store_ids) ? payload.allowed_store_ids : [];
             this.state.defaultStoreId = toNumber(payload?.default_store_id, 0) || null;
         } catch (err) {
-            this.notification.add(this._rpcError(err, "ط·آ·ط¹آ¾ط·آ·ط¢آ¹ط·آ·ط¢آ°ط·آ·ط¢آ± ط·آ·ط¹آ¾ط·آ·ط¢آ­ط·آ¸أ¢â‚¬آ¦ط·آ¸ط¸آ¹ط·آ¸أ¢â‚¬â€چ ط·آ·ط¢آ¥ط·آ·ط¢آ¹ط·آ·ط¢آ¯ط·آ·ط¢آ§ط·آ·ط¢آ¯ط·آ·ط¢آ§ط·آ·ط¹آ¾ ط·آ·ط¢آ´ط·آ·ط¢آ§ط·آ·ط¢آ´ط·آ·ط¢آ© ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¦â€™ط·آ·ط¢آ§ط·آ·ط¢آ´ط·آ¸ط¸آ¹ط·آ¸ط¸آ¹ط·آ·ط¢آ±."), {
+            this.notification.add(this._rpcError(err, "Error happened."), {
                 type: "warning",
             });
         }
@@ -392,7 +395,7 @@ class AbSalesCashierAction extends Component {
         } catch (err) {
             this.state.stores = [];
             this.state.storeById = {};
-            this.notification.add(this._rpcError(err, "Failed to load stores."), { type: "warning" });
+            this.notification.add(this._rpcError(err, "Failed to load stores."), {type: "warning"});
         }
     }
 
@@ -416,17 +419,17 @@ class AbSalesCashierAction extends Component {
     async _applyInitialStore() {
         const stores = this.state.stores || [];
         if (!stores.length) {
-            this.notification.add("No sales stores are available for this cashier.", { type: "warning" });
+            this.notification.add("No sales stores are available for this cashier.", {type: "warning"});
             return;
         }
 
         const defaultStoreId = toNumber(this.state.defaultStoreId, 0);
         if (defaultStoreId && stores.some((store) => store.id === defaultStoreId)) {
-            await this.applyStoreSelection(defaultStoreId, { refresh: false });
+            await this.applyStoreSelection(defaultStoreId, {refresh: false});
             return;
         }
         if (stores.length === 1) {
-            await this.applyStoreSelection(stores[0].id, { refresh: false });
+            await this.applyStoreSelection(stores[0].id, {refresh: false});
             return;
         }
         this.openStoreDialog();
@@ -434,7 +437,7 @@ class AbSalesCashierAction extends Component {
 
     openStoreDialog() {
         if (!this.state.stores.length) {
-            this.notification.add("No stores available.", { type: "warning" });
+            this.notification.add("No stores available.", {type: "warning"});
             return;
         }
         this.dialog.add(AbSalesCashierStoreDialog, {
@@ -444,28 +447,28 @@ class AbSalesCashierAction extends Component {
         });
     }
 
-    async applyStoreSelection(storeId, { refresh = true } = {}) {
+    async applyStoreSelection(storeId, {refresh = true} = {}) {
         const parsedStoreId = toNumber(storeId, 0);
         if (!parsedStoreId) {
             return;
         }
         const store = this.state.storeById?.[parsedStoreId];
         if (!store) {
-            this.notification.add("Invalid store selection.", { type: "warning" });
+            this.notification.add("Invalid store selection.", {type: "warning"});
             return;
         }
         this.state.selectedStoreId = parsedStoreId;
         this.state.selectedStoreName = store.name || store.code || `#${parsedStoreId}`;
         this._clearInvoicesState();
         if (refresh) {
-            await this.refreshPending({ manual: true });
+            await this.refreshPending({manual: true});
         }
     }
 
     async chooseWalletForSave() {
         const selectedStoreId = toNumber(this.state.selectedStoreId, 0);
         if (!selectedStoreId) {
-            this.notification.add("Select a store first.", { type: "warning" });
+            this.notification.add("Select a store first.", {type: "warning"});
             return null;
         }
         try {
@@ -476,14 +479,22 @@ class AbSalesCashierAction extends Component {
                 ? payload.wallets.filter((wallet) => toNumber(wallet?.id, 0))
                 : [];
             if (!wallets.length) {
-                this.notification.add("No wallets found for this store.", { type: "warning" });
+                this.notification.add("No wallets found for this store.", {type: "warning"});
                 return null;
             }
             return await new Promise((resolve) => {
+                let settled = false;
+                const finish = (walletId) => {
+                    if (settled) {
+                        return;
+                    }
+                    settled = true;
+                    resolve(toNumber(walletId, 0) || null);
+                };
                 this.dialog.add(AbSalesCashierWalletDialog, {
                     wallets,
                     defaultWalletId: toNumber(payload?.default_wallet_id, toNumber(wallets[0]?.id, 0)),
-                    onSelect: (walletId) => resolve(toNumber(walletId, 0) || null),
+                    onSelect: (walletId) => finish(walletId),
                 });
             });
         } catch (err) {
@@ -497,7 +508,7 @@ class AbSalesCashierAction extends Component {
     openCloseCashierDialog() {
         const selectedStoreId = toNumber(this.state.selectedStoreId || this.state.defaultStoreId, 0);
         if (!selectedStoreId) {
-            this.notification.add("Select a store first.", { type: "warning" });
+            this.notification.add("Select a store first.", {type: "warning"});
             return;
         }
         this.dialog.add(FormViewDialog, {
@@ -510,7 +521,7 @@ class AbSalesCashierAction extends Component {
         });
     }
 
-    async refreshPending({ manual = false } = {}) {
+    async refreshPending({manual = false} = {}) {
         const currentSeq = ++this._pollSeq;
         const selectedStoreId = toNumber(this.state.selectedStoreId, 0);
         if (!selectedStoreId) {
@@ -546,7 +557,7 @@ class AbSalesCashierAction extends Component {
             this.state.connected = false;
             this.state.loadingInitial = false;
             if (manual || wasConnected) {
-                this.notification.add(this._rpcError(err, "ط·آ·ط¹آ¾ط·آ·ط¢آ¹ط·آ·ط¢آ°ط·آ·ط¢آ± ط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ²ط·آ·ط¢آ§ط·آ¸أ¢â‚¬آ¦ط·آ¸أ¢â‚¬آ ط·آ·ط¢آ© ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¾ط·آ¸ط«â€ ط·آ·ط¢آ§ط·آ·ط¹آ¾ط·آ¸ط¸آ¹ط·آ·ط¢آ± ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ¹ط·آ¸أ¢â‚¬â€چط·آ¸أ¢â‚¬ع‘ط·آ·ط¢آ©."), {
+                this.notification.add(this._rpcError(err, "Failed to refresh pending invoices."), {
                     type: "danger",
                 });
             }
@@ -564,7 +575,7 @@ class AbSalesCashierAction extends Component {
         }
         const delaySeconds = randomInRange(this.state.pollMinSeconds, this.state.pollMaxSeconds);
         this._pollTimer = setTimeout(() => {
-            this.refreshPending({ manual: false });
+            this.refreshPending({manual: false});
         }, delaySeconds * 1000);
     }
 
@@ -654,14 +665,14 @@ class AbSalesCashierAction extends Component {
         this.state.highlightedInvoiceKey = rows[0].key;
     }
 
-    async selectInvoice(invoiceKey, { forceReload = false } = {}) {
+    async selectInvoice(invoiceKey, {forceReload = false} = {}) {
         const key = String(invoiceKey || "").trim();
         if (!key) {
             return;
         }
         const selectedStoreId = toNumber(this.state.selectedStoreId, 0);
         if (!selectedStoreId) {
-            this.notification.add("Select a store first.", { type: "warning" });
+            this.notification.add("Select a store first.", {type: "warning"});
             return;
         }
         let selectedRow = this.pendingInvoices.get(key);
@@ -703,7 +714,7 @@ class AbSalesCashierAction extends Component {
             if (currentSeq !== this._snapshotSeq) {
                 return;
             }
-            this.notification.add(this._rpcError(err, "ط·آ·ط¹آ¾ط·آ·ط¢آ¹ط·آ·ط¢آ°ط·آ·ط¢آ± ط·آ·ط¹آ¾ط·آ·ط¢آ­ط·آ¸أ¢â‚¬آ¦ط·آ¸ط¸آ¹ط·آ¸أ¢â‚¬â€چ ط·آ·ط¹آ¾ط·آ¸ط¸آ¾ط·آ·ط¢آ§ط·آ·ط¢آµط·آ¸ط¸آ¹ط·آ¸أ¢â‚¬â€چ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¾ط·آ·ط¢آ§ط·آ·ط¹آ¾ط·آ¸ط«â€ ط·آ·ط¢آ±ط·آ·ط¢آ©."), {
+            this.notification.add(this._rpcError(err, "Failed to load invoice details."), {
                 type: "danger",
             });
         } finally {
@@ -742,7 +753,7 @@ class AbSalesCashierAction extends Component {
         if (!this.state.selectedInvoiceKey) {
             return;
         }
-        await this.selectInvoice(this.state.selectedInvoiceKey, { forceReload: true });
+        await this.selectInvoice(this.state.selectedInvoiceKey, {forceReload: true});
     }
 
     clearSelection() {
@@ -760,7 +771,7 @@ class AbSalesCashierAction extends Component {
         }
         const selectedStoreId = toNumber(this.state.selectedStoreId, 0);
         if (!selectedStoreId) {
-            this.notification.add("Select a store first.", { type: "warning" });
+            this.notification.add("Select a store first.", {type: "warning"});
             return;
         }
         const snapshot = this.state.selectedInvoiceSnapshot;
@@ -799,22 +810,22 @@ class AbSalesCashierAction extends Component {
                 this.state.newArrivalsCount = this.newInvoiceIds.size;
                 this.clearSelection();
                 this.state.listVersion += 1;
-                this.notification.add("ط·آ·ط¹آ¾ط·آ¸أ¢â‚¬آ¦ ط·آ·ط¢آ­ط·آ¸ط¸آ¾ط·آ·ط¢آ¸ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¾ط·آ·ط¢آ§ط·آ·ط¹آ¾ط·آ¸ط«â€ ط·آ·ط¢آ±ط·آ·ط¢آ© ط·آ·ط¢آ¨ط·آ¸أ¢â‚¬آ ط·آ·ط¢آ¬ط·آ·ط¢آ§ط·آ·ط¢آ­.", { type: "success" });
+                this.notification.add("Invoice saved successfully.", {type: "success"});
                 return;
             }
 
             if (status === "invalid_status") {
                 const current = result?.current_status || "";
-                this.state.saveError = `ط·آ·ط¹آ¾ط·آ·ط¢آ¹ط·آ·ط¢آ°ط·آ·ط¢آ± ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ­ط·آ¸ط¸آ¾ط·آ·ط¢آ¸: ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ­ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ© ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ·ط¢آ­ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¹ط·آ·ط¢آ© ${current || "-"}.`;
-                this.notification.add(this.state.saveError, { type: "warning" });
+                this.state.saveError = `Cannot save invoice: current status is ${current || "-"}.`;
+                this.notification.add(this.state.saveError, {type: "warning"});
                 return;
             }
 
-            this.state.saveError = "ط·آ·ط¹آ¾ط·آ·ط¢آ¹ط·آ·ط¢آ°ط·آ·ط¢آ± ط·آ·ط¢آ­ط·آ¸ط¸آ¾ط·آ·ط¢آ¸ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¾ط·آ·ط¢آ§ط·آ·ط¹آ¾ط·آ¸ط«â€ ط·آ·ط¢آ±ط·آ·ط¢آ©ط·آ·ط¥â€™ ط·آ·ط¢آ­ط·آ·ط¢آ§ط·آ¸ط«â€ ط·آ¸أ¢â‚¬â€چ ط·آ¸أ¢â‚¬آ¦ط·آ·ط¢آ±ط·آ·ط¢آ© ط·آ·ط¢آ£ط·آ·ط¢آ®ط·آ·ط¢آ±ط·آ¸أ¢â‚¬آ°.";
-            this.notification.add(this.state.saveError, { type: "danger" });
+            this.state.saveError = "Failed to save invoice due to an unexpected status.";
+            this.notification.add(this.state.saveError, {type: "danger"});
         } catch (err) {
-            this.state.saveError = this._rpcError(err, "ط·آ¸ط¸آ¾ط·آ·ط¢آ´ط·آ¸أ¢â‚¬â€چ ط·آ·ط¢آ­ط·آ¸ط¸آ¾ط·آ·ط¢آ¸ ط·آ·ط¢آ§ط·آ¸أ¢â‚¬â€چط·آ¸ط¸آ¾ط·آ·ط¢آ§ط·آ·ط¹آ¾ط·آ¸ط«â€ ط·آ·ط¢آ±ط·آ·ط¢آ©.");
-            this.notification.add(this.state.saveError, { type: "danger" });
+            this.state.saveError = this._rpcError(err, "Failed to save invoice.");
+            this.notification.add(this.state.saveError, {type: "danger"});
         } finally {
             this.state.isSaving = false;
         }
@@ -827,7 +838,7 @@ class AbSalesCashierAction extends Component {
     }
 
     async refreshListNow() {
-        await this.refreshPending({ manual: true });
+        await this.refreshPending({manual: true});
     }
 
     invoiceCardClass(invoice) {
@@ -986,7 +997,7 @@ class AbSalesCashierAction extends Component {
         };
     }
 
-    async _loadPrintOptions({ silent = false } = {}) {
+    async _loadPrintOptions({silent = false} = {}) {
         try {
             const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_get_print_options", [], {});
             this.state.printerId = Number.parseInt(result?.printer_id || 0, 10) || 0;
@@ -1000,7 +1011,7 @@ class AbSalesCashierAction extends Component {
             return printers;
         } catch (err) {
             if (!silent) {
-                this.notification.add(this._rpcError(err, "Failed to load printer options."), { type: "warning" });
+                this.notification.add(this._rpcError(err, "Failed to load printer options."), {type: "warning"});
             }
             return this.state.availablePrinters || [];
         }
@@ -1010,7 +1021,7 @@ class AbSalesCashierAction extends Component {
         const startText = String(startIp || "").trim();
         const endText = String(endIp || "").trim();
         if (!startText || !endText) {
-            this.notification.add("Start IP and End IP are required.", { type: "warning" });
+            this.notification.add("Start IP and End IP are required.", {type: "warning"});
             return this.state.availablePrinters || [];
         }
         try {
@@ -1018,15 +1029,15 @@ class AbSalesCashierAction extends Component {
                 start_ip: startText,
                 end_ip: endText,
             });
-            const printers = await this._loadPrintOptions({ silent: true });
+            const printers = await this._loadPrintOptions({silent: true});
             const installedCount = printers.length;
             this.notification.add(
                 `Discovery completed. Available printers: ${installedCount}.`,
-                { type: "success" }
+                {type: "success"}
             );
             return printers;
         } catch (err) {
-            this.notification.add(this._rpcError(err, "Printer discovery failed."), { type: "danger" });
+            this.notification.add(this._rpcError(err, "Printer discovery failed."), {type: "danger"});
             return this.state.availablePrinters || [];
         }
     }
@@ -1080,7 +1091,7 @@ class AbSalesCashierAction extends Component {
 
     async _previewSnapshotReceipt(snapshot, payload = {}) {
         const printPayload = this._buildSnapshotPrintPayload(snapshot);
-        await this._loadPrintOptions({ silent: true });
+        await this._loadPrintOptions({silent: true});
         const hasPayloadFormat = Object.prototype.hasOwnProperty.call(payload || {}, "printFormat");
         const selectedId = Number.parseInt(
             payload?.printerId !== undefined ? payload.printerId : (this.state.printerId || 0),
@@ -1111,15 +1122,15 @@ class AbSalesCashierAction extends Component {
                 });
             const content = String(result?.content || "").trim();
             if (!content) {
-                this.notification.add("Nothing to preview.", { type: "warning" });
+                this.notification.add("Nothing to preview.", {type: "warning"});
                 return;
             }
-            const win = openBillWizardPrintWindow(content, format, { focus: true });
+            const win = openBillWizardPrintWindow(content, format, {focus: true});
             if (!win) {
-                this.notification.add("Pop-up blocked. Allow popups to print.", { type: "warning" });
+                this.notification.add("Pop-up blocked. Allow popups to print.", {type: "warning"});
             }
         } catch (err) {
-            this.notification.add(this._rpcError(err, "Preview failed."), { type: "danger" });
+            this.notification.add(this._rpcError(err, "Preview failed."), {type: "danger"});
         }
     }
 
@@ -1142,7 +1153,7 @@ class AbSalesCashierAction extends Component {
                 printer: selectedRecord,
             });
         } catch (err) {
-            this.notification.add(this._rpcError(err, "Failed to save print preferences."), { type: "danger" });
+            this.notification.add(this._rpcError(err, "Failed to save print preferences."), {type: "danger"});
             return;
         }
         try {
@@ -1168,15 +1179,15 @@ class AbSalesCashierAction extends Component {
                 finalPrinter
                     ? `Print command sent to '${finalPrinter}'.`
                     : "Print command sent to default system printer.",
-                { type: "success" }
+                {type: "success"}
             );
         } catch (err) {
-            this.notification.add(this._rpcError(err, "Direct print failed."), { type: "danger" });
+            this.notification.add(this._rpcError(err, "Direct print failed."), {type: "danger"});
         }
     }
 
     async _openSnapshotPrintDialog(snapshot) {
-        await this._loadPrintOptions({ silent: true });
+        await this._loadPrintOptions({silent: true});
         this.dialog.add(AbSalesBillWizardPrintDialog, {
             printerId: this.state.printerId || 0,
             printerName: this.state.printerName || "",
@@ -1195,11 +1206,11 @@ class AbSalesCashierAction extends Component {
     async printReceipt() {
         const snapshot = this.state.selectedInvoiceSnapshot || this.state.lastSavedSnapshot;
         if (!snapshot) {
-            this.notification.add("Select invoice first for printing.", { type: "warning" });
+            this.notification.add("Select invoice first for printing.", {type: "warning"});
             return;
         }
         if (!snapshot.lines?.length) {
-            this.notification.add("No items to print.", { type: "warning" });
+            this.notification.add("No items to print.", {type: "warning"});
             return;
         }
         await this._openSnapshotPrintDialog(snapshot);

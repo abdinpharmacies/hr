@@ -292,7 +292,7 @@
                 </div>
                 <div class="d-flex justify-content-end gap-2">
                     <button class="btn btn-secondary" type="button" t-on-click="cancel">Cancel</button>
-                    <button class="btn btn-primary" type="button" t-on-click="confirm" t-att-disabled="!state.walletId">
+                    <button class="btn btn-primary" type="button" t-on-click="saveWallet" t-att-disabled="!(props.wallets and props.wallets.length)">
                         Save
                     </button>
                 </div>
