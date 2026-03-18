@@ -7,7 +7,7 @@ import { useService } from "@web/core/utils/hooks";
 import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
 import { Many2One } from "@web/views/fields/many2one/many2one";
 import { AbSalesBillWizardPrintDialog } from "@ab_sales/bill_wizard/print_dialog";
-import { buildBillWizardTextPreviewHtml, openBillWizardPrintWindow } from "@ab_sales/bill_wizard/print_preview";
+import { openBillWizardPrintWindow } from "@ab_sales/bill_wizard/print_preview";
 
 const DEFAULT_POLL_MIN_SECONDS = 5;
 const DEFAULT_POLL_MAX_SECONDS = 20;
@@ -19,6 +19,41 @@ const ALLOWED_SORT_MODES = new Set(["all", "oldest", "highest"]);
 const toNumber = (value, fallback = 0) => {
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : fallback;
+};
+
+const normalizePrinterRecords = (records) => {
+    const out = [];
+    for (const raw of Array.isArray(records) ? records : []) {
+        if (!raw || typeof raw !== "object") {
+            continue;
+        }
+        const id = Number.parseInt(raw.id || 0, 10) || 0;
+        const label = String(raw.label || raw.name || "").trim();
+        if (!id || !label) {
+            continue;
+        }
+        out.push({
+            id: id,
+            name: String(raw.name || "").trim(),
+            label: label,
+            protocol: String(raw.protocol || "").trim(),
+            paper_size: String(raw.paper_size || "").trim() === "pos_80mm" ? "pos_80mm" : "a4",
+            ip: String(raw.ip || "").trim(),
+            port: Number.parseInt(raw.port || 9100, 10) || 9100,
+            printer_name: String(raw.printer_name || "").trim(),
+            username: String(raw.username || "").trim(),
+            is_default: !!raw.is_default,
+        });
+    }
+    return out;
+};
+
+const findPrinterById = (records, printerId) => {
+    const parsed = Number.parseInt(printerId || 0, 10) || 0;
+    if (!parsed) {
+        return null;
+    }
+    return (Array.isArray(records) ? records : []).find((rec) => rec.id === parsed) || null;
 };
 
 const deepClone = (value) => JSON.parse(JSON.stringify(value || {}));
@@ -198,6 +233,7 @@ class AbSalesCashierAction extends Component {
             highlightedInvoiceKey: null,
             lastSavedSnapshot: null,
             listVersion: 0,
+            printerId: 0,
             printerName: "",
             receiptHeader: "",
             receiptFooter: "",
@@ -692,6 +728,11 @@ class AbSalesCashierAction extends Component {
         return {
             ...summary,
             lineCount: toNumber(snapshot?.line_count, lines.length),
+            totalPrice: toNumber(snapshot?.total_price, summary.totalAmount),
+            totalNetAmount: toNumber(snapshot?.total_net_amount, summary.totalAmount),
+            promoDiscountAmount: toNumber(snapshot?.promo_discount_amount, 0),
+            appliedProgramName: String(snapshot?.applied_program_name || "").trim(),
+            selectedProgramName: String(snapshot?.selected_program_name || "").trim(),
             lines,
             capturedAt: new Date().toISOString(),
         };
@@ -928,6 +969,11 @@ class AbSalesCashierAction extends Component {
                 bill_customer_name: snapshot?.customerName || "",
                 bill_customer_phone: snapshot?.customerPhone || "",
                 employee_name: this.state.deviceName || "",
+                total_price: toNumber(snapshot?.totalPrice, snapshot?.totalAmount || 0),
+                total_net_amount: toNumber(snapshot?.totalNetAmount, snapshot?.totalAmount || 0),
+                promo_discount_amount: toNumber(snapshot?.promoDiscountAmount, 0),
+                applied_program_name: snapshot?.appliedProgramName || "",
+                selected_program_name: snapshot?.selectedProgramName || "",
             },
             lines: (snapshot?.lines || []).map((line) => ({
                 product_name: line?.productName || "",
@@ -943,21 +989,13 @@ class AbSalesCashierAction extends Component {
     async _loadPrintOptions({ silent = false } = {}) {
         try {
             const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_get_print_options", [], {});
-            this.state.printerName = (result?.printer_name || "").trim();
-            this.state.defaultPrintFormat = result?.print_format === "pos_80mm" ? "pos_80mm" : "a4";
+            this.state.printerId = Number.parseInt(result?.printer_id || 0, 10) || 0;
             this.state.receiptHeader = result?.receipt_header || "Sales Receipt";
             this.state.receiptFooter = result?.receipt_footer || "Thank you.";
-            const printers = (Array.isArray(result?.available_printers) ? result.available_printers : [])
-                .map((name) => String(name || "").trim())
-                .filter((name) => !!name);
-            const lower = (this.state.printerName || "").toLowerCase();
-            if (this.state.printerName && !printers.some((name) => name.toLowerCase() === lower)) {
-                printers.unshift(this.state.printerName);
-            }
-            const canonical = lower ? printers.find((name) => name.toLowerCase() === lower) : "";
-            if (canonical) {
-                this.state.printerName = canonical;
-            }
+            const printers = normalizePrinterRecords(result?.available_printer_records || []);
+            const selected = findPrinterById(printers, this.state.printerId);
+            this.state.printerName = selected?.label || (result?.printer_name || "").trim();
+            this.state.defaultPrintFormat = selected?.paper_size || (result?.print_format === "pos_80mm" ? "pos_80mm" : "a4");
             this.state.availablePrinters = printers;
             return printers;
         } catch (err) {
@@ -976,30 +1014,17 @@ class AbSalesCashierAction extends Component {
             return this.state.availablePrinters || [];
         }
         try {
-            const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_discover_shared_printers", [], {
+            await this.orm.call("ab_sales_ui_api", "bill_wizard_discover_shared_printers", [], {
                 start_ip: startText,
                 end_ip: endText,
             });
-            const printers = (Array.isArray(result?.available_printers) ? result.available_printers : [])
-                .map((name) => String(name || "").trim())
-                .filter((name) => !!name);
-            const current = (this.state.printerName || "").trim();
-            const lower = current.toLowerCase();
-            if (current && !printers.some((name) => name.toLowerCase() === lower)) {
-                printers.unshift(current);
-            }
-            const canonical = lower ? printers.find((name) => name.toLowerCase() === lower) : "";
-            if (canonical) {
-                this.state.printerName = canonical;
-            }
-            this.state.availablePrinters = printers;
-            const installedCount = parseInt(result?.installed_count || 0, 10) || 0;
-            const discoveredCount = parseInt(result?.discovered_count || 0, 10) || 0;
+            const printers = await this._loadPrintOptions({ silent: true });
+            const installedCount = printers.length;
             this.notification.add(
-                `Discovery completed. Discovered ${discoveredCount}, installed ${installedCount}.`,
+                `Discovery completed. Available printers: ${installedCount}.`,
                 { type: "success" }
             );
-            return this.state.availablePrinters;
+            return printers;
         } catch (err) {
             this.notification.add(this._rpcError(err, "Printer discovery failed."), { type: "danger" });
             return this.state.availablePrinters || [];
@@ -1007,29 +1032,29 @@ class AbSalesCashierAction extends Component {
     }
 
     async _saveBillWizardPrintPreferences(payload = {}) {
-        const selectedPrinter = String(
+        const selectedId = Number.parseInt(
+            payload?.printerId !== undefined ? payload.printerId : (this.state.printerId || 0),
+            10
+        ) || 0;
+        const selectedRecord = findPrinterById(this.state.availablePrinters, selectedId) || payload?.printer || null;
+        const selectedPrinter = selectedRecord?.label || String(
             payload?.printerName !== undefined ? payload.printerName : (this.state.printerName || "")
         ).trim();
-        const selectedFormat = payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4";
+        const selectedFormat = selectedRecord?.paper_size || (payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4");
         const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_set_print_preferences", [], {
+            printer_id: selectedId,
             printer_name: selectedPrinter,
             print_format: selectedFormat,
         });
-        this.state.printerName = (result?.printer_name || selectedPrinter || "").trim();
-        this.state.defaultPrintFormat = result?.print_format === "pos_80mm" ? "pos_80mm" : "a4";
-        const lower = (this.state.printerName || "").toLowerCase();
-        if (this.state.printerName && !this.state.availablePrinters.some((name) => String(name || "").toLowerCase() === lower)) {
-            this.state.availablePrinters = [this.state.printerName, ...(this.state.availablePrinters || [])];
-        }
-        if (this.state.printerName) {
-            const canonical = (this.state.availablePrinters || []).find((name) => String(name || "").toLowerCase() === lower);
-            if (canonical) {
-                this.state.printerName = canonical;
-            }
-        }
+        this.state.printerId = Number.parseInt(result?.printer_id || selectedId || 0, 10) || 0;
+        const canonical = findPrinterById(this.state.availablePrinters, this.state.printerId);
+        this.state.printerName = canonical?.label || (result?.printer_name || selectedPrinter || "").trim();
+        this.state.defaultPrintFormat = canonical?.paper_size || (result?.print_format === "pos_80mm" ? "pos_80mm" : "a4");
         return {
+            printerId: this.state.printerId,
             printerName: this.state.printerName,
             printFormat: this.state.defaultPrintFormat,
+            printer: canonical || selectedRecord || null,
         };
     }
 
@@ -1057,21 +1082,30 @@ class AbSalesCashierAction extends Component {
         const printPayload = this._buildSnapshotPrintPayload(snapshot);
         await this._loadPrintOptions({ silent: true });
         const hasPayloadFormat = Object.prototype.hasOwnProperty.call(payload || {}, "printFormat");
-        const format = hasPayloadFormat
-            ? (payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4")
-            : (this.state.defaultPrintFormat === "pos_80mm" ? "pos_80mm" : "a4");
+        const selectedId = Number.parseInt(
+            payload?.printerId !== undefined ? payload.printerId : (this.state.printerId || 0),
+            10
+        ) || 0;
+        const selectedRecord = findPrinterById(this.state.availablePrinters, selectedId) || payload?.printer || null;
+        const format = selectedRecord?.paper_size || (
+            hasPayloadFormat
+                ? (payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4")
+                : (this.state.defaultPrintFormat === "pos_80mm" ? "pos_80mm" : "a4")
+        );
         try {
             await this._saveBillWizardPrintPreferences({
+                printerId: selectedId,
                 printerName: payload?.printerName,
                 printFormat: format,
+                printer: selectedRecord,
             });
             const headerRef = await this._resolveSnapshotBillWizardRef(snapshot);
             const result = headerRef
-                ? await this.orm.call("ab_sales_ui_api", "bill_wizard_render_print_text", [], {
+                ? await this.orm.call("ab_sales_ui_api", "bill_wizard_render_print_html", [], {
                     header_id: headerRef,
                     print_format: format,
                 })
-                : await this.orm.call("ab_sales_ui_api", "bill_wizard_render_print_text_from_payload", [], {
+                : await this.orm.call("ab_sales_ui_api", "bill_wizard_render_print_html_from_payload", [], {
                     payload: printPayload,
                     print_format: format,
                 });
@@ -1080,11 +1114,7 @@ class AbSalesCashierAction extends Component {
                 this.notification.add("Nothing to preview.", { type: "warning" });
                 return;
             }
-            const title = snapshot.documentType === "return"
-                ? "Sales Return Receipt"
-                : (this.state.receiptHeader || "Sales Receipt");
-            const html = buildBillWizardTextPreviewHtml(content, format, title);
-            const win = openBillWizardPrintWindow(html, format, { focus: true });
+            const win = openBillWizardPrintWindow(content, format, { focus: true });
             if (!win) {
                 this.notification.add("Pop-up blocked. Allow popups to print.", { type: "warning" });
             }
@@ -1095,14 +1125,21 @@ class AbSalesCashierAction extends Component {
 
     async _confirmSnapshotPrint(snapshot, payload = {}) {
         const printPayload = this._buildSnapshotPrintPayload(snapshot);
-        const selectedPrinter = String(
+        const selectedId = Number.parseInt(
+            payload?.printerId !== undefined ? payload.printerId : (this.state.printerId || 0),
+            10
+        ) || 0;
+        const selectedRecord = findPrinterById(this.state.availablePrinters, selectedId) || payload?.printer || null;
+        const selectedPrinter = selectedRecord?.label || String(
             payload?.printerName !== undefined ? payload.printerName : (this.state.printerName || "")
         ).trim();
-        const printFormat = payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4";
+        const printFormat = selectedRecord?.paper_size || (payload?.printFormat === "pos_80mm" ? "pos_80mm" : "a4");
         try {
             await this._saveBillWizardPrintPreferences({
+                printerId: selectedId,
                 printerName: selectedPrinter,
                 printFormat: printFormat,
+                printer: selectedRecord,
             });
         } catch (err) {
             this.notification.add(this._rpcError(err, "Failed to save print preferences."), { type: "danger" });
@@ -1114,14 +1151,19 @@ class AbSalesCashierAction extends Component {
                 ? await this.orm.call("ab_sales_ui_api", "bill_wizard_direct_print", [], {
                     header_id: headerRef,
                     print_format: printFormat,
+                    printer_id: selectedId,
                     printer_name: selectedPrinter || this.state.printerName || "",
+                    selected_printer: selectedRecord || false,
                 })
                 : await this.orm.call("ab_sales_ui_api", "bill_wizard_direct_print_from_payload", [], {
                     payload: printPayload,
                     print_format: printFormat,
+                    printer_id: selectedId,
                     printer_name: selectedPrinter || this.state.printerName || "",
+                    selected_printer: selectedRecord || false,
                 });
             const finalPrinter = (result?.printer_name || selectedPrinter || this.state.printerName || "").trim();
+            this.state.printerId = Number.parseInt(result?.printer_id || this.state.printerId || 0, 10) || 0;
             this.notification.add(
                 finalPrinter
                     ? `Print command sent to '${finalPrinter}'.`
@@ -1136,14 +1178,11 @@ class AbSalesCashierAction extends Component {
     async _openSnapshotPrintDialog(snapshot) {
         await this._loadPrintOptions({ silent: true });
         this.dialog.add(AbSalesBillWizardPrintDialog, {
+            printerId: this.state.printerId || 0,
             printerName: this.state.printerName || "",
             printFormat: this.state.defaultPrintFormat || "a4",
             availablePrinters: this.state.availablePrinters || [],
             onRefreshPrinters: async () => this._loadPrintOptions(),
-            onDiscoverPrinters: async (payload = {}) => this._discoverServerSharedPrinters(
-                payload?.startIp,
-                payload?.endIp,
-            ),
             onPreview: async (payload) => {
                 await this._previewSnapshotReceipt(snapshot, payload || {});
             },

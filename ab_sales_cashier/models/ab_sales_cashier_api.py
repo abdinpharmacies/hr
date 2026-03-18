@@ -201,6 +201,11 @@ class AbSalesCashierApi(models.TransientModel):
             customer_name="",
             customer_phone="",
             total_amount=0.0,
+            total_price=0.0,
+            total_net_amount=0.0,
+            promo_discount_amount=0.0,
+            applied_program_name="",
+            selected_program_name="",
             item_count=0,
             store_name="",
             note="",
@@ -214,6 +219,11 @@ class AbSalesCashierApi(models.TransientModel):
             "customer_name": self._clean_text(customer_name),
             "customer_phone": self._clean_text(customer_phone),
             "total_amount": self._safe_float(total_amount, 0.0),
+            "total_price": self._safe_float(total_price, 0.0),
+            "total_net_amount": self._safe_float(total_net_amount, 0.0),
+            "promo_discount_amount": self._safe_float(promo_discount_amount, 0.0),
+            "applied_program_name": self._clean_text(applied_program_name),
+            "selected_program_name": self._clean_text(selected_program_name),
             "item_count": self._safe_int(item_count, 0),
             "store_name": self._clean_text(store_name),
             "note": self._clean_text(note),
@@ -269,9 +279,22 @@ class AbSalesCashierApi(models.TransientModel):
     @api.model
     def _pending_sale_header_payload_from_odoo(self, header):
         customer_name, customer_phone = self._sale_customer_from_odoo_header(header)
-        total_amount = self._safe_float(header.total_net_amount or header.total_price, 0.0)
-        if not total_amount:
+        total_price = self._safe_float(getattr(header, "total_price", 0.0), 0.0)
+        total_net_amount = self._safe_float(getattr(header, "total_net_amount", 0.0) or total_price, 0.0)
+        total_amount = total_net_amount
+        if not total_amount and header.line_ids:
             total_amount = sum(self._safe_float(line.net_amount, 0.0) for line in header.line_ids)
+            total_net_amount = total_amount
+            if not total_price:
+                total_price = total_amount
+        promo_discount_amount = self._safe_float(getattr(header, "promo_discount_amount", 0.0), 0.0)
+        applied_program_name = ""
+        selected_program_name = ""
+        programs = getattr(header, "applied_program_ids", False)
+        if programs:
+            program = programs[:1]
+            applied_program_name = (program.display_name or program.name or "").strip()
+            selected_program_name = applied_program_name
         item_count = self._safe_int(header.number_of_products, 0) or len(header.line_ids)
         return self._build_sale_header_payload(
             invoice_id=int(header.eplus_serial or 0),
@@ -281,6 +304,11 @@ class AbSalesCashierApi(models.TransientModel):
             customer_name=customer_name,
             customer_phone=customer_phone,
             total_amount=total_amount,
+            total_price=total_price,
+            total_net_amount=total_net_amount,
+            promo_discount_amount=promo_discount_amount,
+            applied_program_name=applied_program_name,
+            selected_program_name=selected_program_name,
             item_count=item_count,
             store_name=header.store_id.display_name if header.store_id else "",
             note=header.description or "",
@@ -291,9 +319,9 @@ class AbSalesCashierApi(models.TransientModel):
         invoice_id = self._safe_int(row.get("sth_id"), 0)
         create_date = row.get("sec_insert_date")
         write_date = row.get("sec_update_date") or create_date
-        total_amount = self._safe_float(row.get("total_bill_net"), 0.0)
-        if not total_amount:
-            total_amount = self._safe_float(row.get("total_bill"), 0.0)
+        total_price = self._safe_float(row.get("total_bill"), 0.0)
+        total_net_amount = self._safe_float(row.get("total_bill_net"), 0.0) or total_price
+        total_amount = total_net_amount or total_price
         return self._build_sale_header_payload(
             invoice_id=invoice_id,
             status=self._bconnect_flag_to_status(row.get("sth_flag")),
@@ -302,6 +330,8 @@ class AbSalesCashierApi(models.TransientModel):
             customer_name=row.get("customer_name") or "",
             customer_phone=row.get("customer_phone") or "",
             total_amount=total_amount,
+            total_price=total_price,
+            total_net_amount=total_net_amount,
             item_count=self._safe_int(row.get("no_of_items"), 0),
             store_name=store.display_name if store else "",
             note=row.get("sth_notice") or "",
