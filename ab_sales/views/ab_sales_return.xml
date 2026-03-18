@@ -80,30 +80,30 @@
                                     <field name="line_ids" nolabel="1">
                                         <list editable="bottom" create="0" delete="0">
                                             <!-- Product -->
+                                            <field name="itm_eplus_id"
+                                                   force_save="1" optional="hide"/>
                                             <field name="product_id" force_save="1"/>
                                             <!-- B-Connect item code -->
-                                            <field name="itm_eplus_id"
-                                                   force_save="1"/>
 
                                             <!-- Quantities -->
-                                            <field name="qty_sold" force_save="1"/>
-                                            <field name="max_returnable_qty" force_save="1"/>
-                                            <field name="product_uom_category_id" invisible="1"/>
+                                            <field name="qty_sold" force_save="1" optional="show"/>
+                                            <field name="max_returnable_qty" force_save="1" optional="show"/>
+                                            <field name="max_returnable_source" optional="hide" force_save="1"/>
+                                            <field name="product_uom_category_id" optional="hide"/>
                                             <field name="uom_id"
                                                    force_save="1"
                                                    domain="product_uom_category_id and [('category_id', '=', product_uom_category_id)] or [('id', '=', False)]"/>
+                                            <field name="qty_sold_source" optional="hide" force_save="1"/>
                                             <field name="qty_str" force_save="1"/>
                                             <field name="qty" force_save="1" optional="hide"/>
-                                            <field name="qty_sold_source" optional="hide" force_save="1"/>
-                                            <field name="max_returnable_source" optional="hide" force_save="1"/>
                                             <field name="source_itm_unit" optional="hide" force_save="1"/>
                                             <field name="source_uom_factor" optional="hide" force_save="1"/>
                                             <field name="item_unit1_unit2" optional="hide" force_save="1"/>
                                             <field name="item_unit1_unit3" optional="hide" force_save="1"/>
 
                                             <!-- Prices -->
-                                            <field name="sell_price" force_save="1"/>
-                                            <field name="cost" force_save="1"/>
+                                            <field name="sell_price" force_save="1" optional="show"/>
+                                            <field name="cost" force_save="1" optional="hide"/>
 
                                             <!-- Link keys -->
                                             <field name="c_id" optional="hide" force_save="1"/>
@@ -112,7 +112,7 @@
                                             <field name="sto_id" optional="hide" force_save="1"/>
 
                                             <!-- Computed value -->
-                                            <field name="line_value"/>
+                                            <field name="line_value" optional="hide"/>
                                             <field name="itm_nexist" optional="hide" force_save="1"/>
                                         </list>
                                     </field>
