@@ -79,6 +79,7 @@ const findPrinterById = (records, printerId) => {
 
 const buildBillWizardPayload = (bill, parseQtyExpression) => {
     const header = bill?.header || {};
+    const promo = bill?.promo || {};
     const customerMode = header.customer_mode === "new" ? "new" : "current";
     const customerName = customerMode === "new"
         ? firstText(header.new_customer_name)
@@ -131,6 +132,11 @@ const buildBillWizardPayload = (bill, parseQtyExpression) => {
             new_customer_phone: header.new_customer_phone || "",
             new_customer_address: header.new_customer_address || "",
             employee_name: firstText(header.employee_name),
+            applied_program_name: firstText(promo.applied_name, promo.selected_name),
+            selected_program_name: firstText(promo.selected_name),
+            promo_discount_amount: toFiniteNumber(promo.discount_amount, 0),
+            total_price: toFiniteNumber(bill?.total_price, 0),
+            total_net_amount: toFiniteNumber(bill?.total_net_amount, 0),
         },
         lines: lines,
     };

@@ -226,6 +226,45 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         return fallback_value
 
     @api.model
+    def _bill_wizard_receipt_promo_data(self, header, record_type="sale"):
+        if record_type != "sale":
+            return "", 0.0
+
+        promo_name = str(getattr(header, "applied_program_name", "") or "").strip()
+        if not promo_name:
+            promo_name = str(getattr(header, "selected_program_name", "") or "").strip()
+        if not promo_name:
+            programs = getattr(header, "applied_program_ids", False)
+            if programs:
+                try:
+                    effective = programs.filtered(lambda p: header._program_is_effective(p))
+                except Exception:
+                    effective = programs
+                program = effective[:1]
+                if program:
+                    promo_name = (program.display_name or program.name or "").strip()
+
+        discount_value = 0.0
+        promo_discount = getattr(header, "promo_discount_amount", None)
+        if promo_discount not in (None, False, ""):
+            try:
+                discount_value = max(0.0, float(promo_discount))
+            except Exception:
+                discount_value = 0.0
+        if discount_value <= 0.0:
+            total_price = getattr(header, "total_price", None)
+            total_net_amount = getattr(header, "total_net_amount", None)
+            if total_price not in (None, False) and total_net_amount not in (None, False):
+                try:
+                    discount_value = max(0.0, float(total_price) - float(total_net_amount))
+                except Exception:
+                    discount_value = 0.0
+
+        if discount_value <= 0.0:
+            return "", 0.0
+        return promo_name, discount_value
+
+    @api.model
     def _bill_wizard_is_probably_pos_printer(self, printer_name):
         text = str(printer_name or "").strip().lower()
         if not text:
@@ -344,7 +383,21 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             record_type=record_type,
             fallback_total=total_value,
         )
+        promo_name, promo_discount_value = self._bill_wizard_receipt_promo_data(
+            header,
+            record_type=record_type,
+        )
         out.append(self._bill_wizard_align_pair("Items", str(item_count), width))
+        if promo_name:
+            out.append(self._bill_wizard_align_pair("Promo", promo_name, width))
+        if promo_discount_value > 0.0:
+            out.append(
+                self._bill_wizard_align_pair(
+                    "Discount",
+                    "-" + self._bill_wizard_compact_money(promo_discount_value),
+                    width,
+                )
+            )
         out.append(self._bill_wizard_align_pair("Total", self._bill_wizard_compact_money(receipt_total_value), width))
         if footer_text:
             out.append(divider)
@@ -400,6 +453,10 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             record_type=record_type,
             fallback_total=subtotal,
         )
+        promo_name, promo_discount_value = self._bill_wizard_receipt_promo_data(
+            header,
+            record_type=record_type,
+        )
         total_text = self._bill_wizard_compact_money(receipt_total_value)
         template_xmlid = (
             "ab_sales.bill_wizard_receipt_print_html_pos"
@@ -416,6 +473,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             "employee_name": employee_text,
             "lines": rendered_rows,
             "item_count": item_count,
+            "promo_name": promo_name,
+            "promo_discount_text": self._bill_wizard_compact_money(promo_discount_value) if promo_discount_value > 0.0 else "",
             "total_text": total_text,
             "printer_name": str(printer_name or "").strip(),
         }
@@ -494,6 +553,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         total_price_raw = payload.get("total_price") if "total_price" in payload else None
         total_net_amount_raw = payload.get("total_net_amount") if "total_net_amount" in payload else None
         total_return_value_raw = payload.get("total_return_value") if "total_return_value" in payload else None
+        promo_discount_amount_raw = payload.get("promo_discount_amount") if "promo_discount_amount" in payload else None
         return SimpleNamespace(
             id=header_id,
             eplus_serial=serial_text,
@@ -527,6 +587,13 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                 if total_return_value_raw is not None and total_return_value_raw != ""
                 else None
             ),
+            promo_discount_amount=(
+                self._bill_wizard_payload_float(promo_discount_amount_raw, default=0.0)
+                if promo_discount_amount_raw is not None and promo_discount_amount_raw != ""
+                else None
+            ),
+            applied_program_name=_txt("applied_program_name", "promo_name"),
+            selected_program_name=_txt("selected_program_name"),
             invoice_address=_txt("invoice_address", "bill_customer_address", "customer_address",
                                  "new_customer_address"),
             new_customer_name=_txt("new_customer_name"),

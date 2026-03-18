@@ -57,7 +57,7 @@
                     </table>
 
                     <div style="border-top:1px dashed #333;border-bottom:1px dashed #333;padding:2px 0;margin:2px 0;">
-                        <table style="width:376px;table-layout:fixed;border-collapse:collapse;font-size:18px;">
+                        <table style="width:500px;table-layout:fixed;border-collapse:collapse;font-size:18px;">
                             <thead>
                                 <tr>
                                     <th style="width:284px;text-align:left;padding:0 2px 1px 0;">Item</th>
@@ -90,13 +90,25 @@
                         </table>
                     </div>
 
-                    <table style="width:376px;table-layout:fixed;border-collapse:collapse;font-size:18px;margin-top:3px;">
+                    <table style="width:500px;table-layout:fixed;border-collapse:collapse;font-size:18px;margin-top:3px;">
                         <!--
                                 <tr>
                                     <td style="width:188px;padding:0;">Items</td>
                                     <td style="width:188px;text-align:right;padding:0;" t-esc="item_count"/>
                                 </tr>
                         -->
+                        <t t-if="promo_name">
+                            <tr>
+                                <td style="width:188px;padding:0;">Promo</td>
+                                <td style="width:188px;text-align:right;padding:0;" t-esc="promo_name"/>
+                            </tr>
+                        </t>
+                        <t t-if="promo_discount_text">
+                            <tr>
+                                <td style="width:188px;padding:0;">Discount</td>
+                                <td style="width:188px;text-align:right;padding:0;" t-esc="'-' + promo_discount_text"/>
+                            </tr>
+                        </t>
                         <tr>
                             <td style="width:188px;padding:0;font-size:18px;font-weight:700;">Total</td>
                             <td style="width:188px;text-align:right;padding:0;font-size:18px;font-weight:700;"
@@ -193,6 +205,18 @@
                             <span>Items</span>
                             <span t-esc="item_count"/>
                         </div>
+                        <t t-if="promo_name">
+                            <div class="d-flex justify-content-between gap-2 my-0">
+                                <span>Promo</span>
+                                <span t-esc="promo_name"/>
+                            </div>
+                        </t>
+                        <t t-if="promo_discount_text">
+                            <div class="d-flex justify-content-between gap-2 my-0">
+                                <span>Discount</span>
+                                <span t-esc="'-' + promo_discount_text"/>
+                            </div>
+                        </t>
                         <div class="d-flex justify-content-between gap-2 fw-bold my-0" style="font-size:18px;">
                             <span>Total</span>
                             <span t-esc="total_text"/>
