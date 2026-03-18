@@ -679,7 +679,8 @@ class AbdinSalesReturnHeader(models.Model):
             self.sales_return_id = sr_id
 
             net_return = total_value
-            if abs(total_return_qty_source - total_sold_qty_source) < 0.01:
+            # if invoice is totally returned, then net_return = total_net_amount
+            if abs(total_return_qty_source - total_sold_qty_source) < 0.1:
                 net_return = self.total_sales_net
 
             return_adjustments = self._get_return_adjustments(
