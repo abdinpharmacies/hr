@@ -226,10 +226,13 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         return fallback_value
 
     @api.model
-    def _bill_wizard_receipt_promo_data(self, header, record_type="sale"):
-        if record_type != "sale":
-            return "", 0.0
-
+    def _bill_wizard_receipt_promo_data(
+            self,
+            header,
+            record_type="sale",
+            lines_total=0.0,
+            receipt_total_value=0.0,
+    ):
         promo_name = str(getattr(header, "applied_program_name", "") or "").strip()
         if not promo_name:
             promo_name = str(getattr(header, "selected_program_name", "") or "").strip()
@@ -243,6 +246,30 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                 program = effective[:1]
                 if program:
                     promo_name = (program.display_name or program.name or "").strip()
+
+        if record_type == "return":
+            if not promo_name:
+                source_header = self._bill_wizard_return_source_header(header)
+                if source_header:
+                    source_programs = getattr(source_header, "applied_program_ids", False)
+                    if source_programs:
+                        try:
+                            source_effective = source_programs.filtered(lambda p: source_header._program_is_effective(p))
+                        except Exception:
+                            source_effective = source_programs
+                        source_program = source_effective[:1]
+                        if source_program:
+                            promo_name = (source_program.display_name or source_program.name or "").strip()
+            try:
+                gross_value = max(0.0, float(lines_total or 0.0))
+            except Exception:
+                gross_value = 0.0
+            try:
+                paid_value = max(0.0, float(receipt_total_value or 0.0))
+            except Exception:
+                paid_value = 0.0
+            lost_discount_value = max(0.0, gross_value - paid_value)
+            return promo_name, "Lost Discount", lost_discount_value
 
         discount_value = 0.0
         promo_discount = getattr(header, "promo_discount_amount", None)
@@ -259,10 +286,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                     discount_value = max(0.0, float(total_price) - float(total_net_amount))
                 except Exception:
                     discount_value = 0.0
-
-        if discount_value <= 0.0:
-            return "", 0.0
-        return promo_name, discount_value
+        return promo_name, "Discount", discount_value
 
     @api.model
     def _bill_wizard_is_probably_pos_printer(self, printer_name):
@@ -383,22 +407,25 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             record_type=record_type,
             fallback_total=total_value,
         )
-        promo_name, promo_discount_value = self._bill_wizard_receipt_promo_data(
+        promo_name, discount_label, promo_discount_value = self._bill_wizard_receipt_promo_data(
             header,
             record_type=record_type,
+            lines_total=total_value,
+            receipt_total_value=receipt_total_value,
         )
+        total_label = "Pay to Customer" if record_type == "return" else "Total"
         out.append(self._bill_wizard_align_pair("Items", str(item_count), width))
         if promo_name:
             out.append(self._bill_wizard_align_pair("Promo", promo_name, width))
-        if promo_discount_value > 0.0:
+        if discount_label and promo_discount_value > 0.0:
             out.append(
                 self._bill_wizard_align_pair(
-                    "Discount",
+                    discount_label,
                     "-" + self._bill_wizard_compact_money(promo_discount_value),
                     width,
                 )
             )
-        out.append(self._bill_wizard_align_pair("Total", self._bill_wizard_compact_money(receipt_total_value), width))
+        out.append(self._bill_wizard_align_pair(total_label, self._bill_wizard_compact_money(receipt_total_value), width))
         if footer_text:
             out.append(divider)
             out.extend(footer_text.splitlines())
@@ -453,11 +480,14 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             record_type=record_type,
             fallback_total=subtotal,
         )
-        promo_name, promo_discount_value = self._bill_wizard_receipt_promo_data(
+        promo_name, discount_label, promo_discount_value = self._bill_wizard_receipt_promo_data(
             header,
             record_type=record_type,
+            lines_total=subtotal,
+            receipt_total_value=receipt_total_value,
         )
         total_text = self._bill_wizard_compact_money(receipt_total_value)
+        total_label = "Pay to Customer" if record_type == "return" else "Total"
         template_xmlid = (
             "ab_sales.bill_wizard_receipt_print_html_pos"
             if is_pos else "ab_sales.bill_wizard_receipt_print_html_a4"
@@ -474,7 +504,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             "lines": rendered_rows,
             "item_count": item_count,
             "promo_name": promo_name,
+            "discount_label": discount_label,
             "promo_discount_text": self._bill_wizard_compact_money(promo_discount_value) if promo_discount_value > 0.0 else "",
+            "total_label": total_label,
             "total_text": total_text,
             "printer_name": str(printer_name or "").strip(),
         }

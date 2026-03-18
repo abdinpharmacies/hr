@@ -105,12 +105,12 @@
                         </t>
                         <t t-if="promo_discount_text">
                             <tr>
-                                <td style="width:188px;padding:0;">Discount</td>
+                                <td style="width:188px;padding:0;" t-esc="discount_label or 'Discount'"/>
                                 <td style="width:188px;text-align:right;padding:0;" t-esc="'-' + promo_discount_text"/>
                             </tr>
                         </t>
                         <tr>
-                            <td style="width:188px;padding:0;font-size:18px;font-weight:700;">Total</td>
+                            <td style="width:188px;padding:0;font-size:18px;font-weight:700;" t-esc="total_label or 'Total'"/>
                             <td style="width:188px;text-align:right;padding:0;font-size:18px;font-weight:700;"
                                 t-esc="total_text"/>
                         </tr>
@@ -213,12 +213,12 @@
                         </t>
                         <t t-if="promo_discount_text">
                             <div class="d-flex justify-content-between gap-2 my-0">
-                                <span>Discount</span>
+                                <span t-esc="discount_label or 'Discount'"/>
                                 <span t-esc="'-' + promo_discount_text"/>
                             </div>
                         </t>
                         <div class="d-flex justify-content-between gap-2 fw-bold my-0" style="font-size:18px;">
-                            <span>Total</span>
+                            <span t-esc="total_label or 'Total'"/>
                             <span t-esc="total_text"/>
                         </div>
                     </div>
