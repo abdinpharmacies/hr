@@ -680,7 +680,8 @@ class AbdinSalesReturnHeader(models.Model):
 
             net_return = total_value
             # if invoice is totally returned, then net_return = total_net_amount
-            if abs(total_return_qty_source - total_sold_qty_source) < 0.1:
+            if abs(total_return_qty_source - total_sold_qty_source) < 0.01:
+                # print(f"{self.total_sales_net=}\n{net_return=}")
                 net_return = self.total_sales_net
 
             return_adjustments = self._get_return_adjustments(
@@ -755,7 +756,7 @@ class AbdinSalesReturnHeader(models.Model):
                 (fcs_current_balance_delta, int(fcs_id)),
             )
 
-            note = f"ظ…ط±طھط¬ط¹ ط¨ظٹط¹ ط¹ظ„ظ‰ ظپط§طھظˆط±ط© ط±ظ‚ظ… {sth_id}"
+            note = f" مرتجع بيع على فاتورة رقم {sth_id}"
             cur.execute(
                 f"""
                     INSERT INTO F_Transaction_Header (

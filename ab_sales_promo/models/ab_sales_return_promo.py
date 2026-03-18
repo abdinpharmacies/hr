@@ -1,10 +1,12 @@
 # -*- coding: utf-8 -*-
 
-from math import floor
+import logging
 
-from odoo import models
+from odoo import api, models
 from odoo.exceptions import UserError
 from odoo.tools.translate import _
+
+_logger = logging.getLogger(__name__)
 
 
 class AbSalesReturnHeaderPromo(models.Model):
@@ -38,6 +40,11 @@ class AbSalesReturnHeaderPromo(models.Model):
         return program
 
     @staticmethod
+    def _promo_return_qty_text(value):
+        value = float(value or 0.0)
+        return f"{value:.4f}".rstrip("0").rstrip(".") or "0"
+
+    @staticmethod
     def _promo_return_default_factor(product):
         factor = float(product.uom_id.factor or 0.0) if product and product.uom_id else 0.0
         if factor <= 0.0:
@@ -66,149 +73,109 @@ class AbSalesReturnHeaderPromo(models.Model):
             ratio = 1.0
         return float(source_header._price_ref_from_line(line, ratio) or 0.0)
 
-    def _promo_return_group_payload(self):
+    def _promo_return_line_qty_source(self, line, mode="remaining"):
+        self.ensure_one()
+        sold_qty = float(line.qty_sold_source or 0.0)
+        current_qty = float(line.max_returnable_source or 0.0)
+        returned_qty = float(line._qty_to_source_unit() or 0.0)
+        if mode == "current":
+            return max(0.0, current_qty)
+        if mode == "sold":
+            return sold_qty
+        if mode == "returned":
+            return returned_qty
+        return max(0.0, current_qty - returned_qty)
+
+    def _promo_return_build_virtual_header(self, source_header, mode="remaining"):
+        self.ensure_one()
+        if not source_header:
+            return self.env["ab_sales_header"].new({})
+
+        line_commands = []
+        for line in self.line_ids.filtered(lambda l: l.product_id and float(l.qty_sold_source or 0.0) > 0.0):
+            qty_source = self._promo_return_line_qty_source(line, mode=mode)
+            qty_default = self._promo_return_qty_in_default_uom(line, qty_source)
+            if qty_default <= 1e-8:
+                continue
+            price_ref = self._promo_return_price_ref(source_header, line)
+            default_uom = line.product_id.uom_id or line.uom_id
+            line_commands.append(
+                (0, 0, {
+                    "product_id": line.product_id.id,
+                    "uom_id": default_uom.id if default_uom else False,
+                    "qty_str": self._promo_return_qty_text(qty_default),
+                    "sell_price": price_ref,
+                })
+            )
+
+        header = self.env["ab_sales_header"].new(
+            {
+                "store_id": source_header.store_id.id,
+                "company_id": source_header.company_id.id,
+                "customer_id": source_header.customer_id.id if source_header.customer_id else False,
+                "line_ids": line_commands,
+            }
+        )
+        if header.line_ids:
+            header.line_ids._compute_qty()
+            header.line_ids._compute_amount()
+        return header
+
+    def _promo_return_virtual_total(self, source_header, mode="remaining"):
+        self.ensure_one()
+        if not source_header:
+            return 0.0
+
+        virtual_header = self._promo_return_build_virtual_header(source_header, mode=mode)
+        if virtual_header.line_ids:
+            virtual_header._compute_amounts()
+
+        amount_total = float(virtual_header.amount_total or 0.0)
+        program = self._promo_return_get_program(source_header=source_header)
+        if not program or not virtual_header.line_ids:
+            return amount_total
+
+        virtual_header.applied_program_ids = program
+        virtual_header._compute_promo_totals()
+        return float(virtual_header.amount_total_after_promo or amount_total or 0.0)
+
+    def _promo_return_reprice_values(self):
         self.ensure_one()
         source_header = self._promo_return_get_source_header()
-        program = self._promo_return_get_program(source_header=source_header)
-        if (
-            not source_header
-            or not program
-            or program.apply_disc_on != "cheapest_product"
-            or int(program.rule_min_qty or 0) <= 1
-        ):
+        if not source_header:
+            raw_total = sum(float(line.qty or 0.0) * float(line.sell_price or 0.0) for line in self.line_ids)
             return {
                 "source_header": source_header,
-                "program": program,
-                "need": 0,
-                "scope_units": [],
-                "groups": [],
-                "tail_units": [],
-                "selected_scope_gross": 0.0,
-                "selected_scope_net": 0.0,
+                "original_total": 0.0,
+                "remaining_total": 0.0,
+                "refund_total": raw_total,
             }
 
-        scope = source_header._program_discount_products(program)
-        scope_lines = self.line_ids.filtered(
-            lambda l: l.product_id
-            and l.product_id in scope
-            and float(l.qty_sold_source or 0.0) > 0.0
-        )
-        if not scope_lines:
-            return {
-                "source_header": source_header,
-                "program": program,
-                "need": int(program.rule_min_qty or 0),
-                "scope_units": [],
-                "groups": [],
-                "tail_units": [],
-                "selected_scope_gross": 0.0,
-                "selected_scope_net": 0.0,
-            }
-
-        selected_by_line = {}
-        sold_units = []
-        for line in scope_lines:
-            sold_qty_default = self._promo_return_qty_in_default_uom(line, line.qty_sold_source)
-            sold_count = int(floor(sold_qty_default + 1e-8))
-            if sold_count <= 0:
-                continue
-
-            selected_qty_source = float(line._qty_to_source_unit() or 0.0)
-            selected_qty_default = self._promo_return_qty_in_default_uom(line, selected_qty_source)
-            selected_count = min(int(floor(selected_qty_default + 1e-8)), sold_count)
-            selected_by_line[line.id] = selected_count
-
-            price_ref = self._promo_return_price_ref(source_header, line)
-            for _idx in range(sold_count):
-                sold_units.append(
-                    {
-                        "line_id": int(line.id),
-                        "std_id": int(line.std_id or 0),
-                        "product_id": int(line.product_id.id),
-                        "product_name": line.product_id.display_name or line.product_id.name or "",
-                        "price": float(price_ref or 0.0),
-                        "selected": False,
-                    }
-                )
-
-        sold_units.sort(
-            key=lambda unit: (
-                float(unit["price"] or 0.0),
-                int(unit["product_id"] or 0),
-                int(unit["std_id"] or 0),
-                int(unit["line_id"] or 0),
-            ),
-            reverse=True,
-        )
-
-        for unit in sold_units:
-            remaining = int(selected_by_line.get(unit["line_id"], 0) or 0)
-            if remaining > 0:
-                unit["selected"] = True
-                selected_by_line[unit["line_id"]] = remaining - 1
-
-        need = int(program.rule_min_qty or 0)
-        full_group_units = (len(sold_units) // need) * need if need > 0 else 0
-        groups = []
-        for start in range(0, full_group_units, need):
-            groups.append(sold_units[start:start + need])
-        tail_units = sold_units[full_group_units:]
-
-        pct = max(0.0, min(float(program.disc_percent or 0.0), 100000.0)) / 100.0
-        selected_scope_gross = 0.0
-        selected_scope_net = 0.0
-        for group in groups:
-            if not group or not all(unit["selected"] for unit in group):
-                continue
-            group_gross = sum(float(unit["price"] or 0.0) for unit in group)
-            discount = float(group[-1]["price"] or 0.0) * pct
-            selected_scope_gross += group_gross
-            selected_scope_net += max(0.0, group_gross - discount)
-        for unit in tail_units:
-            if unit["selected"]:
-                price = float(unit["price"] or 0.0)
-                selected_scope_gross += price
-                selected_scope_net += price
-
+        original_total = self._promo_return_virtual_total(source_header, mode="current")
+        remaining_total = self._promo_return_virtual_total(source_header, mode="remaining")
+        refund_total = max(0.0, float(original_total or 0.0) - float(remaining_total or 0.0))
         return {
             "source_header": source_header,
-            "program": program,
-            "need": need,
-            "scope_units": sold_units,
-            "groups": groups,
-            "tail_units": tail_units,
-            "selected_scope_gross": selected_scope_gross,
-            "selected_scope_net": selected_scope_net,
+            "original_total": float(original_total or 0.0),
+            "remaining_total": float(remaining_total or 0.0),
+            "refund_total": refund_total,
         }
 
-    def _promo_return_validate_group_selection(self):
-        self.ensure_one()
-        payload = self._promo_return_group_payload()
-        program = payload.get("program")
-        groups = payload.get("groups") or []
-        need = int(payload.get("need") or 0)
-        if not program or not groups or need <= 1:
-            return
-
-        invalid_groups = []
-        for index, group in enumerate(groups, start=1):
-            selected_count = sum(1 for unit in group if unit.get("selected"))
-            if selected_count not in (0, len(group)):
-                invalid_groups.append(index)
-
-        if not invalid_groups:
-            return
-
-        raise UserError(
-            _(
-                "Promotion '%(promo)s' allows returns only as full offer groups of %(need)s unit(s). "
-                "Invalid partial selection in group(s): %(groups)s."
-            ) % {
-                "promo": program.display_name or program.name,
-                "need": need,
-                "groups": ", ".join(str(num) for num in invalid_groups),
-            }
-        )
+    @api.depends(
+        "line_ids.qty",
+        "line_ids.sell_price",
+        "line_ids.qty_sold_source",
+        "line_ids.uom_id",
+        "line_ids.source_uom_factor",
+        "origin_header_id",
+        "store_id",
+    )
+    def _compute_totals(self):
+        super()._compute_totals()
+        for rec in self:
+            repriced = rec._promo_return_reprice_values()
+            if repriced.get("source_header"):
+                rec.total_return_value = float(repriced.get("refund_total") or 0.0)
 
     def _get_return_adjustments(self, cur, sth_id, total_value, net_return):
         self.ensure_one()
@@ -218,30 +185,56 @@ class AbSalesReturnHeaderPromo(models.Model):
             total_value=total_value,
             net_return=net_return,
         )
-        payload = self._promo_return_group_payload()
-        program = payload.get("program")
-        if not program:
+        repriced = self._promo_return_reprice_values()
+        if not repriced.get("source_header"):
             return adjustments
 
-        selected_scope_gross = float(payload.get("selected_scope_gross") or 0.0)
-        selected_scope_net = float(payload.get("selected_scope_net") or 0.0)
-        if selected_scope_gross <= 0.0:
-            return adjustments
-
-        adjusted_net = float(total_value or 0.0) - selected_scope_gross + selected_scope_net
+        refund_total = float(repriced.get("refund_total") or 0.0)
         adjustments.update(
             {
-                "total_bill_after_disc_delta": adjusted_net,
-                "total_bill_net_delta": adjusted_net,
-                "fcs_current_balance_delta": adjusted_net,
-                "fh_value_delta": adjusted_net,
-                "sales_return_payment_value": -adjusted_net,
+                "total_bill_after_disc_delta": refund_total,
+                "total_bill_net_delta": refund_total,
+                "fcs_current_balance_delta": refund_total,
+                "fh_value_delta": refund_total,
+                "sales_return_payment_value": -refund_total,
             }
         )
         return adjustments
 
-    def _validate_return(self):
-        result = super()._validate_return()
+    def action_push_to_eplus_return(self):
+        repriced_by_id = {}
         for rec in self:
-            rec._promo_return_validate_group_selection()
+            repriced_by_id[rec.id] = rec._promo_return_reprice_values()
+
+        result = super().action_push_to_eplus_return()
+
+        for rec in self:
+            refund_total = float((repriced_by_id.get(rec.id) or {}).get("refund_total") or 0.0)
+            if not rec.sales_return_id:
+                continue
+            conn = rec.get_connection()
+            if not conn:
+                continue
+            try:
+                cur = conn.cursor()
+                cur.execute(
+                    """
+                        UPDATE sales_return
+                           SET returned_items_value = ?
+                         WHERE sr_id = ?
+                    """,
+                    (
+                        refund_total,
+                        int(rec.sales_return_id),
+                    ),
+                )
+                conn.commit()
+            except Exception as exc:
+                _logger.exception("Failed to update sales_return.returned_items_value for return %s", rec.id)
+                raise UserError(
+                    _(
+                        "Return was saved, but updating sales_return.returned_items_value failed: %s"
+                    ) % str(exc)
+                )
+
         return result
