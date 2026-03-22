@@ -74,7 +74,7 @@ class AbSalesPosApi(models.TransientModel):
             if scope:
                 for line in header.line_ids:
                     if line.product_id in scope and (line.qty or 0.0) > 0:
-                        total_scope_qty += header._line_qty_in_default_uom(line)
+                        total_scope_qty += header._line_qty_in_program_uom(line, program)
             if not scope or need_qty <= 0.0 or (total_scope_qty + 1e-8 >= need_qty):
                 header.applied_program_ids = [(6, 0, [program.id])]
                 return program
@@ -90,7 +90,7 @@ class AbSalesPosApi(models.TransientModel):
             total_scope_qty = 0.0
             for line in header.line_ids:
                 if line.product_id in scope and (line.qty or 0.0) > 0:
-                    total_scope_qty += header._line_qty_in_default_uom(line)
+                    total_scope_qty += header._line_qty_in_program_uom(line, program)
             return bool(total_scope_qty + 1e-8 >= need_qty)
 
         def _format_qty(value):
@@ -110,7 +110,7 @@ class AbSalesPosApi(models.TransientModel):
             total_scope_qty = 0.0
             for line in header.line_ids:
                 if line.product_id in scope and (line.qty or 0.0) > 0:
-                    total_scope_qty += float(floor(header._line_qty_in_default_uom(line)))
+                    total_scope_qty += float(floor(header._line_qty_in_program_uom(line, program)))
             remainder = total_scope_qty % need_qty
             if remainder <= 1e-8:
                 return 0.0
