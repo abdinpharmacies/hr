@@ -69,6 +69,11 @@ class AbPromoProgram(models.Model):
     rule_min_qty = fields.Integer(
         string="Rule Min Qty",
         default=1, help="Total qty (over matching products) required.")
+    promo_uom_basis = fields.Selection([
+        ('largest_uom', 'Largest Unit'),
+        ('smallest_uom', 'Smallest Unit'),
+    ], string="Promo UoM Basis", default='largest_uom',
+        help="Controls which unit basis is used when evaluating minimum promo quantity.")
     rule_same_reward_qty = fields.Boolean(
         default=False,
         help="If true, require exactly rule_min_qty + reward_quantity in cart "
@@ -133,9 +138,9 @@ class AbPromoProgram(models.Model):
                 ("rule_date_to", ">", now),
             ],
             "finished": [
-                         ("rule_date_to", "!=", False),
-                         ("rule_date_to", "<=", now),
-                         ],
+                ("rule_date_to", "!=", False),
+                ("rule_date_to", "<=", now),
+            ],
             "pending": ['|', '|',
                         ("rule_date_from", "=", False),
                         ("rule_date_to", "=", False),

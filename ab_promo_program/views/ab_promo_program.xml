@@ -20,6 +20,7 @@
                     <field name="currency_id" optional="show"/>
                     <field name="rule_products_domain" optional="show"/>
                     <field name="rule_min_qty" optional="show"/>
+                    <field name="promo_uom_basis" optional="show"/>
                     <field name="rule_same_reward_qty" optional="show"/>
                     <field name="product_ids" optional="show"/>
                     <field name="disc_percent" optional="show"/>
@@ -65,6 +66,7 @@
                         </group>
                         <group string="Promotion Criteria">
                             <field name="rule_min_qty"/>
+                            <field name="promo_uom_basis"/>
                             <field name="rule_min_amount" class="wider-label"/>
                             <field name="disc_percent"/>
                             <field name="max_repetition_per_invoice"/>
@@ -113,6 +115,7 @@
                     <field name="currency_id"/>
                     <field name="rule_products_domain"/>
                     <field name="rule_min_qty"/>
+                    <field name="promo_uom_basis"/>
                     <field name="rule_same_reward_qty"/>
                     <field name="product_ids"/>
                     <field name="disc_percent"/>
