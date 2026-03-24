@@ -43,6 +43,7 @@ def run_host(alias, command, timeout=600, connect_timeout=5):
         "ssh",
         "-o", f"ConnectTimeout={connect_timeout}",
         "-o", "ConnectionAttempts=1",
+        "-o", "StrictHostKeyChecking=accept-new",
         "-o", "BatchMode=yes",
         alias,
         "bash", "-lc", command,
