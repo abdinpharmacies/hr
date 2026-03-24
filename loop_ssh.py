@@ -38,33 +38,48 @@ systemctl is-active {SERVICE_NAME}
 """
 
 
-def run_host(host, command, timeout=600):
-    cmd = ["ssh", host, "bash", "-lc", command]
+def run_host(alias, command, timeout=600, connect_timeout=5):
+    cmd = [
+        "ssh",
+        "-o", f"ConnectTimeout={connect_timeout}",
+        "-o", "ConnectionAttempts=1",
+        "-o", "BatchMode=yes",
+        alias,
+        "bash", "-lc", command,
+    ]
 
-    log(f"Connecting to {host}")
+    log(f"Connecting to {alias}")
+
     try:
         result = subprocess.run(
             cmd,
             text=True,
             capture_output=True,
-            timeout=timeout
+            timeout=timeout,
         )
-    except Exception as e:
-        log(f"CONNECTION ERROR {host}: {e}")
-        print(f"\n----- {host} STDOUT -----")
+    except subprocess.TimeoutExpired:
+        log(f"TIMEOUT {alias}: command exceeded {timeout}s")
+        print(f"\n----- {alias} STDOUT -----")
         print("(empty)")
-        print(f"----- {host} STDERR -----")
+        print(f"----- {alias} STDERR -----")
+        print(f"Command timed out after {timeout} seconds")
+        return alias, 124
+    except Exception as e:
+        log(f"CONNECTION ERROR {alias}: {e}")
+        print(f"\n----- {alias} STDOUT -----")
+        print("(empty)")
+        print(f"----- {alias} STDERR -----")
         print(str(e))
-        return host, 255
+        return alias, 255
 
-    print(f"\n----- {host} STDOUT -----")
+    print(f"\n----- {alias} STDOUT -----")
     print(result.stdout or "(empty)")
 
     if result.stderr:
-        print(f"----- {host} STDERR -----")
+        print(f"----- {alias} STDERR -----")
         print(result.stderr)
 
-    return host, result.returncode
+    return alias, result.returncode
 
 
 def summarize_status(rc):
@@ -72,6 +87,8 @@ def summarize_status(rc):
         return "OK"
     if rc == 255:
         return "CONNECTION FAILED"
+    if rc == 124:
+        return "TIMEOUT"
     return "FAILED"
 
 
@@ -99,13 +116,25 @@ def main():
         "--timeout",
         type=int,
         default=600,
-        help="Per-host timeout in seconds (default: 600)"
+        help="Per-host total execution timeout in seconds (default: 600)"
+    )
+    parser.add_argument(
+        "--connect-timeout",
+        type=int,
+        default=5,
+        help="SSH connection timeout in seconds (default: 5)"
     )
 
     args = parser.parse_args()
 
     if args.concurrency < 1:
         parser.error("--concurrency must be >= 1")
+
+    if args.timeout < 1:
+        parser.error("--timeout must be >= 1")
+
+    if args.connect_timeout < 1:
+        parser.error("--connect-timeout must be >= 1")
 
     command = build_remote_command()
     results = {}
@@ -119,7 +148,9 @@ def main():
             host = next(hosts_iter, None)
             if host is None:
                 break
-            future = executor.submit(run_host, host, command, args.timeout)
+            future = executor.submit(
+                run_host, host, command, args.timeout, args.connect_timeout
+            )
             future_to_host[future] = host
 
         while future_to_host:
@@ -136,9 +167,13 @@ def main():
                     results[host] = 255
                     rc = 255
 
-                if rc == 255:
-                    log(f"Connection failed on {host}, continuing to next host...")
-                elif rc != 0 and not args.continue_on_error:
+                # Always continue on connection failures/timeouts
+                if rc in (124, 255):
+                    log(f"Skipping {host} due to connection/timeout issue")
+                    continue
+
+                # Stop scheduling new hosts on remote command failure unless continue-on-error
+                if rc != 0 and not args.continue_on_error:
                     log(f"Stopping new submissions due to failure on {host}")
                     stop_submitting = True
 
@@ -146,7 +181,9 @@ def main():
                 host = next(hosts_iter, None)
                 if host is None:
                     break
-                future = executor.submit(run_host, host, command, args.timeout)
+                future = executor.submit(
+                    run_host, host, command, args.timeout, args.connect_timeout
+                )
                 future_to_host[future] = host
 
             if stop_submitting:
