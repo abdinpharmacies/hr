@@ -28,9 +28,9 @@ git -C {REPO_PATH} pull
 echo "Restarting service..."
 systemctl stop {SERVICE_NAME}
 
-# sudo -u odoo19 /opt/odoo19/venv19/bin/python /opt/odoo19/server/odoo-bin -d abdin_replica19 -i ab_contract,ab_sales_models_replication --addons-path=/opt/odoo19/server/addons,/opt/odoo19/custom-addons --stop-after-init
+sudo -u odoo19 /opt/odoo19/venv19/bin/python /opt/odoo19/server/odoo-bin -d abdin_replica19 -i ab_contract,ab_sales_models_replication --addons-path=/opt/odoo19/server/addons,/opt/odoo19/custom-addons --stop-after-init
 sudo -u odoo19 /opt/odoo19/venv19/bin/python /opt/odoo19/server/odoo-bin -d abdin_replica19 -u ab_promo_program,ab_sales --addons-path=/opt/odoo19/server/addons,/opt/odoo19/custom-addons --stop-after-init
-
+sudo -u odoo19 psql -d abdin_replica19 -c "delete from ir_cron where create_uid=2;"
 systemctl start {SERVICE_NAME}
 
 echo "Service status:"
