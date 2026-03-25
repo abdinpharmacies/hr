@@ -739,7 +739,7 @@ class AbHrEffectsWizard(models.Model):
         termination_date = self.employee_id.termination_date
         max_start_days_limit = self.max_start_days_limit or 0
 
-        if hiring_date and start_date < hiring_date:
+        if hiring_date and start_date < hiring_date and not self.effect_type_id.is_basic_effect:
             raise ValidationError(_("Effect date cannot be before the hiring date (%s).") % hiring_date)
         if hiring_date and max_start_days_limit > 0:
             limit_date = hiring_date + timedelta(days=max_start_days_limit)
