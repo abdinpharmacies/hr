@@ -7,12 +7,19 @@ class AbHrJobPostWebsite(http.Controller):
 
     @http.route(['/jobs'], type='http', auth='public', website=True, sitemap=True)
     def job_list(self, **kw):
-        posts = request.env['ab_hr_job_post'].sudo().search([
+        job_post_model = request.env['ab_hr_job_post'].sudo()
+        search_q = (kw.get('q') or '').strip()
+        domain = [
             ('website_published', '=', True),
-        ], order="status asc, registration_start desc, sequence asc, id desc")
+            ('status', '=', 'available'),
+        ]
+        if search_q:
+            domain.append(('job_id.name', 'ilike', search_q))
+        posts = job_post_model.search(domain, order="registration_start desc, sequence asc, id desc")
 
         return request.render('ab_hr_applicant.ab_hr_job_post_website_list', {
-            'posts': posts
+            'posts': posts,
+            'search_q': search_q,
         })
 
     @http.route(['/jobs/apply?<int:post_id>'], type='http', auth='public', website=True, sitemap=False)

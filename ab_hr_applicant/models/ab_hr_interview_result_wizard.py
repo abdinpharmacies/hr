@@ -52,6 +52,7 @@ class AbHrInterviewResultWizard(models.TransientModel):
                 "ending_date": interview.ending_date,
                 "from_hour": interview.from_hour,
                 "to_hour": interview.to_hour,
+                "note": interview.note,
             })
         return res
 
@@ -78,7 +79,10 @@ class AbHrInterviewResultWizard(models.TransientModel):
         now = fields.Datetime.now()
         if interview.interview_date and interview.interview_date > now:
             raise ValidationError(_("You cannot set an interview result before the interview date."))
-        vals = {"action": self.action}
+        vals = {
+            "action": self.action,
+            "note": self.note,
+        }
         if self._is_training_action(self.action):
             vals.update({
                 "store_id": self.store_id.id,

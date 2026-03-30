@@ -120,7 +120,7 @@ msgstr "<span class=\"badge text-bg-secondary\">قائمة مختصرة</span>"
 #. module: ab_hr_applicant
 #: model_terms:ir.ui.view,arch_db:ab_hr_applicant.ab_hr_application_kanban_view
 msgid "<span class=\"badge text-bg-success\">Accepted-Job Offer</span>"
-msgstr "<span class=\"badge text-bg-success\">قبول عرض العمل</span>"
+msgstr "<span class=\"badge text-bg-success\">مقبول لعرض العمل</span>"
 
 #. module: ab_hr_applicant
 #: model_terms:ir.ui.view,arch_db:ab_hr_applicant.ab_hr_application_kanban_view
@@ -191,7 +191,7 @@ msgstr ""
 #: model:ir.model.fields.selection,name:ab_hr_applicant.selection__ab_hr_application__last_action__accepted_job_offer
 #: model_terms:ir.ui.view,arch_db:ab_hr_applicant.ab_hr_interview_search_view
 msgid "Accepted Job Offer"
-msgstr "قبول عرض العمل"
+msgstr "مقبول لعرض العمل"
 
 #. module: ab_hr_applicant
 #: model:ir.model.fields.selection,name:ab_hr_applicant.selection__ab_hr_application__last_action__accepted_short_list
@@ -210,7 +210,7 @@ msgstr "قبول قائمة الانتظار"
 #: model:ir.model.fields.selection,name:ab_hr_applicant.selection__ab_hr_interview_result_wizard__action__accepted_job_offer
 #: model_terms:ir.ui.view,arch_db:ab_hr_applicant.ab_hr_application_form_view
 msgid "Accepted-Job Offer"
-msgstr "قبول عرض العمل"
+msgstr "مقبول لعرض العمل"
 
 #. module: ab_hr_applicant
 #: model:ir.model.fields.selection,name:ab_hr_applicant.selection__ab_hr_interview__action__accepted_short_list
@@ -398,10 +398,20 @@ msgid "City *"
 msgstr "المدينة *"
 
 #. module: ab_hr_applicant
+#: model_terms:ir.ui.view,arch_db:ab_hr_applicant.ab_hr_application_form_view
+msgid "Application Code:"
+msgstr "كود الطلب:"
+
+#. module: ab_hr_applicant
 #: model_terms:ir.ui.view,arch_db:ab_hr_applicant.report_ab_hr_application
 #: model_terms:ir.ui.view,arch_db:ab_hr_applicant.website_apply_form
 msgid "Company"
 msgstr "الشركة"
+
+#. module: ab_hr_applicant
+#: model:ir.model.fields,field_description:ab_hr_applicant.field_ab_hr_application__code
+msgid "Code"
+msgstr "كود الطلب"
 
 #. module: ab_hr_applicant
 #: model:ir.model.fields,field_description:ab_hr_applicant.field_ab_hr_experience__company_name
@@ -960,17 +970,17 @@ msgstr "الموقف التجنيدي *"
 #: model:ir.model.fields,field_description:ab_hr_applicant.field_ab_hr_application__mobile
 #: model_terms:ir.ui.view,arch_db:ab_hr_applicant.report_ab_hr_application
 msgid "Mobile"
-msgstr "الجوال"
+msgstr "الموبايل"
 
 #. module: ab_hr_applicant
 #: model_terms:ir.ui.view,arch_db:ab_hr_applicant.website_apply_form
 msgid "Mobile *"
-msgstr "رقم الجوال *"
+msgstr "رقم الموبايل *"
 
 #. module: ab_hr_applicant
 #: model_terms:ir.ui.view,arch_db:ab_hr_applicant.website_apply_form
 msgid "Mobile number must be exactly 11 digits"
-msgstr "يجب أن يكون رقم الجوال مكوّنًا من 11 رقمًا"
+msgstr "يجب أن يكون رقم الموبايل مكوّنًا من 11 رقمًا"
 
 #. module: ab_hr_applicant
 #: model:ir.model.fields,field_description:ab_hr_applicant.field_ab_hr_application__morning
@@ -1048,6 +1058,7 @@ msgstr "بدون نتيجة"
 
 #. module: ab_hr_applicant
 #: model:ir.model.fields,field_description:ab_hr_applicant.field_ab_hr_interview_result_wizard__note
+#: model:ir.model.fields,field_description:ab_hr_applicant.field_ab_hr_interview__note
 #: model_terms:ir.ui.view,arch_db:ab_hr_applicant.view_ab_hr_interview_result_wizard_form
 msgid "Notes"
 msgstr "ملاحظات"
@@ -1484,7 +1495,7 @@ msgstr "ورديات العمل"
 #. module: ab_hr_applicant
 #: model_terms:ir.ui.view,arch_db:ab_hr_applicant.ab_hr_job_post_form_view
 msgid "Write job post description..."
-msgstr ""
+msgstr "اكتب وصف إعلان الوظيفة..."
 
 #. module: ab_hr_applicant
 #. odoo-python
@@ -1544,3 +1555,17 @@ msgstr ""
 #: code:addons/ab_hr_applicant/models/mssql_import.py:0
 msgid "مش لاقي دولة مصر (EG) في res.country. لازم تكون موجودة."
 msgstr ""
+
+#. module: ab_hr_applicant
+#: model_terms:ir.ui.view,arch_db:ab_hr_applicant.ab_hr_application_search_view
+msgid "Today Applications"
+msgstr "طلبات اليوم"
+
+#. module: ab_hr_applicant
+#: model_terms:ir.ui.view,arch_db:ab_hr_applicant.ab_hr_interview_search_view
+msgid "Today Interviews"
+msgstr "مقابلات اليوم"
+
+#. module: ab_hr_applicant
+msgid "Application Code"
+msgstr "كود الطلب"

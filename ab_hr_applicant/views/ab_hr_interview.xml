@@ -6,7 +6,7 @@
             <field name="model">ab_hr_interview</field>
             <field name="arch" type="xml">
                 <list string="Interviews" default_order="interview_date desc">
-                    <field name="applicant_id"/>
+                    <field name="applicant_id" context="{'interview_applicant_lookup': True}"/>
                     <field name="required_job_id" optional="show"/>
                     <field name="interviewer_id"/>
                     <field name="interview_date"/>
@@ -27,16 +27,17 @@
             <field name="arch" type="xml">
                 <form string="Schedule Interview">
                     <header>
-                        <button name="action_interview_result_wizard" string="Register Result" type="object" class="btn-primary"/>
+                        <button name="action_interview_result_wizard" string="Register Result" type="object" class="btn-primary" invisible="not can_register_result"/>
                     </header>
                     <sheet>
+                        <field name="can_register_result" invisible="1"/>
                         <div class="oe_title">
                             <h1>
-                                <field name="applicant_id" placeholder="Applicant"/>
+                                <field name="applicant_id" placeholder="Applicant" context="{'interview_applicant_lookup': True}" readonly="action and not can_register_result"/>
                             </h1>
                             <div class="text-muted">
                                 <span class="me-2">Schedule interview with:</span>
-                                <field name="interviewer_id" class="oe_inline"/>
+                                <field name="interviewer_id" class="oe_inline" readonly="action and not can_register_result"/>
                             </div>
                         </div>
 
@@ -45,7 +46,7 @@
                                 <!-- <field name="applicant_id" required="1"/>
                                 <field name="interviewer_id" required="1"/> -->
                                 <field name="required_job_id" readonly="1"/>
-                                <field name="interview_date" required="1"/>
+                                <field name="interview_date" required="1" readonly="action and not can_register_result"/>
                                 <!-- <field name="active"/> -->
                             </group>
                         </group>
@@ -59,6 +60,7 @@
                         </group>
 
                     </sheet>
+                    <chatter/>
                 </form>
             </field>
         </record>
@@ -69,9 +71,12 @@
                 <search string="Interviews">
 
                     <!-- Quick search -->
-                    <field name="applicant_id"/>
+                    <field name="applicant_id" context="{'interview_applicant_lookup': True}"/>
                     <field name="interviewer_id"/>
                     <field name="action"/>
+                    <filter string="Today Interviews" name="today_interviews"
+                            domain="[('interview_date','&gt;=', context_today().strftime('%Y-%m-%d 00:00:00')),
+                                     ('interview_date','&lt;=', context_today().strftime('%Y-%m-%d 23:59:59'))]"/>
 
                     <separator/>
 
@@ -119,6 +124,7 @@
             <field name="name">Schedule Interviews</field>
             <field name="res_model">ab_hr_interview</field>
             <field name="view_mode">list,form</field>
+            <field name="context">{'interview_applicant_lookup': True}</field>
             <field name="search_view_id" ref="ab_hr_interview_search_view"/>
             <field name="help" type="html">
                 <p class="o_view_nocontent_smiling_face">
@@ -127,6 +133,6 @@
             </field>
         </record>
 
-        <menuitem id="ab_hr_interview_menu_schedule" name="Schedule Interviews" parent="ab_hr_application_menu" action="ab_hr_interview_action_schedule" sequence="30"/>
+        <menuitem id="ab_hr_interview_menu_schedule" name="Schedule Interviews" parent="ab_hr_application_menu" action="ab_hr_interview_action_schedule" sequence="2"/>
     </data>
 </odoo>

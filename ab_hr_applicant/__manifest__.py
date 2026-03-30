@@ -23,6 +23,7 @@
     'assets': {
         'web.assets_frontend': [
             'ab_hr_applicant/static/src/css/application_form.css',
+            'ab_hr_applicant/static/src/css/jobs_page.css',
             'ab_hr_applicant/static/src/js/application_form.js',
         ]
     },

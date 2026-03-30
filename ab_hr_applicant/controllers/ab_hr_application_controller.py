@@ -241,7 +241,7 @@ class AbHrWebsiteApplication(http.Controller):
 
         required_fields = [
             'name', 'national_identity', 'birth_date', 'gender',
-            'governorate_id', 'city_id', 'address', 'religion',
+            'governorate_id', 'city_id', 'address',
             'mobile', 'qualification', 'graduate_date', 'marital_status',
             'type_of_form', 'required_job_id', 'expected_salary', 'nationality'
         ]

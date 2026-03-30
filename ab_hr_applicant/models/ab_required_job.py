@@ -3,6 +3,7 @@ from odoo import api, fields, models
 
 class AbRequiredJob(models.Model):
     _name = "ab_required_job"
+    _inherit = ["mail.thread", "mail.activity.mixin"]
     _description = "Required Job"
     _order = "name, id"
 
@@ -11,9 +12,9 @@ class AbRequiredJob(models.Model):
         "Each HR Job can only be linked once in Required Jobs.",
     )
 
-    name = fields.Char(required=True)
-    job_id = fields.Many2one("ab_hr_job", required=True, ondelete="restrict", index=True)
-    is_publish = fields.Boolean(default=True, index=True)
+    name = fields.Char(required=True, tracking=True)
+    job_id = fields.Many2one("ab_hr_job", required=True, ondelete="restrict", index=True, tracking=True)
+    is_publish = fields.Boolean(default=True, index=True, tracking=True)
 
     @api.model_create_multi
     def create(self, vals_list):

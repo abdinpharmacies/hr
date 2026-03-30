@@ -9,6 +9,7 @@ from odoo import models, fields, api
 
 class hrabdin(models.Model):
     _name = 'ab_hr_application'
+    _inherit = ['mail.thread', 'mail.activity.mixin']
     _description = "Abdin HR Applicants"
 
     _unique_application_code = models.Constraint(
@@ -43,52 +44,58 @@ class hrabdin(models.Model):
         fallback_job = RequiredJob.search([], order='id', limit=1)
         return fallback_job.id if fallback_job else False
 
-    name = fields.Char(required=True)
-    code = fields.Char(string='Code', readonly=True, copy=False, index=True)
-    national_identity = fields.Char(required=True)
+    name = fields.Char(required=True, tracking=True)
+    code = fields.Char(string='Code', readonly=True, copy=False, index=True, tracking=True)
+    national_identity = fields.Char(required=True, tracking=True)
     military_status = fields.Selection(
         selection=[('perform', 'Perform'),
                    ('did_not_perform', 'Did not perform '),
                    ('delayed', 'Delayed'),
                    ('exempt', 'exempt'),
                    ('unrequired', 'unrequired')],
-        required=True)
-    birth_date = fields.Date(required=True)
-    city_id = fields.Many2one('ab_city', required=True, domain="[('state_id','=',governorate_id)]")
-    governorate_id = fields.Many2one('res.country.state', required=True)
-    address = fields.Char(required=True)
+        required=True,
+        tracking=True,
+    )
+    birth_date = fields.Date(required=True, tracking=True)
+    city_id = fields.Many2one('ab_city', required=True, domain="[('state_id','=',governorate_id)]", tracking=True)
+    governorate_id = fields.Many2one('res.country.state', required=True, tracking=True)
+    address = fields.Char(required=True, tracking=True)
     religion = fields.Selection(
         selection=[('muslim', 'Muslim'),
                    ('christian', 'Christian'),
                    ('jewish', 'Jewish'), ('undefined', 'Undefined')],
-        required=True)
-    mobile = fields.Char(required=True)
-    telephone = fields.Char()
-    email = fields.Char()
-    gender = fields.Selection(selection=[('male', 'Male'), ('female', 'Female')], required=True)
-    qualification = fields.Char(required=True)
-    nationality = fields.Many2one('res.country', default=lambda self: self._get_nationality_default(), required=True)
-    graduate_date = fields.Date(required=True)
+        tracking=True,
+    )
+    mobile = fields.Char(required=True, tracking=True)
+    telephone = fields.Char(tracking=True)
+    email = fields.Char(tracking=True)
+    gender = fields.Selection(selection=[('male', 'Male'), ('female', 'Female')], required=True, tracking=True)
+    qualification = fields.Char(required=True, tracking=True)
+    nationality = fields.Many2one('res.country', default=lambda self: self._get_nationality_default(), required=True, tracking=True)
+    graduate_date = fields.Date(required=True, tracking=True)
     marital_status = fields.Selection(
         selection=[('single', 'Single'),
                    ('married', 'Married'),
                    ('divorced', 'Divorced'),
                    ('widower', 'Widower')],
-        required=True)
+        required=True,
+        tracking=True,
+    )
     experience_ids = fields.One2many('ab_hr_experience', 'applicant_id')
     trainingcourses_ids = fields.One2many('ab_hr_course', 'applicant_id')
-    type_of_form = fields.Selection(selection=[('recruit', 'Recruit'), ('training', 'Training')], required=True)
     required_job_id = fields.Many2one(
         'ab_required_job',
         required=True,
         string='Required Job',
         default=lambda self: self._default_required_job_id(),
+        tracking=True,
     )
-    expected_salary = fields.Integer(required=True)
-    bconnect_experience = fields.Boolean()
-    morning = fields.Boolean(default=True)
-    evening = fields.Boolean(default=True)
-    after_midnight = fields.Boolean(default=True)
+    type_of_form = fields.Selection(selection=[('recruit', 'Recruit'), ('training', 'Training')], required=True, tracking=True)
+    expected_salary = fields.Integer(required=True, tracking=True)
+    bconnect_experience = fields.Boolean(tracking=True)
+    morning = fields.Boolean(default=True, tracking=True)
+    evening = fields.Boolean(default=True, tracking=True)
+    after_midnight = fields.Boolean(default=True, tracking=True)
     Interviews_ids = fields.One2many('ab_hr_interview', 'applicant_id')
     last_action = fields.Selection(selection=[
         ('accepted_job_offer', 'Accepted Job Offer'),
@@ -115,11 +122,16 @@ class hrabdin(models.Model):
     @api.model
     def _next_application_code(self):
         sequence = self.env['ir.sequence'].sudo()
-        for _attempt in range(30):
+        for _attempt in range(10000):
             code = sequence.next_by_code('ab_hr_application.code')
-            if code and not self.sudo().search_count([('code', '=ilike', code)]):
+            if not code:
+                raise ValidationError("Application sequence 'ab_hr_application.code' is not configured.")
+            if not self.sudo().search_count([('code', '=ilike', code)]):
                 return code
-        return f"APP/{int(fields.Datetime.now().timestamp())}"
+        raise ValidationError(
+            "Unable to generate a unique application code from sequence "
+            "'ab_hr_application.code'. Please check sequence settings."
+        )
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -143,6 +155,46 @@ class hrabdin(models.Model):
             vals['code'] = self._next_application_code()
 
         return super().create(vals_list)
+
+    @api.depends("name", "code", "required_job_id", "required_job_id.name")
+    @api.depends_context("interview_applicant_lookup")
+    def _compute_display_name(self):
+        super()._compute_display_name()
+        if not self.env.context.get("interview_applicant_lookup"):
+            return
+
+        for rec in self:
+            rec.display_name = (
+                f"{rec.name or ''} [{rec.code or '-'} - {rec.required_job_id.name or '-'}]"
+            )
+
+    @api.model
+    def name_search(self, name="", args=None, operator="ilike", limit=100):
+        args = args or []
+        if not name:
+            records = self.search(args, limit=limit)
+            return records.name_get()
+
+        lookup_domain = fields.Domain.OR([
+            [("name", operator, name)],
+            [("code", operator, name)],
+            [("mobile", operator, name)],
+            [("telephone", operator, name)],
+            [("national_identity", operator, name)],
+        ])
+        records = self.search(fields.Domain.AND([args, lookup_domain]), limit=limit)
+        return records.name_get()
+
+    def name_get(self):
+        if not self.env.context.get("interview_applicant_lookup"):
+            return [(rec.id, rec.display_name) for rec in self]
+        return [
+            (
+                rec.id,
+                f"{rec.name or ''} [{rec.code or '-'} - {rec.required_job_id.name or '-'}]"
+            )
+            for rec in self
+        ]
 
     # _sql_constraints = [
     #     ('unique_Aplicant', 'unique (name,type_of_form,required_job_id)', 'Name must be unique!'),
@@ -195,3 +247,11 @@ class hrabdin(models.Model):
                     record.applicant_status = 'former_employee'
             else:
                 record.applicant_status = False
+
+    def action_direct_print(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_url',
+            'url': f'/ab_hr_applicant/application/{self.id}/direct_print',
+            'target': 'new',
+        }
