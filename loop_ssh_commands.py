@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 import argparse
+import csv
 import subprocess
 import sys
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime
+from pathlib import Path
 from string import Template
 import commands as commands_config
 
@@ -14,42 +16,95 @@ def log(message: str):
 
 
 def build_remote_command(user_command: str):
-    return user_command
+    summary_helpers = """
+summarize() {
+    printf '__SUMMARY__:%s\\n' "$*"
+}
+
+summarize_kv() {
+    local key="$1"
+    if [ "$#" -lt 2 ]; then
+        summarize "$key"
+        return 0
+    fi
+    shift
+    printf '__SUMMARY__:%s=%s\\n' "$key" "$*"
+}
+"""
+    return f"{summary_helpers}\n{user_command}"
 
 
-def load_jobs_from_commands_py():
-    if not hasattr(commands_config, "servers"):
-        raise ValueError("commands.py must define `servers`")
+def extract_summary_notes(stdout: str, max_length: int = 200, max_notes: int = 10):
+    lines = [line.strip() for line in (stdout or "").splitlines() if line.strip()]
+    if not lines:
+        return []
+
+    # Prefer explicit summary marker if present.
+    marker = "__SUMMARY__:"
+    notes = []
+    for line in lines:
+        if line.startswith(marker):
+            note = line[len(marker):].strip()
+            if note:
+                notes.append(note[:max_length])
+
+    if notes:
+        return notes[:max_notes]
+
+    return [lines[-1][:max_length]]
+
+
+def load_commands_template():
     if not hasattr(commands_config, "commands"):
         raise ValueError("commands.py must define `commands`")
-
-    servers = commands_config.servers
     commands_template = commands_config.commands
 
-    if not isinstance(servers, list) or not servers:
-        raise ValueError("`servers` must be a non-empty list")
     if not isinstance(commands_template, str) or not commands_template.strip():
         raise ValueError("`commands` must be a non-empty string")
+    return commands_template
 
-    jobs = []
-    for item_no, server_data in enumerate(servers, start=1):
-        if not isinstance(server_data, dict):
-            raise ValueError(f"servers[{item_no}] must be a dictionary")
 
-        host = str(server_data.get("server", "")).strip()
-        if not host:
-            raise ValueError(f"servers[{item_no}] missing required key `server`")
+def load_jobs_from_csv(csv_path: str, commands_template: str):
+    csv_file = Path(csv_path)
+    if not csv_file.is_file():
+        raise ValueError(f"CSV file not found: {csv_file}")
 
-        substitutions = {k: str(v) for k, v in server_data.items()}
-        command = Template(commands_template).safe_substitute(substitutions).strip()
-        if not command:
-            raise ValueError(f"servers[{item_no}] produced empty command")
+    with csv_file.open(mode="r", encoding="utf-8-sig", newline="") as fh:
+        reader = csv.DictReader(fh)
+        raw_headers = reader.fieldnames or []
+        headers = [str(h).strip() for h in raw_headers if h is not None]
+        if not headers:
+            raise ValueError("CSV must contain headers")
+        if "server" not in headers:
+            raise ValueError("CSV must include required `server` header")
 
-        jobs.append({
-            "item": item_no,
-            "host": host,
-            "command": command,
-        })
+        jobs = []
+        for line_no, row in enumerate(reader, start=2):
+            normalized = {
+                str(key).strip(): ("" if value is None else str(value).strip())
+                for key, value in row.items()
+                if key is not None
+            }
+            if not any(normalized.values()):
+                continue
+
+            host = normalized.get("server", "")
+            if not host:
+                raise ValueError(f"CSV line {line_no} missing required `server` value")
+
+            substitutions = {k: v for k, v in normalized.items() if k != "server"}
+            command = Template(commands_template).safe_substitute(substitutions).strip()
+            if not command:
+                raise ValueError(f"CSV line {line_no} produced empty command")
+
+            jobs.append({
+                "item": len(jobs) + 1,
+                "host": host,
+                "command": command,
+            })
+
+    if not jobs:
+        raise ValueError("CSV does not contain any server rows")
 
     return jobs
 
@@ -62,7 +117,7 @@ def run_host(alias, command, timeout=600, connect_timeout=5):
         "-o", "StrictHostKeyChecking=accept-new",
         "-o", "BatchMode=yes",
         alias,
-        "bash", "-lc", command,
+        "bash", "-s",
     ]
 
     log(f"Connecting to {alias}")
@@ -70,6 +125,7 @@ def run_host(alias, command, timeout=600, connect_timeout=5):
     try:
         result = subprocess.run(
             cmd,
+            input=command,
             text=True,
             capture_output=True,
             timeout=timeout,
@@ -80,14 +136,14 @@ def run_host(alias, command, timeout=600, connect_timeout=5):
         print("(empty)")
         print(f"----- {alias} STDERR -----")
         print(f"Command timed out after {timeout} seconds")
-        return alias, 124
+        return alias, 124, []
     except Exception as e:
         log(f"CONNECTION ERROR {alias}: {e}")
         print(f"\n----- {alias} STDOUT -----")
         print("(empty)")
         print(f"----- {alias} STDERR -----")
         print(str(e))
-        return alias, 255
+        return alias, 255, []
 
     print(f"\n----- {alias} STDOUT -----")
     print(result.stdout or "(empty)")
@@ -96,7 +152,8 @@ def run_host(alias, command, timeout=600, connect_timeout=5):
         print(f"----- {alias} STDERR -----")
         print(result.stderr)
 
-    return alias, result.returncode
+    summary_notes = extract_summary_notes(result.stdout)
+    return alias, result.returncode, summary_notes
 
 
 def summarize_status(rc):
@@ -111,7 +168,12 @@ def summarize_status(rc):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Run SSH commands using servers/commands imported from commands.py"
+        description="Run SSH commands using servers from CSV and command template from commands.py"
+    )
+    parser.add_argument(
+        "--servers-csv",
+        default="servers.csv",
+        help="Path to CSV file with server rows (must include `server` header, default: servers.csv)"
     )
     parser.add_argument(
         "--continue-on-error",
@@ -149,11 +211,12 @@ def main():
         parser.error("--connect-timeout must be >= 1")
 
     try:
-        jobs = load_jobs_from_commands_py()
+        commands_template = load_commands_template()
+        jobs = load_jobs_from_csv(args.servers_csv, commands_template)
     except ValueError as e:
         parser.error(str(e))
     except Exception as e:
-        parser.error(f"Failed to load 'commands.py': {e}")
+        parser.error(f"Failed to load configuration: {e}")
 
     results = {}
     stop_submitting = False
@@ -183,16 +246,18 @@ def main():
                 host = job["host"]
 
                 try:
-                    returned_host, rc = future.result()
+                    returned_host, rc, summary_notes = future.result()
                     results[index] = {
                         "host": returned_host,
                         "rc": rc,
+                        "summary_notes": summary_notes,
                     }
                 except Exception as e:
                     log(f"UNEXPECTED ERROR {host}: {e}")
                     results[index] = {
                         "host": host,
                         "rc": 255,
+                        "summary_notes": [],
                     }
                     rc = 255
 
@@ -228,16 +293,18 @@ def main():
                     pending_index = future_to_index[future]
                     pending_host = jobs[pending_index]["host"]
                     try:
-                        returned_host, rc = future.result()
+                        returned_host, rc, summary_notes = future.result()
                         results[pending_index] = {
                             "host": returned_host,
                             "rc": rc,
+                            "summary_notes": summary_notes,
                         }
                     except Exception as e:
                         log(f"UNEXPECTED ERROR {pending_host}: {e}")
                         results[pending_index] = {
                             "host": pending_host,
                             "rc": 255,
+                            "summary_notes": [],
                         }
                 break
 
@@ -245,16 +312,19 @@ def main():
     all_ok = True
     for index, job in enumerate(jobs):
         host = job["host"]
-        item_no = job["item"]
 
         if index not in results:
-            print(f"{host} (item {item_no}): SKIPPED")
+            print(f"{host}: SKIPPED")
             all_ok = False
             continue
 
         rc = results[index]["rc"]
         status = summarize_status(rc)
-        print(f"{host} (item {item_no}): {status}")
+        summary_notes = results[index].get("summary_notes", [])
+        if rc == 0 and summary_notes:
+            print(f"{host}: {status} : {' | '.join(summary_notes)}")
+        else:
+            print(f"{host}: {status}")
 
         if rc != 0:
             all_ok = False
