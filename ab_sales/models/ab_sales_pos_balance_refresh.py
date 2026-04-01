@@ -18,9 +18,20 @@ class AbSalesPosBalanceRefresh(models.TransientModel):
         store = self.env["ab_store"].browse(int(store_id)).exists()
         if not store:
             raise UserError(_("Invalid store."))
-        if not store.ip1:
-            raise UserError(_("No IP for this store."))
         return store
+
+    def _get_store_server(self, store):
+        target_ip = store.ip1
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        if (
+            replica_db
+            and replica_db.default_sales_store_id
+            and replica_db.default_sales_store_id.id == store.id
+        ):
+            target_ip = "192.168.1.150"
+        if not target_ip:
+            raise UserError(_("No IP for this store."))
+        return target_ip
 
     @api.model
     def pos_refresh_pos_balances(self, store_id=None, product_ids=None):
@@ -65,10 +76,11 @@ class AbSalesPosBalanceRefresh(models.TransientModel):
 
         balances_by_serial = {serial: 0.0 for serial in serials}
         prices_by_serial = {}
+        store_server = self._get_store_server(store)
 
         try:
             with self.connect_eplus(
-                    server=store.ip1,
+                    server=store_server,
                     param_str=PARAM_STR,
                     charset="CP1256",
             ) as conn:

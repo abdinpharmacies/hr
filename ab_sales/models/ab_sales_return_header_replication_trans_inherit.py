@@ -127,7 +127,7 @@ class AbSalesReturnHeaderReplicationTransInherit(models.Model):
             if rec.status != "saved":
                 skipped += 1
                 continue
-            if not rec.store_id or not rec.store_id.ip1:
+            if not rec.store_id or not rec._get_store_server(rec.store_id):
                 failed += 1
                 errors.append(_("#%s: Store IP is missing.") % rec.id)
                 continue

@@ -1492,8 +1492,22 @@ class AbdinSalesHeader(models.Model):
             header.number_of_products = len(header.line_ids)
 
     # ---------------------- Connection helpers ---------------------- #
+    def _get_store_server(self, store):
+        store = store.exists()
+        if not store:
+            return False
+        target_ip = store.ip1
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        if (
+            replica_db
+            and replica_db.default_sales_store_id
+            and replica_db.default_sales_store_id.id == store.id
+        ):
+            target_ip = "192.168.1.150"
+        return target_ip
+
     def get_connection(self):
-        store_ip = self.store_id.ip1
+        store_ip = self._get_store_server(self.store_id)
         if self.store_id and not store_ip:
             raise UserError("No IP for this store")
         try:
@@ -1573,7 +1587,8 @@ class AbdinSalesHeader(models.Model):
 
         for store_id, serials in serials_by_store.items():
             store = store_by_id.get(store_id)
-            if not store or not store.ip1:
+            store_server = self._get_store_server(store) if store else False
+            if not store or not store_server:
                 continue
 
             serials = list({int(s) for s in serials if s})
@@ -1581,7 +1596,7 @@ class AbdinSalesHeader(models.Model):
                 continue
 
             try:
-                with self.connect_eplus(server=store.ip1, param_str=PARAM_STR, charset='CP1256') as conn:
+                with self.connect_eplus(server=store_server, param_str=PARAM_STR, charset='CP1256') as conn:
                     with conn.cursor() as crx:
                         saved_serials = []
                         missing_serials = set()
@@ -1627,5 +1642,5 @@ class AbdinSalesHeader(models.Model):
             except Exception as ex:
                 _logger.error(
                     "Pending status sync failed for store %s (ip=%s): %s",
-                    store.display_name, store.ip1, repr(ex),
+                    store.display_name, store_server, repr(ex),
                 )

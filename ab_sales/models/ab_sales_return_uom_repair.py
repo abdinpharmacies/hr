@@ -56,7 +56,7 @@ class AbSalesReturnUomRepair(models.Model):
         target_store_ids = parsed_store_ids
         
         stores = self.env["ab_store"].browse(target_store_ids).exists()
-        stores = stores.filtered(lambda s: s.ip1)
+        stores = stores.filtered(lambda s: self._get_store_server(s))
         if not stores:
             raise UserError(_("No stores with valid IP found for repair."))
 
@@ -153,6 +153,7 @@ class AbSalesReturnUomRepair(models.Model):
         }
 
         for store in stores:
+            store_server = self._get_store_server(store)
             store_summary = {
                 "store_id": int(store.id),
                 "store_code": store.code or "",
@@ -165,7 +166,7 @@ class AbSalesReturnUomRepair(models.Model):
             }
             try:
                 with self.connect_eplus(
-                        server=store.ip1,
+                        server=store_server,
                         autocommit=False,
                         charset="UTF-8",
                         param_str=PARAM_STR,

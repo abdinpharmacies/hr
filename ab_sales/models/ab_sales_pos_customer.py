@@ -153,9 +153,17 @@ class AbSalesPosCustomerApi(models.TransientModel):
         store = store.exists()
         if not store:
             raise UserError(_("Invalid store."))
-        if not store.ip1:
+        target_ip = store.ip1
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        if (
+            replica_db
+            and replica_db.default_sales_store_id
+            and replica_db.default_sales_store_id.id == store.id
+        ):
+            target_ip = "192.168.1.150"
+        if not target_ip:
             raise UserError(_("No IP for this store."))
-        return store.ip1
+        return target_ip
 
     def _customer_vals_from_bconnect(self, row, store_id=None):
         store_eplus_serial = row.get("cust_def_sell_store")

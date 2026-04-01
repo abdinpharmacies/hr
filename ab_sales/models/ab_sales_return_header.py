@@ -881,9 +881,23 @@ class AbdinSalesReturnHeader(models.Model):
         }
 
     # ------------------ connection ------------------
+    def _get_store_server(self, store):
+        store = store.exists()
+        if not store:
+            return False
+        target_ip = store.ip1
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        if (
+            replica_db
+            and replica_db.default_sales_store_id
+            and replica_db.default_sales_store_id.id == store.id
+        ):
+            target_ip = "192.168.1.150"
+        return target_ip
+
     def get_connection(self):
         """Return real pyodbc connection, not context manager."""
-        store_ip = self.store_id.ip1
+        store_ip = self._get_store_server(self.store_id)
         if self.store_id and not store_ip:
             raise UserError("No IP for this store")
         try:
