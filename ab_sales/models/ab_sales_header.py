@@ -1518,20 +1518,7 @@ class AbdinSalesHeader(models.Model):
     @api.depends('store_id', 'store_id.ip1')
     def _compute_store_server_online(self):
         for rec in self:
-            store_ip = rec.store_id.ip1 if rec.store_id else False
-            if not store_ip:
-                rec.store_server_online = False
-                continue
-            try:
-                with rec.connect_eplus(
-                        server=store_ip,
-                        autocommit=False,
-                        charset='UTF-8',
-                        param_str=PARAM_STR,
-                ):
-                    rec.store_server_online = True
-            except Exception:
-                rec.store_server_online = False
+            rec.store_server_online = self.env['ab_sales_ui_api'].pos_store_status(store_id=rec.store_id)
 
     # ---------------------- delete / submit ---------------------- #
     def unlink(self):
