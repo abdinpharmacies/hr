@@ -93,7 +93,8 @@ def write_rows(csv_path: str, rows, headers, result_column: str):
     if result_column not in output_headers:
         output_headers.append(result_column)
 
-    with Path(csv_path).open(mode="w", encoding="utf-8", newline="") as fh:
+    # Keep UTF-8 BOM so Excel/Windows tools keep Arabic text decoding correctly.
+    with Path(csv_path).open(mode="w", encoding="utf-8-sig", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=output_headers)
         writer.writeheader()
         for row in rows:
