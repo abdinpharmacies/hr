@@ -14,9 +14,18 @@ def parse_jobs(csv_path: str, default_timeout: float):
         raise ValueError(f"CSV file not found: {csv_file}")
 
     jobs = []
+    rows = []
+    headers = []
     with csv_file.open(mode="r", encoding="utf-8-sig", newline="") as fh:
         reader = csv.DictReader(fh)
-        headers = [h.strip() for h in (reader.fieldnames or []) if h is not None]
+        seen = set()
+        for raw_header in reader.fieldnames or []:
+            header = ("" if raw_header is None else str(raw_header).strip())
+            if not header or header in seen:
+                continue
+            seen.add(header)
+            headers.append(header)
+
         if not headers:
             raise ValueError("CSV must contain headers")
         if "server" not in headers:
@@ -28,11 +37,13 @@ def parse_jobs(csv_path: str, default_timeout: float):
             normalized = {
                 str(k).strip(): ("" if v is None else str(v).strip())
                 for k, v in row.items()
-                if k is not None
+                if k is not None and str(k).strip()
             }
 
             if not any(normalized.values()):
                 continue
+
+            rows.append(normalized)
 
             server = normalized.get("server", "")
             if not server:
@@ -67,13 +78,27 @@ def parse_jobs(csv_path: str, default_timeout: float):
                     "server": server,
                     "port": port,
                     "timeout": timeout,
+                    "row": normalized,
                 }
             )
 
     if not jobs:
         raise ValueError("No rows to process in CSV")
 
-    return jobs
+    return jobs, rows, headers
+
+
+def write_rows(csv_path: str, rows, headers, result_column: str):
+    output_headers = [h for h in headers if h]
+    if result_column not in output_headers:
+        output_headers.append(result_column)
+
+    with Path(csv_path).open(mode="w", encoding="utf-8", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=output_headers)
+        writer.writeheader()
+        for row in rows:
+            output_row = {key: row.get(key, "") for key in output_headers}
+            writer.writerow(output_row)
 
 
 def check_port(server: str, port: int, timeout: float):
@@ -107,6 +132,11 @@ def main():
         default=2.0,
         help="Default timeout in seconds (default: 2.0)",
     )
+    parser.add_argument(
+        "--result-column",
+        default="result",
+        help="Column name used to write OPEN/CLOSED/SKIPPED (default: result)",
+    )
     args = parser.parse_args()
 
     if args.concurrency < 1:
@@ -115,7 +145,7 @@ def main():
         parser.error("--timeout must be > 0")
 
     try:
-        jobs = parse_jobs(args.csv, args.timeout)
+        jobs, rows, headers = parse_jobs(args.csv, args.timeout)
     except Exception as exc:
         parser.error(str(exc))
 
@@ -161,6 +191,16 @@ def main():
                     check_port, job["server"], job["port"], job["timeout"]
                 )
                 future_to_index[future] = index
+
+    for index, job in enumerate(jobs):
+        row = job["row"]
+        result = results.get(index)
+        if not result:
+            row[args.result_column] = "SKIPPED"
+            continue
+        row[args.result_column] = "OPEN" if result["is_open"] else "CLOSED"
+
+    write_rows(args.csv, rows, headers, args.result_column)
 
     print("====== PORT CHECK SUMMARY ======")
     all_open = True
