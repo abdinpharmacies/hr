@@ -34,24 +34,50 @@ summarize_kv() {
     return f"{summary_helpers}\n{user_command}"
 
 
-def extract_summary_notes(stdout: str, max_length: int = 200, max_notes: int = 10):
+def extract_summary_data(
+    stdout: str,
+    max_length: int = 200,
+    max_notes: int = 10,
+    max_values_per_key: int = 10,
+):
     lines = [line.strip() for line in (stdout or "").splitlines() if line.strip()]
     if not lines:
-        return []
+        return [], {}
 
     # Prefer explicit summary marker if present.
     marker = "__SUMMARY__:"
     notes = []
+    summary_kv = {}
     for line in lines:
         if line.startswith(marker):
-            note = line[len(marker):].strip()
-            if note:
-                notes.append(note[:max_length])
+            summary_payload = line[len(marker):].strip()
+            if not summary_payload:
+                continue
 
-    if notes:
-        return notes[:max_notes]
+            if "=" in summary_payload:
+                key, value = summary_payload.split("=", 1)
+                key = key.strip()
+                value = value.strip()
+                if key:
+                    values = summary_kv.setdefault(key, [])
+                    if len(values) < max_values_per_key:
+                        values.append(value[:max_length])
+                    continue
 
-    return [lines[-1][:max_length]]
+            notes.append(summary_payload[:max_length])
+
+    if notes or summary_kv:
+        return notes[:max_notes], summary_kv
+
+    return [lines[-1][:max_length]], {}
+
+
+def format_summary_text(summary_notes, summary_kv):
+    parts = []
+    parts.extend(summary_notes or [])
+    for key, values in (summary_kv or {}).items():
+        parts.append(f"{key}={' | '.join(values)}")
+    return " | ".join(parts)
 
 
 def load_commands_template():
@@ -64,29 +90,46 @@ def load_commands_template():
     return commands_template
 
 
-def load_jobs_from_csv(csv_path: str, commands_template: str):
+def is_marked_for_ssh(value: str):
+    marker = ("" if value is None else str(value)).strip().lower()
+    return marker in {"1", "true", "yes", "y", "on", "run", "x", "ssh"}
+
+
+def load_jobs_from_csv(csv_path: str, commands_template: str, run_ssh_column: str):
     csv_file = Path(csv_path)
     if not csv_file.is_file():
         raise ValueError(f"CSV file not found: {csv_file}")
 
+    jobs = []
+    rows = []
+    headers = []
     with csv_file.open(mode="r", encoding="utf-8-sig", newline="") as fh:
         reader = csv.DictReader(fh)
-        raw_headers = reader.fieldnames or []
-        headers = [str(h).strip() for h in raw_headers if h is not None]
+        seen = set()
+        for raw_header in reader.fieldnames or []:
+            header = ("" if raw_header is None else str(raw_header).strip())
+            if not header or header in seen:
+                continue
+            seen.add(header)
+            headers.append(header)
+
         if not headers:
             raise ValueError("CSV must contain headers")
         if "server" not in headers:
             raise ValueError("CSV must include required `server` header")
+        if run_ssh_column not in headers:
+            raise ValueError(f"CSV must include required `{run_ssh_column}` header")
 
-        jobs = []
         for line_no, row in enumerate(reader, start=2):
             normalized = {
                 str(key).strip(): ("" if value is None else str(value).strip())
                 for key, value in row.items()
-                if key is not None
+                if key is not None and str(key).strip()
             }
             if not any(normalized.values()):
                 continue
+
+            rows.append(normalized)
 
             host = normalized.get("server", "")
             if not host:
@@ -97,16 +140,34 @@ def load_jobs_from_csv(csv_path: str, commands_template: str):
             if not command:
                 raise ValueError(f"CSV line {line_no} produced empty command")
 
+            selected_for_ssh = is_marked_for_ssh(normalized.get(run_ssh_column, ""))
             jobs.append({
                 "item": len(jobs) + 1,
                 "host": host,
                 "command": command,
+                "row": normalized,
+                "selected_for_ssh": selected_for_ssh,
             })
 
     if not jobs:
         raise ValueError("CSV does not contain any server rows")
 
-    return jobs
+    return jobs, rows, headers
+
+
+def write_rows(csv_path: str, rows, headers, extra_headers):
+    output_headers = [h for h in headers if h]
+    for header in extra_headers:
+        if header and header not in output_headers:
+            output_headers.append(header)
+
+    # Keep UTF-8 BOM so Excel/Windows tools decode non-ASCII text correctly.
+    with Path(csv_path).open(mode="w", encoding="utf-8-sig", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=output_headers)
+        writer.writeheader()
+        for row in rows:
+            output_row = {key: row.get(key, "") for key in output_headers}
+            writer.writerow(output_row)
 
 
 def run_host(alias, command, timeout=600, connect_timeout=5):
@@ -136,14 +197,14 @@ def run_host(alias, command, timeout=600, connect_timeout=5):
         print("(empty)")
         print(f"----- {alias} STDERR -----")
         print(f"Command timed out after {timeout} seconds")
-        return alias, 124, []
+        return alias, 124, [], {}
     except Exception as e:
         log(f"CONNECTION ERROR {alias}: {e}")
         print(f"\n----- {alias} STDOUT -----")
         print("(empty)")
         print(f"----- {alias} STDERR -----")
         print(str(e))
-        return alias, 255, []
+        return alias, 255, [], {}
 
     print(f"\n----- {alias} STDOUT -----")
     print(result.stdout or "(empty)")
@@ -152,8 +213,8 @@ def run_host(alias, command, timeout=600, connect_timeout=5):
         print(f"----- {alias} STDERR -----")
         print(result.stderr)
 
-    summary_notes = extract_summary_notes(result.stdout)
-    return alias, result.returncode, summary_notes
+    summary_notes, summary_kv = extract_summary_data(result.stdout)
+    return alias, result.returncode, summary_notes, summary_kv
 
 
 def summarize_status(rc):
@@ -198,6 +259,31 @@ def main():
         default=5,
         help="SSH connection timeout in seconds (default: 5)"
     )
+    parser.add_argument(
+        "--status-column",
+        default="status",
+        help="CSV column used to write execution status (default: status)",
+    )
+    parser.add_argument(
+        "--returncode-column",
+        default="return_code",
+        help="CSV column used to write process return code (default: return_code)",
+    )
+    parser.add_argument(
+        "--summary-column",
+        default="summary",
+        help="CSV column used to write compact summary text (default: summary)",
+    )
+    parser.add_argument(
+        "--summary-kv-prefix",
+        default="summary_",
+        help="Prefix for dynamic CSV columns generated from summarize_kv() keys (default: summary_)",
+    )
+    parser.add_argument(
+        "--run-ssh-column",
+        default="run_ssh",
+        help="CSV column used to select rows for SSH (truthy: 1/true/yes/on/x, default: run_ssh)",
+    )
 
     args = parser.parse_args()
 
@@ -210,9 +296,24 @@ def main():
     if args.connect_timeout < 1:
         parser.error("--connect-timeout must be >= 1")
 
+    args.status_column = args.status_column.strip()
+    args.returncode_column = args.returncode_column.strip()
+    args.summary_column = args.summary_column.strip()
+    args.run_ssh_column = args.run_ssh_column.strip()
+    if not args.status_column:
+        parser.error("--status-column must not be empty")
+    if not args.returncode_column:
+        parser.error("--returncode-column must not be empty")
+    if not args.summary_column:
+        parser.error("--summary-column must not be empty")
+    if not args.run_ssh_column:
+        parser.error("--run-ssh-column must not be empty")
+
     try:
         commands_template = load_commands_template()
-        jobs = load_jobs_from_csv(args.servers_csv, commands_template)
+        jobs, rows, headers = load_jobs_from_csv(
+            args.servers_csv, commands_template, args.run_ssh_column
+        )
     except ValueError as e:
         parser.error(str(e))
     except Exception as e:
@@ -220,16 +321,19 @@ def main():
 
     results = {}
     stop_submitting = False
-    jobs_iter = iter(enumerate(jobs))
+    selected_indexes = [
+        index for index, job in enumerate(jobs) if job.get("selected_for_ssh")
+    ]
+    jobs_iter = iter(selected_indexes)
 
     with ThreadPoolExecutor(max_workers=args.concurrency) as executor:
         future_to_index = {}
 
-        for _ in range(min(args.concurrency, len(jobs))):
-            item = next(jobs_iter, None)
-            if item is None:
+        for _ in range(min(args.concurrency, len(selected_indexes))):
+            index = next(jobs_iter, None)
+            if index is None:
                 break
-            index, job = item
+            job = jobs[index]
             host = job["host"]
             command = build_remote_command(job["command"])
             future = executor.submit(
@@ -246,11 +350,12 @@ def main():
                 host = job["host"]
 
                 try:
-                    returned_host, rc, summary_notes = future.result()
+                    returned_host, rc, summary_notes, summary_kv = future.result()
                     results[index] = {
                         "host": returned_host,
                         "rc": rc,
                         "summary_notes": summary_notes,
+                        "summary_kv": summary_kv,
                     }
                 except Exception as e:
                     log(f"UNEXPECTED ERROR {host}: {e}")
@@ -258,6 +363,7 @@ def main():
                         "host": host,
                         "rc": 255,
                         "summary_notes": [],
+                        "summary_kv": {},
                     }
                     rc = 255
 
@@ -272,10 +378,10 @@ def main():
                     stop_submitting = True
 
             while not stop_submitting and len(future_to_index) < args.concurrency:
-                item = next(jobs_iter, None)
-                if item is None:
+                index = next(jobs_iter, None)
+                if index is None:
                     break
-                index, job = item
+                job = jobs[index]
                 host = job["host"]
                 command = build_remote_command(job["command"])
                 future = executor.submit(
@@ -293,11 +399,12 @@ def main():
                     pending_index = future_to_index[future]
                     pending_host = jobs[pending_index]["host"]
                     try:
-                        returned_host, rc, summary_notes = future.result()
+                        returned_host, rc, summary_notes, summary_kv = future.result()
                         results[pending_index] = {
                             "host": returned_host,
                             "rc": rc,
                             "summary_notes": summary_notes,
+                            "summary_kv": summary_kv,
                         }
                     except Exception as e:
                         log(f"UNEXPECTED ERROR {pending_host}: {e}")
@@ -305,29 +412,88 @@ def main():
                             "host": pending_host,
                             "rc": 255,
                             "summary_notes": [],
+                            "summary_kv": {},
                         }
                 break
 
+    extra_headers = [args.status_column, args.returncode_column, args.summary_column]
+    for index, job in enumerate(jobs):
+        row = job["row"]
+        if not job.get("selected_for_ssh"):
+            row[args.status_column] = "NOT_SELECTED"
+            row[args.returncode_column] = ""
+            row[args.summary_column] = (
+                f"Set {args.run_ssh_column}=1/yes/true/on/x to run SSH"
+            )
+            continue
+
+        result = results.get(index)
+
+        if not result:
+            row[args.status_column] = "SKIPPED"
+            row[args.returncode_column] = ""
+            row[args.summary_column] = ""
+            continue
+
+        rc = result["rc"]
+        row[args.status_column] = summarize_status(rc)
+        row[args.returncode_column] = str(rc)
+        row[args.summary_column] = format_summary_text(
+            result.get("summary_notes", []), result.get("summary_kv", {})
+        )
+
+        for key, values in result.get("summary_kv", {}).items():
+            csv_column = f"{args.summary_kv_prefix}{key}" if args.summary_kv_prefix else key
+            if not csv_column:
+                continue
+            row[csv_column] = " | ".join(values)
+            if csv_column not in extra_headers:
+                extra_headers.append(csv_column)
+
+    write_rows(args.servers_csv, rows, headers, extra_headers)
+
     print("\n====== SUMMARY ======")
     all_ok = True
+    selected_count = 0
+    ok_count = 0
+    failed_count = 0
+    skipped_count = 0
+    not_selected_count = 0
     for index, job in enumerate(jobs):
         host = job["host"]
 
+        if not job.get("selected_for_ssh"):
+            print(f"{host}: NOT_SELECTED")
+            not_selected_count += 1
+            continue
+
+        selected_count += 1
         if index not in results:
             print(f"{host}: SKIPPED")
             all_ok = False
+            skipped_count += 1
             continue
 
         rc = results[index]["rc"]
         status = summarize_status(rc)
         summary_notes = results[index].get("summary_notes", [])
-        if rc == 0 and summary_notes:
-            print(f"{host}: {status} : {' | '.join(summary_notes)}")
+        summary_kv = results[index].get("summary_kv", {})
+        summary_text = format_summary_text(summary_notes, summary_kv)
+        if summary_text:
+            print(f"{host}: {status} : {summary_text}")
         else:
             print(f"{host}: {status}")
 
-        if rc != 0:
+        if rc == 0:
+            ok_count += 1
+        else:
+            failed_count += 1
             all_ok = False
+    print("---------------------")
+    print(
+        f"TOTAL: {len(jobs)} | SELECTED: {selected_count} | OK: {ok_count} | FAILED: {failed_count} | SKIPPED: {skipped_count} | NOT_SELECTED: {not_selected_count}"
+    )
+    print(f"CSV UPDATED: {args.servers_csv}")
     print("=====================")
 
     sys.exit(0 if all_ok else 1)
