@@ -133,7 +133,7 @@ model.replicate_model('ab_product_uom')
 model.replicate_model('ab_product_card')
 model.replicate_model('ab_product', replicate_all=True)
 model.replicate_model('ab_product_barcode', limit=10000,
-                      extra_fields={'product_ids': 'many2many'})
+                      extra_fields={'product_ids': 'many2many'}, replicate_all=True)
             </field>
         </record>
 
