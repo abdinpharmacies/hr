@@ -120,9 +120,12 @@ class AbSalesCashierCloseWizard(models.TransientModel):
             require_connection=True,
         )
         employee_eplus_id = self._employee_eplus_id(self.employee_id)
+        store_server = api_model._get_store_server(store)
+        if not store_server:
+            raise UserError(_("Store %s has no IP configured.") % (store.display_name,))
 
         with api_model.connect_eplus(
-            server=store.ip1,
+            server=store_server,
             param_str=PARAM_STR,
             charset="CP1256",
             autocommit=False,

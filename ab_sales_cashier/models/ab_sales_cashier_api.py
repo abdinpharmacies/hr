@@ -89,6 +89,22 @@ class AbSalesCashierApi(models.TransientModel):
         return self._safe_int(emp_id, 0) or 1
 
     @api.model
+    def _get_store_server(self, store):
+        store = store if isinstance(store, models.BaseModel) else self.env["ab_store"].sudo().browse(int(store or 0))
+        store = store.exists()
+        if not store:
+            return False
+        target_ip = store.ip1
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        if (
+            replica_db
+            and replica_db.default_sales_store_id
+            and replica_db.default_sales_store_id.id == store.id
+        ):
+            target_ip = "192.168.1.150"
+        return target_ip
+
+    @api.model
     def _coerce_store(self, store_id=None, required=False, require_connection=False):
         Store = self.env["ab_store"].sudo()
         domain = self._store_domain_for_cashier()
@@ -108,7 +124,8 @@ class AbSalesCashierApi(models.TransientModel):
             raise UserError(_("No sales store is available for cashier."))
 
         if store and require_connection:
-            if not store.ip1:
+            store_server = self._get_store_server(store)
+            if not store_server:
                 raise UserError(_("Store %s has no IP configured.") % (store.display_name,))
             if not store.eplus_serial:
                 raise UserError(_("Store %s has no eplus serial configured.") % (store.display_name,))
@@ -522,6 +539,9 @@ class AbSalesCashierApi(models.TransientModel):
 
     @api.model
     def _fetch_pending_headers_from_bconnect(self, store, limit):
+        store_server = self._get_store_server(store)
+        if not store_server:
+            raise UserError(_("Store %s has no IP configured.") % (store.display_name,))
         sql = f"""
             SELECT TOP ({int(limit)})
                 h.sth_id,
@@ -552,7 +572,7 @@ class AbSalesCashierApi(models.TransientModel):
             ORDER BY h.sec_insert_date DESC, h.sth_id DESC
         """
         with self.connect_eplus(
-                server=store.ip1,
+                server=store_server,
                 param_str=PARAM_STR,
                 charset="CP1256",
                 propagate_error=True,
@@ -563,6 +583,9 @@ class AbSalesCashierApi(models.TransientModel):
 
     @api.model
     def _fetch_invoice_snapshot_header_from_bconnect(self, store, invoice_id):
+        store_server = self._get_store_server(store)
+        if not store_server:
+            raise UserError(_("Store %s has no IP configured.") % (store.display_name,))
         sql = f"""
             SELECT TOP (1)
                 h.sth_id,
@@ -592,7 +615,7 @@ class AbSalesCashierApi(models.TransientModel):
               AND h.sto_id = {PARAM_STR}
         """
         with self.connect_eplus(
-                server=store.ip1,
+                server=store_server,
                 param_str=PARAM_STR,
                 charset="CP1256",
                 propagate_error=True,
@@ -604,6 +627,9 @@ class AbSalesCashierApi(models.TransientModel):
 
     @api.model
     def _fetch_pending_lines_from_bconnect(self, store, invoice_id):
+        store_server = self._get_store_server(store)
+        if not store_server:
+            raise UserError(_("Store %s has no IP configured.") % (store.display_name,))
         sql = f"""
             SELECT
                 d.std_id,
@@ -625,7 +651,7 @@ class AbSalesCashierApi(models.TransientModel):
             ORDER BY d.std_id
         """
         with self.connect_eplus(
-                server=store.ip1,
+                server=store_server,
                 param_str=PARAM_STR,
                 charset="CP1256",
                 propagate_error=True,
@@ -702,8 +728,11 @@ class AbSalesCashierApi(models.TransientModel):
 
     @api.model
     def _fetch_store_wallets_from_bconnect(self, store):
+        store_server = self._get_store_server(store)
+        if not store_server:
+            raise UserError(_("Store %s has no IP configured.") % (store.display_name,))
         with self.connect_eplus(
-                server=store.ip1,
+                server=store_server,
                 param_str=PARAM_STR,
                 charset="CP1256",
                 propagate_error=True,
@@ -735,6 +764,9 @@ class AbSalesCashierApi(models.TransientModel):
 
     @api.model
     def _save_pending_invoice_in_bconnect(self, store, invoice_id, wallet_id):
+        store_server = self._get_store_server(store)
+        if not store_server:
+            raise UserError(_("Store %s has no IP configured.") % (store.display_name,))
         current_flag = ""
         collected_amount = 0.0
         result_status = "not_found"
@@ -767,7 +799,7 @@ class AbSalesCashierApi(models.TransientModel):
                AND sto_id = {PARAM_STR}
         """
         with self.connect_eplus(
-                server=store.ip1,
+                server=store_server,
                 param_str=PARAM_STR,
                 charset="CP1256",
                 autocommit=False,
