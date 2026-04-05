@@ -10,7 +10,7 @@ servers_ports.csv
 00_loop_bconnect_servers/*.log
 # The file containing environment variables
 .env
-
+---ab_*/
 # Ignore IDE specific files
 .idea/
 .vscode/
