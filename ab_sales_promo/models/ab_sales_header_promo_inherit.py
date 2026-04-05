@@ -26,9 +26,12 @@ class AbSalesHeaderPromo(models.Model):
         self.ensure_one()
         if not program:
             return False
-        if program.store_ids and (not self.store_id or self.store_id not in program.store_ids):
+        # Allow targeted callers (returns repricing) to honor an already-applied
+        # source program even when current DB/store restrictions differ.
+        force_program_effective = bool(self.env.context.get("force_program_effective"))
+        if (not force_program_effective) and program.store_ids and (not self.store_id or self.store_id not in program.store_ids):
             return False
-        if "replica_db_ids" in program._fields and program.replica_db_ids:
+        if (not force_program_effective) and program.replica_db_ids:
             replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
             if not replica_db or replica_db not in program.replica_db_ids:
                 return False

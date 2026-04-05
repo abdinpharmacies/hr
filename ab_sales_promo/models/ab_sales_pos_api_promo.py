@@ -46,11 +46,11 @@ class AbSalesPosApi(models.TransientModel):
                 domain += ["|", ("store_ids", "=", False), ("store_ids", "in", header.store_id.id)]
             else:
                 domain += [("store_ids", "=", False)]
-            if "replica_db_ids" in Promo._fields:
-                if replica_db:
-                    domain += ["|", ("replica_db_ids", "=", False), ("replica_db_ids", "in", replica_db.id)]
-                else:
-                    domain += [("replica_db_ids", "=", False)]
+
+            if replica_db:
+                domain += ["|", ("replica_db_ids", "=", False), ("replica_db_ids", "in", replica_db.id)]
+            else:
+                domain += [("replica_db_ids", "=", False)]
 
             promos = Promo.search(domain, order="sequence,id")
             applicable = Promo.browse()

@@ -30,9 +30,7 @@ class AbSalesReturnHeaderPromo(models.Model):
         source_header = source_header or self._promo_return_get_source_header()
         if not source_header:
             return self.env["ab_promo_program"]
-        program = source_header.applied_program_ids.filtered(
-            lambda p: source_header._program_is_effective(p)
-        )[:1]
+        program = source_header.applied_program_ids[:1]
         program_id = getattr(program, "id", None)
         origin = getattr(program_id, "origin", None)
         if origin:
@@ -136,7 +134,7 @@ class AbSalesReturnHeaderPromo(models.Model):
             return amount_total
 
         virtual_header.applied_program_ids = program
-        virtual_header._compute_promo_totals()
+        virtual_header.with_context(force_program_effective=True)._compute_promo_totals()
         return float(virtual_header.amount_total_after_promo or amount_total or 0.0)
 
     def _promo_return_reprice_values(self):
