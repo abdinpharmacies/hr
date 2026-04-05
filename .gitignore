@@ -5,6 +5,8 @@ venv/
 *.log
 *.db
 commands.py
+servers.csv
+servers_ports.csv
 00_loop_bconnect_servers/*.log
 # The file containing environment variables
 .env
