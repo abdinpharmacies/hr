@@ -62,6 +62,80 @@ class AbSalesPosApi(models.TransientModel):
             return 0.0
 
     @api.model
+    def _empty_promo_payload(self, total_net_amount=0.0):
+        total_net_amount = float(total_net_amount or 0.0)
+        return {
+            "available_programs": [],
+            "applied_program_id": False,
+            "applied_program_name": "",
+            "selected_program_id": False,
+            "selected_program_name": "",
+            "promo_message": "",
+            "promo_discount_amount": 0.0,
+            "amount_total_after_promo": total_net_amount,
+            "total_net_amount": total_net_amount,
+        }
+
+    @api.model
+    def pos_promotions(self, store_id=None, lines=None, applied_program_id=None, manual_clear=False):
+        """
+        Base fallback when `ab_sales_promo` is not installed.
+        Returns a valid empty promo payload with net total equal to line total.
+        """
+        self._require_models("ab_sales_header", "ab_sales_line")
+        try:
+            store_id = int(store_id or 0)
+        except Exception:
+            store_id = 0
+        if not store_id:
+            return self._empty_promo_payload()
+
+        line_commands = []
+        for line in lines or []:
+            try:
+                product_id = int(line.get("product_id") or 0)
+            except Exception:
+                product_id = 0
+            if not product_id:
+                continue
+            qty_str = line.get("qty_str") or "1"
+            try:
+                sell_price = float(line.get("sell_price") or 0.0)
+            except Exception:
+                sell_price = 0.0
+            uom_id = line.get("uom_id") or False
+            if isinstance(uom_id, (list, tuple)):
+                uom_id = uom_id[0] if uom_id else False
+            try:
+                uom_id = int(uom_id) if uom_id else False
+            except Exception:
+                uom_id = False
+            line_commands.append(
+                (0, 0, {
+                    "product_id": product_id,
+                    "qty_str": qty_str,
+                    "sell_price": sell_price,
+                    "uom_id": uom_id,
+                })
+            )
+
+        if not line_commands:
+            return self._empty_promo_payload()
+
+        header = self.env["ab_sales_header"].new({
+            "store_id": store_id,
+            "line_ids": line_commands,
+        })
+        total = 0.0
+        if header.line_ids:
+            header.line_ids._compute_qty()
+            header.line_ids._compute_amount()
+            total = float(
+                sum(float(line.price_subtotal or (line.qty or 0.0) * (line.sell_price or 0.0)) for line in header.line_ids)
+            )
+        return self._empty_promo_payload(total_net_amount=total)
+
+    @api.model
     def pos_product_details(self, store_id, product_id):
         self._require_models("ab_sales_header", "ab_sales_line", "ab_product")
         try:

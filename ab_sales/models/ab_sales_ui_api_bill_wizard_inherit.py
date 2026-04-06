@@ -217,7 +217,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             fields_to_try = ("total_net_amount", "total_price")
         for field_name in fields_to_try:
             value = getattr(header, field_name, None)
-            if value in (None, False):
+            # IMPORTANT: 0.0 is a valid receipt value and must not be treated as missing.
+            if value is None or value == "":
                 continue
             try:
                 return float(value)

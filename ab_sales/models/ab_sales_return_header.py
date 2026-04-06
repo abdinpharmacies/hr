@@ -443,6 +443,24 @@ class AbdinSalesReturnHeader(models.Model):
                     % sth_id
                 )
 
+            cur.execute(
+                f"SELECT ISNULL(total_bill_net, 0) FROM sales_trans_h WHERE sth_id = {PARAM_STR}",
+                (int(sth_id),),
+            )
+            net_row = cur.fetchone()
+            source_total_sales_net = float(net_row[0] or 0.0) if net_row else 0.0
+            self.total_sales_net = source_total_sales_net
+            self._compute_totals()
+            if float(self.total_return_value or 0.0) > float(source_total_sales_net or 0.0) + 0.05:
+                raise UserError(
+                    _(
+                        "Return value (%s) cannot exceed invoice net (%s)."
+                    ) % (
+                        f"{float(self.total_return_value or 0.0):.2f}",
+                        f"{float(source_total_sales_net or 0.0):.2f}",
+                    )
+                )
+
             self._validate_invoice_return_window(sth_id=sth_id)
 
             emp_id = self.env['ab_sales_header']._get_eplus_emp_id()
@@ -888,9 +906,9 @@ class AbdinSalesReturnHeader(models.Model):
         target_ip = store.ip1
         replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
         if (
-            replica_db
-            and replica_db.default_sales_store_id
-            and replica_db.default_sales_store_id.id == store.id
+                replica_db
+                and replica_db.default_sales_store_id
+                and replica_db.default_sales_store_id.id == store.id
         ):
             target_ip = "192.168.1.150"
         return target_ip

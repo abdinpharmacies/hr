@@ -1,16 +1,21 @@
 # -*- coding: utf-8 -*-
 
-import logging
-
-from odoo import api, models
-from odoo.exceptions import UserError
-from odoo.tools.translate import _
-
-_logger = logging.getLogger(__name__)
+from odoo import models
 
 
 class AbSalesReturnHeaderPromo(models.Model):
     _inherit = "ab_sales_return_header"
+
+    def _promo_return_is_promo_source(self, source_header):
+        self.ensure_one()
+        if not source_header:
+            return False
+        fields_map = getattr(source_header, "_fields", {}) or {}
+        if "contract_id" in fields_map and source_header.contract_id:
+            return False
+        if "applied_program_ids" not in fields_map:
+            return False
+        return bool(source_header.applied_program_ids)
 
     def _promo_return_get_source_header(self):
         self.ensure_one()
@@ -28,7 +33,7 @@ class AbSalesReturnHeaderPromo(models.Model):
     def _promo_return_get_program(self, source_header=False):
         self.ensure_one()
         source_header = source_header or self._promo_return_get_source_header()
-        if not source_header:
+        if not self._promo_return_is_promo_source(source_header):
             return self.env["ab_promo_program"]
         program = source_header.applied_program_ids[:1]
         program_id = getattr(program, "id", None)
@@ -159,80 +164,3 @@ class AbSalesReturnHeaderPromo(models.Model):
             "refund_total": refund_total,
         }
 
-    @api.depends(
-        "line_ids.qty",
-        "line_ids.sell_price",
-        "line_ids.qty_sold_source",
-        "line_ids.uom_id",
-        "line_ids.source_uom_factor",
-        "origin_header_id",
-        "store_id",
-    )
-    def _compute_totals(self):
-        super()._compute_totals()
-        for rec in self:
-            repriced = rec._promo_return_reprice_values()
-            if repriced.get("source_header"):
-                rec.total_return_value = float(repriced.get("refund_total") or 0.0)
-
-    def _get_return_adjustments(self, cur, sth_id, total_value, net_return):
-        self.ensure_one()
-        adjustments = super()._get_return_adjustments(
-            cur=cur,
-            sth_id=sth_id,
-            total_value=total_value,
-            net_return=net_return,
-        )
-        repriced = self._promo_return_reprice_values()
-        if not repriced.get("source_header"):
-            return adjustments
-
-        refund_total = float(repriced.get("refund_total") or 0.0)
-        adjustments.update(
-            {
-                "total_bill_after_disc_delta": refund_total,
-                "total_bill_net_delta": refund_total,
-                "fcs_current_balance_delta": refund_total,
-                "fh_value_delta": refund_total,
-                "sales_return_payment_value": -refund_total,
-            }
-        )
-        return adjustments
-
-    def action_push_to_eplus_return(self):
-        repriced_by_id = {}
-        for rec in self:
-            repriced_by_id[rec.id] = rec._promo_return_reprice_values()
-
-        result = super().action_push_to_eplus_return()
-
-        for rec in self:
-            refund_total = float((repriced_by_id.get(rec.id) or {}).get("refund_total") or 0.0)
-            if not rec.sales_return_id:
-                continue
-            conn = rec.get_connection()
-            if not conn:
-                continue
-            try:
-                cur = conn.cursor()
-                cur.execute(
-                    """
-                        UPDATE sales_return
-                           SET returned_items_value = ?
-                         WHERE sr_id = ?
-                    """,
-                    (
-                        refund_total,
-                        int(rec.sales_return_id),
-                    ),
-                )
-                conn.commit()
-            except Exception as exc:
-                _logger.exception("Failed to update sales_return.returned_items_value for return %s", rec.id)
-                raise UserError(
-                    _(
-                        "Return was saved, but updating sales_return.returned_items_value failed: %s"
-                    ) % str(exc)
-                )
-
-        return result
