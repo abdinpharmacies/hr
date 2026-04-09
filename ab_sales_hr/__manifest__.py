@@ -6,6 +6,7 @@
     "summary": "Branch service-user POS with employee PIN, roles, shifts, approvals, and audit logs.",
     "depends": [
         "web",
+        "ab_widgets",
         "ab_sales",
         "ab_hr",
         "ab_employee_access",

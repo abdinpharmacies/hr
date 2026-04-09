@@ -4,6 +4,13 @@ from odoo import api, fields, models
 class AbEmployeeAccess(models.Model):
     _inherit = "ab_employee_access"
 
+    pos_pin = fields.Char(
+        string="POS PIN",
+        copy=False,
+        default=lambda self: self._generate_pos_pin(),
+        groups="ab_sales_hr.group_ab_sales_hr_manager"
+    )
+
     pos_role_id = fields.Many2one("ab_sales_hr_role", string="POS Role")
     pos_session_ids = fields.One2many("ab_sales_hr_pos_session", "profile_id")
     pos_operation_log_ids = fields.One2many("ab_sales_hr_operation_log", "profile_id")

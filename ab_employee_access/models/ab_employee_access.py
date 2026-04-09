@@ -10,10 +10,10 @@ class AbEmployeeAccess(models.Model):
     _order = "employee_id, id"
     _rec_name = "employee_id"
 
-    employee_id = fields.Many2one("ab_hr_employee", required=True, index=True, ondelete="cascade")
-    employee_name = fields.Char(related="employee_id.display_name", string="Employee Name", store=True, readonly=True)
-    department_id = fields.Many2one(related="employee_id.department_id", store=True, readonly=True)
-    job_id = fields.Many2one(related="employee_id.job_id", store=True, readonly=True)
+    employee_id = fields.Many2one("ab_hr_employee", required=True, index=True, ondelete="restrict")
+    employee_name = fields.Char(related="employee_id.name", string="Employee Name", readonly=True)
+    department_id = fields.Many2one(related="employee_id.department_id", readonly=True)
+    job_id = fields.Many2one(related="employee_id.job_id", readonly=True)
 
     pos_pin = fields.Char(
         string="POS PIN",

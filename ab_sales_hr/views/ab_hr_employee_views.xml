@@ -30,7 +30,9 @@
                             </group>
                             <group string="Login">
                                 <field name="pos_allow_login"/>
-                                <field name="pos_pin" password="True"/>
+                                <field name="pos_pin"
+                                       class="ab_masked_pin_input"
+                                       placeholder="PIN"/>
                                 <field name="pos_pin_last_changed"/>
                                 <field name="pos_pin_expired"/>
                             </group>
@@ -49,7 +51,8 @@
                             </group>
                         </group>
                         <group>
-                            <button name="action_generate_pos_pin" type="object" string="Generate PIN" class="btn-primary"/>
+                            <button name="action_generate_pos_pin" type="object" string="Generate PIN"
+                                    class="btn-primary"/>
                         </group>
                         <group invisible="pos_use_custom_permissions == False">
                             <group string="Custom Screens">
@@ -98,12 +101,12 @@
         </record>
 
         <menuitem
-            id="menu_ab_sales_hr_employee"
-            name="POS Salespeople"
-            parent="menu_ab_sales_hr_config"
-            action="action_ab_sales_hr_employee"
-            sequence="20"
-            groups="ab_sales_hr.group_ab_sales_hr_manager"
+                id="menu_ab_sales_hr_employee"
+                name="POS Salespeople"
+                parent="menu_ab_sales_hr_config"
+                action="action_ab_sales_hr_employee"
+                sequence="20"
+                groups="ab_sales_hr.group_ab_sales_hr_manager"
         />
     </data>
 </odoo>
