@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <menuitem
+            id="menu_ab_sales_hr_root"
+            name="POS HR"
+            parent="ab_sales.sales_menu_root"
+            sequence="40"
+            groups="ab_sales_hr.group_ab_sales_hr_manager,ab_sales_hr.group_ab_sales_hr_auditor"
+        />
+
+        <menuitem
+            id="menu_ab_sales_hr_config"
+            name="Configuration"
+            parent="menu_ab_sales_hr_root"
+            sequence="10"
+            groups="ab_sales_hr.group_ab_sales_hr_manager"
+        />
+
+        <menuitem
+            id="menu_ab_sales_hr_monitor"
+            name="Monitoring"
+            parent="menu_ab_sales_hr_root"
+            sequence="20"
+            groups="ab_sales_hr.group_ab_sales_hr_manager,ab_sales_hr.group_ab_sales_hr_auditor"
+        />
+    </data>
+</odoo>
