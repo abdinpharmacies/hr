@@ -9,7 +9,8 @@ export class ABMany2many extends Component {
     static props = {
         relation: String,
         value: {type: Array, optional: true},
-        onUpdate: Function,
+        update: {type: Function, optional: true},
+        onUpdate: {type: Function, optional: true},
         domain: {type: [Function, Array], optional: true},
         context: {type: Object, optional: true},
         placeholder: {type: String, optional: true},
@@ -29,6 +30,10 @@ export class ABMany2many extends Component {
         this.removeValue = this.removeValue.bind(this);
     }
 
+    get updateHandler() {
+        return this.props.update || this.props.onUpdate || false;
+    }
+
     get selected() {
         return Array.isArray(this.props.value) ? this.props.value : [];
     }
@@ -45,8 +50,8 @@ export class ABMany2many extends Component {
                 id: value.id,
                 display_name: value.display_name || value.name || "",
             }]);
-            if (this.props.onUpdate) {
-                this.props.onUpdate(next);
+            if (this.updateHandler) {
+                this.updateHandler(next);
             }
         }
         this.state.input = false;
@@ -54,8 +59,8 @@ export class ABMany2many extends Component {
 
     removeValue(id) {
         const next = this.selected.filter((row) => row.id !== id);
-        if (this.props.onUpdate) {
-            this.props.onUpdate(next);
+        if (this.updateHandler) {
+            this.updateHandler(next);
         }
     }
 }

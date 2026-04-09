@@ -20,7 +20,7 @@
             <ABMany2one
                     relation="props.relation"
                     value="state.input"
-                    onUpdate="onInputUpdate"
+                    update="onInputUpdate"
                     domain="props.domain"
                     context="props.context"
                     placeholder="props.placeholder"

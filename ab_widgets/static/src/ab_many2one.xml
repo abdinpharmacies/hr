@@ -2,22 +2,7 @@
 <templates xml:space="preserve">
     <t t-name="ab_widgets.ABMany2one">
         <div class="o_ab_sales_pos_m2o_wrapper o_ab_many2one_wrapper">
-            <Many2One
-                    relation="props.relation"
-                    value="props.value"
-                    update="props.onUpdate"
-                    domain="domainGetter"
-                    context="props.context"
-                    placeholder="props.placeholder"
-                    string="props.string"
-                    canCreate="props.canCreate"
-                    canCreateEdit="props.canCreateEdit"
-                    canQuickCreate="props.canQuickCreate"
-                    canOpen="props.canOpen"
-                    canWrite="props.canWrite"
-                    searchThreshold="props.searchThreshold"
-                    searchMoreLabel="props.searchMoreLabel"
-            />
+            <Many2XAutocomplete t-props="autocompleteProps"/>
             <t t-if="props.value and props.value.id">
                 <button class="o_ab_many2one_clear"
                         type="button"
