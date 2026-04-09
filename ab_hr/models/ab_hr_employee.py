@@ -289,9 +289,10 @@ class Employees(models.Model):
         if operator not in ['=', '!='] or not isinstance(val, bool):
             raise UserError(_('Operation not supported'))
         sql = """
-            select distinct employee_id from ab_hr_job_occupied job 
-                where job.termination_date is null
-        """
+              select distinct employee_id
+              from ab_hr_job_occupied job
+              where job.termination_date is null \
+              """
         self.env.cr.execute(sql)
         employees = self.env.cr.fetchall()
         employee_ids = [row[0] for row in employees]
@@ -308,13 +309,14 @@ class Employees(models.Model):
     def _search_internal_working_employee(self, operator, val):
         if operator not in ['=', '!='] or not isinstance(val, bool):
             raise UserError(_('Operation not supported'))
-        self.flush()
+        # self.flush()
         sql = """
-            select distinct employee_id 
-            from ab_hr_job_occupied job
-            left join ab_hr_job hj on job.job_id = hj.id
-                where job.termination_date is null and hj.internal_job=True 
-        """
+              select distinct employee_id
+              from ab_hr_job_occupied job
+                       left join ab_hr_job hj on job.job_id = hj.id
+              where job.termination_date is null
+                and hj.internal_job = True \
+              """
         self.env.cr.execute(sql)
         employees = self.env.cr.fetchall()
         employee_ids = list(itertools.chain.from_iterable(employees))
