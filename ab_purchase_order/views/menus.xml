@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <menuitem
+            id="ab_purchase_order_menu_root"
+            name="Purchase Orders"
+            sequence="5"
+            groups="ab_purchase_order.group_ab_purchase_order_user"
+        />
+    </data>
+</odoo>

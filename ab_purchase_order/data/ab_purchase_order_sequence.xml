@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="seq_ab_purchase_order" model="ir.sequence">
+            <field name="name">Ab Purchase Order</field>
+            <field name="code">ab_purchase_order</field>
+            <field name="prefix">PO/%(year)s/</field>
+            <field name="padding">5</field>
+            <field name="company_id" eval="False"/>
+        </record>
+    </data>
+</odoo>

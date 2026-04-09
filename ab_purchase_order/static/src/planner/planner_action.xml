@@ -1,0 +1,290 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_purchase_order.PlannerAction">
+        <t t-if="!state.windowClosed">
+            <div t-attf-class="o_ab_purchase_order_window #{state.windowMaximized ? 'is-maximized' : ''} #{state.windowMinimized ? 'is-minimized' : ''}"
+                 t-att-style="this.windowStyle()">
+                <div class="o_ab_purchase_order_window_header" t-on-pointerdown="this.onWindowDragStart">
+                    <div class="o_ab_purchase_order_window_title">
+                        <span class="o_ab_purchase_order_window_eyebrow">Ab Purchase Order</span>
+                        <strong class="o_ab_purchase_order_window_name" t-esc="state.order.name || 'New'"/>
+                    </div>
+                    <div class="o_ab_purchase_order_window_controls">
+                        <button class="btn btn-light btn-sm"
+                                type="button"
+                                title="Toggle Sidebar"
+                                t-on-click="this.toggleSidebarCollapsed">
+                            <i t-att-class="state.sidebarCollapsed ? 'fa fa-chevron-right' : 'fa fa-chevron-left'"
+                               aria-hidden="true"/>
+                        </button>
+                        <button class="btn btn-light btn-sm" type="button" title="Minimize"
+                                t-on-click="this.toggleWindowMinimize">
+                            <i class="fa fa-window-minimize" aria-hidden="true"/>
+                        </button>
+                        <button class="btn btn-light btn-sm" type="button" title="Maximize"
+                                t-on-click="this.toggleWindowMaximize">
+                            <i t-att-class="state.windowMaximized ? 'fa fa-compress' : 'fa fa-window-maximize'"
+                               aria-hidden="true"/>
+                        </button>
+                        <button class="btn btn-light btn-sm" type="button" title="Close" t-on-click="this.closeWindow">
+                            <i class="fa fa-times" aria-hidden="true"/>
+                        </button>
+                    </div>
+                </div>
+
+                <div t-att-class="state.sidebarCollapsed ? 'o_ab_purchase_order_window_body is-sidebar-collapsed' : 'o_ab_purchase_order_window_body'"
+                     t-if="!state.windowMinimized">
+                    <aside t-att-class="state.sidebarCollapsed ? 'o_ab_purchase_order_sidebar is-collapsed' : 'o_ab_purchase_order_sidebar'">
+                        <div class="o_ab_purchase_order_sidebar_header">
+                            <div>
+                                <div class="o_ab_purchase_order_sidebar_eyebrow">Workspace</div>
+                                <h3>Recent Orders</h3>
+                            </div>
+                            <button class="btn btn-primary btn-sm" type="button" t-on-click="this.newOrder">New</button>
+                        </div>
+                        <div class="o_ab_purchase_order_sidebar_list">
+                            <t t-if="!this.recentOrders().length">
+                                <div class="o_ab_purchase_order_empty">No orders yet.</div>
+                            </t>
+                            <t t-foreach="this.recentOrders()" t-as="item" t-key="item.id">
+                                <button class="o_ab_purchase_order_sidebar_item"
+                                        t-att-class="item.id === state.order.id ? 'is-active' : ''"
+                                        type="button"
+                                        t-on-click="() => this.openRecentOrder(item.id)">
+                                    <div class="o_ab_purchase_order_sidebar_item_top">
+                                        <strong t-esc="item.name"/>
+                                        <span class="badge text-bg-light" t-esc="item.state"/>
+                                    </div>
+                                    <div class="o_ab_purchase_order_sidebar_item_meta">
+                                        <span t-esc="this.formatDate(item.analysis_date)"/>
+                                        <span>Stores <t t-esc="item.store_count"/></span>
+                                    </div>
+                                    <div class="o_ab_purchase_order_sidebar_item_qty">
+                                        Selected <t t-esc="this.formatQty(item.total_selected_qty)"/>
+                                    </div>
+                                </button>
+                            </t>
+                        </div>
+                    </aside>
+
+                    <main class="o_ab_purchase_order_main">
+                        <div class="o_ab_purchase_order_toolbar">
+                            <div class="o_ab_purchase_order_toolbar_inputs">
+                                <label>
+                                    <span>Analysis Days</span>
+                                    <input class="form-control"
+                                           type="number"
+                                           min="1"
+                                           t-att-value="state.order.analysis_days"
+                                           t-on-input="this.onAnalysisDaysInput"/>
+                                </label>
+                                <label>
+                                    <span>As Of Date</span>
+                                    <input class="form-control"
+                                           type="date"
+                                           t-att-value="state.order.analysis_date"
+                                           t-on-input="this.onAnalysisDateInput"/>
+                                </label>
+                            </div>
+                            <div class="o_ab_purchase_order_toolbar_actions">
+                                <button class="btn btn-outline-primary"
+                                        type="button"
+                                        t-on-click="this.analyze"
+                                        t-att-disabled="state.analyzing or state.loading">
+                                    <t t-esc="state.analyzing ? 'Analyzing...' : 'Analyze'"/>
+                                </button>
+                                <button class="btn btn-success"
+                                        type="button"
+                                        t-on-click="this.save"
+                                        t-att-disabled="state.saving or state.loading or state.order.state !== 'draft'">
+                                    <t t-esc="state.saving ? 'Saving...' : 'Save Suggestions'"/>
+                                </button>
+                                <button class="btn btn-dark"
+                                        type="button"
+                                        t-on-click="this.confirmOrder"
+                                        t-att-disabled="state.confirming or state.order.state !== 'draft'">
+                                    <t t-esc="state.confirming ? 'Confirming...' : 'Confirm Order'"/>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="o_ab_purchase_order_store_panel">
+                            <div class="o_ab_purchase_order_section_title">
+                                <h4>Stores To Analyze</h4>
+                                <span>Select one or many stores.</span>
+                            </div>
+                            <div class="o_ab_purchase_order_store_picker mt-3">
+                                <ABMany2many
+                                        relation="'ab_store'"
+                                        value="this.storeSelection()"
+                                        onUpdate="this.onStoresUpdate"
+                                        placeholder="'Search stores...'"
+                                        domain="[['active', '=', true], ['allow_purchase', '=', true]]"
+                                        canCreate="false"
+                                        canCreateEdit="false"
+                                        canQuickCreate="false"
+                                        canOpen="false"
+                                        canWrite="true"
+                                        string="'Stores'"
+                                />
+                            </div>
+                        </div>
+
+                        <div class="o_ab_purchase_order_metrics">
+                            <t t-foreach="this.metricCards()" t-as="metric" t-key="metric.key">
+                                <div class="o_ab_purchase_order_metric_card">
+                                    <span class="o_ab_purchase_order_metric_label" t-esc="metric.label"/>
+                                    <strong class="o_ab_purchase_order_metric_value" t-esc="metric.value"/>
+                                </div>
+                            </t>
+                        </div>
+
+                        <div class="o_ab_purchase_order_content">
+                            <section class="o_ab_purchase_order_summary_panel">
+                                <div class="o_ab_purchase_order_section_title">
+                                    <h4>Base Summaries</h4>
+                                    <span>Grouped totals by base code.</span>
+                                </div>
+                                <input class="form-control o_ab_purchase_order_search"
+                                       type="text"
+                                       placeholder="Search base code..."
+                                       t-att-value="state.summarySearch"
+                                       t-on-input="this.onSummarySearchInput"/>
+                                <div class="o_ab_purchase_order_summary_table">
+                                    <div class="o_ab_purchase_order_summary_head">
+                                        <span>Base Code</span>
+                                        <span>Sales</span>
+                                        <span>Balance</span>
+                                        <span>Need</span>
+                                        <span>Selected</span>
+                                    </div>
+                                    <t t-if="!this.visibleSummaries().length">
+                                        <div class="o_ab_purchase_order_empty">Run analysis or import CSV to generate base summaries.</div>
+                                    </t>
+                                    <t t-foreach="this.visibleSummaries()" t-as="summary" t-key="summary.id">
+                                        <button class="o_ab_purchase_order_summary_row"
+                                                t-att-class="summary.id === state.selectedSummaryId ? 'is-active' : ''"
+                                                type="button"
+                                                t-on-click="() => this.selectSummary(summary.id)">
+                                            <div class="o_ab_purchase_order_summary_main">
+                                                <strong t-esc="summary.base_code"/>
+                                                <span t-esc="summary.name"/>
+                                            </div>
+                                            <span t-esc="this.formatQty(summary.sales_qty)"/>
+                                            <span t-esc="this.formatQty(summary.balance)"/>
+                                            <span t-esc="this.formatQty(summary.need_qty)"/>
+                                            <input class="form-control"
+                                                   type="number"
+                                                   min="0"
+                                                   step="0.001"
+                                                   t-att-value="summary.selected_qty"
+                                                   t-on-click.stop="() => null"
+                                                   t-on-input="(ev) => this.onSummaryQtyInput(summary, ev)"/>
+                                        </button>
+                                    </t>
+                                </div>
+                            </section>
+
+                            <section class="o_ab_purchase_order_lines_panel">
+                                <div class="o_ab_purchase_order_section_title">
+                                    <h4>
+                                        <t t-if="this.activeSummary()">
+                                            <t t-esc="this.activeSummary().base_code"/>
+                                        </t>
+                                        <t t-else="">Product Suggestions</t>
+                                    </h4>
+                                    <span>Changing line base code updates base totals after Save.</span>
+                                </div>
+                                <input class="form-control o_ab_purchase_order_search"
+                                       type="text"
+                                       placeholder="Search product code or product name..."
+                                       t-att-value="state.lineSearch"
+                                       t-on-input="this.onLineSearchInput"/>
+                                <div class="o_ab_purchase_order_line_grid">
+                                    <t t-if="!this.visibleLines().length">
+                                        <div class="o_ab_purchase_order_empty">No product lines for the current selection.</div>
+                                    </t>
+                                    <div class="o_ab_purchase_order_line_head">
+                                        <span>Base Code</span>
+                                        <span>Product</span>
+                                        <span>Sales</span>
+                                        <span>Balance</span>
+                                        <span>Selected</span>
+                                    </div>
+                                    <t t-foreach="this.visibleLines()" t-as="line" t-key="line.id">
+                                        <article class="o_ab_purchase_order_line_card"
+                                                 t-att-class="line.is_user_changed ? 'is-changed' : ''">
+                                            <div class="o_ab_purchase_order_line_card_top">
+                                                <div>
+                                                    <div class="o_ab_purchase_order_line_card_code">
+                                                        <span t-esc="line.base_code"/>
+                                                        <span> / </span>
+                                                        <span t-esc="line.product_code"/>
+                                                    </div>
+                                                    <h5 t-esc="line.name"/>
+                                                </div>
+                                            </div>
+                                            <div class="o_ab_purchase_order_line_card_row">
+                                                <input class="form-control"
+                                                       type="text"
+                                                       t-att-value="line.base_code"
+                                                       t-on-input="(ev) => this.onLineBaseCodeInput(line, ev)"/>
+                                                <div class="o_ab_purchase_order_line_metric"
+                                                     t-esc="this.formatQty(line.sales_qty)"/>
+                                                <div class="o_ab_purchase_order_line_metric"
+                                                     t-esc="this.formatQty(line.balance)"/>
+                                                <input class="form-control"
+                                                       type="number"
+                                                       min="0"
+                                                       step="0.001"
+                                                       t-att-value="line.selected_qty"
+                                                       t-on-input="(ev) => this.onLineQtyInput(line, ev)"/>
+                                            </div>
+                                        </article>
+                                    </t>
+                                </div>
+                            </section>
+                        </div>
+
+                        <section class="o_ab_purchase_order_changes_panel">
+                            <div class="o_ab_purchase_order_section_title">
+                                <h4>My Latest Changes</h4>
+                                <span>Every saved change is tracked per user.</span>
+                            </div>
+                            <div class="o_ab_purchase_order_changes_list">
+                                <t t-if="!(state.order.changes || []).length">
+                                    <div class="o_ab_purchase_order_empty">No saved changes yet.</div>
+                                </t>
+                                <t t-foreach="state.order.changes || []" t-as="change" t-key="change.id">
+                                    <div class="o_ab_purchase_order_change_row">
+                                        <div class="o_ab_purchase_order_change_main">
+                                            <strong>
+                                                <t t-if="change.base_code">
+                                                    <t t-esc="change.base_code"/>
+                                                    <span> / </span>
+                                                </t>
+                                                <t t-esc="change.product_code"/>
+                                            </strong>
+                                            <span t-esc="change.product_name"/>
+                                        </div>
+                                        <div class="o_ab_purchase_order_change_delta">
+                                            <span t-esc="this.formatQty(change.old_qty)"/>
+                                            <i class="fa fa-arrow-right" aria-hidden="true"/>
+                                            <strong t-esc="this.formatQty(change.new_qty)"/>
+                                        </div>
+                                        <span class="o_ab_purchase_order_change_meta"
+                                              t-esc="this.formatDate(change.change_date)"/>
+                                    </div>
+                                </t>
+                            </div>
+                        </section>
+                    </main>
+                </div>
+
+                <div class="o_ab_purchase_order_loading" t-if="state.loading">
+                    <div class="spinner-border text-light" role="status"/>
+                </div>
+            </div>
+        </t>
+    </t>
+</templates>

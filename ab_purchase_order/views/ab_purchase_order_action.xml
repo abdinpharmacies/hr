@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <record id="ab_purchase_order_planner_action" model="ir.actions.client">
+            <field name="name">Purchase Planner</field>
+            <field name="tag">ab_purchase_order.planner</field>
+        </record>
+
+        <menuitem
+            id="ab_purchase_order_planner_menu"
+            name="Planner"
+            parent="ab_purchase_order_menu_root"
+            action="ab_purchase_order_planner_action"
+            sequence="1"
+            groups="ab_purchase_order.group_ab_purchase_order_user"
+        />
+    </data>
+</odoo>

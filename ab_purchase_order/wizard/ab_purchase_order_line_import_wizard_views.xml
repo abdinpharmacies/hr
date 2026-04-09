@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <record id="ab_purchase_order_line_import_wizard_view_form" model="ir.ui.view">
+            <field name="name">ab_purchase_order_line_import_wizard_view_form</field>
+            <field name="model">ab_purchase_order_line_import_wizard</field>
+            <field name="arch" type="xml">
+                <form string="Import Purchase Lines CSV">
+                    <group>
+                        <field name="order_id" readonly="1"/>
+                        <field name="file_data" filename="file_name"/>
+                        <field name="file_name" invisible="1"/>
+                        <field name="has_header"/>
+                    </group>
+                    <div class="o_form_label">CSV columns: product_id, selected_qty, sales_qty, balance, need_qty, suggested_qty, base_code</div>
+                    <footer>
+                        <button name="action_import" type="object" string="Import" class="btn-primary"/>
+                        <button string="Cancel" special="cancel"/>
+                    </footer>
+                </form>
+            </field>
+        </record>
+    </data>
+</odoo>

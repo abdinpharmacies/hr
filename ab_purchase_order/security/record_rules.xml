@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <data>
+        <record id="ab_purchase_order_rule_user_own" model="ir.rule">
+            <field name="name">Purchase Order: own records</field>
+            <field name="model_id" ref="model_ab_purchase_order"/>
+            <field name="domain_force">[('user_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('ab_purchase_order.group_ab_purchase_order_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <record id="ab_purchase_order_rule_manager_all" model="ir.rule">
+            <field name="name">Purchase Order: manager all</field>
+            <field name="model_id" ref="model_ab_purchase_order"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('ab_purchase_order.group_ab_purchase_order_manager'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+        <record id="ab_purchase_order_summary_rule_user_own" model="ir.rule">
+            <field name="name">Purchase Order Summary: own records</field>
+            <field name="model_id" ref="model_ab_purchase_order_summary"/>
+            <field name="domain_force">[('order_id.user_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('ab_purchase_order.group_ab_purchase_order_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <record id="ab_purchase_order_summary_rule_manager_all" model="ir.rule">
+            <field name="name">Purchase Order Summary: manager all</field>
+            <field name="model_id" ref="model_ab_purchase_order_summary"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('ab_purchase_order.group_ab_purchase_order_manager'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+        <record id="ab_purchase_order_line_rule_user_own" model="ir.rule">
+            <field name="name">Purchase Order Line: own records</field>
+            <field name="model_id" ref="model_ab_purchase_order_line"/>
+            <field name="domain_force">[('order_id.user_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('ab_purchase_order.group_ab_purchase_order_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <record id="ab_purchase_order_line_rule_manager_all" model="ir.rule">
+            <field name="name">Purchase Order Line: manager all</field>
+            <field name="model_id" ref="model_ab_purchase_order_line"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('ab_purchase_order.group_ab_purchase_order_manager'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+        <record id="ab_purchase_order_user_profile_rule_user_own" model="ir.rule">
+            <field name="name">Purchase Order Profile: own records</field>
+            <field name="model_id" ref="model_ab_purchase_order_user_profile"/>
+            <field name="domain_force">[('user_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('ab_purchase_order.group_ab_purchase_order_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <record id="ab_purchase_order_user_profile_rule_manager_all" model="ir.rule">
+            <field name="name">Purchase Order Profile: manager all</field>
+            <field name="model_id" ref="model_ab_purchase_order_user_profile"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('ab_purchase_order.group_ab_purchase_order_manager'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+        <record id="ab_purchase_order_user_profile_line_rule_user_own" model="ir.rule">
+            <field name="name">Purchase Order Profile Line: own records</field>
+            <field name="model_id" ref="model_ab_purchase_order_user_profile_line"/>
+            <field name="domain_force">[('profile_id.user_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('ab_purchase_order.group_ab_purchase_order_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <record id="ab_purchase_order_user_profile_line_rule_manager_all" model="ir.rule">
+            <field name="name">Purchase Order Profile Line: manager all</field>
+            <field name="model_id" ref="model_ab_purchase_order_user_profile_line"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('ab_purchase_order.group_ab_purchase_order_manager'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+        <record id="ab_purchase_order_change_rule_user_own" model="ir.rule">
+            <field name="name">Purchase Order Change: own records</field>
+            <field name="model_id" ref="model_ab_purchase_order_change"/>
+            <field name="domain_force">[('user_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('ab_purchase_order.group_ab_purchase_order_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <record id="ab_purchase_order_change_rule_manager_all" model="ir.rule">
+            <field name="name">Purchase Order Change: manager all</field>
+            <field name="model_id" ref="model_ab_purchase_order_change"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('ab_purchase_order.group_ab_purchase_order_manager'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+    </data>
+</odoo>
