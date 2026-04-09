@@ -5,7 +5,8 @@ import {Component, onMounted, onWillStart, onWillUnmount, useExternalListener, u
 import {Dialog} from "@web/core/dialog/dialog";
 import {useService} from "@web/core/utils/hooks";
 import {FormViewDialog} from "@web/views/view_dialogs/form_view_dialog";
-import {Many2One} from "@web/views/fields/many2one/many2one";
+import {ABMany2one} from "@ab_widgets/ab_many2one";
+import {session} from "@web/session";
 import {AbSalesBillWizardPrintDialog} from "@ab_sales/bill_wizard/print_dialog";
 import {openBillWizardPrintWindow} from "@ab_sales/bill_wizard/print_preview";
 
@@ -15,6 +16,22 @@ const MAX_LIST_SIZE = 500;
 const SORT_STORAGE_KEY = "ab_sales_cashier_sort_mode_v1";
 const DEFAULT_SORT_MODE = "oldest";
 const ALLOWED_SORT_MODES = new Set(["all", "oldest", "highest"]);
+const CASHIER_SESSION_STORAGE_KEY = `ab_sales_cashier_session_${session.user_id || 0}`;
+const MIN_WINDOW_WIDTH = 960;
+const MIN_WINDOW_HEIGHT = 560;
+
+const getViewportRect = () => {
+    if (typeof window === "undefined") {
+        return {width: 1280, height: 720};
+    }
+    if (window.visualViewport) {
+        return {
+            width: window.visualViewport.width || window.innerWidth || 1280,
+            height: window.visualViewport.height || window.innerHeight || 720,
+        };
+    }
+    return {width: window.innerWidth || 1280, height: window.innerHeight || 720};
+};
 
 const toNumber = (value, fallback = 0) => {
     const parsed = Number(value);
@@ -77,17 +94,127 @@ const isTypingTarget = (target) => {
 
 const requestId = (prefix = "req") => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
+class AbSalesCashierPinDialog extends Component {
+    static template = "ab_sales.CashierPinDialog";
+    static components = {Dialog, ABMany2one};
+    static props = {
+        onSubmit: Function,
+        onCancel: {type: Function, optional: true},
+        required: {type: Boolean, optional: true},
+        close: Function,
+        defaultEmployee: {type: Object, optional: true},
+    };
+
+    setup() {
+        this._done = false;
+        const defaultEmployee = this.props.defaultEmployee || false;
+        const defaultEmployeeId = toNumber(defaultEmployee?.id, 0);
+        this.state = useState({
+            employee: defaultEmployeeId
+                ? {id: defaultEmployeeId, display_name: defaultEmployee?.display_name || ""}
+                : false,
+            pin: "",
+            loading: false,
+            error: "",
+        });
+        this.employeeDomain = this.employeeDomain.bind(this);
+        this.onEmployeeUpdate = this.onEmployeeUpdate.bind(this);
+        this.onPinInput = this.onPinInput.bind(this);
+        this.onPinKeydown = this.onPinKeydown.bind(this);
+        this.submit = this.submit.bind(this);
+        this.cancel = this.cancel.bind(this);
+        onWillUnmount(() => {
+            if (!this._done && this.props.onCancel) {
+                this.props.onCancel();
+            }
+        });
+    }
+
+    employeeDomain() {
+        return [];
+    }
+
+    onEmployeeUpdate(value) {
+        if (value && value.id) {
+            this.state.employee = value;
+        } else {
+            this.state.employee = false;
+        }
+    }
+
+    onPinInput(ev) {
+        this.state.pin = String(ev.target.value || "").trim();
+    }
+
+    onPinKeydown(ev) {
+        if (ev.key !== "Enter") {
+            return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        this.submit();
+    }
+
+    async submit() {
+        if (this.state.loading) {
+            return;
+        }
+        this.state.error = "";
+        const employeeId = toNumber(this.state.employee?.id, 0);
+        const pin = String(this.state.pin || "").trim();
+        if (!employeeId || !pin) {
+            this.state.error = "Employee and PIN are required.";
+            return;
+        }
+        this.state.loading = true;
+        try {
+            const result = await this.props.onSubmit({
+                employeeId,
+                pin,
+            });
+            if (!result) {
+                return;
+            }
+            this._done = true;
+            if (this.props.close) {
+                this.props.close();
+            }
+        } catch (err) {
+            const message = err?.message || "PIN login failed.";
+            this.state.error = String(message);
+        } finally {
+            this.state.loading = false;
+        }
+    }
+
+    cancel() {
+        if (this.props.required) {
+            return;
+        }
+        this._done = true;
+        if (this.props.onCancel) {
+            this.props.onCancel();
+        }
+        if (this.props.close) {
+            this.props.close();
+        }
+    }
+}
+
 class AbSalesCashierStoreDialog extends Component {
     static template = "ab_sales.CashierStoreDialog";
-    static components = {Dialog, Many2One};
+    static components = {Dialog, ABMany2one};
     static props = {
         domain: {type: Array, optional: true},
         defaultStoreId: {optional: true},
         onSelect: Function,
+        onCancel: {type: Function, optional: true},
+        required: {type: Boolean, optional: true},
         close: Function,
     };
 
     setup() {
+        this._done = false;
         const defaultId = toNumber(this.props.defaultStoreId, 0);
         this.state = useState({
             store: defaultId ? {id: defaultId, display_name: ""} : false,
@@ -96,6 +223,11 @@ class AbSalesCashierStoreDialog extends Component {
         this.onStoreUpdate = this.onStoreUpdate.bind(this);
         this.confirm = this.confirm.bind(this);
         this.cancel = this.cancel.bind(this);
+        onWillUnmount(() => {
+            if (!this._done && this.props.onCancel) {
+                this.props.onCancel();
+            }
+        });
     }
 
     storeDomain() {
@@ -111,6 +243,7 @@ class AbSalesCashierStoreDialog extends Component {
     }
 
     confirm() {
+        this._done = true;
         const storeId = toNumber(this.state.store?.id, 0);
         if (storeId && this.props.onSelect) {
             this.props.onSelect(storeId);
@@ -121,6 +254,10 @@ class AbSalesCashierStoreDialog extends Component {
     }
 
     cancel() {
+        this._done = true;
+        if (this.props.onCancel) {
+            this.props.onCancel();
+        }
         if (this.props.close) {
             this.props.close();
         }
@@ -193,11 +330,13 @@ class AbSalesCashierWalletDialog extends Component {
 
 class AbSalesCashierAction extends Component {
     static template = "ab_sales.CashierAction";
+    static components = {ABMany2one};
 
     setup() {
         this.orm = useService("orm");
         this.dialog = useService("dialog");
         this.notification = useService("notification");
+        this.action = useService("action");
 
         this.pendingInvoices = new Map();
         this.savedInvoices = new Map();
@@ -207,6 +346,14 @@ class AbSalesCashierAction extends Component {
         this._pollSeq = 0;
         this._pollAppliedSeq = 0;
         this._snapshotSeq = 0;
+        const viewport = getViewportRect();
+        const defaultRect = {
+            left: Math.round(viewport.width * 0.05),
+            top: Math.round(viewport.height * 0.05),
+            width: Math.round(viewport.width * 0.9),
+            height: Math.round(viewport.height * 0.9),
+        };
+        const cachedSessionToken = this._restoreCachedSessionToken();
 
         this.state = useState({
             branchName: "",
@@ -225,6 +372,13 @@ class AbSalesCashierAction extends Component {
             defaultStoreId: null,
             selectedStoreId: null,
             selectedStoreName: "",
+            requirePinLogin: true,
+            sessionToken: cachedSessionToken,
+            sessionId: 0,
+            employeeId: 0,
+            employeeCode: "",
+            employeeName: "",
+            isAuthenticated: false,
             pendingCount: 0,
             newArrivalsCount: 0,
             selectedInvoiceKey: null,
@@ -243,35 +397,76 @@ class AbSalesCashierAction extends Component {
             availablePrinters: [],
             defaultPrintFormat: "a4",
             lastSyncLabel: "",
+            windowRect: defaultRect,
+            windowMinimized: false,
+            windowMaximized: true,
+            windowClosed: false,
         });
+
+        this._lastWindowRect = {...defaultRect};
+        this._dragState = null;
+        this._resizeState = null;
 
         this.onSearchInput = this.onSearchInput.bind(this);
         this.onSortChange = this.onSortChange.bind(this);
         this.onInvoiceCardClick = this.onInvoiceCardClick.bind(this);
         this.onKeyDown = this.onKeyDown.bind(this);
         this.storeDomain = this.storeDomain.bind(this);
+        this.storeValue = this.storeValue.bind(this);
+        this.onStoreM2OUpdate = this.onStoreM2OUpdate.bind(this);
+        this.openPinLoginDialog = this.openPinLoginDialog.bind(this);
+        this.loginWithPin = this.loginWithPin.bind(this);
+        this.logoutCashier = this.logoutCashier.bind(this);
+        this.lockCashier = this.lockCashier.bind(this);
         this.openStoreDialog = this.openStoreDialog.bind(this);
         this.applyStoreSelection = this.applyStoreSelection.bind(this);
         this.chooseWalletForSave = this.chooseWalletForSave.bind(this);
         this.openCloseCashierDialog = this.openCloseCashierDialog.bind(this);
+        this.onWindowDragStart = this.onWindowDragStart.bind(this);
+        this.onWindowResizeStart = this.onWindowResizeStart.bind(this);
+        this.toggleWindowMinimize = this.toggleWindowMinimize.bind(this);
+        this.toggleWindowMaximize = this.toggleWindowMaximize.bind(this);
+        this.toggleFullScreen = this.toggleFullScreen.bind(this);
+        this.closeWindow = this.closeWindow.bind(this);
+        this.windowStyle = this.windowStyle.bind(this);
+        this._syncWindowToViewport = this._syncWindowToViewport.bind(this);
 
         useExternalListener(window, "keydown", this.onKeyDown, {capture: true});
+        useExternalListener(window, "resize", this._syncWindowToViewport);
+        if (window.visualViewport) {
+            useExternalListener(window.visualViewport, "resize", this._syncWindowToViewport);
+        }
 
         onWillStart(async () => {
-            await this.loadBootstrap();
+            const ok = await this.loadBootstrap();
+            if (!ok) {
+                this.state.loadingInitial = false;
+                return;
+            }
+            if (this.state.requirePinLogin && !this.state.isAuthenticated) {
+                const authenticated = await this.openPinLoginDialog({required: true});
+                if (!authenticated) {
+                    this.state.loadingInitial = false;
+                    return;
+                }
+                if (this.state.stores.length || this.state.selectedStoreId) {
+                    return;
+                }
+            }
             await this.loadStores();
             await this._applyInitialStore();
-            if (this.state.selectedStoreId) {
-                await this.refreshPending({manual: false});
-            } else {
+            if (!this.state.selectedStoreId) {
                 this.state.loadingInitial = false;
+                return;
             }
+            await this.refreshPending({manual: false});
         });
 
         onMounted(() => {
             this._clockTimer = setInterval(() => {
                 this.state.now = new Date();
             }, 1000);
+            this._syncWindowToViewport();
         });
 
         onWillUnmount(() => {
@@ -363,23 +558,161 @@ class AbSalesCashierAction extends Component {
         this.selectInvoice(invoiceKey);
     }
 
+    _deviceUid() {
+        const storageKey = "ab_sales_cashier_device_uid_v1";
+        try {
+            const existing = String(window.localStorage.getItem(storageKey) || "").trim();
+            if (existing) {
+                return existing;
+            }
+            const generated = `cashier_${Math.random().toString(36).slice(2, 12)}`;
+            window.localStorage.setItem(storageKey, generated);
+            return generated;
+        } catch {
+            return `cashier_${Math.random().toString(36).slice(2, 12)}`;
+        }
+    }
+
+    _restoreCachedSessionToken() {
+        try {
+            const raw = String(window.localStorage.getItem(CASHIER_SESSION_STORAGE_KEY) || "").trim();
+            return raw;
+        } catch {
+            return "";
+        }
+    }
+
+    _persistCachedSessionToken(token) {
+        const value = String(token || "").trim();
+        try {
+            if (value) {
+                window.localStorage.setItem(CASHIER_SESSION_STORAGE_KEY, value);
+            } else {
+                window.localStorage.removeItem(CASHIER_SESSION_STORAGE_KEY);
+            }
+        } catch {
+            // Ignore local storage failures.
+        }
+    }
+
+    _applyBootstrapPayload(payload) {
+        this.state.branchName = payload?.branch_name || "";
+        this.state.deviceName = payload?.device_name || "";
+        this.state.pollMinSeconds = toNumber(payload?.poll_min_seconds, DEFAULT_POLL_MIN_SECONDS);
+        this.state.pollMaxSeconds = toNumber(payload?.poll_max_seconds, DEFAULT_POLL_MAX_SECONDS);
+        this.state.printerName = payload?.printer_name || "";
+        this.state.receiptHeader = payload?.receipt_header || "";
+        this.state.receiptFooter = payload?.receipt_footer || "";
+        this.state.allowedStoreIds = Array.isArray(payload?.allowed_store_ids) ? payload.allowed_store_ids : [];
+        this.state.defaultStoreId = toNumber(payload?.default_store_id, 0) || null;
+        this.state.requirePinLogin = payload?.require_pin_login !== false;
+        this.state.sessionToken = String(payload?.session_token || "").trim();
+        this.state.sessionId = toNumber(payload?.session_id, 0);
+        this.state.employeeId = toNumber(payload?.employee_id, 0);
+        this.state.employeeName = String(payload?.employee_name || "").trim();
+        this.state.employeeCode = String(payload?.employee_code || "").trim();
+        this.state.isAuthenticated = !!this.state.sessionToken;
+        this._persistCachedSessionToken(this.state.sessionToken);
+    }
+
     async loadBootstrap() {
         try {
-            const payload = await this.orm.call("ab_sales_cashier_api", "get_cashier_bootstrap", [], {});
-            this.state.branchName = payload?.branch_name || "";
-            this.state.deviceName = payload?.device_name || "";
-            this.state.pollMinSeconds = toNumber(payload?.poll_min_seconds, DEFAULT_POLL_MIN_SECONDS);
-            this.state.pollMaxSeconds = toNumber(payload?.poll_max_seconds, DEFAULT_POLL_MAX_SECONDS);
-            this.state.printerName = payload?.printer_name || "";
-            this.state.receiptHeader = payload?.receipt_header || "";
-            this.state.receiptFooter = payload?.receipt_footer || "";
-            this.state.allowedStoreIds = Array.isArray(payload?.allowed_store_ids) ? payload.allowed_store_ids : [];
-            this.state.defaultStoreId = toNumber(payload?.default_store_id, 0) || null;
+            const payload = await this.orm.call("ab_sales_cashier_api", "get_cashier_bootstrap", [], {
+                session_token: this.state.sessionToken || false,
+            });
+            this._applyBootstrapPayload(payload || {});
+            return true;
         } catch (err) {
             this.notification.add(this._rpcError(err, "Error happened."), {
                 type: "warning",
             });
+            return false;
         }
+    }
+
+    async loginWithPin({employeeId, pin}) {
+        const payload = await this.orm.call("ab_sales_cashier_api", "cashier_pin_login", [], {
+            employee_id: toNumber(employeeId, 0) || false,
+            pin: String(pin || "").trim(),
+            device_uid: this._deviceUid(),
+            device_name: this.state.deviceName || this.state.branchName || "",
+        });
+        this._applyBootstrapPayload(payload || {});
+        this.state.selectedStoreId = null;
+        this.state.selectedStoreName = "";
+        this._clearInvoicesState();
+        await this.loadStores();
+        await this._applyInitialStore();
+        if (this.state.selectedStoreId) {
+            await this.refreshPending({manual: true});
+        } else {
+            this.state.loadingInitial = false;
+        }
+        return true;
+    }
+
+    async openPinLoginDialog({required = false} = {}) {
+        return await new Promise((resolve) => {
+            let settled = false;
+            const finish = (value) => {
+                if (settled) {
+                    return;
+                }
+                settled = true;
+                resolve(!!value);
+            };
+            this.dialog.add(AbSalesCashierPinDialog, {
+                defaultEmployee: this.state.employeeId
+                    ? {
+                        id: this.state.employeeId,
+                        display_name: this.state.employeeName || this.state.employeeCode || "",
+                    }
+                    : false,
+                onSubmit: async (credentials) => {
+                    try {
+                        await this.loginWithPin(credentials || {});
+                        finish(true);
+                        return true;
+                    } catch (err) {
+                        return Promise.reject(new Error(this._rpcError(err, "PIN login failed.")));
+                    }
+                },
+                onCancel: () => finish(false),
+                required: !!required,
+            });
+        });
+    }
+
+    async logoutCashier() {
+        const token = this.state.sessionToken || "";
+        try {
+            if (token) {
+                await this.orm.call("ab_sales_cashier_api", "cashier_logout", [], {
+                    session_token: token,
+                });
+            }
+        } catch {
+            // Ignore logout errors and reset local state anyway.
+        }
+        this.state.sessionToken = "";
+        this.state.sessionId = 0;
+        this.state.employeeId = 0;
+        this.state.employeeName = "";
+        this.state.employeeCode = "";
+        this.state.isAuthenticated = false;
+        this._persistCachedSessionToken("");
+        this.state.selectedStoreId = null;
+        this.state.selectedStoreName = "";
+        this.state.loadingInitial = false;
+        this._clearInvoicesState();
+        await this.openPinLoginDialog({required: true});
+    }
+
+    async lockCashier() {
+        if (!this.state.isAuthenticated) {
+            return;
+        }
+        await this.openPinLoginDialog({required: true});
     }
 
     async loadStores() {
@@ -407,6 +740,30 @@ class AbSalesCashierAction extends Component {
         return domain;
     }
 
+    storeValue() {
+        const storeId = toNumber(this.state.selectedStoreId, 0);
+        if (!storeId) {
+            return false;
+        }
+        const store = this.state.storeById?.[storeId];
+        return {
+            id: storeId,
+            display_name: store?.name || store?.display_name || store?.code || "",
+        };
+    }
+
+    async onStoreM2OUpdate(value) {
+        const storeId = toNumber(value?.id, 0);
+        if (!storeId) {
+            this.state.selectedStoreId = null;
+            this.state.selectedStoreName = "";
+            this._clearInvoicesState();
+            this.state.loadingInitial = false;
+            return;
+        }
+        await this.applyStoreSelection(storeId, {refresh: true});
+    }
+
     _clearInvoicesState() {
         this.pendingInvoices = new Map();
         this.newInvoiceIds = new Set();
@@ -420,30 +777,53 @@ class AbSalesCashierAction extends Component {
         const stores = this.state.stores || [];
         if (!stores.length) {
             this.notification.add("No sales stores are available for this cashier.", {type: "warning"});
+            this.state.selectedStoreId = null;
+            this.state.selectedStoreName = "";
             return;
         }
-
+        const selectedStoreId = toNumber(this.state.selectedStoreId, 0);
+        if (selectedStoreId && stores.some((store) => store.id === selectedStoreId)) {
+            const selected = this.state.storeById?.[selectedStoreId];
+            this.state.selectedStoreName = selected?.name || selected?.code || `#${selectedStoreId}`;
+            return;
+        }
         const defaultStoreId = toNumber(this.state.defaultStoreId, 0);
         if (defaultStoreId && stores.some((store) => store.id === defaultStoreId)) {
             await this.applyStoreSelection(defaultStoreId, {refresh: false});
             return;
         }
-        if (stores.length === 1) {
-            await this.applyStoreSelection(stores[0].id, {refresh: false});
-            return;
-        }
-        this.openStoreDialog();
+        this.state.selectedStoreId = null;
+        this.state.selectedStoreName = "";
     }
 
-    openStoreDialog() {
+    async openStoreDialog({required = false} = {}) {
         if (!this.state.stores.length) {
             this.notification.add("No stores available.", {type: "warning"});
-            return;
+            return false;
         }
-        this.dialog.add(AbSalesCashierStoreDialog, {
-            domain: this.storeDomain(),
-            defaultStoreId: this.state.selectedStoreId || this.state.defaultStoreId || false,
-            onSelect: (storeId) => this.applyStoreSelection(storeId),
+        return await new Promise((resolve) => {
+            let settled = false;
+            const finish = (value) => {
+                if (settled) {
+                    return;
+                }
+                settled = true;
+                resolve(!!value);
+            };
+            this.dialog.add(AbSalesCashierStoreDialog, {
+                domain: this.storeDomain(),
+                defaultStoreId: this.state.selectedStoreId || this.state.defaultStoreId || false,
+                required: !!required,
+                onSelect: async (storeId) => {
+                    try {
+                        await this.applyStoreSelection(storeId);
+                        finish(true);
+                    } catch {
+                        finish(false);
+                    }
+                },
+                onCancel: () => finish(false),
+            });
         });
     }
 
@@ -456,6 +836,17 @@ class AbSalesCashierAction extends Component {
         if (!store) {
             this.notification.add("Invalid store selection.", {type: "warning"});
             return;
+        }
+        if (this.state.requirePinLogin && !this.state.sessionToken) {
+            this.notification.add("Cashier PIN login is required.", {type: "warning"});
+            return;
+        }
+        if (this.state.sessionToken) {
+            const payload = await this.orm.call("ab_sales_cashier_api", "cashier_change_store", [], {
+                session_token: this.state.sessionToken,
+                store_id: parsedStoreId,
+            });
+            this._applyBootstrapPayload(payload || {});
         }
         this.state.selectedStoreId = parsedStoreId;
         this.state.selectedStoreName = store.name || store.code || `#${parsedStoreId}`;
@@ -474,6 +865,7 @@ class AbSalesCashierAction extends Component {
         try {
             const payload = await this.orm.call("ab_sales_cashier_api", "get_store_wallets", [], {
                 store_id: selectedStoreId,
+                session_token: this.state.sessionToken || false,
             });
             const wallets = Array.isArray(payload?.wallets)
                 ? payload.wallets.filter((wallet) => toNumber(wallet?.id, 0))
@@ -506,6 +898,10 @@ class AbSalesCashierAction extends Component {
     }
 
     openCloseCashierDialog() {
+        if (this.state.requirePinLogin && !this.state.sessionToken) {
+            this.notification.add("Cashier PIN login is required.", {type: "warning"});
+            return;
+        }
         const selectedStoreId = toNumber(this.state.selectedStoreId || this.state.defaultStoreId, 0);
         if (!selectedStoreId) {
             this.notification.add("Select a store first.", {type: "warning"});
@@ -523,6 +919,12 @@ class AbSalesCashierAction extends Component {
 
     async refreshPending({manual = false} = {}) {
         const currentSeq = ++this._pollSeq;
+        if (this.state.requirePinLogin && !this.state.sessionToken) {
+            this.state.loadingInitial = false;
+            this.state.connected = false;
+            this._clearInvoicesState();
+            return;
+        }
         const selectedStoreId = toNumber(this.state.selectedStoreId, 0);
         if (!selectedStoreId) {
             this.state.loadingInitial = false;
@@ -537,6 +939,7 @@ class AbSalesCashierAction extends Component {
             const payload = await this.orm.call("ab_sales_cashier_api", "get_pending_invoices", [], {
                 limit: MAX_LIST_SIZE,
                 store_id: selectedStoreId,
+                session_token: this.state.sessionToken || false,
             });
             if (currentSeq < this._pollAppliedSeq) {
                 return;
@@ -697,6 +1100,7 @@ class AbSalesCashierAction extends Component {
             const snapshot = await this.orm.call("ab_sales_cashier_api", "get_invoice_snapshot", [selectedRow.id], {
                 store_id: selectedStoreId,
                 document_type: selectedRow.documentType || "sale",
+                session_token: this.state.sessionToken || false,
             });
             if (currentSeq !== this._snapshotSeq) {
                 return;
@@ -794,6 +1198,7 @@ class AbSalesCashierAction extends Component {
                 store_id: selectedStoreId,
                 wallet_id: walletId || false,
                 document_type: snapshot.documentType || "sale",
+                session_token: this.state.sessionToken || false,
             });
             const status = result?.status || "";
             if (status === "saved" || status === "already_saved") {
@@ -963,6 +1368,195 @@ class AbSalesCashierAction extends Component {
         }
     }
 
+    windowStyle() {
+        if (this.state.windowMaximized) {
+            return "";
+        }
+        const rect = this.state.windowRect;
+        if (!rect) {
+            return "";
+        }
+        if (this.state.windowMinimized) {
+            return `left:${rect.left}px; top:${rect.top}px;`;
+        }
+        return `left:${rect.left}px; top:${rect.top}px; width:${rect.width}px; height:${rect.height}px;`;
+    }
+
+    toggleWindowMinimize() {
+        if (this.state.windowMinimized) {
+            this.state.windowMinimized = false;
+            return;
+        }
+        if (this.state.windowMaximized) {
+            this.state.windowMaximized = false;
+            this.state.windowRect = {...this._lastWindowRect};
+        }
+        this.state.windowMinimized = true;
+    }
+
+    toggleWindowMaximize() {
+        if (this.state.windowMaximized) {
+            this.state.windowMaximized = false;
+            this.state.windowMinimized = false;
+            this.state.windowRect = {...this._lastWindowRect};
+            return;
+        }
+        const rect = this.state.windowRect;
+        if (rect) {
+            this._lastWindowRect = {...rect};
+        }
+        this.state.windowMaximized = true;
+        this.state.windowMinimized = false;
+    }
+
+    async toggleFullScreen() {
+        if (typeof document === "undefined") {
+            return;
+        }
+        try {
+            if (!document.fullscreenElement) {
+                await document.documentElement.requestFullscreen();
+            } else {
+                await document.exitFullscreen();
+            }
+        } catch {
+            this.notification.add("Fullscreen not available.", {type: "warning"});
+        }
+    }
+
+    closeWindow() {
+        try {
+            this.action.doAction({type: "ir.actions.act_window_close"});
+        } finally {
+            this.state.windowClosed = true;
+        }
+    }
+
+    _syncWindowToViewport() {
+        const viewport = getViewportRect();
+        if (this.state.windowMaximized) {
+            this.state.windowRect = {
+                left: 0,
+                top: 0,
+                width: viewport.width,
+                height: viewport.height,
+            };
+            return;
+        }
+        const rect = this.state.windowRect || {...this._lastWindowRect};
+        const width = Math.min(Math.max(MIN_WINDOW_WIDTH, rect.width), viewport.width);
+        const height = Math.min(Math.max(MIN_WINDOW_HEIGHT, rect.height), viewport.height);
+        const left = Math.min(Math.max(0, rect.left), Math.max(0, viewport.width - width));
+        const top = Math.min(Math.max(0, rect.top), Math.max(0, viewport.height - height));
+        this.state.windowRect = {left, top, width, height};
+        this._lastWindowRect = {...this.state.windowRect};
+    }
+
+    onWindowDragStart(ev) {
+        if (this.state.windowMaximized) {
+            return;
+        }
+        if (ev.target?.closest?.(".o_ab_sales_pos_window_controls, .ab_cashier_window_controls")) {
+            return;
+        }
+        if (ev.button !== 0) {
+            return;
+        }
+        const rect = this.state.windowRect;
+        if (!rect) {
+            return;
+        }
+        ev.preventDefault();
+        this._dragState = {
+            startX: ev.clientX,
+            startY: ev.clientY,
+            startLeft: rect.left,
+            startTop: rect.top,
+        };
+        const onMove = (moveEv) => {
+            if (!this._dragState) {
+                return;
+            }
+            const viewport = getViewportRect();
+            const nextLeft = this._dragState.startLeft + (moveEv.clientX - this._dragState.startX);
+            const nextTop = this._dragState.startTop + (moveEv.clientY - this._dragState.startY);
+            const maxLeft = Math.max(0, viewport.width - rect.width);
+            const maxTop = Math.max(0, viewport.height - rect.height);
+            this.state.windowRect = {
+                ...rect,
+                left: Math.min(Math.max(0, nextLeft), maxLeft),
+                top: Math.min(Math.max(0, nextTop), maxTop),
+            };
+            document.body.style.cursor = "move";
+        };
+        const onUp = () => {
+            this._dragState = null;
+            if (!this.state.windowMaximized) {
+                this._lastWindowRect = {...this.state.windowRect};
+            }
+            document.body.style.cursor = "";
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+    }
+
+    onWindowResizeStart(ev) {
+        if (this.state.windowMaximized || this.state.windowMinimized) {
+            return;
+        }
+        if (ev.button !== 0) {
+            return;
+        }
+        const rect = this.state.windowRect;
+        if (!rect) {
+            return;
+        }
+        ev.preventDefault();
+        this._resizeState = {
+            startX: ev.clientX,
+            startY: ev.clientY,
+            startWidth: rect.width,
+            startHeight: rect.height,
+        };
+        const onMove = (moveEv) => {
+            if (!this._resizeState) {
+                return;
+            }
+            const viewport = getViewportRect();
+            const nextWidth = Math.min(
+                Math.max(MIN_WINDOW_WIDTH, this._resizeState.startWidth + (moveEv.clientX - this._resizeState.startX)),
+                viewport.width - rect.left
+            );
+            const nextHeight = Math.min(
+                Math.max(MIN_WINDOW_HEIGHT, this._resizeState.startHeight + (moveEv.clientY - this._resizeState.startY)),
+                viewport.height - rect.top
+            );
+            this.state.windowRect = {
+                ...rect,
+                width: nextWidth,
+                height: nextHeight,
+            };
+            document.body.style.cursor = "nwse-resize";
+        };
+        const onUp = () => {
+            this._resizeState = null;
+            if (!this.state.windowMaximized) {
+                this._lastWindowRect = {...this.state.windowRect};
+            }
+            document.body.style.cursor = "";
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+    }
+
     _buildSnapshotPrintPayload(snapshot) {
         const snapshotId = toNumber(snapshot?.id, 0);
         const isReturn = snapshot?.documentType === "return";
@@ -1081,6 +1675,7 @@ class AbSalesCashierAction extends Component {
                 invoice_id: snapshotId,
                 store_id: selectedStoreId,
                 document_type: documentType,
+                session_token: this.state.sessionToken || false,
             });
             const ref = toNumber(result?.header_ref, 0);
             return ref || false;

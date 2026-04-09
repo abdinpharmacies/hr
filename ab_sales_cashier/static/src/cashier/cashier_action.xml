@@ -1,35 +1,96 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="ab_sales.CashierAction">
-        <div class="o_ab_sales_cashier">
-            <header class="ab_cashier_header">
-                <div class="ab_cashier_header_left">
-                    <div class="ab_cashier_title">Cashier Window</div>
-                    <div class="ab_cashier_meta">
-                        <span>Branch: <t t-esc="state.branchName || '-'"/></span>
-                        <span>Store: <t t-esc="state.selectedStoreName || '-'"/></span>
-                        <span>Device: <t t-esc="state.deviceName || '-'"/></span>
+        <t t-if="!state.windowClosed">
+            <div t-attf-class="ab_cashier_window_root o_ab_sales_pos_window #{state.windowMaximized ? 'is-maximized' : ''} #{state.windowMinimized ? 'is-minimized' : ''}"
+                 t-att-style="windowStyle()">
+                <div class="ab_cashier_window_header o_ab_sales_pos_window_header" t-on-pointerdown="onWindowDragStart">
+                    <div class="ab_pos_hr_header_start">
+                        <div class="ab_pos_hr_header_actions o_ab_sales_pos_window_controls">
+                            <button class="btn btn-light btn-sm ab_pos_hr_logout_btn"
+                                    type="button"
+                                    title="Logout"
+                                    t-att-disabled="!state.isAuthenticated"
+                                    t-on-click="logoutCashier">
+                                <i class="fa fa-sign-out" aria-hidden="true"/>
+                            </button>
+                            <button class="btn btn-light btn-sm ab_pos_hr_lock_btn"
+                                    type="button"
+                                    title="Lock"
+                                    t-att-disabled="!state.isAuthenticated"
+                                    t-on-click="lockCashier">
+                                <i class="fa fa-lock" aria-hidden="true"/>
+                            </button>
+                        </div>
+                        <div class="ab_pos_hr_header_identity">
+                            <div class="ab_pos_hr_identity_name o_ab_sales_pos_window_title"
+                                 t-esc="state.employeeName || '-'"/>
+                            <div class="ab_pos_hr_identity_meta">
+                                <span t-esc="state.employeeCode || 'No code'"/>
+                                <span>&#8226;</span>
+                                <span t-esc="state.selectedStoreName || '-'"/>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="ab_cashier_window_controls o_ab_sales_pos_window_controls">
+                        <button class="btn btn-light btn-sm"
+                                type="button"
+                                title="Full Screen"
+                                t-on-click="toggleFullScreen">
+                            <i class="fa fa-expand" aria-hidden="true"/>
+                        </button>
+                        <button class="btn btn-light btn-sm"
+                                type="button"
+                                title="Minimize"
+                                t-on-click="toggleWindowMinimize">
+                            <i class="fa fa-window-minimize" aria-hidden="true"/>
+                        </button>
+                        <button class="btn btn-light btn-sm"
+                                type="button"
+                                title="Maximize"
+                                t-on-click="toggleWindowMaximize">
+                            <i class="fa fa-window-maximize" aria-hidden="true"/>
+                        </button>
+                        <button class="btn btn-light btn-sm"
+                                type="button"
+                                title="Close"
+                                t-on-click="closeWindow">
+                            <i class="fa fa-times" aria-hidden="true"/>
+                        </button>
                     </div>
                 </div>
+                <div class="ab_cashier_window_body o_ab_sales_pos_window_body">
+                    <div class="o_ab_sales_cashier">
+            <header class="ab_cashier_header">
                 <div class="ab_cashier_header_right">
-                    <button class="btn btn-light btn-sm"
-                            type="button"
-                            t-on-click="openStoreDialog">
-                        Change Store
-                    </button>
-                    <button class="btn btn-outline-light btn-sm"
-                            type="button"
-                            t-on-click="openCloseCashierDialog">
-                        Close Cashier
-                    </button>
-                    <div class="ab_cashier_clock" t-esc="nowLabel"/>
-                    <div class="ab_cashier_connection" t-att-class="connectionClassName">
-                        <span t-esc="connectionLabel"/>
+                    <div class="ab_cashier_store_picker">
+                        <ABMany2one
+                                relation="'ab_store'"
+                                value="storeValue()"
+                                update="onStoreM2OUpdate"
+                                placeholder="'Store...'"
+                                domain="() => storeDomain()"
+                                canCreate="false"
+                                canCreateEdit="false"
+                                canQuickCreate="false"
+                                canOpen="false"
+                                canWrite="true"
+                                string="'Store'"
+                        />
                     </div>
+                    <div>
+                        <button class="btn btn-outline-light btn-sm"
+                                type="button"
+                                t-on-click="openCloseCashierDialog">
+                            Close Cashier
+                        </button>
+                    </div>
+                    <div class="ab_cashier_clock" t-esc="nowLabel"/>
+
                 </div>
             </header>
 
-            <div class="ab_cashier_body">
+                        <div class="ab_cashier_body">
                 <aside class="ab_cashier_left_panel">
                     <div class="ab_cashier_panel_head">
                         <div>
@@ -68,14 +129,19 @@
                     </div>
 
                     <div class="ab_cashier_invoice_list" t-att-data-version="state.listVersion">
-                        <t t-if="!state.selectedStoreId">
+                        <t t-if="state.requirePinLogin and !state.isAuthenticated">
                             <div class="ab_cashier_empty">
-                                <div>Select a store to load pending invoices.</div>
+                                <div>Cashier PIN login is required.</div>
                                 <button class="btn btn-sm btn-primary mt-2"
                                         type="button"
-                                        t-on-click="openStoreDialog">
-                                    Select Store
+                                        t-on-click="openPinLoginDialog">
+                                    Login With PIN
                                 </button>
+                            </div>
+                        </t>
+                        <t t-elif="!state.selectedStoreId">
+                            <div class="ab_cashier_empty">
+                                <div>Select a store from the header field to load pending invoices.</div>
                             </div>
                         </t>
                         <t t-elif="state.loadingInitial">
@@ -113,17 +179,19 @@
                     </div>
                 </aside>
 
-                <section class="ab_cashier_right_panel">
+                            <section class="ab_cashier_right_panel">
                     <t t-if="selectedInvoice">
                         <div class="ab_cashier_invoice_header">
                             <div>
-                                <h3 t-if="selectedInvoice.documentType === 'sale'">فاتورة رقم #<t t-esc="selectedInvoice.invoiceNumber"/></h3>
+                                <h3 t-if="selectedInvoice.documentType === 'sale'">فاتورة رقم #<t
+                                        t-esc="selectedInvoice.invoiceNumber"/></h3>
                                 <h3 t-else="">مرتجع رقم #<t t-esc="selectedInvoice.invoiceNumber"/></h3>
                                 <div class="ab_cashier_summary_meta">
                                     <span>العميل: <t t-esc="selectedInvoice.customerName || '-'"/></span>
                                     <span>الموبايل: <t t-esc="selectedInvoice.customerPhone || '-'"/></span>
                                     <span>الإجمالي: <t t-esc="formatMoney(selectedInvoice.totalAmount)"/></span>
-                                    <span t-if="selectedInvoice.documentType === 'sale'">طريقة الدفع: <t t-esc="selectedInvoice.paymentMethod || '-'"/></span>
+                                    <span t-if="selectedInvoice.documentType === 'sale'">طريقة الدفع: <t
+                                            t-esc="selectedInvoice.paymentMethod || '-'"/></span>
                                 </div>
                                 <p class="ab_cashier_note" t-if="selectedInvoice.note">
                                     <strong>ملاحظة:</strong>
@@ -176,7 +244,8 @@
                                     </t>
                                     <t t-else="">
                                         <tr>
-                                            <td colspan="5" class="text-center text-muted">لا توجد أصناف في الفاتورة.</td>
+                                            <td colspan="5"
+                                                class="text-center text-muted">لا توجد أصناف في الفاتورة.</td>
                                         </tr>
                                     </t>
                                 </tbody>
@@ -207,7 +276,7 @@
                         </div>
                     </t>
 
-                    <t t-elif="lastSavedInvoice">
+                                <t t-elif="lastSavedInvoice">
                         <div class="ab_cashier_saved_state">
                             <h3 t-if="lastSavedInvoice.documentType === 'sale'">تم حفظ الفاتورة</h3>
                             <h3 t-else="">تم ترحيل المرتجع</h3>
@@ -230,7 +299,7 @@
                         </div>
                     </t>
 
-                    <t t-else="">
+                                <t t-else="">
                         <div class="ab_cashier_empty_state">
                             <h3>اختر فاتورة من القائمة</h3>
                             <p>الاختيار الحالي لن يتغيّر تلقائيًا عند وصول فواتير جديدة.</p>
@@ -240,14 +309,18 @@
                 </section>
             </div>
 
-            <footer class="ab_cashier_shortcuts">
+                        <footer class="ab_cashier_shortcuts">
                 <span>↑ ↓ للتنقل</span>
-                <span>Enter للاختيار</span>
-                <span>F10 للحفظ</span>
-                <span>F9 أو Ctrl+P للطباعة</span>
-                <span>Esc لإلغاء الاختيار</span>
+                            <span>Enter للاختيار</span>
+                            <span>F10 للحفظ</span>
+                            <span>F9 أو Ctrl+P للطباعة</span>
+                            <span>Esc لإلغاء الاختيار</span>
             </footer>
-        </div>
+                    </div>
+                </div>
+                <div class="o_ab_sales_pos_window_resizer" t-on-pointerdown="onWindowResizeStart"/>
+            </div>
+        </t>
     </t>
 
     <t t-name="ab_sales.CashierStoreDialog">
@@ -255,11 +328,11 @@
             <div class="d-flex flex-column gap-3">
                 <div>
                     <label class="form-label">Store</label>
-                    <Many2One
+                    <ABMany2one
                             relation="'ab_store'"
                             value="state.store"
                             update="onStoreUpdate"
-                            domain="storeDomain"
+                            domain="() => storeDomain()"
                             placeholder="'Select store...'"
                             canCreate="false"
                             canCreateEdit="false"
@@ -270,9 +343,65 @@
                     />
                 </div>
                 <div class="d-flex justify-content-end gap-2">
-                    <button class="btn btn-secondary" type="button" t-on-click="cancel">Cancel</button>
+                    <button class="btn btn-secondary" type="button" t-if="!props.required"
+                            t-on-click="cancel">Cancel</button>
                     <button class="btn btn-primary" type="button" t-on-click="confirm" t-att-disabled="!state.store">
                         Apply
+                    </button>
+                </div>
+            </div>
+        </Dialog>
+    </t>
+
+    <t t-name="ab_sales.CashierPinDialog">
+        <Dialog title="'Cashier PIN Login'" size="'md'">
+            <div class="d-flex flex-column gap-3">
+                <div>
+                    <label class="form-label">Employee</label>
+                    <ABMany2one
+                            relation="'ab_hr_employee'"
+                            value="state.employee"
+                            update="onEmployeeUpdate"
+                            placeholder="'Select employee...'"
+                            domain="() => employeeDomain()"
+                            canCreate="false"
+                            canCreateEdit="false"
+                            canQuickCreate="false"
+                            canOpen="false"
+                            canWrite="true"
+                            string="'Employee'"
+                    />
+                </div>
+                <div>
+                    <label class="form-label">PIN</label>
+                    <input class="form-control ab_masked_pin_input"
+                           type="text"
+                           name="ab_sales_cashier_pin"
+                           autocomplete="off"
+                           autocorrect="off"
+                           autocapitalize="off"
+                           spellcheck="false"
+                           data-lpignore="true"
+                           data-1p-ignore="true"
+                           data-bwignore="true"
+                           data-form-type="other"
+                           inputmode="numeric"
+                           maxlength="4"
+                           t-att-value="state.pin"
+                           t-on-input="onPinInput"
+                           t-on-keydown="onPinKeydown"
+                           placeholder="Enter PIN"/>
+                </div>
+                <div class="alert alert-danger py-2 mb-0" t-if="state.error">
+                    <t t-esc="state.error"/>
+                </div>
+                <div class="d-flex justify-content-end gap-2">
+                    <button class="btn btn-secondary" type="button" t-if="!props.required" t-on-click="cancel">
+                        Cancel
+                    </button>
+                    <button class="btn btn-primary" type="button" t-on-click="submit" t-att-disabled="state.loading">
+                        <t t-if="state.loading">Signing in...</t>
+                        <t t-else="">Login</t>
                     </button>
                 </div>
             </div>
@@ -292,7 +421,8 @@
                 </div>
                 <div class="d-flex justify-content-end gap-2">
                     <button class="btn btn-secondary" type="button" t-on-click="cancel">Cancel</button>
-                    <button class="btn btn-primary" type="button" t-on-click="saveWallet" t-att-disabled="!(props.wallets and props.wallets.length)">
+                    <button class="btn btn-primary" type="button" t-on-click="saveWallet"
+                            t-att-disabled="!(props.wallets and props.wallets.length)">
                         Save
                     </button>
                 </div>
