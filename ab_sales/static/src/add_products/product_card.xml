@@ -41,6 +41,12 @@
                         <t t-if="p.rank_source == 'recent'">
                             <span class="badge text-bg-info">Recent</span>
                         </t>
+                        <t t-if="p.has_promo">
+                            <span class="badge text-bg-success"
+                                  style="font-size: 0.65em; padding: 0.2em 0.4em;">
+                                <t t-esc="p.promo_info.promo_name"/>
+                            </span>
+                        </t>
                     </div>
 
                     <!-- Center: name -->

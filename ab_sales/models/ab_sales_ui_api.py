@@ -8,12 +8,15 @@ import ipaddress
 import socket
 import json
 import re
+import logging
 from pathlib import Path
 from datetime import timedelta
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 from odoo.tools.misc import find_in_path
+
+_logger = logging.getLogger(__name__)
 
 
 class AbSalesUiApi(models.TransientModel):
@@ -374,12 +377,13 @@ for ($i = $startInt; $i -le $endInt; $i++) {
             print_format=user_settings.get("print_format"),
         )
         selected_name = selected_printer.build_display_label() if selected_printer else (
-            user_settings.get("printer_name") or settings.get("printer_name") or ""
+                user_settings.get("printer_name") or settings.get("printer_name") or ""
         )
         selected_format = (
-            selected_printer.paper_size if selected_printer and selected_printer.paper_size in ("pos_80mm", "a4")
-            else user_settings.get("print_format")
-        ) or "a4"
+                              selected_printer.paper_size if selected_printer and selected_printer.paper_size in (
+                                  "pos_80mm", "a4")
+                              else user_settings.get("print_format")
+                          ) or "a4"
         return {
             "printer_id": selected_printer.id if selected_printer else 0,
             "printer_name": selected_name,
@@ -411,7 +415,8 @@ for ($i = $startInt; $i -le $endInt; $i++) {
         }
 
     @api.model
-    def _bill_wizard_resolve_selected_printer(self, printer_id=0, printer_name="", print_format="a4", allow_fallback=True):
+    def _bill_wizard_resolve_selected_printer(self, printer_id=0, printer_name="", print_format="a4",
+                                              allow_fallback=True):
         Printer = self.env["ab_printer"].sudo()
         try:
             printer_id_int = int(printer_id or 0)
@@ -1403,6 +1408,59 @@ for ($i = $startInt; $i -le $endInt; $i++) {
         return ""
 
     @api.model
+    def get_products_promo_status(self, product_ids, store_id=None):
+        """
+        Return a dict mapping product_id to promo info for products that are in active promotions.
+        """
+        promo_data = {}
+        if not product_ids:
+            return promo_data
+        # Convert to integers
+        try:
+            product_ids = [int(pid) for pid in product_ids if pid]
+        except Exception:
+            return promo_data
+
+        if not product_ids:
+            return promo_data
+
+        # Get current datetime
+        now = fields.Datetime.now()
+
+        # Find active promotions that include these products
+        # ab_promo_program has fields: active, rule_date_from, rule_date_to, product_ids (many2many)
+        # According to the model's _search_status method, for 'running' status both dates must be set and valid
+        domain = [
+            ('active', '=', True),
+            ('rule_date_from', '!=', False),
+            ('rule_date_to', '!=', False),
+            ('rule_date_from', '<=', now),
+            ('rule_date_to', '>=', now),
+            ('product_ids', 'in', product_ids),
+        ]
+
+        # If store_id is provided, we might want to filter by store as well
+        # This depends on your business logic
+        # For now, we'll just get all active promotions for these products
+
+        try:
+            promo_programs = self.env['ab_promo_program'].search(domain)
+            for program in promo_programs:
+                for product in program.product_ids:
+                    if product.id in product_ids:
+                        # Store promo info
+                        promo_data[product.id] = {
+                            'promo_id': program.id,
+                            'promo_name': program.display_name or '',
+                        }
+        except Exception as e:
+            # Log error but don't break the flow
+            _logger.warning("Error fetching promo data: %s", str(e))
+
+        _logger.info("Promo data for products %s: %s", product_ids, promo_data)
+        return promo_data
+
+    @api.model
     def search_products(
             self,
             query="",
@@ -1521,6 +1579,7 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                 by_id = {p["id"]: p for p in products}
                 out = []
                 for pid in product_ids:
+
                     row = by_id.get(pid)
                     if not row:
                         continue
@@ -1583,7 +1642,6 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                         break
 
                 offset += chunk_size
-
             return out[:limit]
 
         def _annotate(rows, pinned_ids=None, source_map=None):

@@ -311,6 +311,7 @@ class AbdinSalesHeader(models.Model):
     customer_code = fields.Char(related='customer_id.code', string="Code")
 
     is_delivery = fields.Boolean()
+    employee_delivery_id = fields.Many2one('ab_hr_employee')
     number_of_products = fields.Integer(compute='compute_totals', compute_sudo=True, )
     total_price = fields.Float(compute='compute_totals', compute_sudo=True, )
     total_net_amount = fields.Float(compute='compute_totals', compute_sudo=True, )
@@ -348,7 +349,7 @@ class AbdinSalesHeader(models.Model):
     pos_client_token = fields.Char(index=True)
     employee_id = fields.Many2one(
         "ab_hr_employee",
-        string="ePlus Employee",
+        string="Actual Salesperson",
         domain=lambda self: [
             "|",
             ("user_id", "=", self.env.user.id),
@@ -852,14 +853,18 @@ class AbdinSalesHeader(models.Model):
             # remove current customer field
             self.customer_id = False
 
-        # todo: eplus_emp_id instead of emp_code
-        emp_code = self._get_eplus_emp_id(employee=self.employee_id)
+        # Keep "Actual Salesperson" on employee_id, but for POS HR sessions
+        # the E-Plus operator must be the logged-in POS employee.
+        eplus_employee = self.employee_id
+        if "pos_hr_employee_id" in self._fields and self.pos_hr_employee_id:
+            eplus_employee = self.pos_hr_employee_id
+        emp_code = self._get_eplus_emp_id(employee=eplus_employee)
 
         if not emp_code:
             raise UserError("Employee has no eplus_serial to use! please contact support")
         pc_name = self._get_pc_name()
 
-        bill_typ = 4 if self.customer_id or self.new_customer_name else 1
+        bill_typ = 4 if self.is_delivery else 1
 
         conn = self.get_connection()
         if not conn:
@@ -1499,9 +1504,9 @@ class AbdinSalesHeader(models.Model):
         target_ip = store.ip1
         replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
         if (
-            replica_db
-            and replica_db.default_sales_store_id
-            and replica_db.default_sales_store_id.id == store.id
+                replica_db
+                and replica_db.default_sales_store_id
+                and replica_db.default_sales_store_id.id == store.id
         ):
             target_ip = "192.168.1.150"
         return target_ip

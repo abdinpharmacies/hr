@@ -5,7 +5,6 @@ import {Component, onMounted, onWillStart, onWillUnmount, useExternalListener, u
 import {Dialog} from "@web/core/dialog/dialog";
 import {useService} from "@web/core/utils/hooks";
 import {FormViewDialog} from "@web/views/view_dialogs/form_view_dialog";
-import {Many2One} from "@web/views/fields/many2one/many2one";
 import {session} from "@web/session";
 import {ABMany2one} from "@ab_widgets/ab_many2one";
 import {bindPrinterActions, printerStateDefaults} from "./pos_printer";
@@ -86,10 +85,9 @@ const parseQtyExpression = (value) => {
 };
 
 
-
 class AbSalesPosStoreDialog extends Component {
     static template = "ab_sales.PosStoreDialog";
-    static components = {Dialog, Many2One};
+    static components = {Dialog, ABMany2one};
     static props = {
         stores: Array,
         defaultStoreCode: {type: String, optional: true},
@@ -145,11 +143,12 @@ class AbSalesPosStoreDialog extends Component {
 
 class AbSalesPosSubmitDialog extends Component {
     static template = "ab_sales.PosSubmitDialog";
-    static components = {Dialog, Many2One};
+    static components = {Dialog, ABMany2one};
     static props = {
         bill: Object,
         preferredBillName: {type: String, optional: true},
         preferredBillAddress: {type: String, optional: true},
+        defaultEmployee: {type: Object, optional: true},
         onSubmit: Function,
         onDraft: {type: Function, optional: true},
         onCustomerApply: {type: Function, optional: true},
@@ -167,8 +166,13 @@ class AbSalesPosSubmitDialog extends Component {
             header.bill_customer_phone || header.customer_phone || header.customer_mobile || "";
         const billCustomerAddress =
             preferredBillAddress || header.bill_customer_address || header.invoice_address || header.customer_address || "";
-        const employeeId = parseInt(header.employee_id || header.eplus_employee_id || 0, 10);
-        const employeeName = (header.employee_name || header.eplus_employee_name || "").trim();
+        const defaultEmployee = this.props.defaultEmployee || {};
+        const defaultEmployeeId = parseInt(defaultEmployee.id || 0, 10) || 0;
+        const defaultEmployeeName = (defaultEmployee.name || defaultEmployee.display_name || "").trim();
+        const employeeId = parseInt(header.employee_id || header.eplus_employee_id || defaultEmployeeId || 0, 10);
+        const employeeName = (header.employee_name || header.eplus_employee_name || defaultEmployeeName || "").trim();
+        const deliveryEmployeeId = parseInt(header.employee_delivery_id || 0, 10) || 0;
+        const deliveryEmployeeName = (header.employee_delivery_name || "").trim();
         this.state = useState({
             invoice_address: billCustomerAddress || "",
             new_customer_name: header.new_customer_name || "",
@@ -180,8 +184,15 @@ class AbSalesPosSubmitDialog extends Component {
             customer_insurance_name: header.customer_insurance_name || "",
             customer_insurance_number: header.customer_insurance_number || "",
             description: header.description || "",
+            is_delivery: header.is_delivery !== undefined ? !!header.is_delivery : !!header.customer_id,
             eplus_employee: Number.isFinite(employeeId) && employeeId > 0
                 ? {id: employeeId, display_name: employeeName || ""}
+                : false,
+            employee_delivery: Number.isFinite(deliveryEmployeeId) && deliveryEmployeeId > 0
+                ? {id: deliveryEmployeeId, display_name: deliveryEmployeeName || ""}
+                : false,
+            last_delivery_employee: Number.isFinite(deliveryEmployeeId) && deliveryEmployeeId > 0
+                ? {id: deliveryEmployeeId, display_name: deliveryEmployeeName || ""}
                 : false,
             errors: {},
             message: "",
@@ -199,6 +210,8 @@ class AbSalesPosSubmitDialog extends Component {
         this.onInsuranceNameInput = this.onInsuranceNameInput.bind(this);
         this.onInsuranceNumberInput = this.onInsuranceNumberInput.bind(this);
         this.onDescriptionInput = this.onDescriptionInput.bind(this);
+        this.onDeliveryToggleChange = this.onDeliveryToggleChange.bind(this);
+        this.onEmployeeDeliveryUpdate = this.onEmployeeDeliveryUpdate.bind(this);
         this.employeeDomain = this.employeeDomain.bind(this);
         this.onEmployeeUpdate = this.onEmployeeUpdate.bind(this);
         this.submit = this.submit.bind(this);
@@ -310,6 +323,18 @@ class AbSalesPosSubmitDialog extends Component {
         this.state.description = ev.target.value || "";
     }
 
+    onDeliveryToggleChange(ev) {
+        const nextValue = !!ev.target.checked;
+        this.state.is_delivery = nextValue;
+        if (!nextValue && this.state.employee_delivery?.id) {
+            this.state.last_delivery_employee = this.state.employee_delivery;
+        }
+        if (nextValue && !this.state.employee_delivery?.id && this.state.last_delivery_employee?.id) {
+            this.state.employee_delivery = this.state.last_delivery_employee;
+        }
+        this.state.message = "";
+    }
+
     employeeDomain() {
         const uid = parseInt(session.user_id || 0, 10) || 0;
         if (uid) {
@@ -333,6 +358,15 @@ class AbSalesPosSubmitDialog extends Component {
             return;
         }
         this.state.eplus_employee = false;
+    }
+
+    onEmployeeDeliveryUpdate(value) {
+        if (value && value.id) {
+            this.state.employee_delivery = value;
+            this.state.last_delivery_employee = value;
+            return;
+        }
+        this.state.employee_delivery = false;
     }
 
     _validate() {
@@ -364,6 +398,9 @@ class AbSalesPosSubmitDialog extends Component {
                 errors.customer_insurance_number = true;
             }
         }
+        if (this.state.is_delivery && !this.state.employee_delivery?.id) {
+            errors.employee_delivery = true;
+        }
         this.state.errors = errors;
         this.state.message = Object.keys(errors).length
             ? "Please fill the required fields."
@@ -378,6 +415,10 @@ class AbSalesPosSubmitDialog extends Component {
         const header = this.props.bill?.header || {};
         const hasCustomer = this.state.hasCustomer || !!header.customer_id;
         const newPhone = (this.state.new_customer_phone || "").trim();
+        if (this.state.is_delivery && !hasCustomer) {
+            this.openCustomerLookup();
+            return;
+        }
         if (!hasCustomer && newPhone) {
             this.openCustomerLookup();
             return;
@@ -419,6 +460,9 @@ class AbSalesPosSubmitDialog extends Component {
             customer_insurance_name: this.state.customer_insurance_name,
             customer_insurance_number: this.state.customer_insurance_number,
             description: this.state.description,
+            is_delivery: !!this.state.is_delivery,
+            employee_delivery_id: this.state.employee_delivery?.id || false,
+            employee_delivery_name: this.state.employee_delivery?.display_name || "",
             employee_id: this.state.eplus_employee?.id || false,
             employee_name: this.state.eplus_employee?.display_name || "",
         };
@@ -427,7 +471,7 @@ class AbSalesPosSubmitDialog extends Component {
 
 class AbSalesPosCustomerLookupDialog extends Component {
     static template = "ab_sales.PosCustomerLookupDialog";
-    static components = {Dialog, Many2One};
+    static components = {Dialog, ABMany2one};
     static props = {
         domain: {type: Array, optional: true},
         defaultPhone: {type: String, optional: true},
@@ -1586,7 +1630,6 @@ class AbSalesPosAction extends Component {
     createNewBill(storeId) {
         const store = this.state.storeById[storeId];
         if (!store) {
-            this.notification.add("Select a valid store.", {type: "warning"});
             return;
         }
         const bill = {
@@ -1800,10 +1843,12 @@ class AbSalesPosAction extends Component {
         if (!bill) {
             return;
         }
+        const defaultEmployee = this._submitDialogDefaultEmployee(bill);
         this.dialog.add(AbSalesPosSubmitDialog, {
             bill,
             preferredBillName: this.state.customerInsights?.customer?.name || "",
             preferredBillAddress: this.state.customerInsights?.customer?.last_address || "",
+            defaultEmployee,
             onSubmit: async (payload) => {
                 await this._applySubmitDialog(bill, payload);
                 await this._submitBillInternal(bill);
@@ -1813,6 +1858,29 @@ class AbSalesPosAction extends Component {
             },
             onCustomerApply: (customer) => this.applyCustomerLookup(customer),
         });
+    }
+
+    _submitDialogDefaultEmployee(bill) {
+        const header = bill?.header || {};
+        const headerEmployeeId = parseInt(header.employee_id || header.eplus_employee_id || 0, 10) || 0;
+        if (headerEmployeeId) {
+            return {
+                id: headerEmployeeId,
+                name: (header.employee_name || header.eplus_employee_name || "").trim(),
+            };
+        }
+
+        const hrState = this.state && this.state.abSalesHr ? this.state.abSalesHr : null;
+        const sessionInfo = hrState && hrState.session ? hrState.session : null;
+        const sessionEmployee = sessionInfo && sessionInfo.employee ? sessionInfo.employee : false;
+        const sessionEmployeeId = parseInt((sessionEmployee && sessionEmployee.id) || 0, 10) || 0;
+        if (sessionEmployeeId) {
+            return {
+                id: sessionEmployeeId,
+                name: ((sessionEmployee && (sessionEmployee.name || sessionEmployee.display_name)) || "").trim(),
+            };
+        }
+        return false;
     }
 
     _openDuplicateTokenDialog(bill, payload) {
@@ -1877,6 +1945,12 @@ class AbSalesPosAction extends Component {
         header.customer_insurance_name = (payload?.customer_insurance_name || "").trim();
         header.customer_insurance_number = (payload?.customer_insurance_number || "").trim();
         header.description = (payload?.description || "").trim();
+        header.is_delivery = !!payload?.is_delivery;
+        const deliveryEmployeeId = parseInt(payload?.employee_delivery_id || 0, 10);
+        header.employee_delivery_id = Number.isFinite(deliveryEmployeeId) && deliveryEmployeeId > 0
+            ? deliveryEmployeeId
+            : false;
+        header.employee_delivery_name = (payload?.employee_delivery_name || "").trim();
         const employeeId = parseInt(payload?.employee_id || 0, 10);
         header.employee_id = Number.isFinite(employeeId) && employeeId > 0 ? employeeId : false;
         header.employee_name = (payload?.employee_name || "").trim();
@@ -1900,6 +1974,8 @@ class AbSalesPosAction extends Component {
             customer_insurance_name: bill.header.customer_insurance_name,
             customer_insurance_number: bill.header.customer_insurance_number,
             pos_client_token: bill.header.pos_client_token,
+            is_delivery: !!bill.header.is_delivery,
+            employee_delivery_id: bill.header.employee_delivery_id || false,
         };
         const employeeId = parseInt(bill.header.employee_id || 0, 10);
         if (Number.isFinite(employeeId) && employeeId > 0) {
@@ -2259,7 +2335,8 @@ class AbSalesPosAction extends Component {
         this.state.loadingProducts = true;
         try {
             const ctx = storeId ? {pos_store_id: storeId} : {};
-            this.state.productResults = await this.orm.call(
+            // First, fetch products as before
+            const productResults = await this.orm.call(
                 "ab_sales_ui_api",
                 "search_products",
                 [],
@@ -2273,6 +2350,48 @@ class AbSalesPosAction extends Component {
                     context: ctx,
                 }
             );
+
+            // Fetch promotion information for these products
+            if (productResults && productResults.length > 0) {
+                const productIds = productResults.map(p => p.id);
+                try {
+                    const promoData = await this.orm.call(
+                        "ab_sales_ui_api",
+                        "get_products_promo_status",
+                        [],
+                        {
+                            product_ids: productIds,
+                            store_id: storeId,
+                        }
+                    );
+
+                    // Merge promotion data into product results
+                    productResults.forEach(product => {
+                        if (promoData && promoData[product.id]) {
+                            product.has_promo = true;
+                            product.promo_info = promoData[product.id];
+                            console.log(`Product ${product.id} has promo:`, promoData[product.id]);
+                        } else {
+                            product.has_promo = false;
+                            product.promo_info = null;
+                        }
+                    });
+                } catch (promoErr) {
+                    // If promo fetch fails, continue without promo data
+                    console.warn("Failed to fetch promotion data:", promoErr);
+                    // Check if the error is because the method doesn't exist
+                    if (promoErr.message && promoErr.message.includes("does not exist")) {
+                        console.log("Promo method not implemented, disabling promo feature");
+                        this._promoDisabled = true;
+                    }
+                    productResults.forEach(product => {
+                        product.has_promo = false;
+                        product.promo_info = null;
+                    });
+                }
+            }
+
+            this.state.productResults = productResults;
             this.state.selectionIndex = -1;
             this.state.qtyBuffer = "";
             this.state.qtyBufferProductId = null;
@@ -2327,7 +2446,8 @@ class AbSalesPosAction extends Component {
                     product.pos_balance = val;
                 }
             })
-            .catch(() => {});
+            .catch(() => {
+            });
     }
 
     scheduleLinePosBalanceRefresh(bill) {
@@ -2374,7 +2494,8 @@ class AbSalesPosAction extends Component {
                     line.pos_balance = val;
                 }
             })
-            .catch(() => {});
+            .catch(() => {
+            });
     }
 
     refreshLinePosBalance(line) {
@@ -2399,7 +2520,8 @@ class AbSalesPosAction extends Component {
                 }
                 line.pos_balance = parseFloat(balance || 0) || 0;
             })
-            .catch(() => {});
+            .catch(() => {
+            });
     }
 
     refreshStoreStatus(storeId) {
@@ -2471,9 +2593,9 @@ class AbSalesPosAction extends Component {
         if (defaultFactor > 0 && selectedFactor > 0) {
             ratio = selectedFactor / defaultFactor;
         }
-            line.available_prices = baseList.map((row) => {
-                const price = parseFloat(row?.price || 0) || 0;
-                return {
+        line.available_prices = baseList.map((row) => {
+            const price = parseFloat(row?.price || 0) || 0;
+            return {
                 ...row,
                 price: price * ratio,
             };
