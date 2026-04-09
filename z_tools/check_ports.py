@@ -26,6 +26,13 @@ def parse_jobs(csv_path: str, default_timeout: float):
             seen.add(header)
             headers.append(header)
 
+        # Migrate legacy `result` header to `status` while keeping other headers unchanged.
+        if "result" in headers:
+            if "status" not in headers:
+                headers = ["status" if h == "result" else h for h in headers]
+            else:
+                headers = [h for h in headers if h != "result"]
+
         if not headers:
             raise ValueError("CSV must contain headers")
         if "server" not in headers:
@@ -39,6 +46,11 @@ def parse_jobs(csv_path: str, default_timeout: float):
                 for k, v in row.items()
                 if k is not None and str(k).strip()
             }
+
+            # Support old CSVs that still have `result`.
+            if "status" not in normalized and "result" in normalized:
+                normalized["status"] = normalized["result"]
+            normalized.pop("result", None)
 
             if not any(normalized.values()):
                 continue
@@ -88,10 +100,10 @@ def parse_jobs(csv_path: str, default_timeout: float):
     return jobs, rows, headers
 
 
-def write_rows(csv_path: str, rows, headers, result_column: str):
+def write_rows(csv_path: str, rows, headers, status_column: str):
     output_headers = [h for h in headers if h]
-    if result_column not in output_headers:
-        output_headers.append(result_column)
+    if status_column not in output_headers:
+        output_headers.append(status_column)
 
     # Keep UTF-8 BOM so Excel/Windows tools keep Arabic text decoding correctly.
     with Path(csv_path).open(mode="w", encoding="utf-8-sig", newline="") as fh:
@@ -134,9 +146,9 @@ def main():
         help="Default timeout in seconds (default: 2.0)",
     )
     parser.add_argument(
-        "--result-column",
-        default="result",
-        help="Column name used to write OPEN/CLOSED/SKIPPED (default: result)",
+        "--status-column",
+        default="status",
+        help="Column name used to write OPEN/CLOSED/SKIPPED (default: status)",
     )
     args = parser.parse_args()
 
@@ -150,7 +162,7 @@ def main():
     except Exception as exc:
         parser.error(str(exc))
 
-    results = {}
+    statuses = {}
     jobs_iter = iter(enumerate(jobs))
     with ThreadPoolExecutor(max_workers=args.concurrency) as executor:
         future_to_index = {}
@@ -176,7 +188,7 @@ def main():
                     port = jobs[index]["port"]
                     is_open = False
                     detail = f"Unexpected error: {exc}"
-                results[index] = {
+                statuses[index] = {
                     "server": server,
                     "port": port,
                     "is_open": is_open,
@@ -195,13 +207,13 @@ def main():
 
     for index, job in enumerate(jobs):
         row = job["row"]
-        result = results.get(index)
-        if not result:
-            row[args.result_column] = "SKIPPED"
+        status_info = statuses.get(index)
+        if not status_info:
+            row[args.status_column] = "SKIPPED"
             continue
-        row[args.result_column] = "OPEN" if result["is_open"] else "CLOSED"
+        row[args.status_column] = "OPEN" if status_info["is_open"] else "CLOSED"
 
-    write_rows(args.csv, rows, headers, args.result_column)
+    write_rows(args.csv, rows, headers, args.status_column)
 
     print("====== PORT CHECK SUMMARY ======")
     all_open = True
@@ -211,20 +223,20 @@ def main():
     for index, job in enumerate(jobs):
         server = job["server"]
         port = job["port"]
-        result = results.get(index)
-        if not result:
+        status_info = statuses.get(index)
+        if not status_info:
             print(f"{server}:{port} SKIPPED")
             all_open = False
             closed_count += 1
             continue
 
-        if result["is_open"]:
+        if status_info["is_open"]:
             open_count += 1
-            print(f"{server}:{port} OPEN ({result['detail']})")
+            print(f"{server}:{port} OPEN ({status_info['detail']})")
         else:
             closed_count += 1
             all_open = False
-            print(f"{server}:{port} CLOSED ({result['detail']})")
+            print(f"{server}:{port} CLOSED ({status_info['detail']})")
 
     print("--------------------------------")
     print(f"TOTAL: {len(jobs)} | OPEN: {open_count} | CLOSED: {closed_count}")
