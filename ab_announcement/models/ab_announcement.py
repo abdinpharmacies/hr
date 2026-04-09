@@ -31,7 +31,7 @@ class AbAnnouncement(models.Model):
         default="policies_and_instructions",
         required=True,
     )
-    announcement_link = fields.Char(compute='_compute_announcement_link', compute_sudo=True)
+    announcement_link = fields.Char(compute='_compute_announcement_link', compute_sudo=True, store=False)
 
     number = fields.Char()
     attachment = fields.Binary()
@@ -50,22 +50,38 @@ class AbAnnouncement(models.Model):
 
     @api.depends('announcement_type', 'number', 'title')
     def _compute_display_name(self):
-        selection_labels = dict(self._fields['announcement_type']._description_selection(self.env))
         for rec in self:
-            number = f"({rec.number})" if rec.title == 'decree' else ""
-            announcement_type = selection_labels.get(rec.announcement_type, rec.announcement_type)
-            rec.display_name = f"{announcement_type} {number}"
+            # Get the human-readable label for announcement_type
+            announcement_type_label = dict(rec._fields['announcement_type'].selection).get(rec.announcement_type, rec.announcement_type)
+            
+            if rec.title == 'decree' and rec.number:
+                rec.display_name = f"{announcement_type_label} ({rec.number})"
+            else:
+                rec.display_name = announcement_type_label
 
     def _compute_announcement_link(self):
         for rec in self:
             base_url = self.env['ir.config_parameter'].sudo().get_param('web.base.url')
-            # Use the current record id to build a stable record-specific link
-            rec.announcement_link = f"{base_url}/web#id={rec.id}&model={rec._name}&view_type=form"
+            if base_url:
+                # Ensure the base_url doesn't end with a slash to avoid double slashes
+                base_url = base_url.rstrip('/')
+                rec.announcement_link = f"{base_url}/web#id={rec.id}&model={rec._name}&view_type=form"
+            else:
+                rec.announcement_link = False
 
     def _get_default_subject_body(self):
-        return """<h1 class='text-center'>Title</h1>
-        <p>Paragraph</p>
-        <footer>
-        <p>Footer</p>
-        </footer>
+        # Provide a more flexible default template
+        return """
+        <div style="font-family: Arial, sans-serif;">
+            <h1 style="text-align: center; color: #2c3e50;">Announcement Title</h1>
+            <div style="line-height: 1.6;">
+                <p>Enter your announcement content here...</p>
+                <p>You can use this space to provide detailed information, instructions, or updates.</p>
+            </div>
+            <hr style="border: 1px solid #eee; margin: 20px 0;">
+            <footer style="font-size: 0.9em; color: #7f8c8d;">
+                <p>Issued by: [Department Name]</p>
+                <p>Release Date: [Date]</p>
+            </footer>
+        </div>
         """
