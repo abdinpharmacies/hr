@@ -13,7 +13,7 @@ z_tools/servers_ports.csv
 .aider.tags*
 .aider.chat*
 .aider.input*
-
+z_tools/.~lock*
 ---ab_*/
 # Ignore IDE specific files
 .idea/
