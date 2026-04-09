@@ -1,0 +1,43 @@
+# .aider.conf.yml
+
+# --- Model ---
+model: deepseek/deepseek-chat
+#openai-api-base: https://api.deepseek.com/v1
+openai-api-key: ${DEEPSEEK_API_KEY}
+
+# --- Autonomy ---
+yes-always: true
+auto-commits: false
+
+# --- Editing behavior ---
+edit-format: diff
+
+# --- Architect mode (optional but useful) ---
+architect: true
+auto-accept-architect: true
+
+# --- Repo behavior ---
+git: true
+dirty-commits: false
+
+# --- Output / UX ---
+pretty: true
+stream: true
+
+# --- Safety ---
+# confirm: false
+
+# --- Lint / test (disabled by default, you can enable later) ---
+auto-lint: false
+auto-test: false
+
+# Example if you want later:
+# auto-test: true
+# test-cmd: "python3 odoo-bin -d db --test-enable --stop-after-init -i your_module"
+
+# --- File handling ---
+# Helps with large Odoo repos
+# map-tokens: 2048
+
+# --- Optional: shell commands ---
+suggest-shell-commands: true
