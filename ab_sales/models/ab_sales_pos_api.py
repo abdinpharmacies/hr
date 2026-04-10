@@ -10,6 +10,12 @@ class AbSalesPosApi(models.TransientModel):
 
     @api.model
     def pos_default_employee(self):
+        """
+        Return the employee linked to the current user for POS defaults.
+
+        The response contains only the employee id and display name, or
+        `False` when the current user has no matching employee record.
+        """
         self._require_models("ab_hr_employee")
         employee = self.env["ab_hr_employee"].sudo().search(
             [("user_id", "=", self.env.user.id)],
@@ -131,12 +137,20 @@ class AbSalesPosApi(models.TransientModel):
             header.line_ids._compute_qty()
             header.line_ids._compute_amount()
             total = float(
-                sum(float(line.price_subtotal or (line.qty or 0.0) * (line.sell_price or 0.0)) for line in header.line_ids)
+                sum(float(line.price_subtotal or (line.qty or 0.0) * (line.sell_price or 0.0)) for line in
+                    header.line_ids)
             )
         return self._empty_promo_payload(total_net_amount=total)
 
     @api.model
     def pos_product_details(self, store_id, product_id):
+        """
+        Return POS product details for a store-specific product selection.
+
+        The payload includes balances, pricing, UoM information, available
+        prices, and the rendered inventory table, with a reduced fallback
+        payload when detailed inventory computation is not available.
+        """
         self._require_models("ab_sales_header", "ab_sales_line", "ab_product")
         try:
             store_id = int(store_id)
@@ -161,7 +175,8 @@ class AbSalesPosApi(models.TransientModel):
             except Exception:
                 serial = 0
             if serial:
-                total_by_serial, pos_by_serial = self.env["ab_sales_ui_api"]._inventory_total_and_pos_balances_by_serial(
+                total_by_serial, pos_by_serial = self.env[
+                    "ab_sales_ui_api"]._inventory_total_and_pos_balances_by_serial(
                     [serial],
                     store_id,
                 )
@@ -227,6 +242,14 @@ class AbSalesPosApi(models.TransientModel):
 
     @api.model
     def pos_barcode_products(self, barcode=None, store_id=None):
+        """
+        Return products linked to the given barcode.
+
+        The method searches both the permanent barcode model and the temporary
+        barcode model, merges the related products, reads the POS fields needed
+        by the client, and adds `balance` and `pos_balance` values when store
+        inventory data is available.
+        """
         self._require_models("ab_product", "ab_product_barcode", "ab_product_barcode_temp")
         barcode = (barcode or "").strip()
         if not barcode:
@@ -270,6 +293,13 @@ class AbSalesPosApi(models.TransientModel):
 
     @api.model
     def pos_link_barcode_temp(self, barcode=None, product_ids=None):
+        """
+        Create or update a temporary barcode to product mapping.
+
+        Existing temporary mappings are replaced with the provided product ids.
+        When no products are supplied, an existing mapping is cleared and a new
+        one is not created.
+        """
         self._require_models("ab_product", "ab_product_barcode_temp")
         barcode = (barcode or "").strip()
         if not barcode:
@@ -307,6 +337,12 @@ class AbSalesPosApi(models.TransientModel):
 
     @api.model
     def pos_barcode_temp_products(self, barcode=None):
+        """
+        Return products linked to a temporary barcode entry.
+
+        The result is a lightweight list of product names and codes used by the
+        POS client when a barcode exists only in the temporary mapping table.
+        """
         self._require_models("ab_product", "ab_product_barcode_temp")
         barcode = (barcode or "").strip()
         if not barcode:
@@ -453,21 +489,21 @@ class AbSalesPosApi(models.TransientModel):
             header.customer_id.display_name
             if header.customer_id
             else header.bill_customer_name
-            or header.new_customer_name
-            or ""
+                 or header.new_customer_name
+                 or ""
         )
         customer_phone = (
-            header.customer_phone
-            or header.customer_mobile
-            or header.bill_customer_phone
-            or header.new_customer_phone
-            or ""
+                header.customer_phone
+                or header.customer_mobile
+                or header.bill_customer_phone
+                or header.new_customer_phone
+                or ""
         )
         customer_address = (
-            header.customer_address
-            or header.bill_customer_address
-            or header.new_customer_address
-            or ""
+                header.customer_address
+                or header.bill_customer_address
+                or header.new_customer_address
+                or ""
         )
 
         return {
@@ -502,6 +538,14 @@ class AbSalesPosApi(models.TransientModel):
 
     @api.model
     def pos_submit(self, payload=None, **kwargs):
+        """
+        Create and submit a sales header from a POS payload.
+
+        The method validates the header, handles duplicate client tokens,
+        creates sales lines with default UoMs when needed, applies a promotion
+        when provided, fills offline balances, and returns the submit action or
+        the created header metadata.
+        """
         self._require_models("ab_sales_header", "ab_sales_line", "ab_product")
         if payload is None and kwargs:
             payload = kwargs
@@ -551,7 +595,8 @@ class AbSalesPosApi(models.TransientModel):
                 pid = 0
             if pid:
                 product_ids.append(pid)
-        products = self.env["ab_product"].browse(list(set(product_ids))).exists() if product_ids else self.env["ab_product"]
+        products = self.env["ab_product"].browse(list(set(product_ids))).exists() if product_ids else self.env[
+            "ab_product"]
         default_uom_by_product = {p.id: (p.uom_id.id if p.uom_id else False) for p in products}
 
         lines_to_create = []
