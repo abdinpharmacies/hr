@@ -36,41 +36,32 @@
 
             <div class="ab_pos_hr_overlay"
                  t-if="state.abSalesHr &amp;&amp; (state.abSalesHr.loading || !state.abSalesHr.session || state.abSalesHr.session.state === 'locked')">
-                <div>
-                    <AbEmployeeAccessLoginPanel
-                            title="'Employee Login'"
-                            subtitle="abSalesHrLoginPanelSubtitle()"
-                            showClose="true"
-                            onClose.bind="abSalesHrClosePopup"
-                            showScreen="!state.abSalesHr.loading"
-                            loadingMessage="'Loading POS HR...'"
-                            employee="abSalesHrLoginPanelEmployeeValue()"
-                            pin="abSalesHrLoginPanelPinValue()"
-                            error="state.abSalesHr.error"
-                            loading="false"
-                            showEmployee="abSalesHrLoginPanelShowEmployee()"
-                            showCancel="false"
-                            required="true"
-                            submitLabel="abSalesHrLoginPanelSubmitLabel()"
-                            loadingLabel="abSalesHrLoginPanelLoadingLabel()"
-                            employeeLabel="'Employee'"
-                            pinLabel="'PIN'"
-                            employeePlaceholder="'Select employee...'"
-                            pinPlaceholder="'Enter PIN'"
-                            pinInputName="abSalesHrLoginPanelInputName()"
-                            onSubmit.bind="abSalesHrLoginPanelSubmit"
-                            onEmployeeUpdate.bind="onAbSalesHrEmployeeUpdate"
-                            onPinInput.bind="abSalesHrLoginPanelPinInput"
-                            onPinKeydown.bind="abSalesHrLoginPanelPinKeydown"
-                    />
-                    <button class="btn btn-outline-secondary w-100 mt-2 ab_pos_hr_logout_overlay_btn"
-                            type="button"
-                            t-if="!state.abSalesHr.loading &amp;&amp; state.abSalesHr.session &amp;&amp; state.abSalesHr.session.state === 'locked'"
-                            t-on-click="abSalesHrLogout">
-                    Logout ...
-                </button>
-
-                </div>
+                <AbEmployeeAccessLoginPanel
+                        title="'Employee Login'"
+                        subtitle="abSalesHrLoginPanelSubtitle()"
+                        showClose="true"
+                        onClose.bind="abSalesHrClosePopup"
+                        showScreen="!state.abSalesHr.loading"
+                        loadingMessage="'Loading POS HR...'"
+                        employee="abSalesHrLoginPanelEmployeeValue()"
+                        pin="abSalesHrLoginPanelPinValue()"
+                        error="state.abSalesHr.error"
+                        loading="false"
+                        showEmployee="abSalesHrLoginPanelShowEmployee()"
+                        showCancel="false"
+                        required="true"
+                        submitLabel="abSalesHrLoginPanelSubmitLabel()"
+                        loadingLabel="abSalesHrLoginPanelLoadingLabel()"
+                        employeeLabel="'Employee'"
+                        pinLabel="'PIN'"
+                        employeePlaceholder="'Select employee...'"
+                        pinPlaceholder="'Enter PIN'"
+                        pinInputName="abSalesHrLoginPanelInputName()"
+                        onSubmit.bind="abSalesHrLoginPanelSubmit"
+                        onEmployeeUpdate.bind="onAbSalesHrEmployeeUpdate"
+                        onPinInput.bind="abSalesHrLoginPanelPinInput"
+                        onPinKeydown.bind="abSalesHrLoginPanelPinKeydown"
+                />
             </div>
         </xpath>
     </t>

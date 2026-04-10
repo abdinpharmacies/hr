@@ -87,6 +87,7 @@ if (PosAction) {
             this.abSalesHrLoginPanelSubmit = this.abSalesHrLoginPanelSubmit.bind(this);
             this.abSalesHrLoginPanelPinInput = this.abSalesHrLoginPanelPinInput.bind(this);
             this.abSalesHrLoginPanelPinKeydown = this.abSalesHrLoginPanelPinKeydown.bind(this);
+            this.abSalesHrLockedLogin = this.abSalesHrLockedLogin.bind(this);
             this._abSalesHrScheduleTimers = this._abSalesHrScheduleTimers.bind(this);
             this._abSalesHrClearTimers = this._abSalesHrClearTimers.bind(this);
             this._abSalesHrTouchActivity = this._abSalesHrTouchActivity.bind(this);
@@ -236,14 +237,11 @@ if (PosAction) {
             if (this.state.abSalesHr.loading) {
                 return "Loading POS HR...";
             }
-            if (this._abSalesHrIsLocked()) {
-                return `${this.state.abSalesHr.session?.employee?.name || "-"} must re-enter PIN to continue.`;
-            }
             return "Select employee and enter PIN on the branch service user session.";
         },
 
         abSalesHrLoginPanelEmployeeValue() {
-            return this._abSalesHrIsLocked() ? false : this.abSalesHrEmployeeValue();
+            return this.abSalesHrEmployeeValue();
         },
 
         abSalesHrLoginPanelPinValue() {
@@ -251,15 +249,15 @@ if (PosAction) {
         },
 
         abSalesHrLoginPanelShowEmployee() {
-            return !this._abSalesHrIsLocked();
+            return true;
         },
 
         abSalesHrLoginPanelSubmitLabel() {
-            return this._abSalesHrIsLocked() ? "Unlock" : "Employee Login";
+            return "Employee Login";
         },
 
         abSalesHrLoginPanelLoadingLabel() {
-            return this._abSalesHrIsLocked() ? "Unlocking..." : "Signing in...";
+            return "Signing in...";
         },
 
         abSalesHrLoginPanelInputName() {
@@ -269,7 +267,7 @@ if (PosAction) {
         },
 
         abSalesHrLoginPanelSubmit() {
-            return this._abSalesHrIsLocked() ? this.abSalesHrUnlock() : this.abSalesHrLogin();
+            return this._abSalesHrIsLocked() ? this.abSalesHrLockedLogin() : this.abSalesHrLogin();
         },
 
         abSalesHrLoginPanelPinInput(ev) {
@@ -463,7 +461,7 @@ if (PosAction) {
             }
             ev.preventDefault();
             ev.stopPropagation();
-            this.abSalesHrUnlock();
+            this.abSalesHrLockedLogin();
         },
 
         async abSalesHrLogin() {
@@ -477,6 +475,34 @@ if (PosAction) {
                     employee_id: employeeId || false,
                     pin: this.state.abSalesHr.pin,
                     store_id: false,
+                    device_uid: this._abSalesHrDeviceUid,
+                    device_name: this._abSalesHrDeviceName,
+                });
+                this.state.abSalesHr.pin = "";
+                this.state.abSalesHr.unlockPin = "";
+                this.state.abSalesHr.error = "";
+                this._abSalesHrApplySession(payload);
+                this.notification.add(`Logged in as ${payload?.employee?.name || "employee"}.`, {type: "success"});
+            } catch (err) {
+                const data = err?.data || err?.response?.data || {};
+                const rpcArgs = data?.["arguments"];
+                this.state.abSalesHr.error = (Array.isArray(rpcArgs) && rpcArgs[0]) || data?.message || err?.message || "Login failed.";
+            }
+        },
+
+        async abSalesHrLockedLogin() {
+            try {
+                const currentSession = this.state.abSalesHr?.session;
+                const employeeId = parseInt(this.state.abSalesHr.employee?.id || this.state.abSalesHr.employeeId || 0, 10) || 0;
+                const storeId = parseInt(currentSession?.store?.id || this.state.abSalesHr.selectedStoreId || 0, 10) || 0;
+                if (!employeeId || !String(this.state.abSalesHr.unlockPin || "").trim()) {
+                    this.state.abSalesHr.error = "Employee and PIN are required.";
+                    return;
+                }
+                const payload = await this.orm.call("ab_employee_access_sales_pos_api", "employee_login", [], {
+                    employee_id: employeeId || false,
+                    pin: this.state.abSalesHr.unlockPin,
+                    store_id: storeId || false,
                     device_uid: this._abSalesHrDeviceUid,
                     device_name: this._abSalesHrDeviceName,
                 });
