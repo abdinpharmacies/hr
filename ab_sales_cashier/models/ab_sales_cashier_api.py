@@ -138,12 +138,6 @@ class AbSalesCashierApi(models.TransientModel):
             "allowed_store_ids": store_settings["allowed_store_ids"],
             "default_store_id": store_settings["default_store_id"] or False,
             "require_pin_login": self._cashier_requires_pin_login(),
-            "session_token": False,
-            "session_id": False,
-            "employee_id": False,
-            "employee_access_id": False,
-            "employee_name": "",
-            "employee_code": "",
             "server_time": fields.Datetime.now(),
         }
 
@@ -1180,7 +1174,7 @@ class AbSalesCashierApi(models.TransientModel):
         self._require_cashier_access()
         limit = self._safe_int(limit, 300)
         limit = max(20, min(2000, limit))
-        session, _, store = self._resolve_cashier_context(
+        __, __, store = self._resolve_cashier_context(
             session_token=session_token,
             store_id=store_id,
             require_connection=True,
@@ -1204,7 +1198,6 @@ class AbSalesCashierApi(models.TransientModel):
             "total_pending": len(payload),
             "store_id": store.id,
             "store_name": store.display_name,
-            "session_token": session.session_token if session else False,
             "server_time": fields.Datetime.now(),
         }
 
@@ -1279,7 +1272,7 @@ class AbSalesCashierApi(models.TransientModel):
     @api.model
     def get_store_wallets(self, store_id=None, session_token=False):
         self._require_cashier_access()
-        session, _, store = self._resolve_cashier_context(
+        __, __, store = self._resolve_cashier_context(
             session_token=session_token,
             store_id=store_id,
             require_connection=True,
@@ -1290,7 +1283,6 @@ class AbSalesCashierApi(models.TransientModel):
             "default_wallet_id": wallets[0]["id"] if wallets else False,
             "store_id": store.id,
             "store_name": store.display_name,
-            "session_token": session.session_token if session else False,
         }
 
     @api.model

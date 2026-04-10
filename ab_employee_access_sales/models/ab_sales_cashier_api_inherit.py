@@ -200,6 +200,28 @@ class SalesCashierApi(models.TransientModel):
         return payload
 
     @api.model
+    def get_pending_invoices(self, limit=300, store_id=None, session_token=False):
+        payload = super().get_pending_invoices(limit=limit, store_id=store_id, session_token=session_token)
+        session = self._coerce_cashier_session(
+            session_token=session_token,
+            states=["active"],
+            required=False,
+        ) if session_token else self.env["ab_employee_access_sales_pos_session"]
+        payload["session_token"] = session.session_token if session else False
+        return payload
+
+    @api.model
+    def get_store_wallets(self, store_id=None, session_token=False):
+        payload = super().get_store_wallets(store_id=store_id, session_token=session_token)
+        session = self._coerce_cashier_session(
+            session_token=session_token,
+            states=["active"],
+            required=False,
+        ) if session_token else self.env["ab_employee_access_sales_pos_session"]
+        payload["session_token"] = session.session_token if session else False
+        return payload
+
+    @api.model
     def cashier_logout(self, session_token=False):
         self._require_cashier_access()
         token = str(session_token or "").strip()
