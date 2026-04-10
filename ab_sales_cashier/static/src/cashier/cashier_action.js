@@ -9,7 +9,6 @@ import {ABMany2one} from "@ab_widgets/ab_many2one";
 import {session} from "@web/session";
 import {AbSalesBillWizardPrintDialog} from "@ab_sales/bill_wizard/print_dialog";
 import {openBillWizardPrintWindow} from "@ab_sales/bill_wizard/print_preview";
-import {AbEmployeeAccessLoginPanel} from "@ab_employee_access/login/employee_login";
 
 const DEFAULT_POLL_MIN_SECONDS = 5;
 const DEFAULT_POLL_MAX_SECONDS = 20;
@@ -224,7 +223,7 @@ class AbSalesCashierWalletDialog extends Component {
 
 class AbSalesCashierAction extends Component {
     static template = "ab_sales.CashierAction";
-    static components = {ABMany2one, AbEmployeeAccessLoginPanel};
+    static components = {ABMany2one};
 
     setup() {
         this.orm = useService("orm");
@@ -295,11 +294,6 @@ class AbSalesCashierAction extends Component {
             windowMinimized: false,
             windowMaximized: true,
             windowClosed: false,
-            loginOverlayMode: "",
-            loginEmployee: false,
-            loginPin: "",
-            loginError: "",
-            loginLoading: false,
         });
 
         this._lastWindowRect = {...defaultRect};
@@ -316,14 +310,6 @@ class AbSalesCashierAction extends Component {
         this.loginWithPin = this.loginWithPin.bind(this);
         this.logoutCashier = this.logoutCashier.bind(this);
         this.lockCashier = this.lockCashier.bind(this);
-        this.cashierLoginPanelSubtitle = this.cashierLoginPanelSubtitle.bind(this);
-        this.cashierLoginPanelEmployeeValue = this.cashierLoginPanelEmployeeValue.bind(this);
-        this.cashierLoginPanelPinValue = this.cashierLoginPanelPinValue.bind(this);
-        this.closeCashierLoginOverlay = this.closeCashierLoginOverlay.bind(this);
-        this.submitCashierLoginPanel = this.submitCashierLoginPanel.bind(this);
-        this.onCashierLoginEmployeeUpdate = this.onCashierLoginEmployeeUpdate.bind(this);
-        this.cashierLoginPanelPinInput = this.cashierLoginPanelPinInput.bind(this);
-        this.cashierLoginPanelPinKeydown = this.cashierLoginPanelPinKeydown.bind(this);
         this.openStoreDialog = this.openStoreDialog.bind(this);
         this.applyStoreSelection = this.applyStoreSelection.bind(this);
         this.chooseWalletForSave = this.chooseWalletForSave.bind(this);
@@ -346,11 +332,6 @@ class AbSalesCashierAction extends Component {
         onWillStart(async () => {
             const ok = await this.loadBootstrap();
             if (!ok) {
-                this.state.loadingInitial = false;
-                return;
-            }
-            if (this.showLoginOverlay) {
-                this._prepareLoginOverlayState({preserveEmployee: true});
                 this.state.loadingInitial = false;
                 return;
             }
@@ -409,10 +390,6 @@ class AbSalesCashierAction extends Component {
 
     get connectionLabel() {
         return this.state.connected ? "Connected" : "Disconnected";
-    }
-
-    get showLoginOverlay() {
-        return !!(this.state.requirePinLogin && !this.state.isAuthenticated);
     }
 
     get nowLabel() {
@@ -500,63 +477,6 @@ class AbSalesCashierAction extends Component {
         }
     }
 
-    _currentEmployeeValue() {
-        const employeeId = toNumber(this.state.employeeId, 0);
-        if (!employeeId) {
-            return false;
-        }
-        return {
-            id: employeeId,
-            display_name: this.state.employeeName || this.state.employeeCode || `#${employeeId}`,
-        };
-    }
-
-    _prepareLoginOverlayState({preserveEmployee = false, employee = undefined} = {}) {
-        if (employee !== undefined) {
-            this.state.loginEmployee = employee;
-        } else if (!preserveEmployee || !toNumber(this.state.loginEmployee?.id, 0)) {
-            this.state.loginEmployee = this._currentEmployeeValue();
-        }
-        this.state.loginPin = "";
-        this.state.loginError = "";
-        this.state.loginLoading = false;
-    }
-
-    _suspendPolling() {
-        if (this._pollTimer) {
-            clearTimeout(this._pollTimer);
-            this._pollTimer = null;
-        }
-        this._pollSeq += 1;
-        this._pollAppliedSeq = this._pollSeq;
-    }
-
-    _enterLoginOverlay({mode = "initial", keepEmployeeContext = false, employee = undefined, clearStore = false, clearInvoices = false} = {}) {
-        this._suspendPolling();
-        this.state.sessionToken = "";
-        this.state.sessionId = 0;
-        this.state.isAuthenticated = false;
-        this._persistCachedSessionToken("");
-        this.state.loginOverlayMode = mode || "initial";
-        if (!keepEmployeeContext) {
-            this.state.employeeId = 0;
-            this.state.employeeName = "";
-            this.state.employeeCode = "";
-        }
-        if (clearStore) {
-            this.state.selectedStoreId = null;
-            this.state.selectedStoreName = "";
-        }
-        if (clearInvoices) {
-            this._clearInvoicesState();
-        }
-        this.state.loadingInitial = false;
-        this._prepareLoginOverlayState({
-            preserveEmployee: keepEmployeeContext,
-            employee,
-        });
-    }
-
     _applyBootstrapPayload(payload) {
         this.state.branchName = payload?.branch_name || "";
         this.state.deviceName = payload?.device_name || "";
@@ -575,16 +495,6 @@ class AbSalesCashierAction extends Component {
         this.state.employeeCode = String(payload?.employee_code || "").trim();
         this.state.isAuthenticated = !!this.state.sessionToken;
         this._persistCachedSessionToken(this.state.sessionToken);
-        if (this.state.isAuthenticated) {
-            this.state.loginOverlayMode = "";
-            this._prepareLoginOverlayState({
-                employee: this._currentEmployeeValue(),
-            });
-        } else {
-            this._prepareLoginOverlayState({
-                preserveEmployee: true,
-            });
-        }
     }
 
     async loadBootstrap() {
@@ -602,101 +512,15 @@ class AbSalesCashierAction extends Component {
         }
     }
 
-    async loginWithPin({employeeId, pin, storeId = false}) {
-        const preferredStoreId = toNumber(storeId, 0);
-        const payload = await this.orm.call("ab_sales_cashier_api", "cashier_pin_login", [], {
-            employee_id: toNumber(employeeId, 0) || false,
-            pin: String(pin || "").trim(),
-            device_uid: this._deviceUid(),
-            device_name: this.state.deviceName || this.state.branchName || "",
+    async loginWithPin() {
+        this.notification.add("Cashier PIN login is not available in the base cashier module.", {
+            type: "warning",
         });
-        this._applyBootstrapPayload(payload || {});
-        this.state.selectedStoreId = null;
-        this.state.selectedStoreName = "";
-        this._clearInvoicesState();
-        await this.loadStores();
-        if (preferredStoreId && this.state.storeById?.[preferredStoreId]) {
-            await this.applyStoreSelection(preferredStoreId, {refresh: false});
-        } else {
-            await this._applyInitialStore();
-        }
-        if (this.state.selectedStoreId) {
-            await this.refreshPending({manual: true});
-        } else {
-            this.state.loadingInitial = false;
-        }
-        return true;
-    }
-
-    cashierLoginPanelSubtitle() {
-        return "Select employee and enter PIN to access cashier screen.";
-    }
-
-    cashierLoginPanelEmployeeValue() {
-        return this.state.loginEmployee || false;
-    }
-
-    cashierLoginPanelPinValue() {
-        return this.state.loginPin || "";
-    }
-
-    closeCashierLoginOverlay() {
-        this.closeWindow();
-    }
-
-    onCashierLoginEmployeeUpdate(value) {
-        if (value && value.id) {
-            this.state.loginEmployee = value;
-        } else {
-            this.state.loginEmployee = false;
-        }
-        this.state.loginError = "";
-    }
-
-    cashierLoginPanelPinInput(ev) {
-        this.state.loginPin = String(ev.target.value || "");
-        this.state.loginError = "";
-    }
-
-    cashierLoginPanelPinKeydown(ev) {
-        if (ev.key !== "Enter") {
-            return;
-        }
-        ev.preventDefault();
-        ev.stopPropagation();
-        this.submitCashierLoginPanel();
-    }
-
-    async submitCashierLoginPanel() {
-        if (this.state.loginLoading) {
-            return false;
-        }
-        const employeeId = toNumber(this.state.loginEmployee?.id, 0);
-        const pin = String(this.state.loginPin || "").trim();
-        if (!employeeId || !pin) {
-            this.state.loginError = "Employee and PIN are required.";
-            return false;
-        }
-        this.state.loginLoading = true;
-        this.state.loginError = "";
-        try {
-            await this.loginWithPin({
-                employeeId,
-                pin,
-                storeId: this.state.selectedStoreId || false,
-            });
-            return true;
-        } catch (err) {
-            this.state.loginError = this._rpcError(err, "PIN login failed.");
-            return false;
-        } finally {
-            this.state.loginLoading = false;
-        }
+        return false;
     }
 
     async logoutCashier() {
         const token = this.state.sessionToken || "";
-        const currentEmployee = this._currentEmployeeValue();
         try {
             if (token) {
                 await this.orm.call("ab_sales_cashier_api", "cashier_logout", [], {
@@ -706,26 +530,21 @@ class AbSalesCashierAction extends Component {
         } catch {
             // Ignore logout errors and reset local state anyway.
         }
-        this._enterLoginOverlay({
-            mode: "initial",
-            keepEmployeeContext: false,
-            employee: currentEmployee,
-            clearStore: true,
-            clearInvoices: true,
-        });
+        this.state.sessionToken = "";
+        this.state.sessionId = 0;
+        this.state.employeeId = 0;
+        this.state.employeeName = "";
+        this.state.employeeCode = "";
+        this.state.isAuthenticated = false;
+        this._persistCachedSessionToken("");
+        this.state.selectedStoreId = null;
+        this.state.selectedStoreName = "";
+        this.state.loadingInitial = false;
+        this._clearInvoicesState();
     }
 
     async lockCashier() {
-        if (!this.state.isAuthenticated) {
-            return;
-        }
-        this._enterLoginOverlay({
-            mode: "locked",
-            keepEmployeeContext: true,
-            employee: this._currentEmployeeValue(),
-            clearStore: false,
-            clearInvoices: false,
-        });
+        return;
     }
 
     async loadStores() {
@@ -934,10 +753,8 @@ class AbSalesCashierAction extends Component {
         const currentSeq = ++this._pollSeq;
         if (this.state.requirePinLogin && !this.state.sessionToken) {
             this.state.loadingInitial = false;
-            if (this.state.loginOverlayMode !== "locked") {
-                this.state.connected = false;
-                this._clearInvoicesState();
-            }
+            this.state.connected = false;
+            this._clearInvoicesState();
             return;
         }
         const selectedStoreId = toNumber(this.state.selectedStoreId, 0);
@@ -1347,14 +1164,6 @@ class AbSalesCashierAction extends Component {
         const key = ev.key;
         const keyLower = (key || "").toLowerCase();
         const isCtrlPrint = ev.ctrlKey && keyLower === "p";
-
-        if (this.showLoginOverlay) {
-            if (key === "Escape") {
-                ev.preventDefault();
-                this.closeCashierLoginOverlay();
-            }
-            return;
-        }
 
         if (isTypingTarget(ev.target) && !["F9", "F10", "Escape", "ArrowDown", "ArrowUp", "Enter"].includes(key) && !isCtrlPrint) {
             return;
