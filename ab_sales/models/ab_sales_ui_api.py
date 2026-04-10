@@ -1461,6 +1461,140 @@ for ($i = $startInt; $i -le $endInt; $i++) {
         return promo_data
 
     @api.model
+    def _search_products_by_partial_barcode(
+            self,
+            barcode_query="",
+            limit=60,
+            has_balance=True,
+            has_pos_balance=False,
+            store_id=None,
+            fields_list=None,
+    ):
+        barcode_query = (f"%{barcode_query}" or "").strip()
+        if not barcode_query:
+            return []
+
+        barcode_models = [
+            model_name
+            for model_name in ("ab_product_barcode", "ab_product_barcode_temp")
+            if model_name in self.env.registry
+        ]
+        if not barcode_models:
+            return []
+
+        Product = self.env["ab_product"]
+        fields_list = fields_list or self._safe_fields(
+            "ab_product",
+            [
+                "name",
+                "product_card_name",
+                "code",
+                "is_service",
+                "default_price",
+                "allow_sell_fraction",
+                "eplus_serial",
+                "uom_id",
+                "uom_category_id",
+            ],
+        )
+        limit = max(1, min(120, int(limit or 60)))
+        chunk_size = max(200, limit * 4)
+        want_balance_only = bool(has_balance)
+        want_pos_balance_only = bool(has_pos_balance)
+
+        product_ids = []
+        seen_product_ids = set()
+        for model_name in barcode_models:
+            barcode_rows = self.env[model_name].search([("name", "=ilike", barcode_query)], limit=chunk_size,
+                                                       order="name")
+            for product in barcode_rows.mapped("product_ids"):
+                if not product or product.id in seen_product_ids:
+                    continue
+                seen_product_ids.add(product.id)
+                product_ids.append(product.id)
+                if len(product_ids) >= chunk_size:
+                    break
+            if len(product_ids) >= chunk_size:
+                break
+        if not product_ids:
+            return []
+
+        rows = Product.search_read(
+            self._safe_domain("ab_product", [("id", "in", product_ids), ("active", "=", True)]),
+            fields_list,
+            limit=chunk_size,
+            order="name",
+        )
+        if not rows:
+            return []
+
+        uom_ids = []
+        for row in rows:
+            uom_val = row.get("uom_id")
+            if isinstance(uom_val, (list, tuple)):
+                uom_val = uom_val[0] if uom_val else 0
+            try:
+                uom_id = int(uom_val or 0)
+            except Exception:
+                uom_id = 0
+            if uom_id:
+                uom_ids.append(uom_id)
+        if uom_ids:
+            uoms = self.env["ab_product_uom"].browse(list(set(uom_ids))).read(["factor"])
+            factor_by_id = {int(u["id"]): float(u.get("factor") or 1.0) for u in uoms}
+            for row in rows:
+                uom_val = row.get("uom_id")
+                if isinstance(uom_val, (list, tuple)):
+                    uom_val = uom_val[0] if uom_val else 0
+                try:
+                    uom_id = int(uom_val or 0)
+                except Exception:
+                    uom_id = 0
+                factor = factor_by_id.get(uom_id, 1.0)
+                row["uom_factor"] = factor
+                row["default_uom_factor"] = factor
+
+        serials = []
+        for row in rows:
+            try:
+                serials.append(int(row.get("eplus_serial") or 0))
+            except Exception:
+                serials.append(0)
+        total_balance_by_serial, pos_balance_by_serial = self._inventory_total_and_pos_balances_by_serial(
+            serials, store_id=store_id
+        )
+
+        out = []
+        seen_row_ids = set()
+        for row in rows:
+            rid = int(row.get("id") or 0)
+            if not rid or rid in seen_row_ids:
+                continue
+
+            try:
+                serial = int(row.get("eplus_serial") or 0)
+            except Exception:
+                serial = 0
+            total_balance = float(total_balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
+            pos_balance = float(pos_balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
+            row["balance"] = total_balance
+            row["has_balance"] = bool(total_balance > 0)
+            row["pos_balance"] = pos_balance
+            row["has_pos_balance"] = bool(pos_balance > 0)
+            is_service_match = bool(row.get("is_service"))
+
+            if want_balance_only and not row["has_balance"] and not is_service_match:
+                continue
+            if want_pos_balance_only and not row["has_pos_balance"] and not is_service_match:
+                continue
+
+            seen_row_ids.add(rid)
+            out.append(row)
+            if len(out) >= limit:
+                break
+        return out[:limit]
+
+    @api.model
     def search_products(
             self,
             query="",
@@ -1671,6 +1805,25 @@ for ($i = $startInt; $i -le $endInt; $i++) {
             if not rows:
                 name_domain = [("name", "=ilike", query_like)] + base_domain
                 rows = _run_search(name_domain, sql_filter={"where": "p.name ILIKE %s", "params": [query_like]})
+            if len(rows) < 5:
+                barcode_rows = self._search_products_by_partial_barcode(
+                    barcode_query=raw_query,
+                    limit=limit,
+                    has_balance=want_balance_only,
+                    has_pos_balance=want_pos_balance_only,
+                    store_id=store_id,
+                    fields_list=fields_list,
+                )
+                if barcode_rows:
+                    seen_ids = {int(row.get("id") or 0) for row in rows if row.get("id")}
+                    for row in barcode_rows:
+                        rid = int(row.get("id") or 0)
+                        if not rid or rid in seen_ids:
+                            continue
+                        seen_ids.add(rid)
+                        rows.append(row)
+                        if len(rows) >= limit:
+                            break
             if not rows:
                 return []
 
