@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import datetime
 import itertools
+from collections.abc import Iterable
 
 from odoo import models, fields, api
 from odoo.tools.translate import _
@@ -341,7 +342,13 @@ class Employees(models.Model):
 
     @api.model
     def _search_display_name(self, operator, value):
+        if not isinstance(value, str) and isinstance(value, Iterable) and not isinstance(value, (bytes, dict)):
+            string_values = [item for item in value if isinstance(item, str)]
+            if len(string_values) == 1:
+                value = string_values[0]
         mod_name = get_modified_name(value)
+        if not isinstance(value, str):
+            return super()._search_display_name(operator, value)
         return [
             '|', '|',
             ('mod_name', operator, mod_name),
