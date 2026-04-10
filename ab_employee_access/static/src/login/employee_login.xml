@@ -6,7 +6,7 @@
                 <div class="ab_employee_access_login_row">
                     <label class="form-label" t-esc="props.employeeLabel || 'Employee'"/>
                     <ABMany2one
-                            relation="'ab_hr_employee'"
+                            relation="props.employeeRelation || 'ab_employee_access'"
                             value="props.employee || false"
                             update="onEmployeeUpdate"
                             placeholder="props.employeePlaceholder || 'Select employee...'"
@@ -76,6 +76,8 @@
             <t t-if="props.showScreen !== false">
                 <AbEmployeeAccessLoginScreen
                         employee="props.employee || false"
+                        employeeRelation="props.employeeRelation || 'ab_employee_access'"
+                        employeeDomain="props.employeeDomain || [['pos_allow_login', '=', true]]"
                         pin="props.pin || ''"
                         error="props.error || ''"
                         loading="props.loading || false"
@@ -112,6 +114,8 @@
                         showClose="false"
                         showScreen="true"
                         employee="state.employee"
+                        employeeRelation="props.employeeRelation || 'ab_employee_access'"
+                        employeeDomain="props.employeeDomain || [['pos_allow_login', '=', true]]"
                         pin="state.pin"
                         error="state.error"
                         loading="state.loading"

@@ -44,6 +44,8 @@
                         showScreen="!state.abSalesHr.loading"
                         loadingMessage="'Loading POS HR...'"
                         employee="abSalesHrLoginPanelEmployeeValue()"
+                        employeeRelation="'ab_employee_access'"
+                        employeeDomain="abSalesHrEmployeeDomain()"
                         pin="abSalesHrLoginPanelPinValue()"
                         error="state.abSalesHr.error"
                         loading="false"

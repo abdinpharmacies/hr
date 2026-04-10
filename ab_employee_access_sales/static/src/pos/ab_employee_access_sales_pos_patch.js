@@ -55,6 +55,7 @@ if (PosAction) {
                 requireLogin: true,
                 selectedStoreId: 0,
                 allowedStoreIds: [],
+                employeeAccessId: 0,
                 employeeId: 0,
                 employee: false,
                 pin: "",
@@ -217,12 +218,15 @@ if (PosAction) {
         },
 
         abSalesHrEmployeeValue() {
-            const employeeId = parseInt(this.state.abSalesHr?.employee?.id || this.state.abSalesHr?.employeeId || 0, 10) || 0;
-            if (!employeeId) {
+            const employeeAccessId = parseInt(
+                this.state.abSalesHr?.employee?.id || this.state.abSalesHr?.employeeAccessId || 0,
+                10
+            ) || 0;
+            if (!employeeAccessId) {
                 return false;
             }
             return {
-                id: employeeId,
+                id: employeeAccessId,
                 display_name: this.state.abSalesHr?.employee?.display_name
                     || this.state.abSalesHr?.session?.employee?.name
                     || "",
@@ -230,7 +234,7 @@ if (PosAction) {
         },
 
         abSalesHrEmployeeDomain() {
-            return [];
+            return [["pos_allow_login", "=", true]];
         },
 
         abSalesHrLoginPanelSubtitle() {
@@ -325,9 +329,13 @@ if (PosAction) {
             this.state.abSalesHr.requireLogin = !payload || payload.state !== "active";
             this.state.abSalesHr.selectedStoreId = parseInt(payload?.store?.id || this.state.abSalesHr.selectedStoreId || 0, 10) || 0;
             this.state.abSalesHr.employeeId = parseInt(payload?.employee?.id || this.state.abSalesHr.employeeId || 0, 10) || 0;
-            this.state.abSalesHr.employee = this.state.abSalesHr.employeeId
+            this.state.abSalesHr.employeeAccessId = parseInt(
+                payload?.profile_id || this.state.abSalesHr.employeeAccessId || 0,
+                10
+            ) || 0;
+            this.state.abSalesHr.employee = this.state.abSalesHr.employeeAccessId
                 ? {
-                    id: this.state.abSalesHr.employeeId,
+                    id: this.state.abSalesHr.employeeAccessId,
                     display_name: payload?.employee?.name || this.state.abSalesHr.employee?.display_name || "",
                 }
                 : false;
@@ -428,10 +436,10 @@ if (PosAction) {
         },
 
         onAbSalesHrEmployeeUpdate(value) {
-            const employeeId = parseInt(value?.id || 0, 10) || 0;
-            this.state.abSalesHr.employeeId = employeeId;
-            this.state.abSalesHr.employee = employeeId
-                ? {id: employeeId, display_name: value?.display_name || ""}
+            const employeeAccessId = parseInt(value?.id || 0, 10) || 0;
+            this.state.abSalesHr.employeeAccessId = employeeAccessId;
+            this.state.abSalesHr.employee = employeeAccessId
+                ? {id: employeeAccessId, display_name: value?.display_name || ""}
                 : false;
             this.state.abSalesHr.error = "";
         },
@@ -466,13 +474,16 @@ if (PosAction) {
 
         async abSalesHrLogin() {
             try {
-                const employeeId = parseInt(this.state.abSalesHr.employee?.id || this.state.abSalesHr.employeeId || 0, 10) || 0;
-                if (!employeeId || !String(this.state.abSalesHr.pin || "").trim()) {
+                const employeeAccessId = parseInt(
+                    this.state.abSalesHr.employee?.id || this.state.abSalesHr.employeeAccessId || 0,
+                    10
+                ) || 0;
+                if (!employeeAccessId || !String(this.state.abSalesHr.pin || "").trim()) {
                     this.state.abSalesHr.error = "Employee and PIN are required.";
                     return;
                 }
                 const payload = await this.orm.call("ab_employee_access_sales_pos_api", "employee_login", [], {
-                    employee_id: employeeId || false,
+                    employee_access_id: employeeAccessId || false,
                     pin: this.state.abSalesHr.pin,
                     store_id: false,
                     device_uid: this._abSalesHrDeviceUid,
@@ -493,14 +504,17 @@ if (PosAction) {
         async abSalesHrLockedLogin() {
             try {
                 const currentSession = this.state.abSalesHr?.session;
-                const employeeId = parseInt(this.state.abSalesHr.employee?.id || this.state.abSalesHr.employeeId || 0, 10) || 0;
+                const employeeAccessId = parseInt(
+                    this.state.abSalesHr.employee?.id || this.state.abSalesHr.employeeAccessId || 0,
+                    10
+                ) || 0;
                 const storeId = parseInt(currentSession?.store?.id || this.state.abSalesHr.selectedStoreId || 0, 10) || 0;
-                if (!employeeId || !String(this.state.abSalesHr.unlockPin || "").trim()) {
+                if (!employeeAccessId || !String(this.state.abSalesHr.unlockPin || "").trim()) {
                     this.state.abSalesHr.error = "Employee and PIN are required.";
                     return;
                 }
                 const payload = await this.orm.call("ab_employee_access_sales_pos_api", "employee_login", [], {
-                    employee_id: employeeId || false,
+                    employee_access_id: employeeAccessId || false,
                     pin: this.state.abSalesHr.unlockPin,
                     store_id: storeId || false,
                     device_uid: this._abSalesHrDeviceUid,

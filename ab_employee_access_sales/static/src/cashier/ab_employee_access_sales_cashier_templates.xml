@@ -10,6 +10,8 @@
                         onClose.bind="closeCashierLoginOverlay"
                         showScreen="true"
                         employee="cashierLoginPanelEmployeeValue()"
+                        employeeRelation="'ab_employee_access'"
+                        employeeDomain="[['pos_allow_login', '=', true]]"
                         pin="cashierLoginPanelPinValue()"
                         error="state.loginError"
                         loading="state.loginLoading"

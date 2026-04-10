@@ -9,6 +9,8 @@ export class AbEmployeeAccessLoginScreen extends Component {
     static components = {ABMany2one};
     static props = {
         employee: {optional: true},
+        employeeRelation: {type: String, optional: true},
+        employeeDomain: {optional: true},
         pin: {type: String, optional: true},
         error: {type: String, optional: true},
         loading: {type: Boolean, optional: true},
@@ -40,7 +42,7 @@ export class AbEmployeeAccessLoginScreen extends Component {
     }
 
     employeeDomain() {
-        return [];
+        return this.props.employeeDomain || [["pos_allow_login", "=", true]];
     }
 
     onEmployeeUpdate(value) {
@@ -86,6 +88,8 @@ export class AbEmployeeAccessLoginPanel extends Component {
         showScreen: {type: Boolean, optional: true},
         loadingMessage: {type: String, optional: true},
         employee: {optional: true},
+        employeeRelation: {type: String, optional: true},
+        employeeDomain: {optional: true},
         pin: {type: String, optional: true},
         error: {type: String, optional: true},
         loading: {type: Boolean, optional: true},
@@ -129,6 +133,8 @@ export class AbEmployeeAccessLoginDialog extends Component {
         required: {type: Boolean, optional: true},
         close: Function,
         defaultEmployee: {type: Object, optional: true},
+        employeeRelation: {type: String, optional: true},
+        employeeDomain: {optional: true},
         defaultPin: {type: String, optional: true},
         showEmployee: {type: Boolean, optional: true},
         submitLabel: {type: String, optional: true},
@@ -194,16 +200,17 @@ export class AbEmployeeAccessLoginDialog extends Component {
         }
         this.state.error = "";
         const showEmployee = this.props.showEmployee !== false;
-        const employeeId = Number.parseInt(this.state.employee?.id || 0, 10) || 0;
+        const employeeAccessId = Number.parseInt(this.state.employee?.id || 0, 10) || 0;
         const pin = String(this.state.pin || "").trim();
-        if ((showEmployee && !employeeId) || !pin) {
+        if ((showEmployee && !employeeAccessId) || !pin) {
             this.state.error = "Employee and PIN are required.";
             return;
         }
         this.state.loading = true;
         try {
             const result = await this.props.onSubmit({
-                employeeId,
+                employeeAccessId,
+                selectedId: employeeAccessId,
                 pin,
             });
             if (!result) {

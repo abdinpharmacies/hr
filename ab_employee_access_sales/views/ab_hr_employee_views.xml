@@ -6,8 +6,8 @@
             <field name="model">ab_employee_access</field>
             <field name="arch" type="xml">
                 <list multi_edit="1">
-                    <field name="costcenter_id"/>
                     <field name="employee_id" force_save="1"/>
+                    <field name="costcenter_id" optional="show"/>
                     <field name="department_id" optional="show"/>
                     <field name="job_id" optional="show"/>
                     <field name="pos_role_id" optional="show"/>

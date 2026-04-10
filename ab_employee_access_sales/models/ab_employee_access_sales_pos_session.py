@@ -127,6 +127,7 @@ class AbSalesHrPosSession(models.Model):
         return {
             "token": self.session_token,
             "session_id": self.id,
+            "profile_id": profile.id if profile else False,
             "shift_id": self.shift_id.id if self.shift_id else False,
             "state": self.state,
             "store": {

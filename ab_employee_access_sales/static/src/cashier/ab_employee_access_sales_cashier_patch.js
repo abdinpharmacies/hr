@@ -17,6 +17,7 @@ if (CashierAction) {
             super.setup(...arguments);
 
             this.state.loginOverlayMode = "";
+            this.state.employeeAccessId = 0;
             this.state.loginEmployee = false;
             this.state.loginPin = "";
             this.state.loginError = "";
@@ -37,13 +38,13 @@ if (CashierAction) {
         },
 
         _cashierCurrentEmployeeValue() {
-            const employeeId = Number.parseInt(this.state.employeeId || 0, 10) || 0;
-            if (!employeeId) {
+            const employeeAccessId = Number.parseInt(this.state.employeeAccessId || 0, 10) || 0;
+            if (!employeeAccessId) {
                 return false;
             }
             return {
-                id: employeeId,
-                display_name: this.state.employeeName || this.state.employeeCode || `#${employeeId}`,
+                id: employeeAccessId,
+                display_name: this.state.employeeName || this.state.employeeCode || `#${employeeAccessId}`,
             };
         },
 
@@ -75,6 +76,7 @@ if (CashierAction) {
             this._persistCachedSessionToken("");
             this.state.loginOverlayMode = mode || "initial";
             if (!keepEmployeeContext) {
+                this.state.employeeAccessId = 0;
                 this.state.employeeId = 0;
                 this.state.employeeName = "";
                 this.state.employeeCode = "";
@@ -95,6 +97,7 @@ if (CashierAction) {
 
         _applyBootstrapPayload(payload) {
             super._applyBootstrapPayload(...arguments);
+            this.state.employeeAccessId = Number.parseInt(payload?.employee_access_id || this.state.employeeAccessId || 0, 10) || 0;
             if (this.state.isAuthenticated) {
                 this.state.loginOverlayMode = "";
                 this._cashierPrepareLoginOverlayState({
@@ -107,10 +110,10 @@ if (CashierAction) {
             }
         },
 
-        async loginWithPin({employeeId, pin, storeId = false}) {
+        async loginWithPin({employeeAccessId, pin, storeId = false}) {
             const preferredStoreId = Number.parseInt(storeId || 0, 10) || 0;
             const payload = await this.orm.call("ab_sales_cashier_api", "cashier_pin_login", [], {
-                employee_id: Number.parseInt(employeeId || 0, 10) || false,
+                employee_access_id: Number.parseInt(employeeAccessId || 0, 10) || false,
                 pin: String(pin || "").trim(),
                 device_uid: this._deviceUid(),
                 device_name: this.state.deviceName || this.state.branchName || "",
@@ -176,9 +179,9 @@ if (CashierAction) {
             if (this.state.loginLoading) {
                 return false;
             }
-            const employeeId = Number.parseInt(this.state.loginEmployee?.id || 0, 10) || 0;
+            const employeeAccessId = Number.parseInt(this.state.loginEmployee?.id || 0, 10) || 0;
             const pin = String(this.state.loginPin || "").trim();
-            if (!employeeId || !pin) {
+            if (!employeeAccessId || !pin) {
                 this.state.loginError = "Employee and PIN are required.";
                 return false;
             }
@@ -186,7 +189,7 @@ if (CashierAction) {
             this.state.loginError = "";
             try {
                 await this.loginWithPin({
-                    employeeId,
+                    employeeAccessId,
                     pin,
                     storeId: this.state.selectedStoreId || false,
                 });

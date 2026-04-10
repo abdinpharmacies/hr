@@ -186,18 +186,32 @@ class AbSalesHrPosApi(models.TransientModel):
         }
 
     @api.model
-    def employee_login(self, employee_code="", pin="", store_id=False, device_uid="", device_name="",
-                       employee_id=False):
+    def employee_login(
+        self,
+        employee_code="",
+        pin="",
+        store_id=False,
+        device_uid="",
+        device_name="",
+        employee_id=False,
+        employee_access_id=False,
+    ):
         employee_code = str(employee_code or "").strip()
         pin = str(pin or "").strip()
         try:
             employee_id = int(employee_id or 0)
         except Exception:
             employee_id = 0
-        if (not employee_id and not employee_code) or not pin:
+        try:
+            employee_access_id = int(employee_access_id or 0)
+        except Exception:
+            employee_access_id = 0
+        if (not employee_id and not employee_access_id and not employee_code) or not pin:
             raise UserError(_("Employee and PIN are required."))
         profile = self.env["ab_employee_access"]
-        if employee_id:
+        if employee_access_id:
+            profile = self.env["ab_employee_access"].sudo().browse(employee_access_id).exists()[:1]
+        elif employee_id:
             profile = self.env["ab_employee_access"].sudo().search([
                 ("employee_id", "=", employee_id),
                 ("pos_allow_login", "=", True),
