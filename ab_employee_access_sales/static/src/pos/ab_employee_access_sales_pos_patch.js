@@ -1,10 +1,10 @@
 /** @odoo-module **/
 
-import {Component, onMounted, onWillStart, onWillUnmount, useExternalListener, useState} from "@odoo/owl";
-import {Dialog} from "@web/core/dialog/dialog";
+import {onMounted, onWillStart, onWillUnmount, useExternalListener} from "@odoo/owl";
 import {registry} from "@web/core/registry";
 import {patch} from "@web/core/utils/patch";
 import {session} from "@web/session";
+import {AbEmployeeAccessLoginPanel} from "@ab_employee_access/login/employee_login";
 
 const PosAction = registry.category("actions").get("ab_sales.pos");
 
@@ -33,71 +33,12 @@ function makeDeviceName() {
     return value || "POS Terminal";
 }
 
-function parseNumber(value, fallback = 0) {
-    const parsed = parseFloat(value ?? fallback);
-    return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-class AbSalesHrManagerApprovalDialog extends Component {
-    static template = "ab_employee_access_sales.ManagerApprovalDialog";
-    static components = {Dialog};
-    static props = {
-        title: {type: String, optional: true},
-        message: {type: String, optional: true},
-        requestApproval: Function,
-        close: Function,
+if (PosAction) {
+    PosAction.components = {
+        ...(PosAction.components || {}),
+        AbEmployeeAccessLoginPanel,
     };
 
-    setup() {
-        this.state = useState({
-            managerCode: "",
-            managerPin: "",
-            error: "",
-            submitting: false,
-        });
-        this.onManagerCodeInput = this.onManagerCodeInput.bind(this);
-        this.onManagerPinInput = this.onManagerPinInput.bind(this);
-        this.approve = this.approve.bind(this);
-        this.cancel = this.cancel.bind(this);
-    }
-
-    onManagerCodeInput(ev) {
-        this.state.managerCode = ev.target.value || "";
-        this.state.error = "";
-    }
-
-    onManagerPinInput(ev) {
-        this.state.managerPin = ev.target.value || "";
-        this.state.error = "";
-    }
-
-    async approve() {
-        if (this.state.submitting) {
-            return;
-        }
-        this.state.submitting = true;
-        this.state.error = "";
-        try {
-            await this.props.requestApproval({
-                managerCode: this.state.managerCode,
-                managerPin: this.state.managerPin,
-            });
-            this.props.close();
-        } catch (err) {
-            const data = err?.data || err?.response?.data || {};
-            const rpcArgs = data?.["arguments"];
-            this.state.error = (Array.isArray(rpcArgs) && rpcArgs[0]) || data?.message || err?.message || "Approval failed.";
-        } finally {
-            this.state.submitting = false;
-        }
-    }
-
-    cancel() {
-        this.props.close();
-    }
-}
-
-if (PosAction) {
     patch(PosAction.prototype, {
         setup() {
             super.setup(...arguments);
@@ -128,6 +69,7 @@ if (PosAction) {
             this._abSalesHrApplySession = this._abSalesHrApplySession.bind(this);
             this._abSalesHrSessionToken = this._abSalesHrSessionToken.bind(this);
             this._abSalesHrPermissions = this._abSalesHrPermissions.bind(this);
+            this._abSalesHrIsLocked = this._abSalesHrIsLocked.bind(this);
             this._abSalesHrIdleSeconds = this._abSalesHrIdleSeconds.bind(this);
             this._abSalesHrEnsureActiveSession = this._abSalesHrEnsureActiveSession.bind(this);
             this._abSalesHrStoreOptions = this._abSalesHrStoreOptions.bind(this);
@@ -135,16 +77,20 @@ if (PosAction) {
             this.abSalesHrStoreDomain = this.abSalesHrStoreDomain.bind(this);
             this.abSalesHrEmployeeValue = this.abSalesHrEmployeeValue.bind(this);
             this.abSalesHrEmployeeDomain = this.abSalesHrEmployeeDomain.bind(this);
+            this.abSalesHrLoginPanelSubtitle = this.abSalesHrLoginPanelSubtitle.bind(this);
+            this.abSalesHrLoginPanelEmployeeValue = this.abSalesHrLoginPanelEmployeeValue.bind(this);
+            this.abSalesHrLoginPanelPinValue = this.abSalesHrLoginPanelPinValue.bind(this);
+            this.abSalesHrLoginPanelShowEmployee = this.abSalesHrLoginPanelShowEmployee.bind(this);
+            this.abSalesHrLoginPanelSubmitLabel = this.abSalesHrLoginPanelSubmitLabel.bind(this);
+            this.abSalesHrLoginPanelLoadingLabel = this.abSalesHrLoginPanelLoadingLabel.bind(this);
+            this.abSalesHrLoginPanelInputName = this.abSalesHrLoginPanelInputName.bind(this);
+            this.abSalesHrLoginPanelSubmit = this.abSalesHrLoginPanelSubmit.bind(this);
+            this.abSalesHrLoginPanelPinInput = this.abSalesHrLoginPanelPinInput.bind(this);
+            this.abSalesHrLoginPanelPinKeydown = this.abSalesHrLoginPanelPinKeydown.bind(this);
             this._abSalesHrScheduleTimers = this._abSalesHrScheduleTimers.bind(this);
             this._abSalesHrClearTimers = this._abSalesHrClearTimers.bind(this);
             this._abSalesHrTouchActivity = this._abSalesHrTouchActivity.bind(this);
             this._abSalesHrChangeStore = this._abSalesHrChangeStore.bind(this);
-            this._abSalesHrRequestApproval = this._abSalesHrRequestApproval.bind(this);
-            this._abSalesHrRegisterApprovalToken = this._abSalesHrRegisterApprovalToken.bind(this);
-            this._abSalesHrApprovalTokens = this._abSalesHrApprovalTokens.bind(this);
-            this._abSalesHrDefaultLinePrice = this._abSalesHrDefaultLinePrice.bind(this);
-            this._abSalesHrAnalyzePriceChange = this._abSalesHrAnalyzePriceChange.bind(this);
-            this._abSalesHrPendingApprovalForBill = this._abSalesHrPendingApprovalForBill.bind(this);
             this._abSalesHrLogOperation = this._abSalesHrLogOperation.bind(this);
             this.canOpenReturnScreen = this.canOpenReturnScreen.bind(this);
             this.openReturnWindow = this.openReturnWindow.bind(this);
@@ -171,7 +117,6 @@ if (PosAction) {
                         kwargs = {
                             ...kwargs,
                             pos_hr_session_token: this._abSalesHrSessionToken(),
-                            pos_hr_approval_tokens: this._abSalesHrApprovalTokens(this.currentBill),
                         };
                     }
                     return rawCall(model, method, args, kwargs);
@@ -190,14 +135,6 @@ if (PosAction) {
             onWillUnmount(() => {
                 this._abSalesHrClearTimers();
             });
-        },
-
-        _normalizeBill(bill) {
-            const normalized = super._normalizeBill(...arguments);
-            normalized.header.pos_hr_approval_tokens = Array.isArray(normalized?.header?.pos_hr_approval_tokens)
-                ? normalized.header.pos_hr_approval_tokens
-                : [];
-            return normalized;
         },
 
         _abSalesHrLoadCachedSession() {
@@ -233,9 +170,13 @@ if (PosAction) {
             return this.state.abSalesHr?.session?.permissions || {};
         },
 
+        _abSalesHrIsLocked() {
+            return this.state.abSalesHr?.session?.state === "locked";
+        },
+
         canOpenReturnScreen() {
             const permissions = this._abSalesHrPermissions();
-            return !!(permissions.allow_return_screen || permissions.allow_return);
+            return !!permissions.allow_return_screen;
         },
 
         _abSalesHrIdleSeconds() {
@@ -289,6 +230,62 @@ if (PosAction) {
 
         abSalesHrEmployeeDomain() {
             return [];
+        },
+
+        abSalesHrLoginPanelSubtitle() {
+            if (this.state.abSalesHr.loading) {
+                return "Loading POS HR...";
+            }
+            if (this._abSalesHrIsLocked()) {
+                return `${this.state.abSalesHr.session?.employee?.name || "-"} must re-enter PIN to continue.`;
+            }
+            return "Select employee and enter PIN on the branch service user session.";
+        },
+
+        abSalesHrLoginPanelEmployeeValue() {
+            return this._abSalesHrIsLocked() ? false : this.abSalesHrEmployeeValue();
+        },
+
+        abSalesHrLoginPanelPinValue() {
+            return this._abSalesHrIsLocked() ? this.state.abSalesHr.unlockPin : this.state.abSalesHr.pin;
+        },
+
+        abSalesHrLoginPanelShowEmployee() {
+            return !this._abSalesHrIsLocked();
+        },
+
+        abSalesHrLoginPanelSubmitLabel() {
+            return this._abSalesHrIsLocked() ? "Unlock" : "Employee Login";
+        },
+
+        abSalesHrLoginPanelLoadingLabel() {
+            return this._abSalesHrIsLocked() ? "Unlocking..." : "Signing in...";
+        },
+
+        abSalesHrLoginPanelInputName() {
+            return this._abSalesHrIsLocked()
+                ? "ab_employee_access_sales_unlock_pin"
+                : "ab_employee_access_sales_pin";
+        },
+
+        abSalesHrLoginPanelSubmit() {
+            return this._abSalesHrIsLocked() ? this.abSalesHrUnlock() : this.abSalesHrLogin();
+        },
+
+        abSalesHrLoginPanelPinInput(ev) {
+            if (this._abSalesHrIsLocked()) {
+                this.onAbSalesHrUnlockPinInput(ev);
+                return;
+            }
+            this.onAbSalesHrPinInput(ev);
+        },
+
+        abSalesHrLoginPanelPinKeydown(ev) {
+            if (this._abSalesHrIsLocked()) {
+                this.onAbSalesHrUnlockPinKeydown(ev);
+                return;
+            }
+            this.onAbSalesHrPinKeydown(ev);
         },
 
         async _abSalesHrBootstrap() {
@@ -597,94 +594,6 @@ if (PosAction) {
             });
         },
 
-        _abSalesHrRegisterApprovalToken(bill, approvalToken) {
-            if (!bill?.header || !approvalToken) {
-                return;
-            }
-            const existing = Array.isArray(bill.header.pos_hr_approval_tokens) ? bill.header.pos_hr_approval_tokens : [];
-            if (!existing.includes(approvalToken)) {
-                bill.header.pos_hr_approval_tokens = [...existing, approvalToken];
-                this.persistCache();
-            }
-        },
-
-        _abSalesHrApprovalTokens(bill) {
-            return Array.isArray(bill?.header?.pos_hr_approval_tokens) ? bill.header.pos_hr_approval_tokens : [];
-        },
-
-        _abSalesHrDefaultLinePrice(line) {
-            return parseNumber(line?.default_sell_price || line?.base_sell_price || line?.sell_price || 0, 0);
-        },
-
-        _abSalesHrAnalyzePriceChange(line, rawValue) {
-            const permissions = this._abSalesHrPermissions();
-            const nextPrice = parseNumber(rawValue, 0);
-            const defaultPrice = this._abSalesHrDefaultLinePrice(line);
-            const changed = Math.abs(nextPrice - defaultPrice) > 0.0001;
-            if (!changed) {
-                return {allowed: true, changed: false, operationType: "price_change", percent: 0};
-            }
-            if (nextPrice > defaultPrice) {
-                if (permissions.allow_change_price) {
-                    return {allowed: true, changed: true, operationType: "price_change", percent: 0};
-                }
-                if (permissions.require_manager_for_price_change) {
-                    return {
-                        allowed: false,
-                        requiresManager: true,
-                        changed: true,
-                        operationType: "price_change",
-                        percent: 0
-                    };
-                }
-                return {allowed: false, denied: true, changed: true, operationType: "price_change", percent: 0};
-            }
-
-            const percent = defaultPrice > 0 ? ((defaultPrice - nextPrice) / defaultPrice) * 100 : 0;
-            const directLimit = parseNumber(permissions.discount_percent_limit, 0);
-            const managerLimit = parseNumber(permissions.discount_percent_with_manager_limit, 0);
-            if (percent <= directLimit && (permissions.allow_discount || permissions.allow_change_price)) {
-                return {allowed: true, changed: true, operationType: "discount", percent};
-            }
-            if (percent <= managerLimit) {
-                return {allowed: false, requiresManager: true, changed: true, operationType: "discount", percent};
-            }
-            return {allowed: false, denied: true, changed: true, operationType: "discount", percent};
-        },
-
-        _abSalesHrPendingApprovalForBill(bill) {
-            const tokenCount = this._abSalesHrApprovalTokens(bill).length;
-            if (tokenCount) {
-                return false;
-            }
-            for (const line of bill?.lines || []) {
-                const info = this._abSalesHrAnalyzePriceChange(line, line.sell_price);
-                if (info.requiresManager) {
-                    return {
-                        operationType: info.operationType,
-                        details: {
-                            product_id: line.product_id,
-                            product_name: line.product_name,
-                            next_price: parseNumber(line.sell_price, 0),
-                            default_price: this._abSalesHrDefaultLinePrice(line),
-                            discount_percent: parseNumber(info.percent, 0),
-                        },
-                    };
-                }
-            }
-            return false;
-        },
-
-        _abSalesHrRequestApproval(operationType, details = {}) {
-            return this.orm.call("ab_employee_access_sales_pos_api", "request_manager_approval", [], {
-                session_token: this._abSalesHrSessionToken(),
-                manager_code: details.managerCode,
-                manager_pin: details.managerPin,
-                operation_type: operationType,
-                details: details.payload || {},
-            });
-        },
-
         onKeydown(ev) {
             if (this.state.abSalesHr?.loading || !this.state.abSalesHr?.session || this.state.abSalesHr.session.state === "locked") {
                 return;
@@ -742,47 +651,7 @@ if (PosAction) {
             if (!currentSession || !line) {
                 return;
             }
-            const info = this._abSalesHrAnalyzePriceChange(line, value);
-            if (info.denied) {
-                this.notification.add("This employee cannot change product price or apply this discount.", {type: "danger"});
-                return;
-            }
-            if (info.requiresManager) {
-                this.dialog.add(AbSalesHrManagerApprovalDialog, {
-                    title: "Manager PIN Required",
-                    message: "Manager approval is required for this price change.",
-                    requestApproval: async ({managerCode, managerPin}) => {
-                        const result = await this._abSalesHrRequestApproval(info.operationType, {
-                            managerCode,
-                            managerPin,
-                            payload: {
-                                product_id: line.product_id,
-                                product_name: line.product_name,
-                                default_price: this._abSalesHrDefaultLinePrice(line),
-                                next_price: parseNumber(value, 0),
-                                discount_percent: parseNumber(info.percent, 0),
-                            },
-                        });
-                        this._abSalesHrRegisterApprovalToken(this.currentBill, result?.approval_token);
-                        super.updateLineSellPrice(line, value);
-                        this._abSalesHrLogOperation(info.operationType, {
-                            product_id: line.product_id,
-                            next_price: parseNumber(value, 0),
-                            approved: true,
-                        });
-                        return result;
-                    },
-                });
-                return;
-            }
-            super.updateLineSellPrice(line, value);
-            if (info.changed) {
-                this._abSalesHrLogOperation(info.operationType, {
-                    product_id: line.product_id,
-                    next_price: parseNumber(value, 0),
-                    discount_percent: parseNumber(info.percent, 0),
-                });
-            }
+            return super.updateLineSellPrice(line, value);
         },
 
         onAvailablePriceSelect(line, priceValue) {
@@ -794,36 +663,7 @@ if (PosAction) {
             if (!currentSession || !line) {
                 return;
             }
-            const permissions = this._abSalesHrPermissions();
-            if (permissions.allow_cancel) {
-                this._abSalesHrLogOperation("cancel", {product_id: line.product_id, product_name: line.product_name});
-                return super.removeLine(...arguments);
-            }
-            if (permissions.require_manager_for_cancel) {
-                this.dialog.add(AbSalesHrManagerApprovalDialog, {
-                    title: "Manager PIN Required",
-                    message: "Removing a line requires manager approval.",
-                    requestApproval: async ({managerCode, managerPin}) => {
-                        const result = await this._abSalesHrRequestApproval("cancel", {
-                            managerCode,
-                            managerPin,
-                            payload: {
-                                product_id: line.product_id,
-                                product_name: line.product_name,
-                            },
-                        });
-                        this._abSalesHrLogOperation("cancel", {
-                            product_id: line.product_id,
-                            product_name: line.product_name,
-                            approved: true,
-                        });
-                        super.removeLine(line);
-                        return result;
-                    },
-                });
-                return;
-            }
-            this.notification.add("This employee cannot cancel or remove line items.", {type: "danger"});
+            return super.removeLine(...arguments);
         },
 
         async submitCurrentBill() {
@@ -837,24 +677,6 @@ if (PosAction) {
         async _submitBillInternal(bill) {
             const currentSession = this._abSalesHrEnsureActiveSession();
             if (!currentSession || !bill) {
-                return;
-            }
-            const pendingApproval = this._abSalesHrPendingApprovalForBill(bill);
-            if (pendingApproval) {
-                this.dialog.add(AbSalesHrManagerApprovalDialog, {
-                    title: "Manager PIN Required",
-                    message: "This bill contains operations that require manager approval.",
-                    requestApproval: async ({managerCode, managerPin}) => {
-                        const result = await this._abSalesHrRequestApproval(pendingApproval.operationType, {
-                            managerCode,
-                            managerPin,
-                            payload: pendingApproval.details,
-                        });
-                        this._abSalesHrRegisterApprovalToken(bill, result?.approval_token);
-                        await super._submitBillInternal(bill);
-                        return result;
-                    },
-                });
                 return;
             }
             return super._submitBillInternal(...arguments);

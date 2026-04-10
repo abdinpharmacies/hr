@@ -33,136 +33,46 @@
         </xpath>
 
         <xpath expr="//main[contains(@class, 'o_ab_sales_pos_main')]" position="inside">
+
             <div class="ab_pos_hr_overlay"
                  t-if="state.abSalesHr &amp;&amp; (state.abSalesHr.loading || !state.abSalesHr.session || state.abSalesHr.session.state === 'locked')">
-                <div class="ab_pos_hr_overlay_card">
-                    <button class="btn btn-light ab_pos_hr_popup_close"
+                <div>
+                    <AbEmployeeAccessLoginPanel
+                            title="'Employee Login'"
+                            subtitle="abSalesHrLoginPanelSubtitle()"
+                            showClose="true"
+                            onClose.bind="abSalesHrClosePopup"
+                            showScreen="!state.abSalesHr.loading"
+                            loadingMessage="'Loading POS HR...'"
+                            employee="abSalesHrLoginPanelEmployeeValue()"
+                            pin="abSalesHrLoginPanelPinValue()"
+                            error="state.abSalesHr.error"
+                            loading="false"
+                            showEmployee="abSalesHrLoginPanelShowEmployee()"
+                            showCancel="false"
+                            required="true"
+                            submitLabel="abSalesHrLoginPanelSubmitLabel()"
+                            loadingLabel="abSalesHrLoginPanelLoadingLabel()"
+                            employeeLabel="'Employee'"
+                            pinLabel="'PIN'"
+                            employeePlaceholder="'Select employee...'"
+                            pinPlaceholder="'Enter PIN'"
+                            pinInputName="abSalesHrLoginPanelInputName()"
+                            onSubmit.bind="abSalesHrLoginPanelSubmit"
+                            onEmployeeUpdate.bind="onAbSalesHrEmployeeUpdate"
+                            onPinInput.bind="abSalesHrLoginPanelPinInput"
+                            onPinKeydown.bind="abSalesHrLoginPanelPinKeydown"
+                    />
+                    <button class="btn btn-outline-secondary w-100 mt-2 ab_pos_hr_logout_overlay_btn"
                             type="button"
-                            title="Close"
-                            t-on-click="abSalesHrClosePopup">
-                        <i class="fa fa-times" aria-hidden="true"/>
-                    </button>
-                    <h3 class="ab_pos_hr_overlay_title">
-                        <t t-if="state.abSalesHr.loading">Loading POS HR...</t>
-                        <t t-elif="state.abSalesHr.session &amp;&amp; state.abSalesHr.session.state === 'locked'">Screen Locked</t>
-                        <t t-else="">Employee Login</t>
-                    </h3>
-                    <p class="ab_pos_hr_overlay_subtitle">
-                        <t t-if="state.abSalesHr.session &amp;&amp; state.abSalesHr.session.state === 'locked'">
-                            <span t-esc="state.abSalesHr.session.employee.name || '-'"/>
-                            <span>must re-enter PIN to continue.</span>
-                        </t>
-                        <t t-else="">Select employee and enter PIN on the branch service user session.</t>
-                    </p>
+                            t-if="!state.abSalesHr.loading &amp;&amp; state.abSalesHr.session &amp;&amp; state.abSalesHr.session.state === 'locked'"
+                            t-on-click="abSalesHrLogout">
+                    Logout ...
+                </button>
 
-                    <t t-if="!state.abSalesHr.loading &amp;&amp; (!state.abSalesHr.session || state.abSalesHr.session.state !== 'locked')">
-                        <div class="ab_pos_hr_form_row">
-                            <label class="form-label">Employee</label>
-                            <ABMany2one
-                                    relation="'ab_hr_employee'"
-                                    value="abSalesHrEmployeeValue()"
-                                    update="onAbSalesHrEmployeeUpdate"
-                                    placeholder="'Select employee...'"
-                                    domain="() => abSalesHrEmployeeDomain()"
-                                    canCreate="false"
-                                    canCreateEdit="false"
-                                    canQuickCreate="false"
-                                    canOpen="false"
-                                    canWrite="true"
-                                    string="'Employee'"
-                            />
-                        </div>
-                        <div class="ab_pos_hr_form_row">
-                            <label class="form-label">PIN</label>
-                            <input class="form-control ab_masked_pin_input"
-                                   type="text"
-                                   name="ab_employee_access_sales_pin"
-                                   autocomplete="off"
-                                   autocorrect="off"
-                                   autocapitalize="off"
-                                   spellcheck="false"
-                                   data-lpignore="true"
-                                   data-1p-ignore="true"
-                                   data-bwignore="true"
-                                   data-form-type="other"
-                                   inputmode="numeric"
-                                   maxlength="4"
-                                   t-att-value="state.abSalesHr.pin"
-                                   t-on-input="onAbSalesHrPinInput"
-                                   t-on-keydown="onAbSalesHrPinKeydown"/>
-                        </div>
-                        <button class="btn btn-primary w-100" type="button" t-on-click="abSalesHrLogin">
-                            Login to POS
-                        </button>
-                    </t>
-
-                    <t t-if="!state.abSalesHr.loading &amp;&amp; state.abSalesHr.session &amp;&amp; state.abSalesHr.session.state === 'locked'">
-                        <div class="ab_pos_hr_form_row">
-                            <label class="form-label">PIN</label>
-                            <input class="form-control ab_masked_pin_input"
-                                   type="text"
-                                   name="ab_employee_access_sales_unlock_pin"
-                                   autocomplete="off"
-                                   autocorrect="off"
-                                   autocapitalize="off"
-                                   spellcheck="false"
-                                   data-lpignore="true"
-                                   data-1p-ignore="true"
-                                   data-bwignore="true"
-                                   data-form-type="other"
-                                   inputmode="numeric"
-                                   maxlength="4"
-                                   t-att-value="state.abSalesHr.unlockPin"
-                                   t-on-input="onAbSalesHrUnlockPinInput"
-                                   t-on-keydown="onAbSalesHrUnlockPinKeydown"/>
-                        </div>
-                        <button class="btn btn-primary w-100" type="button" t-on-click="abSalesHrUnlock">
-                            Unlock
-                        </button>
-                        <button class="btn btn-outline-secondary w-100 mt-2" type="button" t-on-click="abSalesHrLogout">
-                            Logout
-                        </button>
-                    </t>
-
-                    <div class="alert alert-danger py-2 mt-3 mb-0" t-if="state.abSalesHr.error"
-                         t-esc="state.abSalesHr.error"/>
                 </div>
             </div>
         </xpath>
     </t>
 
-    <t t-name="ab_employee_access_sales.ManagerApprovalDialog">
-        <Dialog title="props.title || 'Manager Approval'" size="'md'">
-            <div class="ab_pos_hr_approval_dialog">
-                <p class="mb-3" t-esc="props.message || 'This operation requires manager approval.'"/>
-                <div class="mb-2">
-                    <label class="form-label">Manager Code</label>
-                    <input class="form-control" t-att-value="state.managerCode" t-on-input="onManagerCodeInput"/>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label">Manager PIN</label>
-                    <input class="form-control ab_masked_pin_input" type="text" maxlength="4" inputmode="numeric"
-                           name="ab_employee_access_sales_manager_pin"
-                           autocomplete="off"
-                           autocorrect="off"
-                           autocapitalize="off"
-                           spellcheck="false"
-                           data-lpignore="true"
-                           data-1p-ignore="true"
-                           data-bwignore="true"
-                           data-form-type="other"
-                           t-att-value="state.managerPin" t-on-input="onManagerPinInput"/>
-                </div>
-                <div class="alert alert-danger py-2 mb-2" t-if="state.error" t-esc="state.error"/>
-                <div class="d-flex justify-content-end gap-2">
-                    <button class="btn btn-outline-secondary" type="button" t-on-click="cancel">Cancel</button>
-                    <button class="btn btn-primary" type="button" t-att-disabled="state.submitting"
-                            t-on-click="approve">
-                        Approve
-                    </button>
-                </div>
-            </div>
-        </Dialog>
-    </t>
 </templates>
-

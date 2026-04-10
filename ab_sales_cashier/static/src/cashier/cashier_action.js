@@ -9,6 +9,7 @@ import {ABMany2one} from "@ab_widgets/ab_many2one";
 import {session} from "@web/session";
 import {AbSalesBillWizardPrintDialog} from "@ab_sales/bill_wizard/print_dialog";
 import {openBillWizardPrintWindow} from "@ab_sales/bill_wizard/print_preview";
+import {AbEmployeeAccessLoginDialog} from "@ab_employee_access/login/employee_login";
 
 const DEFAULT_POLL_MIN_SECONDS = 5;
 const DEFAULT_POLL_MAX_SECONDS = 20;
@@ -93,113 +94,6 @@ const isTypingTarget = (target) => {
 };
 
 const requestId = (prefix = "req") => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-
-class AbSalesCashierPinDialog extends Component {
-    static template = "ab_sales.CashierPinDialog";
-    static components = {Dialog, ABMany2one};
-    static props = {
-        onSubmit: Function,
-        onCancel: {type: Function, optional: true},
-        required: {type: Boolean, optional: true},
-        close: Function,
-        defaultEmployee: {type: Object, optional: true},
-    };
-
-    setup() {
-        this._done = false;
-        const defaultEmployee = this.props.defaultEmployee || false;
-        const defaultEmployeeId = toNumber(defaultEmployee?.id, 0);
-        this.state = useState({
-            employee: defaultEmployeeId
-                ? {id: defaultEmployeeId, display_name: defaultEmployee?.display_name || ""}
-                : false,
-            pin: "",
-            loading: false,
-            error: "",
-        });
-        this.employeeDomain = this.employeeDomain.bind(this);
-        this.onEmployeeUpdate = this.onEmployeeUpdate.bind(this);
-        this.onPinInput = this.onPinInput.bind(this);
-        this.onPinKeydown = this.onPinKeydown.bind(this);
-        this.submit = this.submit.bind(this);
-        this.cancel = this.cancel.bind(this);
-        onWillUnmount(() => {
-            if (!this._done && this.props.onCancel) {
-                this.props.onCancel();
-            }
-        });
-    }
-
-    employeeDomain() {
-        return [];
-    }
-
-    onEmployeeUpdate(value) {
-        if (value && value.id) {
-            this.state.employee = value;
-        } else {
-            this.state.employee = false;
-        }
-    }
-
-    onPinInput(ev) {
-        this.state.pin = String(ev.target.value || "").trim();
-    }
-
-    onPinKeydown(ev) {
-        if (ev.key !== "Enter") {
-            return;
-        }
-        ev.preventDefault();
-        ev.stopPropagation();
-        this.submit();
-    }
-
-    async submit() {
-        if (this.state.loading) {
-            return;
-        }
-        this.state.error = "";
-        const employeeId = toNumber(this.state.employee?.id, 0);
-        const pin = String(this.state.pin || "").trim();
-        if (!employeeId || !pin) {
-            this.state.error = "Employee and PIN are required.";
-            return;
-        }
-        this.state.loading = true;
-        try {
-            const result = await this.props.onSubmit({
-                employeeId,
-                pin,
-            });
-            if (!result) {
-                return;
-            }
-            this._done = true;
-            if (this.props.close) {
-                this.props.close();
-            }
-        } catch (err) {
-            const message = err?.message || "PIN login failed.";
-            this.state.error = String(message);
-        } finally {
-            this.state.loading = false;
-        }
-    }
-
-    cancel() {
-        if (this.props.required) {
-            return;
-        }
-        this._done = true;
-        if (this.props.onCancel) {
-            this.props.onCancel();
-        }
-        if (this.props.close) {
-            this.props.close();
-        }
-    }
-}
 
 class AbSalesCashierStoreDialog extends Component {
     static template = "ab_sales.CashierStoreDialog";
@@ -661,13 +555,18 @@ class AbSalesCashierAction extends Component {
                 settled = true;
                 resolve(!!value);
             };
-            this.dialog.add(AbSalesCashierPinDialog, {
+            this.dialog.add(AbEmployeeAccessLoginDialog, {
+                title: "Employee Login",
+                subtitle: "Select employee and enter PIN to access cashier screen.",
                 defaultEmployee: this.state.employeeId
                     ? {
                         id: this.state.employeeId,
                         display_name: this.state.employeeName || this.state.employeeCode || "",
                     }
                     : false,
+                pinInputName: "ab_sales_cashier_pin",
+                submitLabel: "Login",
+                loadingLabel: "Signing in...",
                 onSubmit: async (credentials) => {
                     try {
                         await this.loginWithPin(credentials || {});
@@ -677,7 +576,12 @@ class AbSalesCashierAction extends Component {
                         return Promise.reject(new Error(this._rpcError(err, "PIN login failed.")));
                     }
                 },
-                onCancel: () => finish(false),
+                onCancel: () => {
+                    finish(false);
+                    if (required) {
+                        this.closeWindow();
+                    }
+                },
                 required: !!required,
             });
         });

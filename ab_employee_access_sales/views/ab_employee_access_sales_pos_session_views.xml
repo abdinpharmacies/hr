@@ -54,17 +54,6 @@
                             </group>
                         </group>
                         <notebook>
-                            <page string="Approvals">
-                                <field name="approval_ids" readonly="1">
-                                    <list>
-                                        <field name="approved_at"/>
-                                        <field name="operation_type"/>
-                                        <field name="manager_employee_id"/>
-                                        <field name="state"/>
-                                        <field name="used_at" optional="show"/>
-                                    </list>
-                                </field>
-                            </page>
                             <page string="Operations">
                                 <field name="operation_log_ids" readonly="1">
                                     <list create="0" delete="0">

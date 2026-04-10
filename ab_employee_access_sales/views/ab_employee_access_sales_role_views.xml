@@ -8,13 +8,11 @@
                 <list>
                     <field name="sequence" optional="show"/>
                     <field name="name"/>
-                    <field name="code"/>
-                    <field name="allow_sale" optional="show"/>
-                    <field name="allow_discount" optional="show"/>
-                    <field name="allow_cancel" optional="show"/>
-                    <field name="allow_change_price" optional="show"/>
-                    <field name="allow_manager_approval" optional="show"/>
+                    <field name="allow_pos_screen" optional="show"/>
+                    <field name="allow_cashier_screen" optional="show"/>
+                    <field name="allow_return_screen" optional="show"/>
                     <field name="idle_lock_seconds" optional="show"/>
+                    <field name="pin_rotation_days" optional="show"/>
                     <field name="active" optional="show"/>
                 </list>
             </field>
@@ -29,15 +27,12 @@
                         <group>
                             <group>
                                 <field name="name"/>
-                                <field name="code"/>
                                 <field name="sequence"/>
                                 <field name="active"/>
                             </group>
                             <group>
                                 <field name="idle_lock_seconds"/>
                                 <field name="pin_rotation_days"/>
-                                <field name="discount_percent_limit"/>
-                                <field name="discount_percent_with_manager_limit"/>
                             </group>
                         </group>
                         <notebook>
@@ -46,21 +41,6 @@
                                     <field name="allow_pos_screen"/>
                                     <field name="allow_cashier_screen"/>
                                     <field name="allow_return_screen"/>
-                                </group>
-                            </page>
-                            <page string="Operations">
-                                <group>
-                                    <field name="allow_sale"/>
-                                    <field name="allow_return"/>
-                                    <field name="allow_discount"/>
-                                    <field name="allow_cancel"/>
-                                    <field name="allow_change_price"/>
-                                    <field name="allow_manager_approval"/>
-                                </group>
-                                <group>
-                                    <field name="require_manager_for_return"/>
-                                    <field name="require_manager_for_cancel"/>
-                                    <field name="require_manager_for_price_change"/>
                                 </group>
                             </page>
                             <page string="Employees">
@@ -85,7 +65,6 @@
             <field name="arch" type="xml">
                 <search>
                     <field name="name"/>
-                    <field name="code"/>
                     <filter name="active_roles" string="Active" domain="[('active', '=', True)]"/>
                 </search>
             </field>

@@ -36,7 +36,6 @@ class AbSalesHrPosSession(models.Model):
     logout_at = fields.Datetime()
     unlock_count = fields.Integer(default=0)
 
-    approval_ids = fields.One2many("ab_employee_access_sales_approval", "session_id")
     operation_log_ids = fields.One2many("ab_employee_access_sales_operation_log", "session_id")
 
     _session_token_key = models.Constraint(

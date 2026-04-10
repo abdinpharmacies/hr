@@ -353,61 +353,6 @@
         </Dialog>
     </t>
 
-    <t t-name="ab_sales.CashierPinDialog">
-        <Dialog title="'Cashier PIN Login'" size="'md'">
-            <div class="d-flex flex-column gap-3">
-                <div>
-                    <label class="form-label">Employee</label>
-                    <ABMany2one
-                            relation="'ab_hr_employee'"
-                            value="state.employee"
-                            update="onEmployeeUpdate"
-                            placeholder="'Select employee...'"
-                            domain="() => employeeDomain()"
-                            canCreate="false"
-                            canCreateEdit="false"
-                            canQuickCreate="false"
-                            canOpen="false"
-                            canWrite="true"
-                            string="'Employee'"
-                    />
-                </div>
-                <div>
-                    <label class="form-label">PIN</label>
-                    <input class="form-control ab_masked_pin_input"
-                           type="text"
-                           name="ab_sales_cashier_pin"
-                           autocomplete="off"
-                           autocorrect="off"
-                           autocapitalize="off"
-                           spellcheck="false"
-                           data-lpignore="true"
-                           data-1p-ignore="true"
-                           data-bwignore="true"
-                           data-form-type="other"
-                           inputmode="numeric"
-                           maxlength="4"
-                           t-att-value="state.pin"
-                           t-on-input="onPinInput"
-                           t-on-keydown="onPinKeydown"
-                           placeholder="Enter PIN"/>
-                </div>
-                <div class="alert alert-danger py-2 mb-0" t-if="state.error">
-                    <t t-esc="state.error"/>
-                </div>
-                <div class="d-flex justify-content-end gap-2">
-                    <button class="btn btn-secondary" type="button" t-if="!props.required" t-on-click="cancel">
-                        Cancel
-                    </button>
-                    <button class="btn btn-primary" type="button" t-on-click="submit" t-att-disabled="state.loading">
-                        <t t-if="state.loading">Signing in...</t>
-                        <t t-else="">Login</t>
-                    </button>
-                </div>
-            </div>
-        </Dialog>
-    </t>
-
     <t t-name="ab_sales.CashierWalletDialog">
         <Dialog title="'Select Wallet'" size="'md'">
             <div class="d-flex flex-column gap-3">

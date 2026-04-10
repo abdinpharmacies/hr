@@ -1,6 +1,6 @@
 from unittest.mock import patch
 
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError
 from odoo.tests.common import TransactionCase
 
 
@@ -46,24 +46,12 @@ class TestAbSalesHrApi(TransactionCase):
 
         self.cashier_role = self.env["ab_employee_access_sales_role"].sudo().create({
             "name": "Cashier",
-            "code": "CASHIER",
-            "allow_sale": True,
-            "allow_discount": False,
-            "allow_change_price": False,
-            "allow_cancel": False,
-            "discount_percent_limit": 0.0,
-            "discount_percent_with_manager_limit": 20.0,
+            "allow_pos_screen": True,
         })
         self.manager_role = self.env["ab_employee_access_sales_role"].sudo().create({
             "name": "Manager",
-            "code": "MANAGER",
-            "allow_sale": True,
-            "allow_discount": True,
-            "allow_change_price": True,
-            "allow_cancel": True,
-            "allow_manager_approval": True,
-            "discount_percent_limit": 20.0,
-            "discount_percent_with_manager_limit": 20.0,
+            "allow_pos_screen": True,
+            "allow_return_screen": True,
         })
 
         self.cashier_employee = self.env["ab_hr_employee"].sudo().create({
@@ -234,68 +222,8 @@ class TestAbSalesHrApi(TransactionCase):
         self.assertEqual(header.employee_id, self.manager_employee)
         self.assertEqual(header.pos_hr_employee_id, self.cashier_employee)
 
-    def test_discount_requires_manager_approval(self):
-        login_payload = self._login_cashier()
-        pos_api = self.env["ab_sales_pos_api"].with_user(self.service_user)
-        model_cls = type(self.env["ab_sales_header"])
-
-        with self.assertRaises(UserError):
-            pos_api.pos_submit({
-                "header": {
-                    "store_id": self.store.id,
-                    "description": "Needs approval",
-                    "pos_client_token": "tok_discount_fail",
-                },
-                "lines": [
-                    {
-                        "product_id": self.product.id,
-                        "qty_str": "1",
-                        "sell_price": 80.0,
-                        "uom_id": self.product.uom_id.id,
-                    }
-                ],
-                "pos_hr_session_token": login_payload["token"],
-            })
-
-        approval_payload = self.env["ab_employee_access_sales_pos_api"].with_user(
-            self.service_user).request_manager_approval(
-            session_token=login_payload["token"],
-            manager_code=self.manager_employee.barcode,
-            manager_pin="9999",
-            operation_type="discount",
-            details={"product_id": self.product.id, "discount_percent": 20.0},
-        )
-
-        with patch.object(model_cls, "action_submit", autospec=True, side_effect=self._mock_action_submit):
-            result = pos_api.pos_submit({
-                "header": {
-                    "store_id": self.store.id,
-                    "description": "Approved discount",
-                    "pos_client_token": "tok_discount_ok",
-                },
-                "lines": [
-                    {
-                        "product_id": self.product.id,
-                        "qty_str": "1",
-                        "sell_price": 80.0,
-                        "uom_id": self.product.uom_id.id,
-                    }
-                ],
-                "pos_hr_session_token": login_payload["token"],
-                "pos_hr_approval_tokens": [approval_payload["approval_token"]],
-            })
-
-        header = self.env["ab_sales_header"].sudo().browse(result["id"])
-        self.assertEqual(header.pos_hr_employee_id, self.cashier_employee)
-
-        approval = self.env["ab_employee_access_sales_approval"].sudo().search([
-            ("approval_token", "=", approval_payload["approval_token"]),
-        ], limit=1)
-        self.assertEqual(approval.state, "used")
-
     def test_role_creation_requires_manager_group(self):
         with self.assertRaises(AccessError):
             self.env["ab_employee_access_sales_role"].with_user(self.normal_user).create({
                 "name": "Forbidden Role",
-                "code": "FORBIDDEN",
             })

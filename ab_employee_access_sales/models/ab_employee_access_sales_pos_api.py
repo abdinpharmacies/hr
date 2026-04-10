@@ -1,7 +1,6 @@
 import json
-import secrets
 
-from odoo import api, fields, models, _
+from odoo import api, models, _
 from odoo.exceptions import UserError
 from odoo.http import request
 
@@ -165,22 +164,6 @@ class AbSalesHrPosApi(models.TransientModel):
         return True
 
     @api.model
-    def _approval_records(self, session, operation_types=None, tokens=None):
-        session = session.sudo().exists()[:1]
-        if not session:
-            return self.env["ab_employee_access_sales_approval"]
-        domain = [
-            ("session_id", "=", session.id),
-            ("state", "=", "approved"),
-            ("expires_at", ">", fields.Datetime.now()),
-        ]
-        if operation_types:
-            domain.append(("operation_type", "in", list(operation_types)))
-        if tokens:
-            domain.append(("approval_token", "in", list(tokens)))
-        return self.env["ab_employee_access_sales_approval"].sudo().search(domain)
-
-    @api.model
     def pos_bootstrap(self, session_token=False, store_id=False, device_uid="", device_name=""):
         stores = self.env["ab_store"].sudo().search(self._allowed_service_store_domain(), order="name")
         session_payload = False
@@ -316,52 +299,6 @@ class AbSalesHrPosApi(models.TransientModel):
         session = self._get_session(session_token, states=["active"])
         session.mark_activity()
         return session.payload()
-
-    @api.model
-    def request_manager_approval(self, session_token, manager_code, manager_pin, operation_type, details=None):
-        session = self._get_session(session_token, states=["active"])
-        profile = session._get_pos_profile()
-        if not profile:
-            raise UserError(_("Employee POS profile is missing."))
-        manager_profile = self.env["ab_employee_access"].sudo()._find_by_employee_code(manager_code).exists()
-        manager = manager_profile.employee_id
-        if not manager_profile or not manager or not manager_profile.check_pos_pin(manager_pin):
-            raise UserError(_("Manager code or PIN is invalid."))
-        if not manager_profile._is_store_allowed_for_pos(session.store_id):
-            raise UserError(_("Manager is not allowed to approve in this store."))
-
-        manager_permissions = manager_profile._effective_pos_permissions()
-        if not manager_permissions.get("allow_manager_approval"):
-            raise UserError(_("This employee is not allowed to approve sensitive operations."))
-
-        approval = self.env["ab_employee_access_sales_approval"].sudo().create({
-            "approval_token": secrets.token_urlsafe(18),
-            "session_id": session.id,
-            "profile_id": profile.id,
-            "shift_id": session.shift_id.id,
-            "store_id": session.store_id.id,
-            "service_user_id": session.service_user_id.id,
-            "employee_id": session.employee_id.id,
-            "manager_employee_id": manager.id,
-            "operation_type": operation_type,
-            "details_json": json.dumps(details or {}, ensure_ascii=False),
-            "expires_at": fields.Datetime.add(fields.Datetime.now(), minutes=5),
-        })
-        self._log_operation(
-            "manager_approval",
-            session.employee_id,
-            profile=profile,
-            session=session,
-            manager_employee=manager,
-            status="success",
-            details={"operation_type": operation_type, "approval_token": approval.approval_token},
-        )
-        return {
-            "approval_token": approval.approval_token,
-            "expires_at": approval.expires_at,
-            "manager_employee_id": manager.id,
-            "manager_name": manager.display_name or manager.name or "",
-        }
 
     @api.model
     def log_operation(self, session_token, operation_type, status="success", details=None, header_id=False):

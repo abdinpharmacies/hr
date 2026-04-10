@@ -29,7 +29,6 @@ class AbSalesHrOperationLog(models.Model):
             ("price_change", "Price Change"),
             ("discount", "Discount"),
             ("cancel", "Cancel"),
-            ("manager_approval", "Manager Approval"),
             ("heartbeat", "Heartbeat"),
         ],
         required=True,

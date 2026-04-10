@@ -3,7 +3,7 @@
     "version": "19.0.1.0.0",
     "license": "LGPL-3",
     "category": "AbdinSupplyChain",
-    "summary": "Branch service-user POS with employee PIN, roles, shifts, approvals, and audit logs.",
+    "summary": "Branch service-user POS with employee PIN, roles, shifts, and audit logs.",
     "depends": [
         "web",
         "ab_widgets",
@@ -18,7 +18,6 @@
         "views/ab_employee_access_sales_role_views.xml",
         "views/ab_employee_access_sales_shift_views.xml",
         "views/ab_employee_access_sales_pos_session_views.xml",
-        "views/ab_employee_access_sales_approval_views.xml",
         "views/ab_employee_access_sales_operation_log_views.xml",
         "views/ab_hr_employee_views.xml",
         "views/ab_store_views.xml",

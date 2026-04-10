@@ -44,8 +44,6 @@
                                 <field name="pos_allowed_store_ids" widget="many2many_tags"/>
                             </group>
                             <group string="Security Limits">
-                                <field name="pos_discount_percent_limit"/>
-                                <field name="pos_discount_percent_with_manager_limit"/>
                                 <field name="pos_idle_lock_seconds"/>
                                 <field name="pos_pin_rotation_days"/>
                             </group>
@@ -59,21 +57,6 @@
                                 <field name="pos_allow_pos_screen"/>
                                 <field name="pos_allow_cashier_screen"/>
                                 <field name="pos_allow_return_screen"/>
-                            </group>
-                            <group string="Custom Operations">
-                                <field name="pos_allow_sale"/>
-                                <field name="pos_allow_return"/>
-                                <field name="pos_allow_discount"/>
-                                <field name="pos_allow_cancel"/>
-                                <field name="pos_allow_change_price"/>
-                                <field name="pos_allow_manager_approval"/>
-                            </group>
-                        </group>
-                        <group invisible="pos_use_custom_permissions == False">
-                            <group string="Approval Rules">
-                                <field name="pos_require_manager_for_return"/>
-                                <field name="pos_require_manager_for_cancel"/>
-                                <field name="pos_require_manager_for_price_change"/>
                             </group>
                         </group>
                     </sheet>
