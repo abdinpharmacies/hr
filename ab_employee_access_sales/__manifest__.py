@@ -1,0 +1,36 @@
+{
+    "name": "Ab Sales HR",
+    "version": "19.0.1.0.0",
+    "license": "LGPL-3",
+    "category": "AbdinSupplyChain",
+    "summary": "Branch service-user POS with employee PIN, roles, shifts, approvals, and audit logs.",
+    "depends": [
+        "web",
+        "ab_widgets",
+        "ab_sales_cashier",
+        "ab_employee_access",
+    ],
+    "data": [
+        "security/security_groups.xml",
+        "security/ir.model.access.csv",
+        "security/record_rules.xml",
+        "views/menus.xml",
+        "views/ab_employee_access_sales_role_views.xml",
+        "views/ab_employee_access_sales_shift_views.xml",
+        "views/ab_employee_access_sales_pos_session_views.xml",
+        "views/ab_employee_access_sales_approval_views.xml",
+        "views/ab_employee_access_sales_operation_log_views.xml",
+        "views/ab_hr_employee_views.xml",
+        "views/ab_store_views.xml",
+        "views/ab_sales_header_views.xml",
+    ],
+    "assets": {
+        "web.assets_backend": [
+            "ab_employee_access_sales/static/src/pos/**/*.js",
+            "ab_employee_access_sales/static/src/pos/**/*.xml",
+            "ab_employee_access_sales/static/src/pos/**/*.scss",
+        ],
+    },
+    "installable": True,
+    "application": False,
+}

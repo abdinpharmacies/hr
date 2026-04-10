@@ -49,7 +49,7 @@ class TestCashierApi(TransactionCase):
             "groups_id": [(6, 0, [group_user.id])],
         })
 
-        self.cashier_role = self.env["ab_sales_hr_role"].sudo().create({
+        self.cashier_role = self.env["ab_employee_access_sales_role"].sudo().create({
             "name": "Cashier Window Role",
             "code": "CASHIER-WINDOW",
             "allow_pos_screen": True,
@@ -171,12 +171,12 @@ class TestCashierApi(TransactionCase):
         session_token = self._login_cashier(api)
         model_cls = type(api)
         with patch.object(
-            model_cls,
-            "_fetch_store_wallets_from_bconnect",
-            return_value=[
-                {"id": 11, "name": "Main Wallet", "balance": 1000.0},
-                {"id": 12, "name": "Second Wallet", "balance": 50.0},
-            ],
+                model_cls,
+                "_fetch_store_wallets_from_bconnect",
+                return_value=[
+                    {"id": 11, "name": "Main Wallet", "balance": 1000.0},
+                    {"id": 12, "name": "Second Wallet", "balance": 50.0},
+                ],
         ):
             payload = api.get_store_wallets(store_id=self.store.id, session_token=session_token)
             self.assertEqual(payload["default_wallet_id"], 11)
