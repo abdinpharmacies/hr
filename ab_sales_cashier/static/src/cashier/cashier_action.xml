@@ -129,17 +129,7 @@
                     </div>
 
                     <div class="ab_cashier_invoice_list" t-att-data-version="state.listVersion">
-                        <t t-if="state.requirePinLogin and !state.isAuthenticated">
-                            <div class="ab_cashier_empty">
-                                <div>Cashier PIN login is required.</div>
-                                <button class="btn btn-sm btn-primary mt-2"
-                                        type="button"
-                                        t-on-click="openPinLoginDialog">
-                                    Login With PIN
-                                </button>
-                            </div>
-                        </t>
-                        <t t-elif="!state.selectedStoreId">
+                        <t t-if="!state.selectedStoreId">
                             <div class="ab_cashier_empty">
                                 <div>Select a store from the header field to load pending invoices.</div>
                             </div>
@@ -316,6 +306,33 @@
                             <span>F9 أو Ctrl+P للطباعة</span>
                             <span>Esc لإلغاء الاختيار</span>
             </footer>
+                    </div>
+                    <div class="ab_cashier_login_overlay" t-if="showLoginOverlay">
+                        <AbEmployeeAccessLoginPanel
+                                title="'Employee Login'"
+                                subtitle="cashierLoginPanelSubtitle()"
+                                showClose="true"
+                                onClose.bind="closeCashierLoginOverlay"
+                                showScreen="true"
+                                employee="cashierLoginPanelEmployeeValue()"
+                                pin="cashierLoginPanelPinValue()"
+                                error="state.loginError"
+                                loading="state.loginLoading"
+                                showEmployee="true"
+                                showCancel="false"
+                                required="true"
+                                submitLabel="'Employee Login'"
+                                loadingLabel="'Signing in...'"
+                                employeeLabel="'Employee'"
+                                pinLabel="'PIN'"
+                                employeePlaceholder="'Select employee...'"
+                                pinPlaceholder="'Enter PIN'"
+                                pinInputName="'ab_sales_cashier_pin'"
+                                onSubmit.bind="submitCashierLoginPanel"
+                                onEmployeeUpdate.bind="onCashierLoginEmployeeUpdate"
+                                onPinInput.bind="cashierLoginPanelPinInput"
+                                onPinKeydown.bind="cashierLoginPanelPinKeydown"
+                        />
                     </div>
                 </div>
                 <div class="o_ab_sales_pos_window_resizer" t-on-pointerdown="onWindowResizeStart"/>
