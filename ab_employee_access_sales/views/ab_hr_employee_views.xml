@@ -5,8 +5,9 @@
             <field name="name">ab_employee_access.list</field>
             <field name="model">ab_employee_access</field>
             <field name="arch" type="xml">
-                <list>
-                    <field name="employee_id"/>
+                <list multi_edit="1">
+                    <field name="costcenter_id"/>
+                    <field name="employee_id" force_save="1"/>
                     <field name="department_id" optional="show"/>
                     <field name="job_id" optional="show"/>
                     <field name="pos_role_id" optional="show"/>
@@ -24,7 +25,8 @@
                     <sheet>
                         <group>
                             <group>
-                                <field name="employee_id"/>
+                                <field name="costcenter_id"/>
+                                <field name="employee_id" force_save="1"/>
                                 <field name="department_id"/>
                                 <field name="job_id"/>
                             </group>

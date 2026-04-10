@@ -10,7 +10,10 @@ class AbEmployeeAccess(models.Model):
     _order = "employee_id, id"
     _rec_name = "employee_id"
 
-    employee_id = fields.Many2one("ab_hr_employee", required=True, index=True, ondelete="restrict")
+    costcenter_id = fields.Many2one("ab_costcenter", required=True)
+    employee_id = fields.Many2one("ab_hr_employee", compute='_compute_employee_id', store=True, index=True,
+                                  readonly=False, ondelete="restrict")
+    
     employee_name = fields.Char(related="employee_id.name", string="Employee Name", readonly=True)
     department_id = fields.Many2one(related="employee_id.department_id", readonly=True)
     job_id = fields.Many2one(related="employee_id.job_id", readonly=True)
@@ -58,6 +61,13 @@ class AbEmployeeAccess(models.Model):
         "UNIQUE(employee_id)",
         "Each employee can only have one POS HR profile.",
     )
+
+    @api.depends('costcenter_id')
+    def _compute_employee_id(self):
+        for rec in self:
+            if rec.costcenter_id:
+                rec.employee_id = self.env['ab_hr_employee'].search([('costcenter_id', '=', rec.costcenter_id.id)],
+                                                                    limit=1).id
 
     @api.model
     def _generate_pos_pin(self):
