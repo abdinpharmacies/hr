@@ -1,30 +1,30 @@
 /** @odoo-module **/
 
-import { Component } from "@odoo/owl";
-import { useChildRef } from "@web/core/utils/hooks";
-import { Many2XAutocomplete } from "@web/views/fields/relational_utils";
+import {Component} from "@odoo/owl";
+import {useChildRef} from "@web/core/utils/hooks";
+import {Many2XAutocomplete} from "@web/views/fields/relational_utils";
 
 export class ABMany2one extends Component {
     static template = "ab_widgets.ABMany2one";
-    static components = { Many2XAutocomplete };
+    static components = {Many2XAutocomplete};
     static props = {
         relation: String,
-        value: { type: [Object, Boolean], optional: true },
-        update: { type: Function, optional: true },
-        onUpdate: { type: Function, optional: true },
-        domain: { type: [Function, Array], optional: true },
-        context: { type: Object, optional: true },
-        placeholder: { type: String, optional: true },
-        string: { type: String, optional: true },
-        canCreate: { type: Boolean, optional: true },
-        canCreateEdit: { type: Boolean, optional: true },
-        canQuickCreate: { type: Boolean, optional: true },
-        canOpen: { type: Boolean, optional: true },
-        canWrite: { type: Boolean, optional: true },
-        searchThreshold: { type: Number, optional: true },
-        searchMoreLabel: { type: String, optional: true },
-        nameCreateField: { type: String, optional: true },
-        quickCreate: { type: Function, optional: true },
+        value: {type: [Object, Boolean], optional: true},
+        update: {type: Function, optional: true},
+        onUpdate: {type: Function, optional: true},
+        domain: {type: [Function, Array], optional: true},
+        context: {type: Object, optional: true},
+        placeholder: {type: String, optional: true},
+        string: {type: String, optional: true},
+        canCreate: {type: Boolean, optional: true},
+        canCreateEdit: {type: Boolean, optional: true},
+        canQuickCreate: {type: Boolean, optional: true},
+        canOpen: {type: Boolean, optional: true},
+        canWrite: {type: Boolean, optional: true},
+        searchThreshold: {type: Number, optional: true},
+        searchMoreLabel: {type: String, optional: true},
+        nameCreateField: {type: String, optional: true},
+        quickCreate: {type: Function, optional: true},
     };
 
     setup() {
@@ -90,9 +90,10 @@ export class ABMany2one extends Component {
             context: this.props.context || {},
             getDomain: this.getDomain,
             nameCreateField: this.props.nameCreateField || "name",
-            setInputFloats: () => {},
+            setInputFloats: () => {
+            },
             autocomplete_container: this.autocompleteContainerRef,
-            kanbanViewId: false,
+            // kanbanViewId: false, // Invalid props for component 'Many2XAutocomplete': unknown key 'kanbanViewId'
             searchLimit: this.props.searchThreshold || 7,
             searchMoreLimit: 320,
         };
