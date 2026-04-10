@@ -2,7 +2,8 @@
 
 from datetime import datetime
 
-from odoo import api, fields, models, _
+from odoo import api, fields, models
+from odoo.tools.translate import _
 from odoo.exceptions import AccessError, UserError
 
 PARAM_STR = "?"
@@ -1213,7 +1214,7 @@ class AbSalesCashierApi(models.TransientModel):
         invoice_id = self._safe_int(invoice_id, 0)
         if not invoice_id:
             raise UserError(_("Invalid invoice id."))
-        _, _, store = self._resolve_cashier_context(
+        __, __, store = self._resolve_cashier_context(
             session_token=session_token,
             store_id=store_id,
             require_connection=True,
@@ -1247,7 +1248,7 @@ class AbSalesCashierApi(models.TransientModel):
         if not invoice_id:
             raise UserError(_("Invalid invoice id."))
         document_type = self._normalize_document_type(document_type)
-        _, _, store = self._resolve_cashier_context(
+        __, __, store = self._resolve_cashier_context(
             session_token=session_token,
             store_id=store_id,
             require_connection=False,
@@ -1299,7 +1300,7 @@ class AbSalesCashierApi(models.TransientModel):
         invoice_id = self._safe_int(invoice_id, 0)
         if not invoice_id:
             raise UserError(_("Invalid invoice id."))
-        session, _, store = self._resolve_cashier_context(
+        session, __, store = self._resolve_cashier_context(
             session_token=session_token,
             store_id=store_id,
             require_connection=True,
