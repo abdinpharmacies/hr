@@ -6,7 +6,7 @@ from datetime import datetime, time
 from types import SimpleNamespace
 
 from odoo import _, api, fields, models
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import UserError
 
 
 class AbSalesUiApiBillWizardInherit(models.TransientModel):
@@ -1087,12 +1087,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         record_type, header = self._bill_wizard_get_record_from_ref(header_id)
         if record_type != "sale":
             raise UserError("Return action is available for sales bills only.")
-        if not header.eplus_serial:
-            raise UserError("This bill has no ePlus serial.")
-        try:
-            return header.action_open_sales_return()
-        except AccessError:
-            raise UserError("You do not have access to sales return yet.")
+        return self.env["ab_sales_return_ui_api"].open_from_sale_header(header.id)
 
     @api.model
     def bill_wizard_render_print_text(self, header_id, print_format="a4"):

@@ -41,6 +41,8 @@
             'ab_sales/static/src/pos/**/*.js',
             'ab_sales/static/src/pos/**/*.xml',
             'ab_sales/static/src/pos/**/*.scss',
+            'ab_sales/static/src/sales_return/**/*.js',
+            'ab_sales/static/src/sales_return/**/*.xml',
         ],
     },
 
