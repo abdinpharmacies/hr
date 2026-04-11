@@ -228,3 +228,13 @@ class AbSalesReturnUiApi(models.TransientModel):
         header = self._get_return_header(return_header_id)
         header.action_push_to_eplus_return()
         return self.get_state(header.id)
+
+    @api.model
+    def abandon_return(self, return_header_id):
+        header = self.env["ab_sales_return_header"].browse(int(return_header_id or 0)).exists()
+        if not header:
+            return {"deleted": False}
+        if header.status != "prepending":
+            return {"deleted": False, "status": header.status}
+        header.unlink()
+        return {"deleted": True}

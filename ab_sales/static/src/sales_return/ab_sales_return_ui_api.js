@@ -2,7 +2,7 @@
 
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
-import { Component, onWillStart, useState } from "@odoo/owl";
+import { Component, onWillDestroy, onWillStart, useState } from "@odoo/owl";
 
 class AbSalesReturnUiApiAction extends Component {
     static template = "ab_sales.AbSalesReturnUiApiAction";
@@ -25,6 +25,8 @@ class AbSalesReturnUiApiAction extends Component {
             record: null,
             notesDraft: "",
         });
+        this._abandonRequested = false;
+        this._destroyCleanupStarted = false;
 
         this.load = this.load.bind(this);
         this.close = this.close.bind(this);
@@ -40,6 +42,10 @@ class AbSalesReturnUiApiAction extends Component {
 
         onWillStart(async () => {
             await this.load();
+        });
+
+        onWillDestroy(() => {
+            this._abandonOnDestroy();
         });
     }
 
@@ -84,7 +90,43 @@ class AbSalesReturnUiApiAction extends Component {
     }
 
     async close() {
+        await this._abandonReturn();
         await this.action.doAction({ type: "ir.actions.act_window_close" });
+    }
+
+    _shouldAbandonReturn() {
+        return Boolean(
+            this.returnHeaderId &&
+            this.state.record &&
+            this.state.record.status === "prepending"
+        );
+    }
+
+    async _abandonReturn() {
+        if (!this._shouldAbandonReturn() || this._abandonRequested) {
+            return;
+        }
+        this._abandonRequested = true;
+        try {
+            await this.orm.call("ab_sales_return_ui_api", "abandon_return", [], {
+                return_header_id: this.returnHeaderId,
+            });
+        } catch {
+            this._abandonRequested = false;
+        }
+    }
+
+    _abandonOnDestroy() {
+        if (!this._shouldAbandonReturn() || this._destroyCleanupStarted || this._abandonRequested) {
+            return;
+        }
+        this._destroyCleanupStarted = true;
+        this._abandonRequested = true;
+        Promise.resolve(
+            this.orm.call("ab_sales_return_ui_api", "abandon_return", [], {
+                return_header_id: this.returnHeaderId,
+            })
+        ).catch(() => {});
     }
 
     async _runAction(method, fallbackMessage, params = {}, successMessage = "") {
