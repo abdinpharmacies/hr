@@ -77,13 +77,5 @@
             <field name="search_view_id" ref="view_ab_employee_access_sales_role_search"/>
         </record>
 
-        <menuitem
-                id="menu_ab_employee_access_sales_role"
-                name="Roles"
-                parent="menu_ab_employee_access_sales_config"
-                action="action_ab_employee_access_sales_role"
-                sequence="10"
-                groups="ab_employee_access_sales.group_ab_employee_access_sales_manager"
-        />
     </data>
 </odoo>

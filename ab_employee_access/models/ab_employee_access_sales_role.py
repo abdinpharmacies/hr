@@ -7,7 +7,7 @@ class AbSalesHrRole(models.Model):
 
     name = fields.Char(required=True)
     active = fields.Boolean(default=True)
-
+    sequence = fields.Integer(default=10)
     allow_pos_screen = fields.Boolean(default=True)
     allow_cashier_screen = fields.Boolean(default=False)
     allow_return_screen = fields.Boolean(default=False)
