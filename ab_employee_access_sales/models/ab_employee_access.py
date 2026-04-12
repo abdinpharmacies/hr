@@ -11,7 +11,6 @@ class AbEmployeeAccess(models.Model):
         groups="ab_employee_access_sales.group_ab_employee_access_sales_manager"
     )
 
-    pos_role_id = fields.Many2one("ab_employee_access_sales_role", string="POS Role")
     pos_session_ids = fields.One2many("ab_employee_access_sales_pos_session", "profile_id")
     pos_operation_log_ids = fields.One2many("ab_employee_access_sales_operation_log", "profile_id")
 
