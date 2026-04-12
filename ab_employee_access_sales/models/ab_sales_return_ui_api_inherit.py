@@ -7,7 +7,7 @@ class AbSalesReturnUiApi(models.TransientModel):
 
     @api.model
     def _validate_return_employee_session(self, return_header_id, session_token, states=None):
-        token = str(session_token or "").strip()
+        token = str(session_token or self.env.context.get("ab_return_session_token") or "").strip()
         if not token:
             raise UserError(_("Employee login is required."))
 
@@ -44,29 +44,45 @@ class AbSalesReturnUiApi(models.TransientModel):
     @api.model
     def save_notes(self, return_header_id, notes="", session_token=False):
         self._validate_return_employee_session(return_header_id, session_token, states=["active"])
-        return super().save_notes(return_header_id, notes=notes)
+        return super(AbSalesReturnUiApi, self.with_context(ab_return_session_token=str(session_token or "").strip())).save_notes(
+            return_header_id,
+            notes=notes,
+        )
 
     @api.model
     def update_line(self, return_header_id, line_id, qty_str=None, uom_id=False, session_token=False):
         self._validate_return_employee_session(return_header_id, session_token, states=["active"])
-        return super().update_line(return_header_id, line_id, qty_str=qty_str, uom_id=uom_id)
+        return super(AbSalesReturnUiApi, self.with_context(ab_return_session_token=str(session_token or "").strip())).update_line(
+            return_header_id,
+            line_id,
+            qty_str=qty_str,
+            uom_id=uom_id,
+        )
 
     @api.model
     def reload_lines(self, return_header_id, session_token=False):
         self._validate_return_employee_session(return_header_id, session_token, states=["active"])
-        return super().reload_lines(return_header_id)
+        return super(AbSalesReturnUiApi, self.with_context(ab_return_session_token=str(session_token or "").strip())).reload_lines(
+            return_header_id
+        )
 
     @api.model
     def clear_lines(self, return_header_id, session_token=False):
         self._validate_return_employee_session(return_header_id, session_token, states=["active"])
-        return super().clear_lines(return_header_id)
+        return super(AbSalesReturnUiApi, self.with_context(ab_return_session_token=str(session_token or "").strip())).clear_lines(
+            return_header_id
+        )
 
     @api.model
     def set_pending(self, return_header_id, session_token=False):
         self._validate_return_employee_session(return_header_id, session_token, states=["active"])
-        return super().set_pending(return_header_id)
+        return super(AbSalesReturnUiApi, self.with_context(ab_return_session_token=str(session_token or "").strip())).set_pending(
+            return_header_id
+        )
 
     @api.model
     def push_to_eplus(self, return_header_id, session_token=False):
         self._validate_return_employee_session(return_header_id, session_token, states=["active"])
-        return super().push_to_eplus(return_header_id)
+        return super(AbSalesReturnUiApi, self.with_context(ab_return_session_token=str(session_token or "").strip())).push_to_eplus(
+            return_header_id
+        )
