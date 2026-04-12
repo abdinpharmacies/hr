@@ -62,6 +62,8 @@ class AbEmployeeAccess(models.Model):
         "Each employee can only have one POS HR profile.",
     )
 
+    pos_role_id = fields.Many2one("ab_employee_access_sales_role", string="POS Role")
+
     @api.depends('costcenter_id')
     def _compute_employee_id(self):
         for rec in self:
