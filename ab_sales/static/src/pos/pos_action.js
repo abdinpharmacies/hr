@@ -398,9 +398,9 @@ class AbSalesPosSubmitDialog extends Component {
                 errors.customer_insurance_number = true;
             }
         }
-        if (this.state.is_delivery && !this.state.employee_delivery?.id) {
-            errors.employee_delivery = true;
-        }
+        // if (this.state.is_delivery && !this.state.employee_delivery?.id) {
+        //     errors.employee_delivery = true;
+        // }
         this.state.errors = errors;
         this.state.message = Object.keys(errors).length
             ? "Please fill the required fields."

@@ -744,6 +744,25 @@ class AbdinSalesHeader(models.Model):
                         employee.with_context(replication=True).sudo().costcenter_id.eplus_serial = eplus_emp_id
         return eplus_emp_id
 
+    @api.model
+    def _get_employee_delivery_id(self, employee=False):
+        employee_delivery_id = None
+        Employee = self.env["ab_hr_employee"].sudo()
+        if employee:
+            if hasattr(employee, "ids"):
+                employee = employee.sudo().exists()[:1]
+            else:
+                try:
+                    employee = Employee.browse(int(employee)).exists()
+                except Exception:
+                    employee = Employee.browse()
+        else:
+            employee = self.employee_delivery_id.sudo().exists()[:1] if self.employee_delivery_id else Employee.browse()
+
+        if employee and employee.costcenter_id and employee.costcenter_id.eplus_serial:
+            employee_delivery_id = employee.costcenter_id.eplus_serial
+        return employee_delivery_id
+
     def _get_pc_name(self):
         return self.env.user.login or 'ODOO'
 
@@ -1277,7 +1296,7 @@ class AbdinSalesHeader(models.Model):
             address,
             tel,
             contact,
-            None,
+            rec._get_employee_delivery_id(rec.employee_delivery_id),
             cust_id_eplus,
             emp_code,
             None,
