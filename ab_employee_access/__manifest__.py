@@ -9,7 +9,9 @@
         "web",
         "ab_widgets",
     ],
-    "data": [],
+    "data": [
+        'security/ir.model.access.csv'
+    ],
     "assets": {
         "web.assets_backend": [
             "ab_employee_access/static/src/login/**/*.js",
