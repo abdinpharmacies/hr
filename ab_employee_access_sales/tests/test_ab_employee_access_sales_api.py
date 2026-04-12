@@ -68,6 +68,13 @@ class TestAbSalesHrApi(TransactionCase):
             "name": "Manager Employee",
             "barcode": "MGR900",
         })
+        self.manager_costcenter = self.env["ab_costcenter"].sudo().create({
+            "name": "Manager Costcenter",
+            "code": "MGR-900",
+            "bc_id": 900,
+            "eplus_serial": 700900,
+        })
+        self.manager_employee.write({"costcenter_id": self.manager_costcenter.id})
         self.manager_profile = self.env["ab_employee_access"].sudo().create({
             "employee_id": self.manager_employee.id,
             "pos_pin": "9999",
@@ -152,6 +159,21 @@ class TestAbSalesHrApi(TransactionCase):
         session = self.env["ab_employee_access_sales_pos_session"].sudo().browse(payload["session_id"])
         self.assertEqual(updated["store"]["id"], self.store_2.id)
         self.assertEqual(session.store_id, self.store_2)
+
+    def test_eplus_employee_uses_return_login_session_employee(self):
+        payload = self.env["ab_employee_access_sales_pos_api"].with_user(self.service_user).employee_login(
+            employee_id=self.manager_employee.id,
+            pin="9999",
+            store_id=self.store.id,
+            device_uid="RETURN_DEVICE",
+            device_name="Return Device",
+        )
+        header = self.env["ab_sales_header"].sudo().create({
+            "store_id": self.store.id,
+            "description": "Return employee test",
+        })
+        resolved = header.with_context(ab_return_session_token=payload["token"])._get_eplus_emp_id()
+        self.assertEqual(resolved, self.manager_costcenter.eplus_serial)
 
     def test_pos_submit_tracks_employee_session_and_log(self):
         login_payload = self._login_cashier()
