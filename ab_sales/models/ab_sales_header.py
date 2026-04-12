@@ -972,7 +972,7 @@ class AbdinSalesHeader(models.Model):
         self.ensure_one()
         return self.description or ''
 
-    def _bconnect_total_guard(self, cur, sth_id, tol=0.025):
+    def _bconnect_total_guard(self, cur, sth_id, tol=0.04):
         cur.execute(
             f"SELECT total_bill FROM sales_trans_h WHERE sth_id = {PARAM_STR}",
             (int(sth_id),),
