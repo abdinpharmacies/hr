@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import argparse
 import csv
+import os
 import subprocess
 import sys
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -284,6 +285,10 @@ def main():
         default="run_ssh",
         help="CSV column used to select rows for SSH (truthy: 1/true/yes/on/x, default: run_ssh)",
     )
+    parser.add_argument(
+        "--output-csv",
+        help="Path to output CSV file (default: servers_result.csv)",
+    )
 
     args = parser.parse_args()
 
@@ -308,6 +313,11 @@ def main():
         parser.error("--summary-column must not be empty")
     if not args.run_ssh_column:
         parser.error("--run-ssh-column must not be empty")
+
+    if args.output_csv is None:
+        # Create default output filename based on input filename
+        input_path = Path(args.servers_csv)
+        args.output_csv = str(input_path.with_name(f"{input_path.stem}_result{input_path.suffix}"))
 
     try:
         commands_template = load_commands_template()
@@ -450,7 +460,20 @@ def main():
             if csv_column not in extra_headers:
                 extra_headers.append(csv_column)
 
-    write_rows(args.servers_csv, rows, headers, extra_headers)
+    write_rows(args.output_csv, rows, headers, extra_headers)
+
+    # Open the result file
+    try:
+        if sys.platform == "win32":
+            os.startfile(args.output_csv)
+        elif sys.platform == "darwin":  # macOS
+            subprocess.run(["open", args.output_csv], check=False)
+        else:  # Linux and other Unix-like
+            subprocess.run(["xdg-open", args.output_csv], check=False)
+        log(f"Opened result file: {args.output_csv}")
+    except Exception as e:
+        log(f"Could not open result file automatically: {e}")
+        print(f"Result file saved to: {args.output_csv}")
 
     print("\n====== SUMMARY ======")
     all_ok = True
@@ -493,7 +516,7 @@ def main():
     print(
         f"TOTAL: {len(jobs)} | SELECTED: {selected_count} | OK: {ok_count} | FAILED: {failed_count} | SKIPPED: {skipped_count} | NOT_SELECTED: {not_selected_count}"
     )
-    print(f"CSV UPDATED: {args.servers_csv}")
+    print(f"RESULT CSV SAVED: {args.output_csv}")
     print("=====================")
 
     sys.exit(0 if all_ok else 1)
