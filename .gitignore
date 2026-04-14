@@ -5,7 +5,7 @@ venv/
 *.log
 *.db
 z_tools/commands.py
-z_tools/servers.csv
+z_tools/servers_result.csv
 z_tools/servers_ports.csv
 00_loop_bconnect_servers/*.log
 # The file containing environment variables
@@ -20,3 +20,4 @@ z_tools/.~lock*
 .vscode/
 *.sw*
 
+.aider*
