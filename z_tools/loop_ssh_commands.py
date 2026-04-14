@@ -287,7 +287,7 @@ def main():
     )
     parser.add_argument(
         "--output-csv",
-        help="Path to output CSV file (default: servers_result.csv)",
+        help="Path to output CSV file (default: overwrite input CSV file)",
     )
 
     args = parser.parse_args()
@@ -315,9 +315,8 @@ def main():
         parser.error("--run-ssh-column must not be empty")
 
     if args.output_csv is None:
-        # Create default output filename based on input filename
-        input_path = Path(args.servers_csv)
-        args.output_csv = str(input_path.with_name(f"{input_path.stem}_result{input_path.suffix}"))
+        # Default to overwriting the input CSV file
+        args.output_csv = args.servers_csv
 
     try:
         commands_template = load_commands_template()
@@ -470,10 +469,10 @@ def main():
             subprocess.run(["open", args.output_csv], check=False)
         else:  # Linux and other Unix-like
             subprocess.run(["xdg-open", args.output_csv], check=False)
-        log(f"Opened result file: {args.output_csv}")
+        log(f"Opened updated CSV file: {args.output_csv}")
     except Exception as e:
-        log(f"Could not open result file automatically: {e}")
-        print(f"Result file saved to: {args.output_csv}")
+        log(f"Could not open CSV file automatically: {e}")
+        print(f"CSV file updated: {args.output_csv}")
 
     print("\n====== SUMMARY ======")
     all_ok = True
@@ -516,7 +515,7 @@ def main():
     print(
         f"TOTAL: {len(jobs)} | SELECTED: {selected_count} | OK: {ok_count} | FAILED: {failed_count} | SKIPPED: {skipped_count} | NOT_SELECTED: {not_selected_count}"
     )
-    print(f"RESULT CSV SAVED: {args.output_csv}")
+    print(f"CSV FILE UPDATED: {args.output_csv}")
     print("=====================")
 
     sys.exit(0 if all_ok else 1)
