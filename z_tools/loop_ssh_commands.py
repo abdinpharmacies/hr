@@ -96,7 +96,9 @@ def is_marked_for_ssh(value: str):
     return marker in {"1", "true", "yes", "y", "on", "run", "x", "ssh"}
 
 
-def load_jobs_from_csv(csv_path: str, commands_template: str, run_ssh_column: str):
+def load_jobs_from_csv(csv_path: str, commands_template: str, run_ssh_column: str, 
+                       area_filter=None, server_pattern=None, select_all=False, 
+                       interactive=False, interactive_selection=None):
     csv_file = Path(csv_path)
     if not csv_file.is_file():
         raise ValueError(f"CSV file not found: {csv_file}")
@@ -104,6 +106,8 @@ def load_jobs_from_csv(csv_path: str, commands_template: str, run_ssh_column: st
     jobs = []
     rows = []
     headers = []
+    all_jobs = []  # Store all jobs before filtering for interactive mode
+    
     with csv_file.open(mode="r", encoding="utf-8-sig", newline="") as fh:
         reader = csv.DictReader(fh)
         seen = set()
@@ -141,19 +145,131 @@ def load_jobs_from_csv(csv_path: str, commands_template: str, run_ssh_column: st
             if not command:
                 raise ValueError(f"CSV line {line_no} produced empty command")
 
-            selected_for_ssh = is_marked_for_ssh(normalized.get(run_ssh_column, ""))
-            jobs.append({
-                "item": len(jobs) + 1,
+            # Apply filters
+            if area_filter and normalized.get("Area", "").strip() != area_filter:
+                continue
+                
+            if server_pattern:
+                import fnmatch
+                if not fnmatch.fnmatch(host, server_pattern):
+                    continue
+
+            selected_for_ssh = select_all or is_marked_for_ssh(normalized.get(run_ssh_column, ""))
+            
+            job_data = {
+                "item": len(all_jobs) + 1,
                 "host": host,
                 "command": command,
                 "row": normalized,
                 "selected_for_ssh": selected_for_ssh,
-            })
+            }
+            
+            all_jobs.append(job_data)
+            
+            # For non-interactive mode, add to jobs if selected
+            if not interactive and selected_for_ssh:
+                jobs.append(job_data)
+            # For interactive mode, we'll handle selection later
+            elif interactive:
+                jobs.append(job_data)
 
-    if not jobs:
+    if not all_jobs:
         raise ValueError("CSV does not contain any server rows")
+    
+    # Handle interactive selection
+    if interactive:
+        if interactive_selection is None:
+            # Display interactive menu
+            print("\n" + "="*60)
+            print("INTERACTIVE SERVER SELECTION")
+            print("="*60)
+            for i, job in enumerate(jobs, 1):
+                area = job["row"].get("Area", "")
+                name = job["row"].get("name", "")
+                print(f"{i:3d}. {job['host']:20s} | Area: {area:15s} | {name[:30]}")
+            
+            print("\nEnter server numbers to select (comma-separated, ranges like 1-5, or 'all'):")
+            selection_input = input("Selection: ").strip()
+            
+            if selection_input.lower() == 'all':
+                selected_indices = list(range(len(jobs)))
+            else:
+                selected_indices = parse_selection_input(selection_input, len(jobs))
+            
+            # Update selected_for_ssh based on interactive selection
+            for i, job in enumerate(jobs):
+                job["selected_for_ssh"] = (i in selected_indices)
+        else:
+            # Use provided selection
+            for i, job in enumerate(jobs):
+                job["selected_for_ssh"] = (i in interactive_selection)
+    
+    # For non-interactive mode, jobs already contains only selected ones
+    # For interactive mode, we need to filter out non-selected jobs
+    if interactive:
+        # Keep all jobs but mark selection status
+        pass
+    else:
+        # jobs already contains only selected ones
+        pass
 
     return jobs, rows, headers
+
+def parse_selection_input(input_str, max_items):
+    """Parse selection input like '1,3,5-8,10' into list of indices (0-based)"""
+    selected_indices = set()
+    parts = input_str.split(',')
+    for part in parts:
+        part = part.strip()
+        if not part:
+            continue
+        if '-' in part:
+            try:
+                start, end = part.split('-')
+                start_idx = int(start.strip()) - 1
+                end_idx = int(end.strip()) - 1
+                for i in range(start_idx, end_idx + 1):
+                    if 0 <= i < max_items:
+                        selected_indices.add(i)
+            except ValueError:
+                continue
+        else:
+            try:
+                idx = int(part) - 1
+                if 0 <= idx < max_items:
+                    selected_indices.add(idx)
+            except ValueError:
+                continue
+    return sorted(selected_indices)
+
+
+def show_filtering_menu():
+    print("\n" + "="*60)
+    print("FILTERING OPTIONS")
+    print("="*60)
+    print("1. --select-all (Run on all servers)")
+    print("2. --interactive (Interactive server selection)")
+    print("3. --area (Filter by area)")
+    print("4. --server-pattern (Filter by server name pattern)")
+    print("5. Use run_ssh column (Default behavior)")
+    print("6. Exit")
+    print("="*60)
+    return input("Enter your choice(s) (comma-separated, e.g., 1,3): ").strip()
+
+
+def get_available_areas(csv_path):
+    """Extract unique areas from the CSV file"""
+    areas = set()
+    try:
+        with open(csv_path, 'r', encoding='utf-8-sig') as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                area = row.get('Area', '').strip()
+                if area:
+                    areas.add(area)
+    except Exception:
+        pass
+    return sorted(list(areas))
 
 
 def write_rows(csv_path: str, rows, headers, extra_headers):
@@ -289,8 +405,89 @@ def main():
         "--output-csv",
         help="Path to output CSV file (default: overwrite input CSV file)",
     )
+    parser.add_argument(
+        "--area",
+        help="Filter servers by area (e.g., 'اسوان', 'القاهرة')",
+    )
+    parser.add_argument(
+        "--server-pattern",
+        help="Filter servers by name pattern (supports wildcards like 'abdin-1*')",
+    )
+    parser.add_argument(
+        "--select-all",
+        action="store_true",
+        help="Select all servers regardless of run_ssh column",
+    )
+    parser.add_argument(
+        "--interactive",
+        action="store_true",
+        help="Interactive server selection mode",
+    )
+    parser.add_argument(
+        "--no-menu",
+        action="store_true",
+        help="Skip the interactive filtering menu",
+    )
 
     args = parser.parse_args()
+
+    # Check if no filtering arguments were provided
+    no_filter_args = not any([
+        args.select_all,
+        args.interactive,
+        args.area,
+        args.server_pattern,
+        args.no_menu
+    ])
+    
+    # Show interactive menu if no filtering arguments were provided
+    if no_filter_args:
+        print("\nNo filtering options specified.")
+        choice_input = show_filtering_menu()
+        
+        if choice_input.lower() == '6':
+            print("Exiting...")
+            sys.exit(0)
+        
+        choices = [c.strip() for c in choice_input.split(',') if c.strip()]
+        
+        for choice in choices:
+            if choice == '1':
+                args.select_all = True
+                print("✓ Selected: --select-all")
+            elif choice == '2':
+                args.interactive = True
+                print("✓ Selected: --interactive")
+            elif choice == '3':
+                # Show available areas
+                areas = get_available_areas(args.servers_csv)
+                if areas:
+                    print("\nAvailable areas:")
+                    for i, area in enumerate(areas, 1):
+                        print(f"{i}. {area}")
+                    area_choice = input("\nEnter area number or name: ").strip()
+                    try:
+                        # Try to parse as number
+                        area_idx = int(area_choice) - 1
+                        if 0 <= area_idx < len(areas):
+                            args.area = areas[area_idx]
+                        else:
+                            args.area = area_choice
+                    except ValueError:
+                        args.area = area_choice
+                    print(f"✓ Selected: --area '{args.area}'")
+                else:
+                    print("No areas found in CSV file.")
+            elif choice == '4':
+                args.server_pattern = input("Enter server pattern (e.g., 'abdin-1*'): ").strip()
+                print(f"✓ Selected: --server-pattern '{args.server_pattern}'")
+            elif choice == '5':
+                print("✓ Selected: Using run_ssh column (default behavior)")
+                # No action needed, will use default behavior
+            else:
+                print(f"Warning: Invalid choice '{choice}' ignored")
+        
+        print()  # Add blank line for readability
 
     if args.concurrency < 1:
         parser.error("--concurrency must be >= 1")
@@ -315,13 +512,21 @@ def main():
         parser.error("--run-ssh-column must not be empty")
 
     if args.output_csv is None:
-        # Default to overwriting the input CSV file
-        args.output_csv = args.servers_csv
+        # Create a timestamp-based output filename
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        input_path = Path(args.servers_csv)
+        args.output_csv = str(input_path.with_name(f"{input_path.stem}_{timestamp}{input_path.suffix}"))
 
     try:
         commands_template = load_commands_template()
         jobs, rows, headers = load_jobs_from_csv(
-            args.servers_csv, commands_template, args.run_ssh_column
+            args.servers_csv, 
+            commands_template, 
+            args.run_ssh_column,
+            area_filter=args.area,
+            server_pattern=args.server_pattern,
+            select_all=args.select_all,
+            interactive=args.interactive
         )
     except ValueError as e:
         parser.error(str(e))
@@ -330,9 +535,22 @@ def main():
 
     results = {}
     stop_submitting = False
-    selected_indexes = [
-        index for index, job in enumerate(jobs) if job.get("selected_for_ssh")
-    ]
+    # For interactive mode, we need to handle selection differently
+    if args.interactive:
+        # In interactive mode, all jobs are in the list, but selected_for_ssh indicates selection
+        selected_indexes = [
+            index for index, job in enumerate(jobs) if job.get("selected_for_ssh")
+        ]
+    else:
+        # In non-interactive mode, jobs already contains only selected ones
+        selected_indexes = list(range(len(jobs)))
+    
+    # If no servers are selected, show a message and exit
+    if not selected_indexes:
+        print("\nNo servers selected for SSH execution.")
+        print("Use --select-all, --interactive, or ensure run_ssh column has truthy values.")
+        sys.exit(0)
+    
     jobs_iter = iter(selected_indexes)
 
     with ThreadPoolExecutor(max_workers=args.concurrency) as executor:
@@ -426,38 +644,44 @@ def main():
                 break
 
     extra_headers = [args.status_column, args.returncode_column, args.summary_column]
+    
+    # First, update all rows with default values
     for index, job in enumerate(jobs):
         row = job["row"]
+        
+        # Check if this job was selected for SSH
         if not job.get("selected_for_ssh"):
             row[args.status_column] = "NOT_SELECTED"
             row[args.returncode_column] = ""
-            row[args.summary_column] = (
-                f"Set {args.run_ssh_column}=1/yes/true/on/x to run SSH"
-            )
-            continue
+            if args.interactive or args.select_all or args.area or args.server_pattern:
+                row[args.summary_column] = "Filtered out by selection criteria"
+            else:
+                row[args.summary_column] = (
+                    f"Set {args.run_ssh_column}=1/yes/true/on/x to run SSH"
+                )
+        else:
+            # This job was selected for SSH
+            result = results.get(index)
+            
+            if not result:
+                row[args.status_column] = "SKIPPED"
+                row[args.returncode_column] = ""
+                row[args.summary_column] = ""
+            else:
+                rc = result["rc"]
+                row[args.status_column] = summarize_status(rc)
+                row[args.returncode_column] = str(rc)
+                row[args.summary_column] = format_summary_text(
+                    result.get("summary_notes", []), result.get("summary_kv", {})
+                )
 
-        result = results.get(index)
-
-        if not result:
-            row[args.status_column] = "SKIPPED"
-            row[args.returncode_column] = ""
-            row[args.summary_column] = ""
-            continue
-
-        rc = result["rc"]
-        row[args.status_column] = summarize_status(rc)
-        row[args.returncode_column] = str(rc)
-        row[args.summary_column] = format_summary_text(
-            result.get("summary_notes", []), result.get("summary_kv", {})
-        )
-
-        for key, values in result.get("summary_kv", {}).items():
-            csv_column = f"{args.summary_kv_prefix}{key}" if args.summary_kv_prefix else key
-            if not csv_column:
-                continue
-            row[csv_column] = " | ".join(values)
-            if csv_column not in extra_headers:
-                extra_headers.append(csv_column)
+                for key, values in result.get("summary_kv", {}).items():
+                    csv_column = f"{args.summary_kv_prefix}{key}" if args.summary_kv_prefix else key
+                    if not csv_column:
+                        continue
+                    row[csv_column] = " | ".join(values)
+                    if csv_column not in extra_headers:
+                        extra_headers.append(csv_column)
 
     write_rows(args.output_csv, rows, headers, extra_headers)
 
@@ -481,19 +705,39 @@ def main():
     failed_count = 0
     skipped_count = 0
     not_selected_count = 0
+    
+    # Count statistics
+    for index, job in enumerate(jobs):
+        if not job.get("selected_for_ssh"):
+            not_selected_count += 1
+        else:
+            selected_count += 1
+            if index in results:
+                rc = results[index]["rc"]
+                if rc == 0:
+                    ok_count += 1
+                else:
+                    failed_count += 1
+                    all_ok = False
+            else:
+                skipped_count += 1
+                all_ok = False
+    
+    # Print detailed results
     for index, job in enumerate(jobs):
         host = job["host"]
 
         if not job.get("selected_for_ssh"):
-            print(f"{host}: NOT_SELECTED")
-            not_selected_count += 1
+            if args.interactive or args.select_all or args.area or args.server_pattern:
+                # Don't print filtered out servers unless in verbose mode
+                pass
+            else:
+                print(f"{host}: NOT_SELECTED")
             continue
 
         selected_count += 1
         if index not in results:
             print(f"{host}: SKIPPED")
-            all_ok = False
-            skipped_count += 1
             continue
 
         rc = results[index]["rc"]
@@ -506,11 +750,6 @@ def main():
         else:
             print(f"{host}: {status}")
 
-        if rc == 0:
-            ok_count += 1
-        else:
-            failed_count += 1
-            all_ok = False
     print("---------------------")
     print(
         f"TOTAL: {len(jobs)} | SELECTED: {selected_count} | OK: {ok_count} | FAILED: {failed_count} | SKIPPED: {skipped_count} | NOT_SELECTED: {not_selected_count}"
