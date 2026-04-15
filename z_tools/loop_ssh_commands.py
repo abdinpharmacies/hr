@@ -96,9 +96,20 @@ def is_marked_for_ssh(value: str):
     return marker in {"1", "true", "yes", "y", "on", "run", "x", "ssh"}
 
 
+def parse_server_list_input(input_text):
+    """Parse server list input from various formats"""
+    server_names = []
+    # Replace commas with spaces and split
+    for part in input_text.replace(',', ' ').split():
+        server_name = part.strip()
+        if server_name:
+            server_names.append(server_name)
+    return server_names
+
+
 def load_jobs_from_csv(csv_path: str, commands_template: str, run_ssh_column: str, 
                        area_filter=None, server_pattern=None, select_all=False, 
-                       interactive=False, interactive_selection=None):
+                       interactive=False, interactive_selection=None, server_list=None):
     csv_file = Path(csv_path)
     if not csv_file.is_file():
         raise ValueError(f"CSV file not found: {csv_file}")
@@ -153,8 +164,22 @@ def load_jobs_from_csv(csv_path: str, commands_template: str, run_ssh_column: st
                 import fnmatch
                 if not fnmatch.fnmatch(host, server_pattern):
                     continue
+            
+            # Apply server list filter (case-insensitive, strip whitespace)
+            if server_list:
+                # Normalize host name for comparison
+                normalized_host = host.strip().lower()
+                # Check if any server in the list matches (case-insensitive)
+                server_list_normalized = [s.strip().lower() for s in server_list]
+                if normalized_host not in server_list_normalized:
+                    continue
 
-            selected_for_ssh = select_all or is_marked_for_ssh(normalized.get(run_ssh_column, ""))
+            # Determine if server should be selected for SSH
+            # If server_list is provided, automatically select those servers
+            if server_list:
+                selected_for_ssh = True
+            else:
+                selected_for_ssh = select_all or is_marked_for_ssh(normalized.get(run_ssh_column, ""))
             
             job_data = {
                 "item": len(all_jobs) + 1,
@@ -251,8 +276,9 @@ def show_filtering_menu():
     print("2. --interactive (Interactive server selection)")
     print("3. --area (Filter by area)")
     print("4. --server-pattern (Filter by server name pattern)")
-    print("5. Use run_ssh column (Default behavior)")
-    print("6. Exit")
+    print("5. --server-list (Paste list of servers to run on)")
+    print("6. Use run_ssh column (Default behavior)")
+    print("7. Exit")
     print("="*60)
     return input("Enter your choice(s) (comma-separated, e.g., 1,3): ").strip()
 
@@ -424,6 +450,10 @@ def main():
         help="Interactive server selection mode",
     )
     parser.add_argument(
+        "--server-list",
+        help="Comma-separated list of servers to run SSH on (e.g., 'abdin-189,abdin-198')",
+    )
+    parser.add_argument(
         "--no-menu",
         action="store_true",
         help="Skip the interactive filtering menu",
@@ -437,6 +467,7 @@ def main():
         args.interactive,
         args.area,
         args.server_pattern,
+        args.server_list,
         args.no_menu
     ])
     
@@ -445,7 +476,8 @@ def main():
         print("\nNo filtering options specified.")
         choice_input = show_filtering_menu()
         
-        if choice_input.lower() == '6':
+        # Check if user wants to exit (entered '7' as the only choice)
+        if choice_input.strip() == '7':
             print("Exiting...")
             sys.exit(0)
         
@@ -482,8 +514,33 @@ def main():
                 args.server_pattern = input("Enter server pattern (e.g., 'abdin-1*'): ").strip()
                 print(f"✓ Selected: --server-pattern '{args.server_pattern}'")
             elif choice == '5':
+                print("\nPaste your list of servers (one per line, or comma-separated).")
+                print("Press Ctrl+D (Linux/Mac) or Ctrl+Z then Enter (Windows) when done:")
+                server_input_lines = []
+                try:
+                    while True:
+                        line = input()
+                        server_input_lines.append(line)
+                except EOFError:
+                    pass
+                
+                # Parse the input
+                server_list_input = "\n".join(server_input_lines)
+                server_names = parse_server_list_input(server_list_input)
+                
+                if server_names:
+                    args.server_list = server_names
+                    print(f"✓ Selected: --server-list with {len(server_names)} servers")
+                    print(f"  Servers: {', '.join(server_names[:5])}" + 
+                          ("..." if len(server_names) > 5 else ""))
+                else:
+                    print("No servers provided, using default behavior")
+            elif choice == '6':
                 print("✓ Selected: Using run_ssh column (default behavior)")
                 # No action needed, will use default behavior
+            elif choice == '7':
+                print("Exiting...")
+                sys.exit(0)
             else:
                 print(f"Warning: Invalid choice '{choice}' ignored")
         
@@ -519,6 +576,10 @@ def main():
 
     try:
         commands_template = load_commands_template()
+        # Convert server_list string to list if provided via command line
+        if args.server_list and isinstance(args.server_list, str):
+            args.server_list = parse_server_list_input(args.server_list)
+        
         jobs, rows, headers = load_jobs_from_csv(
             args.servers_csv, 
             commands_template, 
@@ -526,7 +587,8 @@ def main():
             area_filter=args.area,
             server_pattern=args.server_pattern,
             select_all=args.select_all,
-            interactive=args.interactive
+            interactive=args.interactive,
+            server_list=args.server_list
         )
     except ValueError as e:
         parser.error(str(e))
