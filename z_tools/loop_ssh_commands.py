@@ -150,7 +150,7 @@ def load_jobs_from_csv(csv_path: str, commands_template: str, run_ssh_column: st
             if not host:
                 raise ValueError(f"CSV line {line_no} missing required `server` value")
 
-            substitutions = {k: v for k, v in normalized.items() if k != "server"}
+            substitutions = {k: v for k, v in normalized.items()}
             command = Template(commands_template).safe_substitute(substitutions).strip()
             if not command:
                 raise ValueError(f"CSV line {line_no} produced empty command")
@@ -564,7 +564,8 @@ def main():
         if not job.get("selected_for_ssh"):
             row[args.status_column] = "NOT_SELECTED"
             row[args.returncode_column] = ""
-            if args.interactive or args.select_all or args.area or args.server_pattern:
+            # Determine why it wasn't selected
+            if args.select_all or args.server_list:
                 row[args.summary_column] = "Filtered out by selection criteria"
             else:
                 row[args.summary_column] = (
@@ -646,7 +647,7 @@ def main():
                 print(f"{host}: NOT_SELECTED")
             continue
 
-        selected_count += 1
+        # Don't increment selected_count here, it's already counted
         if index not in results:
             print(f"{host}: SKIPPED")
             continue
