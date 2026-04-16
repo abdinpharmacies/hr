@@ -223,6 +223,9 @@ if (PosAction) {
         _buildSubmitHeader(bill) {
             const header = originalBuildSubmitHeader.call(this, bill);
             header.contract_id = bill.header.contract_id || false;
+            header.contract_name = bill.header.contract_name || "";
+            header.company_pay = parseFloat(bill.contract_totals?.company_pay || bill.header.company_pay || 0) || 0;
+            header.cust_pay = parseFloat(bill.contract_totals?.cust_pay || bill.header.cust_pay || 0) || 0;
             return header;
         },
     });

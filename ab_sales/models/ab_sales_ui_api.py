@@ -43,6 +43,34 @@ class AbSalesUiApi(models.TransientModel):
             raise UserError(_("Direct print is not available on this server (missing '%s').") % binary_name)
 
     @api.model
+    def _prepare_print_html(self, html_content):
+        content = str(html_content or "").strip()
+        if not content:
+            raise UserError(_("Nothing to print."))
+
+        config = self.env["ir.config_parameter"].sudo()
+        base_url = (
+            config.get_param("report.url")
+            or config.get_param("web.base.url")
+            or ""
+        ).strip().rstrip("/")
+        if not base_url:
+            base_url = "http://127.0.0.1:8069"
+
+        lower_content = content.lower()
+        if "<base " in lower_content:
+            return content
+
+        base_tag = f'<base href="{base_url}/"/>'
+        head_open = lower_content.find("<head")
+        if head_open != -1:
+            head_end = content.find(">", head_open)
+            if head_end != -1:
+                return content[: head_end + 1] + base_tag + content[head_end + 1 :]
+
+        return f"<!DOCTYPE html><html><head><meta charset=\"utf-8\"/>{base_tag}</head><body>{content}</body></html>"
+
+    @api.model
     def get_printer_settings(self):
         config = self.env["ir.config_parameter"].sudo()
         header = config.get_param(self._POS_RECEIPT_HEADER_PARAM)
@@ -554,9 +582,7 @@ for ($i = $startInt; $i -le $endInt; $i++) {
         if os.name == "nt":
             raise UserError(_("ESC/POS binary print is only supported on Linux servers."))
 
-        content = str(html_content or "").strip()
-        if not content:
-            raise UserError(_("Nothing to print."))
+        content = self._prepare_print_html(html_content)
 
         wkhtmltoimage_bin = self._find_required_binary("wkhtmltoimage")
         lp_bin = self._find_required_binary("lp")
@@ -659,9 +685,7 @@ for ($i = $startInt; $i -le $endInt; $i++) {
 
     @api.model
     def _direct_print_html(self, html_content, printer_name="", print_format="a4"):
-        content = str(html_content or "").strip()
-        if not content:
-            raise UserError(_("Nothing to print."))
+        content = self._prepare_print_html(html_content)
 
         printer_name = str(printer_name or "").strip()
         if os.name != "nt":

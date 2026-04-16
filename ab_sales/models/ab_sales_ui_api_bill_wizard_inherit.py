@@ -153,6 +153,29 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         return self._bill_wizard_sales_customer_parts(header)
 
     @api.model
+    def _bill_wizard_header_contract_parts(self, header):
+        contract = getattr(header, "contract_id", False)
+        contract_name = ""
+        if contract:
+            contract_name = str(
+                getattr(contract, "name", "")
+                or getattr(contract, "display_name", "")
+                or ""
+            ).strip()
+        if not contract_name:
+            contract_name = str(getattr(header, "contract_name", "") or "").strip()
+
+        has_contract = bool(contract or contract_name)
+        if not has_contract:
+            return "", "", "", "", "", False
+
+        customer_insurance_name = str(getattr(header, "customer_insurance_name", "") or "").strip()
+        customer_insurance_number = str(getattr(header, "customer_insurance_number", "") or "").strip()
+        company_pay = self._bill_wizard_compact_money(getattr(header, "company_pay", 0.0))
+        cust_pay = self._bill_wizard_compact_money(getattr(header, "cust_pay", 0.0))
+        return contract_name, customer_insurance_name, customer_insurance_number, company_pay, cust_pay, True
+
+    @api.model
     def _bill_wizard_decode_ref(self, header_id):
         try:
             parsed = int(header_id or 0)
@@ -255,7 +278,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                     source_programs = getattr(source_header, "applied_program_ids", False)
                     if source_programs:
                         try:
-                            source_effective = source_programs.filtered(lambda p: source_header._program_is_effective(p))
+                            source_effective = source_programs.filtered(
+                                lambda p: source_header._program_is_effective(p))
                         except Exception:
                             source_effective = source_programs
                         source_program = source_effective[:1]
@@ -333,6 +357,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             header,
             record_type=record_type,
         )
+        contract_name, customer_insurance_name, customer_insurance_number, company_pay_text, cust_pay_text, has_contract = (
+            self._bill_wizard_header_contract_parts(header)
+        )
         serial_text = self._bill_wizard_header_serial_text(header, record_type=record_type)
         if hasattr(header, 'employee_id') and header.employee_id:
             employee_name = header.employee_id.display_name
@@ -369,6 +396,14 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             self._bill_wizard_align_pair("Store", header.store_id.display_name if header.store_id else "", width))
         if customer_name:
             out.append(self._bill_wizard_align_pair("Customer", customer_name, width))
+        if has_contract:
+            out.append(self._bill_wizard_align_pair("Contract", contract_name, width))
+            if customer_insurance_name:
+                out.append(self._bill_wizard_align_pair("Ins. Name", customer_insurance_name, width))
+            if customer_insurance_number:
+                out.append(self._bill_wizard_align_pair("Ins. No.", customer_insurance_number, width))
+            out.append(self._bill_wizard_align_pair("Co. Pay", company_pay_text, width))
+            out.append(self._bill_wizard_align_pair("Cust. Pay", cust_pay_text, width))
         if employee_name:
             out.append(self._bill_wizard_align_pair("Employee", employee_name, width))
         out.append(divider)
@@ -426,7 +461,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                     width,
                 )
             )
-        out.append(self._bill_wizard_align_pair(total_label, self._bill_wizard_compact_money(receipt_total_value), width))
+        out.append(
+            self._bill_wizard_align_pair(total_label, self._bill_wizard_compact_money(receipt_total_value), width))
         if footer_text:
             out.append(divider)
             out.extend(footer_text.splitlines())
@@ -446,6 +482,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         customer_name, _customer_phone, _customer_address = self._bill_wizard_header_customer_parts(
             header,
             record_type=record_type,
+        )
+        contract_name, customer_insurance_name, customer_insurance_number, company_pay_text, cust_pay_text, has_contract = (
+            self._bill_wizard_header_contract_parts(header)
         )
         employee_text = (header.create_uid.display_name or "").strip() if header.create_uid else ""
         header_text = (receipt_header or "").strip()
@@ -501,12 +540,19 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             "customer_name": customer_name,
             "customer_phone": _customer_phone,
             "customer_address": _customer_address,
+            "contract_name": contract_name,
+            "customer_insurance_name": customer_insurance_name,
+            "customer_insurance_number": customer_insurance_number,
+            "company_pay_text": company_pay_text,
+            "cust_pay_text": cust_pay_text,
+            "has_contract": has_contract,
             "employee_name": employee_text,
             "lines": rendered_rows,
             "item_count": item_count,
             "promo_name": promo_name,
             "discount_label": discount_label,
-            "promo_discount_text": self._bill_wizard_compact_money(promo_discount_value) if promo_discount_value > 0.0 else "",
+            "promo_discount_text": self._bill_wizard_compact_money(
+                promo_discount_value) if promo_discount_value > 0.0 else "",
             "total_label": total_label,
             "total_text": total_text,
             "printer_name": str(printer_name or "").strip(),
@@ -514,7 +560,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         rendered = self.env["ir.qweb"]._render(template_xmlid, values)
         if isinstance(rendered, bytes):
             return rendered.decode("utf-8", errors="replace")
-        return str(rendered)
+        return rendered
 
     @api.model
     def _bill_wizard_prepare_print_content(self, header_id, print_format="a4"):
@@ -587,6 +633,24 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         total_net_amount_raw = payload.get("total_net_amount") if "total_net_amount" in payload else None
         total_return_value_raw = payload.get("total_return_value") if "total_return_value" in payload else None
         promo_discount_amount_raw = payload.get("promo_discount_amount") if "promo_discount_amount" in payload else None
+        contract_payload = payload.get("contract_id")
+        contract_name = _txt("contract_name")
+        contract_id_value = 0
+        if isinstance(contract_payload, dict):
+            contract_id_value = int(self._bill_wizard_payload_float(contract_payload.get("id"), default=0.0) or 0)
+            if not contract_name:
+                contract_name = str(
+                    contract_payload.get("name")
+                    or contract_payload.get("display_name")
+                    or ""
+                ).strip()
+        else:
+            contract_id_value = int(self._bill_wizard_payload_float(contract_payload, default=0.0) or 0)
+        contract_proxy = SimpleNamespace(
+            id=contract_id_value,
+            name=contract_name,
+            display_name=contract_name,
+        ) if (contract_id_value or contract_name) else False
         return SimpleNamespace(
             id=header_id,
             eplus_serial=serial_text,
@@ -596,6 +660,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             customer_id=customer_proxy,
             create_uid=employee_proxy,
             employee_id=employee_proxy,
+            contract_id=contract_proxy,
+            contract_name=contract_name,
             bill_customer_name=_txt("bill_customer_name", "customer_name", "new_customer_name"),
             bill_customer_phone=_txt("bill_customer_phone", "customer_phone", "customer_mobile", "new_customer_phone"),
             bill_customer_address=_txt("bill_customer_address", "invoice_address", "customer_address",
@@ -623,6 +689,18 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             promo_discount_amount=(
                 self._bill_wizard_payload_float(promo_discount_amount_raw, default=0.0)
                 if promo_discount_amount_raw is not None and promo_discount_amount_raw != ""
+                else None
+            ),
+            customer_insurance_name=_txt("customer_insurance_name"),
+            customer_insurance_number=_txt("customer_insurance_number"),
+            company_pay=(
+                self._bill_wizard_payload_float(payload.get("company_pay"), default=0.0)
+                if payload.get("company_pay") is not None and payload.get("company_pay") != ""
+                else None
+            ),
+            cust_pay=(
+                self._bill_wizard_payload_float(payload.get("cust_pay"), default=0.0)
+                if payload.get("cust_pay") is not None and payload.get("cust_pay") != ""
                 else None
             ),
             applied_program_name=_txt("applied_program_name", "promo_name"),

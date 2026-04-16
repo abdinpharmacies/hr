@@ -55,6 +55,34 @@ class AbPrinter(models.Model):
         except IOError:
             raise UserError(_("Required print binary is missing: %s") % binary_name)
 
+    @api.model
+    def _prepare_print_html(self, html_content):
+        content = str(html_content or "").strip()
+        if not content:
+            raise UserError(_("Nothing to print."))
+
+        config = self.env["ir.config_parameter"].sudo()
+        base_url = (
+            config.get_param("report.url")
+            or config.get_param("web.base.url")
+            or ""
+        ).strip().rstrip("/")
+        if not base_url:
+            base_url = "http://127.0.0.1:8069"
+
+        lower_content = content.lower()
+        if "<base " in lower_content:
+            return content
+
+        base_tag = f'<base href="{base_url}/"/>'
+        head_open = lower_content.find("<head")
+        if head_open != -1:
+            head_end = content.find(">", head_open)
+            if head_end != -1:
+                return content[: head_end + 1] + base_tag + content[head_end + 1 :]
+
+        return f"<!DOCTYPE html><html><head><meta charset=\"utf-8\"/>{base_tag}</head><body>{content}</body></html>"
+
     @api.constrains("protocol", "ip", "printer_name", "port")
     def _check_protocol_requirements(self):
         for rec in self:
@@ -371,7 +399,7 @@ class AbPrinter(models.Model):
         wkhtmltopdf_bin = self._safe_find_binary("wkhtmltopdf")
         html_file = workdir / "print-job.html"
         pdf_file = workdir / "print-job.pdf"
-        html_file.write_text(str(html_content or ""), encoding="utf-8")
+        html_file.write_text(self._prepare_print_html(html_content), encoding="utf-8")
         result = subprocess.run(
             [
                 wkhtmltopdf_bin,
@@ -414,7 +442,7 @@ class AbPrinter(models.Model):
         raw_png = workdir / "receipt-raw.png"
         final_png = workdir / "receipt-final.png"
         escpos_bin = workdir / "receipt-print.bin"
-        html_file.write_text(str(html_content or ""), encoding="utf-8")
+        html_file.write_text(self._prepare_print_html(html_content), encoding="utf-8")
 
         image_result = subprocess.run(
             [
