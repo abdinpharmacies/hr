@@ -93,7 +93,6 @@ class AbEmployeeAccess(models.Model):
     @api.constrains(
         "pos_discount_percent_limit",
         "pos_discount_percent_with_manager_limit",
-        "pos_idle_lock_seconds",
         "pos_pin_rotation_days",
     )
     def _check_pos_security_numbers(self):
@@ -102,8 +101,6 @@ class AbEmployeeAccess(models.Model):
                 raise ValidationError("POS discount percent limit must be zero or greater.")
             if rec.pos_discount_percent_with_manager_limit < rec.pos_discount_percent_limit:
                 raise ValidationError("POS manager discount limit must be greater than or equal to direct limit.")
-            if rec.pos_idle_lock_seconds < 15:
-                raise ValidationError("POS idle lock seconds must be at least 15.")
             if rec.pos_pin_rotation_days < 1:
                 raise ValidationError("POS PIN rotation days must be at least 1.")
 
@@ -143,7 +140,6 @@ class AbEmployeeAccess(models.Model):
                 "require_manager_for_price_change": bool(self.pos_require_manager_for_price_change),
                 "discount_percent_limit": float(self.pos_discount_percent_limit or 0.0),
                 "discount_percent_with_manager_limit": float(self.pos_discount_percent_with_manager_limit or 0.0),
-                "idle_lock_seconds": int(self.pos_idle_lock_seconds or 600),
                 "pin_rotation_days": int(self.pos_pin_rotation_days or 90),
             }
         return {
@@ -161,7 +157,6 @@ class AbEmployeeAccess(models.Model):
             "require_manager_for_price_change": False,
             "discount_percent_limit": 0.0,
             "discount_percent_with_manager_limit": 0.0,
-            "idle_lock_seconds": 600,
             "pin_rotation_days": 90,
         }
 

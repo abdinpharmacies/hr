@@ -11,7 +11,6 @@
                     <field name="allow_pos_screen" optional="show"/>
                     <field name="allow_cashier_screen" optional="show"/>
                     <field name="allow_return_screen" optional="show"/>
-                    <field name="idle_lock_seconds" optional="show"/>
                     <field name="pin_rotation_days" optional="show"/>
                     <field name="active" optional="show"/>
                 </list>
@@ -31,7 +30,6 @@
                                 <field name="active"/>
                             </group>
                             <group>
-                                <field name="idle_lock_seconds"/>
                                 <field name="pin_rotation_days"/>
                             </group>
                         </group>

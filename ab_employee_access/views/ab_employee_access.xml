@@ -45,7 +45,6 @@
                                 <field name="pos_allowed_store_ids" widget="many2many_tags"/>
                             </group>
                             <group string="Security Limits">
-                                <field name="pos_idle_lock_seconds"/>
                                 <field name="pos_pin_rotation_days"/>
                             </group>
                         </group>

@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import {onMounted, onWillStart, onWillUnmount, useExternalListener} from "@odoo/owl";
+import {onMounted, onWillStart, onWillUnmount} from "@odoo/owl";
 import {registry} from "@web/core/registry";
 import {patch} from "@web/core/utils/patch";
 import {session} from "@web/session";
@@ -45,8 +45,6 @@ if (PosAction) {
 
             this._abSalesHrDeviceUid = makeDeviceUid();
             this._abSalesHrHeartbeatTimer = null;
-            this._abSalesHrIdleTimer = null;
-            this._abSalesHrLastActivityAt = Date.now();
             this._abSalesHrDeviceName = makeDeviceName();
 
             this.state.abSalesHr = {
@@ -71,7 +69,6 @@ if (PosAction) {
             this._abSalesHrSessionToken = this._abSalesHrSessionToken.bind(this);
             this._abSalesHrPermissions = this._abSalesHrPermissions.bind(this);
             this._abSalesHrIsLocked = this._abSalesHrIsLocked.bind(this);
-            this._abSalesHrIdleSeconds = this._abSalesHrIdleSeconds.bind(this);
             this._abSalesHrEnsureActiveSession = this._abSalesHrEnsureActiveSession.bind(this);
             this._abSalesHrStoreOptions = this._abSalesHrStoreOptions.bind(this);
             this.abSalesHrStoreValue = this.abSalesHrStoreValue.bind(this);
@@ -91,7 +88,6 @@ if (PosAction) {
             this.abSalesHrLockedLogin = this.abSalesHrLockedLogin.bind(this);
             this._abSalesHrScheduleTimers = this._abSalesHrScheduleTimers.bind(this);
             this._abSalesHrClearTimers = this._abSalesHrClearTimers.bind(this);
-            this._abSalesHrTouchActivity = this._abSalesHrTouchActivity.bind(this);
             this._abSalesHrChangeStore = this._abSalesHrChangeStore.bind(this);
             this._abSalesHrLogOperation = this._abSalesHrLogOperation.bind(this);
             this.canOpenReturnScreen = this.canOpenReturnScreen.bind(this);
@@ -107,10 +103,6 @@ if (PosAction) {
             this.abSalesHrLock = this.abSalesHrLock.bind(this);
             this.abSalesHrLogout = this.abSalesHrLogout.bind(this);
             this.abSalesHrClosePopup = this.abSalesHrClosePopup.bind(this);
-
-            useExternalListener(window, "keydown", this._abSalesHrTouchActivity, {capture: true});
-            useExternalListener(window, "pointerdown", this._abSalesHrTouchActivity, {capture: true});
-            useExternalListener(window, "touchstart", this._abSalesHrTouchActivity, {capture: true});
 
             if (!this._abSalesHrOrmWrapped) {
                 const rawCall = this.orm.call.bind(this.orm);
@@ -179,10 +171,6 @@ if (PosAction) {
         canOpenReturnScreen() {
             const permissions = this._abSalesHrPermissions();
             return !!permissions.allow_return_screen;
-        },
-
-        _abSalesHrIdleSeconds() {
-            return parseInt(this.state.abSalesHr?.session?.idle_lock_seconds || 600, 10) || 600;
         },
 
         _abSalesHrStoreOptions() {
@@ -347,7 +335,6 @@ if (PosAction) {
             } else {
                 this._abSalesHrClearCachedSession();
             }
-            this._abSalesHrLastActivityAt = Date.now();
             this._abSalesHrScheduleTimers();
             const sessionStoreId = parseInt(payload?.store?.id || 0, 10) || 0;
             if (sessionStoreId && !this.currentBill) {
@@ -380,10 +367,6 @@ if (PosAction) {
                 clearInterval(this._abSalesHrHeartbeatTimer);
                 this._abSalesHrHeartbeatTimer = null;
             }
-            if (this._abSalesHrIdleTimer) {
-                clearTimeout(this._abSalesHrIdleTimer);
-                this._abSalesHrIdleTimer = null;
-            }
         },
 
         _abSalesHrScheduleTimers() {
@@ -399,24 +382,11 @@ if (PosAction) {
                 this.orm.call("ab_employee_access_sales_pos_api", "heartbeat", [], {session_token: token}).catch(() => {
                 });
             }, 60000);
-            const idleMs = Math.max(this._abSalesHrIdleSeconds(), 15) * 1000;
-            this._abSalesHrIdleTimer = setTimeout(() => {
-                this.abSalesHrLock("idle");
-            }, idleMs);
-        },
-
-        _abSalesHrTouchActivity() {
-            if (!this.state.abSalesHr?.session || this.state.abSalesHr.session.state !== "active") {
-                return;
-            }
-            this._abSalesHrLastActivityAt = Date.now();
-            this._abSalesHrScheduleTimers();
         },
 
         _abSalesHrEnsureActiveSession(notify = true) {
             const currentSession = this.state.abSalesHr?.session;
             if (currentSession?.state === "active") {
-                this._abSalesHrTouchActivity();
                 return currentSession;
             }
             if (notify) {

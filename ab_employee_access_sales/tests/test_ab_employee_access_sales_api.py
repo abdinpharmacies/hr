@@ -136,12 +136,23 @@ class TestAbSalesHrApi(TransactionCase):
         self.assertTrue(payload["token"])
         self.assertEqual(payload["employee"]["id"], self.cashier_employee.id)
         self.assertEqual(payload["store"]["id"], self.store.id)
+        self.assertNotIn("idle_lock_seconds", payload)
+        self.assertNotIn("idle_lock_seconds", payload["permissions"])
 
         session = self.env["ab_employee_access_sales_pos_session"].sudo().browse(payload["session_id"])
         self.assertEqual(session.state, "active")
         self.assertEqual(session.employee_id, self.cashier_employee)
         self.assertEqual(session.profile_id, self.cashier_profile)
         self.assertFalse(payload["shift_id"])
+
+    def test_custom_permissions_payload_excludes_idle_timeout(self):
+        self.cashier_profile.write({
+            "pos_use_custom_permissions": True,
+            "pos_allow_pos_screen": True,
+        })
+        payload = self._login_cashier()
+        self.assertNotIn("idle_lock_seconds", payload)
+        self.assertNotIn("idle_lock_seconds", payload["permissions"])
 
     def test_employee_login_without_store_uses_allowed_default(self):
         payload = self._login_cashier_without_store()

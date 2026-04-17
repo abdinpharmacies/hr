@@ -144,7 +144,6 @@ class AbSalesHrPosSession(models.Model):
             },
             "permissions": permissions,
             "pin_expired": bool(profile.pos_pin_expired),
-            "idle_lock_seconds": int(permissions.get("idle_lock_seconds", 600) or 600),
             "service_user_id": self.service_user_id.id,
             "service_user_name": self.service_user_id.display_name or "",
             "device_uid": self.device_uid or "",
