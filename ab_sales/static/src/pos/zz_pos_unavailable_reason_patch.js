@@ -51,13 +51,26 @@ if (PosAction) {
             return line;
         },
 
+        _lineQtyInBalanceUom(line) {
+            const qty = Number.isFinite(line?.qty) ? line.qty : parseFloat(line?.qty || 0) || 0;
+            const selectedFactor = Number.isFinite(line?.uom_factor)
+                ? line.uom_factor
+                : parseFloat(line?.uom_factor || 0) || 0;
+            const baseFactor = Number.isFinite(line?.default_uom_factor)
+                ? line.default_uom_factor
+                : parseFloat(line?.default_uom_factor || 0) || 0;
+            const normalizedSelectedFactor = selectedFactor > 0 ? selectedFactor : (baseFactor > 0 ? baseFactor : 1);
+            const normalizedBaseFactor = baseFactor > 0 ? baseFactor : normalizedSelectedFactor;
+            return qty * normalizedSelectedFactor / normalizedBaseFactor;
+        },
+
         isUnavailableLine(line) {
             const posBalance = Number.isFinite(line?.pos_balance) ? line.pos_balance : parseFloat(line?.pos_balance || NaN);
             const sourceBalance = Number.isFinite(posBalance)
                 ? posBalance
                 : (Number.isFinite(line?.balance) ? line.balance : parseFloat(line?.balance || 0) || 0);
-            const qty = Number.isFinite(line?.qty) ? line.qty : (parseFloat(line?.qty || 0) || 0);
-            return qty > 0 && (qty - sourceBalance) > UNAVAILABLE_REASON_DIFF;
+            const qtyInBalanceUom = this._lineQtyInBalanceUom(line);
+            return qtyInBalanceUom > 0 && (qtyInBalanceUom - sourceBalance) > UNAVAILABLE_REASON_DIFF;
         },
 
         updateLineUnavailableReason(line, value) {
