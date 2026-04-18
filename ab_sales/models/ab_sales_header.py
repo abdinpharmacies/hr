@@ -946,7 +946,7 @@ class AbdinSalesHeader(models.Model):
             msg = self._format_eplus_error(ex)
             if self.status == "prepending":
                 try:
-                    self.unlink()
+                    self.active = False
                 except Exception:
                     self.sudo().write({
                         'push_state': 'error',
