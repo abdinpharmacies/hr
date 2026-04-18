@@ -18,5 +18,4 @@ z_tools/.~lock*
 .idea/
 .vscode/
 *.sw*
-
-.aider*
+.codex
