@@ -379,11 +379,11 @@ class AbSalesHeaderContract(models.Model):
 
         return {
             "no_of_items": len(self.line_ids),
-            "total_bill": self._to_2dec(total_bill),
-            "total_bill_after_disc": self._to_2dec(total_bill_after_disc),
-            "total_bill_net": self._to_2dec(total_bill_net),
-            "total_dis_per": self._to_2dec(total_dis_per),
-            "total_des_mon": self._to_2dec(total_des_mon),  # self._to_2dec(total_des_mon), # تصفير آخر للقيمة احتياطا
+            "total_bill": self._to_4dec(total_bill),
+            "total_bill_after_disc": self._to_4dec(total_bill_after_disc),
+            "total_bill_net": self._to_4dec(total_bill_net),
+            "total_dis_per": self._to_4dec(total_dis_per),
+            "total_des_mon": self._to_4dec(total_des_mon),  # self._to_4dec(total_des_mon), # تصفير آخر للقيمة احتياطا
             "total_tax": 0.0,
         }
 
@@ -416,7 +416,7 @@ class AbSalesHeaderContract(models.Model):
             update_sql,
             (
                 contract_serial,
-                self._to_2dec(float(self.company_pay or 0.0)),
+                self._to_4dec(float(self.company_pay or 0.0)),
                 insurance_name,
                 insurance_number,
                 int(sth_id),

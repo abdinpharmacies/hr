@@ -702,8 +702,9 @@ class AbdinSalesHeader(models.Model):
         return True
 
     @api.model
-    def _to_2dec(self, val):
-        return float(Decimal(val or 0).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
+    def _to_4dec(self, val):
+        value = float(Decimal(val or 0).quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP))
+        return value
 
     @api.model
     def _default_employee_id(self):
@@ -834,9 +835,9 @@ class AbdinSalesHeader(models.Model):
             total_net += line_total
         return {
             'no_of_items': len(self.line_ids),
-            'total_bill': self._to_2dec(total_bill),
-            'total_bill_after_disc': self._to_2dec(total_bill),
-            'total_bill_net': self._to_2dec(total_net),
+            'total_bill': self._to_4dec(total_bill),
+            'total_bill_after_disc': self._to_4dec(total_bill),
+            'total_bill_net': self._to_4dec(total_net),
             'total_dis_per': 0,
             'total_des_mon': 0,
             'total_tax': 0.0,
@@ -947,6 +948,7 @@ class AbdinSalesHeader(models.Model):
             if self.status == "prepending":
                 try:
                     self.active = False
+                    self.pos_client_token = None
                 except Exception:
                     self.sudo().write({
                         'push_state': 'error',
@@ -994,7 +996,7 @@ class AbdinSalesHeader(models.Model):
         if abs(total_bill - total_lines) > float(tol):
             raise UserError(
                 _("BConnect Total Guard failed. Header total (%s) != lines total (%s).")
-                % (self._to_2dec(total_bill), self._to_2dec(total_lines))
+                % (self._to_4dec(total_bill), self._to_4dec(total_lines))
             )
 
     def _sales_trans_h_exists(self, cur, sth_id):
@@ -1171,13 +1173,13 @@ class AbdinSalesHeader(models.Model):
                     int(batch["source_id"] or 0),
                     batch["exp_date_str"],
                     round(float(batch["qty_for_d"]), 4),
-                    rec._to_2dec(batch["price_for_d"]),
-                    rec._to_2dec(batch["cost_for_d"]),
-                    rec._to_2dec(dis_mon),
-                    rec._to_2dec(dis_per),
+                    rec._to_4dec(batch["price_for_d"]),
+                    rec._to_4dec(batch["cost_for_d"]),
+                    rec._to_4dec(dis_mon),
+                    rec._to_4dec(dis_per),
                     emp_code,
                     int(batch["itm_unit_val"]),
-                    rec._to_2dec(batch["avg_cost_for_d"]),
+                    rec._to_4dec(batch["avg_cost_for_d"]),
                     int(batch["itm_nexist"]),
                     0,
                     0,
@@ -1217,9 +1219,11 @@ class AbdinSalesHeader(models.Model):
             if use_small_unit:
                 qty_for_d = float(qty_to_take or 0)
                 itm_unit_val = 3
+
                 price_for_d = batch_price / float(item_factor or 1.0)
                 cost_for_d = batch_cost / float(item_factor or 1.0)
                 avg_cost_for_d = (line.cost or 0.0) / float(item_factor or 1.0)
+
             else:
                 qty_for_d = float(qty_to_take or 0) / float(item_factor or 1.0)
                 itm_unit_val = 1
@@ -1240,6 +1244,7 @@ class AbdinSalesHeader(models.Model):
                 "avg_cost_for_d": float(avg_cost_for_d),
                 "itm_nexist": int(itm_nexist or 0),
             })
+
         return batches
 
     def _get_sales_trans_d_discount(self, line, batch, batch_gross_total):
@@ -1567,10 +1572,10 @@ class AbdinSalesHeader(models.Model):
 
     def action_submit(self):
         """Submit sale."""
-        for header in self:
-            if not (header.pos_client_token or "").strip():
-                raise UserError(_("Submit is only allowed for bills created from POS."))
-            header.action_push_to_eplus()
+        self.ensure_one()
+        if not (self.pos_client_token or "").strip():
+            raise UserError(_("Submit is only allowed for bills created from POS."))
+        self.action_push_to_eplus()
         return True
 
     @api.model

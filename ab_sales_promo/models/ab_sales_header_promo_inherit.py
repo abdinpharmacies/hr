@@ -29,7 +29,8 @@ class AbSalesHeaderPromo(models.Model):
         # Allow targeted callers (returns repricing) to honor an already-applied
         # source program even when current DB/store restrictions differ.
         force_program_effective = bool(self.env.context.get("force_program_effective"))
-        if (not force_program_effective) and program.store_ids and (not self.store_id or self.store_id not in program.store_ids):
+        if (not force_program_effective) and program.store_ids and (
+                not self.store_id or self.store_id not in program.store_ids):
             return False
         if (not force_program_effective) and program.replica_db_ids:
             replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
@@ -63,7 +64,7 @@ class AbSalesHeaderPromo(models.Model):
 
         promo_discount = min(promo_discount, total_bill)
         after = max(0.0, total_bill - promo_discount)
-        totals["total_bill_net"] = self._to_2dec(after)
+        totals["total_bill_net"] = self._to_4dec(after)
         return totals
 
     def _get_sales_trans_h_notice(self):
