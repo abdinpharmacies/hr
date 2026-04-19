@@ -41,6 +41,7 @@
                         </group>
                         <group>
                             <group string="Role">
+                                <field name="pos_role_id"/>
                                 <field name="pos_use_custom_permissions"/>
                                 <field name="pos_allowed_store_ids" widget="many2many_tags"/>
                             </group>
