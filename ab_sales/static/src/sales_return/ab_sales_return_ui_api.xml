@@ -40,6 +40,12 @@
                                             t-att-disabled="state.busy || !state.record.can_reload">
                                         Load Lines
                                     </button>
+                                    <button class="btn btn-outline-success btn-sm"
+                                            type="button"
+                                            t-on-click="totalReturnInvoice"
+                                            t-att-disabled="state.busy || !state.record.can_total_return">
+                                        Total Return Invoice
+                                    </button>
                                     <button class="btn btn-outline-danger btn-sm"
                                             type="button"
                                             t-on-click="clearLines"

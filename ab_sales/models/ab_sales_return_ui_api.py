@@ -95,6 +95,7 @@ class AbSalesReturnUiApi(models.TransientModel):
             "f_transaction_id": int(header.f_transaction_id or 0),
             "can_reload": header.status != "saved",
             "can_clear": header.status != "saved",
+            "can_total_return": header.status != "saved",
             "can_set_pending": header.status == "prepending",
             "can_push": header.status != "saved",
             "lines": [self._serialize_line(line) for line in header.line_ids],
@@ -119,7 +120,7 @@ class AbSalesReturnUiApi(models.TransientModel):
         }
 
     @api.model
-    def open_from_sale_header(self, sale_header_id):
+    def open_from_sale_header(self, sale_header_id, **kwargs):
         sale_header = self._get_sale_header(sale_header_id)
         if not sale_header.store_id:
             raise UserError(_("Please select a Store first."))
@@ -135,12 +136,12 @@ class AbSalesReturnUiApi(models.TransientModel):
         return self._action_payload(return_header_id)
 
     @api.model
-    def get_state(self, return_header_id):
+    def get_state(self, return_header_id, **kwargs):
         header = self._get_return_header(return_header_id)
         return self._serialize_header(header)
 
     @api.model
-    def save_notes(self, return_header_id, notes=""):
+    def save_notes(self, return_header_id, notes="", **kwargs):
         header = self._get_return_header(return_header_id)
         header.write({"notes": (notes or "").strip()})
         return self.get_state(header.id)
@@ -184,7 +185,7 @@ class AbSalesReturnUiApi(models.TransientModel):
         }
 
     @api.model
-    def update_line(self, return_header_id, line_id, qty_str=None, uom_id=False):
+    def update_line(self, return_header_id, line_id, qty_str=None, uom_id=False, **kwargs):
         header = self._get_return_header(return_header_id)
         line = header.line_ids.filtered(lambda rec: rec.id == int(line_id or 0))[:1]
         if not line:
@@ -206,31 +207,37 @@ class AbSalesReturnUiApi(models.TransientModel):
         return self.get_state(header.id)
 
     @api.model
-    def reload_lines(self, return_header_id):
+    def reload_lines(self, return_header_id, **kwargs):
         header = self._get_return_header(return_header_id)
         header.action_load_lines()
         return self.get_state(header.id)
 
     @api.model
-    def clear_lines(self, return_header_id):
+    def clear_lines(self, return_header_id, **kwargs):
         header = self._get_return_header(return_header_id)
         header.action_clear_lines()
         return self.get_state(header.id)
 
     @api.model
-    def set_pending(self, return_header_id):
+    def total_return_invoice(self, return_header_id, **kwargs):
+        header = self._get_return_header(return_header_id)
+        header.action_total_return_invoice()
+        return self.get_state(header.id)
+
+    @api.model
+    def set_pending(self, return_header_id, **kwargs):
         header = self._get_return_header(return_header_id)
         header.action_set_pending()
         return self.get_state(header.id)
 
     @api.model
-    def push_to_eplus(self, return_header_id):
+    def push_to_eplus(self, return_header_id, **kwargs):
         header = self._get_return_header(return_header_id)
         header.action_push_to_eplus_return()
         return self.get_state(header.id)
 
     @api.model
-    def abandon_return(self, return_header_id):
+    def abandon_return(self, return_header_id, **kwargs):
         header = self.env["ab_sales_return_header"].browse(int(return_header_id or 0)).exists()
         if not header:
             return {"deleted": False}

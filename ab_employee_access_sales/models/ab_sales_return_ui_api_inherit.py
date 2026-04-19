@@ -74,6 +74,13 @@ class AbSalesReturnUiApi(models.TransientModel):
         )
 
     @api.model
+    def total_return_invoice(self, return_header_id, session_token=False):
+        self._validate_return_employee_session(return_header_id, session_token, states=["active"])
+        return super(AbSalesReturnUiApi, self.with_context(ab_return_session_token=str(session_token or "").strip())).total_return_invoice(
+            return_header_id
+        )
+
+    @api.model
     def set_pending(self, return_header_id, session_token=False):
         self._validate_return_employee_session(return_header_id, session_token, states=["active"])
         return super(AbSalesReturnUiApi, self.with_context(ab_return_session_token=str(session_token or "").strip())).set_pending(

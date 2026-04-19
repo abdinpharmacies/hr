@@ -43,6 +43,7 @@ class AbSalesReturnHeaderRouter(models.Model):
     @api.depends(
         "line_ids.qty",
         "line_ids.sell_price",
+        "line_ids.max_returnable_qty",
         "line_ids.qty_sold_source",
         "line_ids.uom_id",
         "line_ids.source_uom_factor",
@@ -53,6 +54,8 @@ class AbSalesReturnHeaderRouter(models.Model):
     def _compute_totals(self):
         super()._compute_totals()
         for rec in self:
+            if rec._is_total_return_invoice():
+                continue
             mode, source_header = rec._return_router_mode()
             if mode == "contract" and hasattr(rec, "_contract_return_reprice_values"):
                 repriced = rec._contract_return_reprice_values()
@@ -71,6 +74,8 @@ class AbSalesReturnHeaderRouter(models.Model):
             total_value=total_value,
             net_return=net_return,
         )
+        if self._is_total_return_invoice():
+            return adjustments
 
         mode, _source_header = self._return_router_mode()
 
@@ -129,6 +134,8 @@ class AbSalesReturnHeaderRouter(models.Model):
     def action_push_to_eplus_return(self):
         updates_by_id = {}
         for rec in self:
+            if rec._is_total_return_invoice():
+                continue
             mode, _source_header = rec._return_router_mode()
             if mode == "contract" and hasattr(rec, "_contract_return_reprice_values"):
                 before_after_disc = False

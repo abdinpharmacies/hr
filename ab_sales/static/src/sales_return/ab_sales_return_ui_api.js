@@ -33,6 +33,7 @@ class AbSalesReturnUiApiAction extends Component {
         this.saveNotes = this.saveNotes.bind(this);
         this.reloadLines = this.reloadLines.bind(this);
         this.clearLines = this.clearLines.bind(this);
+        this.totalReturnInvoice = this.totalReturnInvoice.bind(this);
         this.setPending = this.setPending.bind(this);
         this.pushToEplus = this.pushToEplus.bind(this);
         this.onQtyInput = this.onQtyInput.bind(this);
@@ -179,6 +180,15 @@ class AbSalesReturnUiApiAction extends Component {
 
     async clearLines() {
         await this._runAction("clear_lines", "Failed to clear lines.", {}, "Lines cleared.");
+    }
+
+    async totalReturnInvoice() {
+        await this._runAction(
+            "total_return_invoice",
+            "Failed to mark invoice as total return.",
+            {},
+            "Invoice marked as total return."
+        );
     }
 
     async setPending() {

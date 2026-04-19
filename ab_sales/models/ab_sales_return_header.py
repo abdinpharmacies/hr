@@ -113,7 +113,7 @@ class AbdinSalesReturnHeader(models.Model):
             return int(row[0])
         raise UserError(_("Could not retrieve %s from E-Plus (@@IDENTITY is NULL).") % label)
 
-    @api.depends('line_ids.qty', 'line_ids.sell_price')
+    @api.depends('line_ids.qty', 'line_ids.sell_price', 'line_ids.max_returnable_qty', 'total_sales_net')
     def _compute_totals(self):
         for rec in self:
             qty = 0.0
@@ -122,7 +122,24 @@ class AbdinSalesReturnHeader(models.Model):
                 qty += line.qty or 0.0
                 val += (line.qty or 0.0) * (line.sell_price or 0.0)
             rec.total_return_qty = qty
-            rec.total_return_value = val
+            if rec._is_total_return_invoice():
+                rec.total_return_value = float(rec.total_sales_net or 0.0)
+            else:
+                rec.total_return_value = val
+
+    def _is_total_return_invoice(self):
+        self.ensure_one()
+        if not self.line_ids:
+            return False
+        return all(
+            math.isclose(
+                float(line.qty or 0.0),
+                float(line.max_returnable_qty or 0.0),
+                rel_tol=0.0,
+                abs_tol=1e-4,
+            )
+            for line in self.line_ids
+        )
 
     @staticmethod
     def _get_invoice_status(cur, sth_id) -> Literal["Not Exist", "Saved", "Pending"]:
@@ -222,6 +239,19 @@ class AbdinSalesReturnHeader(models.Model):
 
     def action_clear_lines(self):
         self.line_ids.unlink()
+
+    def action_total_return_invoice(self):
+        self.ensure_one()
+        if self.status == 'saved':
+            raise UserError(_("Saved returns cannot be modified."))
+        if not self.line_ids:
+            self.action_load_lines()
+        for line in self.line_ids:
+            line.write({
+                'qty_str': line._fmt_qty(line.max_returnable_qty or 0.0),
+            })
+        self._compute_totals()
+        return True
 
     def action_set_pending(self):
         for rec in self:
@@ -472,6 +502,7 @@ class AbdinSalesReturnHeader(models.Model):
 
             total_qty = 0.0
             total_value = 0.0
+            total_return_invoice = self._is_total_return_invoice()
 
             for line in self.line_ids:
                 if line.qty <= 0:
@@ -673,6 +704,9 @@ class AbdinSalesReturnHeader(models.Model):
 
             if total_qty <= 0:
                 raise UserError(_("Nothing to return."))
+
+            if total_return_invoice:
+                total_value = float(self.total_sales_net or 0.0)
 
             cur.execute(
                 f"""
