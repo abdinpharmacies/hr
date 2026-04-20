@@ -856,11 +856,25 @@ class AbdinSalesHeader(models.Model):
             if line.qty <= 0:
                 raise UserError(_("Invalid quantity in a line (<= 0)."))
 
+    def _lock_for_push(self):
+        """Serialize push attempts for the same local bill."""
+        self.ensure_one()
+        try:
+            self.env.cr.execute(
+                "SELECT id FROM ab_sales_header WHERE id = %s FOR UPDATE NOWAIT",
+                (int(self.id),),
+            )
+        except Exception as ex:
+            raise UserError(
+                _("This bill is being submitted by another process. Please retry in a moment.")
+            ) from ex
+
     # -------------------------------------------------
     # Public: push entrypoint
     # -------------------------------------------------
     def action_push_to_eplus(self):
         self.ensure_one()
+        self._lock_for_push()
         replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
         if not replica_db:
             raise UserError(_("This is not Replica DB"))
