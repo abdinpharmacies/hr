@@ -16,6 +16,7 @@ PARAM_STR = '?'
 _logger = logging.getLogger(__name__)
 
 DB_SERIAL = int(config.get('db_serial', 0)) * 1000_000_000
+DEBUG_PUSH_DELAY_SECONDS = float(config.get('ab_sales_debug_push_delay_seconds', 0) or 0)
 
 
 def _is_int_units(x, tol_units=0.001):
@@ -869,6 +870,19 @@ class AbdinSalesHeader(models.Model):
                 _("This bill is being submitted by another process. Please retry in a moment.")
             ) from ex
 
+    def _maybe_delay_push_after_remote_commit(self):
+        """Dev-only hook to widen the failure window after the remote commit."""
+        self.ensure_one()
+        if DEBUG_PUSH_DELAY_SECONDS > 0:
+            import time
+
+            _logger.warning(
+                "ab_sales debug push delay enabled for header %s: sleeping %.2fs",
+                self.id,
+                DEBUG_PUSH_DELAY_SECONDS,
+            )
+            time.sleep(DEBUG_PUSH_DELAY_SECONDS)
+
     # -------------------------------------------------
     # Public: push entrypoint
     # -------------------------------------------------
@@ -953,6 +967,7 @@ class AbdinSalesHeader(models.Model):
                 **snapshot_vals,
             })
             conn.commit()
+            # self._maybe_delay_push_after_remote_commit()
         except Exception as ex:
             try:
                 conn.rollback()

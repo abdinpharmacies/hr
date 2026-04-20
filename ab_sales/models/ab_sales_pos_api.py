@@ -435,6 +435,9 @@ class AbSalesPosApi(models.TransientModel):
         if not header:
             return {}
         if apply_submit:
+            # Persist the local bill first so a later remote timeout does not
+            # erase the Odoo record for the same transaction.
+            self.env.cr.commit()
             action = header.action_submit()
             if isinstance(action, dict) and action.get("type"):
                 action["pos_header_id"] = header.id
