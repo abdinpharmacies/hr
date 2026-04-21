@@ -332,9 +332,13 @@ class AbPromoProgram(models.Model):
                 event_type=event_type,
             )
 
-    def cron_replicate_offers(self):
+    def cron_replicate_offers(self, store_ids=None):
+        store_ids = store_ids or []
         Store = self.env["ab_store"]
-        stores = Store.search([("active", "=", True), ('allow_sale', '=', True)])
+        if store_ids:
+            stores = self.browse(store_ids)
+        else:
+            stores = Store.search([("active", "=", True), ('allow_sale', '=', True)])
 
         for store in stores:
             store_offers = self.search(
