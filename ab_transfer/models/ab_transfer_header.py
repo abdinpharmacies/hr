@@ -3,6 +3,7 @@ import logging
 
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
+STORE_IP = "192.168.1.199"
 
 _logger = logging.getLogger(__name__)
 
@@ -120,7 +121,7 @@ class AbTransferHeader(models.Model):
         required=True,
     )
 
-    @api.depends("id", "from_store_id", "to_store_id")
+    @api.depends("from_store_id", "to_store_id")
     def _compute_display_name(self):
         for rec in self:
             if rec.id:
@@ -469,8 +470,8 @@ class AbTransferHeader(models.Model):
                     self.write({
                         "selection": "saved",
                         "sent_to_eplus": True,
-                        "submit_date": fields.Datetime.now(),
-                        "error_message": False,
+                        "eplus_sent_at": fields.Datetime.now(),
+                        "eplus_error_message": False,
                     })
 
                     return True
@@ -485,7 +486,7 @@ class AbTransferHeader(models.Model):
             _logger.exception("EPlus transfer failed for header ID %s", self.id)
 
             self.write({
-                "error_message": error_message,
+                "eplus_error_message": error_message,
             })
 
             raise ValidationError(_("فشل إرسال التحويل إلى إي بلس:\n%s") % error_message)
@@ -718,36 +719,10 @@ class AbTransferHeader(models.Model):
     # Helpers
     # =========================
     def _get_sql_connection(self):
-        ICP = self.env["ir.config_parameter"].sudo()
-
-        server = ICP.get_param("ab_eplus.sql_server")
-        database = ICP.get_param("ab_eplus.sql_database")
-        username = ICP.get_param("ab_eplus.sql_username")
-        password = ICP.get_param("ab_eplus.sql_password")
-        port = ICP.get_param("ab_eplus.sql_port") or "1433"
-
-        missing = []
-        if not server:
-            missing.append("ab_eplus.sql_server")
-        if not database:
-            missing.append("ab_eplus.sql_database")
-        if not username:
-            missing.append("ab_eplus.sql_username")
-        if not password:
-            missing.append("ab_eplus.sql_password")
-
-        if missing:
-            raise ValidationError(
-                _("إعدادات الاتصال بـ SQL Server غير مكتملة:\n%s") % "\n".join(missing)
-            )
-
+        server = STORE_IP
         return self.connect_eplus(
             server=server,
-            db=database,
-            user=username,
-            password=password,
             param_str="?",
-            port=int(port),
             autocommit=False,
             propagate_error=True,
         )

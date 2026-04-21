@@ -1,8 +1,148 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <data>
+        <record id="ab_transfer_header_view_search" model="ir.ui.view">
+            <field name="name">ab_transfer_header_view_search</field>
+            <field name="model">ab_transfer_header</field>
+            <field name="arch" type="xml">
+                <search string="Transfers">
+                    <field name="display_name"/>
+                    <field name="from_store_id"/>
+                    <field name="to_store_id"/>
+                    <field name="user_id"/>
+                    <field name="employee_delivery_id"/>
+                    <field name="selection"/>
+                    <filter name="filter_prepending" string="Prepending" domain="[('selection', '=', 'prepending')]"/>
+                    <filter name="filter_pending" string="Pending" domain="[('selection', '=', 'pending')]"/>
+                    <filter name="filter_saved" string="Saved" domain="[('selection', '=', 'saved')]"/>
+                    <separator/>
+                    <filter name="group_by_from_store" string="From Store" />
+                    <filter name="group_by_to_store" string="To Store" />
+                    <filter name="group_by_user" string="User" />
+                    <filter name="group_by_status" string="Status"/>
+                </search>
+            </field>
+        </record>
 
+        <record id="ab_transfer_header_view_list" model="ir.ui.view">
+            <field name="name">ab_transfer_header_view_list</field>
+            <field name="model">ab_transfer_header</field>
+            <field name="arch" type="xml">
+                <list string="Transfers" multi_edit="1">
+                    <field name="display_name"/>
+                    <field name="from_store_id"/>
+                    <field name="to_store_id"/>
+                    <field name="user_id"/>
+                    <field name="selection"/>
+                    <field name="items_count"/>
+                    <field name="total_sell_price"/>
+                    <field name="total_cost"/>
+                    <field name="sent_to_eplus"/>
+                    <field name="eplus_sent_at"/>
+                </list>
+            </field>
+        </record>
 
+        <record id="ab_transfer_header_view_form" model="ir.ui.view">
+            <field name="name">ab_transfer_header_view_form</field>
+            <field name="model">ab_transfer_header</field>
+            <field name="arch" type="xml">
+                <form string="Transfer">
+                    <header>
+                        <button name="action_send_to_eplus"
+                                type="object"
+                                string="Send to EPlus"
+                                class="btn-primary"/>
+                        <field name="selection" widget="statusbar" statusbar_visible="prepending,pending,saved"/>
+                    </header>
+                    <sheet>
+                        <div class="oe_title">
+                            <h1>
+                                <field name="display_name" readonly="1"/>
+                            </h1>
+                        </div>
+                        <group>
+                            <group>
+                                <field name="from_store_id"/>
+                                <field name="to_store_id"/>
+                                <field name="user_id"/>
+                                <field name="employee_delivery_id"/>
+                            </group>
+                            <group>
+                                <field name="company_id"/>
+                                <field name="sent_to_eplus" readonly="1"/>
+                                <field name="eplus_sent_at" readonly="1"/>
+                            </group>
+                        </group>
+                        <notebook>
+                            <page string="Lines">
+                                <field name="line_ids">
+                                    <list editable="bottom">
+                                        <field name="product_id"/>
+                                        <field name="class_id"/>
+                                        <field name="from_store_id"/>
+                                        <field name="to_store_id"/>
+                                        <field name="qty"/>
+                                        <field name="expiry_date"/>
+                                        <field name="user_id"/>
+                                        <field name="uom_id"/>
+                                        <field name="sell_price" readonly="1"/>
+                                        <field name="cost" readonly="1"/>
+                                        <field name="purchase_price" readonly="1"/>
+                                        <field name="tax_value" readonly="1"/>
+                                    </list>
+                                    <form string="Transfer Line">
+                                        <sheet>
+                                            <group>
+                                                <group>
+                                                    <field name="header_id" readonly="1"/>
+                                                    <field name="from_store_id"/>
+                                                    <field name="to_store_id"/>
+                                                    <field name="product_id"/>
+                                                    <field name="class_id"/>
+                                                </group>
+                                                <group>
+                                                    <field name="qty"/>
+                                                    <field name="expiry_date"/>
+                                                    <field name="user_id"/>
+                                                    <field name="uom_id"/>
+                                                    <field name="sell_price" readonly="1"/>
+                                                    <field name="cost" readonly="1"/>
+                                                    <field name="purchase_price" readonly="1"/>
+                                                    <field name="tax_value" readonly="1"/>
+                                                </group>
+                                            </group>
+                                        </sheet>
+                                    </form>
+                                </field>
+                            </page>
+                            <page string="Notes">
+                                <group>
+                                    <field name="notes"/>
+                                    <field name="eplus_error_message" readonly="1"/>
+                                </group>
+                            </page>
+                        </notebook>
+                    </sheet>
+                </form>
+            </field>
+        </record>
 
+        <record id="ab_transfer_header_action" model="ir.actions.act_window">
+            <field name="name">Transfers</field>
+            <field name="res_model">ab_transfer_header</field>
+            <field name="view_mode">list,form</field>
+            <field name="search_view_id" ref="ab_transfer_header_view_search"/>
+        </record>
+
+        <menuitem id="ab_transfer_menu_root"
+                  name="Transfers"
+                  sequence="100"/>
+
+        <menuitem id="ab_transfer_header_menu"
+                  name="Transfer Headers"
+                  parent="menu_root"
+                  action="ab_transfer_header_action"
+                  sequence="10"/>
     </data>
 </odoo>

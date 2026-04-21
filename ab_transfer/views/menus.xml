@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+
+       <menuitem id="menu_root"
+       name="Transfers"
+       web_icon="ab_transfer,static/description/icon.png"
+       sequence="100"/>
+
+    </data>
+</odoo>
