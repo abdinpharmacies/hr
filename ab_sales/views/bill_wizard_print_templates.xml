@@ -45,6 +45,15 @@
                         padding: 2px 6px 2px 0;
                     }
 
+                    .receipt-label-contract {
+                        display: table-cell;
+                        width: 175px;
+                        white-space: nowrap;
+                        vertical-align: top;
+                        border-right: 1px solid #e6e6e6;
+                        padding: 2px 6px 2px 0;
+                    }
+
                     .receipt-value {
                         display: table-cell;
                         text-align: right;
@@ -271,29 +280,33 @@
                     </table>
                     <t t-if="has_contract">
                         <div class="contract-title">Contract Data</div>
-                        <div class="receipt-row">
-                            <div class="receipt-label">Contract</div>
-                            <div class="receipt-value" t-esc="contract_name"/>
-                        </div>
-                        <t t-if="customer_insurance_name">
+                        <div class="receipt-block">
                             <div class="receipt-row">
-                                <div class="receipt-label">Ins. Name</div>
-                                <div class="receipt-value" t-esc="customer_insurance_name"/>
+                                <div class="receipt-label-contract">Contract</div>
+                                <div class="receipt-value" t-esc="contract_name"/>
                             </div>
-                        </t>
-                        <t t-if="customer_insurance_number">
-                            <div class="receipt-row">
-                                <div class="receipt-label">Ins. No.</div>
-                                <div class="receipt-value" t-esc="customer_insurance_number"/>
-                            </div>
-                        </t>
-                        <div class="receipt-row">
-                            <div class="receipt-label">Company Pay</div>
-                            <div class="receipt-value" t-esc="company_pay_text"/>
+                            <t t-if="customer_insurance_name">
+                                <div class="receipt-row">
+                                    <div class="receipt-label-contract">Insurance Name</div>
+                                    <div class="receipt-value" t-esc="customer_insurance_name"/>
+                                </div>
+                            </t>
                         </div>
-                        <div class="receipt-row">
-                            <div class="receipt-label">Customer Pay</div>
-                            <div class="receipt-value" t-esc="cust_pay_text"/>
+                        <div class="receipt-block">
+                            <t t-if="customer_insurance_number">
+                                <div class="receipt-row">
+                                    <div class="receipt-label-contract">Insurance Number</div>
+                                    <div class="receipt-value" t-esc="customer_insurance_number"/>
+                                </div>
+                            </t>
+                            <div class="receipt-row">
+                                <div class="receipt-label-contract">Company Pay</div>
+                                <div class="receipt-value" t-esc="company_pay_text"/>
+                            </div>
+                            <div class="receipt-row">
+                                <div class="receipt-label-contract">Customer Pay</div>
+                                <div class="receipt-value" t-esc="cust_pay_text"/>
+                            </div>
                         </div>
                     </t>
 

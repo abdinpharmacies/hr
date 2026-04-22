@@ -594,7 +594,7 @@ msgstr "الشركة"
 #. module: ab_sales
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Company Pay"
-msgstr "تحمل الشركة"
+msgstr "تحمل شركة التأمين"
 
 #. module: ab_sales
 #: model:ir.ui.menu,name:ab_sales.config_sub_menu
@@ -1252,12 +1252,12 @@ msgstr "إذا تم التحديد، فهذا يعني أن هناك رسائل 
 
 #. module: ab_sales
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
-msgid "Ins. Name"
+msgid "Insurance Name"
 msgstr "الاسم التأميني"
 
 #. module: ab_sales
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
-msgid "Ins. No."
+msgid "Insurance Number"
 msgstr "الرقم التأميني"
 
 #. module: ab_sales

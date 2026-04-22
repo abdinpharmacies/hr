@@ -478,19 +478,24 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             record_type="sale",
             printer_name="",
     ):
+        receipt_self = self.with_context(lang="ar_001")
         is_pos = str(print_format or "").strip() == "pos_80mm"
-        customer_name, _customer_phone, _customer_address = self._bill_wizard_header_customer_parts(
+        customer_name, _customer_phone, _customer_address = receipt_self._bill_wizard_header_customer_parts(
             header,
             record_type=record_type,
         )
         contract_name, customer_insurance_name, customer_insurance_number, company_pay_text, cust_pay_text, has_contract = (
-            self._bill_wizard_header_contract_parts(header)
+            receipt_self._bill_wizard_header_contract_parts(header)
         )
         employee_text = (header.create_uid.display_name or "").strip() if header.create_uid else ""
         header_text = (receipt_header or "").strip()
+        if header_text == "Sales Receipt":
+            header_text = "إيصال مبيعات"
+        elif header_text == "Sales Return Receipt":
+            header_text = "إيصال مرتجع مبيعات"
         date_local = ""
         if header.create_date:
-            dt_local = fields.Datetime.context_timestamp(self, header.create_date)
+            dt_local = fields.Datetime.context_timestamp(receipt_self, header.create_date)
             date_local = dt_local.strftime("%Y-%m-%d %H:%M:%S")
 
         subtotal = 0.0
@@ -520,7 +525,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             record_type=record_type,
             fallback_total=subtotal,
         )
-        promo_name, discount_label, promo_discount_value = self._bill_wizard_receipt_promo_data(
+        promo_name, discount_label, promo_discount_value = receipt_self._bill_wizard_receipt_promo_data(
             header,
             record_type=record_type,
             lines_total=subtotal,
@@ -557,7 +562,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             "total_text": total_text,
             "printer_name": str(printer_name or "").strip(),
         }
-        rendered = self.env["ir.qweb"]._render(template_xmlid, values)
+        rendered = receipt_self.env["ir.qweb"]._render(template_xmlid, values)
         if isinstance(rendered, bytes):
             return rendered.decode("utf-8", errors="replace")
         return rendered
