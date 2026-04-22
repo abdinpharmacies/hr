@@ -2829,7 +2829,7 @@ msgid ""
 "Returns accepted within 14 days; refrigerated medications and cosmetics are not eligible for\n"
 "                        return or exchange."
 msgstr ""
-"يُقبل الإرجاع خلال 14 يومًا؛ ولا تُقبل الأدوية المبردة ومستحضرات التجميل للإرجاع أو الاستبدال.\n"
+"يُقبل الإرجاع خلال 14 يومًا؛ الثلاجة ومستحضرات التجميل لا ترد ولا تستبدل.\n"
 "                        "
 
 #. module: ab_sales
