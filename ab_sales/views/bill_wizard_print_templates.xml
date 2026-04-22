@@ -31,7 +31,7 @@
                         display: table;
                         width: 100%;
                         table-layout: fixed;
-                        border-bottom: 1px solid #000000;
+                        border: 1px solid #000000;
                     }
 
                     .receipt-label {
@@ -53,13 +53,60 @@
                         padding: 2px 0 2px 6px;
                     }
 
+                    .receipt-policy {
+                        font-size: 12px;
+                        margin-bottom: 5px;
+                    }
+
+                    .receipt-date-row {
+                        margin-top: 5px;
+                        display: table;
+                        width: 100%;
+                        table-layout: fixed;
+                        font-size: 12px;
+                    }
+
+                    .receipt-date-label {
+                        display: table-cell;
+                        width: 100px;
+                        font-size: 12px;
+                        white-space: nowrap;
+                        vertical-align: top;
+                        padding: 2px 6px 2px 0;
+                    }
+
+                    .receipt-date-value {
+                        display: table-cell;
+                        font-size: 12px;
+                        text-align: right;
+                        vertical-align: top;
+                        unicode-bidi: plaintext;
+                        word-break: break-word;
+                        overflow-wrap: anywhere;
+                        padding: 2px 0 2px 6px;
+                    }
+
                     .receipt-table {
                         width: 500px;
                         border-collapse: collapse;
-                        border-top: 1px dashed #333;
-                        border-bottom: 1px dashed #333;
+                        border: 1px solid #000000;
                         padding: 2px 0;
-                        margin: 2px 0;
+                        margin: 5px 0;
+                    }
+
+                    .receipt-sales-line {
+                        border-left: 1px solid #000;
+                        border-right: 1px solid #000;
+                    }
+
+                    .main-line td {
+                        border-top: 1px solid #000;
+                        border-bottom: none;
+                    }
+
+                    .code-line td {
+                        border-top: none;
+                        border-bottom: 1px solid #000;
                     }
 
                     .receipt-table th {
@@ -148,24 +195,25 @@
             </head>
             <body>
                 <div class="receipt-page">
+
+                    <div class="receipt-block"
+                         style="text-align:center;font-weight:700;line-height:1.1;margin:0 0 4px 0;">
+                        Abdin Pharmacies Pharma
+                    </div>
                     <t t-if="receipt_header">
                         <div class="receipt-block"
                              style="text-align:center;font-weight:700;line-height:1.1;margin:0 0 4px 0;"
                              t-esc="receipt_header"/>
                     </t>
+                    <div class="receipt-block"
+                         style="text-align:center;font-weight:700;line-height:1.1;margin:0 0 4px 0;"
+                         t-esc="store_name"
+                    />
 
                     <div class="receipt-block">
                         <div class="receipt-row">
-                            <div class="receipt-label">Date</div>
-                            <div class="receipt-value" t-esc="date_value"/>
-                        </div>
-                        <div class="receipt-row">
                             <div class="receipt-label">Bill</div>
                             <div class="receipt-value" t-esc="serial_text"/>
-                        </div>
-                        <div class="receipt-row">
-                            <div class="receipt-label">Store</div>
-                            <div class="receipt-value" t-esc="store_name"/>
                         </div>
                         <t t-if="customer_name">
                             <div class="receipt-row">
@@ -188,10 +236,10 @@
                             </div>
                         </t>
                     </div>
-
+                    <hr/>
                     <table class="receipt-table">
                         <thead>
-                            <tr>
+                            <tr class="receipt-sales-line main-line">
                                 <th class="receipt-item">Item</th>
                                 <th class="receipt-qty">Qty</th>
                                 <th class="receipt-price">Price</th>
@@ -200,14 +248,17 @@
                         </thead>
                         <tbody>
                             <t t-foreach="lines" t-as="line">
-                                <tr>
+                                <!-- Main line -->
+                                <tr class="receipt-sales-line main-line">
                                     <td class="receipt-item" t-esc="line['product_name']"/>
                                     <td class="receipt-qty" t-esc="line['qty_text']"/>
                                     <td class="receipt-price" t-esc="line['price_text']"/>
                                     <td class="receipt-total" t-esc="line['line_total_text']"/>
                                 </tr>
+
+                                <!-- Product code row -->
                                 <t t-if="line['product_code']">
-                                    <tr>
+                                    <tr class="receipt-sales-line code-line">
                                         <td colspan="4" class="receipt-product-code">
                                             <t t-esc="line['product_code']"/>
                                         </td>
@@ -251,7 +302,7 @@
                                 <div class="receipt-summary-value" t-esc="promo_name"/>
                             </div>
                         </t>
-                        <t t-if="promo_discount_text">
+                        <t t-if="promo_discount_text and not has_contract">
                             <div class="receipt-summary-row">
                                 <div class="receipt-summary-label" t-esc="discount_label or 'Discount'"/>
                                 <div class="receipt-summary-value" t-esc="'-' + promo_discount_text"/>
@@ -261,6 +312,14 @@
                             <div class="receipt-summary-label receipt-summary-total" t-esc="total_label or 'Total'"/>
                             <div class="receipt-summary-value receipt-summary-total" t-esc="total_text"/>
                         </div>
+                    </div>
+                    <div class="receipt-policy">
+                        Returns accepted within 14 days; refrigerated medications and cosmetics are not eligible for
+                        return or exchange.
+                    </div>
+                    <div class="receipt-date">
+                        <div class="receipt-date-label">Date</div>
+                        <div class="receipt-date-value" t-esc="date_value"/>
                     </div>
                 </div>
             </body>
@@ -394,10 +453,6 @@
 
                     <div class="receipt-block" style="margin:0 0 8px 0;">
                         <div class="receipt-row">
-                            <span class="receipt-label">Date</span>
-                            <span class="receipt-value" t-esc="date_value"/>
-                        </div>
-                        <div class="receipt-row">
                             <span class="receipt-label">Bill</span>
                             <span class="receipt-value" t-esc="serial_text"/>
                         </div>
@@ -493,6 +548,9 @@
                         <div class="receipt-summary-row receipt-summary-total">
                             <span t-esc="total_label or 'Total'"/>
                             <span t-esc="total_text"/>
+                        </div>
+                        <div class="receipt-row">
+                            <span class="receipt-value" t-esc="date_value"/>
                         </div>
                     </div>
                 </div>
