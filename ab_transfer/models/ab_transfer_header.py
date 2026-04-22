@@ -3,7 +3,6 @@ import logging
 
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
-STORE_IP = "192.168.1.199"
 
 _logger = logging.getLogger(__name__)
 
@@ -27,6 +26,7 @@ class AbTransferHeader(models.Model):
     from_store_id = fields.Many2one(
         "ab_store",
         string="From Store",
+        default=lambda self: self._default_from_store_id(),
         required=True,
     )
     # stnh_f_Sto_id = from_store_id
@@ -41,6 +41,7 @@ class AbTransferHeader(models.Model):
     user_id = fields.Many2one(
         "ab_costcenter",
         string="User",
+        default=lambda self: self._default_user_id(),
         required=True,
     )
     # sec_insert_uid = user_id
@@ -120,6 +121,37 @@ class AbTransferHeader(models.Model):
         default=lambda self: self.env.company,
         required=True,
     )
+
+    @api.model
+    def _get_default_source_store(self):
+        try:
+            replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        except Exception:
+            return self.env["ab_store"].browse()
+        if not replica_db or not replica_db.default_sales_store_id:
+            return self.env["ab_store"].browse()
+        store = replica_db.default_sales_store_id
+        if store.allow_transfer or store.allow_sale:
+            return store
+        return self.env["ab_store"].browse()
+
+    @api.model
+    def _default_from_store_id(self):
+        store = self._get_default_source_store()
+        return store.id if store else False
+
+    @api.model
+    def _default_user_id(self):
+        if "ab_hr_employee" not in self.env.registry:
+            return False
+        employee = self.env["ab_hr_employee"].sudo().search(
+            [
+                ("user_id", "=", self.env.user.id),
+                ("costcenter_id", "!=", False),
+            ],
+            limit=1,
+        )
+        return employee.costcenter_id.id if employee and employee.costcenter_id else False
 
     @api.depends("from_store_id", "to_store_id")
     def _compute_display_name(self):
@@ -719,7 +751,10 @@ class AbTransferHeader(models.Model):
     # Helpers
     # =========================
     def _get_sql_connection(self):
-        server = STORE_IP
+        store = self.from_store_id or self._get_default_source_store()
+        server = store.ip1 or store.ip2 if store else None
+        if not server:
+            raise ValidationError(_("Source store MSSQL server IP is missing."))
         return self.connect_eplus(
             server=server,
             param_str="?",
@@ -737,7 +772,7 @@ class AbTransferHeader(models.Model):
                 return None
             raise ValidationError(_("الحقل مطلوب: %s") % label)
 
-        candidate_fields = ["sql_id", "eplus_id", "legacy_id", "external_id"]
+        candidate_fields = ["sql_id", "eplus_serial", "eplus_id", "bc_id", "legacy_id", "external_id"]
 
         for field_name in candidate_fields:
             if field_name in record._fields:

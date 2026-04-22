@@ -3,13 +3,22 @@
     'version': '19.0.1.0.0',
     'license': 'LGPL-3',
     'application': True,
-    'depends': ['base', 'ab_store', 'mail', 'ab_product', 'ab_hr', 'ab_eplus_connect'],
+    'depends': ['base', 'ab_store', 'mail', 'ab_product', 'ab_hr', 'ab_eplus_connect', 'ab_widgets'],
     'category': 'AbdinSupplyChain',
-    'data': ['security/ir.model.access.csv',
-             'views/menus.xml',
-             'views/ab_transfer_header.xml',
-             'views/ab_transfer_header.xml',
-             ],
+    'data': [
+        'security/ir.model.access.csv',
+        'views/menus.xml',
+        'views/pos_action.xml',
+        'views/ab_transfer_header.xml',
+        'views/ab_transfer_line.xml',
+    ],
+    'assets': {
+        'web.assets_backend': [
+            'ab_transfer/static/src/pos/**/*.js',
+            'ab_transfer/static/src/pos/**/*.xml',
+            'ab_transfer/static/src/pos/**/*.scss',
+        ],
+    },
 
     'installable': True,
 }

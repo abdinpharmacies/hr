@@ -16,10 +16,10 @@
                     <filter name="filter_pending" string="Pending" domain="[('selection', '=', 'pending')]"/>
                     <filter name="filter_saved" string="Saved" domain="[('selection', '=', 'saved')]"/>
                     <separator/>
-                    <filter name="group_by_from_store" string="From Store" />
-                    <filter name="group_by_to_store" string="To Store" />
-                    <filter name="group_by_user" string="User" />
-                    <filter name="group_by_status" string="Status"/>
+                    <filter name="group_by_from_store" string="From Store" context="{'group_by': 'from_store_id'}"/>
+                    <filter name="group_by_to_store" string="To Store" context="{'group_by': 'to_store_id'}"/>
+                    <filter name="group_by_user" string="User" context="{'group_by': 'user_id'}"/>
+                    <filter name="group_by_status" string="Status" context="{'group_by': 'selection'}"/>
                 </search>
             </field>
         </record>
@@ -28,7 +28,7 @@
             <field name="name">ab_transfer_header_view_list</field>
             <field name="model">ab_transfer_header</field>
             <field name="arch" type="xml">
-                <list string="Transfers" multi_edit="1">
+                <list string="Transfers">
                     <field name="display_name"/>
                     <field name="from_store_id"/>
                     <field name="to_store_id"/>
@@ -52,7 +52,8 @@
                         <button name="action_send_to_eplus"
                                 type="object"
                                 string="Send to EPlus"
-                                class="btn-primary"/>
+                                class="btn-primary"
+                                invisible="sent_to_eplus"/>
                         <field name="selection" widget="statusbar" statusbar_visible="prepending,pending,saved"/>
                     </header>
                     <sheet>
@@ -67,9 +68,13 @@
                                 <field name="to_store_id"/>
                                 <field name="user_id"/>
                                 <field name="employee_delivery_id"/>
+                                <field name="notes"/>
                             </group>
                             <group>
                                 <field name="company_id"/>
+                                <field name="items_count" readonly="1"/>
+                                <field name="total_sell_price" readonly="1"/>
+                                <field name="total_cost" readonly="1"/>
                                 <field name="sent_to_eplus" readonly="1"/>
                                 <field name="eplus_sent_at" readonly="1"/>
                             </group>
@@ -80,11 +85,8 @@
                                     <list editable="bottom">
                                         <field name="product_id"/>
                                         <field name="class_id"/>
-                                        <field name="from_store_id"/>
-                                        <field name="to_store_id"/>
                                         <field name="qty"/>
                                         <field name="expiry_date"/>
-                                        <field name="user_id"/>
                                         <field name="uom_id"/>
                                         <field name="sell_price" readonly="1"/>
                                         <field name="cost" readonly="1"/>
@@ -96,15 +98,12 @@
                                             <group>
                                                 <group>
                                                     <field name="header_id" readonly="1"/>
-                                                    <field name="from_store_id"/>
-                                                    <field name="to_store_id"/>
                                                     <field name="product_id"/>
                                                     <field name="class_id"/>
-                                                </group>
-                                                <group>
                                                     <field name="qty"/>
                                                     <field name="expiry_date"/>
-                                                    <field name="user_id"/>
+                                                </group>
+                                                <group>
                                                     <field name="uom_id"/>
                                                     <field name="sell_price" readonly="1"/>
                                                     <field name="cost" readonly="1"/>
@@ -112,15 +111,15 @@
                                                     <field name="tax_value" readonly="1"/>
                                                 </group>
                                             </group>
+                                            <group>
+                                                <field name="inventory_table_html" widget="html" readonly="1"/>
+                                            </group>
                                         </sheet>
                                     </form>
                                 </field>
                             </page>
-                            <page string="Notes">
-                                <group>
-                                    <field name="notes"/>
-                                    <field name="eplus_error_message" readonly="1"/>
-                                </group>
+                            <page string="Errors">
+                                <field name="eplus_error_message" readonly="1"/>
                             </page>
                         </notebook>
                     </sheet>
@@ -135,14 +134,11 @@
             <field name="search_view_id" ref="ab_transfer_header_view_search"/>
         </record>
 
-        <menuitem id="ab_transfer_menu_root"
-                  name="Transfers"
-                  sequence="100"/>
-
         <menuitem id="ab_transfer_header_menu"
                   name="Transfer Headers"
                   parent="menu_root"
                   action="ab_transfer_header_action"
-                  sequence="10"/>
+                  sequence="20"
+                  groups="base.group_system"/>
     </data>
 </odoo>

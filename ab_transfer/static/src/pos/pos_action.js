@@ -1,0 +1,426 @@
+/** @odoo-module **/
+
+import {registry} from "@web/core/registry";
+import {Component, markup, onWillStart, useState} from "@odoo/owl";
+import {useService} from "@web/core/utils/hooks";
+import {ABMany2one} from "@ab_widgets/ab_many2one";
+
+const CACHE_KEY = "ab_transfer_pos_cache_v1";
+const DEFAULT_QTY = "1";
+const SAFE_QTY_RE = /^[0-9+\-*/().\s]+$/;
+
+const generateId = (prefix) => {
+    const rand = Math.random().toString(36).slice(2, 8);
+    return `${prefix}_${Date.now()}_${rand}`;
+};
+
+const parseQtyExpression = (value) => {
+    const raw = String(value || "").trim();
+    if (!raw) {
+        return 0;
+    }
+    if (!SAFE_QTY_RE.test(raw)) {
+        const parsed = parseFloat(raw);
+        return Number.isFinite(parsed) ? parsed : 0;
+    }
+    try {
+        const result = Function(`"use strict"; return (${raw});`)();
+        return Number.isFinite(result) ? result : 0;
+    } catch {
+        const parsed = parseFloat(raw);
+        return Number.isFinite(parsed) ? parsed : 0;
+    }
+};
+
+class AbTransferPosAction extends Component {
+    static template = "ab_transfer.PosAction";
+    static components = {ABMany2one};
+
+    setup() {
+        this.orm = useService("orm");
+        this.action = useService("action");
+        this.notification = useService("notification");
+        this.state = useState({
+            loaded: false,
+            defaults: {
+                from_store: {id: false, name: "", code: ""},
+                user: {id: false, name: "", code: ""},
+            },
+            drafts: [],
+            currentDraftId: null,
+            productSearch: "",
+            searching: false,
+            productResults: [],
+            selectedLineId: null,
+            submitting: false,
+        });
+
+        this.fromStoreDomain = () => [["allow_transfer", "=", true]];
+        this.toStoreDomain = () => [["allow_transfer", "=", true]];
+        this.userDomain = () => [];
+        this.deliveryEmployeeDomain = () => [];
+
+        onWillStart(async () => {
+            await this._loadDefaults();
+            this._loadCache();
+            if (!this.state.drafts.length) {
+                this.createNewDraft();
+            } else if (!this.currentDraft) {
+                this.state.currentDraftId = this.state.drafts[0].id;
+            }
+            this.state.loaded = true;
+        });
+    }
+
+    get currentDraft() {
+        return this.state.drafts.find((draft) => draft.id === this.state.currentDraftId) || null;
+    }
+
+    get selectedLine() {
+        const draft = this.currentDraft;
+        if (!draft) {
+            return null;
+        }
+        return draft.lines.find((line) => line.id === this.state.selectedLineId) || draft.lines[0] || null;
+    }
+
+    async _loadDefaults() {
+        try {
+            this.state.defaults = await this.orm.call("ab_transfer_pos_api", "pos_defaults", [], {});
+        } catch {
+            this.state.defaults = {
+                from_store: {id: false, name: "", code: ""},
+                user: {id: false, name: "", code: ""},
+            };
+        }
+    }
+
+    _loadCache() {
+        try {
+            const raw = window.localStorage.getItem(CACHE_KEY);
+            if (!raw) {
+                return;
+            }
+            const payload = JSON.parse(raw);
+            this.state.drafts = Array.isArray(payload?.drafts) ? payload.drafts : [];
+            this.state.currentDraftId = payload?.currentDraftId || this.state.drafts[0]?.id || null;
+        } catch {
+            this.state.drafts = [];
+            this.state.currentDraftId = null;
+        }
+    }
+
+    _saveCache() {
+        window.localStorage.setItem(CACHE_KEY, JSON.stringify({
+            drafts: this.state.drafts,
+            currentDraftId: this.state.currentDraftId,
+        }));
+    }
+
+    _defaultHeader() {
+        const fromStore = this.state.defaults.from_store || {};
+        const user = this.state.defaults.user || {};
+        return {
+            from_store_id: fromStore.id || false,
+            from_store_name: fromStore.name || "",
+            to_store_id: false,
+            to_store_name: "",
+            user_id: user.id || false,
+            user_name: user.name || "",
+            employee_delivery_id: false,
+            employee_delivery_name: "",
+            notes: "",
+        };
+    }
+
+    _recomputeDraft(draft) {
+        if (!draft) {
+            return;
+        }
+        draft.lines.forEach((line) => {
+            line.qty = parseQtyExpression(line.qty_str);
+        });
+        draft.summary = {
+            items_count: draft.lines.length,
+            total_qty: draft.lines.reduce((sum, line) => sum + (line.qty || 0), 0),
+        };
+        draft.updated_at = new Date().toISOString();
+    }
+
+    _touchCurrentDraft() {
+        const draft = this.currentDraft;
+        if (!draft) {
+            return;
+        }
+        this._recomputeDraft(draft);
+        this.state.drafts = [...this.state.drafts];
+        this._saveCache();
+    }
+
+    createNewDraft() {
+        const draft = {
+            id: generateId("transfer"),
+            local_number: `TR-${new Date().toISOString().slice(11, 19).replace(/:/g, "")}`,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+            header: this._defaultHeader(),
+            lines: [],
+            summary: {
+                items_count: 0,
+                total_qty: 0,
+            },
+        };
+        this.state.drafts = [draft, ...this.state.drafts];
+        this.state.currentDraftId = draft.id;
+        this.state.selectedLineId = null;
+        this.state.productResults = [];
+        this._saveCache();
+    }
+
+    selectDraft(draftId) {
+        this.state.currentDraftId = draftId;
+        const draft = this.currentDraft;
+        this.state.selectedLineId = draft?.lines[0]?.id || null;
+        this.state.productResults = [];
+        this._saveCache();
+    }
+
+    removeCurrentDraft() {
+        if (!this.currentDraft) {
+            return;
+        }
+        this.state.drafts = this.state.drafts.filter((draft) => draft.id !== this.currentDraft.id);
+        this.state.currentDraftId = this.state.drafts[0]?.id || null;
+        this.state.selectedLineId = this.currentDraft?.lines[0]?.id || null;
+        if (!this.state.drafts.length) {
+            this.createNewDraft();
+            return;
+        }
+        this._saveCache();
+    }
+
+    updateHeaderField(field, value, labelField = null) {
+        const draft = this.currentDraft;
+        if (!draft) {
+            return;
+        }
+        draft.header[field] = value?.id || false;
+        if (labelField) {
+            draft.header[labelField] = value?.display_name || "";
+        }
+        if (field === "from_store_id") {
+            draft.lines = [];
+            this.state.productResults = [];
+            this.state.selectedLineId = null;
+        }
+        this._touchCurrentDraft();
+    }
+
+    onNotesInput(ev) {
+        const draft = this.currentDraft;
+        if (!draft) {
+            return;
+        }
+        draft.header.notes = ev.target.value || "";
+        this._touchCurrentDraft();
+    }
+
+    onSearchInput(ev) {
+        this.state.productSearch = ev.target.value || "";
+    }
+
+    async searchProducts() {
+        const draft = this.currentDraft;
+        if (!draft?.header.from_store_id) {
+            this.notification.add("Select a source store first.", {type: "warning"});
+            return;
+        }
+        this.state.searching = true;
+        try {
+            this.state.productResults = await this.orm.call("ab_transfer_pos_api", "pos_product_search", [], {
+                search: this.state.productSearch,
+                from_store_id: draft.header.from_store_id,
+            });
+        } catch (err) {
+            this.notification.add(err?.message || "Product search failed.", {type: "danger"});
+        } finally {
+            this.state.searching = false;
+        }
+    }
+
+    async addProduct(product) {
+        const draft = this.currentDraft;
+        if (!draft?.header.from_store_id || !product?.id) {
+            return;
+        }
+        try {
+            const details = await this.orm.call("ab_transfer_pos_api", "pos_product_details", [], {
+                from_store_id: draft.header.from_store_id,
+                product_id: product.id,
+            });
+            const inventoryRows = Array.isArray(details?.inventory_rows) ? details.inventory_rows : [];
+            if (!inventoryRows.length) {
+                this.notification.add("No available source batches for this product.", {type: "warning"});
+                return;
+            }
+            const line = {
+                id: generateId("line"),
+                product_id: product.id,
+                product_name: product.name || "",
+                product_code: product.code || "",
+                qty_str: DEFAULT_QTY,
+                qty: 1,
+                class_id: details.class_id || parseInt(inventoryRows[0]?.source_id || 0, 10) || 0,
+                expiry_date: details.expiry_date || String(inventoryRows[0]?.exp_date || "").split(" ")[0],
+                uom_id: details.uom_id || product.uom_id || false,
+                uom_name: details.uom_name || product.uom_name || "",
+                sell_price: parseFloat(details.sell_price || 0) || 0,
+                cost: parseFloat(details.cost || 0) || 0,
+                purchase_price: parseFloat(details.purchase_price || 0) || 0,
+                tax_value: parseFloat(details.tax_value || 0) || 0,
+                balance: parseFloat(details.balance || 0) || 0,
+                inventory_rows: inventoryRows,
+                inventory_table_html: details.inventory_table_html || "",
+            };
+            draft.lines = [line, ...draft.lines];
+            this.state.selectedLineId = line.id;
+            this._touchCurrentDraft();
+        } catch (err) {
+            this.notification.add(err?.message || "Failed to load product details.", {type: "danger"});
+        }
+    }
+
+    selectLine(lineId) {
+        this.state.selectedLineId = lineId;
+    }
+
+    removeLine(lineId) {
+        const draft = this.currentDraft;
+        if (!draft) {
+            return;
+        }
+        draft.lines = draft.lines.filter((line) => line.id !== lineId);
+        this.state.selectedLineId = draft.lines[0]?.id || null;
+        this._touchCurrentDraft();
+    }
+
+    onQtyInput(line, ev) {
+        line.qty_str = ev.target.value || "";
+        line.qty = parseQtyExpression(line.qty_str);
+        this._touchCurrentDraft();
+    }
+
+    onSourceChange(line, ev) {
+        const index = parseInt(ev.target.value || 0, 10) || 0;
+        const selected = Array.isArray(line.inventory_rows) ? line.inventory_rows[index] : null;
+        if (!selected) {
+            return;
+        }
+        line.class_id = parseInt(selected.source_id || 0, 10) || 0;
+        line.expiry_date = String(selected.exp_date || "").split(" ")[0];
+        line.sell_price = parseFloat(selected.price || 0) || 0;
+        line.cost = parseFloat(selected.cost || 0) || 0;
+        line.purchase_price = parseFloat(selected.pharm_price || 0) || 0;
+        line.tax_value = parseFloat(selected.sell_tax || 0) || 0;
+        this._touchCurrentDraft();
+    }
+
+    sourceIndex(line) {
+        if (!Array.isArray(line?.inventory_rows)) {
+            return 0;
+        }
+        const index = line.inventory_rows.findIndex((row) => {
+            return parseInt(row.source_id || 0, 10) === parseInt(line.class_id || 0, 10);
+        });
+        return index >= 0 ? index : 0;
+    }
+
+    sourceLabel(row, index) {
+        const exp = String(row?.exp_date || "").split(" ")[0] || "-";
+        const qty = this.formatQty(row?.qty || 0);
+        const price = this.formatQty(row?.price || 0);
+        return `#${index + 1} | Class ${row?.source_id || 0} | Exp ${exp} | Qty ${qty} | Price ${price}`;
+    }
+
+    async submitCurrentDraft() {
+        const draft = this.currentDraft;
+        if (!draft || this.state.submitting) {
+            return;
+        }
+        if (!draft.header.from_store_id) {
+            this.notification.add("Source store is required.", {type: "warning"});
+            return;
+        }
+        if (!draft.header.to_store_id) {
+            this.notification.add("Destination store is required.", {type: "warning"});
+            return;
+        }
+        if (!draft.header.user_id) {
+            this.notification.add("User is required.", {type: "warning"});
+            return;
+        }
+        if (!draft.lines.length) {
+            this.notification.add("Add at least one product.", {type: "warning"});
+            return;
+        }
+
+        this.state.submitting = true;
+        try {
+            const result = await this.orm.call("ab_transfer_pos_api", "pos_submit", [], {
+                header: {
+                    from_store_id: draft.header.from_store_id,
+                    to_store_id: draft.header.to_store_id,
+                    user_id: draft.header.user_id,
+                    employee_delivery_id: draft.header.employee_delivery_id || false,
+                    notes: draft.header.notes || "",
+                },
+                lines: draft.lines.map((line) => ({
+                    product_id: line.product_id,
+                    class_id: line.class_id,
+                    qty: line.qty || parseQtyExpression(line.qty_str),
+                    expiry_date: line.expiry_date,
+                    uom_id: line.uom_id || false,
+                })),
+            });
+            this.notification.add("Transfer submitted successfully.", {type: "success"});
+            this.removeCurrentDraft();
+            if (result?.type) {
+                this.action.doAction(result);
+            }
+        } catch (err) {
+            const message = err?.data?.message || err?.message || "Transfer submit failed.";
+            this.notification.add(message, {type: "danger"});
+        } finally {
+            this.state.submitting = false;
+        }
+    }
+
+    openHeaderList() {
+        this.action.doAction("ab_transfer.ab_transfer_header_action");
+    }
+
+    renderHtml(value) {
+        return markup(value || "");
+    }
+
+    formatQty(value) {
+        const parsed = parseFloat(value || 0);
+        if (!Number.isFinite(parsed)) {
+            return "0";
+        }
+        return parsed.toFixed(3).replace(/(?:\.0+|(\.\d*?)0+)$/, "$1");
+    }
+
+    formatDateTime(value) {
+        if (!value) {
+            return "-";
+        }
+        try {
+            return new Date(value).toLocaleString();
+        } catch {
+            return value;
+        }
+    }
+}
+
+registry.category("actions").add("ab_transfer.pos", AbTransferPosAction);
