@@ -24,11 +24,13 @@
 
                 <form string="Sales Return">
                     <header>
-                        <button name="action_set_pending"
-                                type="object"
-                                string="Set Pending"
-                                class="btn-primary"
-                                invisible="status != 'prepending'"/>
+                        <!--
+                                                <button name="action_set_pending"
+                                                        type="object"
+                                                        string="Set Pending"
+                                                        class="btn-primary"
+                                                        invisible="status != 'prepending'"/>
+                        -->
                         <!-- Push to E-Plus after confirmation -->
                         <button name="action_push_to_eplus_return"
                                 type="object"
@@ -170,6 +172,7 @@
 
         <!-- Menu -->
         <menuitem id="ab_sales_return_header_menu"
+                  groups="base.group_system"
                   name="Sales Return"
                   parent="sales_menu_root"
                   action="ab_sales_return_header_action"
