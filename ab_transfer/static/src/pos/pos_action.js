@@ -48,9 +48,7 @@ class AbTransferPosAction extends Component {
             },
             drafts: [],
             currentDraftId: null,
-            productSearch: "",
-            searching: false,
-            productResults: [],
+            productPicker: false,
             selectedLineId: null,
             submitting: false,
         });
@@ -59,6 +57,7 @@ class AbTransferPosAction extends Component {
         this.toStoreDomain = () => [["allow_transfer", "=", true]];
         this.userDomain = () => [];
         this.deliveryEmployeeDomain = () => [];
+        this.productDomain = () => [["active", "=", true]];
 
         onWillStart(async () => {
             await this._loadDefaults();
@@ -173,7 +172,7 @@ class AbTransferPosAction extends Component {
         this.state.drafts = [draft, ...this.state.drafts];
         this.state.currentDraftId = draft.id;
         this.state.selectedLineId = null;
-        this.state.productResults = [];
+        this.state.productPicker = false;
         this._saveCache();
     }
 
@@ -181,7 +180,7 @@ class AbTransferPosAction extends Component {
         this.state.currentDraftId = draftId;
         const draft = this.currentDraft;
         this.state.selectedLineId = draft?.lines[0]?.id || null;
-        this.state.productResults = [];
+        this.state.productPicker = false;
         this._saveCache();
     }
 
@@ -210,8 +209,8 @@ class AbTransferPosAction extends Component {
         }
         if (field === "from_store_id") {
             draft.lines = [];
-            this.state.productResults = [];
             this.state.selectedLineId = null;
+            this.state.productPicker = false;
         }
         this._touchCurrentDraft();
     }
@@ -225,38 +224,27 @@ class AbTransferPosAction extends Component {
         this._touchCurrentDraft();
     }
 
-    onSearchInput(ev) {
-        this.state.productSearch = ev.target.value || "";
-    }
-
-    async searchProducts() {
-        const draft = this.currentDraft;
-        if (!draft?.header.from_store_id) {
-            this.notification.add("Select a source store first.", {type: "warning"});
+    async onProductPick(value) {
+        this.state.productPicker = value && value.id ? value : false;
+        if (!value?.id) {
             return;
         }
-        this.state.searching = true;
-        try {
-            this.state.productResults = await this.orm.call("ab_transfer_pos_api", "pos_product_search", [], {
-                search: this.state.productSearch,
-                from_store_id: draft.header.from_store_id,
-            });
-        } catch (err) {
-            this.notification.add(err?.message || "Product search failed.", {type: "danger"});
-        } finally {
-            this.state.searching = false;
-        }
+        await this.addProduct(value.id);
+        this.state.productPicker = false;
     }
 
-    async addProduct(product) {
+    async addProduct(productId) {
         const draft = this.currentDraft;
-        if (!draft?.header.from_store_id || !product?.id) {
+        if (!draft?.header.from_store_id || !productId) {
+            if (!draft?.header.from_store_id) {
+                this.notification.add("Select a source store first.", {type: "warning"});
+            }
             return;
         }
         try {
             const details = await this.orm.call("ab_transfer_pos_api", "pos_product_details", [], {
                 from_store_id: draft.header.from_store_id,
-                product_id: product.id,
+                product_id: productId,
             });
             const inventoryRows = Array.isArray(details?.inventory_rows) ? details.inventory_rows : [];
             if (!inventoryRows.length) {
@@ -265,15 +253,15 @@ class AbTransferPosAction extends Component {
             }
             const line = {
                 id: generateId("line"),
-                product_id: product.id,
-                product_name: product.name || "",
-                product_code: product.code || "",
+                product_id: details.product_id || productId,
+                product_name: details.product_name || "",
+                product_code: details.product_code || "",
                 qty_str: DEFAULT_QTY,
                 qty: 1,
                 class_id: details.class_id || parseInt(inventoryRows[0]?.source_id || 0, 10) || 0,
                 expiry_date: details.expiry_date || String(inventoryRows[0]?.exp_date || "").split(" ")[0],
-                uom_id: details.uom_id || product.uom_id || false,
-                uom_name: details.uom_name || product.uom_name || "",
+                uom_id: details.uom_id || false,
+                uom_name: details.uom_name || "",
                 sell_price: parseFloat(details.sell_price || 0) || 0,
                 cost: parseFloat(details.cost || 0) || 0,
                 purchase_price: parseFloat(details.purchase_price || 0) || 0,
@@ -420,6 +408,12 @@ class AbTransferPosAction extends Component {
         } catch {
             return value;
         }
+    }
+
+    lineSourceQty(line) {
+        const rows = Array.isArray(line?.inventory_rows) ? line.inventory_rows : [];
+        const row = rows[this.sourceIndex(line)] || rows[0] || null;
+        return row ? this.formatQty(row.qty || 0) : "0";
     }
 }
 

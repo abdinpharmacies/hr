@@ -169,6 +169,9 @@ class AbTransferPosApi(models.TransientModel):
         selected = line._get_selected_inventory_row()
 
         return {
+            "product_id": line.product_id.id,
+            "product_name": line.product_id.display_name or line.product_id.name or "",
+            "product_code": line.product_id.code or "",
             "inventory_json": payload,
             "inventory_rows": rows,
             "inventory_table_html": line.inventory_table_html or "",

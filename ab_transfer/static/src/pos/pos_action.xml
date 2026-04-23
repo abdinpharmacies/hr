@@ -100,43 +100,18 @@
                     <section class="o_ab_transfer_pos_body">
                         <div class="o_ab_transfer_pos_card">
                             <div class="o_ab_transfer_pos_card_header">
-                                <h4>Product Search</h4>
+                                <h4>Product Picker</h4>
                                 <div class="o_ab_transfer_pos_search_bar">
-                                    <input class="form-control"
-                                           type="text"
-                                           placeholder="Search product by name or code"
-                                           t-att-value="state.productSearch"
-                                           t-on-input="onSearchInput"/>
-                                    <button class="btn btn-primary"
-                                            type="button"
-                                            t-on-click="searchProducts"
-                                            t-att-disabled="state.searching">
-                                        <t t-esc="state.searching ? 'Searching...' : 'Search'"/>
-                                    </button>
+                                    <ABMany2one relation="'ab_product'"
+                                                value="state.productPicker"
+                                                update="onProductPick"
+                                                domain="productDomain"/>
                                 </div>
                             </div>
                             <div class="o_ab_transfer_pos_results">
-                                <t t-if="!state.productResults.length">
-                                    <div class="o_ab_transfer_pos_empty">Search from the selected source store to load available products.</div>
-                                </t>
-                                <t t-foreach="state.productResults" t-as="product" t-key="product.id">
-                                    <button class="o_ab_transfer_pos_result"
-                                            type="button"
-                                            t-on-click="() => this.addProduct(product)">
-                                        <div>
-                                            <div class="o_ab_transfer_pos_result_name" t-esc="product.name"/>
-                                            <div class="o_ab_transfer_pos_result_meta">
-                                                <span t-esc="product.code || '-'"/>
-                                                <span>•</span>
-                                                <span>Balance:</span>
-                                                <span t-esc="formatQty(product.balance)"/>
-                                                <span t-if="product.uom_name"> </span>
-                                                <span t-esc="product.uom_name || ''"/>
-                                            </div>
-                                        </div>
-                                        <span class="btn btn-sm btn-outline-primary">Add</span>
-                                    </button>
-                                </t>
+                                <div class="o_ab_transfer_pos_empty">
+                                    Select a product from <code>ab_product</code>. Quantity and price are loaded from <code>Item_Class_Store</code> for the current source store.
+                                </div>
                             </div>
                         </div>
 
@@ -157,6 +132,7 @@
                                                 <th>Product</th>
                                                 <th>Source Batch</th>
                                                 <th>Qty</th>
+                                                <th>Available</th>
                                                 <th>Expiry</th>
                                                 <th>UOM</th>
                                                 <th>Sell</th>
@@ -167,7 +143,7 @@
                                         <tbody>
                                             <t t-if="!currentDraft.lines.length">
                                                 <tr>
-                                                    <td colspan="8" class="o_ab_transfer_pos_empty">No lines yet.</td>
+                                                    <td colspan="9" class="o_ab_transfer_pos_empty">No lines yet.</td>
                                                 </tr>
                                             </t>
                                             <t t-foreach="currentDraft.lines" t-as="line" t-key="line.id">
@@ -193,6 +169,7 @@
                                                                t-att-value="line.qty_str"
                                                                t-on-input="(ev) => this.onQtyInput(line, ev)"/>
                                                     </td>
+                                                    <td t-esc="lineSourceQty(line)"/>
                                                     <td t-esc="line.expiry_date || '-'"/>
                                                     <td t-esc="line.uom_name || '-'"/>
                                                     <td t-esc="formatQty(line.sell_price)"/>
