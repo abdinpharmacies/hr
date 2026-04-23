@@ -492,6 +492,10 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         else:
             employee_text = (header.create_uid.display_name or "").strip() if header.create_uid else ""
 
+        employee_delivery_text = ""
+        if hasattr(header, 'employee_delivery_id') and header.employee_delivery_id:
+            employee_delivery_text = header.employee_delivery_id.name
+
         header_text = (receipt_header or "").strip()
         if header_text == "Sales Receipt":
             header_text = "إيصال مبيعات"
@@ -556,6 +560,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             "cust_pay_text": cust_pay_text,
             "has_contract": has_contract,
             "employee_name": employee_text,
+            "employee_delivery_name": employee_delivery_text,
             "lines": rendered_rows,
             "item_count": item_count,
             "promo_name": promo_name,
