@@ -14,6 +14,7 @@
                     <field name="printer_name"/>
                     <field name="username" optional="hide"/>
                     <field name="is_default"/>
+                    <field name="extra_feed_lines"/>
                     <field name="active"/>
                 </list>
             </field>
@@ -29,6 +30,7 @@
                     <field name="paper_size"/>
                     <field name="ip"/>
                     <field name="printer_name"/>
+                    <field name="extra_feed_lines"/>
                     <filter name="filter_active" string="Active" domain="[('active', '=', True)]"/>
                     <filter name="filter_archived" string="Archived" domain="[('active', '=', False)]"/>
                     <filter name="filter_default" string="Default" domain="[('is_default', '=', True)]"/>
@@ -63,6 +65,7 @@
                             <field name="ip" invisible="protocol == 'connected'"/>
                             <field name="username" invisible="protocol != 'shared'"/>
                             <field name="password" password="True" invisible="protocol != 'shared'"/>
+                            <field name="extra_feed_lines"/>
                             <field name="is_default"/>
                             <field name="active"/>
                         </group>

@@ -42,6 +42,7 @@ class AbPrinter(models.Model):
         default="a4",
     )
     notes = fields.Text()
+    extra_feed_lines = fields.Integer(default=0)
 
     _uniq_name = models.Constraint(
         "UNIQUE(name)",
@@ -63,9 +64,9 @@ class AbPrinter(models.Model):
 
         config = self.env["ir.config_parameter"].sudo()
         base_url = (
-            config.get_param("report.url")
-            or config.get_param("web.base.url")
-            or ""
+                config.get_param("report.url")
+                or config.get_param("web.base.url")
+                or ""
         ).strip().rstrip("/")
         if not base_url:
             base_url = "http://127.0.0.1:8069"
@@ -79,7 +80,7 @@ class AbPrinter(models.Model):
         if head_open != -1:
             head_end = content.find(">", head_open)
             if head_end != -1:
-                return content[: head_end + 1] + base_tag + content[head_end + 1 :]
+                return content[: head_end + 1] + base_tag + content[head_end + 1:]
 
         return f"<!DOCTYPE html><html><head><meta charset=\"utf-8\"/>{base_tag}</head><body>{content}</body></html>"
 
@@ -495,6 +496,9 @@ class AbPrinter(models.Model):
         try:
             printer = EscposFile(str(escpos_bin))
             printer.image(str(final_png))
+            if self.extra_feed_lines:
+                printer.text("\n" * self.extra_feed_lines)
+
             printer.cut()
             printer.close()
         except Exception as exc:

@@ -659,10 +659,6 @@ for ($i = $startInt; $i -le $endInt; $i++) {
             try:
                 printer = EscposFile(str(escpos_bin))
                 printer.image(str(final_png))
-                # Some ESC/POS cutters sit close to the print head. Feed extra
-                # paper before cutting so the bottom of the receipt does not
-                # spill onto the next receipt.
-                printer.print_and_feed(10)
                 printer.cut(feed=False)
                 printer.close()
             except Exception as exc:
