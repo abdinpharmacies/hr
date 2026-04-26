@@ -2,7 +2,7 @@ import logging
 import math
 import re
 from datetime import datetime
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal, ROUND_HALF_EVEN
 
 import json
 
@@ -704,7 +704,7 @@ class AbdinSalesHeader(models.Model):
 
     @api.model
     def _to_4dec(self, val):
-        value = float(Decimal(val or 0).quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP))
+        value = float(Decimal(val or 0).quantize(Decimal('0.0001'), rounding=ROUND_HALF_EVEN))
         return value
 
     @api.model
@@ -1003,7 +1003,7 @@ class AbdinSalesHeader(models.Model):
         self.ensure_one()
         return self.description or ''
 
-    def _bconnect_total_guard(self, cur, sth_id, tol=0.04):
+    def _bconnect_total_guard(self, cur, sth_id, tol=0.1):
         cur.execute(
             f"SELECT total_bill FROM sales_trans_h WHERE sth_id = {PARAM_STR}",
             (int(sth_id),),

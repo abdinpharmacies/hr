@@ -50,9 +50,9 @@ class AbSalesUiApi(models.TransientModel):
 
         config = self.env["ir.config_parameter"].sudo()
         base_url = (
-            config.get_param("report.url")
-            or config.get_param("web.base.url")
-            or ""
+                config.get_param("report.url")
+                or config.get_param("web.base.url")
+                or ""
         ).strip().rstrip("/")
         if not base_url:
             base_url = "http://127.0.0.1:8069"
@@ -66,7 +66,7 @@ class AbSalesUiApi(models.TransientModel):
         if head_open != -1:
             head_end = content.find(">", head_open)
             if head_end != -1:
-                return content[: head_end + 1] + base_tag + content[head_end + 1 :]
+                return content[: head_end + 1] + base_tag + content[head_end + 1:]
 
         return f"<!DOCTYPE html><html><head><meta charset=\"utf-8\"/>{base_tag}</head><body>{content}</body></html>"
 
@@ -659,7 +659,11 @@ for ($i = $startInt; $i -le $endInt; $i++) {
             try:
                 printer = EscposFile(str(escpos_bin))
                 printer.image(str(final_png))
-                printer.cut()
+                # Some ESC/POS cutters sit close to the print head. Feed extra
+                # paper before cutting so the bottom of the receipt does not
+                # spill onto the next receipt.
+                printer.print_and_feed(10)
+                printer.cut(feed=False)
                 printer.close()
             except Exception as exc:
                 raise UserError(_("Direct print failed while building ESC/POS binary: %s") % str(exc))
