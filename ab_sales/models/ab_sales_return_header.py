@@ -705,9 +705,6 @@ class AbdinSalesReturnHeader(models.Model):
             if total_qty <= 0:
                 raise UserError(_("Nothing to return."))
 
-            if total_return_invoice:
-                total_value = float(self.total_sales_net or 0.0)
-
             cur.execute(
                 f"""
                     INSERT INTO sales_return (
@@ -730,11 +727,11 @@ class AbdinSalesReturnHeader(models.Model):
             sr_id = self._get_identity(cur, label="sales_return.sr_id")
             self.sales_return_id = sr_id
 
-            net_return = total_value
             # if invoice is totally returned, then net_return = total_net_amount
-            if abs(total_return_qty_source - total_sold_qty_source) < 0.01:
-                # print(f"{self.total_sales_net=}\n{net_return=}")
+            if abs(total_return_qty_source - total_sold_qty_source) < 0.01 or total_return_invoice:
                 net_return = self.total_sales_net
+            else:
+                net_return = self.total_return_value
 
             return_adjustments = self._get_return_adjustments(
                 cur=cur,
