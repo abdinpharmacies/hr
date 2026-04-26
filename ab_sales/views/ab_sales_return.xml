@@ -172,7 +172,7 @@
 
         <!-- Menu -->
         <menuitem id="ab_sales_return_header_menu"
-                  groups="base.group_system"
+                  groups="ab_sales.group_ab_sales_manager"
                   name="Sales Return"
                   parent="sales_menu_root"
                   action="ab_sales_return_header_action"
