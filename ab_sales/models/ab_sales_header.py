@@ -101,6 +101,7 @@ def _fifo_batches_for_line(
         store_eplus=None,
         allow_fraction=True,
         product_name=None,
+        is_service=None
 ):
     """
     FIFO chunks for this line as:
@@ -152,13 +153,18 @@ def _fifo_batches_for_line(
 
     if not rows:
         if need > 1e-4:
+            if is_service:
+                itm_nexist = 0
+            else:
+                itm_nexist = 1
+
             yield (
                 0,
                 None,
                 float(need),
                 float(sell_price or 0),
                 float((sell_price or 0) * 0.85),
-                1,
+                itm_nexist,
             )
         return
 
@@ -250,13 +256,17 @@ def _fifo_batches_for_line(
         remaining -= take
 
     if remaining > 1e-4:
+        if is_service:
+            itm_nexist = 0
+        else:
+            itm_nexist =1
         yield (
             0,
             None,
             float(remaining),
             float(sell_price or 0),
             float((sell_price or 0) * 0.85),
-            1,
+            itm_nexist,
         )
 
 
@@ -1244,6 +1254,7 @@ class AbdinSalesHeader(models.Model):
                 store_eplus=self.store_id.eplus_serial,
                 allow_fraction=line.product_id.allow_sell_fraction,
                 product_name=line.product_id.name,
+                is_service = line.product_id.is_service,
         ):
             if use_small_unit:
                 qty_for_d = float(qty_to_take or 0)
