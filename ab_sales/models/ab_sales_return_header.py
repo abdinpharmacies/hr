@@ -155,7 +155,7 @@ class AbdinSalesReturnHeader(models.Model):
         else:
             return "Pending"
 
-    def _validate_invoice_return_window(self, sth_id):
+    def _validate_invoice_return_window(self, sth_id, sec_insert_date=None):
         """Validate current invoice age against current replica return policy using Odoo create_date."""
         self.ensure_one()
         replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
@@ -168,11 +168,16 @@ class AbdinSalesReturnHeader(models.Model):
             order='id desc',
             limit=1,
         )
-        if not source_header or not source_header.create_date:
-            raise UserError(_("Source invoice was not found in Odoo; cannot validate return period."))
 
         now_date = fields.Datetime.context_timestamp(self, fields.Datetime.now()).date()
-        invoice_date = fields.Datetime.context_timestamp(self, source_header.create_date).date()
+        if sec_insert_date:
+            invoice_date = fields.Datetime.context_timestamp(self, sec_insert_date).date()
+        else:
+            if not source_header or not source_header.create_date:
+                raise UserError(_("Source invoice was not found in Odoo; cannot validate return period."))
+
+            invoice_date = fields.Datetime.context_timestamp(self, source_header.create_date).date()
+
         invoice_age_days = max((now_date - invoice_date).days, 0)
         if invoice_age_days > allowed_days:
             raise UserError(
@@ -490,8 +495,14 @@ class AbdinSalesReturnHeader(models.Model):
                         f"{float(source_total_sales_net or 0.0):.2f}",
                     )
                 )
+            cur.execute(
+                f"SELECT ISNULL(sec_insert_date, 0) FROM sales_trans_h WHERE sth_id = {PARAM_STR}",
+                (int(sth_id),),
+            )
+            sec_insert_date_row = cur.fetchone()
+            sec_insert_date = sec_insert_date_row[0] if sec_insert_date_row else None
 
-            self._validate_invoice_return_window(sth_id=sth_id)
+            self._validate_invoice_return_window(sth_id=sth_id, sec_insert_date=sec_insert_date)
 
             emp_id = self.env['ab_sales_header']._get_eplus_emp_id()
             if not emp_id:
