@@ -412,6 +412,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
         total_value = 0.0
         item_count = 0
+        return_notes = ""
+        if record_type == "return":
+            return_notes = str(getattr(header, "notes", "") or "").strip()
         for line in lines:
             line_data = self._bill_wizard_extract_line_values(line)
             qty = line_data["qty"]
@@ -463,6 +466,13 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             )
         out.append(
             self._bill_wizard_align_pair(total_label, self._bill_wizard_compact_money(receipt_total_value), width))
+        if return_notes:
+            out.append(divider)
+            out.append(self._bill_wizard_align_pair("ملاحظات المرتجع", "", width))
+            for note_line in return_notes.splitlines():
+                note_line = str(note_line or "").strip()
+                if note_line:
+                    out.append(note_line)
         if footer_text:
             out.append(divider)
             out.extend(footer_text.splitlines())
@@ -509,6 +519,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         subtotal = 0.0
         item_count = 0
         rendered_rows = []
+        return_notes = ""
+        if record_type == "return":
+            return_notes = str(getattr(header, "notes", "") or "").strip()
         for line in lines:
             line_data = self._bill_wizard_extract_line_values(line)
             qty = line_data["qty"]
@@ -569,6 +582,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                 promo_discount_value) if promo_discount_value > 0.0 else "",
             "total_label": total_label,
             "total_text": total_text,
+            "return_notes": return_notes,
+            "return_notes_label": "ملاحظات المرتجع",
             "printer_name": str(printer_name or "").strip(),
         }
         rendered = receipt_self.env["ir.qweb"]._render(template_xmlid, values)

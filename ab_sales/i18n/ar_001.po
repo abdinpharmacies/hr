@@ -2833,15 +2833,6 @@ msgstr ""
 "                        "
 
 #. module: ab_sales
-#: model:ir.model.fields,help:ab_sales.field_ab_sales_return_line__std_id
-msgid ""
-"Row ID inside sales_trans_d. ظ†ط­طھط§ط¬ظ‡ ظپظٹ WHERE ط¨طھط­ط¯ظٹط« ط³ط·ط± "
-"ط§ظ„ظپط§طھظˆط±ط©."
-msgstr ""
-"معرف الصف داخل sales_trans_d. ظ†ططھط§ط¬ظ‡ ظپظٹ حيث ط¨طھطط¯ظٹط«ط³ط·ط± "
-"ط§ظظ„ظپط§طھظˆط±ط©."
-
-#. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/zz_pos_replication_manual.xml:0
 msgid "Run Selected"

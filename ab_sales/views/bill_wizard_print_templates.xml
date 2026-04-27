@@ -89,7 +89,7 @@
                         padding: 2px 0 2px 6px;
                     }
 
-                    .receipt-delivery-label {
+                    .receipt-20-label {
                         display: table-cell;
                         width: 100px;
                         font-size: 18px;
@@ -98,7 +98,7 @@
                         padding: 2px 6px 2px 0;
                     }
 
-                    .receipt-delivery-value {
+                    .receipt-20-value {
                         display: table-cell;
                         font-size: 20px;
                         text-align: right;
@@ -213,6 +213,10 @@
                     .receipt-summary-total {
                         font-size: 18px;
                         font-weight: 700;
+                    }
+
+                    .receipt-notes-value {
+                        white-space: pre-wrap;
                     }
                 </style>
             </head>
@@ -340,8 +344,16 @@
                     </div>
                     <t t-if="employee_delivery_name">
                         <div class="receipt-delivery">
-                            <div class="receipt-delivery-label">Delivery</div>
-                            <div class="receipt-delivery-value" t-esc="employee_delivery_name"/>
+                            <div class="receipt-20-label">Delivery</div>
+                            <div class="receipt-20-value" t-esc="employee_delivery_name"/>
+                        </div>
+                    </t>
+                    <t t-if="return_notes">
+                        <div class="receipt-block">
+                            <div class="receipt-row">
+                                <div class="receipt-20-label">Notes</div>
+                                <div class="receipt-20-value" t-esc="return_notes"/>
+                            </div>
                         </div>
                     </t>
                     <div class="receipt-policy">
@@ -482,6 +494,13 @@
                         <span style="flex-grow:1;" t-esc="total_label or 'Total'"/>
                         <span style="flex-shrink:0;" t-esc="total_text"/>
                     </div>
+                    <t t-if="return_notes">
+                        <div class="d-flex" style="margin-top:4px;">
+                            <span style="flex-grow:1;" t-esc="return_notes_label or 'ملاحظات المرتجع'"/>
+                            <span style="flex-grow:1;text-align:right;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;"
+                                  t-esc="return_notes"/>
+                        </div>
+                    </t>
                     <div class="d-flex">
                         <span style="flex-grow:1;text-align:right;" t-esc="date_value"/>
                     </div>

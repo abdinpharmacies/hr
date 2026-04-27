@@ -87,7 +87,7 @@ class AbdinSalesReturnLine(models.Model):
     qty_sold = fields.Float(string="Sold Qty", readonly=True)
     qty_sold_source = fields.Float(string="Sold Qty (source)", readonly=True)
     max_returnable_qty = fields.Float(
-        digits=(10,4),
+        digits=(10, 4),
         string="Max Returnable",
         help="Maximum quantity allowed to be returned for this line.",
         readonly=True,
@@ -130,7 +130,7 @@ class AbdinSalesReturnLine(models.Model):
     )
     std_id = fields.Integer(
         string="std_id",
-        help="Row ID inside sales_trans_d. ظ†ط­طھط§ط¬ظ‡ ظپظٹ WHERE ط¨طھط­ط¯ظٹط« ط³ط·ط± ط§ظ„ظپط§طھظˆط±ط©.",
+        help="Row ID inside sales_trans_d",
         readonly=True,
     )
 
@@ -224,6 +224,6 @@ class AbdinSalesReturnLine(models.Model):
             if rec.qty < 0:
                 raise UserError(_("Return quantity cannot be negative."))
             if rec.max_returnable_qty and rec.qty > rec.max_returnable_qty and not math.isclose(
-                float(rec.qty or 0.0), float(rec.max_returnable_qty or 0.0), rel_tol=0.0, abs_tol=1e-4
+                    float(rec.qty or 0.0), float(rec.max_returnable_qty or 0.0), rel_tol=0.0, abs_tol=1e-4
             ):
                 raise UserError(_("Return quantity exceeds max returnable quantity."))
