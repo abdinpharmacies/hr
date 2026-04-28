@@ -127,10 +127,6 @@
                         border-bottom: none;
                     }
 
-                    .code-line td {
-                        border-top: none;
-                        border-bottom: 1px solid #000;
-                    }
 
                     .receipt-table th {
                         padding: 2px 0;
@@ -180,6 +176,26 @@
                         padding: 0 0 10px 0;
                         font-size: 12px;
                         color: #333;
+                    }
+
+                    .code-line td {
+                        width: 50px;
+                    }
+
+                    .receipt-product-code-row {
+                        width: 100%;
+                    }
+
+                    .receipt-product-code-value {
+                        text-align: right;
+                        vertical-align: top;
+
+                    }
+
+                    .receipt-product-uom-value {
+                        text-align: right;
+                        vertical-align: top;
+                        white-space: nowrap;
                     }
 
                     .receipt-summary {
@@ -286,9 +302,21 @@
                                 <!-- Product code row -->
                                 <t t-if="line['product_code']">
                                     <tr class="receipt-sales-line code-line">
-                                        <td colspan="4" class="receipt-product-code">
-                                            <t t-esc="line['product_code']"/>
+                                        <td class="receipt-item receipt-product-code">
+                                            <table class="receipt-product-code-row">
+                                                <tr>
+                                                    <td class="receipt-product-code-value">
+                                                        <t t-esc="line['product_code']"/>
+                                                    </td>
+                                                    <td class="receipt-product-uom-value">
+                                                        <t t-if="line.get('uom_name')" t-esc="line['uom_name']"/>
+                                                    </td>
+                                                </tr>
+                                            </table>
                                         </td>
+                                        <td class="receipt-qty"/>
+                                        <td class="receipt-price"/>
+                                        <td class="receipt-total"/>
                                     </tr>
                                 </t>
                             </t>

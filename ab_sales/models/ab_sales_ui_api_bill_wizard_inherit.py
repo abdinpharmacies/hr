@@ -215,6 +215,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         product = getattr(line, "product_id", False)
         product_name = (product.display_name or "").strip() if product else ""
         product_code = (getattr(line, "product_code", "") or (product.code if product else "") or "").strip()
+        uom = getattr(line, "uom_id", False)
+        uom_name = ((uom.display_name or uom.name or "").strip() if uom else "")
         sold_without_balance = bool(
             getattr(line, "products_not_exist", False)
             or getattr(line, "itm_nexist", False)
@@ -225,6 +227,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             "line_total": line_total,
             "product_name": product_name,
             "product_code": product_code,
+            "uom_name": uom_name,
             "sold_without_balance": sold_without_balance,
         }
 
@@ -536,6 +539,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             rendered_rows.append({
                 "product_name": product_name,
                 "product_code": product_code,
+                "uom_name": line_data["uom_name"],
                 "qty_text": self._bill_wizard_compact_money(qty),
                 "price_text": self._bill_wizard_compact_money(price),
                 "line_total_text": self._bill_wizard_compact_money(line_total),
