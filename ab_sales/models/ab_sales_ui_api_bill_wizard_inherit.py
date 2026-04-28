@@ -207,11 +207,15 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
     @api.model
     def _bill_wizard_extract_line_values(self, line):
+        """
+        # working ...
+        Return line values for receipt
+        """
         qty_raw = getattr(line, "qty", None)
         qty = float(qty_raw or 0.0)
         price = float(getattr(line, "sell_price", 0.0) or 0.0)
-        net_amount = getattr(line, "net_amount", None)
-        line_total = float(net_amount) if net_amount not in (None, False) else (qty * price)
+        line_net_amount = getattr(line, "net_amount", None)
+        line_total = qty * price
         product = getattr(line, "product_id", False)
         product_name = (product.display_name or "").strip() if product else ""
         product_code = (getattr(line, "product_code", "") or (product.code if product else "") or "").strip()
@@ -224,6 +228,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         return {
             "qty": qty,
             "price": price,
+            "line_net_amount": line_net_amount,
             "line_total": line_total,
             "product_name": product_name,
             "product_code": product_code,
