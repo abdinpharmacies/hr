@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-04-22 15:25+0000\n"
-"PO-Revision-Date: 2026-04-22 15:25+0000\n"
+"POT-Creation-Date: 2026-04-28 14:52+0000\n"
+"PO-Revision-Date: 2026-04-28 14:52+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -19,7 +19,7 @@ msgstr ""
 #. odoo-python
 #: code:addons/ab_sales/models/ab_sales_return_header_replication_trans_inherit.py:0
 msgid "#%s: %s"
-msgstr "#%s: %s"
+msgstr ""
 
 #. module: ab_sales
 #. odoo-python
@@ -31,7 +31,7 @@ msgstr "#%s: المخزن IP مفقود."
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
 msgid "01xxxxxxxxx"
-msgstr "01xxxxxxxxx"
+msgstr ""
 
 #. module: ab_sales
 #: model_terms:ir.ui.view,arch_db:ab_sales.product_store_balance_html
@@ -98,84 +98,11 @@ msgstr ""
 "                                    </span>"
 
 #. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
-msgid "<span class=\"receipt-label\">Bill</span>"
-msgstr ""
-"<span style=\"width:100px;flex-shrink:0;white-space:nowrap;\" "
-"class=\"receipt-label\">الفاتورة</span>"
-
-#. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
-msgid "<span class=\"receipt-label\">Co. Pay</span>"
-msgstr ""
-"<span style=\"width:100px;flex-shrink:0;white-space:nowrap;\" "
-"class=\"receipt-label\">Co. Pay</span>"
-
-#. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
-msgid "<span class=\"receipt-label\">Contract</span>"
-msgstr ""
-"<span style=\"width:100px;flex-shrink:0;white-space:nowrap;\" "
-"class=\"receipt-label\">Contract</span>"
-
-#. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
-msgid "<span class=\"receipt-label\">Cust. Pay</span>"
-msgstr ""
-"<span style=\"width:100px;flex-shrink:0;white-space:nowrap;\" "
-"class=\"receipt-label\">Cust. Pay</span>"
-
-#. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
-msgid "<span class=\"receipt-label\">Customer</span>"
-msgstr ""
-"<span style=\"width:100px;flex-shrink:0;white-space:nowrap;\" "
-"class=\"receipt-label\">العميل</span>"
-
-#. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
-msgid "<span class=\"receipt-label\">Employee</span>"
-msgstr ""
-"<span style=\"width:100px;flex-shrink:0;white-space:nowrap;\" "
-"class=\"receipt-label\">الموظف</span>"
-
-#. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
-msgid "<span class=\"receipt-label\">Ins. Name</span>"
-msgstr ""
-"<span style=\"width:100px;flex-shrink:0;white-space:nowrap;\" "
-"class=\"receipt-label\">Ins. Name</span>"
-
-#. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
-msgid "<span class=\"receipt-label\">Ins. No.</span>"
-msgstr ""
-"<span style=\"width:100px;flex-shrink:0;white-space:nowrap;\" "
-"class=\"receipt-label\">Ins. No.</span>"
-
-#. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
-msgid "<span class=\"receipt-label\">Store</span>"
-msgstr ""
-"<span style=\"width:100px;flex-shrink:0;white-space:nowrap;\" "
-"class=\"receipt-label\">المخزن</span>"
-
-#. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
-msgid "<span>Items</span>"
-msgstr "<span>الأصناف</span>"
-
-#. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
-msgid "<span>Promo</span>"
-msgstr "<span>العرض</span>"
-
-#. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/bill_wizard/bill_wizard_action.xml:0
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_printer__paper_size__a4
 msgid "A4"
-msgstr "A4"
+msgstr ""
 
 #. module: ab_sales
 #: model:ir.actions.act_window,name:ab_sales.ab_sales_inventory_action
@@ -183,6 +110,7 @@ msgid "Ab sales inventory"
 msgstr "مخزون مبيعات عابدين"
 
 #. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Abdin Pharmacies Pharma"
 msgstr "صيدليات عابدين فارما"
@@ -300,6 +228,7 @@ msgstr "أضف منتجات لبدء إنشاء الفاتورة."
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__customer_address
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Address"
 msgstr "العنوان"
@@ -440,6 +369,7 @@ msgid "Batches (Unique)"
 msgstr "الدفعات (الفريدة)"
 
 #. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Bill"
 msgstr "الفاتورة"
@@ -592,9 +522,10 @@ msgid "Company"
 msgstr "الشركة"
 
 #. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Company Pay"
-msgstr "تحمل شركة التأمين"
+msgstr "نصيب الشركة"
 
 #. module: ab_sales
 #: model:ir.ui.menu,name:ab_sales.config_sub_menu
@@ -636,11 +567,13 @@ msgid "Connection to E-Plus failed."
 msgstr "فشل الاتصال بنظام E-Plus."
 
 #. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Contract"
 msgstr "التعاقد"
 
 #. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Contract Data"
 msgstr "بيانات التعاقد"
@@ -780,6 +713,7 @@ msgstr ""
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__customer_id
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_product_rank__rank_scope__customer
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Customer"
 msgstr "العميل"
@@ -795,6 +729,7 @@ msgid "Customer Insurance Number"
 msgstr "رقم تأمين العميل"
 
 #. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Customer Pay"
 msgstr "تحمل العميل"
@@ -831,6 +766,7 @@ msgstr "العملاء"
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Date"
 msgstr "التاريخ"
@@ -857,6 +793,12 @@ msgstr "السعر الافتراضي"
 #: code:addons/ab_sales/static/src/pos/pos_printer.xml:0
 msgid "Default Printer"
 msgstr "الطابعة الافتراضية"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
+msgid "Delivery"
+msgstr "طيار"
 
 #. module: ab_sales
 #. odoo-javascript
@@ -907,6 +849,12 @@ msgstr "الطباعة المباشرة غير متاحة على هذا الخا
 #: code:addons/ab_sales/models/ab_sales_ui_api.py:0
 msgid "Direct print is not available on this server (missing 'lp')."
 msgstr "الطباعة المباشرة غير متاحة على هذا الخادم (الأمر 'lp' مفقود)."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_ui_api_bill_wizard_inherit.py:0
+msgid "Discount"
+msgstr "خصم"
 
 #. module: ab_sales
 #. odoo-javascript
@@ -998,6 +946,7 @@ msgid "ESC/POS binary print is only supported on Linux servers."
 msgstr "طباعة ESC/POS الثنائية مدعومة فقط على خوادم Linux."
 
 #. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Employee"
 msgstr "الموظف"
@@ -1057,6 +1006,11 @@ msgstr "توسيع/طي"
 #: model:ir.model.fields,help:ab_sales.field_ab_sales_line__unavailable_reason_other
 msgid "Explain in more detail if you chose 'Other'."
 msgstr "اشرح بمزيد من التفصيل إذا اخترت «أخرى»."
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__extra_feed_lines
+msgid "Extra Feed Lines"
+msgstr "تغذية بسطور إضافية"
 
 #. module: ab_sales
 #. odoo-javascript
@@ -1251,16 +1205,6 @@ msgid "If checked, some messages have a delivery error."
 msgstr "إذا تم التحديد، فهذا يعني أن هناك رسائل بها خطأ في التسليم."
 
 #. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
-msgid "Insurance Name"
-msgstr "الاسم التأميني"
-
-#. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
-msgid "Insurance Number"
-msgstr "الرقم التأميني"
-
-#. module: ab_sales
 #: model:ir.actions.server,name:ab_sales.ab_sales_return_server_action_insert_replication_trans
 msgid "Insert Replication_Trans"
 msgstr "إدراج Replication_Trans"
@@ -1274,14 +1218,18 @@ msgstr "التأمين"
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Insurance Name"
-msgstr "اسم التأمين"
+msgstr "الاسم التأميني"
 
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Insurance Number"
-msgstr "رقم التأمين"
+msgstr "الرقم التأميني"
 
 #. module: ab_sales
 #. odoo-python
@@ -1594,6 +1542,12 @@ msgid "Loading…"
 msgstr "جارٍ التحميل…"
 
 #. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_ui_api_bill_wizard_inherit.py:0
+msgid "Lost Discount"
+msgstr "خصم مفقود"
+
+#. module: ab_sales
 #: model:res.groups,name:ab_sales.group_ab_sales_manager
 msgid "Manager"
 msgstr "المدير"
@@ -1602,6 +1556,11 @@ msgstr "المدير"
 #: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_replication_turn_uniq_user_cron
 msgid "Manual replication turn already exists for this user and cron."
 msgstr "دورة النسخ اليدوي موجودة بالفعل لهذا المستخدم ولمهمة Cron هذه."
+
+#. module: ab_sales
+#: model:res.groups,name:ab_sales.group_ab_sales_marketing
+msgid "Marketing"
+msgstr "التسويق"
 
 #. module: ab_sales
 #. odoo-javascript
@@ -1954,6 +1913,8 @@ msgstr "لم تُنقل بعد من المخزن الرئيسي"
 #: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 #: model:ir.model.fields,field_description:ab_sales.field_ab_printer__notes
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__notes
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Notes"
 msgstr "ملاحظات"
 
@@ -2174,6 +2135,12 @@ msgid "Password"
 msgstr "كلمة المرور"
 
 #. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_ui_api_bill_wizard_inherit.py:0
+msgid "Pay to Customer"
+msgstr "ادفع للعميل"
+
+#. module: ab_sales
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__status__pending
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_header__status__pending
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
@@ -2195,6 +2162,7 @@ msgstr "صيدلي"
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__customer_phone
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Phone"
 msgstr "الهاتف"
@@ -2542,6 +2510,7 @@ msgstr ""
 "%s"
 
 #. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Promo"
 msgstr "العرض"
@@ -2711,6 +2680,12 @@ msgid "Requested Qty"
 msgstr "الكمية المطلوبة"
 
 #. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_ui_api_bill_wizard_inherit.py:0
+msgid "Required"
+msgstr "مطلوب"
+
+#. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/zz_pos_unavailable_reason.xml:0
 msgid "Required details..."
@@ -2824,13 +2799,21 @@ msgid "Returns"
 msgstr "المرتجعات"
 
 #. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid ""
 "Returns accepted within 14 days; refrigerated medications and cosmetics are not eligible for\n"
 "                        return or exchange."
 msgstr ""
-"يُقبل الإرجاع خلال 14 يومًا؛أدوية الثلاجة ومستحضرات التجميل لا ترد ولا تستبدل.\n"
-"                        "
+"يُقبل الإرجاع خلال 14 يومًا؛أدوية الثلاجة ومستحضرات التجميل لا ترد ولا "
+"تستبدل."
+
+#. module: ab_sales
+#: model:ir.model.fields,help:ab_sales.field_ab_sales_return_line__std_id
+msgid "Row ID inside sales_trans_d"
+msgstr ""
+"معرف الصف داخل sales_trans_d. ظ†ططھط§ط¬ظ‡ ظپظٹ حيث ط¨طھطط¯ظٹط«ط³ط·ط± "
+"ط§ظظ„ظپط§طھظˆط±ط©."
 
 #. module: ab_sales
 #. odoo-javascript
@@ -3150,10 +3133,7 @@ msgid "Server %s may be offline"
 msgstr "قد يكون الخادم %s غير متصل"
 
 #. module: ab_sales
-#. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
-#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
 msgid "Set Pending"
 msgstr "تعيين كقيد الانتظار"
 
@@ -3728,62 +3708,62 @@ msgstr "أنت تحاول استدعاء فاتورة أخرى، يرجى مسح
 #. module: ab_sales
 #: model:ir.model,name:ab_sales.model_ab_sales_header
 msgid "ab_sales_header"
-msgstr "ab_sales_header"
+msgstr ""
 
 #. module: ab_sales
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
 msgid "ab_sales_header_form"
-msgstr "ab_sales_header_form"
+msgstr ""
 
 #. module: ab_sales
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
 msgid "ab_sales_header_search"
-msgstr "ab_sales_header_search"
+msgstr ""
 
 #. module: ab_sales
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_tree
 msgid "ab_sales_header_tree"
-msgstr "ab_sales_header_tree"
+msgstr ""
 
 #. module: ab_sales
 #: model:ir.model,name:ab_sales.model_ab_sales_inventory
 msgid "ab_sales_inventory"
-msgstr "ab_sales_inventory"
+msgstr ""
 
 #. module: ab_sales
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_inventory_view_form
 msgid "ab_sales_inventory_form"
-msgstr "ab_sales_inventory_form"
+msgstr ""
 
 #. module: ab_sales
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_inventory_view_list
 msgid "ab_sales_inventory_list"
-msgstr "ab_sales_inventory_list"
+msgstr ""
 
 #. module: ab_sales
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_inventory_view_pivot
 msgid "ab_sales_inventory_pivot"
-msgstr "ab_sales_inventory_pivot"
+msgstr ""
 
 #. module: ab_sales
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_inventory_view_search
 msgid "ab_sales_inventory_search"
-msgstr "ab_sales_inventory_search"
+msgstr ""
 
 #. module: ab_sales
 #: model:ir.model,name:ab_sales.model_ab_sales_line
 msgid "ab_sales_line"
-msgstr "ab_sales_line"
+msgstr ""
 
 #. module: ab_sales
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_tree
 msgid "ab_sales_line_tree"
-msgstr "ab_sales_line_tree"
+msgstr ""
 
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__c_id
 msgid "c_id"
-msgstr "c_id"
+msgstr ""
 
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__eplus_serial
@@ -3799,12 +3779,12 @@ msgstr "الرقم التسلسلي لـ E-Plus (مطابق)"
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__item_unit1_unit2
 msgid "itm_unit1_unit2"
-msgstr "itm_unit1_unit2"
+msgstr ""
 
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__item_unit1_unit3
 msgid "itm_unit1_unit3"
-msgstr "itm_unit1_unit3"
+msgstr ""
 
 #. module: ab_sales
 #. odoo-python
@@ -3826,17 +3806,17 @@ msgstr "معرف sales_return (sr_id)"
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__std_id
 msgid "std_id"
-msgstr "std_id"
+msgstr ""
 
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__sth_id
 msgid "sth_id"
-msgstr "sth_id"
+msgstr ""
 
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__sto_id
 msgid "sto_id"
-msgstr "sto_id"
+msgstr ""
 
 #. module: ab_sales
 #. odoo-python

@@ -5,7 +5,8 @@ import textwrap
 from datetime import datetime, time
 from types import SimpleNamespace
 
-from odoo import _, api, fields, models
+from odoo import api, fields, models
+from odoo.tools.translate import _
 from odoo.exceptions import UserError
 
 
@@ -302,7 +303,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             except Exception:
                 paid_value = 0.0
             lost_discount_value = max(0.0, gross_value - paid_value)
-            return promo_name, "Lost Discount", lost_discount_value
+            return promo_name, _("Lost Discount"), lost_discount_value
 
         discount_value = 0.0
         promo_discount = getattr(header, "promo_discount_amount", None)
@@ -319,7 +320,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                     discount_value = max(0.0, float(total_price) - float(total_net_amount))
                 except Exception:
                     discount_value = 0.0
-        return promo_name, "Discount", discount_value
+        return promo_name, _("Discount"), discount_value
 
     @api.model
     def _bill_wizard_is_probably_pos_printer(self, printer_name):
@@ -460,7 +461,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             lines_total=total_value,
             receipt_total_value=receipt_total_value,
         )
-        total_label = "Pay to Customer" if record_type == "return" else "Total"
+        total_label = _("Pay to Customer") if record_type == "return" else _("Required")
         out.append(self._bill_wizard_align_pair("Items", str(item_count), width))
         if promo_name:
             out.append(self._bill_wizard_align_pair("Promo", promo_name, width))
@@ -561,8 +562,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             lines_total=subtotal,
             receipt_total_value=receipt_total_value,
         )
-        total_text = self._bill_wizard_compact_money(receipt_total_value)
-        total_label = "Pay to Customer" if record_type == "return" else "Total"
+        prompt_value = self._bill_wizard_compact_money(receipt_total_value)
+        prompt_label = _("Pay to Customer") if record_type == "return" else _("Required")
         template_xmlid = (
             "ab_sales.bill_wizard_receipt_print_html_pos"
             if is_pos else "ab_sales.bill_wizard_receipt_print_html_a4"
@@ -589,8 +590,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             "discount_label": discount_label,
             "promo_discount_text": self._bill_wizard_compact_money(
                 promo_discount_value) if promo_discount_value > 0.0 else "",
-            "total_label": total_label,
-            "total_text": total_text,
+            "prompt_label": prompt_label,
+            "prompt_value": prompt_value,
+            "subtotal_value": self._bill_wizard_compact_money(subtotal),
             "return_notes": return_notes,
             "return_notes_label": "ملاحظات المرتجع",
             "printer_name": str(printer_name or "").strip(),
