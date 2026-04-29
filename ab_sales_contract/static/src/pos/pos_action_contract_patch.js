@@ -23,6 +23,7 @@ if (PosAction) {
             originalSetup.call(this, ...arguments);
             this.contractValue = this.contractValue.bind(this);
             this.onContractM2OUpdate = this.onContractM2OUpdate.bind(this);
+            this.onTotalInvoiceDiscountInput = this.onTotalInvoiceDiscountInput.bind(this);
             this._scheduleContractTotals = this._scheduleContractTotals.bind(this);
             this._refreshContractTotals = this._refreshContractTotals.bind(this);
             this._contractPayloadLines = this._contractPayloadLines.bind(this);
@@ -34,6 +35,8 @@ if (PosAction) {
             const normalized = originalNormalizeBill.call(this, bill);
             normalized.header.contract_id = normalized.header.contract_id || null;
             normalized.header.contract_name = normalized.header.contract_name || "";
+            normalized.header.contract_allow_total_invoice_discount = !!normalized.header.contract_allow_total_invoice_discount;
+            normalized.header.total_invoice_discount = parseFloat(normalized.header.total_invoice_discount || 0) || 0;
             return normalized;
         },
 
@@ -46,6 +49,12 @@ if (PosAction) {
                 }
                 if (!("contract_name" in bill.header)) {
                     bill.header.contract_name = "";
+                }
+                if (!("contract_allow_total_invoice_discount" in bill.header)) {
+                    bill.header.contract_allow_total_invoice_discount = false;
+                }
+                if (!("total_invoice_discount" in bill.header)) {
+                    bill.header.total_invoice_discount = 0;
                 }
                 bill.updated_at = new Date().toISOString();
                 this.persistCache();
@@ -72,9 +81,14 @@ if (PosAction) {
             if (!value || !value.id) {
                 bill.header.contract_id = null;
                 bill.header.contract_name = "";
+                bill.header.contract_allow_total_invoice_discount = false;
+                bill.header.total_invoice_discount = 0;
+                bill.contract_totals = null;
             } else {
                 bill.header.contract_id = value.id;
                 bill.header.contract_name = value.display_name || "";
+                bill.header.contract_allow_total_invoice_discount = false;
+                bill.header.total_invoice_discount = 0;
             }
             bill.updated_at = new Date().toISOString();
             this.persistCache();
@@ -83,6 +97,18 @@ if (PosAction) {
             } else {
                 this.schedulePromoRefresh(bill);
             }
+            this._scheduleContractTotals(bill, {immediate: true});
+        },
+
+        onTotalInvoiceDiscountInput(value) {
+            const bill = this.currentBill;
+            if (!bill?.header) {
+                return;
+            }
+            const discount = Math.max(0, parseFloat(value || 0) || 0);
+            bill.header.total_invoice_discount = discount;
+            bill.updated_at = new Date().toISOString();
+            this.persistCache();
             this._scheduleContractTotals(bill, {immediate: true});
         },
 
@@ -103,6 +129,9 @@ if (PosAction) {
             }
             if (!bill.header?.contract_id) {
                 bill.total_net_amount = bill.total_price || 0;
+                bill.header.contract_allow_total_invoice_discount = false;
+                bill.header.total_invoice_discount = 0;
+                bill.contract_totals = null;
                 if (immediate) {
                     bill.updated_at = new Date().toISOString();
                     this.persistCache();
@@ -133,17 +162,12 @@ if (PosAction) {
                 return;
             }
             const lines = this._contractPayloadLines(bill);
-            if (!lines.length) {
-                bill.total_net_amount = 0;
-                bill.updated_at = new Date().toISOString();
-                this.persistCache();
-                return;
-            }
             const requestId = ++this._contractTotalsRequestId;
             try {
                 const result = await this.orm.call("ab_sales_pos_api", "pos_contract_totals", [], {
                     contract_id: contractId,
                     lines,
+                    total_invoice_discount: bill.header.total_invoice_discount || 0,
                 });
                 if (requestId !== this._contractTotalsRequestId) {
                     return;
@@ -152,8 +176,14 @@ if (PosAction) {
                 if (!stillExists) {
                     return;
                 }
+                bill.header.contract_allow_total_invoice_discount = !!result?.allow_total_invoice_discount;
+                if (!bill.header.contract_allow_total_invoice_discount) {
+                    bill.header.total_invoice_discount = 0;
+                }
                 bill.total_net_amount = parseFloat(result?.cust_pay || 0) || 0;
                 bill.contract_totals = {
+                    allow_total_invoice_discount: !!result?.allow_total_invoice_discount,
+                    total_invoice_discount: parseFloat(bill.header.total_invoice_discount || 0) || 0,
                     discount: parseFloat(result?.discount || 0) || 0,
                     total_after_discount: parseFloat(result?.total_after_discount || 0) || 0,
                     cust_pay: parseFloat(result?.cust_pay || 0) || 0,
@@ -224,6 +254,7 @@ if (PosAction) {
             const header = originalBuildSubmitHeader.call(this, bill);
             header.contract_id = bill.header.contract_id || false;
             header.contract_name = bill.header.contract_name || "";
+            header.total_invoice_discount = parseFloat(bill.header.total_invoice_discount || 0) || 0;
             header.company_pay = parseFloat(bill.contract_totals?.company_pay || bill.header.company_pay || 0) || 0;
             header.cust_pay = parseFloat(bill.contract_totals?.cust_pay || bill.header.cust_pay || 0) || 0;
             return header;

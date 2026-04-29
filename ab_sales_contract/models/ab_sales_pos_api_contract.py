@@ -8,7 +8,7 @@ class AbSalesPosApiContract(models.TransientModel):
     _inherit = "ab_sales_pos_api"
 
     @api.model
-    def pos_contract_totals(self, contract_id=None, lines=None):
+    def pos_contract_totals(self, contract_id=None, lines=None, total_invoice_discount=0.0):
         self._require_models("ab_sales_header", "ab_sales_line", "ab_contract")
 
         try:
@@ -18,6 +18,7 @@ class AbSalesPosApiContract(models.TransientModel):
 
         if not contract_id:
             return {
+                "allow_total_invoice_discount": False,
                 "discount": 0.0,
                 "total_after_discount": 0.0,
                 "cust_pay": 0.0,
@@ -28,8 +29,14 @@ class AbSalesPosApiContract(models.TransientModel):
         if not contract:
             raise UserError(_("Invalid contract."))
 
+        try:
+            total_invoice_discount = max(0.0, float(total_invoice_discount or 0.0))
+        except Exception:
+            total_invoice_discount = 0.0
+
         header = self.env["ab_sales_header"].new({
             "contract_id": contract.id,
+            "total_invoice_discount": total_invoice_discount,
         })
 
         line_records = self.env["ab_sales_line"].browse()
@@ -60,6 +67,7 @@ class AbSalesPosApiContract(models.TransientModel):
         header._compute_contract_totals()
 
         return {
+            "allow_total_invoice_discount": bool(contract.allow_total_invoice_discount),
             "discount": float(header.discount or 0.0),
             "total_after_discount": float(header.total_after_discount or 0.0),
             "cust_pay": float(header.cust_pay or 0.0),

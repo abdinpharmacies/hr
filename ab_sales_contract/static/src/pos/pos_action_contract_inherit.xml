@@ -19,6 +19,13 @@
                             canWrite="true"
                             string="'Contract'"
                     />
+                    <t t-if="currentBill.header.contract_allow_total_invoice_discount">
+                        <input class="form-control form-control-sm o_ab_sales_pos_total_invoice_discount"
+                               inputmode="decimal"
+                               placeholder="Invoice discount"
+                               t-att-value="currentBill.header.total_invoice_discount || 0"
+                               t-on-input="(ev) => onTotalInvoiceDiscountInput(ev.target.value)"/>
+                    </t>
                 </div>
             </div>
         </xpath>

@@ -101,11 +101,11 @@ class AbSalesHeaderTotalInvoiceDiscount(models.Model):
         if not invoice_discount:
             return totals
 
-        totals["total_bill_after_disc"] = self._to_2dec(
+        totals["total_bill_after_disc"] = self._to_4dec(
             max(0.0, float(totals.get("total_bill_after_disc", 0.0)) - invoice_discount)
         )
         if self._ab_contract_has_customer_contribution():
-            totals["total_bill_net"] = self._to_2dec(
+            totals["total_bill_net"] = self._to_4dec(
                 max(0.0, float(totals.get("total_bill_net", 0.0)) - invoice_discount)
             )
         return totals
@@ -119,7 +119,7 @@ class AbSalesHeaderTotalInvoiceDiscount(models.Model):
         if not effective_discount:
             return notice
 
-        discount_note = f"total_disc_from_other:{self._to_2dec(effective_discount)}"
+        discount_note = f"total_disc_from_other:{self._to_4dec(effective_discount)}"
         if not notice:
             return discount_note
         return f"{notice} {discount_note}"
