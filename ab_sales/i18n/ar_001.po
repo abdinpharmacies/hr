@@ -735,6 +735,12 @@ msgid "Customer Pay"
 msgstr "تحمل العميل"
 
 #. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
+#: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
+msgid "Net"
+msgstr "الصافي"
+
+#. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__customer_phone
 msgid "Customer Phone"
 msgstr "هاتف العميل"

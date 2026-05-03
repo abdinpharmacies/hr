@@ -172,8 +172,11 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
         customer_insurance_name = str(getattr(header, "customer_insurance_name", "") or "").strip()
         customer_insurance_number = str(getattr(header, "customer_insurance_number", "") or "").strip()
-        company_pay = self._bill_wizard_compact_money(getattr(header, "company_pay", 0.0))
-        cust_pay = self._bill_wizard_compact_money(getattr(header, "cust_pay", 0.0))
+        company_pay_val = getattr(header, "company_pay", 0.0)
+        cust_pay_val = getattr(header, "cust_pay", 0.0)
+        company_pay = company_pay_val
+        cust_pay = cust_pay_val
+
         return contract_name, customer_insurance_name, customer_insurance_number, company_pay, cust_pay, True
 
     @api.model
@@ -366,9 +369,10 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             header,
             record_type=record_type,
         )
-        contract_name, customer_insurance_name, customer_insurance_number, company_pay_text, cust_pay_text, has_contract = (
+        contract_name, customer_insurance_name, customer_insurance_number, company_pay_text, cust_pay_text,has_contract = (
             self._bill_wizard_header_contract_parts(header)
         )
+
         serial_text = self._bill_wizard_header_serial_text(header, record_type=record_type)
         if hasattr(header, 'employee_id') and header.employee_id:
             employee_name = header.employee_id.display_name
@@ -503,9 +507,10 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             header,
             record_type=record_type,
         )
-        contract_name, customer_insurance_name, customer_insurance_number, company_pay_text, cust_pay_text, has_contract = (
+        contract_name, customer_insurance_name, customer_insurance_number, company_pay_val, cust_pay_val, has_contract = (
             receipt_self._bill_wizard_header_contract_parts(header)
         )
+        contract_net = company_pay_val + cust_pay_val
         if hasattr(header, 'employee_id') and header.employee_id:
             employee_text = header.employee_id.name
         else:
@@ -579,8 +584,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             "contract_name": contract_name,
             "customer_insurance_name": customer_insurance_name,
             "customer_insurance_number": customer_insurance_number,
-            "company_pay_text": company_pay_text,
-            "cust_pay_text": cust_pay_text,
+            "company_pay_text": self._bill_wizard_compact_money(company_pay_val),
+            "cust_pay_text": self._bill_wizard_compact_money(cust_pay_val),
+            "contract_net": self._bill_wizard_compact_money(contract_net),
             "has_contract": has_contract,
             "employee_name": employee_text,
             "employee_delivery_name": employee_delivery_text,
