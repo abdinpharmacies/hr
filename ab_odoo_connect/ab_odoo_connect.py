@@ -49,11 +49,11 @@ class OdooConnectionSingleton:
     def _setup_connection_params(self, env):
         """Set up connection parameters only once."""
         conf_mo = env['ir.config_parameter'].sudo()
-        self._srv = conf_mo.get_param('server_address')
-        self._user = conf_mo.get_param('server_user')
-        self._db_name = conf_mo.get_param('server_db')
-        self._password_param = self._decrypt_password(conf_mo.get_param('server_password'))
-        sync_secret = config.get('sync_secret')
+        self._srv = conf_mo.get_param('server_address', "")
+        self._user = conf_mo.get_param('server_user', "")
+        self._db_name = conf_mo.get_param('server_db', "")
+        self._password_param = self._decrypt_password(conf_mo.get_param('server_password', ""))
+        sync_secret = config.get_param('sync_secret', "")
 
         self._headers = [
             ("x-sync-key", sync_secret),
