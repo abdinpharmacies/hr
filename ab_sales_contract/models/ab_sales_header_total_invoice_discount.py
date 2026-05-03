@@ -10,6 +10,10 @@ class AbSalesHeaderTotalInvoiceDiscount(models.Model):
         related="contract_id.allow_total_invoice_discount",
         readonly=True,
     )
+    contract_total_invoice_discount_source = fields.Selection(
+        related="contract_id.total_invoice_discount_source",
+        readonly=True,
+    )
     total_invoice_discount = fields.Float(string="Total Invoice Discount", default=0.0)
 
     def _ab_contract_has_customer_contribution(self):
@@ -19,7 +23,12 @@ class AbSalesHeaderTotalInvoiceDiscount(models.Model):
             return False
         return float(contract.paid_percentage or 0.0) > 0.0 or float(contract.paid_amount or 0.0) > 0.0
 
-    def _ab_contract_get_effective_total_invoice_discount(self, total_after_discount=0.0, cust_pay=0.0):
+    def _ab_contract_get_effective_total_invoice_discount(
+        self,
+        total_after_discount=0.0,
+        cust_pay=0.0,
+        company_pay=0.0,
+    ):
         self.ensure_one()
         if not self.contract_id or not self.contract_id.allow_total_invoice_discount:
             return 0.0
@@ -29,6 +38,12 @@ class AbSalesHeaderTotalInvoiceDiscount(models.Model):
             return 0.0
 
         total_cap = max(0.0, float(total_after_discount or 0.0))
+        if self.contract_id.total_invoice_discount_source == "contract_company":
+            customer_cap = max(0.0, float(cust_pay or 0.0))
+            if customer_cap:
+                return min(discount_value, customer_cap, total_cap)
+            return 0.0
+
         if not self._ab_contract_has_customer_contribution():
             return min(discount_value, total_cap)
 
@@ -42,11 +57,17 @@ class AbSalesHeaderTotalInvoiceDiscount(models.Model):
         effective_discount = self._ab_contract_get_effective_total_invoice_discount(
             total_after_discount=total_after_discount,
             cust_pay=cust_pay,
+            company_pay=company_pay,
         )
         if not effective_discount:
             return total_after_discount, cust_pay, company_pay
 
         adjusted_total = max(0.0, float(total_after_discount or 0.0) - effective_discount)
+        if self.contract_id.total_invoice_discount_source == "contract_company":
+            adjusted_cust_pay = max(0.0, float(cust_pay or 0.0) - effective_discount)
+            adjusted_company_pay = float(company_pay or 0.0) + effective_discount
+            return float(total_after_discount or 0.0), adjusted_cust_pay, adjusted_company_pay
+
         if not self._ab_contract_has_customer_contribution():
             return adjusted_total, float(cust_pay or 0.0), float(company_pay or 0.0)
 
@@ -76,6 +97,7 @@ class AbSalesHeaderTotalInvoiceDiscount(models.Model):
         "line_ids.sell_price",
         "total_invoice_discount",
         "contract_id.allow_total_invoice_discount",
+        "contract_id.total_invoice_discount_source",
     )
     def _compute_contract_totals(self):
         super()._compute_contract_totals()
@@ -97,8 +119,15 @@ class AbSalesHeaderTotalInvoiceDiscount(models.Model):
         invoice_discount = self._ab_contract_get_effective_total_invoice_discount(
             total_after_discount=totals.get("total_bill_after_disc", 0.0),
             cust_pay=totals.get("total_bill_net", 0.0),
+            company_pay=self.company_pay,
         )
         if not invoice_discount:
+            return totals
+
+        if self.contract_id.total_invoice_discount_source == "contract_company":
+            totals["total_bill_net"] = self._to_4dec(
+                max(0.0, float(totals.get("total_bill_net", 0.0)) - invoice_discount)
+            )
             return totals
 
         totals["total_bill_after_disc"] = self._to_4dec(
@@ -115,6 +144,7 @@ class AbSalesHeaderTotalInvoiceDiscount(models.Model):
         effective_discount = self._ab_contract_get_effective_total_invoice_discount(
             total_after_discount=self.total_after_discount,
             cust_pay=self.cust_pay,
+            company_pay=self.company_pay,
         )
         if not effective_discount:
             return notice
@@ -125,9 +155,13 @@ class AbSalesHeaderTotalInvoiceDiscount(models.Model):
         return f"{notice} {discount_note}"
 
     def _insert_sales_trans_h(self, cur, totals, emp_code, pc_name, bill_typ):
+        if self.contract_id and self.contract_id.total_invoice_discount_source == "contract_company":
+            return super()._insert_sales_trans_h(cur, totals, emp_code, pc_name, bill_typ)
+
         effective_discount = self._ab_contract_get_effective_total_invoice_discount(
             total_after_discount=totals.get("total_bill_after_disc", 0.0),
             cust_pay=totals.get("total_bill_net", 0.0),
+            company_pay=self.company_pay,
         )
         if not effective_discount:
             return super()._insert_sales_trans_h(cur, totals, emp_code, pc_name, bill_typ)

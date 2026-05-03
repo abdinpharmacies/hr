@@ -25,6 +25,8 @@
                                placeholder="Invoice discount"
                                t-att-value="currentBill.header.total_invoice_discount || 0"
                                t-on-input="(ev) => onTotalInvoiceDiscountInput(ev.target.value)"/>
+                        <span class="badge text-bg-secondary o_ab_sales_pos_total_invoice_discount_source"
+                              t-esc="currentBill.header.contract_total_invoice_discount_source === 'contract_company' ? 'Contract Company' : 'Our Company'"/>
                     </t>
                 </div>
             </div>

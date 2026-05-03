@@ -36,6 +36,8 @@ if (PosAction) {
             normalized.header.contract_id = normalized.header.contract_id || null;
             normalized.header.contract_name = normalized.header.contract_name || "";
             normalized.header.contract_allow_total_invoice_discount = !!normalized.header.contract_allow_total_invoice_discount;
+            normalized.header.contract_total_invoice_discount_source =
+                normalized.header.contract_total_invoice_discount_source || "our_company";
             normalized.header.total_invoice_discount = parseFloat(normalized.header.total_invoice_discount || 0) || 0;
             return normalized;
         },
@@ -52,6 +54,9 @@ if (PosAction) {
                 }
                 if (!("contract_allow_total_invoice_discount" in bill.header)) {
                     bill.header.contract_allow_total_invoice_discount = false;
+                }
+                if (!("contract_total_invoice_discount_source" in bill.header)) {
+                    bill.header.contract_total_invoice_discount_source = "our_company";
                 }
                 if (!("total_invoice_discount" in bill.header)) {
                     bill.header.total_invoice_discount = 0;
@@ -82,12 +87,14 @@ if (PosAction) {
                 bill.header.contract_id = null;
                 bill.header.contract_name = "";
                 bill.header.contract_allow_total_invoice_discount = false;
+                bill.header.contract_total_invoice_discount_source = "our_company";
                 bill.header.total_invoice_discount = 0;
                 bill.contract_totals = null;
             } else {
                 bill.header.contract_id = value.id;
                 bill.header.contract_name = value.display_name || "";
                 bill.header.contract_allow_total_invoice_discount = false;
+                bill.header.contract_total_invoice_discount_source = "our_company";
                 bill.header.total_invoice_discount = 0;
             }
             bill.updated_at = new Date().toISOString();
@@ -130,6 +137,7 @@ if (PosAction) {
             if (!bill.header?.contract_id) {
                 bill.total_net_amount = bill.total_price || 0;
                 bill.header.contract_allow_total_invoice_discount = false;
+                bill.header.contract_total_invoice_discount_source = "our_company";
                 bill.header.total_invoice_discount = 0;
                 bill.contract_totals = null;
                 if (immediate) {
@@ -177,12 +185,15 @@ if (PosAction) {
                     return;
                 }
                 bill.header.contract_allow_total_invoice_discount = !!result?.allow_total_invoice_discount;
+                bill.header.contract_total_invoice_discount_source =
+                    result?.total_invoice_discount_source || "our_company";
                 if (!bill.header.contract_allow_total_invoice_discount) {
                     bill.header.total_invoice_discount = 0;
                 }
                 bill.total_net_amount = parseFloat(result?.cust_pay || 0) || 0;
                 bill.contract_totals = {
                     allow_total_invoice_discount: !!result?.allow_total_invoice_discount,
+                    total_invoice_discount_source: result?.total_invoice_discount_source || "our_company",
                     total_invoice_discount: parseFloat(bill.header.total_invoice_discount || 0) || 0,
                     discount: parseFloat(result?.discount || 0) || 0,
                     total_after_discount: parseFloat(result?.total_after_discount || 0) || 0,

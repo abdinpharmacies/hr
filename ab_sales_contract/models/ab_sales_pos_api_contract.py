@@ -19,6 +19,7 @@ class AbSalesPosApiContract(models.TransientModel):
         if not contract_id:
             return {
                 "allow_total_invoice_discount": False,
+                "total_invoice_discount_source": "our_company",
                 "discount": 0.0,
                 "total_after_discount": 0.0,
                 "cust_pay": 0.0,
@@ -68,6 +69,7 @@ class AbSalesPosApiContract(models.TransientModel):
 
         return {
             "allow_total_invoice_discount": bool(contract.allow_total_invoice_discount),
+            "total_invoice_discount_source": contract.total_invoice_discount_source or "our_company",
             "discount": float(header.discount or 0.0),
             "total_after_discount": float(header.total_after_discount or 0.0),
             "cust_pay": float(header.cust_pay or 0.0),
