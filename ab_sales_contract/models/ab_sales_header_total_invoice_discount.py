@@ -155,17 +155,4 @@ class AbSalesHeaderTotalInvoiceDiscount(models.Model):
         return f"{notice} {discount_note}"
 
     def _insert_sales_trans_h(self, cur, totals, emp_code, pc_name, bill_typ):
-        if self.contract_id and self.contract_id.total_invoice_discount_source == "contract_company":
-            return super()._insert_sales_trans_h(cur, totals, emp_code, pc_name, bill_typ)
-
-        effective_discount = self._ab_contract_get_effective_total_invoice_discount(
-            total_after_discount=totals.get("total_bill_after_disc", 0.0),
-            cust_pay=totals.get("total_bill_net", 0.0),
-            company_pay=self.company_pay,
-        )
-        if not effective_discount:
-            return super()._insert_sales_trans_h(cur, totals, emp_code, pc_name, bill_typ)
-
-        eplus_totals = dict(totals)
-        eplus_totals["total_bill_after_disc"] = eplus_totals.get("total_bill", 0.0)
-        return super()._insert_sales_trans_h(cur, eplus_totals, emp_code, pc_name, bill_typ)
+        return super()._insert_sales_trans_h(cur, totals, emp_code, pc_name, bill_typ)
