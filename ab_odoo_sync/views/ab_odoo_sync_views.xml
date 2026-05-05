@@ -2,8 +2,8 @@
 <odoo>
     <data>
         <record id="view_ab_odoo_sync_config_list" model="ir.ui.view">
-            <field name="name">ab.odoo.sync.config.list</field>
-            <field name="model">ab.odoo.sync.config</field>
+            <field name="name">ab_odoo_sync_config.list</field>
+            <field name="model">ab_odoo_sync_config</field>
             <field name="arch" type="xml">
                 <list>
                     <field name="model_name"/>
@@ -13,8 +13,8 @@
         </record>
 
         <record id="view_ab_odoo_sync_config_form" model="ir.ui.view">
-            <field name="name">ab.odoo.sync.config.form</field>
-            <field name="model">ab.odoo.sync.config</field>
+            <field name="name">ab_odoo_sync_config.form</field>
+            <field name="model">ab_odoo_sync_config</field>
             <field name="arch" type="xml">
                 <form>
                     <sheet>
@@ -28,8 +28,8 @@
         </record>
 
         <record id="view_ab_odoo_sync_config_search" model="ir.ui.view">
-            <field name="name">ab.odoo.sync.config.search</field>
-            <field name="model">ab.odoo.sync.config</field>
+            <field name="name">ab_odoo_sync_config.search</field>
+            <field name="model">ab_odoo_sync_config</field>
             <field name="arch" type="xml">
                 <search>
                     <field name="model_name"/>
@@ -41,14 +41,14 @@
 
         <record id="action_ab_odoo_sync_config" model="ir.actions.act_window">
             <field name="name">Sync Config</field>
-            <field name="res_model">ab.odoo.sync.config</field>
+            <field name="res_model">ab_odoo_sync_config</field>
             <field name="view_mode">list,form</field>
             <field name="search_view_id" ref="view_ab_odoo_sync_config_search"/>
         </record>
 
         <record id="view_ab_odoo_sync_event_list" model="ir.ui.view">
-            <field name="name">ab.odoo.sync.event.list</field>
-            <field name="model">ab.odoo.sync.event</field>
+            <field name="name">ab_odoo_sync_event.list</field>
+            <field name="model">ab_odoo_sync_event</field>
             <field name="arch" type="xml">
                 <list create="0" edit="0" delete="0">
                     <field name="id"/>
@@ -63,8 +63,8 @@
         </record>
 
         <record id="view_ab_odoo_sync_event_form" model="ir.ui.view">
-            <field name="name">ab.odoo.sync.event.form</field>
-            <field name="model">ab.odoo.sync.event</field>
+            <field name="name">ab_odoo_sync_event.form</field>
+            <field name="model">ab_odoo_sync_event</field>
             <field name="arch" type="xml">
                 <form create="0" edit="0" delete="0">
                     <sheet>
@@ -90,8 +90,8 @@
         </record>
 
         <record id="view_ab_odoo_sync_event_search" model="ir.ui.view">
-            <field name="name">ab.odoo.sync.event.search</field>
-            <field name="model">ab.odoo.sync.event</field>
+            <field name="name">ab_odoo_sync_event.search</field>
+            <field name="model">ab_odoo_sync_event</field>
             <field name="arch" type="xml">
                 <search>
                     <field name="model_name"/>
@@ -107,14 +107,14 @@
 
         <record id="action_ab_odoo_sync_event" model="ir.actions.act_window">
             <field name="name">Sync Events</field>
-            <field name="res_model">ab.odoo.sync.event</field>
+            <field name="res_model">ab_odoo_sync_event</field>
             <field name="view_mode">list,form</field>
             <field name="search_view_id" ref="view_ab_odoo_sync_event_search"/>
         </record>
 
         <record id="view_ab_odoo_sync_checkpoint_list" model="ir.ui.view">
-            <field name="name">ab.odoo.sync.checkpoint.list</field>
-            <field name="model">ab.odoo.sync.checkpoint</field>
+            <field name="name">ab_odoo_sync_checkpoint.list</field>
+            <field name="model">ab_odoo_sync_checkpoint</field>
             <field name="arch" type="xml">
                 <list>
                     <field name="branch_code"/>
@@ -126,8 +126,8 @@
         </record>
 
         <record id="view_ab_odoo_sync_checkpoint_form" model="ir.ui.view">
-            <field name="name">ab.odoo.sync.checkpoint.form</field>
-            <field name="model">ab.odoo.sync.checkpoint</field>
+            <field name="name">ab_odoo_sync_checkpoint.form</field>
+            <field name="model">ab_odoo_sync_checkpoint</field>
             <field name="arch" type="xml">
                 <form>
                     <sheet>
@@ -143,8 +143,8 @@
         </record>
 
         <record id="view_ab_odoo_sync_checkpoint_search" model="ir.ui.view">
-            <field name="name">ab.odoo.sync.checkpoint.search</field>
-            <field name="model">ab.odoo.sync.checkpoint</field>
+            <field name="name">ab_odoo_sync_checkpoint.search</field>
+            <field name="model">ab_odoo_sync_checkpoint</field>
             <field name="arch" type="xml">
                 <search>
                     <field name="branch_code"/>
@@ -156,14 +156,18 @@
 
         <record id="action_ab_odoo_sync_checkpoint" model="ir.actions.act_window">
             <field name="name">Sync Checkpoints</field>
-            <field name="res_model">ab.odoo.sync.checkpoint</field>
+            <field name="res_model">ab_odoo_sync_checkpoint</field>
             <field name="view_mode">list,form</field>
             <field name="search_view_id" ref="view_ab_odoo_sync_checkpoint_search"/>
         </record>
 
-        <menuitem id="menu_ab_odoo_sync_root" name="Odoo Sync" parent="base.menu_custom" sequence="50" groups="base.group_system"/>
-        <menuitem id="menu_ab_odoo_sync_config" name="Sync Config" parent="menu_ab_odoo_sync_root" action="action_ab_odoo_sync_config" sequence="10" groups="base.group_system"/>
-        <menuitem id="menu_ab_odoo_sync_events" name="Events" parent="menu_ab_odoo_sync_root" action="action_ab_odoo_sync_event" sequence="20" groups="base.group_system"/>
-        <menuitem id="menu_ab_odoo_sync_checkpoints" name="Checkpoints" parent="menu_ab_odoo_sync_root" action="action_ab_odoo_sync_checkpoint" sequence="30" groups="base.group_system"/>
+        <menuitem id="menu_ab_odoo_sync_root" name="Odoo Sync" parent="base.menu_custom" sequence="50"
+                  groups="base.group_system"/>
+        <menuitem id="menu_ab_odoo_sync_config" name="Sync Config" parent="menu_ab_odoo_sync_root"
+                  action="action_ab_odoo_sync_config" sequence="10" groups="base.group_system"/>
+        <menuitem id="menu_ab_odoo_sync_events" name="Events" parent="menu_ab_odoo_sync_root"
+                  action="action_ab_odoo_sync_event" sequence="20" groups="base.group_system"/>
+        <menuitem id="menu_ab_odoo_sync_checkpoints" name="Checkpoints" parent="menu_ab_odoo_sync_root"
+                  action="action_ab_odoo_sync_checkpoint" sequence="30" groups="base.group_system"/>
     </data>
 </odoo>

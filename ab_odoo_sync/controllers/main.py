@@ -36,7 +36,7 @@ class AbOdooSyncController(http.Controller):
         if not self._authorize():
             return _json_response({"ok": False, "error": "Unauthorized"}, status=401)
 
-        service = request.env["ab.odoo.sync.service"].sudo()
+        service = request.env["ab_odoo_sync_service"].sudo()
         if service.get_server_role() != "main":
             return _json_response({"ok": False, "error": "This server is not MAIN"}, status=400)
 
@@ -44,7 +44,7 @@ class AbOdooSyncController(http.Controller):
         last_event_id = int(payload.get("last_event_id") or 0)
         limit = int(payload.get("limit") or service.get_batch_size())
 
-        events = request.env["ab.odoo.sync.event"].sudo().get_events_after(last_event_id=last_event_id, limit=limit)
+        events = request.env["ab_odoo_sync_event"].sudo().get_events_after(last_event_id=last_event_id, limit=limit)
         return _json_response({"ok": True, "events": events})
 
     @http.route("/ab_odoo_sync/checkpoint/ack", type="http", auth="public", methods=["POST"], csrf=False)
@@ -52,7 +52,7 @@ class AbOdooSyncController(http.Controller):
         if not self._authorize():
             return _json_response({"ok": False, "error": "Unauthorized"}, status=401)
 
-        service = request.env["ab.odoo.sync.service"].sudo()
+        service = request.env["ab_odoo_sync_service"].sudo()
         if service.get_server_role() != "main":
             return _json_response({"ok": False, "error": "This server is not MAIN"}, status=400)
 
@@ -65,7 +65,7 @@ class AbOdooSyncController(http.Controller):
         last_sync_at = payload.get("last_sync_at") or fields.Datetime.now()
         active = bool(payload.get("active", True))
 
-        checkpoint_model = request.env["ab.odoo.sync.checkpoint"].sudo()
+        checkpoint_model = request.env["ab_odoo_sync_checkpoint"].sudo()
         checkpoint = checkpoint_model.search([("branch_code", "=", branch_code)], limit=1)
 
         vals = {

@@ -5,7 +5,7 @@ from odoo.exceptions import UserError
 
 
 class AbOdooSyncEvent(models.Model):
-    _name = "ab.odoo.sync.event"
+    _name = "ab_odoo_sync_event"
     _description = "AB Odoo Sync Event"
     _order = "id asc"
 

@@ -2,7 +2,7 @@ from odoo import fields, models
 
 
 class AbOdooSyncCheckpoint(models.Model):
-    _name = "ab.odoo.sync.checkpoint"
+    _name = "ab_odoo_sync_checkpoint"
     _description = "AB Odoo Sync Checkpoint"
 
     branch_code = fields.Char(required=True, index=True)

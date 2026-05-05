@@ -9,7 +9,7 @@ _logger = logging.getLogger(__name__)
 
 
 class AbOdooSyncService(models.Model):
-    _name = "ab.odoo.sync.service"
+    _name = "ab_odoo_sync_service"
     _description = "AB Odoo Sync Service"
 
     @api.model
@@ -133,14 +133,14 @@ class AbOdooSyncService(models.Model):
     @api.model
     def _get_or_create_local_checkpoint(self):
         branch_code = self.get_branch_code()
-        checkpoint = self.env["ab.odoo.sync.checkpoint"].sudo().search(
+        checkpoint = self.env["ab_odoo_sync_checkpoint"].sudo().search(
             [("branch_code", "=", branch_code)],
             limit=1,
         )
         if checkpoint:
             return checkpoint
 
-        return self.env["ab.odoo.sync.checkpoint"].sudo().create(
+        return self.env["ab_odoo_sync_checkpoint"].sudo().create(
             {
                 "branch_code": branch_code,
                 "last_event_id": 0,
@@ -209,7 +209,7 @@ class AbOdooSyncService(models.Model):
         if self.get_server_role() != "main":
             return {"status": "skipped", "reason": "server_role is not main"}
 
-        checkpoints = self.env["ab.odoo.sync.checkpoint"].sudo().search([("active", "=", True)])
+        checkpoints = self.env["ab_odoo_sync_checkpoint"].sudo().search([("active", "=", True)])
         if not checkpoints:
             return {"status": "ok", "deleted": 0, "reason": "no active checkpoints"}
 
@@ -217,7 +217,7 @@ class AbOdooSyncService(models.Model):
         if min_last_event_id <= 0:
             return {"status": "ok", "deleted": 0, "reason": "watermark is zero"}
 
-        events = self.env["ab.odoo.sync.event"].sudo().search(
+        events = self.env["ab_odoo_sync_event"].sudo().search(
             [("id", "<=", min_last_event_id)],
             order="id asc",
             limit=50000,

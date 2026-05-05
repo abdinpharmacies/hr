@@ -3,7 +3,7 @@ from odoo.tools import ormcache
 
 
 class AbOdooSyncConfig(models.Model):
-    _name = "ab.odoo.sync.config"
+    _name = "ab_odoo_sync_config"
     _description = "AB Odoo Sync Config"
 
     model_name = fields.Char(required=True, index=True)
@@ -22,7 +22,8 @@ class AbOdooSyncConfig(models.Model):
             """
             SELECT 1
             FROM ab_odoo_sync_config
-            WHERE active = TRUE AND model_name = %s
+            WHERE active = TRUE
+              AND model_name = %s
             LIMIT 1
             """,
             (model_name,),

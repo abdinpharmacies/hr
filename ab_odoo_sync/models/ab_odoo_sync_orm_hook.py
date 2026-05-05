@@ -40,11 +40,11 @@ def _should_capture(model):
     }:
         return False
 
-    service = model.env["ab.odoo.sync.service"].sudo()
+    service = model.env["ab_odoo_sync_service"].sudo()
     if service.get_server_role() != "main":
         return False
 
-    return model.env["ab.odoo.sync.config"].sudo().is_model_tracked(model._name)
+    return model.env["ab_odoo_sync_config"].sudo().is_model_tracked(model._name)
 
 
 def _emit_events(model, operation, rec_vals_pairs):
@@ -66,7 +66,7 @@ def _emit_events(model, operation, rec_vals_pairs):
             }
         )
 
-    model.env["ab.odoo.sync.event"].with_context(skip_ab_odoo_sync_event=True).sudo().create(vals_list)
+    model.env["ab_odoo_sync_event"].with_context(skip_ab_odoo_sync_event=True).sudo().create(vals_list)
 
 
 def _patch_base_model_methods():
@@ -129,7 +129,7 @@ def _patch_base_model_methods():
 
 
 class AbOdooSyncOrmHook(models.AbstractModel):
-    _name = "ab.odoo.sync.orm.hook"
+    _name = "ab_odoo_sync_orm_hook"
     _description = "AB Odoo Sync ORM Hook"
 
     def _register_hook(self):
