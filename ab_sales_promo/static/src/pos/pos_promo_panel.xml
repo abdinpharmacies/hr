@@ -7,6 +7,7 @@
                     <div class="o_ab_sales_pos_promo_list">
                         <span class="o_ab_sales_pos_promo_label">Promotions</span>
                         <t t-foreach="props.promo.available" t-as="promo" t-key="promo.id">
+                            <t t-if="promo.apply_disc_on !== 'incentives'">
                             <button type="button"
                                     class="o_ab_sales_pos_promo_chip"
                                     t-attf-class="#{chipClass(promo)}"
@@ -15,6 +16,8 @@
                                 <span class="name" t-esc="promo.display_name or promo.name"/>
                                 <span class="meta" t-esc="promo.rule_text or ''"/>
                             </button>
+
+                            </t>
                         </t>
                     </div>
                     <div class="o_ab_sales_pos_promo_status">
