@@ -10,7 +10,7 @@ EPLUS_SERVER_IP = config.get("bconnect_ip1")
 EPLUS_CONTRACT_SQL = """
 WITH x AS (
     SELECT
-        CASE cp.cust_active WHEN 1 THEN 1 ELSE 0 END AS active,
+        CASE cc.cc_active WHEN 1 THEN 1 ELSE 0 END AS active,
         cp.cust_name_ar,
         cp.cust_code AS parent_code,
 
