@@ -566,7 +566,19 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             lines_total=subtotal,
             receipt_total_value=receipt_total_value,
         )
+
+        if record_type != "return":
+            return_headers = self.env['ab_sales_return_header'].search([
+                ("origin_header_id", "=", int(header.eplus_serial)),
+                ("sto_eplus_serial", "=", header.store_id.eplus_serial),
+                ('status', 'in', ['saved', 'pending']),
+            ])
+            total_return_value = sum(return_headers.mapped('total_return_value'))
+            receipt_total_value -= total_return_value
+            print(total_return_value)
+
         prompt_value = self._bill_wizard_compact_money(receipt_total_value)
+
         prompt_label = _("Pay to Customer") if record_type == "return" else _("Required")
         template_xmlid = (
             "ab_sales.bill_wizard_receipt_print_html_pos"
