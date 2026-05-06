@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <data noupdate="0">
+    <data noupdate="1">
         <record id="ab_odoo_replication_1_user" model="ir.cron">
             <field name="name">ab_odoo_replication_1_user</field>
             <field name="active" eval="True"/>
