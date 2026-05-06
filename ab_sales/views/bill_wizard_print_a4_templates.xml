@@ -351,7 +351,7 @@
                             </div>
                             <div class="receipt-row">
                                 <div class="receipt-label-contract">Net</div>
-                                <div class="receipt-value" t-esc="cust_pay_text + company_pay_text"/>
+                                <div class="receipt-value" t-esc="contract_net"/>
                             </div>
                         </div>
                     </t>

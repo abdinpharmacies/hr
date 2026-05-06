@@ -3,6 +3,7 @@
 import math
 import textwrap
 from datetime import datetime, time
+from types import SimpleNamespace
 
 from odoo import api, fields, models
 from odoo.tools.translate import _
@@ -177,6 +178,243 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         cust_pay = cust_pay_val
 
         return contract_name, customer_insurance_name, customer_insurance_number, company_pay, cust_pay, True
+
+    @api.model
+    def _bill_wizard_float(self, value, default=0.0):
+        try:
+            return float(value if value is not None else default)
+        except Exception:
+            return float(default or 0.0)
+
+    @api.model
+    def _bill_wizard_uom_factor(self, line):
+        uom = getattr(line, "uom_id", False)
+        factor = self._bill_wizard_float(getattr(uom, "factor", 0.0), default=0.0) if uom else 0.0
+        if factor <= 0.0:
+            factor = self._bill_wizard_float(getattr(line, "source_uom_factor", 0.0), default=0.0)
+        product = getattr(line, "product_id", False)
+        product_uom = getattr(product, "uom_id", False) if product else False
+        if factor <= 0.0 and product_uom:
+            factor = self._bill_wizard_float(getattr(product_uom, "factor", 0.0), default=0.0)
+        return factor if factor > 0.0 else 1.0
+
+    @api.model
+    def _bill_wizard_line_small_qty(self, line, qty=None):
+        qty_value = self._bill_wizard_float(getattr(line, "qty", 0.0) if qty is None else qty)
+        return qty_value * self._bill_wizard_uom_factor(line)
+
+    @api.model
+    def _bill_wizard_qty_from_small(self, line, small_qty):
+        factor = self._bill_wizard_uom_factor(line)
+        return self._bill_wizard_float(small_qty) / (factor or 1.0)
+
+    @api.model
+    def _bill_wizard_return_line_small_qty(self, line):
+        if hasattr(line, "_qty_to_source_unit"):
+            source_qty = self._bill_wizard_float(line._qty_to_source_unit())
+            source_factor = self._bill_wizard_float(getattr(line, "source_uom_factor", 0.0), default=0.0)
+            if source_factor > 0.0:
+                return source_qty * source_factor
+        return self._bill_wizard_line_small_qty(line)
+
+    @api.model
+    def _bill_wizard_proxy_with_overrides(self, record, **overrides):
+        fields_to_copy = (
+            "id",
+            "eplus_serial",
+            "origin_header_id",
+            "create_date",
+            "store_id",
+            "company_id",
+            "customer_id",
+            "create_uid",
+            "employee_id",
+            "employee_delivery_id",
+            "contract_id",
+            "contract_name",
+            "bill_customer_name",
+            "bill_customer_phone",
+            "bill_customer_address",
+            "new_customer_name",
+            "new_customer_phone",
+            "new_customer_address",
+            "customer_insurance_name",
+            "customer_insurance_number",
+            "company_pay",
+            "cust_pay",
+            "total_price",
+            "total_net_amount",
+            "total_return_value",
+            "promo_discount_amount",
+            "applied_program_name",
+            "selected_program_name",
+            "applied_program_ids",
+            "status",
+            "description",
+        )
+        values = {name: getattr(record, name, False) for name in fields_to_copy}
+        values.update(overrides)
+        return SimpleNamespace(**values)
+
+    @api.model
+    def _bill_wizard_sale_return_headers(self, header):
+        if not getattr(header, "eplus_serial", False):
+            return self.env["ab_sales_return_header"]
+        domain = [
+            ("origin_header_id", "=", int(header.eplus_serial)),
+            ("status", "in", ["pending", "saved"]),
+        ]
+        if getattr(header, "store_id", False) and header.store_id.eplus_serial:
+            domain.append(("sto_eplus_serial", "=", header.store_id.eplus_serial))
+        return self.env["ab_sales_return_header"].search(domain)
+
+    @api.model
+    def _bill_wizard_adjust_sale_lines_for_returns(self, header, lines, return_headers):
+        return_lines = return_headers.mapped("line_ids").filtered(lambda line: line.product_id and line.qty)
+        entries_by_product = {}
+        for return_line in return_lines:
+            product_id = return_line.product_id.id
+            entries_by_product.setdefault(product_id, []).append(
+                {
+                    "remaining_small": max(0.0, self._bill_wizard_return_line_small_qty(return_line)),
+                    "price": self._bill_wizard_float(return_line.sell_price),
+                    "factor": self._bill_wizard_uom_factor(return_line),
+                }
+            )
+
+        adjusted_lines = []
+        for line in lines:
+            product = line.product_id
+            original_small = max(0.0, self._bill_wizard_line_small_qty(line))
+            remaining_small = original_small
+            entries = entries_by_product.get(product.id if product else 0, [])
+            line_price = self._bill_wizard_float(line.sell_price)
+            line_factor = self._bill_wizard_uom_factor(line)
+
+            entries.sort(
+                key=lambda entry: (
+                    0 if math.isclose(entry["price"], line_price, rel_tol=0.0, abs_tol=1e-4) else 1,
+                    abs(entry["factor"] - line_factor),
+                )
+            )
+            for entry in entries:
+                if remaining_small <= 1e-8:
+                    break
+                available = self._bill_wizard_float(entry.get("remaining_small"))
+                if available <= 1e-8:
+                    continue
+                consumed = min(remaining_small, available)
+                remaining_small -= consumed
+                entry["remaining_small"] = available - consumed
+
+            net_qty = self._bill_wizard_qty_from_small(line, remaining_small)
+            if net_qty <= 1e-8:
+                continue
+            adjusted_lines.append(
+                SimpleNamespace(
+                    id=line.id,
+                    qty=net_qty,
+                    sell_price=line.sell_price,
+                    net_amount=net_qty * self._bill_wizard_float(line.sell_price),
+                    product_id=product,
+                    product_code=line.product_code,
+                    uom_id=line.uom_id,
+                    products_not_exist=getattr(line, "products_not_exist", False),
+                    itm_nexist=getattr(line, "itm_nexist", False),
+                )
+            )
+        return adjusted_lines
+
+    @api.model
+    def _bill_wizard_contract_values_from_lines(self, header, lines, fallback_required):
+        contract = getattr(header, "contract_id", False)
+        if not contract:
+            return {}, fallback_required
+
+        line_commands = []
+        for line in lines:
+            product = getattr(line, "product_id", False)
+            if not product:
+                continue
+            uom = getattr(line, "uom_id", False)
+            qty_text = self._bill_wizard_compact_money(getattr(line, "qty", 0.0))
+            line_commands.append(
+                (
+                    0,
+                    0,
+                    {
+                        "product_id": product.id,
+                        "uom_id": uom.id if uom else False,
+                        "qty_str": qty_text,
+                        "sell_price": self._bill_wizard_float(getattr(line, "sell_price", 0.0)),
+                    },
+                )
+            )
+        if not line_commands:
+            return {"company_pay": 0.0, "cust_pay": 0.0, "total_after_discount": 0.0}, 0.0
+
+        values = {
+            "store_id": header.store_id.id if header.store_id else False,
+            "company_id": header.company_id.id if getattr(header, "company_id", False) else self.env.company.id,
+            "customer_id": header.customer_id.id if header.customer_id else False,
+            "contract_id": contract.id,
+            "line_ids": line_commands,
+        }
+        if "total_invoice_discount" in self.env["ab_sales_header"]._fields:
+            values["total_invoice_discount"] = getattr(header, "total_invoice_discount", 0.0)
+        virtual_header = self.env["ab_sales_header"].new(values)
+        if virtual_header.line_ids:
+            virtual_header.line_ids._compute_qty()
+            virtual_header.line_ids._compute_amount()
+        if hasattr(virtual_header, "_ab_contract_recompute_lines"):
+            virtual_header._ab_contract_recompute_lines()
+        if hasattr(virtual_header, "_compute_contract_totals"):
+            virtual_header._compute_contract_totals()
+        virtual_header.compute_totals()
+
+        company_pay = self._bill_wizard_float(getattr(virtual_header, "company_pay", 0.0))
+        cust_pay = self._bill_wizard_float(getattr(virtual_header, "cust_pay", 0.0))
+        total_after_discount_value = getattr(virtual_header, "total_after_discount", None)
+        if total_after_discount_value in (None, False, ""):
+            total_after_discount = company_pay + cust_pay
+        else:
+            total_after_discount = self._bill_wizard_float(total_after_discount_value)
+        return {
+            "company_pay": company_pay,
+            "cust_pay": cust_pay,
+            "total_after_discount": total_after_discount,
+        }, cust_pay
+
+    @api.model
+    def _bill_wizard_prepare_sale_receipt_values(self, header, lines):
+        return_headers = self._bill_wizard_sale_return_headers(header)
+        adjusted_lines = self._bill_wizard_adjust_sale_lines_for_returns(header, lines, return_headers)
+        total_return_value = sum(return_headers.mapped("total_return_value"))
+        original_required = self._bill_wizard_receipt_total_value(header, record_type="sale")
+        required = max(0.0, original_required - self._bill_wizard_float(total_return_value))
+        contract_values, required = self._bill_wizard_contract_values_from_lines(header, adjusted_lines, required)
+
+        subtotal = sum(
+            self._bill_wizard_float(getattr(line, "qty", 0.0))
+            * self._bill_wizard_float(getattr(line, "sell_price", 0.0))
+            for line in adjusted_lines
+        )
+        header_overrides = {
+            "total_net_amount": required,
+            "total_price": subtotal,
+            "promo_discount_amount": max(0.0, subtotal - required),
+        }
+        if contract_values:
+            header_overrides.update(
+                {
+                    "company_pay": contract_values["company_pay"],
+                    "cust_pay": contract_values["cust_pay"],
+                    "total_after_discount": contract_values["total_after_discount"],
+                    "total_net_amount": required,
+                    "total_price": subtotal,
+                }
+            )
+        return self._bill_wizard_proxy_with_overrides(header, **header_overrides), adjusted_lines
 
     @api.model
     def _bill_wizard_decode_ref(self, header_id):
@@ -368,9 +606,14 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             header,
             record_type=record_type,
         )
-        contract_name, customer_insurance_name, customer_insurance_number, company_pay_text, cust_pay_text, has_contract = (
+        contract_name, customer_insurance_name, customer_insurance_number, company_pay_val, cust_pay_val, has_contract = (
             self._bill_wizard_header_contract_parts(header)
         )
+        contract_net_value = getattr(header, "total_after_discount", None)
+        if contract_net_value in (None, False, ""):
+            contract_net = self._bill_wizard_float(company_pay_val) + self._bill_wizard_float(cust_pay_val)
+        else:
+            contract_net = self._bill_wizard_float(contract_net_value)
 
         serial_text = self._bill_wizard_header_serial_text(header, record_type=record_type)
         if hasattr(header, 'employee_id') and header.employee_id:
@@ -414,8 +657,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                 out.append(self._bill_wizard_align_pair("Ins. Name", customer_insurance_name, width))
             if customer_insurance_number:
                 out.append(self._bill_wizard_align_pair("Ins. No.", customer_insurance_number, width))
-            out.append(self._bill_wizard_align_pair("Co. Pay", company_pay_text, width))
-            out.append(self._bill_wizard_align_pair("Cust. Pay", cust_pay_text, width))
+            out.append(self._bill_wizard_align_pair("Co. Pay", self._bill_wizard_compact_money(company_pay_val), width))
+            out.append(self._bill_wizard_align_pair("Cust. Pay", self._bill_wizard_compact_money(cust_pay_val), width))
+            out.append(self._bill_wizard_align_pair("Net", self._bill_wizard_compact_money(contract_net), width))
         if employee_name:
             out.append(self._bill_wizard_align_pair("Employee", employee_name, width))
         out.append(divider)
@@ -509,7 +753,11 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         contract_name, customer_insurance_name, customer_insurance_number, company_pay_val, cust_pay_val, has_contract = (
             receipt_self._bill_wizard_header_contract_parts(header)
         )
-        contract_net = company_pay_val + cust_pay_val
+        contract_net_value = getattr(header, "total_after_discount", None)
+        if contract_net_value in (None, False, ""):
+            contract_net = self._bill_wizard_float(company_pay_val) + self._bill_wizard_float(cust_pay_val)
+        else:
+            contract_net = self._bill_wizard_float(contract_net_value)
         if hasattr(header, 'employee_id') and header.employee_id:
             employee_text = header.employee_id.name
         else:
@@ -567,16 +815,6 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             receipt_total_value=receipt_total_value,
         )
 
-        if record_type != "return":
-            return_headers = self.env['ab_sales_return_header'].search([
-                ("origin_header_id", "=", int(header.eplus_serial)),
-                ("sto_eplus_serial", "=", header.store_id.eplus_serial),
-                ('status', 'in', ['saved', 'pending']),
-            ])
-            total_return_value = sum(return_headers.mapped('total_return_value'))
-            receipt_total_value -= total_return_value
-            print(total_return_value)
-
         prompt_value = self._bill_wizard_compact_money(receipt_total_value)
 
         prompt_label = _("Pay to Customer") if record_type == "return" else _("Required")
@@ -632,56 +870,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         else:
             lines = self.env["ab_sales_line"].search([("header_id", "=", header.id)], order="id asc")
             receipt_header = settings.get("receipt_header") or "Sales Receipt"
-            # Reduce quantities by any returned quantities
-            if lines:
-                sale_line_ids = lines.ids
-                # Find return lines that reference these sale lines
-                # Only consider return headers that are in pending/saved status
-                return_line_domain = [
-                    ("header_id.status", "in", ["pending", "saved"]),
-                ]
-                # If the sale header has an eplus_serial, also match via origin_header_id
-                if header.eplus_serial:
-                    return_line_domain.append(
-                        ("header_id.origin_header_id", "=", int(header.eplus_serial))
-                    )
-                # Also match via sto_eplus_serial (store) to ensure we only consider
-                # return lines from the same store as the original sale.
-                if header.store_id and header.store_id.eplus_serial:
-                    return_line_domain.append(
-                        ("header_id.sto_eplus_serial", "=", header.store_id.eplus_serial)
-                    )
-                print(return_line_domain)
-                return_lines = self.env["ab_sales_return_line"].search(return_line_domain)
-                # Build mapping of sale_line_id -> total returned qty
-                returned_qty_map = {}
-                for rl in return_lines:
-                    product_id = rl.product_id.id
-                    returned_qty_map[product_id] = returned_qty_map.get(product_id, 0.0) + float(rl.qty or 0.0)
-
-                # Adjust lines: subtract returned qty, skip if net <= 0
-                adjusted_lines = self.env["ab_sales_line"]
-                for line in lines:
-                    original_qty = float(line.qty or 0.0)
-                    returned_qty = returned_qty_map.get(line.product_id.id, 0.0)
-                    net_qty = max(0.0, original_qty - returned_qty)
-                    print(net_qty)
-                    if net_qty <= 0.0:
-                        continue
-                    # Create a virtual (in-memory) record with adjusted qty
-                    adjusted_line = self.env["ab_sales_line"].new({
-                        "id": line.id,
-                        "qty": net_qty,
-                        "sell_price": line.sell_price,
-                        "net_amount": line.net_amount,
-                        "product_id": line.product_id.id,
-                        "product_code": line.product_code,
-                        "uom_id": line.uom_id.id,
-                        "products_not_exist": getattr(line, "products_not_exist", False),
-                        # "itm_nexist": getattr(line, "itm_nexist", False),
-                    })
-                    adjusted_lines += adjusted_line
-                lines = adjusted_lines
+            header, lines = self._bill_wizard_prepare_sale_receipt_values(header, lines)
         # if not lines:
         #     raise UserError(_("No lines to print."))
 
