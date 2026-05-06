@@ -92,6 +92,7 @@ class AbPromoProgram(models.Model):
         ('cheapest_product', 'On Cheapest Product'),
         ('fixed_price', 'Fixed Price'),
         ('specific_products', 'On Specific Products'),
+        ('incentives', 'Incentives'),
     ], default='on_order', required=True)
 
     fixed_price = fields.Float(default=0)
@@ -183,7 +184,10 @@ class AbPromoProgram(models.Model):
 
             rule_min_amount_msg = (_("- with min amount %s %s -") % (rule_min_amount, rec.currency_id.symbol)
                                    if rule_min_amount else "")
-            if rec.apply_disc_on == 'cheapest_product':
+
+            if rec.apply_disc_on == 'incentives':
+                rec.rule_text = f"Incentives"
+            elif rec.apply_disc_on == 'cheapest_product':
                 rec.rule_text = rec._get_promotion_cheapest_text(rule_min_qty, disc_perc)
             elif rec.apply_disc_on == 'on_order':
                 rec.rule_text = _(
