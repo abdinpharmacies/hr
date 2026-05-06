@@ -3,7 +3,6 @@
 import math
 import textwrap
 from datetime import datetime, time
-from types import SimpleNamespace
 
 from odoo import api, fields, models
 from odoo.tools.translate import _
@@ -369,7 +368,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             header,
             record_type=record_type,
         )
-        contract_name, customer_insurance_name, customer_insurance_number, company_pay_text, cust_pay_text,has_contract = (
+        contract_name, customer_insurance_name, customer_insurance_number, company_pay_text, cust_pay_text, has_contract = (
             self._bill_wizard_header_contract_parts(header)
         )
 
@@ -621,8 +620,58 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         else:
             lines = self.env["ab_sales_line"].search([("header_id", "=", header.id)], order="id asc")
             receipt_header = settings.get("receipt_header") or "Sales Receipt"
-        if not lines:
-            raise UserError(_("No lines to print."))
+            # Reduce quantities by any returned quantities
+            if lines:
+                sale_line_ids = lines.ids
+                # Find return lines that reference these sale lines
+                # Only consider return headers that are in pending/saved status
+                return_line_domain = [
+                    ("header_id.status", "in", ["pending", "saved"]),
+                ]
+                # If the sale header has an eplus_serial, also match via origin_header_id
+                if header.eplus_serial:
+                    return_line_domain.append(
+                        ("header_id.origin_header_id", "=", int(header.eplus_serial))
+                    )
+                # Also match via sto_eplus_serial (store) to ensure we only consider
+                # return lines from the same store as the original sale.
+                if header.store_id and header.store_id.eplus_serial:
+                    return_line_domain.append(
+                        ("header_id.sto_eplus_serial", "=", header.store_id.eplus_serial)
+                    )
+                print(return_line_domain)
+                return_lines = self.env["ab_sales_return_line"].search(return_line_domain)
+                # Build mapping of sale_line_id -> total returned qty
+                returned_qty_map = {}
+                for rl in return_lines:
+                    product_id = rl.product_id.id
+                    returned_qty_map[product_id] = returned_qty_map.get(product_id, 0.0) + float(rl.qty or 0.0)
+
+                # Adjust lines: subtract returned qty, skip if net <= 0
+                adjusted_lines = self.env["ab_sales_line"]
+                for line in lines:
+                    original_qty = float(line.qty or 0.0)
+                    returned_qty = returned_qty_map.get(line.product_id.id, 0.0)
+                    net_qty = max(0.0, original_qty - returned_qty)
+                    print(net_qty)
+                    if net_qty <= 0.0:
+                        continue
+                    # Create a virtual (in-memory) record with adjusted qty
+                    adjusted_line = self.env["ab_sales_line"].new({
+                        "id": line.id,
+                        "qty": net_qty,
+                        "sell_price": line.sell_price,
+                        "net_amount": line.net_amount,
+                        "product_id": line.product_id.id,
+                        "product_code": line.product_code,
+                        "uom_id": line.uom_id.id,
+                        "products_not_exist": getattr(line, "products_not_exist", False),
+                        # "itm_nexist": getattr(line, "itm_nexist", False),
+                    })
+                    adjusted_lines += adjusted_line
+                lines = adjusted_lines
+        # if not lines:
+        #     raise UserError(_("No lines to print."))
 
         fmt = "pos_80mm" if str(print_format or "").strip() == "pos_80mm" else "a4"
         content = self._bill_wizard_build_print_text(
@@ -791,16 +840,16 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         payload = payload if isinstance(payload, dict) else {}
         header_payload = payload.get("header") if isinstance(payload.get("header"), dict) else {}
         lines_payload = payload.get("lines") if isinstance(payload.get("lines"), list) else []
-        if not lines_payload:
-            raise UserError(_("No lines to print."))
+        # if not lines_payload:
+        #     raise UserError(_("No lines to print."))
 
         settings = self.get_printer_settings()
         fmt = "pos_80mm" if str(print_format or "").strip() == "pos_80mm" else "a4"
         record_type = "return" if str(payload.get("document_type") or "").strip().lower() == "return" else "sale"
         header_proxy = self._bill_wizard_payload_header_proxy(header_payload)
         line_proxies = self._bill_wizard_payload_line_proxies(lines_payload)
-        if not line_proxies:
-            raise UserError(_("No lines to print."))
+        # if not line_proxies:
+        #     raise UserError(_("No lines to print."))
 
         receipt_header = "Sales Return Receipt" if record_type == "return" else (
                 settings.get("receipt_header") or "Sales Receipt"

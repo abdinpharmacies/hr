@@ -17,6 +17,7 @@
         'views/bill_wizard_print_templates.xml',
         'views/bill_wizard_print_a4_templates.xml',
         'views/ab_sales_return.xml',
+        'views/ab_sales_return_line.xml',
         'views/ab_sales_return_server_action.xml',
         'views/sales_header.xml',
         'views/ab_sales_unavailable_reason_required_views.xml',
