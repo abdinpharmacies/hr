@@ -52,6 +52,7 @@ class AbTransferPosAction extends Component {
             selectedLineId: null,
             submitting: false,
         });
+        this.onProductPick = this.onProductPick.bind(this);
 
         this.fromStoreDomain = () => [["allow_transfer", "=", true]];
         this.toStoreDomain = () => [["allow_transfer", "=", true]];
