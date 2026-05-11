@@ -99,6 +99,88 @@ class AbTransferPosApi(models.TransientModel):
         return balances
 
     @api.model
+    def _sales_style_product_search(self, search_term, from_store_id, limit):
+        if "ab_sales_ui_api" not in self.env.registry:
+            return []
+
+        api = self.env["ab_sales_ui_api"]
+        try:
+            rows = api.search_products(
+                query=search_term,
+                limit=max(limit * 4, limit),
+                has_balance=False,
+                has_pos_balance=False,
+                store_id=from_store_id or None,
+            )
+        except Exception:
+            return []
+        return rows if isinstance(rows, list) else []
+
+    @api.model
+    def _fallback_product_search(self, search_term, limit):
+        domain = [("active", "=", True)]
+        if search_term:
+            domain = [
+                "&",
+                ("active", "=", True),
+                "|",
+                ("name", "ilike", search_term),
+                ("code", "ilike", search_term),
+            ]
+        fields_list = [
+            field_name
+            for field_name in (
+                "name",
+                "product_card_name",
+                "code",
+                "default_price",
+                "uom_id",
+                "uom_category_id",
+            )
+            if field_name in self.env["ab_product"]._fields
+        ]
+        return self.env["ab_product"].search_read(domain, fields_list, limit=limit * 2, order="name")
+
+    @api.model
+    def _normalize_product_search_row(self, row, product, balance):
+        uom_id = False
+        uom_name = ""
+        raw_uom = row.get("uom_id")
+        if isinstance(raw_uom, (list, tuple)):
+            uom_id = raw_uom[0] if raw_uom else False
+            uom_name = raw_uom[1] if len(raw_uom) > 1 else ""
+        elif raw_uom:
+            uom_id = raw_uom
+
+        if not uom_id and product.uom_id:
+            uom_id = product.uom_id.id
+            uom_name = product.uom_id.name or ""
+        elif uom_id and not uom_name:
+            uom = self.env["ab_product_uom"].browse(int(uom_id)).exists()
+            uom_name = uom.name if uom else ""
+
+        product_name = (
+            row.get("name")
+            or row.get("product_card_name")
+            or product.display_name
+            or product.name
+            or ""
+        )
+        return {
+            "id": product.id,
+            "name": product_name,
+            "product_card_name": row.get("product_card_name") or product_name,
+            "code": row.get("code") or product.code or "",
+            "balance": balance,
+            "pos_balance": row.get("pos_balance", balance),
+            "default_price": row.get("default_price", 0.0) or 0.0,
+            "uom_id": uom_id,
+            "uom_name": uom_name,
+            "is_pinned": bool(row.get("is_pinned")),
+            "rank_source": row.get("rank_source") or "",
+        }
+
+    @api.model
     def pos_product_search(self, search=None, from_store_id=None, limit=24):
         self._require_models("ab_transfer_header", "ab_product")
         search_term = (search or "").strip()
@@ -113,31 +195,34 @@ class AbTransferPosApi(models.TransientModel):
         else:
             from_store = self._default_from_store()
 
-        domain = [("active", "=", True)]
-        if search_term:
-            domain = [
-                "&",
-                ("active", "=", True),
-                "|",
-                ("name", "ilike", search_term),
-                ("code", "ilike", search_term),
-            ]
+        rows = self._sales_style_product_search(search_term, from_store.id if from_store else False, limit)
+        if not rows:
+            rows = self._fallback_product_search(search_term, limit)
 
-        products = self.env["ab_product"].search(domain, limit=limit * 2)
+        product_ids = []
+        seen_ids = set()
+        for row in rows:
+            product_id = int((row or {}).get("id") or 0)
+            if not product_id or product_id in seen_ids:
+                continue
+            seen_ids.add(product_id)
+            product_ids.append(product_id)
+            if len(product_ids) >= limit * 2:
+                break
+
+        products = self.env["ab_product"].browse(product_ids).exists()
+        product_by_id = {product.id: product for product in products}
         balances = self._inventory_balance_by_product(from_store, products)
         result = []
-        for product in products:
+        for row in rows:
+            product_id = int((row or {}).get("id") or 0)
+            product = product_by_id.get(product_id)
+            if not product:
+                continue
             balance = float(balances.get(product.id, 0.0) or 0.0)
             if balance <= 0 and from_store:
                 continue
-            result.append({
-                "id": product.id,
-                "name": product.display_name or product.name or "",
-                "code": product.code or "",
-                "balance": balance,
-                "uom_id": product.uom_id.id if product.uom_id else False,
-                "uom_name": product.uom_id.name if product.uom_id else "",
-            })
+            result.append(self._normalize_product_search_row(row, product, balance))
             if len(result) >= limit:
                 break
         return result

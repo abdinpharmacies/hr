@@ -98,35 +98,84 @@
                     </section>
 
                     <section class="o_ab_transfer_pos_body">
-                        <div class="o_ab_transfer_pos_card">
-                            <div class="o_ab_transfer_pos_card_header">
-                                <h4>Product Picker</h4>
-                                <div class="o_ab_transfer_pos_search_bar">
-                                    <ABMany2one relation="'ab_product'"
-                                                value="state.productPicker"
-                                                update="onProductPick"
-                                                domain="productDomain"/>
+                        <div class="o_ab_transfer_pos_product_grid">
+                            <div class="o_ab_transfer_pos_product_column o_ab_transfer_pos_product_column_search">
+                                <div class="o_ab_transfer_pos_product_search">
+                                    <label class="form-label mb-0 d-flex align-items-center gap-2"
+                                           title="Search">
+                                        <i class="fa fa-search text-muted" aria-hidden="true"/>
+                                    </label>
+                                    <input class="form-control o_ab_transfer_pos_product_search_input"
+                                           placeholder="Type name/code..."
+                                           t-att-value="state.productQuery"
+                                           t-ref="searchInput"
+                                           t-on-input="onProductSearch"/>
+                                    <t t-if="state.loadingProducts">
+                                        <span class="o_ab_transfer_pos_loading">Loading...</span>
+                                    </t>
+                                    <span class="o_ab_transfer_pos_search_count"
+                                          t-esc="state.productResults.length"/>
                                 </div>
-                            </div>
-                            <div class="o_ab_transfer_pos_results">
-                                <div class="o_ab_transfer_pos_empty">
-                                    Select a product from <code>ab_product</code>. Quantity and price are loaded from <code>Item_Class_Store</code> for the current source store.
+                                <div class="o_ab_transfer_pos_product_hint">
+                                    <span class="badge text-bg-light">Search Results</span>
                                 </div>
+                                <t t-if="state.productResults.length">
+                                    <div class="o_ab_transfer_pos_product_results row row-cols-1 g-2">
+                                        <t t-foreach="state.productResults" t-as="p" t-key="p.id">
+                                            <div class="col">
+                                                <div role="button"
+                                                     class="card position-relative o_ab_transfer_pos_product_card"
+                                                     t-att-data-product-id="p.id"
+                                                     t-on-click="() => this.addProductFromSearch(p)">
+                                                    <div class="card-body p-2 h-100 d-flex flex-column justify-content-between">
+                                                        <div class="d-flex justify-content-between align-items-start">
+                                                            <div class="d-inline-flex align-items-center gap-1 text-muted o_ab_transfer_pos_product_code">
+                                                                <i class="fa fa-barcode" aria-hidden="true"/>
+                                                                <small class="text-truncate" t-esc="p.code || ''"/>
+                                                            </div>
+                                                            <div class="d-inline-flex align-items-center gap-1 text-muted">
+                                                                <small t-esc="formatQty(p.balance || 0)"/>
+                                                                <i class="fa fa-cubes" aria-hidden="true" title="Balance"/>
+                                                            </div>
+                                                        </div>
+                                                        <div class="flex-grow-1 d-flex flex-column align-items-center justify-content-center text-center px-2">
+                                                            <div class="fw-bold small text-truncate w-100"
+                                                                 t-esc="productLabel(p)"/>
+                                                            <small class="text-muted" t-esc="p.uom_name || ''"/>
+                                                        </div>
+                                                        <div class="d-flex justify-content-between align-items-end">
+                                                            <div class="d-inline-flex align-items-center gap-1">
+                                                                <i class="fa fa-tag text-muted" aria-hidden="true" title="Price"/>
+                                                                <span class="fw-semibold" t-esc="formatPrice(p.default_price)"/>
+                                                            </div>
+                                                            <button type="button"
+                                                                    class="btn btn-sm btn-outline-primary"
+                                                                    t-on-click.stop="() => this.addProductFromSearch(p)">
+                                                                Add
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </t>
+                                    </div>
+                                </t>
+                                <t t-elif="!state.loadingProducts">
+                                    <div class="o_ab_transfer_pos_empty">No products found.</div>
+                                </t>
                             </div>
-                        </div>
 
-                        <div class="o_ab_transfer_pos_grid">
-                            <div class="o_ab_transfer_pos_card">
+                            <div class="o_ab_transfer_pos_product_column o_ab_transfer_pos_lines_panel">
                                 <div class="o_ab_transfer_pos_card_header">
                                     <h4>Transfer Lines</h4>
                                     <div class="o_ab_transfer_pos_muted">
                                         <span t-esc="currentDraft.summary.items_count"/> items
-                                        <span>•</span>
+                                        <span>|</span>
                                         <span t-esc="formatQty(currentDraft.summary.total_qty)"/> qty
                                     </div>
                                 </div>
-                                <div class="table-responsive">
-                                    <table class="table table-sm o_ab_transfer_pos_table">
+                                <div class="table-responsive o_ab_transfer_pos_lines_table">
+                                    <table class="table table-sm align-middle o_ab_transfer_pos_table">
                                         <thead>
                                             <tr>
                                                 <th>Product</th>
@@ -143,11 +192,13 @@
                                         <tbody>
                                             <t t-if="!currentDraft.lines.length">
                                                 <tr>
-                                                    <td colspan="9" class="o_ab_transfer_pos_empty">No lines yet.</td>
+                                                    <td colspan="9" class="text-center text-muted">No lines yet.</td>
                                                 </tr>
                                             </t>
                                             <t t-foreach="currentDraft.lines" t-as="line" t-key="line.id">
-                                                <tr t-att-class="line.id === state.selectedLineId ? 'is-active' : ''">
+                                                <tr t-att-class="line.id === state.selectedLineId ? 'is-active' : ''"
+                                                    t-att-data-line-id="line.id"
+                                                    t-att-data-product-id="line.product_id">
                                                     <td t-on-click="() => this.selectLine(line.id)">
                                                         <div class="o_ab_transfer_pos_result_name" t-esc="line.product_name"/>
                                                         <div class="o_ab_transfer_pos_result_meta" t-esc="line.product_code || '-'"/>
@@ -174,11 +225,12 @@
                                                     <td t-esc="line.uom_name || '-'"/>
                                                     <td t-esc="formatQty(line.sell_price)"/>
                                                     <td t-esc="formatQty(line.cost)"/>
-                                                    <td>
+                                                    <td class="text-end">
                                                         <button class="btn btn-sm btn-outline-danger"
                                                                 type="button"
+                                                                title="Remove"
                                                                 t-on-click="() => this.removeLine(line.id)">
-                                                            Remove
+                                                            <i class="fa fa-trash" aria-hidden="true"/>
                                                         </button>
                                                     </td>
                                                 </tr>
@@ -186,44 +238,6 @@
                                         </tbody>
                                     </table>
                                 </div>
-                            </div>
-
-                            <div class="o_ab_transfer_pos_card">
-                                <div class="o_ab_transfer_pos_card_header">
-                                    <h4>Line Details</h4>
-                                </div>
-                                <t t-if="selectedLine">
-                                    <div class="o_ab_transfer_pos_detail_grid">
-                                        <div class="o_ab_transfer_pos_detail_item">
-                                            <span class="label">Product</span>
-                                            <span class="value" t-esc="selectedLine.product_name"/>
-                                        </div>
-                                        <div class="o_ab_transfer_pos_detail_item">
-                                            <span class="label">Class ID</span>
-                                            <span class="value" t-esc="selectedLine.class_id"/>
-                                        </div>
-                                        <div class="o_ab_transfer_pos_detail_item">
-                                            <span class="label">Expiry</span>
-                                            <span class="value" t-esc="selectedLine.expiry_date || '-'"/>
-                                        </div>
-                                        <div class="o_ab_transfer_pos_detail_item">
-                                            <span class="label">Balance</span>
-                                            <span class="value" t-esc="formatQty(selectedLine.balance)"/>
-                                        </div>
-                                        <div class="o_ab_transfer_pos_detail_item">
-                                            <span class="label">Purchase</span>
-                                            <span class="value" t-esc="formatQty(selectedLine.purchase_price)"/>
-                                        </div>
-                                        <div class="o_ab_transfer_pos_detail_item">
-                                            <span class="label">Tax</span>
-                                            <span class="value" t-esc="formatQty(selectedLine.tax_value)"/>
-                                        </div>
-                                    </div>
-                                    <div class="o_ab_transfer_pos_html" t-out="renderHtml(selectedLine.inventory_table_html)"/>
-                                </t>
-                                <t t-else="">
-                                    <div class="o_ab_transfer_pos_empty">Select a line to inspect its source batches.</div>
-                                </t>
                             </div>
                         </div>
                     </section>

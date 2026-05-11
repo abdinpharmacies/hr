@@ -1,7 +1,7 @@
 /** @odoo-module **/
 
 import {registry} from "@web/core/registry";
-import {Component, markup, onWillStart, useState} from "@odoo/owl";
+import {Component, markup, onWillStart, onWillUnmount, useRef, useState} from "@odoo/owl";
 import {useService} from "@web/core/utils/hooks";
 import {ABMany2one} from "@ab_widgets/ab_many2one";
 
@@ -49,10 +49,18 @@ class AbTransferPosAction extends Component {
             drafts: [],
             currentDraftId: null,
             productPicker: false,
+            productResults: [],
+            productQuery: "",
+            loadingProducts: false,
             selectedLineId: null,
             submitting: false,
         });
+        this.searchInputRef = useRef("searchInput");
+        this._productSearchTimer = null;
         this.onProductPick = this.onProductPick.bind(this);
+        this.onProductSearch = this.onProductSearch.bind(this);
+        this.searchProducts = this.searchProducts.bind(this);
+        this.addProductFromSearch = this.addProductFromSearch.bind(this);
 
         this.fromStoreDomain = () => [["allow_transfer", "=", true]];
         this.toStoreDomain = () => [["allow_transfer", "=", true]];
@@ -68,7 +76,15 @@ class AbTransferPosAction extends Component {
             } else if (!this.currentDraft) {
                 this.state.currentDraftId = this.state.drafts[0].id;
             }
+            await this.searchProducts((this.state.productQuery || "").trim());
             this.state.loaded = true;
+        });
+
+        onWillUnmount(() => {
+            if (this._productSearchTimer) {
+                clearTimeout(this._productSearchTimer);
+                this._productSearchTimer = null;
+            }
         });
     }
 
@@ -174,6 +190,9 @@ class AbTransferPosAction extends Component {
         this.state.currentDraftId = draft.id;
         this.state.selectedLineId = null;
         this.state.productPicker = false;
+        if (this.state.loaded) {
+            this.searchProducts((this.state.productQuery || "").trim());
+        }
         this._saveCache();
     }
 
@@ -182,6 +201,7 @@ class AbTransferPosAction extends Component {
         const draft = this.currentDraft;
         this.state.selectedLineId = draft?.lines[0]?.id || null;
         this.state.productPicker = false;
+        this.searchProducts((this.state.productQuery || "").trim());
         this._saveCache();
     }
 
@@ -212,6 +232,7 @@ class AbTransferPosAction extends Component {
             draft.lines = [];
             this.state.selectedLineId = null;
             this.state.productPicker = false;
+            this.searchProducts((this.state.productQuery || "").trim());
         }
         this._touchCurrentDraft();
     }
@@ -232,6 +253,49 @@ class AbTransferPosAction extends Component {
         }
         await this.addProduct(value.id);
         this.state.productPicker = false;
+    }
+
+    onProductSearch(ev) {
+        this.state.productQuery = ev.target.value || "";
+        if (this._productSearchTimer) {
+            clearTimeout(this._productSearchTimer);
+        }
+        const query = this.state.productQuery.trim();
+        this._productSearchTimer = setTimeout(async () => {
+            await this.searchProducts(query);
+        }, 200);
+    }
+
+    async searchProducts(query) {
+        const draft = this.currentDraft;
+        if (!draft) {
+            this.state.productResults = [];
+            return;
+        }
+        this.state.loadingProducts = true;
+        try {
+            const results = await this.orm.call("ab_transfer_pos_api", "pos_product_search", [], {
+                search: query || "",
+                from_store_id: draft.header.from_store_id || false,
+                limit: 24,
+            });
+            this.state.productResults = Array.isArray(results) ? results : [];
+        } catch (err) {
+            this.state.productResults = [];
+            this.notification.add(err?.message || "Failed to search products.", {type: "danger"});
+        } finally {
+            this.state.loadingProducts = false;
+        }
+    }
+
+    async addProductFromSearch(product) {
+        if (!product?.id) {
+            return;
+        }
+        await this.addProduct(product.id);
+        if (this.searchInputRef.el) {
+            this.searchInputRef.el.focus();
+        }
     }
 
     async addProduct(productId) {
@@ -398,6 +462,18 @@ class AbTransferPosAction extends Component {
             return "0";
         }
         return parsed.toFixed(3).replace(/(?:\.0+|(\.\d*?)0+)$/, "$1");
+    }
+
+    formatPrice(value) {
+        const parsed = parseFloat(value || 0);
+        if (!Number.isFinite(parsed)) {
+            return "0.00";
+        }
+        return parsed.toFixed(2);
+    }
+
+    productLabel(product) {
+        return product?.name || product?.product_card_name || `${product?.code || ""}`.trim() || `#${product?.id}`;
     }
 
     formatDateTime(value) {
