@@ -1495,7 +1495,7 @@ for ($i = $startInt; $i -le $endInt; $i++) {
             fields_list=None,
     ):
         barcode_query = (f"%{barcode_query}" or "").strip()
-        if not barcode_query:
+        if not barcode_query or len(barcode_query) <= 5:
             return []
 
         barcode_models = [
