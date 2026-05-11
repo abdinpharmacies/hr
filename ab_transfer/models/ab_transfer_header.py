@@ -267,7 +267,7 @@ class AbTransferHeader(models.Model):
                     sql_ctx = self._validate_sql_prerequisites(cursor, lines)
 
                     # 2) Write header
-                    sql_flag = self._map_sql_flag(self.selection)
+                    sql_flag = 'S' # self._map_sql_flag(self.selection)
 
                     from_store_sql_id = self._get_ref_id(self.from_store_id, "المخزن المصدر")
                     to_store_sql_id = self._get_ref_id(self.to_store_id, "المخزن الهدف")
@@ -284,6 +284,9 @@ class AbTransferHeader(models.Model):
 
                     cursor.execute(
                         """
+                        SET NOCOUNT ON;
+                        DECLARE @new_store_trans_h TABLE (stnh_id int);
+
                         INSERT INTO Store_Trans_h (stnh_f_Sto_id,
                                                    stnh_t_Sto_id,
                                                    stnh_tot_sell_value,
@@ -298,7 +301,10 @@ class AbTransferHeader(models.Model):
                                                    sec_update_date,
                                                    stnh_pend_affect_stk,
                                                    delivery_emp)
+                        OUTPUT INSERTED.stnh_id INTO @new_store_trans_h
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, GETDATE(), ?, ?)
+
+                        SELECT stnh_id FROM @new_store_trans_h
                         """,
                         (
                             from_store_sql_id,
@@ -316,7 +322,6 @@ class AbTransferHeader(models.Model):
                             delivery_emp_sql_id,
                         ),
                     )
-                    cursor.execute("SELECT CONVERT(int, SCOPE_IDENTITY())")
                     sql_header_row = cursor.fetchone()
                     sql_header_id = int(sql_header_row[0]) if sql_header_row and sql_header_row[0] else 0
                     if not sql_header_id:
@@ -394,8 +399,9 @@ class AbTransferHeader(models.Model):
                                 line_ctx["product_sql_id"],
                             ),
                         )
-
+                        print( sql_ctx)
                         if sql_ctx["has_replication"]:
+
                             cursor.execute(
                                 """
                                 INSERT INTO Replication_Trans (trans_typ_1,
