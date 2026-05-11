@@ -399,7 +399,6 @@ class AbTransferHeader(models.Model):
                                 line_ctx["product_sql_id"],
                             ),
                         )
-                        print( sql_ctx)
                         if sql_ctx["has_replication"]:
 
                             cursor.execute(

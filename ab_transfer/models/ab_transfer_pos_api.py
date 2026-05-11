@@ -438,10 +438,11 @@ class AbTransferPosApi(models.TransientModel):
         except (UserError, ValidationError):
             raise
 
-        return {
-            "type": "ir.actions.act_window",
-            "name": _("Transfer"),
-            "res_model": "ab_transfer_header",
-            "view_mode": "form",
-            "res_id": header.id,
-        }
+        # return {
+        #     "type": "ir.actions.act_window",
+        #     "name": _("Transfer"),
+        #     "res_model": "ab_transfer_header",
+        #     "views": [(False, "form")],
+        #     "view_mode": "form",
+        #     "res_id": header.id,
+        # }
