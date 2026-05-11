@@ -179,6 +179,7 @@ class AbTransferHeader(models.Model):
         for rec in self:
             if rec.selection in ("pending", "saved") and not rec.line_ids:
                 raise ValidationError(_("You cannot continue without lines."))
+
     # =========================
     # Public Button Action
     # =========================
@@ -222,23 +223,21 @@ class AbTransferHeader(models.Model):
 
                     cursor.execute(
                         """
-                        INSERT INTO Store_Trans_h (
-                            stnh_id,
-                            stnh_f_Sto_id,
-                            stnh_t_Sto_id,
-                            stnh_tot_sell_value,
-                            stnh_tot_cost_value,
-                            stnh_no_items,
-                            stnh_notes,
-                            stnh_flag,
-                            sec_insert_uid,
-                            stnh_avg_cost,
-                            stnh_toh_id,
-                            sec_update_uid,
-                            sec_update_date,
-                            stnh_pend_affect_stk,
-                            delivery_emp
-                        )
+                        INSERT INTO Store_Trans_h (stnh_id,
+                                                   stnh_f_Sto_id,
+                                                   stnh_t_Sto_id,
+                                                   stnh_tot_sell_value,
+                                                   stnh_tot_cost_value,
+                                                   stnh_no_items,
+                                                   stnh_notes,
+                                                   stnh_flag,
+                                                   sec_insert_uid,
+                                                   stnh_avg_cost,
+                                                   stnh_toh_id,
+                                                   sec_update_uid,
+                                                   sec_update_date,
+                                                   stnh_pend_affect_stk,
+                                                   delivery_emp)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, GETDATE(), ?, ?)
                         """,
                         (
@@ -269,28 +268,26 @@ class AbTransferHeader(models.Model):
 
                         cursor.execute(
                             """
-                            INSERT INTO Store_Trans (
-                                st_id,
-                                stnh_id,
-                                st_from_store,
-                                st_to_store,
-                                st_itm_id,
-                                st_c_id,
-                                st_itm_quantity,
-                                st_itm_expiry,
-                                sec_insert_uid,
-                                st_itm_sell,
-                                st_itm_cost,
-                                st_itm_received_qty,
-                                st_itm_unit,
-                                st_from_stk,
-                                st_itm_pharm_price,
-                                st_itm_tax,
-                                st_requested_qty,
-                                st_f_itm_purchase_unit,
-                                st_f_itm_unit1_unit2,
-                                st_f_itm_unit1_unit3
-                            )
+                            INSERT INTO Store_Trans (st_id,
+                                                     stnh_id,
+                                                     st_from_store,
+                                                     st_to_store,
+                                                     st_itm_id,
+                                                     st_c_id,
+                                                     st_itm_quantity,
+                                                     st_itm_expiry,
+                                                     sec_insert_uid,
+                                                     st_itm_sell,
+                                                     st_itm_cost,
+                                                     st_itm_received_qty,
+                                                     st_itm_unit,
+                                                     st_from_stk,
+                                                     st_itm_pharm_price,
+                                                     st_itm_tax,
+                                                     st_requested_qty,
+                                                     st_f_itm_purchase_unit,
+                                                     st_f_itm_unit1_unit2,
+                                                     st_f_itm_unit1_unit3)
                             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                             """,
                             (
@@ -320,11 +317,12 @@ class AbTransferHeader(models.Model):
                         cursor.execute(
                             """
                             UPDATE Item_Class_Store
-                            SET
-                                itm_qty = ISNULL(itm_qty, 0) - ?,
-                                sec_update_uid = ?,
+                            SET itm_qty         = ISNULL(itm_qty, 0) - ?,
+                                sec_update_uid  = ?,
                                 sec_update_date = GETDATE()
-                            WHERE c_id = ? AND sto_id = ? AND itm_id = ?
+                            WHERE c_id = ?
+                              AND sto_id = ?
+                              AND itm_id = ?
                             """,
                             (
                                 line_ctx["qty"],
@@ -338,24 +336,22 @@ class AbTransferHeader(models.Model):
                         if sql_ctx["has_replication"]:
                             cursor.execute(
                                 """
-                                INSERT INTO Replication_Trans (
-                                    trans_typ_1,
-                                    trans_typ_2,
-                                    store_id,
-                                    store_id2,
-                                    itm_id,
-                                    class_id,
-                                    class_id_ext1,
-                                    class_id_ext2,
-                                    itm_qty,
-                                    itm_expire,
-                                    general_id,
-                                    general_name,
-                                    trans_qry,
-                                    sec_insert_uid,
-                                    form_nm,
-                                    ePlusVersion
-                                )
+                                INSERT INTO Replication_Trans (trans_typ_1,
+                                                               trans_typ_2,
+                                                               store_id,
+                                                               store_id2,
+                                                               itm_id,
+                                                               class_id,
+                                                               class_id_ext1,
+                                                               class_id_ext2,
+                                                               itm_qty,
+                                                               itm_expire,
+                                                               general_id,
+                                                               general_name,
+                                                               trans_qry,
+                                                               sec_insert_uid,
+                                                               form_nm,
+                                                               ePlusVersion)
                                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                                 """,
                                 (
@@ -381,12 +377,11 @@ class AbTransferHeader(models.Model):
                     cursor.execute(
                         """
                         UPDATE st
-                        SET st.st_itm_expiry = ics.itm_expiry_date
-                        FROM Store_Trans st
+                        SET st.st_itm_expiry = ics.itm_expiry_date FROM Store_Trans st
                         INNER JOIN Item_Class_Store ics
-                            ON ics.sto_id = st.st_from_store
-                           AND ics.itm_id = st.st_itm_id
-                           AND ics.c_id = st.st_c_id
+                        ON ics.sto_id = st.st_from_store
+                            AND ics.itm_id = st.st_itm_id
+                            AND ics.c_id = st.st_c_id
                         WHERE st.stnh_id = ? AND st.st_from_store = ?
                         """,
                         (sql_header_id, from_store_sql_id),
@@ -395,11 +390,10 @@ class AbTransferHeader(models.Model):
                     cursor.execute(
                         """
                         UPDATE st
-                        SET st.st_batch_no = k.itm_batch_no
-                        FROM Store_Trans st
+                        SET st.st_batch_no = k.itm_batch_no FROM Store_Trans st
                         INNER JOIN item_class k
-                            ON k.itm_id = st.st_itm_id
-                           AND k.c_id = st.st_c_id
+                        ON k.itm_id = st.st_itm_id
+                            AND k.c_id = st.st_c_id
                         WHERE st.stnh_id = ? AND st.st_from_store = ?
                         """,
                         (sql_header_id, from_store_sql_id),
@@ -409,7 +403,8 @@ class AbTransferHeader(models.Model):
                         """
                         UPDATE Store_Trans_h
                         SET stnh_tot_cost_value = ?
-                        WHERE stnh_id = ? AND stnh_f_Sto_id = ?
+                        WHERE stnh_id = ?
+                          AND stnh_f_Sto_id = ?
                         """,
                         (total_cost_accum, sql_header_id, from_store_sql_id),
                     )
@@ -417,20 +412,18 @@ class AbTransferHeader(models.Model):
                     if sql_ctx["to_store_acc_id"] > 0:
                         cursor.execute(
                             """
-                            INSERT INTO F_Auto_Doc_h (
-                                fah_type,
-                                fah_sto_id,
-                                fah_form_name,
-                                fah_form_id,
-                                fah_form_notes,
-                                fah_total_value,
-                                fah_description,
-                                fah_ePlus_version,
-                                fah_starting_doc,
-                                sec_insert_uid,
-                                fah_form_text,
-                                fah_computer_name
-                            )
+                            INSERT INTO F_Auto_Doc_h (fah_type,
+                                                      fah_sto_id,
+                                                      fah_form_name,
+                                                      fah_form_id,
+                                                      fah_form_notes,
+                                                      fah_total_value,
+                                                      fah_description,
+                                                      fah_ePlus_version,
+                                                      fah_starting_doc,
+                                                      sec_insert_uid,
+                                                      fah_form_text,
+                                                      fah_computer_name)
                             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                             """,
                             (
@@ -456,20 +449,18 @@ class AbTransferHeader(models.Model):
                         if fah_id:
                             cursor.execute(
                                 """
-                                INSERT INTO F_Auto_Doc_d (
-                                    fad_fah_id,
-                                    fad_group_id,
-                                    fad_value,
-                                    fad_D_Account_id,
-                                    fad_D_Account_name,
-                                    fad_D_object,
-                                    fad_D_object_id,
-                                    fad_C_Account_id,
-                                    fad_C_Account_name,
-                                    fad_C_object,
-                                    fad_C_object_id,
-                                    sec_insert_uid
-                                )
+                                INSERT INTO F_Auto_Doc_d (fad_fah_id,
+                                                          fad_group_id,
+                                                          fad_value,
+                                                          fad_D_Account_id,
+                                                          fad_D_Account_name,
+                                                          fad_D_object,
+                                                          fad_D_object_id,
+                                                          fad_C_Account_id,
+                                                          fad_C_Account_name,
+                                                          fad_C_object,
+                                                          fad_C_object_id,
+                                                          sec_insert_uid)
                                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                                 """,
                                 (
@@ -526,6 +517,7 @@ class AbTransferHeader(models.Model):
         # =========================
         # Odoo Validations
         # =========================
+
     def _validate_odoo_data(self, lines):
         self.ensure_one()
 
@@ -576,7 +568,7 @@ class AbTransferHeader(models.Model):
         row = cursor.fetchone()
         if not row:
             raise ValidationError(_("المخزن الهدف غير موجود في SQL Server."))
-        if int(row[0] or 0) != 1:
+        if not int(row[0]):
             raise ValidationError(_("المخزن الهدف غير مفعل في SQL Server."))
 
         # Replication flag
@@ -634,7 +626,9 @@ class AbTransferHeader(models.Model):
             """
             SELECT ISNULL(ROUND(itm_qty, 1), 0) AS QTY
             FROM Item_Class_Store
-            WHERE c_id = ? AND itm_id = ? AND sto_id = ?
+            WHERE c_id = ?
+              AND itm_id = ?
+              AND sto_id = ?
             """,
             (class_id, product_sql_id, from_store_sql_id),
         )
@@ -654,7 +648,6 @@ class AbTransferHeader(models.Model):
         from_store_sql_id = self._get_ref_id(line.from_store_id, "المخزن المصدر")
         to_store_sql_id = self._get_ref_id(line.to_store_id, "المخزن الهدف")
         product_sql_id = self._get_ref_id(line.product_id, "الصنف")
-        uom_sql_id = self._get_ref_id(line.uom_id, "الوحدة")
         insert_user_sql_id = self._get_ref_id(line.user_id, "المستخدم")
         class_id = self._normalize_scalar(line.class_id, "التصنيف")
 
@@ -669,10 +662,9 @@ class AbTransferHeader(models.Model):
         # item_catalog data
         cursor.execute(
             """
-            SELECT
-                ISNULL(itm_purchase_unit, 1),
-                ISNULL(itm_unit1_unit2, 1),
-                ISNULL(itm_unit1_unit3, 1)
+            SELECT ISNULL(itm_purchase_unit, 1),
+                   ISNULL(itm_unit1_unit2, 1),
+                   ISNULL(itm_unit1_unit3, 1)
             FROM item_catalog
             WHERE itm_id = ?
             """,
@@ -680,11 +672,13 @@ class AbTransferHeader(models.Model):
         )
         row = cursor.fetchone()
         if not row:
-            raise ValidationError(_("تعذر قراءة بيانات الوحدة للصنف %s من item_catalog.") % line.product_id.display_name)
+            raise ValidationError(
+                _("تعذر قراءة بيانات الوحدة للصنف %s من item_catalog.") % line.product_id.display_name)
 
         itm_purchase_unit = int(row[0] or 1)
         itm_unit1_unit2 = int(row[1] or 1)
         itm_unit1_unit3 = int(row[2] or 1)
+        uom_sql_id = itm_purchase_unit
 
         unit_factor = 1.0
         if itm_purchase_unit == 1:
@@ -697,14 +691,15 @@ class AbTransferHeader(models.Model):
         # stock row pricing
         cursor.execute(
             """
-            SELECT
-                ISNULL(pharm_price, 0),
-                ISNULL(sell_price, 0),
-                ISNULL(sell_tax, 0),
-                ISNULL(itm_qty, 0),
-                itm_expiry_date
+            SELECT ISNULL(pharm_price, 0),
+                   ISNULL(sell_price, 0),
+                   ISNULL(sell_tax, 0),
+                   ISNULL(itm_qty, 0),
+                   itm_expiry_date
             FROM Item_Class_Store
-            WHERE c_id = ? AND itm_id = ? AND sto_id = ?
+            WHERE c_id = ?
+              AND itm_id = ?
+              AND sto_id = ?
             """,
             (class_id, product_sql_id, from_store_sql_id),
         )
@@ -763,31 +758,35 @@ class AbTransferHeader(models.Model):
         )
 
     def _get_ref_id(self, record, label, allow_empty=False):
-        """
-        يحاول أخذ الـ SQL ID من الـ many2one record.
-        عدّل ترتيب الحقول لو عندكم اسم مختلف.
-        """
         if not record:
             if allow_empty:
                 return None
             raise ValidationError(_("الحقل مطلوب: %s") % label)
 
-        candidate_fields = ["sql_id", "eplus_serial", "eplus_id", "bc_id", "legacy_id", "external_id"]
+        ref_fields_by_model = {
+            "ab_store": "eplus_serial",
+            "ab_product": "eplus_serial",
+            "ab_costcenter": "eplus_serial",
+        }
+        field_name = ref_fields_by_model.get(record._name)
+        if not field_name:
+            raise ValidationError(
+                _("لا يوجد حقل معرف خارجي مضبوط للموديل %(model)s في الحقل: %(label)s")
+                % {"model": record._name, "label": label}
+            )
+        if field_name not in record._fields:
+            raise ValidationError(
+                _("الحقل %(field)s غير موجود على الموديل %(model)s.")
+                % {"field": field_name, "model": record._name}
+            )
 
-        for field_name in candidate_fields:
-            if field_name in record._fields:
-                value = record[field_name]
-                if value not in (False, None, "", 0):
-                    return int(value)
+        value = record[field_name]
+        if value in (False, None, "", 0):
+            if allow_empty:
+                return None
+            raise ValidationError(_("تعذر استخراج المعرف الخارجي للحقل: %s") % label)
 
-        # آخر fallback
-        if record.id:
-            return int(record.id)
-
-        if allow_empty:
-            return None
-
-        raise ValidationError(_("تعذر استخراج المعرف الخارجي للحقل: %s") % label)
+        return int(value)
 
     def _normalize_scalar(self, value, label):
         if value in (False, None, "", 0):
