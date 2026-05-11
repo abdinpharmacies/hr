@@ -3,11 +3,28 @@
 import {registry} from "@web/core/registry";
 import {Component, markup, onWillStart, onWillUnmount, useRef, useState} from "@odoo/owl";
 import {useService} from "@web/core/utils/hooks";
+import {session} from "@web/session";
 import {ABMany2one} from "@ab_widgets/ab_many2one";
 
-const CACHE_KEY = "ab_transfer_pos_cache_v1";
+const CACHE_PREFIX = "ab_transfer_pos_cache_v1";
+const LEGACY_CACHE_KEY = "ab_transfer_pos_cache_v1";
 const DEFAULT_QTY = "1";
 const SAFE_QTY_RE = /^[0-9+\-*/().\s]+$/;
+const MIN_WINDOW_WIDTH = 720;
+const MIN_WINDOW_HEIGHT = 520;
+
+const getViewportRect = () => {
+    if (typeof window === "undefined") {
+        return {width: 1280, height: 720};
+    }
+    if (window.visualViewport) {
+        return {
+            width: window.visualViewport.width || window.innerWidth || 1280,
+            height: window.visualViewport.height || window.innerHeight || 720,
+        };
+    }
+    return {width: window.innerWidth || 1280, height: window.innerHeight || 720};
+};
 
 const generateId = (prefix) => {
     const rand = Math.random().toString(36).slice(2, 8);
@@ -40,6 +57,14 @@ class AbTransferPosAction extends Component {
         this.orm = useService("orm");
         this.action = useService("action");
         this.notification = useService("notification");
+        this.cacheKey = `${CACHE_PREFIX}_${session.user_id || 0}`;
+        const viewport = getViewportRect();
+        const defaultRect = {
+            left: Math.round(viewport.width * 0.05),
+            top: Math.round(viewport.height * 0.05),
+            width: Math.round(viewport.width * 0.9),
+            height: Math.round(viewport.height * 0.9),
+        };
         this.state = useState({
             loaded: false,
             defaults: {
@@ -54,13 +79,31 @@ class AbTransferPosAction extends Component {
             loadingProducts: false,
             selectedLineId: null,
             submitting: false,
+            sidebarCollapsed: true,
+            posSettingsSaving: false,
+            windowRect: defaultRect,
+            windowMinimized: false,
+            windowMaximized: true,
+            windowClosed: false,
         });
+        this._lastWindowRect = {...defaultRect};
+        this._dragState = null;
+        this._resizeState = null;
         this.searchInputRef = useRef("searchInput");
         this._productSearchTimer = null;
         this.onProductPick = this.onProductPick.bind(this);
         this.onProductSearch = this.onProductSearch.bind(this);
         this.searchProducts = this.searchProducts.bind(this);
         this.addProductFromSearch = this.addProductFromSearch.bind(this);
+        this.toggleSidebar = this.toggleSidebar.bind(this);
+        this.savePosUiSettings = this.savePosUiSettings.bind(this);
+        this.windowStyle = this.windowStyle.bind(this);
+        this.onWindowDragStart = this.onWindowDragStart.bind(this);
+        this.onWindowResizeStart = this.onWindowResizeStart.bind(this);
+        this.toggleWindowMinimize = this.toggleWindowMinimize.bind(this);
+        this.toggleWindowMaximize = this.toggleWindowMaximize.bind(this);
+        this.toggleFullScreen = this.toggleFullScreen.bind(this);
+        this.closeWindow = this.closeWindow.bind(this);
 
         this.fromStoreDomain = () => [["allow_transfer", "=", true]];
         this.toStoreDomain = () => [["allow_transfer", "=", true]];
@@ -113,13 +156,14 @@ class AbTransferPosAction extends Component {
 
     _loadCache() {
         try {
-            const raw = window.localStorage.getItem(CACHE_KEY);
+            const raw = window.localStorage.getItem(this.cacheKey) || window.localStorage.getItem(LEGACY_CACHE_KEY);
             if (!raw) {
                 return;
             }
             const payload = JSON.parse(raw);
-            this.state.drafts = Array.isArray(payload?.drafts) ? payload.drafts : [];
-            this.state.currentDraftId = payload?.currentDraftId || this.state.drafts[0]?.id || null;
+            const drafts = Array.isArray(payload) ? payload : Array.isArray(payload?.drafts) ? payload.drafts : [];
+            this.state.drafts = drafts;
+            this.state.currentDraftId = this.state.drafts[0]?.id || null;
         } catch {
             this.state.drafts = [];
             this.state.currentDraftId = null;
@@ -127,10 +171,7 @@ class AbTransferPosAction extends Component {
     }
 
     _saveCache() {
-        window.localStorage.setItem(CACHE_KEY, JSON.stringify({
-            drafts: this.state.drafts,
-            currentDraftId: this.state.currentDraftId,
-        }));
+        window.localStorage.setItem(this.cacheKey, JSON.stringify(this.state.drafts || []));
     }
 
     _defaultHeader() {
@@ -253,6 +294,20 @@ class AbTransferPosAction extends Component {
         }
         await this.addProduct(value.id);
         this.state.productPicker = false;
+    }
+
+    toggleSidebar() {
+        this.state.sidebarCollapsed = !this.state.sidebarCollapsed;
+    }
+
+    async savePosUiSettings() {
+        this.state.posSettingsSaving = true;
+        try {
+            this._saveCache();
+            this.notification.add("Transfer POS settings saved.", {type: "success"});
+        } finally {
+            this.state.posSettingsSaving = false;
+        }
     }
 
     onProductSearch(ev) {
@@ -491,6 +546,175 @@ class AbTransferPosAction extends Component {
         const rows = Array.isArray(line?.inventory_rows) ? line.inventory_rows : [];
         const row = rows[this.sourceIndex(line)] || rows[0] || null;
         return row ? this.formatQty(row.qty || 0) : "0";
+    }
+
+    windowStyle() {
+        if (this.state.windowMaximized) {
+            return "";
+        }
+        const rect = this.state.windowRect;
+        if (!rect) {
+            return "";
+        }
+        if (this.state.windowMinimized) {
+            return `left:${rect.left}px; top:${rect.top}px;`;
+        }
+        return `left:${rect.left}px; top:${rect.top}px; width:${rect.width}px; height:${rect.height}px;`;
+    }
+
+    toggleWindowMinimize() {
+        if (this.state.windowMinimized) {
+            this.state.windowMinimized = false;
+            return;
+        }
+        if (this.state.windowMaximized) {
+            this.state.windowMaximized = false;
+            this.state.windowRect = {...this._lastWindowRect};
+        }
+        this.state.windowMinimized = true;
+    }
+
+    toggleWindowMaximize() {
+        if (this.state.windowMaximized) {
+            this.state.windowMaximized = false;
+            this.state.windowMinimized = false;
+            this.state.windowRect = {...this._lastWindowRect};
+            return;
+        }
+        const rect = this.state.windowRect;
+        if (rect) {
+            this._lastWindowRect = {...rect};
+        }
+        this.state.windowMaximized = true;
+        this.state.windowMinimized = false;
+    }
+
+    async toggleFullScreen() {
+        if (typeof document === "undefined") {
+            return;
+        }
+        try {
+            if (!document.fullscreenElement) {
+                await document.documentElement.requestFullscreen();
+            } else {
+                await document.exitFullscreen();
+            }
+        } catch {
+            this.notification.add("Fullscreen not available.", {type: "warning"});
+        }
+    }
+
+    closeWindow() {
+        try {
+            this.action.doAction({type: "ir.actions.act_window_close"});
+        } finally {
+            this.state.windowClosed = true;
+        }
+    }
+
+    onWindowDragStart(ev) {
+        if (this.state.windowMaximized) {
+            return;
+        }
+        if (ev.target?.closest?.(".o_ab_sales_pos_window_controls")) {
+            return;
+        }
+        if (ev.button !== 0) {
+            return;
+        }
+        const rect = this.state.windowRect;
+        if (!rect) {
+            return;
+        }
+        ev.preventDefault();
+        this._dragState = {
+            startX: ev.clientX,
+            startY: ev.clientY,
+            startLeft: rect.left,
+            startTop: rect.top,
+        };
+        const onMove = (moveEv) => {
+            if (!this._dragState) {
+                return;
+            }
+            const viewport = getViewportRect();
+            const nextLeft = this._dragState.startLeft + (moveEv.clientX - this._dragState.startX);
+            const nextTop = this._dragState.startTop + (moveEv.clientY - this._dragState.startY);
+            const maxLeft = Math.max(0, viewport.width - rect.width);
+            const maxTop = Math.max(0, viewport.height - rect.height);
+            this.state.windowRect = {
+                ...rect,
+                left: Math.min(Math.max(0, nextLeft), maxLeft),
+                top: Math.min(Math.max(0, nextTop), maxTop),
+            };
+            document.body.style.cursor = "move";
+        };
+        const onUp = () => {
+            this._dragState = null;
+            if (!this.state.windowMaximized) {
+                this._lastWindowRect = {...this.state.windowRect};
+            }
+            document.body.style.cursor = "";
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
+    }
+
+    onWindowResizeStart(ev) {
+        if (this.state.windowMaximized || this.state.windowMinimized) {
+            return;
+        }
+        if (ev.button !== 0) {
+            return;
+        }
+        const rect = this.state.windowRect;
+        if (!rect) {
+            return;
+        }
+        ev.preventDefault();
+        this._resizeState = {
+            startX: ev.clientX,
+            startY: ev.clientY,
+            startWidth: rect.width,
+            startHeight: rect.height,
+        };
+        const onMove = (moveEv) => {
+            if (!this._resizeState) {
+                return;
+            }
+            const viewport = getViewportRect();
+            const nextWidth = Math.min(
+                Math.max(MIN_WINDOW_WIDTH, this._resizeState.startWidth + (moveEv.clientX - this._resizeState.startX)),
+                viewport.width - rect.left
+            );
+            const nextHeight = Math.min(
+                Math.max(MIN_WINDOW_HEIGHT, this._resizeState.startHeight + (moveEv.clientY - this._resizeState.startY)),
+                viewport.height - rect.top
+            );
+            this.state.windowRect = {
+                ...rect,
+                width: nextWidth,
+                height: nextHeight,
+            };
+            document.body.style.cursor = "nwse-resize";
+        };
+        const onUp = () => {
+            this._resizeState = null;
+            if (!this.state.windowMaximized) {
+                this._lastWindowRect = {...this.state.windowRect};
+            }
+            document.body.style.cursor = "";
+            window.removeEventListener("pointermove", onMove);
+            window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+        window.addEventListener("pointercancel", onUp);
     }
 }
 

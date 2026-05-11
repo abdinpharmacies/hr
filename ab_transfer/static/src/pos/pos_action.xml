@@ -1,24 +1,82 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="ab_transfer.PosAction">
-        <div class="o_ab_transfer_pos_window">
-            <aside class="o_ab_transfer_pos_sidebar">
-                <div class="o_ab_transfer_pos_sidebar_header">
-                    <div>
-                        <div class="o_ab_transfer_pos_brand_title">Transfer POS</div>
-                        <div class="o_ab_transfer_pos_brand_subtitle">Header-driven store transfer flow</div>
+        <t t-if="!state.windowClosed">
+            <div t-attf-class="ab_pos_window_root o_ab_sales_pos_window o_ab_transfer_pos_window #{state.windowMaximized ? 'is-maximized' : ''} #{state.windowMinimized ? 'is-minimized' : ''}"
+                 t-att-style="windowStyle()">
+                <div class="o_ab_sales_pos_window_header ab_pos_window_header" t-on-pointerdown="onWindowDragStart">
+                    <div class="o_ab_sales_pos_window_controls ab_pos_window_controls">
+                        <button class="btn btn-light btn-sm ab_pos_ctrl_btn_save"
+                                type="button"
+                                title="Save settings"
+                                t-on-click="savePosUiSettings"
+                                t-att-disabled="state.posSettingsSaving">
+                            <i class="fa fa-save ab_pos_ctrl_icon_save" aria-hidden="true"/>
+                        </button>
+                        <button class="btn btn-light btn-sm ab_pos_ctrl_btn_fullscreen"
+                                type="button"
+                                title="Full Screen"
+                                t-on-click="toggleFullScreen">
+                            <i class="fa fa-expand ab_pos_ctrl_icon_fullscreen" aria-hidden="true"/>
+                        </button>
+                        <button class="btn btn-light btn-sm ab_pos_ctrl_btn_minimize"
+                                type="button"
+                                title="Minimize"
+                                t-on-click="toggleWindowMinimize">
+                            <i class="fa fa-window-minimize ab_pos_ctrl_icon_minimize" aria-hidden="true"/>
+                        </button>
+                        <button class="btn btn-light btn-sm ab_pos_ctrl_btn_maximize"
+                                type="button"
+                                title="Maximize"
+                                t-on-click="toggleWindowMaximize">
+                            <i class="fa fa-window-maximize ab_pos_ctrl_icon_maximize" aria-hidden="true"/>
+                        </button>
+                        <button class="btn btn-light btn-sm ab_pos_ctrl_btn_close"
+                                type="button"
+                                title="Close"
+                                t-on-click="closeWindow">
+                            <i class="fa fa-times ab_pos_ctrl_icon_close" aria-hidden="true"/>
+                        </button>
                     </div>
-                    <button class="btn btn-primary" type="button" t-on-click="createNewDraft">New Transfer</button>
                 </div>
-                <div class="o_ab_transfer_pos_draft_list">
+                <div class="o_ab_sales_pos_window_body ab_pos_window_body">
+                    <div class="o_ab_sales_pos_app o_ab_transfer_pos_app ab_pos_app_shell">
+            <aside t-attf-class="ab_pos_sidebar o_ab_sales_pos_sidebar o_ab_transfer_pos_sidebar #{state.sidebarCollapsed ? 'is-collapsed' : ''}">
+                <div class="o_ab_sales_pos_sidebar_header ab_pos_sidebar_header o_ab_transfer_pos_sidebar_header">
+                    <div class="o_ab_sales_pos_sidebar_top ab_pos_sidebar_top">
+                        <div class="o_ab_sales_pos_brand ab_pos_sidebar_brand">
+                            <div class="o_ab_sales_pos_brand_text">
+                                <div class="o_ab_transfer_pos_brand_title">Transfer POS</div>
+                                <div class="o_ab_transfer_pos_brand_subtitle">Header-driven store transfer flow</div>
+                            </div>
+                        </div>
+                        <button class="btn btn-light o_ab_sales_pos_collapse_btn ab_pos_sidebar_btn_toggle"
+                                type="button"
+                                t-on-click="toggleSidebar"
+                                title="Toggle transfers panel">
+                            <i class="ab_pos_sidebar_icon_toggle"
+                               t-att-class="state.sidebarCollapsed ? 'fa fa-chevron-right' : 'fa fa-chevron-left'"
+                               aria-hidden="true"/>
+                        </button>
+                    </div>
+                    <button class="btn btn-primary o_ab_sales_pos_new_btn ab_pos_sidebar_btn_new_bill"
+                            type="button"
+                            t-on-click="createNewDraft">
+                        <span class="o_ab_sales_pos_new_text">New Transfer</span>
+                        <span class="o_ab_sales_pos_new_icon" aria-hidden="true">+</span>
+                    </button>
+                </div>
+                <div class="o_ab_sales_pos_list ab_pos_bill_list o_ab_transfer_pos_draft_list">
                     <t t-if="!state.drafts.length">
                         <div class="o_ab_transfer_pos_empty">No local drafts.</div>
                     </t>
                     <t t-foreach="state.drafts" t-as="draft" t-key="draft.id">
-                        <button class="o_ab_transfer_pos_draft_card"
-                                t-att-class="draft.id === state.currentDraftId ? 'o_ab_transfer_pos_draft_card is-active' : 'o_ab_transfer_pos_draft_card'"
+                        <button class="o_ab_sales_pos_list_item ab_pos_bill_list_item o_ab_transfer_pos_draft_card"
+                                t-attf-class="#{draft.id === state.currentDraftId ? 'is-active' : ''}"
                                 type="button"
                                 t-on-click="() => this.selectDraft(draft.id)">
+                            <span class="o_ab_sales_pos_bill_thumb ab_pos_bill_item_thumb"
+                                  t-esc="draft.summary.items_count || 0"/>
                             <div class="o_ab_transfer_pos_draft_title">
                                 <span t-esc="draft.local_number"/>
                                 <span class="badge text-bg-light" t-esc="draft.summary.items_count"/>
@@ -243,6 +301,11 @@
                     </section>
                 </t>
             </main>
-        </div>
+                    </div>
+                </div>
+                <div class="o_ab_sales_pos_window_resizer ab_pos_window_resizer"
+                     t-on-pointerdown="onWindowResizeStart"/>
+            </div>
+        </t>
     </t>
 </templates>

@@ -7,14 +7,110 @@
     --ab-transfer-accent-2: #f59e0b;
     --ab-transfer-text: #111827;
     --ab-transfer-muted: #6b7280;
-    display: grid;
-    grid-template-columns: 300px minmax(0, 1fr);
-    min-height: calc(100vh - 96px);
-    gap: 12px;
-    padding: 12px;
-    background: var(--ab-transfer-bg);
+    --pos-bg: var(--ab-transfer-bg);
+    --pos-panel: var(--ab-transfer-panel);
+    --pos-muted: var(--ab-transfer-muted);
+    --pos-accent: var(--ab-transfer-accent);
+    --pos-accent-2: var(--ab-transfer-accent-2);
+    --pos-border: var(--ab-transfer-border);
+    --pos-shadow: var(--ab-transfer-shadow);
+    --pos-sidebar-width: 300px;
+    position: fixed;
+    inset: 0;
+    background: var(--ab-transfer-panel);
+    border: 1px solid var(--ab-transfer-border);
+    border-radius: 16px;
+    box-shadow: var(--ab-transfer-shadow);
+    z-index: 900;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     color: var(--ab-transfer-text);
     font-family: "Source Sans 3", "Segoe UI", sans-serif;
+}
+
+.o_ab_transfer_pos_window:not(.is-maximized) {
+    inset: auto;
+}
+
+.o_ab_transfer_pos_window.is-minimized {
+    width: 320px;
+    height: 44px;
+}
+
+.o_ab_transfer_pos_window.is-maximized {
+    border-radius: 0;
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_window_header {
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    background: #0f172a;
+    color: #fff;
+    cursor: move;
+    user-select: none;
+    touch-action: none;
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_window_controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_window_controls .btn {
+    padding: 2px 6px;
+    line-height: 1;
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_window_body {
+    flex: 1 1 auto;
+    min-height: 0;
+    background: var(--ab-transfer-panel);
+    overflow: hidden;
+}
+
+.o_ab_transfer_pos_window.is-minimized .o_ab_sales_pos_window_body {
+    display: none;
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_window_resizer {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 14px;
+    height: 14px;
+    cursor: nwse-resize;
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_window_resizer::before {
+    content: "";
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    width: 10px;
+    height: 10px;
+    border-right: 2px solid rgba(15, 118, 110, 0.5);
+    border-bottom: 2px solid rgba(15, 118, 110, 0.5);
+}
+
+.o_ab_transfer_pos_window.is-maximized .o_ab_sales_pos_window_resizer,
+.o_ab_transfer_pos_window.is-minimized .o_ab_sales_pos_window_resizer {
+    display: none;
+}
+
+.o_ab_transfer_pos_app {
+    height: 100%;
+    width: 100%;
+    min-width: 1200px;
+    display: flex;
+    background:
+        radial-gradient(1200px 600px at 85% -10%, rgba(15, 118, 110, 0.12), transparent 60%),
+        radial-gradient(900px 500px at -10% 10%, rgba(245, 158, 11, 0.12), transparent 60%),
+        var(--ab-transfer-bg);
 }
 
 .o_ab_transfer_pos_sidebar,
@@ -27,10 +123,39 @@
 }
 
 .o_ab_transfer_pos_sidebar {
+    width: var(--pos-sidebar-width);
+    min-width: 220px;
+    max-width: 420px;
     display: flex;
     flex-direction: column;
-    padding: 18px;
+    padding: 14px;
     gap: 10px;
+    border: 0;
+    border-right: 1px solid var(--ab-transfer-border);
+    border-radius: 0;
+    height: 100%;
+    overflow: hidden;
+    transition: width 180ms ease, padding 180ms ease;
+}
+
+.o_ab_transfer_pos_sidebar_header {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 8px;
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_sidebar_top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_collapse_btn {
+    border: 1px solid var(--ab-transfer-border);
+    border-radius: 8px;
+    padding: 6px 8px;
 }
 
 .o_ab_transfer_pos_sidebar_header,
@@ -64,6 +189,9 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+    overflow: auto;
+    flex: 1 1 auto;
+    min-height: 0;
 }
 
 .o_ab_transfer_pos_draft_card,
@@ -75,6 +203,68 @@
     background: rgba(255, 255, 255, 0.76);
     text-align: left;
     transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_sidebar.is-collapsed {
+    width: 60px;
+    min-width: 60px;
+    padding: 10px 6px;
+    align-items: center;
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_sidebar.is-collapsed .o_ab_sales_pos_brand_text,
+.o_ab_transfer_pos_window .o_ab_sales_pos_sidebar.is-collapsed .o_ab_sales_pos_new_text,
+.o_ab_transfer_pos_window .o_ab_sales_pos_sidebar.is-collapsed .o_ab_transfer_pos_draft_title,
+.o_ab_transfer_pos_window .o_ab_sales_pos_sidebar.is-collapsed .o_ab_transfer_pos_draft_meta {
+    display: none;
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_new_btn {
+    width: 100%;
+    background: var(--ab-transfer-accent);
+    border-color: var(--ab-transfer-accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_new_icon {
+    display: none;
+    font-size: 18px;
+    line-height: 1;
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_sidebar.is-collapsed .o_ab_sales_pos_new_btn {
+    width: auto;
+    padding: 10px 12px;
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_sidebar.is-collapsed .o_ab_sales_pos_new_icon {
+    display: inline-flex;
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_bill_thumb {
+    display: none;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--ab-transfer-accent);
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_sidebar.is-collapsed .o_ab_sales_pos_bill_thumb {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+}
+
+.o_ab_transfer_pos_window .o_ab_sales_pos_sidebar.is-collapsed .o_ab_transfer_pos_draft_card {
+    padding: 6px;
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .o_ab_transfer_pos_draft_card:hover,
@@ -93,6 +283,10 @@
     flex-direction: column;
     gap: 12px;
     min-width: 0;
+    min-height: 0;
+    flex: 1 1 auto;
+    padding: 12px;
+    overflow: hidden;
 }
 
 .o_ab_transfer_pos_topbar {
