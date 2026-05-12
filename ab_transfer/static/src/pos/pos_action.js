@@ -184,7 +184,7 @@ class AbTransferPosAction extends Component {
         window.localStorage.setItem(this.cacheKey, JSON.stringify(this.state.drafts || []));
     }
 
-    _defaultHeader(notes = "") {
+    _defaultHeader() {
         const fromStore = this.state.defaults.from_store || {};
         const user = this.state.defaults.user || {};
         return {
@@ -196,7 +196,7 @@ class AbTransferPosAction extends Component {
             user_name: user.name || "",
             employee_delivery_id: false,
             employee_delivery_name: "",
-            notes: notes || "",
+            notes: "",
         };
     }
 
@@ -224,13 +224,13 @@ class AbTransferPosAction extends Component {
         this._saveCache();
     }
 
-    _createNewDraft(notes = "") {
+    _createNewDraft() {
         const draft = {
             id: generateId("transfer"),
             local_number: `TR-${new Date().toISOString().slice(11, 19).replace(/:/g, "")}`,
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
-            header: this._defaultHeader(notes),
+            header: this._defaultHeader(),
             lines: [],
             summary: {
                 items_count: 0,
@@ -260,8 +260,7 @@ class AbTransferPosAction extends Component {
         this._saveCache();
     }
 
-    removeCurrentDraft(replacementNotes = "") {
-        replacementNotes = typeof replacementNotes === "string" ? replacementNotes : "";
+    removeCurrentDraft() {
         if (!this.currentDraft) {
             return;
         }
@@ -269,10 +268,17 @@ class AbTransferPosAction extends Component {
         this.state.currentDraftId = this.state.drafts[0]?.id || null;
         this.state.selectedLineId = this.currentDraft?.lines[0]?.id || null;
         if (!this.state.drafts.length) {
-            this._createNewDraft(replacementNotes);
+            this._createNewDraft();
             return;
         }
         this._saveCache();
+    }
+
+    replaceCurrentDraftWithNew() {
+        if (this.currentDraft) {
+            this.state.drafts = this.state.drafts.filter((draft) => draft.id !== this.currentDraft.id);
+        }
+        this._createNewDraft();
     }
 
     updateHeaderField(field, value, labelField = null) {
@@ -508,7 +514,7 @@ class AbTransferPosAction extends Component {
                 })),
             });
             this.notification.add("Transfer submitted successfully.", {type: "success"});
-            this.removeCurrentDraft(draft.header.notes || "");
+            this.replaceCurrentDraftWithNew();
             if (result?.type) {
                 this.action.doAction(result);
             }

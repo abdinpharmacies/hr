@@ -96,7 +96,7 @@
 
             <main class="o_ab_transfer_pos_main">
                 <t t-if="currentDraft">
-                    <section class="o_ab_transfer_pos_topbar">
+                    <section class="o_ab_transfer_pos_topbar" t-key="currentDraft.id">
                         <div class="o_ab_transfer_pos_top_head">
                             <div>
                                 <h2 t-esc="currentDraft.local_number"/>
@@ -143,7 +143,8 @@
                             <label>Notes</label>
                             <textarea class="form-control"
                                       rows="2"
-                                      t-on-input="onNotesInput"><t t-esc="currentDraft.header.notes || ''"/></textarea>
+                                      t-att-value="currentDraft.header.notes || ''"
+                                      t-on-input="onNotesInput"/>
                         </div>
                     </section>
 
