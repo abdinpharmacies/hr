@@ -69,6 +69,7 @@ class AbTransferPosAction extends Component {
             loaded: false,
             defaults: {
                 from_store: {id: false, name: "", code: ""},
+                allowed_from_store_ids: [],
                 user: {id: false, name: "", code: ""},
             },
             drafts: [],
@@ -105,7 +106,14 @@ class AbTransferPosAction extends Component {
         this.toggleFullScreen = this.toggleFullScreen.bind(this);
         this.closeWindow = this.closeWindow.bind(this);
 
-        this.fromStoreDomain = () => [["allow_transfer", "=", true]];
+        this.fromStoreDomain = () => {
+            const domain = [["allow_sale", "=", true]];
+            const storeIds = this.state.defaults.allowed_from_store_ids || [];
+            if (storeIds.length) {
+                domain.push(["id", "in", storeIds]);
+            }
+            return domain;
+        };
         this.toStoreDomain = () => [["allow_transfer", "=", true]];
         this.userDomain = () => [];
         this.deliveryEmployeeDomain = () => [];
@@ -149,6 +157,7 @@ class AbTransferPosAction extends Component {
         } catch {
             this.state.defaults = {
                 from_store: {id: false, name: "", code: ""},
+                allowed_from_store_ids: [],
                 user: {id: false, name: "", code: ""},
             };
         }
@@ -163,10 +172,22 @@ class AbTransferPosAction extends Component {
             const payload = JSON.parse(raw);
             const drafts = Array.isArray(payload) ? payload : Array.isArray(payload?.drafts) ? payload.drafts : [];
             const user = this.state.defaults.user || {};
+            const defaultStore = this.state.defaults.from_store || {};
+            const allowedStoreIds = this.state.defaults.allowed_from_store_ids || [];
             this.state.drafts = drafts.map((draft) => ({
                 ...draft,
                 header: {
                     ...(draft.header || {}),
+                    ...(
+                        allowedStoreIds.length
+                            && draft.header?.from_store_id
+                            && !allowedStoreIds.includes(parseInt(draft.header.from_store_id, 10))
+                            ? {
+                                from_store_id: defaultStore.id || false,
+                                from_store_name: defaultStore.name || "",
+                            }
+                            : {}
+                    ),
                     user_id: user.id || false,
                     user_name: user.name || "",
                     employee_delivery_id: false,
@@ -391,10 +412,6 @@ class AbTransferPosAction extends Component {
                 product_id: productId,
             });
             const inventoryRows = Array.isArray(details?.inventory_rows) ? details.inventory_rows : [];
-            if (!inventoryRows.length) {
-                this.notification.add("No available source batches for this product.", {type: "warning"});
-                return;
-            }
             const line = {
                 id: generateId("line"),
                 product_id: details.product_id || productId,

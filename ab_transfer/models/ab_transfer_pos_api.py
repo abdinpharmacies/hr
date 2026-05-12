@@ -35,6 +35,7 @@ class AbTransferPosApi(models.TransientModel):
     @api.model
     def pos_defaults(self):
         self._require_models("ab_transfer_header")
+        Header = self.env["ab_transfer_header"]
         store = self._default_from_store()
         user = self._default_user()
         return {
@@ -43,6 +44,7 @@ class AbTransferPosApi(models.TransientModel):
                 "name": store.display_name if store else "",
                 "code": store.code if store else "",
             },
+            "allowed_from_store_ids": Header._get_allowed_source_store_ids(),
             "user": {
                 "id": user.id if user else False,
                 "name": user.display_name if user else "",
@@ -220,8 +222,6 @@ class AbTransferPosApi(models.TransientModel):
             if not product:
                 continue
             balance = float(balances.get(product.id, 0.0) or 0.0)
-            if balance <= 0 and from_store:
-                continue
             result.append(self._normalize_product_search_row(row, product, balance))
             if len(result) >= limit:
                 break

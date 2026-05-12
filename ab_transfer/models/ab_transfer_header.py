@@ -26,6 +26,7 @@ class AbTransferHeader(models.Model):
     from_store_id = fields.Many2one(
         "ab_store",
         string="From Store",
+        domain=lambda self: self._get_allowed_source_store_domain(),
         default=lambda self: self._default_from_store_id(),
         required=True,
     )
@@ -124,6 +125,24 @@ class AbTransferHeader(models.Model):
     )
 
     @api.model
+    def _get_allowed_source_store_ids(self):
+        try:
+            replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        except Exception:
+            return []
+        if not replica_db:
+            return []
+        return replica_db.allowed_sales_store_ids.filtered("allow_sale").ids
+
+    @api.model
+    def _get_allowed_source_store_domain(self):
+        domain = [("allow_sale", "=", True)]
+        store_ids = self._get_allowed_source_store_ids()
+        if store_ids:
+            domain.append(("id", "in", store_ids))
+        return domain
+
+    @api.model
     def _get_default_source_store(self):
         try:
             replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
@@ -132,7 +151,8 @@ class AbTransferHeader(models.Model):
         if not replica_db or not replica_db.default_sales_store_id:
             return self.env["ab_store"].browse()
         store = replica_db.default_sales_store_id
-        if store.allow_transfer or store.allow_sale:
+        allowed_store_ids = self._get_allowed_source_store_ids()
+        if store.allow_sale and (not allowed_store_ids or store.id in allowed_store_ids):
             return store
         return self.env["ab_store"].browse()
 
@@ -174,6 +194,15 @@ class AbTransferHeader(models.Model):
         for rec in self:
             if rec.from_store_id and rec.to_store_id and rec.from_store_id == rec.to_store_id:
                 raise ValidationError(_("Source store and destination store cannot be the same."))
+
+    @api.constrains("from_store_id")
+    def _check_source_store_allowed(self):
+        store_ids = self._get_allowed_source_store_ids()
+        if not store_ids:
+            return
+        for rec in self:
+            if rec.from_store_id and rec.from_store_id.id not in store_ids:
+                raise ValidationError(_("Source store %s is not allowed for sales POS.") % rec.from_store_id.display_name)
 
     @api.constrains("line_ids")
     def _check_lines_exist_when_saved(self):
