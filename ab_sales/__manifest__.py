@@ -26,6 +26,7 @@
         'views/ab_sales_configuration.xml',
         'views/ab_printer_views.xml',
         'views/ab_sales_inventory.xml',
+        'views/ab_replica_db_inherit.xml',
         'views/ab_product_inherit.xml',
         'views/ab_product_balance_wizard.xml',
         'views/product_store_balance_qweb.xml',
@@ -45,6 +46,8 @@
             'ab_sales/static/src/pos/**/*.scss',
             'ab_sales/static/src/sales_return/**/*.js',
             'ab_sales/static/src/sales_return/**/*.xml',
+            'ab_sales/static/src/invoice_exclusions/**/*.js',
+            'ab_sales/static/src/invoice_exclusions/**/*.xml',
         ],
     },
 

@@ -159,6 +159,9 @@ class AbdinSalesReturnHeader(models.Model):
         """Validate current invoice age against current replica return policy using Odoo create_date."""
         self.ensure_one()
         replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        if replica_db and replica_db._is_invoice_excluded_from_return_window(sth_id):
+            return
+
         allowed_days = max(1, int((replica_db.return_allowed_days if replica_db else 14) or 14))
         source_header = self.env['ab_sales_header'].sudo().search(
             [
