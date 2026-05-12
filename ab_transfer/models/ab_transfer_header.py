@@ -43,6 +43,7 @@ class AbTransferHeader(models.Model):
         string="User",
         default=lambda self: self._default_user_id(),
         required=True,
+        readonly=True,
     )
     # sec_insert_uid = user_id
 

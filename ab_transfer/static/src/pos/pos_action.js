@@ -162,7 +162,17 @@ class AbTransferPosAction extends Component {
             }
             const payload = JSON.parse(raw);
             const drafts = Array.isArray(payload) ? payload : Array.isArray(payload?.drafts) ? payload.drafts : [];
-            this.state.drafts = drafts;
+            const user = this.state.defaults.user || {};
+            this.state.drafts = drafts.map((draft) => ({
+                ...draft,
+                header: {
+                    ...(draft.header || {}),
+                    user_id: user.id || false,
+                    user_name: user.name || "",
+                    employee_delivery_id: false,
+                    employee_delivery_name: "",
+                },
+            }));
             this.state.currentDraftId = this.state.drafts[0]?.id || null;
         } catch {
             this.state.drafts = [];
@@ -174,7 +184,7 @@ class AbTransferPosAction extends Component {
         window.localStorage.setItem(this.cacheKey, JSON.stringify(this.state.drafts || []));
     }
 
-    _defaultHeader() {
+    _defaultHeader(notes = "") {
         const fromStore = this.state.defaults.from_store || {};
         const user = this.state.defaults.user || {};
         return {
@@ -186,7 +196,7 @@ class AbTransferPosAction extends Component {
             user_name: user.name || "",
             employee_delivery_id: false,
             employee_delivery_name: "",
-            notes: "",
+            notes: notes || "",
         };
     }
 
@@ -214,13 +224,13 @@ class AbTransferPosAction extends Component {
         this._saveCache();
     }
 
-    createNewDraft() {
+    _createNewDraft(notes = "") {
         const draft = {
             id: generateId("transfer"),
             local_number: `TR-${new Date().toISOString().slice(11, 19).replace(/:/g, "")}`,
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
-            header: this._defaultHeader(),
+            header: this._defaultHeader(notes),
             lines: [],
             summary: {
                 items_count: 0,
@@ -237,6 +247,10 @@ class AbTransferPosAction extends Component {
         this._saveCache();
     }
 
+    createNewDraft() {
+        this._createNewDraft();
+    }
+
     selectDraft(draftId) {
         this.state.currentDraftId = draftId;
         const draft = this.currentDraft;
@@ -246,7 +260,8 @@ class AbTransferPosAction extends Component {
         this._saveCache();
     }
 
-    removeCurrentDraft() {
+    removeCurrentDraft(replacementNotes = "") {
+        replacementNotes = typeof replacementNotes === "string" ? replacementNotes : "";
         if (!this.currentDraft) {
             return;
         }
@@ -254,13 +269,16 @@ class AbTransferPosAction extends Component {
         this.state.currentDraftId = this.state.drafts[0]?.id || null;
         this.state.selectedLineId = this.currentDraft?.lines[0]?.id || null;
         if (!this.state.drafts.length) {
-            this.createNewDraft();
+            this._createNewDraft(replacementNotes);
             return;
         }
         this._saveCache();
     }
 
     updateHeaderField(field, value, labelField = null) {
+        if (field === "user_id") {
+            return;
+        }
         const draft = this.currentDraft;
         if (!draft) {
             return;
@@ -479,7 +497,6 @@ class AbTransferPosAction extends Component {
                     from_store_id: draft.header.from_store_id,
                     to_store_id: draft.header.to_store_id,
                     user_id: draft.header.user_id,
-                    employee_delivery_id: draft.header.employee_delivery_id || false,
                     notes: draft.header.notes || "",
                 },
                 lines: draft.lines.map((line) => ({
@@ -491,7 +508,7 @@ class AbTransferPosAction extends Component {
                 })),
             });
             this.notification.add("Transfer submitted successfully.", {type: "success"});
-            this.removeCurrentDraft();
+            this.removeCurrentDraft(draft.header.notes || "");
             if (result?.type) {
                 this.action.doAction(result);
             }

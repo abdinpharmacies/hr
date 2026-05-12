@@ -285,9 +285,8 @@ class AbTransferPosApi(models.TransientModel):
         if not header_vals.get("from_store_id"):
             default_store = self._default_from_store()
             header_vals["from_store_id"] = default_store.id if default_store else False
-        if not header_vals.get("user_id"):
-            default_user = self._default_user()
-            header_vals["user_id"] = default_user.id if default_user else False
+        default_user = self._default_user()
+        header_vals["user_id"] = default_user.id if default_user else False
 
         if not header_vals.get("from_store_id"):
             raise UserError(_("Source store is required."))

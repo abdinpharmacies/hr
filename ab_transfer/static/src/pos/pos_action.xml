@@ -133,17 +133,9 @@
                             </div>
                             <div class="o_ab_transfer_pos_field">
                                 <label>User</label>
-                                <ABMany2one relation="'ab_costcenter'"
-                                            value="currentDraft.header.user_id ? {id: currentDraft.header.user_id, display_name: currentDraft.header.user_name} : false"
-                                            update="(value) => this.updateHeaderField('user_id', value, 'user_name')"
-                                            domain="userDomain"/>
-                            </div>
-                            <div class="o_ab_transfer_pos_field">
-                                <label>Delivery Employee</label>
-                                <ABMany2one relation="'ab_costcenter'"
-                                            value="currentDraft.header.employee_delivery_id ? {id: currentDraft.header.employee_delivery_id, display_name: currentDraft.header.employee_delivery_name} : false"
-                                            update="(value) => this.updateHeaderField('employee_delivery_id', value, 'employee_delivery_name')"
-                                            domain="deliveryEmployeeDomain"/>
+                                <input class="form-control"
+                                       readonly="readonly"
+                                       t-att-value="currentDraft.header.user_name || ''"/>
                             </div>
                         </div>
 

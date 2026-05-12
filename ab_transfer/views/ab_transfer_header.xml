@@ -66,8 +66,7 @@
                             <group>
                                 <field name="from_store_id"/>
                                 <field name="to_store_id"/>
-                                <field name="user_id"/>
-                                <field name="employee_delivery_id"/>
+                                <field name="user_id" readonly="1"/>
                                 <field name="notes"/>
                             </group>
                             <group>
