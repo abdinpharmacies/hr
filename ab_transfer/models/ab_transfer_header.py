@@ -651,6 +651,7 @@ class AbTransferHeader(models.Model):
         from_store_sql_id = self._get_ref_id(line.from_store_id, "المخزن المصدر")
         product_sql_id = self._get_ref_id(line.product_id, "الصنف")
         class_id = self._normalize_scalar(line.class_id, "التصنيف")
+        qty_in_stock_uom = self._line_qty_in_stock_uom(line)
 
         # الصنف موجود في item_catalog
         cursor.execute(
@@ -683,10 +684,10 @@ class AbTransferHeader(models.Model):
         row = cursor.fetchone()
         stock_qty = float(row[0] or 0.0) if row else 0.0
 
-        if stock_qty < float(line.qty):
+        if stock_qty < qty_in_stock_uom:
             raise ValidationError(
                 _("الرصيد غير كافٍ للصنف %s في المخزن المصدر. المتاح: %s / المطلوب: %s")
-                % (line.product_id.display_name, stock_qty, line.qty)
+                % (line.product_id.display_name, stock_qty, qty_in_stock_uom)
             )
 
     # =========================
@@ -699,7 +700,7 @@ class AbTransferHeader(models.Model):
         insert_user_sql_id = self._get_ref_id(line.user_id, "المستخدم")
         class_id = self._normalize_scalar(line.class_id, "التصنيف")
 
-        qty = float(line.qty)
+        qty = self._line_qty_in_stock_uom(line)
 
         expiry_date = line.expiry_date
         if isinstance(expiry_date, str):
@@ -793,6 +794,11 @@ class AbTransferHeader(models.Model):
     # =========================
     # Helpers
     # =========================
+    def _line_qty_in_stock_uom(self, line):
+        qty = float(line.qty or 0.0)
+        uom_factor = line.uom_id.factor if line.uom_id and line.uom_id.factor else 1.0
+        return qty * float(uom_factor or 1.0)
+
     def _get_sql_connection(self):
         store = self.from_store_id or self._get_default_source_store()
         server = store.ip1 or store.ip2 if store else None

@@ -92,10 +92,12 @@ class AbTransferPosAction extends Component {
         this._resizeState = null;
         this.searchInputRef = useRef("searchInput");
         this._productSearchTimer = null;
+        this._uomFactorCache = new Map();
         this.onProductPick = this.onProductPick.bind(this);
         this.onProductSearch = this.onProductSearch.bind(this);
         this.searchProducts = this.searchProducts.bind(this);
         this.addProductFromSearch = this.addProductFromSearch.bind(this);
+        this.onLineUomUpdate = this.onLineUomUpdate.bind(this);
         this.toggleSidebar = this.toggleSidebar.bind(this);
         this.savePosUiSettings = this.savePosUiSettings.bind(this);
         this.windowStyle = this.windowStyle.bind(this);
@@ -149,6 +151,36 @@ class AbTransferPosAction extends Component {
             return null;
         }
         return draft.lines.find((line) => line.id === this.state.selectedLineId) || draft.lines[0] || null;
+    }
+
+    lineUomValue(line) {
+        if (!line?.uom_id) {
+            return false;
+        }
+        return {
+            id: line.uom_id,
+            display_name: line.uom_name || "",
+        };
+    }
+
+    async _getUomFactor(uomId) {
+        const id = parseInt(uomId, 10);
+        if (!Number.isFinite(id) || id <= 0) {
+            return 0;
+        }
+        if (this._uomFactorCache.has(id)) {
+            return this._uomFactorCache.get(id) || 0;
+        }
+        try {
+            const [uom] = await this.orm.read("ab_product_uom", [id], ["factor"]);
+            const factor = parseFloat(uom?.factor || 0) || 0;
+            if (factor > 0) {
+                this._uomFactorCache.set(id, factor);
+            }
+            return factor;
+        } catch {
+            return 0;
+        }
     }
 
     async _loadDefaults() {
@@ -332,6 +364,30 @@ class AbTransferPosAction extends Component {
         this._touchCurrentDraft();
     }
 
+    async onLineUomUpdate(line, value) {
+        if (!line) {
+            return;
+        }
+        if (!value || !value.id) {
+            line.uom_id = false;
+            line.uom_name = "";
+            line.uom_factor = 0;
+        } else {
+            line.uom_id = value.id;
+            line.uom_name = value.display_name || "";
+            line.uom_factor = await this._getUomFactor(line.uom_id);
+        }
+        this._touchCurrentDraft();
+    }
+
+    lineQtyInStockUom(line) {
+        const qty = Number.isFinite(line?.qty) ? line.qty : parseFloat(line?.qty || 0) || 0;
+        const factor = Number.isFinite(line?.uom_factor)
+            ? line.uom_factor
+            : parseFloat(line?.uom_factor || 0) || 0;
+        return qty * (factor > 0 ? factor : 1);
+    }
+
     async onProductPick(value) {
         this.state.productPicker = value && value.id ? value : false;
         if (!value?.id) {
@@ -423,6 +479,10 @@ class AbTransferPosAction extends Component {
                 expiry_date: details.expiry_date || String(inventoryRows[0]?.exp_date || "").split(" ")[0],
                 uom_id: details.uom_id || false,
                 uom_name: details.uom_name || "",
+                uom_category_id: details.uom_category_id || false,
+                uom_factor: parseFloat(details.uom_factor || 0) || 0,
+                default_uom_id: details.default_uom_id || details.uom_id || false,
+                default_uom_factor: parseFloat(details.default_uom_factor || details.uom_factor || 0) || 1,
                 sell_price: parseFloat(details.sell_price || 0) || 0,
                 cost: parseFloat(details.cost || 0) || 0,
                 purchase_price: parseFloat(details.purchase_price || 0) || 0,
@@ -585,7 +645,14 @@ class AbTransferPosAction extends Component {
     lineSourceQty(line) {
         const rows = Array.isArray(line?.inventory_rows) ? line.inventory_rows : [];
         const row = rows[this.sourceIndex(line)] || rows[0] || null;
-        return row ? this.formatQty(row.qty || 0) : "0";
+        if (!row) {
+            return "0";
+        }
+        const factor = Number.isFinite(line?.uom_factor)
+            ? line.uom_factor
+            : parseFloat(line?.uom_factor || 0) || 0;
+        const qty = parseFloat(row.qty_in_small_unit ?? row.qty ?? 0) || 0;
+        return this.formatQty(factor > 0 ? qty / factor : qty);
     }
 
     windowStyle() {

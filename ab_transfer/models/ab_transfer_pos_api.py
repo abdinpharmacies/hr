@@ -178,6 +178,8 @@ class AbTransferPosApi(models.TransientModel):
             "default_price": row.get("default_price", 0.0) or 0.0,
             "uom_id": uom_id,
             "uom_name": uom_name,
+            "uom_category_id": product.uom_category_id.id if product.uom_category_id else False,
+            "uom_factor": product.uom_id.factor if product.uom_id else 1.0,
             "is_pinned": bool(row.get("is_pinned")),
             "rank_source": row.get("rank_source") or "",
         }
@@ -269,6 +271,10 @@ class AbTransferPosApi(models.TransientModel):
             "tax_value": line.tax_value or 0.0,
             "uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
             "uom_name": line.product_id.uom_id.name if line.product_id.uom_id else "",
+            "uom_category_id": line.product_id.uom_category_id.id if line.product_id.uom_category_id else False,
+            "uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
+            "default_uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
+            "default_uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
         }
 
     @api.model

@@ -273,7 +273,18 @@
                                                     </td>
                                                     <td t-esc="lineSourceQty(line)"/>
                                                     <td t-esc="line.expiry_date || '-'"/>
-                                                    <td t-esc="line.uom_name || '-'"/>
+                                                    <td>
+                                                        <ABMany2one relation="'ab_product_uom'"
+                                                                    value="lineUomValue(line)"
+                                                                    update="(value) => this.onLineUomUpdate(line, value)"
+                                                                    domain="() => line.uom_category_id ? [['category_id', '=', line.uom_category_id]] : [['id', '=', false]]"
+                                                                    canCreate="false"
+                                                                    canCreateEdit="false"
+                                                                    canQuickCreate="false"
+                                                                    canOpen="false"
+                                                                    canWrite="true"
+                                                                    string="'UoM'"/>
+                                                    </td>
                                                     <td t-esc="formatQty(line.sell_price)"/>
                                                     <td t-esc="formatQty(line.cost)"/>
                                                     <td class="text-end">
