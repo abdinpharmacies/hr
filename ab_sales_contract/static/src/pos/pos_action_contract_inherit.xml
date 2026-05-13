@@ -9,7 +9,7 @@
                     <ABMany2one
                             relation="'ab_contract'"
                             value="contractValue()"
-                            onUpdate="onContractM2OUpdate"
+                            update="(value) => this.onContractM2OUpdate(value)"
                             placeholder="'Contract...'"
                             domain="() => [['active', '=', true]]"
                             canCreate="false"

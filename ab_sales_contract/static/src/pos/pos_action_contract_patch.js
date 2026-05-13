@@ -78,7 +78,7 @@ if (PosAction) {
             };
         },
 
-        onContractM2OUpdate(value) {
+        async onContractM2OUpdate(value) {
             const bill = this.currentBill;
             if (!bill) {
                 return;
@@ -91,8 +91,14 @@ if (PosAction) {
                 bill.header.total_invoice_discount = 0;
                 bill.contract_totals = null;
             } else {
-                bill.header.contract_id = value.id;
-                bill.header.contract_name = value.display_name || "";
+                try {
+                    const [contract] = await this.orm.read("ab_contract", [value.id], ["name"]);
+                    bill.header.contract_id = value.id;
+                    bill.header.contract_name = contract?.name || value.display_name || "";
+                } catch (err) {
+                    this.notification.add(err?.message || "Failed to load contract.", {type: "danger"});
+                    return;
+                }
                 bill.header.contract_allow_total_invoice_discount = false;
                 bill.header.contract_total_invoice_discount_source = "our_company";
                 bill.header.total_invoice_discount = 0;
