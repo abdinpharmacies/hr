@@ -342,9 +342,10 @@ class AbTransferPosAction extends Component {
         if (!draft) {
             return;
         }
-        draft.header[field] = value?.id || false;
+        const normalized = this._normalizeMany2oneValue(value);
+        draft.header[field] = normalized.id || false;
         if (labelField) {
-            draft.header[labelField] = value?.display_name || "";
+            draft.header[labelField] = normalized.display_name || "";
         }
         if (field === "from_store_id") {
             draft.lines = [];
@@ -353,6 +354,29 @@ class AbTransferPosAction extends Component {
             this.searchProducts((this.state.productQuery || "").trim());
         }
         this._touchCurrentDraft();
+    }
+
+    _normalizeMany2oneValue(value) {
+        if (!value) {
+            return {id: false, display_name: ""};
+        }
+        if (Array.isArray(value)) {
+            const first = value[0];
+            if (first && typeof first === "object") {
+                return this._normalizeMany2oneValue(first);
+            }
+            return {
+                id: first || false,
+                display_name: value[1] || "",
+            };
+        }
+        if (typeof value === "object") {
+            return {
+                id: value.id || value.resId || false,
+                display_name: value.display_name || value.displayName || value.name || "",
+            };
+        }
+        return {id: false, display_name: ""};
     }
 
     onNotesInput(ev) {
@@ -368,13 +392,14 @@ class AbTransferPosAction extends Component {
         if (!line) {
             return;
         }
-        if (!value || !value.id) {
+        const normalized = this._normalizeMany2oneValue(value);
+        if (!normalized.id) {
             line.uom_id = false;
             line.uom_name = "";
             line.uom_factor = 0;
         } else {
-            line.uom_id = value.id;
-            line.uom_name = value.display_name || "";
+            line.uom_id = normalized.id;
+            line.uom_name = normalized.display_name || "";
             line.uom_factor = await this._getUomFactor(line.uom_id);
         }
         this._touchCurrentDraft();

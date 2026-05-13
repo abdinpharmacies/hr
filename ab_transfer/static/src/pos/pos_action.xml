@@ -122,14 +122,28 @@
                                 <ABMany2one relation="'ab_store'"
                                             value="currentDraft.header.from_store_id ? {id: currentDraft.header.from_store_id, display_name: currentDraft.header.from_store_name} : false"
                                             update="(value) => this.updateHeaderField('from_store_id', value, 'from_store_name')"
-                                            domain="fromStoreDomain"/>
+                                            placeholder="'From Store...'"
+                                            domain="fromStoreDomain"
+                                            canCreate="false"
+                                            canCreateEdit="false"
+                                            canQuickCreate="false"
+                                            canOpen="false"
+                                            canWrite="true"
+                                            string="'From Store'"/>
                             </div>
                             <div class="o_ab_transfer_pos_field">
                                 <label>To Store</label>
                                 <ABMany2one relation="'ab_store'"
                                             value="currentDraft.header.to_store_id ? {id: currentDraft.header.to_store_id, display_name: currentDraft.header.to_store_name} : false"
                                             update="(value) => this.updateHeaderField('to_store_id', value, 'to_store_name')"
-                                            domain="toStoreDomain"/>
+                                            placeholder="'To Store...'"
+                                            domain="toStoreDomain"
+                                            canCreate="false"
+                                            canCreateEdit="false"
+                                            canQuickCreate="false"
+                                            canOpen="false"
+                                            canWrite="true"
+                                            string="'To Store'"/>
                             </div>
                             <div class="o_ab_transfer_pos_field">
                                 <label>User</label>
@@ -278,6 +292,7 @@
                                                                     value="lineUomValue(line)"
                                                                     update="(value) => this.onLineUomUpdate(line, value)"
                                                                     domain="() => line.uom_category_id ? [['category_id', '=', line.uom_category_id]] : [['id', '=', false]]"
+                                                                    placeholder="'UoM...'"
                                                                     canCreate="false"
                                                                     canCreateEdit="false"
                                                                     canQuickCreate="false"
