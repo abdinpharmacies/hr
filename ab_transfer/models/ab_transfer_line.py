@@ -124,6 +124,11 @@ class AbTransferLine(models.Model):
         string="Status",
     )
 
+    sent_to_eplus = fields.Boolean(
+        related="header_id.sent_to_eplus",
+        readonly=True,
+    )
+
     company_id = fields.Many2one(
         "res.company",
         string="Company",
@@ -327,6 +332,30 @@ class AbTransferLine(models.Model):
         for rec in self:
             if not rec.expiry_date:
                 raise ValidationError(_("Expiry date is required."))
+
+    def _check_header_not_sent_to_eplus(self):
+        locked = self.filtered(lambda rec: rec.header_id.sent_to_eplus)
+        if locked:
+            raise ValidationError(_("Submitted transfer lines cannot be edited."))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        header_ids = [vals.get("header_id") for vals in vals_list if vals.get("header_id")]
+        if header_ids:
+            headers = self.env["ab_transfer_header"].browse(header_ids).exists()
+            if any(headers.mapped("sent_to_eplus")):
+                raise ValidationError(_("Submitted transfer lines cannot be edited."))
+        return super().create(vals_list)
+
+    def write(self, vals):
+        allowed_after_submit = {"state", "sent_to_eplus"}
+        if vals and set(vals) - allowed_after_submit:
+            self._check_header_not_sent_to_eplus()
+        return super().write(vals)
+
+    def unlink(self):
+        self._check_header_not_sent_to_eplus()
+        return super().unlink()
 
     @api.onchange("header_id")
     def _onchange_header_id(self):

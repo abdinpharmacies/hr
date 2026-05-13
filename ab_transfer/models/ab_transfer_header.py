@@ -2,7 +2,7 @@
 import logging
 
 from odoo import api, fields, models, _
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
@@ -209,6 +209,24 @@ class AbTransferHeader(models.Model):
         for rec in self:
             if rec.selection in ("pending", "saved") and not rec.line_ids:
                 raise ValidationError(_("You cannot continue without lines."))
+
+    def _check_not_sent_to_eplus(self):
+        locked = self.filtered("sent_to_eplus")
+        if locked:
+            raise UserError(_("Submitted transfers cannot be edited."))
+
+    def write(self, vals):
+        if vals and any(rec.sent_to_eplus for rec in self):
+            allowed_after_submit = {
+                "eplus_error_message",
+            }
+            if set(vals) - allowed_after_submit:
+                self._check_not_sent_to_eplus()
+        return super().write(vals)
+
+    def unlink(self):
+        self._check_not_sent_to_eplus()
+        return super().unlink()
 
     # =========================
     # Public Button Action

@@ -64,13 +64,13 @@
                         </div>
                         <group>
                             <group>
-                                <field name="from_store_id"/>
-                                <field name="to_store_id"/>
+                                <field name="from_store_id" readonly="sent_to_eplus"/>
+                                <field name="to_store_id" readonly="sent_to_eplus"/>
                                 <field name="user_id" readonly="1"/>
-                                <field name="notes"/>
+                                <field name="notes" readonly="sent_to_eplus"/>
                             </group>
                             <group>
-                                <field name="company_id"/>
+                                <field name="company_id" readonly="sent_to_eplus"/>
                                 <field name="items_count" readonly="1"/>
                                 <field name="total_sell_price" readonly="1"/>
                                 <field name="total_cost" readonly="1"/>
@@ -80,7 +80,7 @@
                         </group>
                         <notebook>
                             <page string="Lines">
-                                <field name="line_ids">
+                                <field name="line_ids" readonly="sent_to_eplus">
                                     <list editable="bottom">
                                         <field name="product_id"/>
                                         <field name="class_id"/>
@@ -97,13 +97,13 @@
                                             <group>
                                                 <group>
                                                     <field name="header_id" readonly="1"/>
-                                                    <field name="product_id"/>
-                                                    <field name="class_id"/>
-                                                    <field name="qty"/>
-                                                    <field name="expiry_date"/>
+                                                    <field name="product_id" readonly="parent.sent_to_eplus"/>
+                                                    <field name="class_id" readonly="parent.sent_to_eplus"/>
+                                                    <field name="qty" readonly="parent.sent_to_eplus"/>
+                                                    <field name="expiry_date" readonly="parent.sent_to_eplus"/>
                                                 </group>
                                                 <group>
-                                                    <field name="uom_id"/>
+                                                    <field name="uom_id" readonly="parent.sent_to_eplus"/>
                                                     <field name="sell_price" readonly="1"/>
                                                     <field name="cost" readonly="1"/>
                                                     <field name="purchase_price" readonly="1"/>
