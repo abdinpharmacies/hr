@@ -28,7 +28,7 @@ if (PosAction) {
             normalized.header.doctor_name = normalized.header.doctor_name || "";
             for (const line of normalized.lines || []) {
                 if (!Object.prototype.hasOwnProperty.call(line, "is_doctor_prescription_product")) {
-                    line.is_doctor_prescription_product = !!normalized.header.is_doctor_prescription;
+                    line.is_doctor_prescription_product = false;
                 } else {
                     line.is_doctor_prescription_product = !!line.is_doctor_prescription_product;
                 }
@@ -70,9 +70,9 @@ if (PosAction) {
             if (!enabled) {
                 bill.header.doctor_id = null;
                 bill.header.doctor_name = "";
-            }
-            for (const line of bill.lines || []) {
-                line.is_doctor_prescription_product = enabled;
+                for (const line of bill.lines || []) {
+                    line.is_doctor_prescription_product = false;
+                }
             }
             bill.updated_at = new Date().toISOString();
             this.persistCache();
@@ -109,14 +109,20 @@ if (PosAction) {
         },
 
         addProduct(product, qty = 1) {
-            const line = super.addProduct(...arguments);
             const bill = this.currentBill;
-            if (line && bill?.header?.is_doctor_prescription) {
-                const isExistingFalse = Object.prototype.hasOwnProperty.call(line, "is_doctor_prescription_product")
-                    && line.is_doctor_prescription_product === false;
-                if (!isExistingFalse || product?.is_doctor_prescription_product) {
-                    line.is_doctor_prescription_product = true;
-                }
+            const productId = parseInt(product?.id || 0, 10) || 0;
+            const existingLine = bill && productId
+                ? (bill.lines || []).find((line) => parseInt(line?.product_id || 0, 10) === productId)
+                : null;
+            const line = super.addProduct(...arguments);
+            if (line && !existingLine) {
+                line.is_doctor_prescription_product = !!(
+                    bill?.header?.is_doctor_prescription
+                    && product?.is_doctor_prescription_product
+                );
+                this.persistCache();
+            } else if (line && !Object.prototype.hasOwnProperty.call(line, "is_doctor_prescription_product")) {
+                line.is_doctor_prescription_product = false;
                 this.persistCache();
             }
             return line;
@@ -264,4 +270,3 @@ if (PosAction) {
         },
     });
 }
-

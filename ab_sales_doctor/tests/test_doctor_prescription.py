@@ -69,3 +69,23 @@ class TestDoctorPrescription(TransactionCase):
         created = Doctor.create({"name": "User Doctor"})
         self.assertTrue(created)
 
+    def test_pos_payload_defaults_registered_doctor_product_to_rx(self):
+        self.env["ab_product_doctor_prescription"].create({
+            "doctor_id": self.doctor.id,
+            "product_id": self.product.id,
+        })
+        payload = {
+            "header": {
+                "is_doctor_prescription": True,
+                "doctor_id": self.doctor.id,
+            },
+            "lines": [
+                {"product_id": self.product.id},
+                {"product_id": self.extra_product.id},
+            ],
+        }
+
+        self.env["ab_sales_pos_api"]._default_doctor_prescription_line_flags(payload)
+
+        self.assertTrue(payload["lines"][0]["is_doctor_prescription_product"])
+        self.assertFalse(payload["lines"][1]["is_doctor_prescription_product"])
