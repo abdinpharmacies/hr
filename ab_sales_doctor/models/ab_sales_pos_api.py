@@ -1,9 +1,88 @@
 from odoo import api, models, _
 from odoo.exceptions import UserError
+from odoo.addons.ab_odoo_connect import OdooConnectionSingleton
 
 
 class AbSalesPosApi(models.TransientModel):
     _inherit = "ab_sales_pos_api"
+
+    @api.model
+    def _doctor_connection_unavailable_error(self):
+        return UserError(_("No connection available."))
+
+    @api.model
+    def _prepare_main_doctor_values(self, values):
+        name = (values or {}).get("name")
+        vals = {
+            "name": str(name or "").strip(),
+            "code": str((values or {}).get("code") or "").strip(),
+            "phone": str((values or {}).get("phone") or "").strip(),
+            "specialty": str((values or {}).get("specialty") or "").strip(),
+            "active": True,
+        }
+        if not vals["name"]:
+            raise UserError(_("Doctor name is required."))
+        return {key: value for key, value in vals.items() if value not in ("", None)}
+
+    @api.model
+    def _main_doctor_lookup_domain(self, vals):
+        if vals.get("code"):
+            return [("code", "=", vals["code"])]
+        if vals.get("phone"):
+            return [
+                "&",
+                ("name", "=ilike", vals["name"]),
+                ("phone", "=", vals["phone"]),
+            ]
+        return [("name", "=ilike", vals["name"])]
+
+    @api.model
+    def pos_create_main_doctor(self, values=None):
+        vals = self._prepare_main_doctor_values(values or {})
+        try:
+            conn = OdooConnectionSingleton(self.env)
+            remote_fields = conn.execute_kw(
+                "ab_doctor",
+                "fields_get",
+                [],
+                {"attributes": ["type"]},
+            )
+            remote_vals = {
+                key: value for key, value in vals.items()
+                if key in remote_fields
+            }
+            if not remote_vals.get("name"):
+                raise UserError(_("Doctor name is required."))
+
+            existing_ids = conn.execute_kw(
+                "ab_doctor",
+                "search",
+                [self._main_doctor_lookup_domain(remote_vals)],
+                {"limit": 1},
+            )
+            if existing_ids:
+                doctor_id = int(existing_ids[0])
+                conn.execute_kw("ab_doctor", "write", [[doctor_id], remote_vals])
+            else:
+                doctor_id = int(conn.execute_kw("ab_doctor", "create", [remote_vals]))
+
+            self.env["ab_odoo_replication"].sudo().replicate_model("ab_doctor")
+        except UserError as error:
+            message = str(error)
+            if "Doctor name is required" in message:
+                raise
+            raise self._doctor_connection_unavailable_error()
+        except Exception:
+            raise self._doctor_connection_unavailable_error()
+
+        doctor = self.env["ab_doctor"].sudo().with_context(active_test=False).browse(doctor_id).exists()
+        if not doctor:
+            raise UserError(_("Doctor was created on main but was not replicated to this branch yet."))
+
+        return {
+            "id": doctor.id,
+            "display_name": doctor.display_name,
+        }
 
     @api.model
     def _default_doctor_prescription_line_flags(self, payload):

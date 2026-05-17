@@ -1,9 +1,69 @@
 /** @odoo-module **/
 
+import {Component, useState} from "@odoo/owl";
+import {Dialog} from "@web/core/dialog/dialog";
 import {registry} from "@web/core/registry";
 import {patch} from "@web/core/utils/patch";
 
 const PosAction = registry.category("actions").get("ab_sales.pos");
+
+class AbSalesDoctorCreateDialog extends Component {
+    static template = "ab_sales_doctor.DoctorCreateDialog";
+    static components = {Dialog};
+    static props = {
+        onSave: Function,
+        close: Function,
+    };
+
+    setup() {
+        this.state = useState({
+            name: "",
+            code: "",
+            phone: "",
+            specialty: "",
+            message: "",
+            submitting: false,
+        });
+        this.updateField = this.updateField.bind(this);
+        this.submit = this.submit.bind(this);
+    }
+
+    updateField(field, ev) {
+        this.state[field] = ev.target.value || "";
+    }
+
+    async submit() {
+        if (this.state.submitting) {
+            return;
+        }
+        if (!(this.state.name || "").trim()) {
+            this.state.message = "Doctor name is required.";
+            return;
+        }
+        this.state.submitting = true;
+        this.state.message = "";
+        try {
+            await this.props.onSave({
+                name: this.state.name,
+                code: this.state.code,
+                phone: this.state.phone,
+                specialty: this.state.specialty,
+            });
+            this.props.close();
+        } catch (err) {
+            const data = err?.data || err?.response?.data || {};
+            const rpcArgs = data?.arguments;
+            this.state.message = (
+                (Array.isArray(rpcArgs) && rpcArgs[0])
+                || data?.message
+                || err?.message
+                || "No connection available."
+            );
+        } finally {
+            this.state.submitting = false;
+        }
+    }
+}
 
 if (PosAction) {
     patch(PosAction.prototype, {
@@ -12,6 +72,7 @@ if (PosAction) {
             this.doctorValue = this.doctorValue.bind(this);
             this.onDoctorPrescriptionToggle = this.onDoctorPrescriptionToggle.bind(this);
             this.onDoctorM2OUpdate = this.onDoctorM2OUpdate.bind(this);
+            this.openDoctorCreateDialog = this.openDoctorCreateDialog.bind(this);
             this.onLineDoctorPrescriptionChange = this.onLineDoctorPrescriptionChange.bind(this);
             this._mergeDoctorPrescriptionProducts = this._mergeDoctorPrescriptionProducts.bind(this);
             this._mergeDoctorProductRows = this._mergeDoctorProductRows.bind(this);
@@ -94,6 +155,32 @@ if (PosAction) {
             bill.updated_at = new Date().toISOString();
             this.persistCache();
             this.searchProducts((this.state.productQuery || "").trim());
+        },
+
+        openDoctorCreateDialog() {
+            const bill = this.currentBill;
+            if (!bill?.header?.is_doctor_prescription) {
+                return;
+            }
+            this.dialog.add(AbSalesDoctorCreateDialog, {
+                onSave: async (values) => {
+                    const doctor = await this.orm.call(
+                        "ab_sales_pos_api",
+                        "pos_create_main_doctor",
+                        [],
+                        {values}
+                    );
+                    if (!doctor?.id) {
+                        throw new Error("Doctor was not replicated to this branch.");
+                    }
+                    bill.header.doctor_id = doctor.id;
+                    bill.header.doctor_name = doctor.display_name || values.name || "";
+                    bill.updated_at = new Date().toISOString();
+                    this.persistCache();
+                    this.notification.add("Doctor added from main.", {type: "success"});
+                    await this.searchProducts((this.state.productQuery || "").trim());
+                },
+            });
         },
 
         onLineDoctorPrescriptionChange(line, ev) {

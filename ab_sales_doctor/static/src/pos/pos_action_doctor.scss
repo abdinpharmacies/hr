@@ -18,6 +18,15 @@
   font-weight: 600;
 }
 
+.ab_pos_doctor_btn_add {
+  white-space: nowrap;
+}
+
+.ab_sales_doctor_create_dialog {
+  width: 80vw;
+  max-width: 520px;
+}
+
 .ab_pos_line_cell_doctor_prescription,
 .ab_pos_lines_head_doctor_prescription {
   width: 44px;
@@ -27,4 +36,3 @@
 .ab_pos_line_doctor_prescription_input {
   cursor: pointer;
 }
-

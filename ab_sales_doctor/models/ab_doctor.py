@@ -16,4 +16,3 @@ class AbDoctor(models.Model):
         "doctor_id",
         string="Prescription Products",
     )
-
