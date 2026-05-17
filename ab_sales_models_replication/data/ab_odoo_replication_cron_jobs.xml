@@ -38,7 +38,7 @@ model.add_res_company_rel_for_all_users()
         </record>
 
         <record id="ab_odoo_replication_2_hr" model="ir.cron">
-            <field name="name">ab_odoo_replication_2_hr</field>
+            <field name="name">ab_odoo_replication_2_hr_o</field>
             <field name="active" eval="True"/>
             <field name="priority" eval="5"/>
             <field name="user_id" ref="base.user_root"/>
@@ -49,8 +49,7 @@ model.add_res_company_rel_for_all_users()
             <field name="code">
 model.replicate_model('ab_costcenter')
 model.replicate_model('ab_store')
-model.replicate_model('ab_replica_db', extra_fields={'allowed_sales_store_ids': 'many2many'},
-                      replicate_all=True)
+model.replicate_model('ab_replica_db', extra_fields={'allowed_sales_store_ids': 'many2many'})
 model.replicate_model('ab_hr_region')
 model.replicate_model('ab_hr_job')
 model.replicate_model('ab_hr_department')
