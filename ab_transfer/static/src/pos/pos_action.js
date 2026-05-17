@@ -263,6 +263,14 @@ class AbTransferPosAction extends Component {
         draft.summary = {
             items_count: draft.lines.length,
             total_qty: draft.lines.reduce((sum, line) => sum + (line.qty || 0), 0),
+            total_sell_price: draft.lines.reduce(
+                (sum, line) => sum + ((line.qty || 0) * (parseFloat(line.sell_price || 0) || 0)),
+                0
+            ),
+            total_cost: draft.lines.reduce(
+                (sum, line) => sum + ((line.qty || 0) * (parseFloat(line.cost || 0) || 0)),
+                0
+            ),
         };
         draft.updated_at = new Date().toISOString();
     }
@@ -288,6 +296,8 @@ class AbTransferPosAction extends Component {
             summary: {
                 items_count: 0,
                 total_qty: 0,
+                total_sell_price: 0,
+                total_cost: 0,
             },
         };
         this.state.drafts = [draft, ...this.state.drafts];

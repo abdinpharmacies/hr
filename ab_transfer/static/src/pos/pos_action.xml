@@ -151,6 +151,18 @@
                                        readonly="readonly"
                                        t-att-value="currentDraft.header.user_name || ''"/>
                             </div>
+                            <div class="o_ab_transfer_pos_totals">
+                                <div class="o_ab_transfer_pos_total">
+                                    <span class="o_ab_transfer_pos_total_label">Total Sale</span>
+                                    <span class="o_ab_transfer_pos_total_value"
+                                          t-esc="formatPrice(currentDraft.summary.total_sell_price || 0)"/>
+                                </div>
+                                <div class="o_ab_transfer_pos_total">
+                                    <span class="o_ab_transfer_pos_total_label">Total Cost</span>
+                                    <span class="o_ab_transfer_pos_total_value"
+                                          t-esc="formatPrice(currentDraft.summary.total_cost || 0)"/>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="o_ab_transfer_pos_field">
