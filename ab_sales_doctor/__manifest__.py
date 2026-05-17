@@ -6,6 +6,7 @@
     "depends": ["ab_sales", "ab_odoo_connect", "ab_odoo_replication"],
     "data": [
         "security/ir.model.access.csv",
+        "data/ab_doctor_cron.xml",
         "views/ab_doctor_views.xml",
         "views/ab_product_doctor_prescription_views.xml",
         "views/ab_sales_header_views.xml",
