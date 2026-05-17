@@ -257,24 +257,22 @@
                             </div>
                         </div>
                         <div class="o_ab_sales_pos_top_actions ab_pos_top_actions">
-                            <div class="o_ab_sales_pos_action_stack ab_pos_action_stack_print">
-                                <button class="btn btn-outline-secondary o_ab_sales_pos_printer_btn ab_pos_btn_printer_settings"
-                                        type="button"
-                                        t-att-title="'Default printer: ' + (state.printerName || 'System dialog')"
-                                        t-on-click="openPrinterDialog">
-                                    <i class="fa fa-print ab_pos_btn_printer_settings_icon" aria-hidden="true"/>
-                                    <span class="ab_pos_btn_printer_settings_text">Printer</span>
-                                </button>
-                                <button class="btn btn-outline-primary ab_pos_btn_print_receipt"
-                                        type="button"
-                                        t-on-click="printReceipt">
-                                    <i class="fa fa-print ab_pos_btn_print_receipt_icon" aria-hidden="true"/>
-                                    <span class="ab_pos_btn_print_receipt_text">Print</span>
-                                </button>
-                            </div>
                             <!--
-                                                        <span class="o_ab_sales_pos_printer_hint"
-                                                              t-esc="state.printerName ? ('Default: ' + state.printerName) : 'Default: system dialog'"/>
+                                                        <div class="o_ab_sales_pos_action_stack ab_pos_action_stack_print">
+                                                            <button class="btn btn-outline-secondary o_ab_sales_pos_printer_btn ab_pos_btn_printer_settings"
+                                                                    type="button"
+                                                                    t-att-title="'Default printer: ' + (state.printerName || 'System dialog')"
+                                                                    t-on-click="openPrinterDialog">
+                                                                <i class="fa fa-print ab_pos_btn_printer_settings_icon" aria-hidden="true"/>
+                                                                <span class="ab_pos_btn_printer_settings_text">Printer</span>
+                                                            </button>
+                                                            <button class="btn btn-outline-primary ab_pos_btn_print_receipt"
+                                                                    type="button"
+                                                                    t-on-click="printReceipt">
+                                                                <i class="fa fa-print ab_pos_btn_print_receipt_icon" aria-hidden="true"/>
+                                                                <span class="ab_pos_btn_print_receipt_text">Print</span>
+                                                            </button>
+                                                        </div>
                             -->
                             <button class="btn btn-success ab_pos_btn_submit_bill"
                                     type="button"
