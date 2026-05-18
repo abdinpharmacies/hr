@@ -8,8 +8,8 @@
                     <select class="form-select"
                             t-att-value="state.printFormat"
                             t-on-change="onFormatInput">
-                        <option value="a4">A4</option>
-                        <option value="pos_80mm">POS 80mm</option>
+                        <option value="a4" t-att-selected="state.printFormat !== 'pos_80mm'">A4</option>
+                        <option value="pos_80mm" t-att-selected="state.printFormat === 'pos_80mm'">POS 80mm</option>
                     </select>
                 </div>
                 <div>
@@ -18,9 +18,11 @@
                         <select class="form-select"
                                 t-att-value="state.printerId || 0"
                                 t-on-change="onPrinterInput">
-                            <option value="0">System dialog (choose on print)</option>
+                            <option value="0" t-att-selected="!state.printerId">System dialog (choose on print)</option>
                             <t t-foreach="state.availablePrinters || []" t-as="printer" t-key="printer.id">
-                                <option t-att-value="printer.id" t-esc="printer.label"/>
+                                <option t-att-value="printer.id"
+                                        t-att-selected="printer.id === state.printerId"
+                                        t-esc="printer.label"/>
                             </t>
                         </select>
                         <button class="btn btn-outline-secondary"
