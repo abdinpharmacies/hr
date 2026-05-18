@@ -259,7 +259,7 @@ def _fifo_batches_for_line(
         if is_service:
             itm_nexist = 0
         else:
-            itm_nexist =1
+            itm_nexist = 1
         yield (
             0,
             None,
@@ -559,7 +559,11 @@ class AbdinSalesHeader(models.Model):
     # --------------------- New customer validation --------------------- #
     def _validate_new_customer(self):
         rec = self
-        flds = [rec.new_customer_name, rec.new_customer_phone, rec.new_customer_address]
+        flds = [
+            rec.new_customer_name,
+            rec.new_customer_phone,
+            rec.new_customer_address
+        ]
 
         if any(flds):
             if not all(flds):
@@ -567,30 +571,51 @@ class AbdinSalesHeader(models.Model):
 
             # Name
             if rec.new_customer_name:
-                words = rec.new_customer_name.strip().split()
-                if len(words) < 2 and any(len(w) < 2 for w in words):
+                name = rec.new_customer_name.strip()
+
+                # Arabic only + space + - + _
+                if not re.fullmatch(r'^[\u0600-\u06FF\s\-_]+$', name):
                     raise ValidationError(
-                        "Name must contain at least two words, each with at least 2 characters."
+                        _("Name must contain Arabic characters only. Allowed symbols: - _")
                     )
+
+                words = name.split()
+
+                # At least two words
+                if len(words) < 2:
+                    raise ValidationError(
+                        _("Name must contain at least two words.")
+                    )
+
+                # Each word at least 2 chars
+                if any(len(w) < 2 for w in words):
+                    raise ValidationError(
+                        _("Each word must contain at least 2 characters.")
+                    )
+
             else:
-                raise ValidationError("Name is required.")
+                raise ValidationError(_("Name is required."))
 
             # Mobile
             if rec.new_customer_phone:
                 if not re.fullmatch(r'01[0125]\d{8}', rec.new_customer_phone):
                     raise ValidationError(
-                        "Mobile number must be 11 digits and start with 010, 011, 012, or 015."
+                        _("Mobile number must be 11 digits and start with 010, 011, 012, or 015.")
                     )
             else:
-                raise ValidationError("Mobile phone is required.")
+                raise ValidationError(_("Mobile phone is required."))
 
             # Address
             if rec.new_customer_address:
                 if len(rec.new_customer_address.strip()) < 2:
-                    raise ValidationError("Address must be at least 2 characters long.")
+                    raise ValidationError(
+                        _("Address must be at least 2 characters long.")
+                    )
             else:
-                raise ValidationError("Address is required.")
+                raise ValidationError(_("Address is required."))
+
             return True
+
         return False
 
     def _get_bill_customer_snapshot_vals(self):
@@ -1254,7 +1279,7 @@ class AbdinSalesHeader(models.Model):
                 store_eplus=self.store_id.eplus_serial,
                 allow_fraction=line.product_id.allow_sell_fraction,
                 product_name=line.product_id.name,
-                is_service = line.product_id.is_service,
+                is_service=line.product_id.is_service,
         ):
             if use_small_unit:
                 qty_for_d = float(qty_to_take or 0)

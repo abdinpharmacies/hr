@@ -40,6 +40,22 @@ class AbSalesPosCustomerApi(models.TransientModel):
     def _is_valid_address(address):
         return len((address or "").strip()) >= 3
 
+    def _validate_new_customer_payload(self, phone=None, name=None, address=None):
+        self._require_models("ab_sales_header")
+        vals = {
+            "new_customer_name": (name or "").strip(),
+            "new_customer_phone": self._normalize_phone(phone),
+            "new_customer_address": (address or "").strip(),
+        }
+        header = self.env["ab_sales_header"].new(vals)
+        if not header._validate_new_customer():
+            raise UserError(_("Customer name, phone and address are required."))
+        return {
+            "phone": vals["new_customer_phone"],
+            "name": vals["new_customer_name"],
+            "address": vals["new_customer_address"],
+        }
+
     @staticmethod
     def _fetchone_dict(cur):
         row = cur.fetchone()
@@ -366,20 +382,20 @@ class AbSalesPosCustomerApi(models.TransientModel):
         return {"status": "found", "customer": self._customer_payload(customer)}
 
     @api.model
+    def pos_validate_new_customer(self, phone=None, name=None, address=None):
+        self._validate_new_customer_payload(phone=phone, name=name, address=address)
+        return True
+
+    @api.model
     def pos_customer_create(self, phone=None, name=None, address=None, store_id=None):
         self._require_models("ab_customer", "ab_store")
-        phone = self._normalize_phone(phone)
-        name = (name or "").strip()
-        address = (address or "").strip()
+        validated = self._validate_new_customer_payload(phone=phone, name=name, address=address)
+        phone = validated["phone"]
+        name = validated["name"]
+        address = validated["address"]
         row = None
         store = self._coerce_store(store_id) if store_id else False
 
-        if not self._is_valid_name(name):
-            raise UserError(_("Customer name must contain at least two words."))
-        if not self._is_valid_phone(phone):
-            raise UserError(_("Phone must be 11 digits and start with 010, 011, 012, or 015."))
-        if not self._is_valid_address(address):
-            raise UserError(_("Address must be at least 3 characters."))
         store_server = self._get_store_server(store)
         with self.connect_eplus(
                 server=store_server,

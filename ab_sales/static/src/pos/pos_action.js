@@ -661,6 +661,11 @@ class AbSalesPosCustomerLookupDialog extends Component {
         this.state.errors = {};
         this.state.message = "";
         try {
+            await this.orm.call("ab_sales_pos_api", "pos_validate_new_customer", [], {
+                phone,
+                name,
+                address,
+            });
             const result = await this.orm.call("ab_sales_pos_api", "pos_customer_create", [], {
                 phone,
                 name,
