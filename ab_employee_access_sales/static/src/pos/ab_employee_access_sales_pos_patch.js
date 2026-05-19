@@ -295,7 +295,7 @@ if (PosAction) {
                     10
                 ) || 0;
                 if (result?.session?.token) {
-                    this._abSalesHrApplySession(result.session);
+                    await this._abSalesHrApplySession(result.session);
                 } else {
                     this.state.abSalesHr.session = false;
                     this.state.abSalesHr.requireLogin = true;
@@ -311,7 +311,15 @@ if (PosAction) {
             }
         },
 
-        _abSalesHrApplySession(sessionPayload) {
+        async _abSalesHrApplySession(sessionPayload) {
+            const previousEmployeeId = typeof this._posDraftEmployeeId === "function" ? this._posDraftEmployeeId() : 0;
+            if (previousEmployeeId && typeof this._saveCacheToServer === "function") {
+                if (this._cacheSaveTimer) {
+                    clearTimeout(this._cacheSaveTimer);
+                    this._cacheSaveTimer = null;
+                }
+                await this._saveCacheToServer({allowRetry: false});
+            }
             const payload = sessionPayload || false;
             this.state.abSalesHr.session = payload;
             this.state.abSalesHr.requireLogin = !payload || payload.state !== "active";
@@ -337,8 +345,19 @@ if (PosAction) {
             }
             this._abSalesHrScheduleTimers();
             const sessionStoreId = parseInt(payload?.store?.id || 0, 10) || 0;
+            const nextEmployeeId = typeof this._posDraftEmployeeId === "function" ? this._posDraftEmployeeId() : 0;
+            if (nextEmployeeId && nextEmployeeId !== previousEmployeeId && typeof this.loadCache === "function") {
+                this._lastServerCachePayload = "";
+                await this.loadCache();
+                this._syncInputsForBill(this.currentBill);
+                this.refreshPromotions(this.currentBill);
+                this.scheduleLinePosBalanceRefresh(this.currentBill);
+                this.refreshStoreStatus(this.currentBill?.header?.store_id);
+                this.refreshCustomerInsights(this.currentBill);
+                this.searchProducts((this.state.productQuery || "").trim());
+            }
             if (sessionStoreId && !this.currentBill) {
-                super.createNewBill(sessionStoreId);
+                await super.createNewBill(sessionStoreId);
             }
         },
 
@@ -358,7 +377,7 @@ if (PosAction) {
                 session_token: currentSession.token,
                 store_id: targetStoreId,
             });
-            this._abSalesHrApplySession(payload);
+            await this._abSalesHrApplySession(payload);
             return payload;
         },
 
@@ -462,7 +481,7 @@ if (PosAction) {
                 this.state.abSalesHr.pin = "";
                 this.state.abSalesHr.unlockPin = "";
                 this.state.abSalesHr.error = "";
-                this._abSalesHrApplySession(payload);
+                await this._abSalesHrApplySession(payload);
                 this.notification.add(`Logged in as ${payload?.employee?.name || "employee"}.`, {type: "success"});
             } catch (err) {
                 const data = err?.data || err?.response?.data || {};
@@ -493,7 +512,7 @@ if (PosAction) {
                 this.state.abSalesHr.pin = "";
                 this.state.abSalesHr.unlockPin = "";
                 this.state.abSalesHr.error = "";
-                this._abSalesHrApplySession(payload);
+                await this._abSalesHrApplySession(payload);
                 this.notification.add(`Logged in as ${payload?.employee?.name || "employee"}.`, {type: "success"});
             } catch (err) {
                 const data = err?.data || err?.response?.data || {};
@@ -510,7 +529,7 @@ if (PosAction) {
                 });
                 this.state.abSalesHr.unlockPin = "";
                 this.state.abSalesHr.error = "";
-                this._abSalesHrApplySession(payload);
+                await this._abSalesHrApplySession(payload);
             } catch (err) {
                 const data = err?.data || err?.response?.data || {};
                 const rpcArgs = data?.["arguments"];
@@ -528,7 +547,7 @@ if (PosAction) {
                     session_token: currentSession.token,
                     reason,
                 });
-                this._abSalesHrApplySession(payload);
+                await this._abSalesHrApplySession(payload);
             } catch {
                 // Ignore lock failures and keep UI usable.
             }
@@ -536,6 +555,13 @@ if (PosAction) {
 
         async abSalesHrLogout() {
             const currentSession = this.state.abSalesHr?.session;
+            if (currentSession?.employee?.id && typeof this._saveCacheToServer === "function") {
+                if (this._cacheSaveTimer) {
+                    clearTimeout(this._cacheSaveTimer);
+                    this._cacheSaveTimer = null;
+                }
+                await this._saveCacheToServer({allowRetry: false});
+            }
             if (currentSession?.token) {
                 try {
                     await this.orm.call("ab_employee_access_sales_pos_api", "logout_session", [], {
@@ -552,7 +578,7 @@ if (PosAction) {
             this.state.abSalesHr.unlockPin = "";
             this.state.bills = [];
             this.state.selectedId = null;
-            this.persistCache();
+            this._syncInputsForBill(null);
             this._abSalesHrClearTimers();
         },
 
