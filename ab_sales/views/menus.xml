@@ -6,5 +6,11 @@
 
 
         <menuitem id="config_sub_menu" name="Configurations" parent="sales_menu_root" sequence="500"/>
+
+        <menuitem id="ab_sales_reports_menu"
+                  name="Reports"
+                  parent="sales_menu_root"
+                  sequence="1000"/>
+
     </data>
 </odoo>

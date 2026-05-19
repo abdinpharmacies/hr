@@ -63,10 +63,6 @@
             <field name="search_view_id" ref="ab_sales_unavailable_wizard_line_view_search"/>
         </record>
 
-        <menuitem id="ab_sales_reports_menu"
-                  name="Reports"
-                  parent="sales_menu_root"
-                  sequence="1000"/>
 
         <menuitem id="ab_sales_reports_sales_details_menu"
                   name="Sales Details"
