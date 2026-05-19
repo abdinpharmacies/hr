@@ -1112,6 +1112,9 @@ class AbSalesPosAction extends Component {
         this.loadCache = this.loadCache.bind(this);
         this.persistCache = this.persistCache.bind(this);
         this._saveCacheToServer = this._saveCacheToServer.bind(this);
+        this._posDraftEmployeeId = this._posDraftEmployeeId.bind(this);
+        this._posDraftSessionToken = this._posDraftSessionToken.bind(this);
+        this._localCacheKey = this._localCacheKey.bind(this);
         this._defaultPosUiSettings = this._defaultPosUiSettings.bind(this);
         this._normalizePosUiSettings = this._normalizePosUiSettings.bind(this);
         this._loadPosUiSettingsLocal = this._loadPosUiSettingsLocal.bind(this);
@@ -1208,9 +1211,26 @@ class AbSalesPosAction extends Component {
         return this.state.bills.find((b) => b.id === this.state.selectedId) || null;
     }
 
+    _posDraftEmployeeId() {
+        const sessionPayload = this.state.abSalesHr?.session;
+        if (!sessionPayload?.token) {
+            return 0;
+        }
+        return parseInt(sessionPayload?.employee?.id || 0, 10) || 0;
+    }
+
+    _posDraftSessionToken() {
+        return String(this.state.abSalesHr?.session?.token || "").trim();
+    }
+
+    _localCacheKey() {
+        const employeeId = this._posDraftEmployeeId();
+        return employeeId ? `${this.cacheKey}_employee_${employeeId}` : this.cacheKey;
+    }
+
     _readLocalCache() {
         try {
-            const raw = localStorage.getItem(this.cacheKey);
+            const raw = localStorage.getItem(this._localCacheKey());
             const bills = raw ? JSON.parse(raw) : [];
             if (Array.isArray(bills)) {
                 return bills;
@@ -1223,7 +1243,7 @@ class AbSalesPosAction extends Component {
 
     _writeLocalCache() {
         try {
-            localStorage.setItem(this.cacheKey, JSON.stringify(this.state.bills || []));
+            localStorage.setItem(this._localCacheKey(), JSON.stringify(this.state.bills || []));
         } catch {
             // Browser storage is only a fallback; server cache remains authoritative.
         }
@@ -1283,6 +1303,8 @@ class AbSalesPosAction extends Component {
         try {
             const result = await this.orm.call("ab_sales_pos_api", "pos_load_draft_cache", [], {
                 cache_key: this.cacheKey,
+                employee_id: this._posDraftEmployeeId() || false,
+                pos_hr_session_token: this._posDraftSessionToken(),
             });
             serverLoaded = true;
             serverBills = Array.isArray(result?.bills) ? result.bills : [];
@@ -1514,6 +1536,8 @@ class AbSalesPosAction extends Component {
         try {
             await this.orm.call("ab_sales_pos_api", "pos_save_draft_cache", [], {
                 cache_key: this.cacheKey,
+                employee_id: this._posDraftEmployeeId() || false,
+                pos_hr_session_token: this._posDraftSessionToken(),
                 bills: snapshot.payload.bills,
                 selected_id: snapshot.payload.selected_id,
             });

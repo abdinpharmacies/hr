@@ -46,13 +46,51 @@ class AbSalesPosApi(models.TransientModel):
         return key or "ab_sales_pos_cache_v1_%s" % self.env.uid
 
     @api.model
-    def _pos_draft_cache_record(self, cache_key=None, create=False):
-        self._require_models("ab_sales_pos_draft_cache")
+    def _pos_draft_employee(self, employee_id=None, pos_hr_session_token=None):
+        employee = self.env["ab_hr_employee"]
+        token = str(pos_hr_session_token or "").strip()
+        if token and "ab_employee_access_sales_pos_session" in self.env.registry:
+            session = self.env["ab_employee_access_sales_pos_api"]._get_session(
+                token,
+                states=["active", "locked"],
+                required=False,
+            )
+            if session and session.service_user_id.id == self.env.uid:
+                return session.employee_id
+            return employee
+
+        try:
+            parsed_employee_id = int(employee_id or 0)
+        except Exception:
+            parsed_employee_id = 0
+        if not parsed_employee_id:
+            return employee
+
+        if "ab_employee_access_sales_pos_session" in self.env.registry:
+            return employee
+
+        return self.env["ab_hr_employee"].sudo().browse(parsed_employee_id).exists()[:1]
+
+    @api.model
+    def _pos_draft_cache_record(
+            self,
+            cache_key=None,
+            employee_id=None,
+            pos_hr_session_token=None,
+            create=False,
+    ):
+        self._require_models("ab_sales_pos_draft_cache", "ab_hr_employee")
         key = self._pos_draft_cache_key(cache_key)
+        employee = self._pos_draft_employee(
+            employee_id=employee_id,
+            pos_hr_session_token=pos_hr_session_token,
+        )
+        employee_scope_key = int(employee.id or 0)
         Cache = self.env["ab_sales_pos_draft_cache"].sudo()
         record = Cache.search(
             [
                 ("user_id", "=", self.env.uid),
+                ("employee_scope_key", "=", employee_scope_key),
                 ("cache_key", "=", key),
             ],
             limit=1,
@@ -61,20 +99,27 @@ class AbSalesPosApi(models.TransientModel):
             record = Cache.create(
                 {
                     "user_id": self.env.uid,
+                    "employee_id": employee.id or False,
+                    "employee_scope_key": employee_scope_key,
                     "cache_key": key,
                     "selected_id": "",
                     "last_synced_at": fields.Datetime.now(),
                     "bills_json": [],
                 }
             )
-        return record, key
+        return record, key, employee
 
     @api.model
-    def pos_load_draft_cache(self, cache_key=None):
-        record, key = self._pos_draft_cache_record(cache_key=cache_key)
+    def pos_load_draft_cache(self, cache_key=None, employee_id=None, pos_hr_session_token=None):
+        record, key, employee = self._pos_draft_cache_record(
+            cache_key=cache_key,
+            employee_id=employee_id,
+            pos_hr_session_token=pos_hr_session_token,
+        )
         bills = record.bills_json if record and isinstance(record.bills_json, list) else []
         return {
             "cache_key": key,
+            "employee_id": employee.id or False,
             "bills": bills,
             "selected_id": record.selected_id if record else "",
             "last_synced_at": record.last_synced_at if record else False,
@@ -82,14 +127,27 @@ class AbSalesPosApi(models.TransientModel):
         }
 
     @api.model
-    def pos_save_draft_cache(self, cache_key=None, bills=None, selected_id=None):
-        record, key = self._pos_draft_cache_record(cache_key=cache_key, create=True)
+    def pos_save_draft_cache(
+            self,
+            cache_key=None,
+            bills=None,
+            selected_id=None,
+            employee_id=None,
+            pos_hr_session_token=None,
+    ):
+        record, key, employee = self._pos_draft_cache_record(
+            cache_key=cache_key,
+            employee_id=employee_id,
+            pos_hr_session_token=pos_hr_session_token,
+            create=True,
+        )
         safe_bills = bills if isinstance(bills, list) else []
         selected = str(selected_id or "").strip()
         now = fields.Datetime.now()
         record.write(
             {
                 "cache_key": key,
+                "employee_id": employee.id or False,
                 "selected_id": selected,
                 "last_synced_at": now,
                 "bills_json": safe_bills,
@@ -97,6 +155,7 @@ class AbSalesPosApi(models.TransientModel):
         )
         return {
             "cache_key": key,
+            "employee_id": employee.id or False,
             "count": len(safe_bills),
             "selected_id": selected,
             "last_synced_at": record.last_synced_at,
