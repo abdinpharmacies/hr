@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from odoo import api, models, _
+from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 
 
@@ -39,6 +39,69 @@ class AbSalesPosApi(models.TransientModel):
         self._require_models(model_name)
         model_fields = self.env[model_name]._fields
         return {key: value for key, value in (vals or {}).items() if key in model_fields}
+
+    @api.model
+    def _pos_draft_cache_key(self, cache_key=None):
+        key = str(cache_key or "").strip()
+        return key or "ab_sales_pos_cache_v1_%s" % self.env.uid
+
+    @api.model
+    def _pos_draft_cache_record(self, cache_key=None, create=False):
+        self._require_models("ab_sales_pos_draft_cache")
+        key = self._pos_draft_cache_key(cache_key)
+        Cache = self.env["ab_sales_pos_draft_cache"].sudo()
+        record = Cache.search(
+            [
+                ("user_id", "=", self.env.uid),
+                ("cache_key", "=", key),
+            ],
+            limit=1,
+        )
+        if not record and create:
+            record = Cache.create(
+                {
+                    "user_id": self.env.uid,
+                    "cache_key": key,
+                    "selected_id": "",
+                    "last_synced_at": fields.Datetime.now(),
+                    "bills_json": [],
+                }
+            )
+        return record, key
+
+    @api.model
+    def pos_load_draft_cache(self, cache_key=None):
+        record, key = self._pos_draft_cache_record(cache_key=cache_key)
+        bills = record.bills_json if record and isinstance(record.bills_json, list) else []
+        return {
+            "cache_key": key,
+            "bills": bills,
+            "selected_id": record.selected_id if record else "",
+            "last_synced_at": record.last_synced_at if record else False,
+            "updated_at": record.write_date if record else False,
+        }
+
+    @api.model
+    def pos_save_draft_cache(self, cache_key=None, bills=None, selected_id=None):
+        record, key = self._pos_draft_cache_record(cache_key=cache_key, create=True)
+        safe_bills = bills if isinstance(bills, list) else []
+        selected = str(selected_id or "").strip()
+        now = fields.Datetime.now()
+        record.write(
+            {
+                "cache_key": key,
+                "selected_id": selected,
+                "last_synced_at": now,
+                "bills_json": safe_bills,
+            }
+        )
+        return {
+            "cache_key": key,
+            "count": len(safe_bills),
+            "selected_id": selected,
+            "last_synced_at": record.last_synced_at,
+            "updated_at": record.write_date,
+        }
 
     @api.model
     def _store_default_price(self, store_id, product):

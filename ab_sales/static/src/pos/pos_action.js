@@ -1013,6 +1013,11 @@ class AbSalesPosAction extends Component {
         this._storeStatusRequestId = 0;
         this._viewportCheckTimer = null;
         this._lastViewport = {width: 0, height: 0, ratio: 1};
+        this._cacheSaveTimer = null;
+        this._cacheSaveInFlight = false;
+        this._cacheSaveQueued = false;
+        this._cacheSaveStopped = false;
+        this._lastServerCachePayload = "";
         this._barcodeActive = false;
         this._barcodeBuffer = "";
         this._lineFocusObserver = null;
@@ -1104,6 +1109,9 @@ class AbSalesPosAction extends Component {
         this.pinnedResultsCount = this.pinnedResultsCount.bind(this);
         this.savePosUiSettings = this.savePosUiSettings.bind(this);
         this.loadPosUiSettings = this.loadPosUiSettings.bind(this);
+        this.loadCache = this.loadCache.bind(this);
+        this.persistCache = this.persistCache.bind(this);
+        this._saveCacheToServer = this._saveCacheToServer.bind(this);
         this._defaultPosUiSettings = this._defaultPosUiSettings.bind(this);
         this._normalizePosUiSettings = this._normalizePosUiSettings.bind(this);
         this._loadPosUiSettingsLocal = this._loadPosUiSettingsLocal.bind(this);
@@ -1122,6 +1130,12 @@ class AbSalesPosAction extends Component {
 
         useExternalListener(window, "keydown", (ev) => this.onKeydown(ev), {capture: true});
         useExternalListener(window, "resize", () => this._syncWindowToViewport());
+        useExternalListener(window, "pagehide", () => this._saveCacheToServer());
+        useExternalListener(document, "visibilitychange", () => {
+            if (document.visibilityState === "hidden") {
+                this._saveCacheToServer();
+            }
+        });
         if (window.visualViewport) {
             useExternalListener(window.visualViewport, "resize", () => this._syncWindowToViewport());
         }
@@ -1129,7 +1143,7 @@ class AbSalesPosAction extends Component {
         onWillStart(async () => {
             await this.loadStores();
             await this.loadPrinterSettings();
-            this.loadCache();
+            await this.loadCache();
             await this.loadPosUiSettings();
         });
 
@@ -1181,6 +1195,12 @@ class AbSalesPosAction extends Component {
                 clearTimeout(this._linePosBalanceTimer);
                 this._linePosBalanceTimer = null;
             }
+            this._cacheSaveStopped = true;
+            if (this._cacheSaveTimer) {
+                clearTimeout(this._cacheSaveTimer);
+                this._cacheSaveTimer = null;
+                this._saveCacheToServer({allowRetry: false});
+            }
         });
     }
 
@@ -1188,15 +1208,110 @@ class AbSalesPosAction extends Component {
         return this.state.bills.find((b) => b.id === this.state.selectedId) || null;
     }
 
-    loadCache() {
+    _readLocalCache() {
         try {
             const raw = localStorage.getItem(this.cacheKey);
             const bills = raw ? JSON.parse(raw) : [];
             if (Array.isArray(bills)) {
-                this.state.bills = bills.map((b) => this._normalizeBill(b));
+                return bills;
             }
         } catch {
-            this.state.bills = [];
+            return [];
+        }
+        return [];
+    }
+
+    _writeLocalCache() {
+        try {
+            localStorage.setItem(this.cacheKey, JSON.stringify(this.state.bills || []));
+        } catch {
+            // Browser storage is only a fallback; server cache remains authoritative.
+        }
+    }
+
+    _billCacheIdentity(bill) {
+        return String(
+            bill?.id ||
+            bill?.header?.pos_client_token ||
+            bill?.local_number ||
+            ""
+        ).trim();
+    }
+
+    _billCacheUpdatedAt(bill) {
+        const raw = bill?.updated_at || bill?.created_at || "";
+        const ts = Date.parse(raw);
+        return Number.isFinite(ts) ? ts : 0;
+    }
+
+    _mergeBillCaches(...cacheLists) {
+        const byKey = new Map();
+        for (const cacheList of cacheLists) {
+            for (const bill of Array.isArray(cacheList) ? cacheList : []) {
+                if (!bill || typeof bill !== "object") {
+                    continue;
+                }
+                const key = this._billCacheIdentity(bill);
+                if (!key) {
+                    continue;
+                }
+                const existing = byKey.get(key);
+                if (!existing || this._billCacheUpdatedAt(bill) >= this._billCacheUpdatedAt(existing)) {
+                    byKey.set(key, bill);
+                }
+            }
+        }
+        return [...byKey.values()].sort((a, b) => this._billCacheUpdatedAt(b) - this._billCacheUpdatedAt(a));
+    }
+
+    _cachePayloadSnapshot() {
+        const payloadText = JSON.stringify({
+            bills: this.state.bills || [],
+            selected_id: this.state.selectedId || "",
+        });
+        return {
+            payloadText,
+            payload: JSON.parse(payloadText),
+        };
+    }
+
+    async loadCache() {
+        const localBills = this._readLocalCache();
+        let serverBills = [];
+        let serverSelectedId = "";
+        let serverLoaded = false;
+        try {
+            const result = await this.orm.call("ab_sales_pos_api", "pos_load_draft_cache", [], {
+                cache_key: this.cacheKey,
+            });
+            serverLoaded = true;
+            serverBills = Array.isArray(result?.bills) ? result.bills : [];
+            serverSelectedId = String(result?.selected_id || "").trim();
+            this._lastServerCachePayload = JSON.stringify({
+                bills: serverBills,
+                selected_id: serverSelectedId,
+            });
+        } catch {
+            serverLoaded = false;
+        }
+
+        const sourceBills = serverLoaded
+            ? this._mergeBillCaches(serverBills, localBills)
+            : localBills;
+        this.state.bills = sourceBills.map((b) => this._normalizeBill(b));
+        const hasServerSelected = serverSelectedId && this.state.bills.some((bill) => bill.id === serverSelectedId);
+        this.state.selectedId = hasServerSelected
+            ? serverSelectedId
+            : (this.state.bills[0]?.id || null);
+        this._writeLocalCache();
+
+        if (serverLoaded) {
+            const mergedPayload = this._cachePayloadSnapshot().payloadText;
+            if (mergedPayload !== this._lastServerCachePayload) {
+                this._scheduleCacheSaveToServer(0);
+            }
+        } else if (this.state.bills.length) {
+            this._scheduleCacheSaveToServer(0);
         }
     }
 
@@ -1361,8 +1476,60 @@ class AbSalesPosAction extends Component {
     }
 
     persistCache() {
-        const payload = JSON.stringify(this.state.bills || []);
-        localStorage.setItem(this.cacheKey, payload);
+        this._writeLocalCache();
+        this._scheduleCacheSaveToServer();
+    }
+
+    _scheduleCacheSaveToServer(delay = 350) {
+        if (this._cacheSaveStopped) {
+            return;
+        }
+        if (this._cacheSaveTimer) {
+            clearTimeout(this._cacheSaveTimer);
+        }
+        this._cacheSaveTimer = setTimeout(() => {
+            this._cacheSaveTimer = null;
+            this._saveCacheToServer();
+        }, delay);
+    }
+
+    async _saveCacheToServer({allowRetry = true} = {}) {
+        if (this._cacheSaveInFlight) {
+            if (allowRetry && !this._cacheSaveStopped) {
+                this._cacheSaveQueued = true;
+            }
+            return;
+        }
+        let snapshot;
+        try {
+            snapshot = this._cachePayloadSnapshot();
+        } catch {
+            return;
+        }
+        if (snapshot.payloadText === this._lastServerCachePayload) {
+            return;
+        }
+
+        this._cacheSaveInFlight = true;
+        try {
+            await this.orm.call("ab_sales_pos_api", "pos_save_draft_cache", [], {
+                cache_key: this.cacheKey,
+                bills: snapshot.payload.bills,
+                selected_id: snapshot.payload.selected_id,
+            });
+            this._lastServerCachePayload = snapshot.payloadText;
+        } catch {
+            if (!allowRetry || this._cacheSaveStopped) {
+                return;
+            }
+            this._scheduleCacheSaveToServer(5000);
+        } finally {
+            this._cacheSaveInFlight = false;
+            if (this._cacheSaveQueued && !this._cacheSaveStopped) {
+                this._cacheSaveQueued = false;
+                this._scheduleCacheSaveToServer(0);
+            }
+        }
     }
 
     async loadStores() {
@@ -1805,6 +1972,7 @@ class AbSalesPosAction extends Component {
 
     selectBill(billId) {
         this.state.selectedId = billId;
+        this.persistCache();
         this._syncInputsForBill(this.currentBill);
         this.refreshPromotions(this.currentBill);
         this.scheduleLinePosBalanceRefresh(this.currentBill);
