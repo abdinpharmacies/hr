@@ -40,6 +40,48 @@ class AbSalesHeaderContract(models.Model):
     # -------------------------------------------------------------------------
     # Contract validation
     # -------------------------------------------------------------------------
+    @api.model
+    def _ab_contract_record_from_value(self, model_name, value):
+        if isinstance(value, models.BaseModel):
+            return value.exists()
+        if isinstance(value, (list, tuple)):
+            value = value[0] if value else False
+        if not value:
+            return self.env[model_name].browse()
+        try:
+            return self.env[model_name].browse(int(value)).exists()
+        except (TypeError, ValueError):
+            return self.env[model_name].browse()
+
+    @api.model
+    def _ab_contract_validate_store_pair(self, contract, store):
+        if not contract or not store or not contract.allowed_store_ids:
+            return
+        if store in contract.allowed_store_ids:
+            return
+        raise ValidationError(
+            _("Contract %(contract)s is not allowed for store %(store)s.") % {
+                "contract": contract.display_name,
+                "store": store.display_name,
+            }
+        )
+
+    def _ab_contract_validate_store_allowed(self, vals=None, check_status=True):
+        vals = vals or {}
+        for rec in self:
+            status = vals.get("status", rec.status)
+            if check_status and status not in ("pending", "saved"):
+                continue
+
+            contract = rec.contract_id
+            store = rec.store_id
+            if "contract_id" in vals:
+                contract = self._ab_contract_record_from_value("ab_contract", vals.get("contract_id"))
+            if "store_id" in vals:
+                store = self._ab_contract_record_from_value("ab_store", vals.get("store_id"))
+
+            self._ab_contract_validate_store_pair(contract, store)
+
     def _ab_contract_validate(self):
         missing_contract_serials = set()
         for rec in self:
@@ -63,6 +105,10 @@ class AbSalesHeaderContract(models.Model):
     @api.constrains('contract_id', 'customer_id')
     def _check_ab_contract_allowed(self):
         self._ab_contract_validate()
+
+    def _validate_before_push(self):
+        super()._validate_before_push()
+        self._ab_contract_validate_store_allowed(check_status=False)
 
     # -------------------------------------------------------------------------
     # Pricing recomputation (header + lines)
@@ -469,14 +515,26 @@ class AbSalesHeaderContract(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        for vals in vals_list:
+            status = vals.get("status")
+            if status in ("pending", "saved") and vals.get("contract_id") and vals.get("store_id"):
+                contract = self._ab_contract_record_from_value("ab_contract", vals.get("contract_id"))
+                store = self._ab_contract_record_from_value("ab_store", vals.get("store_id"))
+                self._ab_contract_validate_store_pair(contract, store)
+
         records = super().create(vals_list)
         for rec in records:
+            if rec.status in ("pending", "saved"):
+                rec._ab_contract_validate_store_allowed()
             if rec.contract_id:
                 rec._ab_contract_validate()
             rec._ab_contract_recompute_lines()
         return records
 
     def write(self, vals):
+        if {"status", "contract_id", "store_id"} & set(vals):
+            self._ab_contract_validate_store_allowed(vals=vals)
+
         res = super().write(vals)
         if "contract_id" in vals:
             for rec in self:
