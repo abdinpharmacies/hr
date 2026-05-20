@@ -37,8 +37,8 @@ model.add_res_company_rel_for_all_users()
             </field>
         </record>
 
-        <record id="ab_odoo_replication_2_hr" model="ir.cron">
-            <field name="name">ab_odoo_replication_2_hr_o</field>
+        <record id="ab_odoo_replication_2_hr_new" model="ir.cron">
+            <field name="name">ab_odoo_replication_2_hr</field>
             <field name="active" eval="True"/>
             <field name="priority" eval="5"/>
             <field name="user_id" ref="base.user_root"/>
@@ -136,7 +136,7 @@ model.replicate_model('ab_product_barcode', limit=10000,
             </field>
         </record>
 
-        <record id="ab_odoo_replication_5_contract" model="ir.cron">
+        <record id="ab_odoo_replication_5_contract_new" model="ir.cron">
             <field name="name">ab_odoo_replication_5_contract</field>
             <field name="active" eval="True"/>
             <field name="priority" eval="5"/>
@@ -145,7 +145,7 @@ model.replicate_model('ab_product_barcode', limit=10000,
             <field name="interval_type">hours</field>
             <field name="model_id" ref="ab_odoo_replication.model_ab_odoo_replication"/>
             <field name="state">code</field>
-            <field name="code">model.replicate_model('ab_contract')</field>
+            <field name="code">model.replicate_model('ab_contract', extra_fields={'allowed_store_ids': 'many2many'})</field>
         </record>
 
         <record id="ab_odoo_replication_6_promo" model="ir.cron">
