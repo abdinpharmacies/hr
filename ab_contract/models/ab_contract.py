@@ -26,6 +26,15 @@ class CustomerContracts(models.Model):
     eplus_create_date = fields.Datetime(index=True)
     eplus_cust_code = fields.Char(readonly=True)
     eplus_cust_id = fields.Char(readonly=True)
+    allowed_store_ids = fields.Many2many(
+        "ab_store",
+        "ab_contract_allowed_store_rel",
+        "contract_id",
+        "store_id",
+        string="Allowed Stores",
+        domain=[("allow_sale", "=", True)],
+        help="Leave empty to allow this contract from all stores.",
+    )
 
     @api.model
     def _name_search(self, name, args=None, operator='ilike', limit=100, name_get_uid=None):
