@@ -1,0 +1,391 @@
+from collections import defaultdict
+from datetime import datetime, time
+import logging
+
+from odoo import api, fields, models
+from odoo.exceptions import UserError
+from odoo.tools.safe_eval import safe_eval
+from odoo.tools.translate import _
+
+PARAM_STR = "?"
+_logger = logging.getLogger(__name__)
+
+
+class AbSalesPromoReportLine(models.Model):
+    _name = "ab_sales_promo_report_line"
+    _description = "Sales Promo Report Line"
+    _order = "invoice_date desc, invoice_eplus_serial desc, product_code"
+    _rec_name = "invoice_eplus_serial"
+
+    store_id = fields.Many2one("ab_store", string="Store", index=True, readonly=True)
+    store_name = fields.Char(related="store_id.name", string="Store Name", store=True, readonly=True)
+    store_eplus_serial = fields.Integer(string="Store EPlus Serial", index=True, readonly=True)
+    invoice_eplus_serial = fields.Integer(string="Invoice EPlus Serial", index=True, readonly=True)
+    product_id = fields.Many2one("ab_product", string="Product", index=True, readonly=True)
+    product_code = fields.Char(related="product_id.code", string="Product Code", store=True, readonly=True)
+    product_name = fields.Char(related="product_id.name", string="Product Name", store=True, readonly=True)
+    product_eplus_serial = fields.Integer(string="Product EPlus Serial", index=True, readonly=True)
+    qty = fields.Float(string="Qty", readonly=True, aggregator="sum")
+    price = fields.Float(string="Price", readonly=True)
+    total_price = fields.Float(string="Total Price", readonly=True, aggregator="sum")
+    total_invoice = fields.Float(string="Total Invoice", readonly=True, aggregator=False)
+    total_invoice_after_discount = fields.Float(
+        string="Total Invoice After Discount",
+        readonly=True,
+        aggregator=False,
+    )
+    total_invoice_after_promo = fields.Float(
+        string="Total Invoice After Promo",
+        readonly=True,
+        aggregator=False,
+    )
+    total_compensation = fields.Float(
+        string="Total Compensation",
+        readonly=True,
+        aggregator=False,
+        help="Difference between total_bill and total_bill_net from BConnect.",
+    )
+    invoice_date = fields.Date(string="Invoice Date", index=True, readonly=True)
+    promo_id = fields.Many2one("ab_promo_program", string="Promo", index=True, readonly=True)
+    promo_start = fields.Datetime(related="promo_id.rule_date_from", string="Promo Start", store=True, readonly=True)
+    promo_end = fields.Datetime(related="promo_id.rule_date_to", string="Promo End", store=True, readonly=True)
+
+
+class AbSalesPromoReportWizard(models.TransientModel):
+    _name = "ab_sales_promo_report_wizard"
+    _description = "Load Sales Promo Report"
+    _inherit = "ab_eplus_connect"
+
+    date_from = fields.Date(required=True, default=lambda self: fields.Date.context_today(self))
+    date_to = fields.Date(required=True, default=lambda self: fields.Date.context_today(self))
+    store_ids = fields.Many2many("ab_store", string="Stores")
+    product_ids = fields.Many2many("ab_product", string="Products")
+    promo_ids = fields.Many2many("ab_promo_program", string="Promos")
+    exclude_store_eplus_serial = fields.Integer(string="Exclude Store EPlus Serial", default=140)
+    include_promo_notice = fields.Boolean(string="Invoices Marked With Promo Notice", default=True)
+    include_off_customer = fields.Boolean(string="Invoices For Off Customers", default=True)
+    show_all_matching_promos = fields.Boolean(
+        string="Show All Matching Promos",
+        help="If enabled, an invoice line can appear once for each matching promo.",
+    )
+    replace_existing = fields.Boolean(
+        string="Replace Existing Report Lines",
+        default=True,
+        help="Delete your previously loaded report lines in the selected date range before loading again.",
+    )
+
+    def action_load_report(self):
+        self.ensure_one()
+        date_from = fields.Date.to_date(self.date_from)
+        date_to = fields.Date.to_date(self.date_to)
+        if date_from > date_to:
+            raise UserError(_("Date From must be before Date To."))
+        if not self.include_promo_notice and not self.include_off_customer:
+            raise UserError(_("Select at least one invoice filter."))
+
+        rows = self._fetch_bconnect_rows()
+        vals_list = self._build_report_vals(rows)
+
+        ReportLine = self.env["ab_sales_promo_report_line"]
+        if self.replace_existing:
+            ReportLine.search([
+                ("create_uid", "=", self.env.uid),
+                ("invoice_date", ">=", date_from),
+                ("invoice_date", "<=", date_to),
+            ]).unlink()
+
+        lines = ReportLine.create(vals_list) if vals_list else ReportLine.browse()
+        if not lines:
+            if rows:
+                raise UserError(_(
+                    "BConnect returned %s line(s), but no lines matched local stores/products/promotions. "
+                    "Use 'Show BConnect Query' to verify the SQL, then check eplus_serial mappings and promo dates/products."
+                ) % len(rows))
+            raise UserError(_("No matching sales promo lines were found. BConnect returned no rows."))
+
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Sales Promo Report"),
+            "res_model": "ab_sales_promo_report_line",
+            "view_mode": "list,pivot,graph",
+            "domain": [("id", "in", lines.ids)],
+            "context": {"create": False, "edit": False, "delete": True},
+        }
+
+    def action_show_query(self):
+        self.ensure_one()
+        query, params = self._prepare_bconnect_query()
+        raise UserError("%s\n\n%s" % (
+            _("BConnect SQL Query"),
+            self._format_debug_sql(query, params),
+        ))
+
+    def _fetch_bconnect_rows(self):
+        query, params = self._prepare_bconnect_query()
+        _logger.info(
+            "Sales Promo Report BConnect SQL:\n%s",
+            self._format_debug_sql(query, params),
+        )
+        with self.connect_eplus(param_str=PARAM_STR, charset="CP1256") as conn:
+            with conn.cursor(as_dict=True) as cur:
+                cur.execute(query, tuple(params))
+                return cur.fetchall()
+
+    def _prepare_bconnect_query(self):
+        store_serials = self.store_ids.mapped("eplus_serial")
+        product_serials = self.product_ids.mapped("eplus_serial")
+
+        where = [
+            f"h.sec_insert_date >= {PARAM_STR}",
+            f"h.sec_insert_date < DATEADD(day, 1, {PARAM_STR})",
+        ]
+        params = [
+            fields.Date.to_string(fields.Date.to_date(self.date_from)),
+            fields.Date.to_string(fields.Date.to_date(self.date_to)),
+        ]
+
+        if self.exclude_store_eplus_serial:
+            where.append(f"h.sto_id != {PARAM_STR}")
+            params.append(int(self.exclude_store_eplus_serial))
+
+        if store_serials:
+            where.append(self._sql_in_clause("h.sto_id", store_serials, params))
+
+        if product_serials:
+            where.append(self._sql_in_clause("d.itm_id", product_serials, params))
+
+        marker_parts = []
+        if self.include_promo_notice:
+            marker_parts.append("ISNULL(h.sth_notice, '') LIKE N'%§§§%'")
+        if self.include_off_customer:
+            marker_parts.append("ISNULL(c.cust_code, '') LIKE '%off%'")
+        where.append("(" + " OR ".join(marker_parts) + ")")
+
+        query = f"""
+            SELECT
+                h.sth_id AS invoice_eplus_serial,
+                h.sto_id AS store_eplus_serial,
+                CAST(ISNULL(h.total_bill, 0) AS DECIMAL(38, 6)) AS total_bill,
+                CAST(ISNULL(h.total_bill_after_disc, 0) AS DECIMAL(38, 6)) AS total_bill_after_disc,
+                CAST(ISNULL(h.total_bill_net, 0) AS DECIMAL(38, 6)) AS total_bill_net,
+                d.itm_id AS product_eplus_serial,
+                CAST(SUM(ISNULL(d.qnty, 0) - ISNULL(d.itm_back, 0)) AS DECIMAL(38, 6)) AS qty,
+                CAST(ISNULL(d.itm_sell, 0) AS DECIMAL(38, 6)) AS price,
+                CAST(SUM((ISNULL(d.qnty, 0) - ISNULL(d.itm_back, 0)) * ISNULL(d.itm_sell, 0)) AS DECIMAL(38, 6))
+                    AS total_price,
+                CAST(h.sec_insert_date AS DATE) AS invoice_date,
+                MIN(h.sec_insert_date) AS invoice_datetime
+            FROM r_sales_trans_h h WITH (NOLOCK)
+            JOIN r_sales_trans_d d WITH (NOLOCK)
+                ON h.sth_id = d.sth_id
+                AND h.sto_id = d.std_stock_id
+            LEFT JOIN Customer c WITH (NOLOCK)
+                ON c.cust_id = h.cust_id
+            WHERE {" AND ".join(where)}
+            GROUP BY
+                h.sth_id,
+                h.sto_id,
+                d.itm_id,
+                d.itm_sell,
+                h.total_bill,
+                h.total_bill_after_disc,
+                h.total_bill_net,
+                h.sec_insert_date
+        """
+
+        return query, params
+
+    @classmethod
+    def _format_debug_sql(cls, query, params):
+        parts = query.split(PARAM_STR)
+        if len(parts) == 1:
+            return query.strip()
+
+        rendered = [parts[0]]
+        for index, param in enumerate(params):
+            rendered.append(cls._format_sql_value(param))
+            rendered.append(parts[index + 1] if index + 1 < len(parts) else "")
+        if len(parts) > len(params) + 1:
+            rendered.extend(parts[len(params) + 1:])
+        return "".join(rendered).strip()
+
+    @staticmethod
+    def _format_sql_value(value):
+        if value is None:
+            return "NULL"
+        if isinstance(value, (int, float)):
+            return str(value)
+        if isinstance(value, datetime):
+            value = fields.Datetime.to_string(value)
+        escaped = str(value).replace("'", "''")
+        return f"'{escaped}'"
+
+    @staticmethod
+    def _sql_in_clause(column, values, params):
+        clean_values = [int(value) for value in values if value]
+        placeholders = ", ".join([PARAM_STR] * len(clean_values))
+        params.extend(clean_values)
+        return f"{column} IN ({placeholders})"
+
+    def _build_report_vals(self, rows):
+        if not rows:
+            return []
+
+        stores_by_serial = self._records_by_eplus("ab_store", rows, "store_eplus_serial")
+        products_by_serial = self._records_by_eplus("ab_product", rows, "product_eplus_serial")
+        promos = self._promo_candidates()
+        promo_scope_by_id = {
+            promo.id: self._program_report_products(promo)
+            for promo in promos
+        }
+
+        invoice_rows = defaultdict(list)
+        for row in rows:
+            invoice_key = (
+                self._row_int(row, "invoice_eplus_serial"),
+                self._row_int(row, "store_eplus_serial"),
+                self._row_date(row, "invoice_date"),
+            )
+            invoice_rows[invoice_key].append(row)
+
+        vals_list = []
+        for invoice_key, grouped_rows in invoice_rows.items():
+            store = stores_by_serial.get(invoice_key[1])
+            if not store:
+                continue
+            invoice_products = self.env["ab_product"].sudo().browse([
+                products_by_serial[product_serial].id
+                for product_serial in {
+                    self._row_int(row, "product_eplus_serial")
+                    for row in grouped_rows
+                }
+                if product_serial in products_by_serial
+            ])
+            if not invoice_products:
+                continue
+
+            matching_promos = self._matching_promos_for_invoice(
+                promos,
+                promo_scope_by_id,
+                store,
+                invoice_key[2],
+                invoice_products,
+            )
+            if not matching_promos:
+                continue
+            if not self.show_all_matching_promos:
+                matching_promos = matching_promos[:1]
+
+            for promo in matching_promos:
+                promo_products = promo_scope_by_id.get(promo.id, self.env["ab_product"])
+                for row in grouped_rows:
+                    product = products_by_serial.get(self._row_int(row, "product_eplus_serial"))
+                    if not product or product not in promo_products:
+                        continue
+                    vals_list.append(self._report_vals_from_row(row, store, product, promo))
+
+        return vals_list
+
+    def _records_by_eplus(self, model_name, rows, row_key):
+        serials = {
+            self._row_int(row, row_key)
+            for row in rows
+            if self._row_int(row, row_key)
+        }
+        if not serials:
+            return {}
+        records = self.env[model_name].sudo().search([("eplus_serial", "in", list(serials))])
+        return {int(rec.eplus_serial): rec for rec in records if rec.eplus_serial}
+
+    def _promo_candidates(self):
+        start_dt = datetime.combine(fields.Date.to_date(self.date_from), time.min)
+        end_dt = datetime.combine(fields.Date.to_date(self.date_to), time.max)
+        domain = [
+            ("active", "=", True),
+            "|", ("company_id", "=", self.env.company.id), ("company_id", "=", False),
+            "|", ("rule_date_from", "=", False), ("rule_date_from", "<=", end_dt),
+            "|", ("rule_date_to", "=", False), ("rule_date_to", ">=", start_dt),
+        ]
+        if self.promo_ids:
+            domain.append(("id", "in", self.promo_ids.ids))
+        return self.env["ab_promo_program"].sudo().search(domain, order="sequence,id")
+
+    def _matching_promos_for_invoice(self, promos, promo_scope_by_id, store, invoice_date, invoice_products):
+        matching = promos.browse()
+        for promo in promos:
+            if not self._promo_date_matches(promo, invoice_date):
+                continue
+            if promo.store_ids and store not in promo.store_ids:
+                continue
+            scope = promo_scope_by_id.get(promo.id, self.env["ab_product"])
+            if scope and (scope & invoice_products):
+                matching |= promo
+        return matching
+
+    @api.model
+    def _program_report_products(self, promo):
+        Product = self.env["ab_product"].sudo()
+        if promo.apply_disc_on == "specific_products" and promo.disc_specific_product_ids:
+            return promo.disc_specific_product_ids
+        if promo.product_ids:
+            return promo.product_ids
+        if promo.rule_products_domain:
+            try:
+                domain = safe_eval(promo.rule_products_domain, {})
+                return Product.search(domain)
+            except Exception:
+                return Product.browse()
+        return Product.browse()
+
+    @staticmethod
+    def _promo_date_matches(promo, invoice_date):
+        if not invoice_date:
+            return False
+        date_from = fields.Date.to_date(promo.rule_date_from) if promo.rule_date_from else False
+        date_to = fields.Date.to_date(promo.rule_date_to) if promo.rule_date_to else False
+        if date_from and invoice_date < date_from:
+            return False
+        if date_to and invoice_date > date_to:
+            return False
+        return True
+
+    def _report_vals_from_row(self, row, store, product, promo):
+        total_bill = self._row_float(row, "total_bill")
+        total_bill_net = self._row_float(row, "total_bill_net")
+        return {
+            "store_id": store.id,
+            "store_eplus_serial": self._row_int(row, "store_eplus_serial"),
+            "invoice_eplus_serial": self._row_int(row, "invoice_eplus_serial"),
+            "product_id": product.id,
+            "product_eplus_serial": self._row_int(row, "product_eplus_serial"),
+            "qty": self._row_float(row, "qty"),
+            "price": self._row_float(row, "price"),
+            "total_price": self._row_float(row, "total_price"),
+            "total_invoice": total_bill,
+            "total_invoice_after_discount": self._row_float(row, "total_bill_after_disc"),
+            "total_invoice_after_promo": total_bill_net,
+            "total_compensation": total_bill - total_bill_net,
+            "invoice_date": self._row_date(row, "invoice_date"),
+            "promo_id": promo.id,
+        }
+
+    @staticmethod
+    def _row_float(row, key):
+        try:
+            return float(row.get(key) or 0.0)
+        except Exception:
+            return 0.0
+
+    @staticmethod
+    def _row_int(row, key):
+        try:
+            return int(row.get(key) or 0)
+        except Exception:
+            return 0
+
+    @staticmethod
+    def _row_date(row, key):
+        value = row.get(key)
+        if isinstance(value, datetime):
+            return value.date()
+        return fields.Date.to_date(value) if value else False
