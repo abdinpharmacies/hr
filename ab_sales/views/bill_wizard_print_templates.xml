@@ -276,6 +276,12 @@
                                 <div class="receipt-value" t-esc="customer_address"/>
                             </div>
                         </t>
+                        <t t-if="doctor_name">
+                            <div class="receipt-row">
+                                <div class="receipt-label">Doctor</div>
+                                <div class="receipt-value" t-esc="doctor_name"/>
+                            </div>
+                        </t>
                         <t t-if="employee_name">
                             <div class="receipt-row">
                                 <div class="receipt-label">Employee</div>
