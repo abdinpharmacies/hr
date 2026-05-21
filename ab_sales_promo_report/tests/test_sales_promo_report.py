@@ -19,6 +19,7 @@ class TestSalesPromoReport(TransactionCase):
             "name": "May Promo",
             "rule_date_from": "2026-05-01 00:00:00",
             "rule_date_to": "2026-05-31 23:59:59",
+            "disc_percent": 50.0,
             "product_ids": [(6, 0, [self.product.id])],
         })
 
@@ -47,6 +48,7 @@ class TestSalesPromoReport(TransactionCase):
         self.assertEqual(vals_list[0]["product_id"], self.product.id)
         self.assertEqual(vals_list[0]["promo_id"], self.promo.id)
         self.assertEqual(vals_list[0]["total_compensation"], 250.0)
+        self.assertEqual(vals_list[0]["promo_discount"], 250.0)
 
     def test_build_report_vals_ignores_invoice_outside_promo_date(self):
         wizard = self.env["ab_sales_promo_report_wizard"].new({

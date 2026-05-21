@@ -1,6 +1,7 @@
 from collections import defaultdict
 from datetime import datetime, time
 import logging
+from math import floor
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
@@ -44,6 +45,12 @@ class AbSalesPromoReportLine(models.Model):
         readonly=True,
         aggregator=False,
         help="Difference between total_bill and total_bill_net from BConnect.",
+    )
+    promo_discount = fields.Float(
+        string="Promo Discount",
+        readonly=True,
+        aggregator=False,
+        help="Expected invoice-level discount from the matched local promotion rule.",
     )
     invoice_date = fields.Date(string="Invoice Date", index=True, readonly=True)
     promo_id = fields.Many2one("ab_promo_program", string="Promo", index=True, readonly=True)
@@ -278,11 +285,12 @@ class AbSalesPromoReportWizard(models.TransientModel):
 
             for promo in matching_promos:
                 promo_products = promo_scope_by_id.get(promo.id, self.env["ab_product"])
+                promo_discount = self._promo_discount_for_invoice(grouped_rows, products_by_serial, promo, promo_products)
                 for row in grouped_rows:
                     product = products_by_serial.get(self._row_int(row, "product_eplus_serial"))
                     if not product or product not in promo_products:
                         continue
-                    vals_list.append(self._report_vals_from_row(row, store, product, promo))
+                    vals_list.append(self._report_vals_from_row(row, store, product, promo, promo_discount))
 
         return vals_list
 
@@ -349,7 +357,55 @@ class AbSalesPromoReportWizard(models.TransientModel):
             return False
         return True
 
-    def _report_vals_from_row(self, row, store, product, promo):
+    def _promo_discount_for_invoice(self, rows, products_by_serial, promo, promo_products):
+        promo_rows = [
+            row for row in rows
+            if products_by_serial.get(self._row_int(row, "product_eplus_serial")) in promo_products
+        ]
+        if not promo_rows:
+            return 0.0
+
+        total_qty = sum(self._row_float(row, "qty") for row in promo_rows)
+        need_qty = float(promo.rule_min_qty or 0.0)
+        if need_qty > 0.0 and total_qty + 1e-8 < need_qty:
+            return 0.0
+
+        if promo.apply_disc_on in ("on_order", "specific_products"):
+            pct = max(0.0, min(float(promo.disc_percent or 0.0), 100.0)) / 100.0
+            return sum(self._row_float(row, "total_price") for row in promo_rows) * pct
+
+        if promo.apply_disc_on == "fixed_price":
+            fixed_price = float(promo.fixed_price or 0.0)
+            if fixed_price <= 0.0:
+                return 0.0
+            return sum(
+                max(self._row_float(row, "price") - fixed_price, 0.0) * self._row_float(row, "qty")
+                for row in promo_rows
+            )
+
+        if promo.apply_disc_on == "cheapest_product":
+            need = int(promo.rule_min_qty or 1)
+            if need < 1:
+                need = 1
+            pct = max(0.0, min(float(promo.disc_percent or 0.0), 100000.0)) / 100.0
+            if pct <= 0.0:
+                return 0.0
+
+            units = []
+            for row in promo_rows:
+                qty = int(floor(self._row_float(row, "qty") + 1e-8))
+                if qty <= 0:
+                    continue
+                price = self._row_float(row, "price")
+                if price < 0.0:
+                    continue
+                units.extend([price] * qty)
+            units.sort(reverse=True)
+            return sum(price * pct for index, price in enumerate(units) if (index + 1) % need == 0)
+
+        return 0.0
+
+    def _report_vals_from_row(self, row, store, product, promo, promo_discount):
         total_bill = self._row_float(row, "total_bill")
         total_bill_net = self._row_float(row, "total_bill_net")
         return {
@@ -365,6 +421,7 @@ class AbSalesPromoReportWizard(models.TransientModel):
             "total_invoice_after_discount": self._row_float(row, "total_bill_after_disc"),
             "total_invoice_after_promo": total_bill_net,
             "total_compensation": total_bill - total_bill_net,
+            "promo_discount": promo_discount,
             "invoice_date": self._row_date(row, "invoice_date"),
             "promo_id": promo.id,
         }

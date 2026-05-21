@@ -16,6 +16,7 @@
                     <field name="total_invoice"/>
                     <field name="total_invoice_after_promo"/>
                     <field name="total_compensation"/>
+                    <field name="promo_discount"/>
                     <field name="invoice_date"/>
                     <field name="promo_id"/>
                     <field name="promo_start"/>
@@ -55,7 +56,6 @@
                     <field name="store_id" type="row"/>
                     <field name="invoice_date" type="col"/>
                     <field name="qty" type="measure"/>
-                    <field name="total_price" type="measure"/>
                     <field name="total_price" type="measure"/>
                 </pivot>
             </field>
