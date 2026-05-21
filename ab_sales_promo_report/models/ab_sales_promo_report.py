@@ -285,7 +285,13 @@ class AbSalesPromoReportWizard(models.TransientModel):
 
             for promo in matching_promos:
                 promo_products = promo_scope_by_id.get(promo.id, self.env["ab_product"])
-                promo_discount = self._promo_discount_for_invoice(grouped_rows, products_by_serial, promo, promo_products)
+                promo_discount = self._promo_discount_for_invoice(
+                    grouped_rows,
+                    products_by_serial,
+                    store,
+                    promo,
+                    promo_products,
+                )
                 for row in grouped_rows:
                     product = products_by_serial.get(self._row_int(row, "product_eplus_serial"))
                     if not product or product not in promo_products:
@@ -357,7 +363,11 @@ class AbSalesPromoReportWizard(models.TransientModel):
             return False
         return True
 
-    def _promo_discount_for_invoice(self, rows, products_by_serial, promo, promo_products):
+    def _promo_discount_for_invoice(self, rows, products_by_serial, store, promo, promo_products):
+        sales_logic_discount = self._promo_discount_with_sales_logic(rows, products_by_serial, store, promo)
+        if sales_logic_discount is not None:
+            return sales_logic_discount
+
         promo_rows = [
             row for row in rows
             if products_by_serial.get(self._row_int(row, "product_eplus_serial")) in promo_products
@@ -404,6 +414,53 @@ class AbSalesPromoReportWizard(models.TransientModel):
             return sum(price * pct for index, price in enumerate(units) if (index + 1) % need == 0)
 
         return 0.0
+
+    def _promo_discount_with_sales_logic(self, rows, products_by_serial, store, promo):
+        line_commands = []
+        source_rows = []
+        for row in rows:
+            product = products_by_serial.get(self._row_int(row, "product_eplus_serial"))
+            qty = self._row_float(row, "qty")
+            if not product or qty <= 0.0:
+                continue
+            line_commands.append((0, 0, {
+                "product_id": product.id,
+                "qty_str": str(qty),
+                "sell_price": self._row_float(row, "price"),
+                "uom_id": product.uom_id.id if product.uom_id else False,
+            }))
+            source_rows.append(row)
+
+        if not line_commands:
+            return 0.0
+
+        try:
+            header = self.env["ab_sales_header"].with_context(force_program_effective=True).new({
+                "store_id": store.id,
+                "applied_program_ids": [(6, 0, [promo.id])],
+                "line_ids": line_commands,
+            })
+            for line, row in zip(header.line_ids, source_rows):
+                line.qty_str = str(self._row_float(row, "qty"))
+                line._compute_qty()
+                line.sell_price = self._row_float(row, "price")
+            products = header.line_ids.mapped("product_id")
+            amount_total = sum(
+                float(line.qty or 0.0) * float(line.sell_price or 0.0)
+                for line in header.line_ids
+            )
+            discount = sum(
+                float(header._discount_for_program_on_product(promo, product) or 0.0)
+                for product in products
+            )
+            return min(discount, amount_total)
+        except Exception as ex:
+            _logger.warning(
+                "Falling back to report promo discount calculation for promo %s: %r",
+                promo.id,
+                ex,
+            )
+            return None
 
     def _report_vals_from_row(self, row, store, product, promo, promo_discount):
         total_bill = self._row_float(row, "total_bill")
