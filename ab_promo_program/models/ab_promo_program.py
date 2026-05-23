@@ -195,6 +195,9 @@ class AbPromoProgram(models.Model):
             elif rec.apply_disc_on == 'fixed_price':
                 rec.rule_text = _(
                     f"Buy {rec.rule_min_qty} with price upto {fixed_price} LE per item.")
+            elif rec.apply_disc_on == 'specific_products':
+                rec.rule_text = _(
+                    f"Buy {rec.rule_min_qty - 1}, get {int(rec.disc_percent)}% off on specific product.")
             else:
                 rec.rule_text = _(f"Buy {rule_min_amount_msg} get {int(disc_perc)}% on order")
 
