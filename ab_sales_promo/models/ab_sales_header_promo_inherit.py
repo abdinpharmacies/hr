@@ -140,6 +140,9 @@ class AbSalesHeaderPromo(models.Model):
         'applied_program_ids',
         'applied_program_ids.disc_percent',
         'applied_program_ids.apply_disc_on',
+        'applied_program_ids.product_ids',
+        'applied_program_ids.rule_min_qty',
+        'applied_program_ids.rule_products_domain',
         'applied_program_ids.disc_specific_product_ids',
         'line_ids.product_id', 'line_ids.sell_price', 'line_ids.qty',
     )
@@ -273,19 +276,24 @@ class AbSalesHeaderPromo(models.Model):
 
             # نطاق المنتجات اللي يتطبق عليها الخصم فعلياً
             scope = h._program_discount_products(program)
-            need_qty = float(program.rule_min_qty or 0.0)
-
-            # احسب إجمالي الكمية في النطاق
-            total_scope_qty = 0.0
-            if scope:
-                for line in h.line_ids:
-                    if line.product_id in scope and (line.qty or 0.0) > 0:
-                        total_scope_qty += h._line_qty_in_program_uom(line, program)
-
             # هل ينفع نطبق العرض أوتوماتيك؟
-            # - لو مفيش نطاق: اعتبره دايماً متاح (أو غيّرها حسب اللوجيك عندك)
-            # - لو rule_min_qty <= 0: مفيش حد أدنى
-            if not scope or need_qty <= 0.0 or (total_scope_qty + 1e-8 >= need_qty):
+            if program.apply_disc_on == 'specific_products':
+                meets_min_qty = h._specific_products_meets_min_qty(program)
+            else:
+                need_qty = float(program.rule_min_qty or 0.0)
+
+                # احسب إجمالي الكمية في النطاق
+                total_scope_qty = 0.0
+                if scope:
+                    for line in h.line_ids:
+                        if line.product_id in scope and (line.qty or 0.0) > 0:
+                            total_scope_qty += h._line_qty_in_program_uom(line, program)
+
+                # - لو مفيش نطاق: اعتبره دايماً متاح (أو غيّرها حسب اللوجيك عندك)
+                # - لو rule_min_qty <= 0: مفيش حد أدنى
+                meets_min_qty = not scope or need_qty <= 0.0 or (total_scope_qty + 1e-8 >= need_qty)
+
+            if meets_min_qty:
                 # ينفع نطبق البرنامج
                 h.applied_program_ids = [(6, 0, [program.id])]
             else:
@@ -450,7 +458,7 @@ class AbSalesHeaderPromo(models.Model):
         Compute discount contributed by `program` if we restrict its effect to `product` only.
         Ignores taxes. Supports:
           - on_order:        pct * subtotal(product)
-          - specific_products: pct * subtotal(product) (only if product in specific list)
+          - specific_products: pct * one eligible discounted unit
           - fixed_price:     if current unit price > fixed_price:
                                 discount += (current_price - fixed_price) * qty
           - cheapest_product: pct * cheapest_unit(product), gated by qty >= need
@@ -461,6 +469,11 @@ class AbSalesHeaderPromo(models.Model):
         if pct <= 0.0 and program.apply_disc_on != 'fixed_price':
             # في fixed_price إحنا بنستخدم fixed_price مش disc_percent
             return 0.0
+
+        if program.apply_disc_on == 'specific_products':
+            if not self._specific_products_meets_min_qty(program):
+                return 0.0
+            return self._specific_products_discount_for_product(program, product, pct)
 
         scope = self._program_discount_products(program)
         if not scope or product not in scope:
@@ -603,6 +616,89 @@ class AbSalesHeaderPromo(models.Model):
             return scope
         return Product.browse()
 
+    def _specific_products_trigger_products(self, program):
+        Product = self.env['ab_product']
+        scope = program.product_ids
+        if not scope and program.rule_products_domain:
+            try:
+                dom = safe_eval(program.rule_products_domain, {})
+                scope = Product.search(dom)
+            except Exception:
+                scope = Product.browse()
+        return scope
+
+    def _specific_products_qty_state(self, program):
+        self.ensure_one()
+        trigger_scope = self._specific_products_trigger_products(program)
+        discount_scope = program.disc_specific_product_ids
+        trigger_qty = 0.0
+        discount_qty = 0.0
+        for line in self.line_ids:
+            if not line.product_id or (line.qty or 0.0) <= 0:
+                continue
+            qty = self._line_qty_in_program_uom(line, program)
+            if line.product_id in trigger_scope:
+                trigger_qty += qty
+            if line.product_id in discount_scope:
+                discount_qty += qty
+        return trigger_scope, discount_scope, trigger_qty, discount_qty
+
+    def _specific_products_meets_min_qty(self, program):
+        self.ensure_one()
+        need_qty = float(program.rule_min_qty or 0.0)
+        if need_qty <= 0.0:
+            return True
+        trigger_scope, discount_scope, trigger_qty, discount_qty = self._specific_products_qty_state(program)
+        if not discount_scope:
+            return False
+        if not trigger_scope:
+            return bool(discount_qty + 1e-8 >= need_qty)
+        return bool(trigger_qty + 1e-8 >= max(need_qty - 1.0, 0.0) and discount_qty + 1e-8 >= 1.0)
+
+    def _specific_products_missing_qty(self, program):
+        self.ensure_one()
+        need_qty = float(program.rule_min_qty or 0.0)
+        if need_qty <= 0.0:
+            return 0.0
+        trigger_scope, discount_scope, trigger_qty, discount_qty = self._specific_products_qty_state(program)
+        if not discount_scope:
+            return need_qty
+        if not trigger_scope:
+            remainder = floor(discount_qty) % need_qty
+            if remainder <= 1e-8:
+                return 0.0
+            return need_qty - remainder
+        missing_trigger = max(0.0, max(need_qty - 1.0, 0.0) - floor(trigger_qty))
+        missing_discount = max(0.0, 1.0 - floor(discount_qty))
+        return missing_trigger + missing_discount
+
+    def _specific_products_reward_unit(self, program):
+        self.ensure_one()
+        if not self._specific_products_meets_min_qty(program):
+            return False, 0.0
+        discount_scope = program.disc_specific_product_ids
+        candidates = []
+        for line in self.line_ids:
+            if line.product_id not in discount_scope or (line.qty or 0.0) <= 0:
+                continue
+            units = int(floor(self._line_qty_in_program_uom(line, program) + 1e-8))
+            if units <= 0:
+                continue
+            price = float(line.sell_price or 0.0)
+            if price <= 0.0:
+                continue
+            candidates.append((price, line.product_id.id, line.product_id))
+        if not candidates:
+            return False, 0.0
+        price, _product_id, product = sorted(candidates, key=lambda item: (item[0], item[1]))[0]
+        return product, price
+
+    def _specific_products_discount_for_product(self, program, product, pct):
+        reward_product, reward_price = self._specific_products_reward_unit(program)
+        if not reward_product or reward_product != product:
+            return 0.0
+        return reward_price * pct
+
     # --- NEW: visibility scope (used by available list) ---
     def _program_visibility_products(self, program):
         """Products that make this program appear as 'available'."""
@@ -648,16 +744,21 @@ class AbSalesHeaderPromo(models.Model):
 
         scope = self._program_discount_products(program)
         need_qty = float(program.rule_min_qty or 0.0)
-        if need_qty > 0 and scope:
-            total_scope_qty = sum(
-                self._line_qty_in_program_uom(l, program)
-                for l in lines
-                if l.product_id in scope and (l.qty or 0.0) > 0
-            )
-            if total_scope_qty + 1e-8 < need_qty:
-                raise ValidationError(_(
-                    "Promotion '%s' requires at least %s unit(s) in the invoice scope."
-                ) % (program.display_name, int(need_qty)))
+        if program.apply_disc_on == 'specific_products':
+            meets_min_qty = self._specific_products_meets_min_qty(program)
+        else:
+            meets_min_qty = True
+            if need_qty > 0 and scope:
+                total_scope_qty = sum(
+                    self._line_qty_in_program_uom(l, program)
+                    for l in lines
+                    if l.product_id in scope and (l.qty or 0.0) > 0
+                )
+                meets_min_qty = total_scope_qty + 1e-8 >= need_qty
+        if need_qty > 0 and not meets_min_qty:
+            raise ValidationError(_(
+                "Promotion '%s' requires at least %s unit(s) in the invoice scope."
+            ) % (program.display_name, int(need_qty)))
 
         discounts_by_product_id = {}
         for product in lines.product_id:
@@ -715,20 +816,31 @@ class AbSalesHeaderPromo(models.Model):
 
         for program in self.applied_program_ids.filtered(lambda p: self._program_is_effective(p)):
             # 1) Missing-quantity warning (based on DISCOUNT scope)
-            disc_scope = self._program_discount_products(program)
-            if disc_scope:
-                need = int(program.rule_min_qty or 0)
-                if need > 0:
-                    units = self._scope_units(disc_scope, program)  # expanded & sorted units in discount scope
-                    r = len(units) % need
-                    missing = (need - r) % need  # 0 if already aligned
-                    if missing:
-                        messages.append(
-                            _(
-                                "Customer needs <b>%s</b> more unit(s) to unlock promotion <b>%s</b>.",
-                                missing, program.display_name
-                            )
+            if program.apply_disc_on == 'specific_products':
+                missing = self._specific_products_missing_qty(program)
+                if missing:
+                    messages.append(
+                        _(
+                            "Customer needs <b>%s</b> more unit(s) to unlock promotion <b>%s</b>.",
+                            int(missing) if float(missing).is_integer() else missing,
+                            program.display_name
                         )
+                    )
+            else:
+                disc_scope = self._program_discount_products(program)
+                if disc_scope:
+                    need = int(program.rule_min_qty or 0)
+                    if need > 0:
+                        units = self._scope_units(disc_scope, program)  # expanded & sorted units in discount scope
+                        r = len(units) % need
+                        missing = (need - r) % need  # 0 if already aligned
+                        if missing:
+                            messages.append(
+                                _(
+                                    "Customer needs <b>%s</b> more unit(s) to unlock promotion <b>%s</b>.",
+                                    missing, program.display_name
+                                )
+                            )
 
             # 2) Discounted-products presence warning (only for specific_products)
             if program.apply_disc_on == 'specific_products':

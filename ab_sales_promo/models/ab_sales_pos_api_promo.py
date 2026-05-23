@@ -65,9 +65,12 @@ class AbSalesPosApi(models.TransientModel):
             if len(progs) != 1:
                 return self.env["ab_promo_program"].browse()
             program = progs[0]
-            if not _program_meets_min_qty(header, program):
-                header.applied_program_ids = [(6, 0, [])]
-                return self.env["ab_promo_program"].browse()
+            if program.apply_disc_on == "specific_products":
+                if not header._specific_products_meets_min_qty(program):
+                    header.applied_program_ids = [(6, 0, [])]
+                    return self.env["ab_promo_program"].browse()
+                header.applied_program_ids = [(6, 0, [program.id])]
+                return program
             scope = header._program_discount_products(program)
             need_qty = float(program.rule_min_qty or 0.0)
             total_scope_qty = 0.0
@@ -83,6 +86,8 @@ class AbSalesPosApi(models.TransientModel):
                 return self.env["ab_promo_program"].browse()
 
         def _program_meets_min_qty(header, program):
+            if program.apply_disc_on == "specific_products":
+                return header._specific_products_meets_min_qty(program)
             scope = header._program_discount_products(program)
             need_qty = float(program.rule_min_qty or 0.0)
             if not scope or need_qty <= 0.0:
@@ -103,6 +108,8 @@ class AbSalesPosApi(models.TransientModel):
             return f"{num:.3f}".rstrip("0").rstrip(".")
 
         def _missing_qty_to_next(header, program):
+            if program.apply_disc_on == "specific_products":
+                return header._specific_products_missing_qty(program)
             scope = header._program_discount_products(program)
             need_qty = float(program.rule_min_qty or 0.0)
             if not scope or need_qty <= 0.0:
