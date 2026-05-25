@@ -13,10 +13,10 @@ const SAFE_QTY_RE = /^[0-9+\-*/().\s]+$/;
 const MIN_WINDOW_WIDTH = 720;
 const MIN_WINDOW_HEIGHT = 520;
 const TRANSFER_TYPE_OPTIONS = [
-    {value: "1", label: "1 - ÏæÑÉ ÑæÇßÏ ÑÆíÓíÉ"},
-    {value: "2", label: "2 - ÏæÑÉ ÑæÇßÏ ãÕÛÑÉ"},
-    {value: "3", label: "3 - ÏæÑÉ ÇáÞÑíÈ ãä ÇäÊåÇÁ ÇáÕáÇÍíÉ"},
-    {value: "4", label: "4 - ÇÎÑì"},
+    {value: "1", label: "1 - دورة رواكد رئيسية"},
+    {value: "2", label: "2 - دورة رواكد مصغرة"},
+    {value: "3", label: "3 - دورة القريب من انتهاء الصلاحية"},
+    {value: "4", label: "4 - اخرى"},
 ];
 
 const getViewportRect = () => {
