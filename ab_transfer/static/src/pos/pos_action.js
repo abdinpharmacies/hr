@@ -12,6 +12,12 @@ const DEFAULT_QTY = "1";
 const SAFE_QTY_RE = /^[0-9+\-*/().\s]+$/;
 const MIN_WINDOW_WIDTH = 720;
 const MIN_WINDOW_HEIGHT = 520;
+const TRANSFER_TYPE_OPTIONS = [
+    {value: "1", label: "1 - ÏæÑÉ ÑæÇßÏ ÑÆíÓíÉ"},
+    {value: "2", label: "2 - ÏæÑÉ ÑæÇßÏ ãÕÛÑÉ"},
+    {value: "3", label: "3 - ÏæÑÉ ÇáÞÑíÈ ãä ÇäÊåÇÁ ÇáÕáÇÍíÉ"},
+    {value: "4", label: "4 - ÇÎÑì"},
+];
 
 const getViewportRect = () => {
     if (typeof window === "undefined") {
@@ -153,6 +159,10 @@ class AbTransferPosAction extends Component {
         return draft.lines.find((line) => line.id === this.state.selectedLineId) || draft.lines[0] || null;
     }
 
+    get transferTypeOptions() {
+        return TRANSFER_TYPE_OPTIONS;
+    }
+
     lineUomValue(line) {
         if (!line?.uom_id) {
             return false;
@@ -212,8 +222,8 @@ class AbTransferPosAction extends Component {
                     ...(draft.header || {}),
                     ...(
                         allowedStoreIds.length
-                            && draft.header?.from_store_id
-                            && !allowedStoreIds.includes(parseInt(draft.header.from_store_id, 10))
+                        && draft.header?.from_store_id
+                        && !allowedStoreIds.includes(parseInt(draft.header.from_store_id, 10))
                             ? {
                                 from_store_id: defaultStore.id || false,
                                 from_store_name: defaultStore.name || "",
@@ -224,6 +234,8 @@ class AbTransferPosAction extends Component {
                     user_name: user.name || "",
                     employee_delivery_id: false,
                     employee_delivery_name: "",
+                    transfer_type: draft.header?.transfer_type || draft.header?.notes_type || "",
+                    notes: draft.header?.notes || "",
                 },
             }));
             this.state.currentDraftId = this.state.drafts[0]?.id || null;
@@ -249,6 +261,7 @@ class AbTransferPosAction extends Component {
             user_name: user.name || "",
             employee_delivery_id: false,
             employee_delivery_name: "",
+            transfer_type: "",
             notes: "",
         };
     }
@@ -395,6 +408,15 @@ class AbTransferPosAction extends Component {
             return;
         }
         draft.header.notes = ev.target.value || "";
+        this._touchCurrentDraft();
+    }
+
+    onTransferTypeChange(ev) {
+        const draft = this.currentDraft;
+        if (!draft) {
+            return;
+        }
+        draft.header.transfer_type = ev.target.value || "";
         this._touchCurrentDraft();
     }
 
@@ -583,7 +605,7 @@ class AbTransferPosAction extends Component {
         const exp = String(row?.exp_date || "").split(" ")[0] || "-";
         const qty = this.formatQty(row?.qty || 0);
         const price = this.formatQty(row?.price || 0);
-        return `#${index + 1} | Class ${row?.source_id || 0} | Exp ${exp} | Qty ${qty} | Price ${price}`;
+        return `#${row?.source_id || 0} | Qty ${qty} | Price ${price}`;
     }
 
     async submitCurrentDraft() {
@@ -603,6 +625,10 @@ class AbTransferPosAction extends Component {
             this.notification.add("User is required.", {type: "warning"});
             return;
         }
+        if (!draft.header.transfer_type) {
+            this.notification.add("Transfer type is required.", {type: "warning"});
+            return;
+        }
         if (!draft.lines.length) {
             this.notification.add("Add at least one product.", {type: "warning"});
             return;
@@ -615,6 +641,7 @@ class AbTransferPosAction extends Component {
                     from_store_id: draft.header.from_store_id,
                     to_store_id: draft.header.to_store_id,
                     user_id: draft.header.user_id,
+                    transfer_type: draft.header.transfer_type || "",
                     notes: draft.header.notes || "",
                 },
                 lines: draft.lines.map((line) => ({

@@ -313,6 +313,12 @@
     gap: 8px;
 }
 
+.o_ab_transfer_pos_transfer_notes_grid {
+    display: grid;
+    grid-template-columns: minmax(220px, 0.35fr) minmax(0, 0.65fr);
+    gap: 14px;
+}
+
 .o_ab_transfer_pos_field label,
 .o_ab_transfer_pos_detail_item .label {
     font-size: 0.85rem;
@@ -575,6 +581,10 @@
     }
 
     .o_ab_transfer_pos_header_grid {
+        grid-template-columns: 1fr;
+    }
+
+    .o_ab_transfer_pos_transfer_notes_grid {
         grid-template-columns: 1fr;
     }
 

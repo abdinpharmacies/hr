@@ -8,6 +8,8 @@ class AbTransferPosApi(models.TransientModel):
     _name = "ab_transfer_pos_api"
     _description = "Transfer POS API"
 
+    _transfer_types = {"1", "2", "3", "4"}
+
     @api.model
     def _require_models(self, *model_names):
         missing = [model_name for model_name in model_names if model_name not in self.env.registry]
@@ -19,6 +21,13 @@ class AbTransferPosApi(models.TransientModel):
         self._require_models(model_name)
         model_fields = self.env[model_name]._fields
         return {key: value for key, value in (vals or {}).items() if key in model_fields}
+
+    @api.model
+    def _format_transfer_notes(self, transfer_type, notes):
+        transfer_type = str(transfer_type or "").strip()
+        if transfer_type not in self._transfer_types:
+            raise UserError(_("Transfer type is required."))
+        return "%s %s" % (transfer_type, str(notes or ""))
 
     @api.model
     def _default_from_store(self):
@@ -285,8 +294,13 @@ class AbTransferPosApi(models.TransientModel):
         if not payload or not isinstance(payload, dict):
             raise UserError(_("Invalid payload."))
 
-        header_vals = self._filter_vals("ab_transfer_header", payload.get("header") or {})
+        raw_header_vals = payload.get("header") or {}
+        header_vals = self._filter_vals("ab_transfer_header", raw_header_vals)
         line_vals = payload.get("lines") or []
+        header_vals["notes"] = self._format_transfer_notes(
+            raw_header_vals.get("transfer_type") or raw_header_vals.get("notes_type"),
+            raw_header_vals.get("notes"),
+        )
 
         if not header_vals.get("from_store_id"):
             default_store = self._default_from_store()

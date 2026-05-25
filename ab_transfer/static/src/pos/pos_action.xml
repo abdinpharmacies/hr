@@ -165,12 +165,26 @@
                             </div>
                         </div>
 
-                        <div class="o_ab_transfer_pos_field">
-                            <label>Notes</label>
-                            <textarea class="form-control"
-                                      rows="2"
-                                      t-att-value="currentDraft.header.notes || ''"
-                                      t-on-input="onNotesInput"/>
+                        <div class="o_ab_transfer_pos_transfer_notes_grid">
+                            <div class="o_ab_transfer_pos_field">
+                                <label>Transfer Type</label>
+                                <select class="form-select"
+                                        required="required"
+                                        t-att-value="currentDraft.header.transfer_type || ''"
+                                        t-on-change="onTransferTypeChange">
+                                    <option value="">Select...</option>
+                                    <t t-foreach="transferTypeOptions" t-as="option" t-key="option.value">
+                                        <option t-att-value="option.value" t-esc="option.label"/>
+                                    </t>
+                                </select>
+                            </div>
+                            <div class="o_ab_transfer_pos_field">
+                                <label>Notes</label>
+                                <textarea class="form-control"
+                                          rows="2"
+                                          t-att-value="currentDraft.header.notes || ''"
+                                          t-on-input="onNotesInput"/>
+                            </div>
                         </div>
                     </section>
 
