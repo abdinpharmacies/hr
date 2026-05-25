@@ -32,6 +32,12 @@
                     <field name="net_amount" optional="show"/>
                     <field name="unavailable_reason" optional="show"/>
                     <field name="unavailable_reason_other" optional="show"/>
+                    <field name="employee_id" optional="show"/>
+                    <field name="create_uid" optional="show"/>
+                    <field name="create_date" optional="show"/>
+                    <field name="write_uid" optional="show"/>
+                    <field name="write_date" optional="show"/>
+
                 </list>
             </field>
         </record>
