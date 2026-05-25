@@ -30,6 +30,12 @@ class AbdinSalesLines(models.Model):
         help="Structured inventory data: {'data': [...]}",
     )
 
+    customer_id = fields.Many2one(related='header_id.customer_id')
+    customer_phone = fields.Char(related='header_id.customer_phone')
+    customer_address = fields.Char(related='header_id.bill_customer_address')
+    customer_name = fields.Char(related='header_id.bill_customer_name')
+    invoice_number = fields.Integer(related='header_id.eplus_serial')
+
     balance = fields.Float(
         compute='_compute_inventory_data',
         string='Total Balance',

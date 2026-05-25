@@ -64,12 +64,6 @@
         </record>
 
 
-        <menuitem id="ab_sales_reports_sales_details_menu"
-                  name="Sales Details"
-                  parent="ab_sales_reports_menu"
-                  action="ab_sales_line_action"
-                  sequence="1"/>
-
         <menuitem id="ab_sales_reports_unavailable_reason_menu"
                   name="Unvailable Product Reason"
                   parent="ab_sales_reports_menu"
