@@ -4,6 +4,7 @@ import {registry} from "@web/core/registry";
 import {Component, onMounted, onWillStart, useRef, useState} from "@odoo/owl";
 import {useService} from "@web/core/utils/hooks";
 import {AbSalesBillWizardPrintDialog} from "./print_dialog";
+import {ABMany2many} from "@ab_widgets/ab_many2many";
 
 const openBillWizardPrintWindow = (html, format = "a4", {focus = true} = {}) => {
     const specs = format === "pos_80mm" ? "width=360,height=900" : "width=900,height=720";
@@ -57,6 +58,7 @@ const findPrinterById = (records, printerId) => {
 
 class AbSalesBillWizardAction extends Component {
     static template = "ab_sales.BillWizardAction";
+    static components = {ABMany2many};
 
     setup() {
         this.orm = useService("orm");
@@ -70,6 +72,7 @@ class AbSalesBillWizardAction extends Component {
         this.state = useState({
             filters: {
                 productQuery: "",
+                productSelection: [],
                 customerQuery: "",
                 eplusSerial: "",
                 dateStart: "",
@@ -100,6 +103,8 @@ class AbSalesBillWizardAction extends Component {
         });
 
         this.onFilterInput = this.onFilterInput.bind(this);
+        this.onProductSelectionUpdate = this.onProductSelectionUpdate.bind(this);
+        this.productSelectionDomain = this.productSelectionDomain.bind(this);
         this.onFilterKeydown = this.onFilterKeydown.bind(this);
         this.applyFilters = this.applyFilters.bind(this);
         this.resetFilters = this.resetFilters.bind(this);
@@ -123,14 +128,19 @@ class AbSalesBillWizardAction extends Component {
             await this.loadBills();
         });
         onMounted(() => {
-            this.productSearchInputRef.el?.focus?.();
+            const input = this.productSearchInputRef.el?.querySelector?.("input");
+            input?.focus?.();
         });
     }
 
     _searchPayload(page = null) {
         const targetPage = Math.max(1, parseInt(page || this.state.pagination.page || 1, 10) || 1);
+        const productIds = (this.state.filters.productSelection || [])
+            .map((row) => parseInt(row?.id || 0, 10) || 0)
+            .filter((id) => id > 0);
         return {
             product_query: (this.state.filters.productQuery || "").trim(),
+            product_ids: productIds,
             customer_query: (this.state.filters.customerQuery || "").trim(),
             eplus_serial: (this.state.filters.eplusSerial || "").trim(),
             date_start: this.state.filters.dateStart || false,
@@ -303,6 +313,17 @@ class AbSalesBillWizardAction extends Component {
         this.state.filters[filterKey] = ev.target.value || "";
     }
 
+    onProductSelectionUpdate(value) {
+        this.state.filters.productSelection = Array.isArray(value) ? value : [];
+    }
+
+    productSelectionDomain() {
+        const ids = (this.state.filters.productSelection || [])
+            .map((row) => parseInt(row?.id || 0, 10) || 0)
+            .filter((id) => id > 0);
+        return ids.length ? [["id", "not in", ids]] : [];
+    }
+
     onFilterKeydown(ev) {
         if (ev.key !== "Enter") {
             return;
@@ -317,6 +338,7 @@ class AbSalesBillWizardAction extends Component {
 
     async resetFilters() {
         this.state.filters.productQuery = "";
+        this.state.filters.productSelection = [];
         this.state.filters.customerQuery = "";
         this.state.filters.eplusSerial = "";
         this.state.filters.dateStart = "";

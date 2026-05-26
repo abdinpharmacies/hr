@@ -15,6 +15,25 @@ class AbProduct(models.Model):
     has_balance = fields.Boolean(compute='_compute_has_balance', search='_search_has_balance')
     has_pos_balance = fields.Boolean(compute='_compute_has_pos_balance', search='_search_has_pos_balance')
 
+    @api.model
+    def _search_display_name(self, operator, value):
+        if not self.env.context.get("ab_bill_wizard_product_search"):
+            return super()._search_display_name(operator, value)
+
+        product_query = " ".join(str(value or "").strip().split())
+        if not product_query:
+            return super()._search_display_name(operator, value)
+
+        exact_code_products = self.search([("code", "=ilike", product_query)], limit=400)
+        if exact_code_products:
+            return [("id", "in", exact_code_products.ids)]
+
+        query_like = "%" + product_query.replace("*", "%").replace(" ", "%") + "%"
+        domain = fields.Domain("name", "=ilike", query_like)
+        if "product_card_name" in self._fields:
+            domain |= fields.Domain("product_card_name", "=ilike", query_like)
+        return list(domain)
+
     def _context_pos_store_id(self):
         store_id = (
                 self.env.context.get('pos_store_id')

@@ -21,21 +21,53 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         return "%" + value.replace("*", "%").replace(" ", "%") + "%"
 
     @api.model
-    def _bill_wizard_domain(self, product_query="", customer_query="", date_start=False, date_end=False,
-                            eplus_serial=""):
+    def _bill_wizard_product_ids(self, product_query="", product_ids=None):
+        if isinstance(product_ids, (int, str)):
+            product_ids = [product_ids]
+        elif not isinstance(product_ids, (list, tuple, set)):
+            product_ids = []
+
+        normalized_ids = []
+        seen_ids = set()
+        for product_id in product_ids or []:
+            if isinstance(product_id, dict):
+                product_id = product_id.get("id")
+            try:
+                product_id = int(product_id or 0)
+            except Exception:
+                product_id = 0
+            if product_id and product_id not in seen_ids:
+                normalized_ids.append(product_id)
+                seen_ids.add(product_id)
+        if normalized_ids:
+            return self.env["ab_product"].browse(normalized_ids).exists().ids
+
+        product_query = " ".join(str(product_query or "").strip().split())
+        if not product_query:
+            return []
+
+        Product = self.env["ab_product"]
+        products = Product.search([("code", "=ilike", product_query)], limit=400)
+        if products:
+            return products.ids
+
+        query_like = self._bill_wizard_like(product_query)
+        product_domain = fields.Domain("name", "=ilike", query_like)
+        if "product_card_name" in Product._fields:
+            product_domain |= fields.Domain("product_card_name", "=ilike", query_like)
+        return Product.search(list(product_domain), limit=400).ids
+
+    @api.model
+    def _bill_wizard_domain(self, product_query="", product_ids=None, customer_query="", date_start=False,
+                            date_end=False, eplus_serial=""):
         domain = fields.Domain("status", "in", ["pending", "saved"])
         is_search = False
 
         product_query = " ".join(str(product_query or "").strip().split())
-        if product_query:
+        has_product_filter = bool(product_query or product_ids)
+        product_ids = self._bill_wizard_product_ids(product_query=product_query, product_ids=product_ids)
+        if has_product_filter:
             is_search = True
-            query_like = self._bill_wizard_like(product_query)
-            Product = self.env["ab_product"]
-            product_domain = fields.Domain("code", "=ilike", product_query) | fields.Domain("name", "=ilike",
-                                                                                            query_like)
-            if "product_card_name" in Product._fields:
-                product_domain |= fields.Domain("product_card_name", "=ilike", query_like)
-            product_ids = Product.search(list(product_domain), limit=400).ids
             if not product_ids:
                 domain &= fields.Domain("id", "=", 0)
             else:
@@ -1226,6 +1258,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     def _bill_wizard_return_domain(
             self,
             product_query="",
+            product_ids=None,
             customer_query="",
             date_start=False,
             date_end=False,
@@ -1235,15 +1268,10 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         is_search = False
 
         product_query = " ".join(str(product_query or "").strip().split())
-        if product_query:
+        has_product_filter = bool(product_query or product_ids)
+        product_ids = self._bill_wizard_product_ids(product_query=product_query, product_ids=product_ids)
+        if has_product_filter:
             is_search = True
-            query_like = self._bill_wizard_like(product_query)
-            Product = self.env["ab_product"]
-            product_domain = fields.Domain("code", "=ilike", product_query) | fields.Domain("name", "=ilike",
-                                                                                            query_like)
-            if "product_card_name" in Product._fields:
-                product_domain |= fields.Domain("product_card_name", "=ilike", query_like)
-            product_ids = Product.search(list(product_domain), limit=400).ids
             if not product_ids:
                 domain &= fields.Domain("id", "=", 0)
             else:
@@ -1326,13 +1354,14 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             date_start=False,
             date_end=False,
             eplus_serial="",
+            product_ids=None,
             page=1,
             per_page=20,
             query="",
             limit=0,
     ):
         legacy_query = (query or "").strip()
-        if legacy_query and not any([product_query, customer_query, date_start, date_end, eplus_serial]):
+        if legacy_query and not any([product_query, product_ids, customer_query, date_start, date_end, eplus_serial]):
             if legacy_query.isdigit():
                 eplus_serial = legacy_query
             else:
@@ -1340,6 +1369,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
         domain, is_search = self._bill_wizard_domain(
             product_query=product_query,
+            product_ids=product_ids,
             customer_query=customer_query,
             date_start=date_start,
             date_end=date_end,
@@ -1347,6 +1377,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         )
         return_domain, return_is_search = self._bill_wizard_return_domain(
             product_query=product_query,
+            product_ids=product_ids,
             customer_query=customer_query,
             date_start=date_start,
             date_end=date_end,
@@ -1405,6 +1436,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             "is_search": bool(is_search),
             "filters": {
                 "product_query": (product_query or "").strip(),
+                "product_ids": self._bill_wizard_product_ids(product_ids=product_ids),
                 "customer_query": (customer_query or "").strip(),
                 "date_start": date_start or False,
                 "date_end": date_end or False,

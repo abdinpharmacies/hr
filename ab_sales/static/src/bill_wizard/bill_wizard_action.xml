@@ -75,15 +75,23 @@
                     </div>
                 </div>
                 <div class="o_ab_sales_bill_wizard_filters">
-                    <div class="o_ab_sales_bill_wizard_filter">
+                    <div class="o_ab_sales_bill_wizard_filter o_ab_sales_bill_wizard_filter_product"
+                         t-ref="productSearchInput">
                         <label class="form-label mb-1">Product</label>
-                        <input class="form-control form-control-sm"
-                               t-ref="productSearchInput"
-                               type="text"
-                               placeholder="Code or part of product name"
-                               t-att-value="state.filters.productQuery"
-                               t-on-input="(ev) => onFilterInput('productQuery', ev)"
-                               t-on-keydown="onFilterKeydown"/>
+                        <ABMany2many
+                                relation="'ab_product'"
+                                value="state.filters.productSelection"
+                                onUpdate="onProductSelectionUpdate"
+                                placeholder="'Exact code, then product name'"
+                                domain="productSelectionDomain"
+                                context="{ab_bill_wizard_product_search: true}"
+                                canCreate="false"
+                                canCreateEdit="false"
+                                canQuickCreate="false"
+                                canOpen="false"
+                                canWrite="false"
+                                string="'Products'"
+                        />
                     </div>
                     <div class="o_ab_sales_bill_wizard_filter">
                         <label class="form-label mb-1">Customer</label>

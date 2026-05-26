@@ -35,13 +35,32 @@
 
 .o_ab_sales_bill_wizard_filters {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr) 180px 150px 150px auto;
+  grid-template-columns: minmax(260px, 1.4fr) minmax(180px, 1fr) 180px 150px 150px auto;
   gap: 10px;
   align-items: end;
 }
 
 .o_ab_sales_bill_wizard_filter {
   min-width: 0;
+}
+
+.o_ab_sales_bill_wizard_filter_product {
+  min-width: 260px;
+}
+
+.o_ab_sales_bill_wizard_filter_product .o_ab_many2many_tags {
+  min-height: 31px;
+  padding: 3px 0;
+}
+
+.o_ab_sales_bill_wizard_filter_product .o_ab_many2many_tags .badge {
+  max-width: 100%;
+}
+
+.o_ab_sales_bill_wizard_filter_product .o_ab_many2many_tags .badge > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .o_ab_sales_bill_wizard_filter_actions {
