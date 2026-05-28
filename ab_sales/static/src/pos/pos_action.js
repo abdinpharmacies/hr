@@ -1121,6 +1121,8 @@ class AbSalesPosAction extends Component {
         this._savePosUiSettingsLocal = this._savePosUiSettingsLocal.bind(this);
         this._currentPosUiSettings = this._currentPosUiSettings.bind(this);
         this._applyPosUiSettings = this._applyPosUiSettings.bind(this);
+        this._getFocusedLine = this._getFocusedLine.bind(this);
+        this._handleRemoveFocusedLineShortcut = this._handleRemoveFocusedLineShortcut.bind(this);
         this._clampProductColumnPercent = this._clampProductColumnPercent.bind(this);
         this._readProductColumnPercent = this._readProductColumnPercent.bind(this);
         this._applyProductColumnPercent = this._applyProductColumnPercent.bind(this);
@@ -3270,6 +3272,36 @@ class AbSalesPosAction extends Component {
         }, 2500);
     }
 
+    _getFocusedLine() {
+        const active = document.activeElement;
+        const row = active?.closest?.(".ab_pos_line_row");
+        const root = this.el || document.querySelector(".o_ab_sales_pos_window");
+        if (!row || (root && !root.contains(row))) {
+            return null;
+        }
+        const lineId = row.dataset.lineId || "";
+        const bill = this.currentBill;
+        if (!lineId || !bill) {
+            return null;
+        }
+        return (bill.lines || []).find((line) => String(line.id) === String(lineId)) || null;
+    }
+
+    _handleRemoveFocusedLineShortcut(ev) {
+        if (ev.key !== "Delete" || !ev.ctrlKey || ev.altKey || ev.metaKey) {
+            return false;
+        }
+        const line = this._getFocusedLine();
+        if (!line) {
+            return false;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation?.();
+        this.removeLine(line);
+        return true;
+    }
+
     onKeydown(ev) {
         if (this._handleBarcodeKeydown(ev)) {
             return;
@@ -3314,6 +3346,9 @@ class AbSalesPosAction extends Component {
             return;
         }
         const key = ev.key;
+        if (this._handleRemoveFocusedLineShortcut(ev)) {
+            return;
+        }
         const isSearchFocused = document.activeElement === this.searchInputRef.el;
         if (this._isEditableElement(document.activeElement) && !isSearchFocused) {
             return;
