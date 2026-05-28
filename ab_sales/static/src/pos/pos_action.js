@@ -1122,7 +1122,10 @@ class AbSalesPosAction extends Component {
         this._currentPosUiSettings = this._currentPosUiSettings.bind(this);
         this._applyPosUiSettings = this._applyPosUiSettings.bind(this);
         this._getFocusedLine = this._getFocusedLine.bind(this);
+        this._getLineIndex = this._getLineIndex.bind(this);
+        this._getLineFocusTargetAfterRemoval = this._getLineFocusTargetAfterRemoval.bind(this);
         this._handleRemoveFocusedLineShortcut = this._handleRemoveFocusedLineShortcut.bind(this);
+        this._handleSalesLineArrowNavigation = this._handleSalesLineArrowNavigation.bind(this);
         this._clampProductColumnPercent = this._clampProductColumnPercent.bind(this);
         this._readProductColumnPercent = this._readProductColumnPercent.bind(this);
         this._applyProductColumnPercent = this._applyProductColumnPercent.bind(this);
@@ -3287,6 +3290,24 @@ class AbSalesPosAction extends Component {
         return (bill.lines || []).find((line) => String(line.id) === String(lineId)) || null;
     }
 
+    _getLineIndex(line) {
+        const bill = this.currentBill;
+        if (!line || !bill) {
+            return -1;
+        }
+        return (bill.lines || []).findIndex((candidate) => String(candidate.id) === String(line.id));
+    }
+
+    _getLineFocusTargetAfterRemoval(line) {
+        const bill = this.currentBill;
+        const lines = bill?.lines || [];
+        const index = this._getLineIndex(line);
+        if (index < 0) {
+            return null;
+        }
+        return lines[index - 1] || lines[index + 1] || null;
+    }
+
     _handleRemoveFocusedLineShortcut(ev) {
         if (ev.key !== "Delete" || !ev.ctrlKey || ev.altKey || ev.metaKey) {
             return false;
@@ -3295,10 +3316,48 @@ class AbSalesPosAction extends Component {
         if (!line) {
             return false;
         }
+        const focusTarget = this._getLineFocusTargetAfterRemoval(line);
         ev.preventDefault();
         ev.stopPropagation();
         ev.stopImmediatePropagation?.();
         this.removeLine(line);
+        if (focusTarget) {
+            this._focusLineQty(focusTarget);
+        }
+        return true;
+    }
+
+    _handleSalesLineArrowNavigation(ev) {
+        if (
+            (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") ||
+            ev.ctrlKey ||
+            ev.altKey ||
+            ev.metaKey ||
+            ev.shiftKey
+        ) {
+            return false;
+        }
+        if (document.activeElement?.closest?.(".o_ab_many2one_wrapper")) {
+            return false;
+        }
+        const line = this._getFocusedLine();
+        const bill = this.currentBill;
+        if (!line || !bill) {
+            return false;
+        }
+        const lines = bill.lines || [];
+        const index = this._getLineIndex(line);
+        if (index < 0) {
+            return false;
+        }
+        const nextIndex = ev.key === "ArrowUp" ? index - 1 : index + 1;
+        const nextLine = lines[nextIndex] || null;
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation?.();
+        if (nextLine) {
+            this._focusLineQty(nextLine);
+        }
         return true;
     }
 
@@ -3347,6 +3406,9 @@ class AbSalesPosAction extends Component {
         }
         const key = ev.key;
         if (this._handleRemoveFocusedLineShortcut(ev)) {
+            return;
+        }
+        if (this._handleSalesLineArrowNavigation(ev)) {
             return;
         }
         const isSearchFocused = document.activeElement === this.searchInputRef.el;
