@@ -6,8 +6,18 @@ from odoo.exceptions import UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
+SMART_STOCK_METHOD_NORMAL = "normal"
+SMART_STOCK_METHOD_WEIGHTED = "weighted"
+SMART_NORMAL_PERIOD_DAYS = 90.0
+SMART_WEIGHTED_PERIOD_DAYS = 30.0
+SMART_WEIGHT_LAST_MONTH = 0.5
+SMART_WEIGHT_PREVIOUS_MONTH = 0.3
+SMART_WEIGHT_THIRD_MONTH = 0.2
 SMART_ROW_PRODUCT_SERIAL = 0
 SMART_ROW_BRANCH_STOCK_QTY = 4
+SMART_ROW_LAST_MONTH_SALES = 5
+SMART_ROW_PREVIOUS_MONTH_SALES = 6
+SMART_ROW_THIRD_MONTH_SALES = 7
 SMART_ROW_TOTAL_3_MONTHS_SALES = 8
 
 SMART_TRANSFER_SQL = """
@@ -119,6 +129,21 @@ class AbTransferHeader(models.Model):
         default=60,
         required=True,
     )
+    smart_stock_method = fields.Selection(
+        selection=[
+            (SMART_STOCK_METHOD_WEIGHTED, "طريقة الوزن"),
+            (SMART_STOCK_METHOD_NORMAL, "الطريقة العادية"),
+        ],
+        string="Stock Calculation Method",
+        default=SMART_STOCK_METHOD_WEIGHTED,
+        required=True,
+        help=(
+            "طريقة الوزن: (آخر شهر × 50%) + (الشهر السابق × 30%) + "
+            "(الشهر الثالث × 20%) ثم القسمة على 30 وضرب Smart Days. "
+            "الطريقة العادية: إجمالي مبيعات آخر 3 شهور ÷ 90 × Smart Days. "
+            "After planning, destination stock is deducted and the result is capped by source stock."
+        ),
+    )
 
     @api.constrains("smart_days")
     def _check_smart_days(self):
@@ -162,6 +187,8 @@ class AbTransferHeader(models.Model):
             raise UserError(_("Source store and destination store cannot be the same."))
         if self.smart_days < 1:
             raise UserError(_("Smart days must be at least 1."))
+        if not self.smart_stock_method:
+            raise UserError(_("Stock calculation method is required."))
 
         self._get_ref_id(self.from_store_id, _("Source Store"))
         self._get_smart_destination_store_sql_id()
@@ -316,11 +343,18 @@ class AbTransferHeader(models.Model):
                 continue
 
             destination_stock_qty = self._smart_row_float(row, SMART_ROW_BRANCH_STOCK_QTY)
+            last_month_sales = self._smart_row_float(row, SMART_ROW_LAST_MONTH_SALES)
+            previous_month_sales = self._smart_row_float(row, SMART_ROW_PREVIOUS_MONTH_SALES)
+            third_month_sales = self._smart_row_float(row, SMART_ROW_THIRD_MONTH_SALES)
             total_3_months_sales = self._smart_row_float(row, SMART_ROW_TOTAL_3_MONTHS_SALES)
             required_qty = self._calculate_smart_required_qty(
                 total_3_months_sales,
                 destination_stock_qty,
                 self.smart_days,
+                method=self.smart_stock_method,
+                last_month_sales=last_month_sales,
+                previous_month_sales=previous_month_sales,
+                third_month_sales=third_month_sales,
             )
             if required_qty <= 0:
                 continue
@@ -435,9 +469,70 @@ class AbTransferHeader(models.Model):
         return max(rows, key=lambda row: self._dict_float(row, "qty"))
 
     @api.model
-    def _calculate_smart_required_qty(self, total_3_months_sales, branch_stock_qty, smart_days):
-        return ((float(total_3_months_sales or 0.0) / 90.0) * float(smart_days or 0.0)) - float(
-            branch_stock_qty or 0.0
+    def _calculate_smart_required_qty(
+        self,
+        total_3_months_sales,
+        branch_stock_qty,
+        smart_days,
+        method=SMART_STOCK_METHOD_NORMAL,
+        last_month_sales=0.0,
+        previous_month_sales=0.0,
+        third_month_sales=0.0,
+    ):
+        planned_qty = self._calculate_smart_planned_qty(
+            total_3_months_sales=total_3_months_sales,
+            smart_days=smart_days,
+            method=method,
+            last_month_sales=last_month_sales,
+            previous_month_sales=previous_month_sales,
+            third_month_sales=third_month_sales,
+        )
+        return planned_qty - float(branch_stock_qty or 0.0)
+
+    @api.model
+    def _calculate_smart_planned_qty(
+        self,
+        total_3_months_sales,
+        smart_days,
+        method=SMART_STOCK_METHOD_NORMAL,
+        last_month_sales=0.0,
+        previous_month_sales=0.0,
+        third_month_sales=0.0,
+    ):
+        smart_days = float(smart_days or 0.0)
+        if method == SMART_STOCK_METHOD_WEIGHTED:
+            weighted_monthly_sales = (
+                (float(last_month_sales or 0.0) * SMART_WEIGHT_LAST_MONTH)
+                + (float(previous_month_sales or 0.0) * SMART_WEIGHT_PREVIOUS_MONTH)
+                + (float(third_month_sales or 0.0) * SMART_WEIGHT_THIRD_MONTH)
+            )
+            avg_daily_sales = weighted_monthly_sales / SMART_WEIGHTED_PERIOD_DAYS
+            return avg_daily_sales * smart_days
+
+        avg_daily_sales = float(total_3_months_sales or 0.0) / SMART_NORMAL_PERIOD_DAYS
+        return avg_daily_sales * smart_days
+
+    @api.onchange("smart_stock_method")
+    def _onchange_smart_stock_method(self):
+        if self.smart_stock_method:
+            return {
+                "warning": {
+                    "title": _("Stock Calculation Method"),
+                    "message": self._get_smart_stock_method_help(self.smart_stock_method),
+                }
+            }
+        return None
+
+    @api.model
+    def _get_smart_stock_method_help(self, method):
+        if method == SMART_STOCK_METHOD_WEIGHTED:
+            return _(
+                "Weighted method: last month 50%, previous month 30%, third month 20%. "
+                "The weighted month is divided by 30 and multiplied by Smart Days."
+            )
+        return _(
+            "Normal method: total sales for the last 3 months is divided by 90 and "
+            "multiplied by Smart Days."
         )
 
     @staticmethod

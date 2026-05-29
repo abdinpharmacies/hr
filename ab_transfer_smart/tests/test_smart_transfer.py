@@ -4,12 +4,22 @@ from odoo.tests.common import TransactionCase
 
 from odoo.addons.ab_transfer_smart.models.ab_transfer_header import (
     SMART_ROW_BRANCH_STOCK_QTY,
+    SMART_ROW_LAST_MONTH_SALES,
+    SMART_ROW_PREVIOUS_MONTH_SALES,
     SMART_ROW_PRODUCT_SERIAL,
+    SMART_ROW_THIRD_MONTH_SALES,
     SMART_ROW_TOTAL_3_MONTHS_SALES,
+    SMART_STOCK_METHOD_NORMAL,
+    SMART_STOCK_METHOD_WEIGHTED,
 )
 
 
 class TestSmartTransfer(TransactionCase):
+    def test_weighted_method_is_default(self):
+        defaults = self.env["ab_transfer_header"].default_get(["smart_stock_method"])
+
+        self.assertEqual(defaults["smart_stock_method"], SMART_STOCK_METHOD_WEIGHTED)
+
     def test_calculate_smart_required_qty(self):
         header = self.env["ab_transfer_header"]
 
@@ -20,6 +30,31 @@ class TestSmartTransfer(TransactionCase):
         )
 
         self.assertEqual(required_qty, 50)
+
+    def test_normal_method_planned_qty_uses_90_day_average(self):
+        header = self.env["ab_transfer_header"]
+
+        planned_qty = header._calculate_smart_planned_qty(
+            total_3_months_sales=900,
+            smart_days=60,
+            method=SMART_STOCK_METHOD_NORMAL,
+        )
+
+        self.assertEqual(planned_qty, 600)
+
+    def test_weighted_method_planned_qty_uses_configured_month_weights(self):
+        header = self.env["ab_transfer_header"]
+
+        planned_qty = header._calculate_smart_planned_qty(
+            total_3_months_sales=0,
+            smart_days=60,
+            method=SMART_STOCK_METHOD_WEIGHTED,
+            last_month_sales=300,
+            previous_month_sales=200,
+            third_month_sales=100,
+        )
+
+        self.assertAlmostEqual(planned_qty, 460, places=2)
 
     def test_select_smart_source_row_prefers_row_covering_required_qty(self):
         header = self.env["ab_transfer_header"]
@@ -40,4 +75,7 @@ class TestSmartTransfer(TransactionCase):
 
         self.assertEqual(header._smart_row_int(row, SMART_ROW_PRODUCT_SERIAL), 1234)
         self.assertEqual(header._smart_row_float(row, SMART_ROW_BRANCH_STOCK_QTY), 10)
+        self.assertEqual(header._smart_row_float(row, SMART_ROW_LAST_MONTH_SALES), 1)
+        self.assertEqual(header._smart_row_float(row, SMART_ROW_PREVIOUS_MONTH_SALES), 2)
+        self.assertEqual(header._smart_row_float(row, SMART_ROW_THIRD_MONTH_SALES), 3)
         self.assertEqual(header._smart_row_float(row, SMART_ROW_TOTAL_3_MONTHS_SALES), 90)

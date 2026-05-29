@@ -15,6 +15,7 @@
                 </xpath>
                 <xpath expr="//field[@name='to_store_id']" position="after">
                     <field name="smart_days" readonly="sent_to_eplus"/>
+                    <field name="smart_stock_method" readonly="sent_to_eplus"/>
                 </xpath>
                 <xpath expr="//field[@name='line_ids']/list/field[@name='qty']" position="after">
                     <field name="smart_source_stock_qty" readonly="1"/>
