@@ -1,0 +1,496 @@
+# -*- coding: utf-8 -*-
+import logging
+
+from odoo import api, fields, models, _
+from odoo.exceptions import UserError, ValidationError
+
+_logger = logging.getLogger(__name__)
+
+SMART_ROW_PRODUCT_SERIAL = 0
+SMART_ROW_BRANCH_STOCK_QTY = 4
+SMART_ROW_TOTAL_3_MONTHS_SALES = 8
+
+SMART_TRANSFER_SQL = """
+select
+    ic.itm_id as [product_eplus_serial],
+    ic.itm_code as [item_code],
+    ic.itm_name_ar as [item_name],
+    st.sto_id as [branch_id],
+    st.stock_qty/ic.itm_unit1_unit3 as [branch_stock_qty],
+
+    isnull(sa.month1_sales,0) as [month1_sales],
+    isnull(sa.month2_sales,0) as [month2_sales],
+    isnull(sa.month3_sales,0) as [month3_sales],
+    isnull(sa.total_3_months_sales,0) as [total_3_months_sales]
+
+from (
+    select
+        itm_id,
+        sto_id,
+        sum(isnull(itm_qty,0)) as stock_qty
+    from Item_Class_Store
+    where sto_id = ?
+    group by itm_id, sto_id
+) st
+
+join item_catalog ic
+    on ic.itm_id = st.itm_id
+
+left join (
+    select
+        sd.itm_id,
+        sh.sto_id as sto_id,
+
+        sum(case
+            when sd.sec_insert_date >= dateadd(month,-1,getdate())
+             and sd.sec_insert_date < getdate()
+            then
+                case sd.itm_unit
+                    when 1 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
+                    when 2 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit2 as decimal(18,4)),0)
+                    when 3 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit3 as decimal(18,4)),0)
+                    else cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
+                end
+            else 0
+        end) as month1_sales,
+
+        sum(case
+            when sd.sec_insert_date >= dateadd(month,-2,getdate())
+             and sd.sec_insert_date < dateadd(month,-1,getdate())
+            then
+                case sd.itm_unit
+                    when 1 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
+                    when 2 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit2 as decimal(18,4)),0)
+                    when 3 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit3 as decimal(18,4)),0)
+                    else cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
+                end
+            else 0
+        end) as month2_sales,
+
+        sum(case
+            when sd.sec_insert_date >= dateadd(month,-3,getdate())
+             and sd.sec_insert_date < dateadd(month,-2,getdate())
+            then
+                case sd.itm_unit
+                    when 1 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
+                    when 2 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit2 as decimal(18,4)),0)
+                    when 3 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit3 as decimal(18,4)),0)
+                    else cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
+                end
+            else 0
+        end) as month3_sales,
+
+        sum(
+            case sd.itm_unit
+                when 1 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
+                when 2 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit2 as decimal(18,4)),0)
+                when 3 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit3 as decimal(18,4)),0)
+                else cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
+            end
+        ) as total_3_months_sales
+
+    from sales_trans_d sd
+    join item_catalog ic2
+        on ic2.itm_id = sd.itm_id
+    join sales_trans_h sh
+        on sd.sth_id = sh.sth_id
+
+    where sh.sto_id = ?
+      and sd.sec_insert_date >= dateadd(month,-3,getdate())
+      and sd.sec_insert_date < getdate()
+
+    group by
+        sd.itm_id,
+        sh.sto_id
+) sa
+    on sa.itm_id = st.itm_id
+   and sa.sto_id = st.sto_id
+
+order by
+    ic.itm_code;
+"""
+
+
+class AbTransferHeader(models.Model):
+    _inherit = "ab_transfer_header"
+
+    smart_days = fields.Integer(
+        string="Smart Days",
+        default=60,
+        required=True,
+    )
+
+    @api.constrains("smart_days")
+    def _check_smart_days(self):
+        for rec in self:
+            if rec.smart_days < 1:
+                raise ValidationError(_("Smart days must be at least 1."))
+
+    def action_smart_transfer_calculation(self):
+        self.ensure_one()
+        self._validate_smart_transfer_header()
+
+        destination_rows = self._fetch_destination_smart_rows()
+        result = self._apply_smart_transfer_rows(destination_rows)
+
+        if not result["created"] and not result["updated"]:
+            return self._smart_notification(
+                _("Smart Transfer Calculation"),
+                _("No items are needed for transfer."),
+                "warning",
+            )
+
+        return self._smart_notification(
+            _("Smart Transfer Calculation"),
+            _(
+                "Smart transfer completed. Created: %(created)s, Updated: %(updated)s, "
+                "Skipped missing products: %(missing)s, Skipped no source stock: %(no_stock)s."
+            )
+            % result,
+            "success",
+        )
+
+    def _validate_smart_transfer_header(self):
+        self.ensure_one()
+        if self.sent_to_eplus:
+            raise UserError(_("Submitted transfers cannot be recalculated."))
+        if not self.from_store_id:
+            raise UserError(_("Source store is required."))
+        if not self.to_store_id:
+            raise UserError(_("Destination store is required."))
+        if self.from_store_id == self.to_store_id:
+            raise UserError(_("Source store and destination store cannot be the same."))
+        if self.smart_days < 1:
+            raise UserError(_("Smart days must be at least 1."))
+
+        self._get_ref_id(self.from_store_id, _("Source Store"))
+        self._get_smart_destination_store_sql_id()
+        self._validate_smart_source_connection()
+        self._get_smart_destination_server()
+
+    def _validate_smart_source_connection(self):
+        self.ensure_one()
+        with self._get_sql_connection() as conn:
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+
+    def _get_smart_destination_server(self):
+        self.ensure_one()
+        destination_store = self.to_store_id
+        destination_server = destination_store.ip1
+        if not destination_server:
+            raise UserError(
+                _("Destination store MSSQL server IP1 is missing: %s")
+                % destination_store.display_name
+            )
+        if not self.is_port_open(destination_server, port=1433, timeout=3):
+            _logger.warning(
+                "Smart transfer destination IP1 is not reachable: store=%s server=%s",
+                destination_store.display_name,
+                destination_server,
+            )
+            raise UserError(
+                _("Destination store MSSQL server IP1 is unreachable: %s")
+                % destination_server
+            )
+        return destination_server
+
+    def _get_smart_destination_store_sql_id(self):
+        self.ensure_one()
+        destination_store = self.to_store_id
+        destination_store_sql_id = destination_store.eplus_serial
+        if destination_store_sql_id in (False, None, "", 0):
+            raise UserError(
+                _("Destination store EPlus serial is missing: %s")
+                % destination_store.display_name
+            )
+        return int(destination_store_sql_id)
+
+    def _fetch_destination_smart_rows(self):
+        self.ensure_one()
+        destination_server = self._get_smart_destination_server()
+        destination_store_sql_id = self._get_smart_destination_store_sql_id()
+
+        with self.connect_eplus(
+                server=destination_server,
+                param_str="?",
+                autocommit=True,
+                propagate_error=True,
+        ) as conn:
+            with conn.cursor() as cursor:
+                cursor.execute(SMART_TRANSFER_SQL, (destination_store_sql_id, destination_store_sql_id))
+                return cursor.fetchall() or []
+
+    def _apply_smart_transfer_rows(self, destination_rows):
+        self.ensure_one()
+        rows = destination_rows or []
+        products_by_serial = self._get_smart_products_by_eplus_serial(rows)
+        required_context_by_serial = self._get_smart_required_context_by_serial(rows, products_by_serial)
+        required_products_by_serial = {
+            serial: products_by_serial[serial]
+            for serial in required_context_by_serial
+        }
+        source_stock_by_serial = self._get_smart_source_stock_by_product_serial(required_products_by_serial)
+        existing_lines_by_product = {
+            line.product_id.id: line
+            for line in self.line_ids
+            if line.product_id
+        }
+
+        result = {
+            "created": 0,
+            "updated": 0,
+            "missing": 0,
+            "no_stock": 0,
+        }
+
+        for row in rows:
+            product_serial = self._smart_row_int(row, SMART_ROW_PRODUCT_SERIAL)
+            if not product_serial:
+                result["missing"] += 1
+                _logger.warning("Smart transfer skipped SQL row without EPlus itm_id: %s", row)
+                continue
+
+            product = products_by_serial.get(product_serial)
+            if not product:
+                result["missing"] += 1
+                _logger.warning(
+                    "Smart transfer skipped missing Odoo product for EPlus itm_id: %s",
+                    product_serial,
+                )
+                continue
+
+            required_context = required_context_by_serial.get(product_serial)
+            if not required_context:
+                continue
+
+            line_vals = self._prepare_smart_line_vals(
+                product,
+                required_context["required_qty"],
+                source_stock_by_serial.get(product_serial, 0.0),
+                required_context["destination_stock_qty"],
+                required_context["total_3_months_sales"],
+            )
+            if not line_vals:
+                result["no_stock"] += 1
+                continue
+
+            existing_line = existing_lines_by_product.get(product.id)
+            if existing_line:
+                existing_line.write(line_vals)
+                result["updated"] += 1
+            else:
+                new_line = self.env["ab_transfer_line"].create({
+                    **line_vals,
+                    "header_id": self.id,
+                    "product_id": product.id,
+                })
+                existing_lines_by_product[product.id] = new_line
+                result["created"] += 1
+
+        return result
+
+    def _get_smart_products_by_eplus_serial(self, rows):
+        product_serials = {
+            self._smart_row_int(row, SMART_ROW_PRODUCT_SERIAL)
+            for row in rows
+            if self._smart_row_int(row, SMART_ROW_PRODUCT_SERIAL)
+        }
+        if not product_serials:
+            return {}
+
+        products = self.env["ab_product"].search([("eplus_serial", "in", list(product_serials))])
+        products_by_serial = {}
+        for product in products:
+            product_serial = self._get_ref_id(product, _("Product"), allow_empty=True)
+            if product_serial and product_serial not in products_by_serial:
+                products_by_serial[product_serial] = product
+        return products_by_serial
+
+    def _get_smart_required_context_by_serial(self, rows, products_by_serial):
+        required_context_by_serial = {}
+        for row in rows:
+            product_serial = self._smart_row_int(row, SMART_ROW_PRODUCT_SERIAL)
+            if not product_serial or product_serial not in products_by_serial:
+                continue
+
+            destination_stock_qty = self._smart_row_float(row, SMART_ROW_BRANCH_STOCK_QTY)
+            total_3_months_sales = self._smart_row_float(row, SMART_ROW_TOTAL_3_MONTHS_SALES)
+            required_qty = self._calculate_smart_required_qty(
+                total_3_months_sales,
+                destination_stock_qty,
+                self.smart_days,
+            )
+            if required_qty <= 0:
+                continue
+
+            required_context_by_serial[product_serial] = {
+                "required_qty": required_qty,
+                "destination_stock_qty": destination_stock_qty,
+                "total_3_months_sales": total_3_months_sales,
+            }
+        return required_context_by_serial
+
+    def _get_smart_source_stock_by_product_serial(self, products_by_serial):
+        self.ensure_one()
+        product_serials = [serial for serial in products_by_serial if serial]
+        if not product_serials:
+            return {}
+
+        from_store_sql_id = self._get_ref_id(self.from_store_id, _("Source Store"))
+        source_stock_by_serial = {}
+        with self._get_sql_connection() as conn:
+            with conn.cursor() as cursor:
+                for chunk in self._smart_chunks(product_serials, 900):
+                    placeholders = ", ".join(["?"] * len(chunk))
+                    cursor.execute(
+                        f"""
+                        SELECT
+                            ics.itm_id,
+                            SUM(
+                                CASE
+                                    WHEN ISNULL(ic.itm_unit1_unit3, 0) = 0 THEN 0
+                                    ELSE ISNULL(ics.itm_qty, 0) / ic.itm_unit1_unit3
+                                END
+                            ) AS source_stock_qty
+                        FROM Item_Class_Store ics
+                        INNER JOIN item_catalog ic ON ic.itm_id = ics.itm_id
+                        WHERE ics.sto_id = ?
+                          AND ics.itm_id IN ({placeholders})
+                        GROUP BY ics.itm_id
+                        """,
+                        (from_store_sql_id, *chunk),
+                    )
+                    for row in cursor.fetchall() or []:
+                        source_stock_by_serial[int(row[0] or 0)] = float(row[1] or 0.0)
+        return source_stock_by_serial
+
+    def _prepare_smart_line_vals(
+        self,
+        product,
+        required_qty,
+        source_stock_qty,
+        destination_stock_qty,
+        total_3_months_sales,
+    ):
+        self.ensure_one()
+        if not product.uom_id:
+            _logger.warning("Smart transfer skipped product without default UOM: %s", product.display_name)
+            return {}
+
+        source_rows = self._get_source_inventory_rows(product)
+        selected = self._select_smart_source_row(source_rows, required_qty)
+        if not selected:
+            _logger.warning("Smart transfer skipped product without source stock: %s", product.display_name)
+            return {}
+
+        available_qty = self._dict_float(selected, "qty")
+        final_qty = min(required_qty, available_qty)
+        if final_qty <= 0:
+            return {}
+
+        source_id = int(selected.get("source_id") or 0)
+        expiry_date = str(selected.get("exp_date") or "").split(" ")[0]
+        if not source_id or not expiry_date:
+            _logger.warning(
+                "Smart transfer skipped product with incomplete source row: product=%s source=%s expiry=%s",
+                product.display_name,
+                source_id,
+                expiry_date,
+            )
+            return {}
+
+        return {
+            "class_id": source_id,
+            "qty": final_qty,
+            "expiry_date": expiry_date,
+            "uom_id": product.uom_id.id,
+            "smart_source_stock_qty": source_stock_qty,
+            "smart_destination_stock_qty": destination_stock_qty,
+            "smart_total_3_months_sales": total_3_months_sales,
+        }
+
+    def _get_source_inventory_rows(self, product):
+        self.ensure_one()
+        line = self.env["ab_transfer_line"].new({
+            "header_id": self.id,
+            "product_id": product.id,
+            "uom_id": product.uom_id.id if product.uom_id else False,
+        })
+        line._recompute_inventory_json()
+        return [
+            row
+            for row in line._get_inventory_rows()
+            if self._dict_float(row, "qty") > 0
+        ]
+
+    def _select_smart_source_row(self, source_rows, required_qty):
+        rows = source_rows or []
+        if not rows:
+            return {}
+        for row in rows:
+            if self._dict_float(row, "qty") >= required_qty:
+                return row
+        return max(rows, key=lambda row: self._dict_float(row, "qty"))
+
+    @api.model
+    def _calculate_smart_required_qty(self, total_3_months_sales, branch_stock_qty, smart_days):
+        return ((float(total_3_months_sales or 0.0) / 90.0) * float(smart_days or 0.0)) - float(
+            branch_stock_qty or 0.0
+        )
+
+    @staticmethod
+    def _smart_row_text(row, index):
+        try:
+            value = row[index]
+        except (IndexError, TypeError):
+            return ""
+        return str(value or "").strip()
+
+    @staticmethod
+    def _smart_row_float(row, index):
+        try:
+            value = row[index]
+        except (IndexError, TypeError):
+            return 0.0
+        try:
+            return float(value or 0.0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    @staticmethod
+    def _smart_row_int(row, index):
+        try:
+            value = row[index]
+        except (IndexError, TypeError):
+            return 0
+        try:
+            return int(value or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    @staticmethod
+    def _dict_float(values, key):
+        try:
+            return float((values or {}).get(key) or 0.0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    @staticmethod
+    def _smart_chunks(values, size):
+        for index in range(0, len(values), size):
+            yield values[index:index + size]
+
+    @staticmethod
+    def _smart_notification(title, message, notification_type):
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": title,
+                "message": message,
+                "type": notification_type,
+                "sticky": False,
+            },
+        }

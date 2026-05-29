@@ -1,0 +1,17 @@
+# -*- coding: utf-8 -*-
+{
+    "name": "AB Transfer Smart",
+    "version": "19.0.1.0.0",
+    "summary": "Smart automatic transfer calculation for AB transfers",
+    "category": "Inventory",
+    "depends": [
+        "ab_transfer",
+        "ab_eplus_connect",
+    ],
+    "data": [
+        "views/ab_transfer_header_views.xml",
+    ],
+    "installable": True,
+    "application": False,
+    "license": "LGPL-3",
+}

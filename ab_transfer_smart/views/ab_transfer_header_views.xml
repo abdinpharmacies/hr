@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <record id="ab_transfer_header_view_form_smart" model="ir.ui.view">
+            <field name="name">ab_transfer_header_view_form_smart</field>
+            <field name="model">ab_transfer_header</field>
+            <field name="inherit_id" ref="ab_transfer.ab_transfer_header_view_form"/>
+            <field name="arch" type="xml">
+                <xpath expr="//form/header/button[@name='action_send_to_eplus']" position="before">
+                    <button name="action_smart_transfer_calculation"
+                            type="object"
+                            string="Smart Transfer Calculation"
+                            class="btn-secondary"
+                            invisible="sent_to_eplus"/>
+                </xpath>
+                <xpath expr="//field[@name='to_store_id']" position="after">
+                    <field name="smart_days" readonly="sent_to_eplus"/>
+                </xpath>
+                <xpath expr="//field[@name='line_ids']/list/field[@name='qty']" position="after">
+                    <field name="smart_source_stock_qty" readonly="1"/>
+                    <field name="smart_destination_stock_qty" readonly="1"/>
+                    <field name="smart_total_3_months_sales" readonly="1"/>
+                </xpath>
+                <xpath expr="//field[@name='line_ids']/form//field[@name='qty']" position="after">
+                    <field name="smart_source_stock_qty" readonly="1"/>
+                    <field name="smart_destination_stock_qty" readonly="1"/>
+                    <field name="smart_total_3_months_sales" readonly="1"/>
+                </xpath>
+            </field>
+        </record>
+
+        <record id="ab_transfer_line_view_list_smart" model="ir.ui.view">
+            <field name="name">ab_transfer_line_view_list_smart</field>
+            <field name="model">ab_transfer_line</field>
+            <field name="inherit_id" ref="ab_transfer.ab_transfer_line_view_list"/>
+            <field name="arch" type="xml">
+                <xpath expr="//list/field[@name='qty']" position="after">
+                    <field name="smart_source_stock_qty" readonly="1"/>
+                    <field name="smart_destination_stock_qty" readonly="1"/>
+                    <field name="smart_total_3_months_sales" readonly="1"/>
+                </xpath>
+            </field>
+        </record>
+
+        <record id="ab_transfer_line_view_form_smart" model="ir.ui.view">
+            <field name="name">ab_transfer_line_view_form_smart</field>
+            <field name="model">ab_transfer_line</field>
+            <field name="inherit_id" ref="ab_transfer.ab_transfer_line_view_form"/>
+            <field name="arch" type="xml">
+                <xpath expr="//form//field[@name='qty']" position="after">
+                    <field name="smart_source_stock_qty" readonly="1"/>
+                    <field name="smart_destination_stock_qty" readonly="1"/>
+                    <field name="smart_total_3_months_sales" readonly="1"/>
+                </xpath>
+            </field>
+        </record>
+    </data>
+</odoo>
