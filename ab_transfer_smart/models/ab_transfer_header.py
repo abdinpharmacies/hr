@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import ast
 import logging
 
 from odoo import api, fields, models, _
@@ -19,6 +20,7 @@ SMART_ROW_LAST_MONTH_SALES = 5
 SMART_ROW_PREVIOUS_MONTH_SALES = 6
 SMART_ROW_THIRD_MONTH_SALES = 7
 SMART_ROW_TOTAL_3_MONTHS_SALES = 8
+SMART_TARGET_PRODUCT_LIMIT = 1000
 
 SMART_TRANSFER_SQL = """
 select
@@ -40,6 +42,7 @@ from (
         sum(isnull(itm_qty,0)) as stock_qty
     from Item_Class_Store
     where sto_id = ?
+      and itm_id in ({product_placeholders})
     group by itm_id, sto_id
 ) st
 
@@ -106,6 +109,7 @@ left join (
         on sd.sth_id = sh.sth_id
 
     where sh.sto_id = ?
+      and sd.itm_id in ({product_placeholders})
       and sd.sec_insert_date >= dateadd(month,-3,getdate())
       and sd.sec_insert_date < getdate()
 
@@ -131,6 +135,11 @@ class AbTransferHeader(models.Model):
             column2='product_id',
             string='Target Products')
 
+    smart_product_domain = fields.Char(
+        string="Product Filter",
+        default="[]",
+        help="Build a product filter to include matching products in Smart Transfer.",
+    )
 
     smart_days = fields.Integer(
         string="Smart Days",
@@ -158,6 +167,26 @@ class AbTransferHeader(models.Model):
         for rec in self:
             if rec.smart_days < 1:
                 raise ValidationError(_("Smart days must be at least 1."))
+
+    @api.constrains("target_product_ids")
+    def _check_target_product_limit(self):
+        for rec in self:
+            if len(rec.target_product_ids) > SMART_TARGET_PRODUCT_LIMIT:
+                raise ValidationError(
+                    _("Target products are limited to %s products.")
+                    % SMART_TARGET_PRODUCT_LIMIT
+                )
+
+    def action_clear_target_products(self):
+        for rec in self:
+            if rec.sent_to_eplus:
+                raise UserError(_("Submitted transfers cannot be edited."))
+            rec.target_product_ids = [(5, 0, 0)]
+        return self._smart_notification(
+            _("Target Products"),
+            _("Target products have been removed."),
+            "success",
+        )
 
     def action_smart_transfer_calculation(self):
         self.ensure_one()
@@ -197,11 +226,36 @@ class AbTransferHeader(models.Model):
             raise UserError(_("Smart days must be at least 1."))
         if not self.smart_stock_method:
             raise UserError(_("Stock calculation method is required."))
+        self._get_smart_candidate_products()
 
         self._get_ref_id(self.from_store_id, _("Source Store"))
         self._get_smart_destination_store_sql_id()
         self._validate_smart_source_connection()
         self._get_smart_destination_server()
+
+    def _get_smart_product_filter_domain(self):
+        self.ensure_one()
+        try:
+            parsed_domain = ast.literal_eval(self.smart_product_domain or "[]")
+            return fields.Domain(parsed_domain)
+        except (TypeError, ValueError, SyntaxError):
+            raise UserError(_("Invalid product filter. Please review the filter conditions."))
+
+    def _get_smart_candidate_products(self):
+        self.ensure_one()
+        Product = self.env["ab_product"]
+        product_domain = self._get_smart_product_filter_domain()
+        domain_products = Product.browse()
+        if not product_domain.is_true():
+            try:
+                domain_products = Product.search(product_domain)
+            except Exception:
+                raise UserError(_("Invalid product filter. Please review the filter conditions."))
+
+        products = domain_products | self.target_product_ids
+        if not products:
+            raise UserError(_("Please add target products or set a product filter."))
+        return products
 
     def _validate_smart_source_connection(self):
         self.ensure_one()
@@ -246,7 +300,11 @@ class AbTransferHeader(models.Model):
         self.ensure_one()
         destination_server = self._get_smart_destination_server()
         destination_store_sql_id = self._get_smart_destination_store_sql_id()
+        product_serials = self._get_smart_target_product_serials_with_source_stock()
+        if not product_serials:
+            return []
 
+        rows = []
         with self.connect_eplus(
                 server=destination_server,
                 param_str="?",
@@ -254,8 +312,37 @@ class AbTransferHeader(models.Model):
                 propagate_error=True,
         ) as conn:
             with conn.cursor() as cursor:
-                cursor.execute(SMART_TRANSFER_SQL, (destination_store_sql_id, destination_store_sql_id))
-                return cursor.fetchall() or []
+                for chunk in self._smart_chunks(product_serials, 900):
+                    placeholders = ", ".join(["?"] * len(chunk))
+                    cursor.execute(
+                        SMART_TRANSFER_SQL.format(product_placeholders=placeholders),
+                        (destination_store_sql_id, *chunk, destination_store_sql_id, *chunk),
+                    )
+                    rows.extend(cursor.fetchall() or [])
+        return rows
+
+    def _get_smart_target_product_serials_with_source_stock(self):
+        self.ensure_one()
+        product_serials = []
+        target_products_by_serial = {}
+        for product in self._get_smart_candidate_products():
+            try:
+                product_serial = int(product.eplus_serial or 0)
+            except (TypeError, ValueError):
+                product_serial = 0
+            if product_serial and product_serial not in target_products_by_serial:
+                product_serials.append(product_serial)
+                target_products_by_serial[product_serial] = product
+
+        if not product_serials:
+            raise UserError(_("Target products must have EPlus serials."))
+
+        source_stock_by_serial = self._get_smart_source_stock_by_product_serial(target_products_by_serial)
+        return [
+            serial
+            for serial in product_serials
+            if source_stock_by_serial.get(serial, 0.0) > 0.0
+        ]
 
     def _apply_smart_transfer_rows(self, destination_rows):
         self.ensure_one()
@@ -335,11 +422,13 @@ class AbTransferHeader(models.Model):
         if not product_serials:
             return {}
 
-        products = self.env["ab_product"].search([("eplus_serial", "in", list(product_serials))])
         products_by_serial = {}
-        for product in products:
-            product_serial = self._get_ref_id(product, _("Product"), allow_empty=True)
-            if product_serial and product_serial not in products_by_serial:
+        for product in self._get_smart_candidate_products():
+            try:
+                product_serial = int(product.eplus_serial or 0)
+            except (TypeError, ValueError):
+                product_serial = 0
+            if product_serial in product_serials and product_serial not in products_by_serial:
                 products_by_serial[product_serial] = product
         return products_by_serial
 

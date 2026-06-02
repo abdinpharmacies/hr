@@ -29,8 +29,19 @@
                 </xpath>
                 <xpath expr="//sheet/notebook" position="inside">
                     <page string="Target Product">
+                        <group>
+                            <field name="smart_product_domain"
+                                   widget="domain"
+                                   options="{'model': 'ab_product', 'count_limit': 1000, 'in_dialog': True}"
+                                   readonly="sent_to_eplus"/>
+                        </group>
+                        <button name="action_clear_target_products"
+                                type="object"
+                                string="Remove All Products"
+                                class="btn-secondary"
+                                invisible="sent_to_eplus"/>
                         <field name="target_product_ids" readonly="sent_to_eplus">
-                            <list>
+                            <list limit="1000">
                                 <field name="code"/>
                                 <field name="name"/>
                                 <field name="company_id"/>
