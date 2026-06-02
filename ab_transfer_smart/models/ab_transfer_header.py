@@ -124,6 +124,14 @@ order by
 class AbTransferHeader(models.Model):
     _inherit = "ab_transfer_header"
 
+    target_product_ids = fields.Many2many(
+            comodel_name='ab_product',
+            relation='ab_transfer_header_product_rel',
+            column1='header_id',
+            column2='product_id',
+            string='Target Products')
+
+
     smart_days = fields.Integer(
         string="Smart Days",
         default=60,

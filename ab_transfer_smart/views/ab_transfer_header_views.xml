@@ -27,6 +27,17 @@
                     <field name="smart_destination_stock_qty" readonly="1"/>
                     <field name="smart_total_3_months_sales" readonly="1"/>
                 </xpath>
+                <xpath expr="//sheet/notebook" position="inside">
+                    <page string="Target Product">
+                        <field name="target_product_ids" readonly="sent_to_eplus">
+                            <list>
+                                <field name="code"/>
+                                <field name="name"/>
+                                <field name="company_id"/>
+                            </list>
+                        </field>
+                    </page>
+                </xpath>
             </field>
         </record>
 
@@ -53,6 +64,7 @@
                     <field name="smart_destination_stock_qty" readonly="1"/>
                     <field name="smart_total_3_months_sales" readonly="1"/>
                 </xpath>
+
             </field>
         </record>
     </data>
