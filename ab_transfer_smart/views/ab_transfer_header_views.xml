@@ -48,6 +48,15 @@
                             </list>
                         </field>
                     </page>
+                    <page string="Fair Stores">
+                        <field name="fair_store_ids" readonly="sent_to_eplus">
+                            <list limit="100">
+                                <field name="code"/>
+                                <field name="name"/>
+                            </list>
+                        </field>
+
+                    </page>
                 </xpath>
             </field>
         </record>

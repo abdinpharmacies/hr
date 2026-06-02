@@ -135,6 +135,13 @@ class AbTransferHeader(models.Model):
             column2='product_id',
             string='Target Products')
 
+    fair_store_ids = fields.Many2many(
+            comodel_name='ab_store',
+            relation='ab_transfer_header_fair_store_rel',
+            column1='header_id',
+            column2='store_id',
+            string='Fair Stores')
+
     smart_product_domain = fields.Char(
         string="Product Filter",
         default="[]",
