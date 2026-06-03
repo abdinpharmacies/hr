@@ -11,6 +11,7 @@
         'views/pos_action.xml',
         'views/ab_transfer_header.xml',
         'views/ab_transfer_line.xml',
+        'views/ab_transfer_receive.xml',
     ],
     'assets': {
         'web.assets_backend': [
