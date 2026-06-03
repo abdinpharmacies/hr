@@ -1964,6 +1964,10 @@ class AbSalesPosAction extends Component {
             line.available_prices_base = Array.isArray(line.available_prices_base)
                 ? line.available_prices_base
                 : line.available_prices;
+            const productIsPriced = line.product_is_priced ?? line.is_priced;
+            line.product_is_priced = productIsPriced === undefined || productIsPriced === null
+                ? true
+                : !!productIsPriced;
             line.available_prices_html = "";
             line.inventory_table_html = line.inventory_table_html || "";
             line.show_details = !!line.show_details;
@@ -2795,13 +2799,26 @@ class AbSalesPosAction extends Component {
         if (defaultFactor > 0 && selectedFactor > 0) {
             ratio = selectedFactor / defaultFactor;
         }
-        line.available_prices = baseList.map((row) => {
+        const availablePrices = baseList.map((row) => {
             const price = parseFloat(row?.price || 0) || 0;
             return {
                 ...row,
                 price: price * ratio,
             };
         });
+        if (line.product_is_priced === false && availablePrices.length > 1) {
+            let highest = availablePrices[0];
+            for (const row of availablePrices.slice(1)) {
+                const price = parseFloat(row?.price || 0) || 0;
+                const highestPrice = parseFloat(highest?.price || 0) || 0;
+                if (price > highestPrice) {
+                    highest = row;
+                }
+            }
+            line.available_prices = highest ? [highest] : [];
+            return;
+        }
+        line.available_prices = availablePrices;
     }
 
     addProduct(product, qty = 1) {
@@ -2811,6 +2828,10 @@ class AbSalesPosAction extends Component {
         }
         const existing = bill.lines.find((l) => l.product_id === product.id);
         if (existing) {
+            if ("is_priced" in product) {
+                existing.product_is_priced = product.is_priced !== false;
+                this._syncAvailablePricesForUom(existing);
+            }
             const currentQty = parseQtyExpression(existing.qty_str);
             existing.qty_str = String((currentQty || 0) + qty);
             this._recomputeLine(existing);
@@ -2838,6 +2859,7 @@ class AbSalesPosAction extends Component {
                 net_amount: defaultPrice * qty,
                 available_prices: [],
                 available_prices_base: [],
+                product_is_priced: product.is_priced !== false,
                 inventory_table_html: "",
                 show_details: false,
                 loading_details: false,
@@ -3678,6 +3700,9 @@ class AbSalesPosAction extends Component {
                 line.pos_balance = posBalance;
             }
             line.cost = details.cost || 0;
+            if ("is_priced" in details) {
+                line.product_is_priced = !!details.is_priced;
+            }
             const defaultUomId = details.default_uom_id || details.uom_id || null;
             const defaultUomFactor = parseFloat(details.default_uom_factor || details.uom_factor || 0) || 0;
             if (defaultUomId && defaultUomFactor > 0) {

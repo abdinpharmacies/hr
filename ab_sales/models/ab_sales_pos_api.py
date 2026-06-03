@@ -117,6 +117,7 @@ class AbSalesPosApi(models.TransientModel):
             pos_hr_session_token=pos_hr_session_token,
         )
         bills = record.bills_json if record and isinstance(record.bills_json, list) else []
+        bills = self._pos_draft_cache_with_product_pricing_flags(bills)
         return {
             "cache_key": key,
             "employee_id": employee.id or False,
@@ -125,6 +126,43 @@ class AbSalesPosApi(models.TransientModel):
             "last_synced_at": record.last_synced_at if record else False,
             "updated_at": record.write_date if record else False,
         }
+
+    @api.model
+    def _pos_draft_cache_with_product_pricing_flags(self, bills):
+        if not isinstance(bills, list) or "ab_product" not in self.env.registry:
+            return bills
+
+        product_ids = set()
+        for bill in bills:
+            if not isinstance(bill, dict):
+                continue
+            for line in bill.get("lines") or []:
+                if not isinstance(line, dict):
+                    continue
+                try:
+                    product_id = int(line.get("product_id") or 0)
+                except Exception:
+                    product_id = 0
+                if product_id:
+                    product_ids.add(product_id)
+        if not product_ids:
+            return bills
+
+        products = self.env["ab_product"].sudo().browse(list(product_ids)).exists().read(["is_priced"])
+        is_priced_by_product = {row["id"]: bool(row.get("is_priced")) for row in products}
+        for bill in bills:
+            if not isinstance(bill, dict):
+                continue
+            for line in bill.get("lines") or []:
+                if not isinstance(line, dict):
+                    continue
+                try:
+                    product_id = int(line.get("product_id") or 0)
+                except Exception:
+                    product_id = 0
+                if product_id in is_priced_by_product:
+                    line["product_is_priced"] = is_priced_by_product[product_id]
+        return bills
 
     @api.model
     def pos_save_draft_cache(
@@ -322,6 +360,7 @@ class AbSalesPosApi(models.TransientModel):
                 "cost": line.cost or 0.0,
                 "sell_price": store_default_price,
                 "available_prices": self._available_prices_list(line),
+                "is_priced": bool(line.product_id.is_priced),
                 "inventory_table_html": line.inventory_table_html or "",
                 "uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
                 "uom_name": line.product_id.uom_id.name if line.product_id.uom_id else "",
@@ -352,6 +391,7 @@ class AbSalesPosApi(models.TransientModel):
                 "cost": 0.0,
                 "sell_price": self._store_default_price(store_id, line.product_id),
                 "available_prices": [],
+                "is_priced": bool(line.product_id.is_priced),
                 "inventory_table_html": "",
                 "uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
                 "uom_name": line.product_id.uom_id.name if line.product_id.uom_id else "",
@@ -388,6 +428,7 @@ class AbSalesPosApi(models.TransientModel):
             "product_card_name",
             "code",
             "default_price",
+            "is_priced",
             "allow_sell_fraction",
             "eplus_serial",
             "uom_id",
@@ -511,6 +552,9 @@ class AbSalesPosApi(models.TransientModel):
                 "qty": price_qty[price],
                 "is_default": False,
             })
+
+        if not line.product_id.is_priced and items:
+            return [max(items, key=lambda row: float(row.get("price") or 0.0))]
 
         return items
 

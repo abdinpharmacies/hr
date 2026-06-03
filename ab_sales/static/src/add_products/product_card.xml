@@ -65,6 +65,7 @@
                             <i class="fa fa-tag text-muted" aria-hidden="true" title="Price"/>
                             <span class="fw-semibold" t-esc="formatPrice(p.default_price)"/>
                             <small class="text-muted">LE</small>
+                            <small class="text-danger" t-if="p.is_priced">Priced</small>
                         </div>
                         <div class="d-inline-flex align-items-center gap-1">
                                     <button type="button"

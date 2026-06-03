@@ -27,6 +27,7 @@
         'views/ab_printer_views.xml',
         'views/ab_sales_inventory.xml',
         'views/ab_replica_db_inherit.xml',
+        'views/ab_product_priced_views.xml',
         'views/ab_product_inherit.xml',
         'views/ab_product_balance_wizard.xml',
         'views/product_store_balance_qweb.xml',

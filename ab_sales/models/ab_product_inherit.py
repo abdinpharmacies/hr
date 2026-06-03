@@ -7,13 +7,62 @@ import logging
 _logger = logging.getLogger(__name__)
 
 
-class AbProduct(models.Model):
+class ProductPriced(models.Model):
+    _name = 'ab_product_priced'
+    _description = 'ab_product_priced'
+
+    product_id = fields.Many2one('ab_product', index=True)
+    is_priced = fields.Boolean(default=False, index=True)
+    notes = fields.Char()
+    active = fields.Boolean(default=True)
+
+
+class Product(models.Model):
     _name = 'ab_product'
     _inherit = ['abdin_et.extra_tools', 'ab_eplus_connect', 'ab_product']
 
     balance = fields.Float(compute='_compute_balance')
     has_balance = fields.Boolean(compute='_compute_has_balance', search='_search_has_balance')
     has_pos_balance = fields.Boolean(compute='_compute_has_pos_balance', search='_search_has_pos_balance')
+    is_priced = fields.Boolean(compute='_compute_is_priced', search='_search_is_priced')
+
+    def _compute_is_priced(self):
+        is_priced_by_product = {}
+        if self:
+            priced_rows = (
+                self.env['ab_product_priced']
+                .sudo()
+                .search([('product_id', 'in', self.ids)], order='id')
+            )
+            for row in priced_rows:
+                is_priced_by_product[row.product_id.id] = bool(row.is_priced)
+        for rec in self:
+            rec.is_priced = is_priced_by_product.get(rec.id, bool(rec.is_medicine))
+
+    def _search_is_priced(self, operator, value):
+        if operator not in ('=', '!=') or not isinstance(value, bool):
+            raise UserError(_('Operation not supported'))
+
+        priced_rows = self.env['ab_product_priced'].sudo().search([], order='id')
+        is_priced_by_product = {}
+        for row in priced_rows:
+            if row.product_id:
+                is_priced_by_product[row.product_id.id] = bool(row.is_priced)
+        explicit_product_ids = list(is_priced_by_product.keys())
+        explicitly_priced_ids = [product_id for product_id, is_priced in is_priced_by_product.items() if is_priced]
+        explicitly_unpriced_ids = [product_id for product_id, is_priced in is_priced_by_product.items() if
+                                   not is_priced]
+        is_positive = value if operator == '=' else not value
+        if is_positive:
+            default_priced_domain = [('id', 'not in', explicit_product_ids), ('is_medicine', '=', True)]
+            if explicitly_priced_ids:
+                return ['|', ('id', 'in', explicitly_priced_ids), '&', *default_priced_domain]
+            return default_priced_domain
+
+        default_unpriced_domain = [('id', 'not in', explicit_product_ids), ('is_medicine', '=', False)]
+        if explicitly_unpriced_ids:
+            return ['|', ('id', 'in', explicitly_unpriced_ids), '&', *default_unpriced_domain]
+        return default_unpriced_domain
 
     @api.model
     def _search_display_name(self, operator, value):
