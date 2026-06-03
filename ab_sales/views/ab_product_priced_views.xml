@@ -6,7 +6,8 @@
             <field name="model">ab_product_priced</field>
             <field name="arch" type="xml">
                 <list string="Priced Products" multi_edit="1">
-                    <field name="product_id"/>
+                    <field name="product_code"/>
+                    <field name="product_id" context="{'active_test': False}"/>
                     <field name="is_priced" widget="boolean_toggle"/>
                     <field name="notes" optional="hide"/>
                     <field name="active" optional="hide"/>
@@ -25,10 +26,12 @@
                             <h1>
                                 <field name="product_id"
                                        placeholder="Product"
+                                       context="{'active_test': False}"
                                        options="{'no_create_edit': True}"/>
                             </h1>
                         </div>
                         <group>
+                            <field name="product_code"/>
                             <field name="is_priced"/>
                             <field name="active"/>
                         </group>
@@ -45,7 +48,8 @@
             <field name="model">ab_product_priced</field>
             <field name="arch" type="xml">
                 <search string="Priced Products">
-                    <field name="product_id"/>
+                    <field name="product_code"/>
+                    <field name="product_id" context="{'active_test': False}"/>
                     <field name="notes"/>
                     <filter name="filter_priced" string="Priced" domain="[('is_priced', '=', True)]"/>
                     <filter name="filter_not_priced" string="Not Priced" domain="[('is_priced', '=', False)]"/>

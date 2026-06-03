@@ -1,3 +1,4 @@
+from odoo.exceptions import UserError
 from odoo.tests.common import TransactionCase
 
 
@@ -60,3 +61,46 @@ class TestPosPriceBadges(TransactionCase):
         self.assertIn(default_unpriced, Product.search([("is_priced", "=", False)]))
         self.assertNotIn(priced, Product.search([("is_priced", "=", False)]))
         self.assertNotIn(default_priced, Product.search([("is_priced", "=", False)]))
+
+    def test_product_priced_import_resolves_product_code(self):
+        product = self._create_product("POS-IMPORT-CODE", 10.0)
+        flag = self.env["ab_product_priced"].sudo().create({
+            "product_code": product.code,
+            "is_priced": False,
+        })
+
+        self.assertEqual(flag.product_id, product)
+        self.assertEqual(flag.product_code, product.code)
+        self.assertFalse(product.is_priced)
+
+    def test_product_priced_import_resolves_inactive_product_code(self):
+        product = self._create_product("POS-IMPORT-INACTIVE", 10.0)
+        product.active = False
+
+        flag = self.env["ab_product_priced"].sudo().create({
+            "product_code": product.code,
+            "is_priced": True,
+        })
+
+        self.assertEqual(flag.product_id, product)
+        self.assertEqual(flag.product_code, product.code)
+
+    def test_product_priced_write_resolves_product_code(self):
+        first_product = self._create_product("POS-IMPORT-WRITE-1", 10.0)
+        second_product = self._create_product("POS-IMPORT-WRITE-2", 10.0)
+        flag = self.env["ab_product_priced"].sudo().create({
+            "product_id": first_product.id,
+            "is_priced": True,
+        })
+
+        flag.write({"product_code": second_product.code})
+
+        self.assertEqual(flag.product_id, second_product)
+        self.assertEqual(flag.product_code, second_product.code)
+
+    def test_product_priced_import_rejects_unknown_product_code(self):
+        with self.assertRaises(UserError):
+            self.env["ab_product_priced"].sudo().create({
+                "product_code": "POS-IMPORT-MISSING",
+                "is_priced": True,
+            })
