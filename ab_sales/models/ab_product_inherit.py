@@ -22,11 +22,16 @@ class ProductMetaData(models.Model):
     _name = 'ab_product_metadata'
     _description = 'ab_product_metadata'
 
-    product_id = fields.Many2one('ab_product', index=True)
+    product_id = fields.Many2one('ab_product', required=True, index=True)
     product_code = fields.Char(index=True)
     is_priced = fields.Boolean(default=False, index=True)
     notes = fields.Char()
     active = fields.Boolean(default=True)
+
+    _uniq_product_id = models.Constraint(
+        "UNIQUE(product_id)",
+        "Product metadata already exists for this product.",
+    )
 
     @api.model
     def _normalize_product_code(self, code):

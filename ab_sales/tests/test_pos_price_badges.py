@@ -1,5 +1,8 @@
+from psycopg2 import IntegrityError
+
 from odoo.exceptions import UserError
 from odoo.tests.common import TransactionCase
+from odoo.tools import mute_logger
 
 
 class TestPosPriceBadges(TransactionCase):
@@ -97,6 +100,25 @@ class TestPosPriceBadges(TransactionCase):
 
         self.assertEqual(flag.product_id, second_product)
         self.assertEqual(flag.product_code, second_product.code)
+
+    @mute_logger("odoo.sql_db")
+    def test_product_metadata_is_unique_per_product(self):
+        product = self._create_product("POS-METADATA-UNIQUE", 10.0)
+        Metadata = self.env["ab_product_metadata"].sudo()
+        Metadata.create({
+            "product_id": product.id,
+            "is_priced": True,
+        })
+
+        try:
+            Metadata.create({
+                "product_code": product.code,
+                "is_priced": False,
+            })
+        except IntegrityError as ex:
+            self.assertIn("ab_product_metadata_uniq_product_id", ex.pgerror)
+        else:
+            self.fail("Duplicate product metadata should violate the unique product constraint.")
 
     def test_product_priced_import_rejects_unknown_product_code(self):
         with self.assertRaises(UserError):

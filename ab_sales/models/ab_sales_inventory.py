@@ -19,7 +19,7 @@ SQL_TOTAL = """
             WHERE ic.itm_active=1 and main.sto_id in ({store_placeholders})
             GROUP BY main.itm_id
             HAVING SUM (CAST (main.itm_qty/ic.itm_unit1_unit3 AS decimal (18, 2))) > 0
-            ORDER BY main.itm_id, balance desc -- order by sec_insert_date desc   \
+            ORDER BY main.itm_id, balance desc -- order by sec_insert_date desc    \
             """
 
 SQL_PER_POS = """
@@ -34,7 +34,7 @@ SQL_PER_POS = """
               WHERE ic.itm_active = 1 and main.sto_id in ({store_placeholders})
               GROUP BY main.itm_id, main.sto_id
               HAVING SUM (CAST (main.itm_qty / ic.itm_unit1_unit3 AS decimal (18, 2))) > 0
-              ORDER BY main.itm_id, main.sto_id, balance desc -- order by sec_insert_date desc  \
+              ORDER BY main.itm_id, main.sto_id, balance desc -- order by sec_insert_date desc   \
               """
 
 
@@ -52,20 +52,20 @@ class InventoryEplus(models.Model):
         super().init()
         # Speed up POS balance lookups used by the product search modal.
         self.env.cr.execute("""
-            CREATE INDEX IF NOT EXISTS ab_sales_inventory_store_prod_pos_bal_idx
-            ON ab_sales_inventory (store_id, product_eplus_serial)
-            WHERE store_id IS NOT NULL AND balance > 0
-        """)
+                            CREATE INDEX IF NOT EXISTS ab_sales_inventory_store_prod_pos_bal_idx
+                                ON ab_sales_inventory (store_id, product_eplus_serial)
+                                WHERE store_id IS NOT NULL AND balance > 0
+                            """)
         self.env.cr.execute("""
-            CREATE INDEX IF NOT EXISTS ab_sales_inventory_prod_global_bal_idx
-            ON ab_sales_inventory (product_eplus_serial)
-            WHERE store_id IS NULL AND balance > 0
-        """)
+                            CREATE INDEX IF NOT EXISTS ab_sales_inventory_prod_global_bal_idx
+                                ON ab_sales_inventory (product_eplus_serial)
+                                WHERE store_id IS NULL AND balance > 0
+                            """)
 
     def btn_update_balance_total(self):
         eInv = self.env['ab_sales_inventory'].sudo()
 
-        stores = self.env['ab_store'].sudo().search([('allow_sale', '=', True)])
+        stores = self.env['ab_store'].sudo().search([('has_working_balance', '=', True)])
         store_eplus_serials = [int(x) for x in stores.mapped('eplus_serial') if x]
         has_bal_list = []
         try:
@@ -130,7 +130,7 @@ class InventoryEplus(models.Model):
         """
         eInv = self.env['ab_sales_inventory'].sudo()
 
-        stores = self.env['ab_store'].sudo().search([('allow_sale', '=', True)])
+        stores = self.env['ab_store'].sudo().search([('has_working_balance', '=', True)])
         store_pairs = []
         for store in stores:
             try:
