@@ -175,7 +175,7 @@ model.replicate_model('ab_promo_program', limit=10000, replicate_all=True,
             <field name="interval_type">days</field>
             <field name="model_id" ref="ab_odoo_replication.model_ab_odoo_replication"/>
             <field name="state">code</field>
-            <field name="code">model.replicate_model('ab_product_priced')</field>
+            <field name="code">model.replicate_model('ab_product_metadata')</field>
         </record>
 
         <record id="ab_sales_inventory" model="ir.cron">
