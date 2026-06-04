@@ -316,6 +316,22 @@ class AbTransferHeader(models.Model):
             "success",
         )
 
+    def action_open_smart_transfer_lines(self):
+        self.ensure_one()
+        list_view = self.env.ref("ab_transfer_smart.ab_transfer_line_view_list_smart_data")
+        form_view = self.env.ref("ab_transfer.ab_transfer_line_view_form")
+        search_view = self.env.ref("ab_transfer.ab_transfer_line_view_search")
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Smart Transfer Data"),
+            "res_model": "ab_transfer_line",
+            "view_mode": "list,form",
+            "views": [(list_view.id, "list"), (form_view.id, "form")],
+            "search_view_id": search_view.id,
+            "domain": [("header_id", "=", self.id)],
+            "context": {"default_header_id": self.id},
+        }
+
     def action_smart_transfer_calculation(self):
         self.ensure_one()
         self._validate_smart_transfer_header()
@@ -482,7 +498,7 @@ class AbTransferHeader(models.Model):
             for serial in required_context_by_serial
         }
         source_stock_by_serial = self._get_smart_source_stock_by_product_serial(required_products_by_serial)
-        other_branches_need_by_serial = self._get_smart_other_branches_need_by_serial(
+        other_branches_context_by_serial = self._get_smart_other_branches_context_by_serial(
             required_products_by_serial
         )
         existing_lines_by_product = {
@@ -519,9 +535,10 @@ class AbTransferHeader(models.Model):
                 continue
 
             source_stock_qty = source_stock_by_serial.get(product_serial, 0.0)
+            other_branches_context = other_branches_context_by_serial.get(product_serial, {})
             transfer_required_qty = self._calculate_smart_distributed_qty(
                 required_context["required_qty"],
-                other_branches_need_by_serial.get(product_serial, 0.0),
+                other_branches_context.get("required_qty", 0.0),
                 source_stock_qty,
             )
             if transfer_required_qty <= 0:
@@ -533,7 +550,11 @@ class AbTransferHeader(models.Model):
                 transfer_required_qty,
                 source_stock_qty,
                 required_context["destination_stock_qty"],
+                required_context["month1_sales"],
+                required_context["month2_sales"],
+                required_context["month3_sales"],
                 required_context["total_3_months_sales"],
+                other_branches_context,
             )
             if not line_vals:
                 result["no_stock"] += 1
@@ -600,11 +621,14 @@ class AbTransferHeader(models.Model):
             required_context_by_serial[product_serial] = {
                 "required_qty": required_qty,
                 "destination_stock_qty": destination_stock_qty,
+                "month1_sales": last_month_sales,
+                "month2_sales": previous_month_sales,
+                "month3_sales": third_month_sales,
                 "total_3_months_sales": total_3_months_sales,
             }
         return required_context_by_serial
 
-    def _get_smart_other_branches_need_by_serial(self, products_by_serial):
+    def _get_smart_other_branches_context_by_serial(self, products_by_serial):
         self.ensure_one()
         branch_sql_ids = self._get_smart_other_branch_store_sql_ids()
         product_serials = [serial for serial in products_by_serial if serial]
@@ -633,17 +657,35 @@ class AbTransferHeader(models.Model):
                         product_serial = self._smart_row_int(row, SMART_ROW_PRODUCT_SERIAL)
                         if not product_serial:
                             continue
+                        branch_stock_qty = self._smart_row_float(row, SMART_ROW_BRANCH_STOCK_QTY)
+                        month1_sales = self._smart_row_float(row, SMART_ROW_LAST_MONTH_SALES)
+                        month2_sales = self._smart_row_float(row, SMART_ROW_PREVIOUS_MONTH_SALES)
+                        month3_sales = self._smart_row_float(row, SMART_ROW_THIRD_MONTH_SALES)
+                        total_3_months_sales = self._smart_row_float(row, SMART_ROW_TOTAL_3_MONTHS_SALES)
                         branch_need = self._calculate_smart_required_qty(
-                            self._smart_row_float(row, SMART_ROW_TOTAL_3_MONTHS_SALES),
-                            self._smart_row_float(row, SMART_ROW_BRANCH_STOCK_QTY),
+                            total_3_months_sales,
+                            branch_stock_qty,
                             self.smart_days,
                             method=self.smart_stock_method,
-                            last_month_sales=self._smart_row_float(row, SMART_ROW_LAST_MONTH_SALES),
-                            previous_month_sales=self._smart_row_float(row, SMART_ROW_PREVIOUS_MONTH_SALES),
-                            third_month_sales=self._smart_row_float(row, SMART_ROW_THIRD_MONTH_SALES),
+                            last_month_sales=month1_sales,
+                            previous_month_sales=month2_sales,
+                            third_month_sales=month3_sales,
                         )
+                        context = result.setdefault(product_serial, {
+                            "required_qty": 0.0,
+                            "stock_qty": 0.0,
+                            "month1_sales": 0.0,
+                            "month2_sales": 0.0,
+                            "month3_sales": 0.0,
+                            "total_3_months_sales": 0.0,
+                        })
+                        context["stock_qty"] += branch_stock_qty
+                        context["month1_sales"] += month1_sales
+                        context["month2_sales"] += month2_sales
+                        context["month3_sales"] += month3_sales
+                        context["total_3_months_sales"] += total_3_months_sales
                         if branch_need > 0:
-                            result[product_serial] = result.get(product_serial, 0.0) + branch_need
+                            context["required_qty"] += branch_need
         return result
 
     def _get_smart_other_branch_store_sql_ids(self):
@@ -707,7 +749,11 @@ class AbTransferHeader(models.Model):
         required_qty,
         source_stock_qty,
         destination_stock_qty,
+        month1_sales,
+        month2_sales,
+        month3_sales,
         total_3_months_sales,
+        other_branches_context=None,
     ):
         self.ensure_one()
         if not product.uom_id:
@@ -736,6 +782,7 @@ class AbTransferHeader(models.Model):
             )
             return {}
 
+        other_branches_context = other_branches_context or {}
         return {
             "class_id": source_id,
             "qty": final_qty,
@@ -743,7 +790,18 @@ class AbTransferHeader(models.Model):
             "uom_id": product.uom_id.id,
             "smart_source_stock_qty": source_stock_qty,
             "smart_destination_stock_qty": destination_stock_qty,
+            "smart_month1_sales": month1_sales,
+            "smart_month2_sales": month2_sales,
+            "smart_month3_sales": month3_sales,
             "smart_total_3_months_sales": total_3_months_sales,
+            "smart_other_stores_stock_qty": other_branches_context.get("stock_qty", 0.0),
+            "smart_other_stores_month1_sales": other_branches_context.get("month1_sales", 0.0),
+            "smart_other_stores_month2_sales": other_branches_context.get("month2_sales", 0.0),
+            "smart_other_stores_month3_sales": other_branches_context.get("month3_sales", 0.0),
+            "smart_other_stores_total_3_months_sales": other_branches_context.get(
+                "total_3_months_sales",
+                0.0,
+            ),
         }
 
     def _get_source_inventory_rows(self, product):
