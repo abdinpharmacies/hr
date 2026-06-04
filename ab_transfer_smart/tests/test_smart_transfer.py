@@ -100,6 +100,71 @@ class TestSmartTransfer(TransactionCase):
         self.assertAlmostEqual(distribution_ratio, 0.46, places=5)
         self.assertAlmostEqual(distribution_ratio * 50, 23, places=5)
 
+    def test_other_branch_store_sql_ids_fallback_uses_sale_stores(self):
+        Store = self.env["ab_store"]
+        source = Store.create({
+            "name": "Smart Source",
+            "code": "SMART-SRC",
+            "eplus_serial": 101,
+            "allow_sale": True,
+        })
+        destination = Store.create({
+            "name": "Smart Destination",
+            "code": "SMART-DST",
+            "eplus_serial": 102,
+            "allow_sale": True,
+        })
+        other = Store.create({
+            "name": "Smart Other",
+            "code": "SMART-OTH",
+            "eplus_serial": 103,
+            "allow_sale": True,
+        })
+        not_for_sale = Store.create({
+            "name": "Smart No Sale",
+            "code": "SMART-NO-SALE",
+            "eplus_serial": 104,
+            "allow_sale": False,
+        })
+        header = self.env["ab_transfer_header"].new({
+            "from_store_id": source.id,
+            "to_store_id": destination.id,
+        })
+
+        store_sql_ids = header._get_smart_other_branch_store_sql_ids()
+
+        self.assertIn(other.eplus_serial, store_sql_ids)
+        self.assertNotIn(source.eplus_serial, store_sql_ids)
+        self.assertNotIn(destination.eplus_serial, store_sql_ids)
+        self.assertNotIn(not_for_sale.eplus_serial, store_sql_ids)
+
+    def test_other_branch_store_sql_ids_excludes_destination_from_fair_stores(self):
+        Store = self.env["ab_store"]
+        source = Store.create({
+            "name": "Smart Fair Source",
+            "code": "SMART-FAIR-SRC",
+            "eplus_serial": 201,
+        })
+        destination = Store.create({
+            "name": "Smart Fair Destination",
+            "code": "SMART-FAIR-DST",
+            "eplus_serial": 202,
+        })
+        other = Store.create({
+            "name": "Smart Fair Other",
+            "code": "SMART-FAIR-OTH",
+            "eplus_serial": 203,
+        })
+        header = self.env["ab_transfer_header"].new({
+            "from_store_id": source.id,
+            "to_store_id": destination.id,
+            "fair_store_ids": [(6, 0, (destination | other).ids)],
+        })
+
+        store_sql_ids = header._get_smart_other_branch_store_sql_ids()
+
+        self.assertEqual(store_sql_ids, [other.eplus_serial])
+
     def test_select_smart_source_row_prefers_row_covering_required_qty(self):
         header = self.env["ab_transfer_header"]
 

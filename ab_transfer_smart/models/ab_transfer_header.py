@@ -687,8 +687,10 @@ class AbTransferHeader(models.Model):
 
     def _get_smart_other_branch_store_sql_ids(self):
         self.ensure_one()
-        if not self.fair_store_ids:
-            return []
+        branch_stores = self.fair_store_ids
+        use_sale_store_fallback = not branch_stores
+        if not branch_stores:
+            branch_stores = self.env["ab_store"].search([("allow_sale", "=", True)])
 
         excluded_store_ids = {self.from_store_id.id, self.to_store_id.id}
         excluded_sql_ids = {
@@ -696,8 +698,10 @@ class AbTransferHeader(models.Model):
             self._get_ref_id(self.to_store_id, _("Destination Store")),
         }
         branch_sql_ids = []
-        for store in self.fair_store_ids:
+        for store in branch_stores:
             if store.id in excluded_store_ids:
+                continue
+            if use_sale_store_fallback and store.eplus_serial in (False, None, "", 0):
                 continue
             store_sql_id = self._get_ref_id(store, _("Fair Store"))
             if store_sql_id in excluded_sql_ids:
