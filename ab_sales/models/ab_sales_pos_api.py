@@ -564,7 +564,7 @@ class AbSalesPosApi(models.TransientModel):
             return vals
 
         line_vals = {
-            "header_id": header,
+            "header_id": header.id,
             "product_id": int(vals.get("product_id")),
             "qty_str": vals.get("qty_str") or "1",
             "sell_price": vals.get("sell_price") or 0.0,
