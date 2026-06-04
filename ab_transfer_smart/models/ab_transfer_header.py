@@ -554,11 +554,6 @@ class AbTransferHeader(models.Model):
                 destination_required_qty,
                 other_required_qty,
                 total_required_qty,
-                self._calculate_smart_distribution_ratio(
-                    destination_required_qty,
-                    other_required_qty,
-                    source_stock_qty,
-                ),
                 other_branches_context,
             )
             if not line_vals:
@@ -764,7 +759,6 @@ class AbTransferHeader(models.Model):
             destination_required_qty,
             other_required_qty,
             total_required_qty,
-            distribution_ratio,
             other_branches_context=None,
     ):
         self.ensure_one()
@@ -779,7 +773,11 @@ class AbTransferHeader(models.Model):
             return {}
 
         available_qty = self._dict_float(selected, "qty")
-        final_qty = min(required_qty, available_qty)
+        qty_before_int = min(required_qty, available_qty)
+        if qty_before_int <= 0:
+            return {}
+
+        final_qty = self._calculate_smart_integer_qty(qty_before_int)
         if final_qty <= 0:
             return {}
 
@@ -795,14 +793,17 @@ class AbTransferHeader(models.Model):
             return {}
 
         other_branches_context = other_branches_context or {}
-        if source_stock_qty > 0.0:
-            distribution_ratio = final_qty / source_stock_qty
+        distribution_ratio = self._calculate_smart_distribution_ratio(
+            final_qty,
+            source_stock_qty,
+        )
         return {
             "class_id": source_id,
             "qty": final_qty,
             "expiry_date": expiry_date,
             "uom_id": product.uom_id.id,
             "smart_source_stock_qty": source_stock_qty,
+            "smart_qty_before_int": qty_before_int,
             "smart_destination_stock_qty": destination_stock_qty,
             "smart_month1_sales": month1_sales,
             "smart_month2_sales": month2_sales,
@@ -881,22 +882,21 @@ class AbTransferHeader(models.Model):
         return destination_required_qty * (source_stock_qty / total_required_qty)
 
     @api.model
+    def _calculate_smart_integer_qty(self, qty):
+        return int(max(float(qty or 0.0), 0.0))
+
+    @api.model
     def _calculate_smart_distribution_ratio(
             self,
-            destination_required_qty,
-            other_branches_required_qty,
+            qty,
             source_stock_qty,
     ):
+        qty = max(float(qty or 0.0), 0.0)
         source_stock_qty = max(float(source_stock_qty or 0.0), 0.0)
         if source_stock_qty <= 0.0:
             return 0.0
 
-        distributed_qty = self._calculate_smart_distributed_qty(
-            destination_required_qty,
-            other_branches_required_qty,
-            source_stock_qty,
-        )
-        return distributed_qty / source_stock_qty
+        return qty / source_stock_qty
 
     @api.model
     def _calculate_smart_planned_qty(

@@ -23,6 +23,7 @@
                 </xpath>
                 <xpath expr="//field[@name='line_ids']/list/field[@name='qty']" position="after">
                     <field name="smart_source_stock_qty" readonly="1" optional="hide"/>
+                    <field name="smart_qty_before_int" readonly="1" optional="hide"/>
                     <field name="smart_destination_stock_qty" readonly="1" optional="hide"/>
                     <field name="smart_month1_sales" readonly="1" optional="hide"/>
                     <field name="smart_month2_sales" readonly="1" optional="hide"/>
@@ -38,6 +39,7 @@
                 </xpath>
                 <xpath expr="//field[@name='line_ids']/form//field[@name='qty']" position="after">
                     <field name="smart_source_stock_qty" readonly="1"/>
+                    <field name="smart_qty_before_int" readonly="1"/>
                     <field name="smart_destination_stock_qty" readonly="1"/>
                     <field name="smart_month1_sales" readonly="1"/>
                     <field name="smart_month2_sales" readonly="1"/>
@@ -92,6 +94,7 @@
             <field name="arch" type="xml">
                 <xpath expr="//list/field[@name='qty']" position="after">
                     <field name="smart_source_stock_qty" readonly="1" optional="hide"/>
+                    <field name="smart_qty_before_int" readonly="1" optional="hide"/>
                     <field name="smart_destination_stock_qty" readonly="1" optional="hide"/>
                     <field name="smart_month1_sales" readonly="1" optional="hide"/>
                     <field name="smart_month2_sales" readonly="1" optional="hide"/>
@@ -119,6 +122,7 @@
                     <field name="product_id"/>
                     <field name="qty"/>
                     <field name="smart_source_stock_qty"/>
+                    <field name="smart_qty_before_int"/>
                     <field name="smart_destination_stock_qty"/>
                     <field name="smart_month1_sales"/>
                     <field name="smart_month2_sales"/>
@@ -142,6 +146,7 @@
             <field name="arch" type="xml">
                 <xpath expr="//form//field[@name='qty']" position="after">
                     <field name="smart_source_stock_qty" readonly="1"/>
+                    <field name="smart_qty_before_int" readonly="1"/>
                     <field name="smart_destination_stock_qty" readonly="1"/>
                     <field name="smart_month1_sales" readonly="1"/>
                     <field name="smart_month2_sales" readonly="1"/>

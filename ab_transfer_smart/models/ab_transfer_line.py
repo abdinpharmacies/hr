@@ -12,6 +12,12 @@ class AbTransferLine(models.Model):
         readonly=True,
         copy=False,
     )
+    smart_qty_before_int = fields.Float(
+        string="Qty Before Int",
+        digits=(16, 3),
+        readonly=True,
+        copy=False,
+    )
     smart_destination_stock_qty = fields.Float(
         string="Destination Stock",
         digits=(16, 3),
