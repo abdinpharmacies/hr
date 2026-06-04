@@ -36,12 +36,6 @@ class AbTransferLine(models.Model):
         readonly=True,
         copy=False,
     )
-    smart_total_3_months_sales = fields.Float(
-        string="3 Months Sales",
-        digits=(16, 3),
-        readonly=True,
-        copy=False,
-    )
     smart_other_stores_stock_qty = fields.Float(
         string="Other Stores Stock",
         digits=(16, 3),
@@ -66,9 +60,27 @@ class AbTransferLine(models.Model):
         readonly=True,
         copy=False,
     )
-    smart_other_stores_total_3_months_sales = fields.Float(
-        string="Other 3 Months Sales",
+    smart_need_destination_store = fields.Float(
+        string="Destination Need",
         digits=(16, 3),
+        readonly=True,
+        copy=False,
+    )
+    smart_need_other_store = fields.Float(
+        string="Other Stores Need",
+        digits=(16, 3),
+        readonly=True,
+        copy=False,
+    )
+    smart_total_need = fields.Float(
+        string="Total Need",
+        digits=(16, 3),
+        readonly=True,
+        copy=False,
+    )
+    smart_distribution_ratio = fields.Float(
+        string="Distribution Ratio",
+        digits=(16, 6),
         readonly=True,
         copy=False,
     )

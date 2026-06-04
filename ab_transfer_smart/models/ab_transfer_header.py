@@ -23,8 +23,7 @@ SMART_ROW_TOTAL_3_MONTHS_SALES = 8
 SMART_TARGET_PRODUCT_LIMIT = 1000
 
 SMART_TRANSFER_SQL = """
-select
-    ic.itm_id as [product_eplus_serial],
+                     select ic.itm_id as [product_eplus_serial],
     ic.itm_code as [item_code],
     ic.itm_name_ar as [item_name],
     st.sto_id as [branch_id],
@@ -35,195 +34,191 @@ select
     isnull(sa.month3_sales,0) as [month3_sales],
     isnull(sa.total_3_months_sales,0) as [total_3_months_sales]
 
-from (
-    select
-        itm_id,
-        sto_id,
-        sum(isnull(itm_qty,0)) as stock_qty
-    from Item_Class_Store
-    where sto_id = ?
-      and itm_id in ({product_placeholders})
-    group by itm_id, sto_id
-) st
+                     from (
+                         select
+                         itm_id, sto_id, sum (isnull(itm_qty, 0)) as stock_qty
+                         from Item_Class_Store
+                         where sto_id = ?
+                         and itm_id in ({product_placeholders})
+                         group by itm_id, sto_id
+                         ) st
+                         join item_catalog ic
+                     on ic.itm_id = st.itm_id
+                         left join (
+                         select
+                         sd.itm_id,
+                         sh.sto_id as sto_id,
+                         sum (case
+                         when sd.sec_insert_date >= dateadd(month,-1,getdate())
+                         and sd.sec_insert_date < getdate()
+                         then
+                         case sd.itm_unit
+                         when 1 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4))
+                         when 2 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4)) / nullif (cast (ic2.itm_unit1_unit2 as decimal (18,4)),0)
+                         when 3 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4)) / nullif (cast (ic2.itm_unit1_unit3 as decimal (18,4)),0)
+                         else cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4))
+                         end
+                         else 0
+                         end) as month1_sales,
+                         sum (case
+                         when sd.sec_insert_date >= dateadd(month,-2,getdate())
+                         and sd.sec_insert_date < dateadd(month,-1,getdate())
+                         then
+                         case sd.itm_unit
+                         when 1 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4))
+                         when 2 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4)) / nullif (cast (ic2.itm_unit1_unit2 as decimal (18,4)),0)
+                         when 3 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4)) / nullif (cast (ic2.itm_unit1_unit3 as decimal (18,4)),0)
+                         else cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4))
+                         end
+                         else 0
+                         end) as month2_sales,
+                         sum (case
+                         when sd.sec_insert_date >= dateadd(month,-3,getdate())
+                         and sd.sec_insert_date < dateadd(month,-2,getdate())
+                         then
+                         case sd.itm_unit
+                         when 1 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4))
+                         when 2 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4)) / nullif (cast (ic2.itm_unit1_unit2 as decimal (18,4)),0)
+                         when 3 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4)) / nullif (cast (ic2.itm_unit1_unit3 as decimal (18,4)),0)
+                         else cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4))
+                         end
+                         else 0
+                         end) as month3_sales,
+                         sum (
+                         case sd.itm_unit
+                         when 1 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4))
+                         when 2 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4)) / nullif (cast (ic2.itm_unit1_unit2 as decimal (18,4)),0)
+                         when 3 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4)) / nullif (cast (ic2.itm_unit1_unit3 as decimal (18,4)),0)
+                         else cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4))
+                         end
+                         ) as total_3_months_sales
+                         from sales_trans_d sd
+                         join item_catalog ic2
+                         on ic2.itm_id = sd.itm_id
+                         join sales_trans_h sh
+                         on sd.sth_id = sh.sth_id
+                         where sh.sto_id = ?
+                         and sd.itm_id in ({product_placeholders})
+                         and sd.sec_insert_date >= dateadd(month,-3,getdate())
+                         and sd.sec_insert_date < getdate()
+                         group by
+                         sd.itm_id,
+                         sh.sto_id
+                         ) sa
+                         on sa.itm_id = st.itm_id
+                         and sa.sto_id = st.sto_id
 
-join item_catalog ic
-    on ic.itm_id = st.itm_id
-
-left join (
-    select
-        sd.itm_id,
-        sh.sto_id as sto_id,
-
-        sum(case
-            when sd.sec_insert_date >= dateadd(month,-1,getdate())
-             and sd.sec_insert_date < getdate()
-            then
-                case sd.itm_unit
-                    when 1 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
-                    when 2 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit2 as decimal(18,4)),0)
-                    when 3 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit3 as decimal(18,4)),0)
-                    else cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
-                end
-            else 0
-        end) as month1_sales,
-
-        sum(case
-            when sd.sec_insert_date >= dateadd(month,-2,getdate())
-             and sd.sec_insert_date < dateadd(month,-1,getdate())
-            then
-                case sd.itm_unit
-                    when 1 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
-                    when 2 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit2 as decimal(18,4)),0)
-                    when 3 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit3 as decimal(18,4)),0)
-                    else cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
-                end
-            else 0
-        end) as month2_sales,
-
-        sum(case
-            when sd.sec_insert_date >= dateadd(month,-3,getdate())
-             and sd.sec_insert_date < dateadd(month,-2,getdate())
-            then
-                case sd.itm_unit
-                    when 1 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
-                    when 2 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit2 as decimal(18,4)),0)
-                    when 3 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit3 as decimal(18,4)),0)
-                    else cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
-                end
-            else 0
-        end) as month3_sales,
-
-        sum(
-            case sd.itm_unit
-                when 1 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
-                when 2 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit2 as decimal(18,4)),0)
-                when 3 then cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit3 as decimal(18,4)),0)
-                else cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
-            end
-        ) as total_3_months_sales
-
-    from sales_trans_d sd
-    join item_catalog ic2
-        on ic2.itm_id = sd.itm_id
-    join sales_trans_h sh
-        on sd.sth_id = sh.sth_id
-
-    where sh.sto_id = ?
-      and sd.itm_id in ({product_placeholders})
-      and sd.sec_insert_date >= dateadd(month,-3,getdate())
-      and sd.sec_insert_date < getdate()
-
-    group by
-        sd.itm_id,
-        sh.sto_id
-) sa
-    on sa.itm_id = st.itm_id
-   and sa.sto_id = st.sto_id
-
-order by
-    ic.itm_code;
-"""
+                     order by
+                         ic.itm_code; \
+                     """
 
 SMART_OTHER_BRANCHES_SQL = """
-WITH target_products AS (
-    SELECT CAST(v.itm_id AS INT) AS itm_id
-    FROM (VALUES {product_values}) AS v(itm_id)
-),
-target_stores AS (
-    SELECT CAST(v.sto_id AS INT) AS sto_id
-    FROM (VALUES {store_values}) AS v(sto_id)
-),
-stock AS (
-    SELECT
-        ics.itm_id,
-        ics.sto_id,
-        SUM(
-            CASE
-                WHEN ISNULL(ic.itm_unit1_unit3, 0) = 0 THEN 0
-                ELSE ISNULL(ics.itm_qty, 0) / ic.itm_unit1_unit3
-            END
-        ) AS branch_stock_qty
-    FROM Item_Class_Store ics
-    INNER JOIN item_catalog ic
-        ON ic.itm_id = ics.itm_id
-    INNER JOIN target_products tp
-        ON tp.itm_id = ics.itm_id
-    INNER JOIN target_stores ts
-        ON ts.sto_id = ics.sto_id
-    GROUP BY
-        ics.itm_id,
-        ics.sto_id
-),
-sales AS (
-    SELECT
-        sd.itm_id,
-        sh.sto_id,
+                           WITH target_products AS (SELECT CAST(v.itm_id AS INT) AS itm_id
+                                                    FROM (VALUES {product_values}) AS v(itm_id)),
+                                target_stores AS (SELECT CAST(v.sto_id AS INT) AS sto_id
+                                                  FROM (VALUES {store_values}) AS v(sto_id)),
+                                stock AS (SELECT ics.itm_id,
+                                                 ics.sto_id,
+                                                 SUM(
+                                                         CASE
+                                                             WHEN ISNULL(ic.itm_unit1_unit3, 0) = 0 THEN 0
+                                                             ELSE ISNULL(ics.itm_qty, 0) / ic.itm_unit1_unit3
+                                                             END
+                                                 ) AS branch_stock_qty
+                                          FROM Item_Class_Store ics
+                                                   INNER JOIN item_catalog ic
+                                                              ON ic.itm_id = ics.itm_id
+                                                   INNER JOIN target_products tp
+                                                              ON tp.itm_id = ics.itm_id
+                                                   INNER JOIN target_stores ts
+                                                              ON ts.sto_id = ics.sto_id
+                                          GROUP BY ics.itm_id,
+                                                   ics.sto_id),
+                                sales AS (SELECT sd.itm_id,
+                                                 sh.sto_id,
 
-        SUM(CASE
-            WHEN sd.sec_insert_date >= dateadd(month,-1,getdate())
-             AND sd.sec_insert_date < getdate()
-            THEN
-                CASE sd.itm_unit
-                    WHEN 1 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
-                    WHEN 2 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit2 as decimal(18,4)),0)
-                    WHEN 3 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit3 as decimal(18,4)),0)
-                    ELSE cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
-                END
-            ELSE 0
-        END) AS month1_sales,
+                                                 SUM(CASE
+                                                         WHEN sd.sec_insert_date >= dateadd(month,-1, getdate())
+                                                             AND sd.sec_insert_date < getdate()
+                                                             THEN
+                                                             CASE sd.itm_unit
+                                                                 WHEN 1
+                                                                     THEN cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4))
+                                                                 WHEN 2 THEN
+                                                                     cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4)) /
+                                                                     nullif(cast(ic2.itm_unit1_unit2 as decimal(18, 4)), 0)
+                                                                 WHEN 3 THEN
+                                                                     cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4)) /
+                                                                     nullif(cast(ic2.itm_unit1_unit3 as decimal(18, 4)), 0)
+                                                                 ELSE cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4))
+                                                                 END
+                                                         ELSE 0
+                                                     END) AS month1_sales,
 
-        SUM(CASE
-            WHEN sd.sec_insert_date >= dateadd(month,-2,getdate())
-             AND sd.sec_insert_date < dateadd(month,-1,getdate())
-            THEN
-                CASE sd.itm_unit
-                    WHEN 1 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
-                    WHEN 2 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit2 as decimal(18,4)),0)
-                    WHEN 3 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit3 as decimal(18,4)),0)
-                    ELSE cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
-                END
-            ELSE 0
-        END) AS month2_sales,
+                                                 SUM(CASE
+                                                         WHEN sd.sec_insert_date >= dateadd(month,-2, getdate())
+                                                             AND sd.sec_insert_date < dateadd(month,-1, getdate())
+                                                             THEN
+                                                             CASE sd.itm_unit
+                                                                 WHEN 1
+                                                                     THEN cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4))
+                                                                 WHEN 2 THEN
+                                                                     cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4)) /
+                                                                     nullif(cast(ic2.itm_unit1_unit2 as decimal(18, 4)), 0)
+                                                                 WHEN 3 THEN
+                                                                     cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4)) /
+                                                                     nullif(cast(ic2.itm_unit1_unit3 as decimal(18, 4)), 0)
+                                                                 ELSE cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4))
+                                                                 END
+                                                         ELSE 0
+                                                     END) AS month2_sales,
 
-        SUM(CASE
-            WHEN sd.sec_insert_date >= dateadd(month,-3,getdate())
-             AND sd.sec_insert_date < dateadd(month,-2,getdate())
-            THEN
-                CASE sd.itm_unit
-                    WHEN 1 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
-                    WHEN 2 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit2 as decimal(18,4)),0)
-                    WHEN 3 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit3 as decimal(18,4)),0)
-                    ELSE cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
-                END
-            ELSE 0
-        END) AS month3_sales,
+                                                 SUM(CASE
+                                                         WHEN sd.sec_insert_date >= dateadd(month,-3, getdate())
+                                                             AND sd.sec_insert_date < dateadd(month,-2, getdate())
+                                                             THEN
+                                                             CASE sd.itm_unit
+                                                                 WHEN 1
+                                                                     THEN cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4))
+                                                                 WHEN 2 THEN
+                                                                     cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4)) /
+                                                                     nullif(cast(ic2.itm_unit1_unit2 as decimal(18, 4)), 0)
+                                                                 WHEN 3 THEN
+                                                                     cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4)) /
+                                                                     nullif(cast(ic2.itm_unit1_unit3 as decimal(18, 4)), 0)
+                                                                 ELSE cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4))
+                                                                 END
+                                                         ELSE 0
+                                                     END) AS month3_sales,
 
-        SUM(
-            CASE sd.itm_unit
-                WHEN 1 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
-                WHEN 2 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit2 as decimal(18,4)),0)
-                WHEN 3 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit3 as decimal(18,4)),0)
-                ELSE cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
-            END
-        ) AS total_3_months_sales
+                                                 SUM(
+                                                         CASE sd.itm_unit
+                                                             WHEN 1
+                                                                 THEN cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4))
+                                                             WHEN 2 THEN
+                                                                 cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4)) /
+                                                                 nullif(cast(ic2.itm_unit1_unit2 as decimal(18, 4)), 0)
+                                                             WHEN 3 THEN
+                                                                 cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4)) /
+                                                                 nullif(cast(ic2.itm_unit1_unit3 as decimal(18, 4)), 0)
+                                                             ELSE cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4))
+                                                             END
+                                                 )        AS total_3_months_sales
 
-    FROM r_sales_trans_d sd
-    INNER JOIN item_catalog ic2
-        ON ic2.itm_id = sd.itm_id
-    INNER JOIN r_sales_trans_h sh
-        ON sd.sth_id = sh.sth_id
-    INNER JOIN target_products tp
-        ON tp.itm_id = sd.itm_id
-    INNER JOIN target_stores ts
-        ON ts.sto_id = sh.sto_id
-    WHERE sd.sec_insert_date >= dateadd(month,-3,getdate())
-      AND sd.sec_insert_date < getdate()
-    GROUP BY
-        sd.itm_id,
-        sh.sto_id
-)
-SELECT
-    tp.itm_id AS [product_eplus_serial],
+                                          FROM r_sales_trans_d sd
+                                                   INNER JOIN item_catalog ic2
+                                                              ON ic2.itm_id = sd.itm_id
+                                                   INNER JOIN r_sales_trans_h sh
+                                                              ON sd.sth_id = sh.sth_id
+                                                   INNER JOIN target_products tp
+                                                              ON tp.itm_id = sd.itm_id
+                                                   INNER JOIN target_stores ts
+                                                              ON ts.sto_id = sh.sto_id
+                                          WHERE sd.sec_insert_date >= dateadd(month,-3, getdate())
+                                            AND sd.sec_insert_date < getdate()
+                                          GROUP BY sd.itm_id,
+                                                   sh.sto_id)
+                           SELECT tp.itm_id AS [product_eplus_serial],
     CAST(NULL AS varchar(50)) AS [item_code],
     CAST(NULL AS nvarchar(255)) AS [item_name],
     ts.sto_id AS [branch_id],
@@ -232,36 +227,36 @@ SELECT
     ISNULL(sa.month2_sales, 0) AS [month2_sales],
     ISNULL(sa.month3_sales, 0) AS [month3_sales],
     ISNULL(sa.total_3_months_sales, 0) AS [total_3_months_sales]
-FROM target_products tp
-CROSS JOIN target_stores ts
-LEFT JOIN stock st
-    ON st.itm_id = tp.itm_id
-   AND st.sto_id = ts.sto_id
-LEFT JOIN sales sa
-    ON sa.itm_id = tp.itm_id
-   AND sa.sto_id = ts.sto_id
-ORDER BY
-    tp.itm_id,
-    ts.sto_id;
-"""
+                           FROM target_products tp
+                               CROSS JOIN target_stores ts
+                               LEFT JOIN stock st
+                           ON st.itm_id = tp.itm_id
+                               AND st.sto_id = ts.sto_id
+                               LEFT JOIN sales sa
+                               ON sa.itm_id = tp.itm_id
+                               AND sa.sto_id = ts.sto_id
+                           ORDER BY
+                               tp.itm_id,
+                               ts.sto_id; \
+                           """
 
 
 class AbTransferHeader(models.Model):
     _inherit = "ab_transfer_header"
 
     target_product_ids = fields.Many2many(
-            comodel_name='ab_product',
-            relation='ab_transfer_header_product_rel',
-            column1='header_id',
-            column2='product_id',
-            string='Target Products')
+        comodel_name='ab_product',
+        relation='ab_transfer_header_product_rel',
+        column1='header_id',
+        column2='product_id',
+        string='Target Products')
 
     fair_store_ids = fields.Many2many(
-            comodel_name='ab_store',
-            relation='ab_transfer_header_fair_store_rel',
-            column1='header_id',
-            column2='store_id',
-            string='Fair Stores')
+        comodel_name='ab_store',
+        relation='ab_transfer_header_fair_store_rel',
+        column1='header_id',
+        column2='store_id',
+        string='Fair Stores')
 
     smart_product_domain = fields.Char(
         string="Product Filter",
@@ -536,9 +531,12 @@ class AbTransferHeader(models.Model):
 
             source_stock_qty = source_stock_by_serial.get(product_serial, 0.0)
             other_branches_context = other_branches_context_by_serial.get(product_serial, {})
+            destination_required_qty = required_context["required_qty"]
+            other_required_qty = other_branches_context.get("required_qty", 0.0)
+            total_required_qty = destination_required_qty + other_required_qty
             transfer_required_qty = self._calculate_smart_distributed_qty(
-                required_context["required_qty"],
-                other_branches_context.get("required_qty", 0.0),
+                destination_required_qty,
+                other_required_qty,
                 source_stock_qty,
             )
             if transfer_required_qty <= 0:
@@ -553,7 +551,14 @@ class AbTransferHeader(models.Model):
                 required_context["month1_sales"],
                 required_context["month2_sales"],
                 required_context["month3_sales"],
-                required_context["total_3_months_sales"],
+                destination_required_qty,
+                other_required_qty,
+                total_required_qty,
+                self._calculate_smart_distribution_ratio(
+                    destination_required_qty,
+                    other_required_qty,
+                    source_stock_qty,
+                ),
                 other_branches_context,
             )
             if not line_vals:
@@ -624,7 +629,6 @@ class AbTransferHeader(models.Model):
                 "month1_sales": last_month_sales,
                 "month2_sales": previous_month_sales,
                 "month3_sales": third_month_sales,
-                "total_3_months_sales": total_3_months_sales,
             }
         return required_context_by_serial
 
@@ -677,13 +681,11 @@ class AbTransferHeader(models.Model):
                             "month1_sales": 0.0,
                             "month2_sales": 0.0,
                             "month3_sales": 0.0,
-                            "total_3_months_sales": 0.0,
                         })
                         context["stock_qty"] += branch_stock_qty
                         context["month1_sales"] += month1_sales
                         context["month2_sales"] += month2_sales
                         context["month3_sales"] += month3_sales
-                        context["total_3_months_sales"] += total_3_months_sales
                         if branch_need > 0:
                             context["required_qty"] += branch_need
         return result
@@ -694,11 +696,18 @@ class AbTransferHeader(models.Model):
             return []
 
         excluded_store_ids = {self.from_store_id.id, self.to_store_id.id}
+        excluded_sql_ids = {
+            self._get_ref_id(self.from_store_id, _("Source Store")),
+            self._get_ref_id(self.to_store_id, _("Destination Store")),
+        }
         branch_sql_ids = []
         for store in self.fair_store_ids:
             if store.id in excluded_store_ids:
                 continue
-            branch_sql_ids.append(self._get_ref_id(store, _("Fair Store")))
+            store_sql_id = self._get_ref_id(store, _("Fair Store"))
+            if store_sql_id in excluded_sql_ids:
+                continue
+            branch_sql_ids.append(store_sql_id)
         return sorted(set(branch_sql_ids))
 
     @staticmethod
@@ -744,16 +753,19 @@ class AbTransferHeader(models.Model):
         return source_stock_by_serial
 
     def _prepare_smart_line_vals(
-        self,
-        product,
-        required_qty,
-        source_stock_qty,
-        destination_stock_qty,
-        month1_sales,
-        month2_sales,
-        month3_sales,
-        total_3_months_sales,
-        other_branches_context=None,
+            self,
+            product,
+            required_qty,
+            source_stock_qty,
+            destination_stock_qty,
+            month1_sales,
+            month2_sales,
+            month3_sales,
+            destination_required_qty,
+            other_required_qty,
+            total_required_qty,
+            distribution_ratio,
+            other_branches_context=None,
     ):
         self.ensure_one()
         if not product.uom_id:
@@ -783,6 +795,8 @@ class AbTransferHeader(models.Model):
             return {}
 
         other_branches_context = other_branches_context or {}
+        if source_stock_qty > 0.0:
+            distribution_ratio = final_qty / source_stock_qty
         return {
             "class_id": source_id,
             "qty": final_qty,
@@ -793,15 +807,14 @@ class AbTransferHeader(models.Model):
             "smart_month1_sales": month1_sales,
             "smart_month2_sales": month2_sales,
             "smart_month3_sales": month3_sales,
-            "smart_total_3_months_sales": total_3_months_sales,
             "smart_other_stores_stock_qty": other_branches_context.get("stock_qty", 0.0),
             "smart_other_stores_month1_sales": other_branches_context.get("month1_sales", 0.0),
             "smart_other_stores_month2_sales": other_branches_context.get("month2_sales", 0.0),
             "smart_other_stores_month3_sales": other_branches_context.get("month3_sales", 0.0),
-            "smart_other_stores_total_3_months_sales": other_branches_context.get(
-                "total_3_months_sales",
-                0.0,
-            ),
+            "smart_need_destination_store": destination_required_qty,
+            "smart_need_other_store": other_required_qty,
+            "smart_total_need": total_required_qty,
+            "smart_distribution_ratio": distribution_ratio,
         }
 
     def _get_source_inventory_rows(self, product):
@@ -829,14 +842,14 @@ class AbTransferHeader(models.Model):
 
     @api.model
     def _calculate_smart_required_qty(
-        self,
-        total_3_months_sales,
-        branch_stock_qty,
-        smart_days,
-        method=SMART_STOCK_METHOD_NORMAL,
-        last_month_sales=0.0,
-        previous_month_sales=0.0,
-        third_month_sales=0.0,
+            self,
+            total_3_months_sales,
+            branch_stock_qty,
+            smart_days,
+            method=SMART_STOCK_METHOD_NORMAL,
+            last_month_sales=0.0,
+            previous_month_sales=0.0,
+            third_month_sales=0.0,
     ):
         planned_qty = self._calculate_smart_planned_qty(
             total_3_months_sales=total_3_months_sales,
@@ -850,10 +863,10 @@ class AbTransferHeader(models.Model):
 
     @api.model
     def _calculate_smart_distributed_qty(
-        self,
-        destination_required_qty,
-        other_branches_required_qty,
-        source_stock_qty,
+            self,
+            destination_required_qty,
+            other_branches_required_qty,
+            source_stock_qty,
     ):
         destination_required_qty = max(float(destination_required_qty or 0.0), 0.0)
         other_branches_required_qty = max(float(other_branches_required_qty or 0.0), 0.0)
@@ -868,38 +881,45 @@ class AbTransferHeader(models.Model):
         return destination_required_qty * (source_stock_qty / total_required_qty)
 
     @api.model
+    def _calculate_smart_distribution_ratio(
+            self,
+            destination_required_qty,
+            other_branches_required_qty,
+            source_stock_qty,
+    ):
+        source_stock_qty = max(float(source_stock_qty or 0.0), 0.0)
+        if source_stock_qty <= 0.0:
+            return 0.0
+
+        distributed_qty = self._calculate_smart_distributed_qty(
+            destination_required_qty,
+            other_branches_required_qty,
+            source_stock_qty,
+        )
+        return distributed_qty / source_stock_qty
+
+    @api.model
     def _calculate_smart_planned_qty(
-        self,
-        total_3_months_sales,
-        smart_days,
-        method=SMART_STOCK_METHOD_NORMAL,
-        last_month_sales=0.0,
-        previous_month_sales=0.0,
-        third_month_sales=0.0,
+            self,
+            total_3_months_sales,
+            smart_days,
+            method=SMART_STOCK_METHOD_NORMAL,
+            last_month_sales=0.0,
+            previous_month_sales=0.0,
+            third_month_sales=0.0,
     ):
         smart_days = float(smart_days or 0.0)
         if method == SMART_STOCK_METHOD_WEIGHTED:
             weighted_monthly_sales = (
-                (float(last_month_sales or 0.0) * SMART_WEIGHT_LAST_MONTH)
-                + (float(previous_month_sales or 0.0) * SMART_WEIGHT_PREVIOUS_MONTH)
-                + (float(third_month_sales or 0.0) * SMART_WEIGHT_THIRD_MONTH)
+                    (float(last_month_sales or 0.0) * SMART_WEIGHT_LAST_MONTH)
+                    + (float(previous_month_sales or 0.0) * SMART_WEIGHT_PREVIOUS_MONTH)
+                    + (float(third_month_sales or 0.0) * SMART_WEIGHT_THIRD_MONTH)
             )
             avg_daily_sales = weighted_monthly_sales / SMART_WEIGHTED_PERIOD_DAYS
             return avg_daily_sales * smart_days
 
         avg_daily_sales = float(total_3_months_sales or 0.0) / SMART_NORMAL_PERIOD_DAYS
         return avg_daily_sales * smart_days
-
-    @api.onchange("smart_stock_method")
-    def _onchange_smart_stock_method(self):
-        if self.smart_stock_method:
-            return {
-                "warning": {
-                    "title": _("Stock Calculation Method"),
-                    "message": self._get_smart_stock_method_help(self.smart_stock_method),
-                }
-            }
-        return None
 
     @api.model
     def _get_smart_stock_method_help(self, method):

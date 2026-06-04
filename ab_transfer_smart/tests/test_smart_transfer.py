@@ -78,6 +78,29 @@ class TestSmartTransfer(TransactionCase):
 
         self.assertEqual(distributed_qty, 30)
 
+    def test_distribution_ratio_recreates_qty_from_source_stock(self):
+        header = self.env["ab_transfer_header"]
+
+        distribution_ratio = header._calculate_smart_distribution_ratio(
+            destination_required_qty=30,
+            other_branches_required_qty=35,
+            source_stock_qty=50,
+        )
+
+        self.assertAlmostEqual(distribution_ratio, 0.461538, places=5)
+        self.assertAlmostEqual(distribution_ratio * 50, 23.076923, places=5)
+
+    def test_distribution_ratio_recreates_qty_when_source_covers_total_need(self):
+        header = self.env["ab_transfer_header"]
+
+        distribution_ratio = header._calculate_smart_distribution_ratio(
+            destination_required_qty=30,
+            other_branches_required_qty=35,
+            source_stock_qty=100,
+        )
+
+        self.assertAlmostEqual(distribution_ratio * 100, 30, places=5)
+
     def test_select_smart_source_row_prefers_row_covering_required_qty(self):
         header = self.env["ab_transfer_header"]
 
