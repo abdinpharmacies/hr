@@ -1,6 +1,6 @@
 from psycopg2 import IntegrityError
 
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase
 from odoo.tools import mute_logger
 
@@ -35,6 +35,32 @@ class TestPosPriceBadges(TransactionCase):
             },
         })
 
+    def _create_header(self):
+        suffix = self.env["ab_store"].sudo().search_count([]) + 1
+        store = self.env["ab_store"].sudo().create({
+            "name": "POS Price Badge Store",
+            "code": f"POSPB{suffix}",
+        })
+        return self.env["ab_sales_header"].sudo().create({
+            "store_id": store.id,
+            "status": "pending",
+        })
+
+    def _create_sales_line(self, product, sell_price):
+        return self.env["ab_sales_line"].sudo().create({
+            "header_id": self._create_header().id,
+            "product_id": product.id,
+            "qty_str": "1",
+            "sell_price": sell_price,
+            "inventory_json": {
+                "data": [
+                    {"price": 7.0, "qty": 5.0},
+                    {"price": 15.0, "qty": 2.0},
+                    {"price": 12.0, "qty": 3.0},
+                ],
+            },
+        })
+
     def test_unpriced_product_uses_highest_available_price_only(self):
         product = self._create_product("POS-HIGH-ONLY", 10.0, False)
         items = self.env["ab_sales_pos_api"].sudo()._available_prices_list(self._price_line(product))
@@ -48,6 +74,20 @@ class TestPosPriceBadges(TransactionCase):
         items = self.env["ab_sales_pos_api"].sudo()._available_prices_list(self._price_line(product))
 
         self.assertEqual([item["price"] for item in items], [10.0, 7.0, 12.0, 15.0])
+
+    def test_sales_line_sell_price_must_match_price_badges(self):
+        product = self._create_product("POS-LINE-PRICE-OK", 10.0, True)
+
+        self._create_sales_line(product, 12.0)
+        with self.assertRaises(ValidationError):
+            self._create_sales_line(product, 13.0)
+
+    def test_unpriced_sales_line_sell_price_allows_only_highest_badge_price(self):
+        product = self._create_product("POS-LINE-HIGHEST-ONLY", 10.0, False)
+
+        self._create_sales_line(product, 15.0)
+        with self.assertRaises(ValidationError):
+            self._create_sales_line(product, 7.0)
 
     def test_is_priced_search_uses_priced_product_rows(self):
         unpriced = self._create_product("POS-SEARCH-UNPRICED", 10.0, False)

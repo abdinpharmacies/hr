@@ -126,7 +126,7 @@ class ProductMetaData(models.Model):
 
         result = True
         for record, record_vals in zip(self, prepared_vals):
-            result = super(ProductPriced, record).write(record_vals) and result
+            result = super(ProductMetaData, record).write(record_vals) and result
         return result
 
     @api.onchange('product_id')

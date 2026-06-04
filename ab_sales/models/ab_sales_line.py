@@ -3,7 +3,7 @@ from collections import defaultdict
 
 from odoo import api, fields, models
 from odoo.tools.translate import _
-from odoo.exceptions import UserError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tools import html_escape
 
 from .ab_sales_header import PARAM_STR
@@ -107,6 +107,74 @@ class AbdinSalesLines(models.Model):
     )
 
     active = fields.Boolean(default=True)
+
+    def _price_badge_allowed_sell_prices(self):
+        self.ensure_one()
+        if not self.product_id:
+            return []
+
+        payload = self.inventory_json or {}
+        if not isinstance(payload, dict):
+            payload = {}
+        rows = payload.get("data") or []
+
+        prices = [float(self.product_id.default_price or 0.0)]
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            price = row.get("price")
+            qty = row.get("qty") or 0.0
+            if price is None:
+                continue
+            try:
+                qty = float(qty or 0.0)
+                price = float(price or 0.0)
+            except Exception:
+                continue
+            if qty < 0.01:
+                continue
+            prices.append(price)
+
+        prices = sorted(set(prices))
+        if not self.product_id.is_priced and prices:
+            prices = [max(prices)]
+
+        default_factor = self.product_id.uom_id.factor if self.product_id.uom_id else 1.0
+        selected_factor = self.uom_id.factor if self.uom_id else default_factor
+        try:
+            default_factor = float(default_factor or 0.0)
+            selected_factor = float(selected_factor or 0.0)
+        except Exception:
+            default_factor = 0.0
+            selected_factor = 0.0
+        ratio = selected_factor / default_factor if default_factor > 0 and selected_factor > 0 else 1.0
+        return [price * ratio for price in prices]
+
+    def _sell_price_matches_price_badges(self):
+        self.ensure_one()
+        allowed_prices = self._price_badge_allowed_sell_prices()
+        sell_price = float(self.sell_price or 0.0)
+        return any(math.isclose(sell_price, price, abs_tol=0.01) for price in allowed_prices)
+
+    @api.constrains('sell_price', 'product_id', 'inventory_json', 'uom_id')
+    def _check_sell_price_in_available_prices(self):
+        for line in self:
+            if not line.product_id:
+                continue
+            if line._sell_price_matches_price_badges():
+                continue
+            allowed_prices = ", ".join(
+                f"{price:.2f}".rstrip("0").rstrip(".")
+                for price in line._price_badge_allowed_sell_prices()
+            )
+            raise ValidationError(
+                _("Sell price %(price).2f for product %(product)s must be one of the available prices: %(prices)s.")
+                % {
+                    "price": float(line.sell_price or 0.0),
+                    "product": line.product_id.display_name,
+                    "prices": allowed_prices or _("none"),
+                }
+            )
 
     # ------------------------------------------------------------------ #
     # HTML of available prices

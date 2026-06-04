@@ -559,6 +559,28 @@ class AbSalesPosApi(models.TransientModel):
         return items
 
     @api.model
+    def _pos_fill_inventory_json_for_price_validation(self, header, vals):
+        if not header or vals.get("inventory_json") or not vals.get("product_id"):
+            return vals
+
+        line_vals = {
+            "header_id": header,
+            "product_id": int(vals.get("product_id")),
+            "qty_str": vals.get("qty_str") or "1",
+            "sell_price": vals.get("sell_price") or 0.0,
+            "uom_id": vals.get("uom_id") or False,
+        }
+        line = self.env["ab_sales_line"].new(line_vals)
+        if line.product_id.is_priced and line._sell_price_matches_price_badges():
+            return vals
+
+        line._recompute_inventory_json()
+        payload = line.inventory_json or {}
+        if isinstance(payload, dict):
+            vals["inventory_json"] = payload
+        return vals
+
+    @api.model
     def _fill_lines_balance_from_offline(self, header):
         if not header or not header.store_id:
             return
@@ -788,6 +810,7 @@ class AbSalesPosApi(models.TransientModel):
                 vals["uom_id"] = uom_val
             vals["header_id"] = header.id
             vals["qty_str"] = vals.get("qty_str") or "1"
+            self._pos_fill_inventory_json_for_price_validation(header, vals)
             lines_to_create.append(vals)
 
         if lines_to_create:
