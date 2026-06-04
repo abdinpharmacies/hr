@@ -22,6 +22,7 @@ class Store(models.Model):
     allow_sale = fields.Boolean(default=True)
     allow_transfer = fields.Boolean(default=True)
     allow_replication = fields.Boolean(default=True)
+    has_working_balance = fields.Boolean(default=False)
     ip1 = fields.Char()
     ip2 = fields.Char()
     ip3 = fields.Char()
