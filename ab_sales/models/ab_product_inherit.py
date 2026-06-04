@@ -17,6 +17,17 @@ class ProductPriced(models.Model):
     notes = fields.Char()
     active = fields.Boolean(default=True)
 
+
+class ProductMetaData(models.Model):
+    _name = 'ab_product_metadata'
+    _description = 'ab_product_metadata'
+
+    product_id = fields.Many2one('ab_product', index=True)
+    product_code = fields.Char(index=True)
+    is_priced = fields.Boolean(default=False, index=True)
+    notes = fields.Char()
+    active = fields.Boolean(default=True)
+
     @api.model
     def _normalize_product_code(self, code):
         return " ".join(str(code or "").strip().split())
@@ -90,7 +101,8 @@ class ProductPriced(models.Model):
             if vals.get('product_id') and not vals.get('product_code'):
                 product = products_by_id.get(vals['product_id'])
                 if not product:
-                    product = self.env['ab_product'].sudo().with_context(active_test=False).browse(vals['product_id']).exists()
+                    product = self.env['ab_product'].sudo().with_context(active_test=False).browse(
+                        vals['product_id']).exists()
                 vals['product_code'] = product.code if product else ""
             elif vals.get('product_id') is False:
                 vals['product_code'] = ""
@@ -131,7 +143,7 @@ class Product(models.Model):
         is_priced_by_product = {}
         if self:
             priced_rows = (
-                self.env['ab_product_priced']
+                self.env['ab_product_metadata']
                 .sudo()
                 .search([('product_id', 'in', self.ids)], order='id')
             )
@@ -144,7 +156,7 @@ class Product(models.Model):
         if operator not in ('=', '!=') or not isinstance(value, bool):
             raise UserError(_('Operation not supported'))
 
-        priced_rows = self.env['ab_product_priced'].sudo().search([], order='id')
+        priced_rows = self.env['ab_product_metadata'].sudo().search([], order='id')
         is_priced_by_product = {}
         for row in priced_rows:
             if row.product_id:

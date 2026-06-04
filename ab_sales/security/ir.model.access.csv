@@ -27,5 +27,5 @@ access_ab_sales_pos_replication_turn_user,access_ab_sales_pos_replication_turn_u
 access_ab_printer_sys,access_ab_printer_sys,model_ab_printer,base.group_system,1,1,1,1
 access_ab_printer_see_store_ips,access_ab_printer_see_store_ips,model_ab_printer,ab_store.see_stores_ips,1,1,1,1
 
-access_ab_product_priced_sys,access_ab_product_priced_sys,model_ab_product_priced,base.group_system,1,1,1,0
-access_ab_product_priced_user,access_ab_product_priced_user,model_ab_product_priced,base.group_user,1,0,0,0
+access_ab_product_metadata_sys,access_ab_product_metadata_sys,model_ab_product_metadata,base.group_system,1,1,1,0
+access_ab_product_metadata_user,access_ab_product_metadata_user,model_ab_product_metadata,base.group_user,1,0,0,0

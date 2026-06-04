@@ -14,7 +14,7 @@ class TestPosPriceBadges(TransactionCase):
             "default_price": default_price,
         })
         if is_priced is not None:
-            self.env["ab_product_priced"].sudo().create({
+            self.env["ab_product_metadata"].sudo().create({
                 "product_id": product.id,
                 "is_priced": is_priced,
             })
@@ -64,7 +64,7 @@ class TestPosPriceBadges(TransactionCase):
 
     def test_product_priced_import_resolves_product_code(self):
         product = self._create_product("POS-IMPORT-CODE", 10.0)
-        flag = self.env["ab_product_priced"].sudo().create({
+        flag = self.env["ab_product_metadata"].sudo().create({
             "product_code": product.code,
             "is_priced": False,
         })
@@ -77,7 +77,7 @@ class TestPosPriceBadges(TransactionCase):
         product = self._create_product("POS-IMPORT-INACTIVE", 10.0)
         product.active = False
 
-        flag = self.env["ab_product_priced"].sudo().create({
+        flag = self.env["ab_product_metadata"].sudo().create({
             "product_code": product.code,
             "is_priced": True,
         })
@@ -88,7 +88,7 @@ class TestPosPriceBadges(TransactionCase):
     def test_product_priced_write_resolves_product_code(self):
         first_product = self._create_product("POS-IMPORT-WRITE-1", 10.0)
         second_product = self._create_product("POS-IMPORT-WRITE-2", 10.0)
-        flag = self.env["ab_product_priced"].sudo().create({
+        flag = self.env["ab_product_metadata"].sudo().create({
             "product_id": first_product.id,
             "is_priced": True,
         })
@@ -100,7 +100,7 @@ class TestPosPriceBadges(TransactionCase):
 
     def test_product_priced_import_rejects_unknown_product_code(self):
         with self.assertRaises(UserError):
-            self.env["ab_product_priced"].sudo().create({
+            self.env["ab_product_metadata"].sudo().create({
                 "product_code": "POS-IMPORT-MISSING",
                 "is_priced": True,
             })
