@@ -124,6 +124,127 @@ order by
     ic.itm_code;
 """
 
+SMART_OTHER_BRANCHES_SQL = """
+WITH target_products AS (
+    SELECT CAST(v.itm_id AS INT) AS itm_id
+    FROM (VALUES {product_values}) AS v(itm_id)
+),
+target_stores AS (
+    SELECT CAST(v.sto_id AS INT) AS sto_id
+    FROM (VALUES {store_values}) AS v(sto_id)
+),
+stock AS (
+    SELECT
+        ics.itm_id,
+        ics.sto_id,
+        SUM(
+            CASE
+                WHEN ISNULL(ic.itm_unit1_unit3, 0) = 0 THEN 0
+                ELSE ISNULL(ics.itm_qty, 0) / ic.itm_unit1_unit3
+            END
+        ) AS branch_stock_qty
+    FROM Item_Class_Store ics
+    INNER JOIN item_catalog ic
+        ON ic.itm_id = ics.itm_id
+    INNER JOIN target_products tp
+        ON tp.itm_id = ics.itm_id
+    INNER JOIN target_stores ts
+        ON ts.sto_id = ics.sto_id
+    GROUP BY
+        ics.itm_id,
+        ics.sto_id
+),
+sales AS (
+    SELECT
+        sd.itm_id,
+        sh.sto_id,
+
+        SUM(CASE
+            WHEN sd.sec_insert_date >= dateadd(month,-1,getdate())
+             AND sd.sec_insert_date < getdate()
+            THEN
+                CASE sd.itm_unit
+                    WHEN 1 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
+                    WHEN 2 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit2 as decimal(18,4)),0)
+                    WHEN 3 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit3 as decimal(18,4)),0)
+                    ELSE cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
+                END
+            ELSE 0
+        END) AS month1_sales,
+
+        SUM(CASE
+            WHEN sd.sec_insert_date >= dateadd(month,-2,getdate())
+             AND sd.sec_insert_date < dateadd(month,-1,getdate())
+            THEN
+                CASE sd.itm_unit
+                    WHEN 1 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
+                    WHEN 2 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit2 as decimal(18,4)),0)
+                    WHEN 3 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit3 as decimal(18,4)),0)
+                    ELSE cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
+                END
+            ELSE 0
+        END) AS month2_sales,
+
+        SUM(CASE
+            WHEN sd.sec_insert_date >= dateadd(month,-3,getdate())
+             AND sd.sec_insert_date < dateadd(month,-2,getdate())
+            THEN
+                CASE sd.itm_unit
+                    WHEN 1 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
+                    WHEN 2 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit2 as decimal(18,4)),0)
+                    WHEN 3 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit3 as decimal(18,4)),0)
+                    ELSE cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
+                END
+            ELSE 0
+        END) AS month3_sales,
+
+        SUM(
+            CASE sd.itm_unit
+                WHEN 1 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
+                WHEN 2 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit2 as decimal(18,4)),0)
+                WHEN 3 THEN cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4)) / nullif(cast(ic2.itm_unit1_unit3 as decimal(18,4)),0)
+                ELSE cast(isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal(18,4))
+            END
+        ) AS total_3_months_sales
+
+    FROM r_sales_trans_d sd
+    INNER JOIN item_catalog ic2
+        ON ic2.itm_id = sd.itm_id
+    INNER JOIN r_sales_trans_h sh
+        ON sd.sth_id = sh.sth_id
+    INNER JOIN target_products tp
+        ON tp.itm_id = sd.itm_id
+    INNER JOIN target_stores ts
+        ON ts.sto_id = sh.sto_id
+    WHERE sd.sec_insert_date >= dateadd(month,-3,getdate())
+      AND sd.sec_insert_date < getdate()
+    GROUP BY
+        sd.itm_id,
+        sh.sto_id
+)
+SELECT
+    tp.itm_id AS [product_eplus_serial],
+    CAST(NULL AS varchar(50)) AS [item_code],
+    CAST(NULL AS nvarchar(255)) AS [item_name],
+    ts.sto_id AS [branch_id],
+    ISNULL(st.branch_stock_qty, 0) AS [branch_stock_qty],
+    ISNULL(sa.month1_sales, 0) AS [month1_sales],
+    ISNULL(sa.month2_sales, 0) AS [month2_sales],
+    ISNULL(sa.month3_sales, 0) AS [month3_sales],
+    ISNULL(sa.total_3_months_sales, 0) AS [total_3_months_sales]
+FROM target_products tp
+CROSS JOIN target_stores ts
+LEFT JOIN stock st
+    ON st.itm_id = tp.itm_id
+   AND st.sto_id = ts.sto_id
+LEFT JOIN sales sa
+    ON sa.itm_id = tp.itm_id
+   AND sa.sto_id = ts.sto_id
+ORDER BY
+    tp.itm_id,
+    ts.sto_id;
+"""
+
 
 class AbTransferHeader(models.Model):
     _inherit = "ab_transfer_header"
@@ -361,6 +482,9 @@ class AbTransferHeader(models.Model):
             for serial in required_context_by_serial
         }
         source_stock_by_serial = self._get_smart_source_stock_by_product_serial(required_products_by_serial)
+        other_branches_need_by_serial = self._get_smart_other_branches_need_by_serial(
+            required_products_by_serial
+        )
         existing_lines_by_product = {
             line.product_id.id: line
             for line in self.line_ids
@@ -394,10 +518,20 @@ class AbTransferHeader(models.Model):
             if not required_context:
                 continue
 
+            source_stock_qty = source_stock_by_serial.get(product_serial, 0.0)
+            transfer_required_qty = self._calculate_smart_distributed_qty(
+                required_context["required_qty"],
+                other_branches_need_by_serial.get(product_serial, 0.0),
+                source_stock_qty,
+            )
+            if transfer_required_qty <= 0:
+                result["no_stock"] += 1
+                continue
+
             line_vals = self._prepare_smart_line_vals(
                 product,
-                required_context["required_qty"],
-                source_stock_by_serial.get(product_serial, 0.0),
+                transfer_required_qty,
+                source_stock_qty,
                 required_context["destination_stock_qty"],
                 required_context["total_3_months_sales"],
             )
@@ -469,6 +603,69 @@ class AbTransferHeader(models.Model):
                 "total_3_months_sales": total_3_months_sales,
             }
         return required_context_by_serial
+
+    def _get_smart_other_branches_need_by_serial(self, products_by_serial):
+        self.ensure_one()
+        branch_sql_ids = self._get_smart_other_branch_store_sql_ids()
+        product_serials = [serial for serial in products_by_serial if serial]
+        if not branch_sql_ids or not product_serials:
+            return {}
+
+        result = {}
+        product_chunk_size = self._get_smart_other_branches_product_chunk_size(branch_sql_ids)
+        with self.connect_eplus(
+                param_str="?",
+                autocommit=True,
+                propagate_error=True,
+        ) as conn:
+            with conn.cursor() as cursor:
+                for chunk in self._smart_chunks(product_serials, product_chunk_size):
+                    product_values = ", ".join(["(?)"] * len(chunk))
+                    store_values = ", ".join(["(?)"] * len(branch_sql_ids))
+                    cursor.execute(
+                        SMART_OTHER_BRANCHES_SQL.format(
+                            product_values=product_values,
+                            store_values=store_values,
+                        ),
+                        (*chunk, *branch_sql_ids),
+                    )
+                    for row in cursor.fetchall() or []:
+                        product_serial = self._smart_row_int(row, SMART_ROW_PRODUCT_SERIAL)
+                        if not product_serial:
+                            continue
+                        branch_need = self._calculate_smart_required_qty(
+                            self._smart_row_float(row, SMART_ROW_TOTAL_3_MONTHS_SALES),
+                            self._smart_row_float(row, SMART_ROW_BRANCH_STOCK_QTY),
+                            self.smart_days,
+                            method=self.smart_stock_method,
+                            last_month_sales=self._smart_row_float(row, SMART_ROW_LAST_MONTH_SALES),
+                            previous_month_sales=self._smart_row_float(row, SMART_ROW_PREVIOUS_MONTH_SALES),
+                            third_month_sales=self._smart_row_float(row, SMART_ROW_THIRD_MONTH_SALES),
+                        )
+                        if branch_need > 0:
+                            result[product_serial] = result.get(product_serial, 0.0) + branch_need
+        return result
+
+    def _get_smart_other_branch_store_sql_ids(self):
+        self.ensure_one()
+        if not self.fair_store_ids:
+            return []
+
+        excluded_store_ids = {self.from_store_id.id, self.to_store_id.id}
+        branch_sql_ids = []
+        for store in self.fair_store_ids:
+            if store.id in excluded_store_ids:
+                continue
+            branch_sql_ids.append(self._get_ref_id(store, _("Fair Store")))
+        return sorted(set(branch_sql_ids))
+
+    @staticmethod
+    def _get_smart_other_branches_product_chunk_size(branch_sql_ids):
+        max_sql_parameters = 1800
+        branch_count = len(branch_sql_ids or [])
+        if branch_count >= max_sql_parameters:
+            raise UserError(_("Too many fair stores are selected for Smart Transfer."))
+        return max(1, min(900, max_sql_parameters - branch_count))
 
     def _get_smart_source_stock_by_product_serial(self, products_by_serial):
         self.ensure_one()
@@ -592,6 +789,25 @@ class AbTransferHeader(models.Model):
             third_month_sales=third_month_sales,
         )
         return planned_qty - float(branch_stock_qty or 0.0)
+
+    @api.model
+    def _calculate_smart_distributed_qty(
+        self,
+        destination_required_qty,
+        other_branches_required_qty,
+        source_stock_qty,
+    ):
+        destination_required_qty = max(float(destination_required_qty or 0.0), 0.0)
+        other_branches_required_qty = max(float(other_branches_required_qty or 0.0), 0.0)
+        source_stock_qty = max(float(source_stock_qty or 0.0), 0.0)
+        if destination_required_qty <= 0.0 or source_stock_qty <= 0.0:
+            return 0.0
+
+        total_required_qty = destination_required_qty + other_branches_required_qty
+        if source_stock_qty >= total_required_qty:
+            return destination_required_qty
+
+        return destination_required_qty * (source_stock_qty / total_required_qty)
 
     @api.model
     def _calculate_smart_planned_qty(
