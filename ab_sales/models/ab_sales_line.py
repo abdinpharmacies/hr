@@ -26,7 +26,7 @@ class AbdinSalesLines(models.Model):
     inventory_json = fields.Json(
         string="Inventory JSON",
         store=True,
-        default=dict,  # => {}
+        default=lambda self: {},
         help="Structured inventory data: {'data': [...]}",
     )
 

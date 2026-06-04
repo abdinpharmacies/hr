@@ -569,6 +569,7 @@ class AbSalesPosApi(models.TransientModel):
             "qty_str": vals.get("qty_str") or "1",
             "sell_price": vals.get("sell_price") or 0.0,
             "uom_id": vals.get("uom_id") or False,
+            "inventory_json": {},
         }
         line = self.env["ab_sales_line"].new(line_vals)
         if line.product_id.is_priced and line._sell_price_matches_price_badges():
