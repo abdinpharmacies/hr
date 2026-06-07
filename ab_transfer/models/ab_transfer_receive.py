@@ -285,7 +285,7 @@ class AbTransferReceiveHeader(models.Model):
             "tag": "display_notification",
             "params": {
                 "title": _("Pending Receives"),
-                "message": _("Pending receives were synced successfully."),
+                "message": _("Pending receives and lines were synced successfully."),
                 "type": "success",
                 "sticky": False,
                 "next": {"type": "ir.actions.client", "tag": "reload"},
@@ -349,6 +349,17 @@ class AbTransferReceiveHeader(models.Model):
         )
         if stale:
             stale.write({"state": "received"})
+        pending_records = sync_model.search([
+            ("to_store_sql_id", "in", synced_branch_sql_ids),
+            ("state", "=", "pending"),
+        ])
+        try:
+            pending_records._sync_lines_from_eplus()
+        except Exception as exc:
+            _logger.exception("Transfer receive pending line sync failed.")
+            if raise_on_error:
+                raise UserError(_("Pending receives synced, but line sync failed:\n%s") % exc)
+            return False
         return True
 
     @api.model
