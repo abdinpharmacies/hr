@@ -662,6 +662,58 @@ class AbTransferReceiveHeader(models.Model):
         )
         if cursor.rowcount == 0:
             raise ValidationError(_("EPlus transfer header was not found for receive flag update."))
+        self._insert_receive_replication_trans(cursor, update_user_sql_id)
+
+    def _insert_receive_replication_trans(self, cursor, update_user_sql_id):
+        self.ensure_one()
+        transfer_serial = int(self.transfer_serial or 0)
+        from_store_sql_id = int(self.from_store_sql_id or 0)
+        to_store_sql_id = int(self.to_store_sql_id or 0)
+        update_user_sql_id = int(update_user_sql_id or 0)
+        trans_qry = (
+            "Update Store_Trans_h set  stnh_flag='R' ,sec_update_date=getdate() , "
+            "sec_update_uid= %s WHERE stnh_id=%s AND stnh_f_Sto_id=%s AND stnh_t_Sto_id=%s"
+            % (update_user_sql_id, transfer_serial, from_store_sql_id, to_store_sql_id)
+        )
+        cursor.execute(
+            """
+            INSERT INTO Replication_Trans (trans_typ_1,
+                                           trans_typ_2,
+                                           store_id,
+                                           store_id2,
+                                           itm_id,
+                                           class_id,
+                                           class_id_ext1,
+                                           class_id_ext2,
+                                           itm_qty,
+                                           itm_expire,
+                                           general_id,
+                                           general_name,
+                                           trans_qry,
+                                           sec_insert_uid,
+                                           form_nm,
+                                           ePlusVersion)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                10,
+                2,
+                from_store_sql_id,
+                to_store_sql_id,
+                0,
+                0,
+                0,
+                0,
+                0,
+                None,
+                transfer_serial,
+                " Recive Ezn Sarf %s" % transfer_serial,
+                trans_qry,
+                update_user_sql_id,
+                "Recieve_Store_Trans_ar",
+                "e-Plus",
+            ),
+        )
 
     def _ensure_destination_stock_row(self, cursor, line, class_id, store_sql_id, product_sql_id, update_user_sql_id):
         cursor.execute(
