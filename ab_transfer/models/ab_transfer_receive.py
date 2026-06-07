@@ -527,9 +527,11 @@ class AbTransferReceiveHeader(models.Model):
             product_sql_id = int(line.product_sql_id or 0)
             self._ensure_destination_stock_row(
                 cursor,
+                line,
                 class_id,
                 self.to_store_sql_id,
                 product_sql_id,
+                update_user_sql_id,
             )
             cursor.execute(
                 """
@@ -569,7 +571,7 @@ class AbTransferReceiveHeader(models.Model):
         if cursor.rowcount == 0:
             raise ValidationError(_("EPlus transfer header was not found for receive flag update."))
 
-    def _ensure_destination_stock_row(self, cursor, class_id, store_sql_id, product_sql_id):
+    def _ensure_destination_stock_row(self, cursor, line, class_id, store_sql_id, product_sql_id, update_user_sql_id):
         cursor.execute(
             """
             SELECT 1
@@ -583,13 +585,161 @@ class AbTransferReceiveHeader(models.Model):
         if cursor.fetchone():
             return
 
+        available_columns = self._get_item_class_store_columns(cursor)
+        source_values = self._get_source_stock_row_values(cursor, line, available_columns)
+        stock_values = self._get_transfer_stock_values(cursor, line)
+
+        values_by_column = dict(source_values)
+        expressions_by_column = {}
+
+        def set_param(column_name, value):
+            actual_column = available_columns.get(column_name.lower())
+            if actual_column:
+                values_by_column[actual_column.lower()] = value
+                expressions_by_column.pop(actual_column.lower(), None)
+
+        def set_sql(column_name, expression):
+            actual_column = available_columns.get(column_name.lower())
+            if actual_column:
+                expressions_by_column[actual_column.lower()] = expression
+                values_by_column.pop(actual_column.lower(), None)
+
+        set_param("c_id", class_id)
+        set_param("sto_id", store_sql_id)
+        set_param("itm_id", product_sql_id)
+        set_param("itm_qty", 0)
+        set_param("itm_expiry_date", stock_values.get("itm_expiry_date"))
+        set_param("pharm_price", stock_values.get("pharm_price"))
+        set_param("sell_price", stock_values.get("sell_price"))
+        set_param("sell_tax", stock_values.get("sell_tax"))
+        set_param("itm_cost", stock_values.get("cost"))
+        set_param("cost", stock_values.get("cost"))
+        set_param("avg_cost", stock_values.get("cost"))
+        set_param("average_cost", stock_values.get("cost"))
+        set_param("itm_aver_cost", stock_values.get("cost"))
+        set_param("sec_insert_uid", update_user_sql_id)
+        set_sql("sec_insert_date", "GETDATE()")
+        set_param("sec_update_uid", update_user_sql_id)
+        set_sql("sec_update_date", "GETDATE()")
+
+        if not {"c_id", "sto_id", "itm_id", "itm_qty"}.issubset(set(available_columns)):
+            raise ValidationError(_("Item_Class_Store key columns were not found."))
+
+        columns = []
+        expressions = []
+        params = []
+        for column_key, actual_column in available_columns.items():
+            if column_key in expressions_by_column:
+                columns.append(self._quote_sql_identifier(actual_column))
+                expressions.append(expressions_by_column[column_key])
+            elif column_key in values_by_column:
+                columns.append(self._quote_sql_identifier(actual_column))
+                expressions.append("?")
+                params.append(values_by_column[column_key])
+
         cursor.execute(
             """
-            INSERT INTO Item_Class_Store (c_id, sto_id, itm_id, itm_qty)
-            VALUES (?, ?, ?, 0)
-            """,
-            (class_id, store_sql_id, product_sql_id),
+            INSERT INTO Item_Class_Store (%s)
+            VALUES (%s)
+            """
+            % (", ".join(columns), ", ".join(expressions)),
+            tuple(params),
         )
+
+    def _get_item_class_store_columns(self, cursor):
+        cursor.execute(
+            """
+            SELECT c.name
+            FROM sys.columns c
+            JOIN sys.objects o ON o.object_id = c.object_id
+            WHERE o.name = 'Item_Class_Store'
+              AND c.is_identity = 0
+              AND c.is_computed = 0
+              AND c.system_type_id <> 189
+            ORDER BY c.column_id
+            """
+        )
+        return {
+            str(row[0]).lower(): str(row[0])
+            for row in (cursor.fetchall() or [])
+            if row and row[0]
+        }
+
+    def _get_source_stock_row_values(self, cursor, line, available_columns):
+        if not available_columns:
+            return {}
+        columns = list(available_columns.values())
+        select_columns = ", ".join(
+            "src.%s" % self._quote_sql_identifier(column)
+            for column in columns
+        )
+        cursor.execute(
+            """
+            SELECT %s
+            FROM Item_Class_Store src
+            WHERE src.c_id = ?
+              AND src.sto_id = ?
+              AND src.itm_id = ?
+            """
+            % select_columns,
+            (
+                int(line.class_id or 0),
+                self.from_store_sql_id,
+                int(line.product_sql_id or 0),
+            ),
+        )
+        row = cursor.fetchone()
+        if not row:
+            return {}
+        return {
+            columns[index].lower(): row[index]
+            for index in range(len(columns))
+        }
+
+    def _get_transfer_stock_values(self, cursor, line):
+        cursor.execute(
+            """
+            SELECT st.st_itm_expiry,
+                   st.st_itm_pharm_price,
+                   st.st_itm_cost,
+                   st.st_itm_sell,
+                   st.st_itm_tax
+            FROM Store_Trans st
+            WHERE st.stnh_id = ?
+              AND st.st_from_store = ?
+              AND st.st_to_store = ?
+              AND st.st_c_id = ?
+              AND st.st_itm_id = ?
+            """,
+            (
+                self.stnh_id,
+                self.from_store_sql_id,
+                self.to_store_sql_id,
+                int(line.class_id or 0),
+                int(line.product_sql_id or 0),
+            ),
+        )
+        row = cursor.fetchone()
+        if not row:
+            raise ValidationError(_("EPlus transfer line was not found for destination stock creation."))
+
+        transfer_expiry = row[0]
+        transfer_pharm_price = row[1]
+        transfer_cost = row[2]
+        transfer_sell_price = row[3]
+        transfer_sell_tax = row[4]
+
+        return {
+            "itm_expiry_date": transfer_expiry,
+            "pharm_price": transfer_pharm_price,
+            "sell_price": transfer_sell_price,
+            "sell_tax": transfer_sell_tax,
+            "cost": transfer_cost if transfer_cost is not None else transfer_pharm_price,
+        }
+
+    @staticmethod
+    def _quote_sql_identifier(identifier):
+        return "[%s]" % str(identifier).replace("]", "]]")
 
     def _get_receive_user_sql_id(self):
         Header = self.env["ab_transfer_header"]
