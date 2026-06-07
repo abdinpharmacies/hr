@@ -24,7 +24,7 @@
             <field name="model">ab_transfer_line</field>
             <field name="arch" type="xml">
                 <list string="Transfer Lines">
-                    <field name="sent_to_eplus" column_invisible="1"/>
+                    <field name="btn_submit" column_invisible="1"/>
                     <field name="header_id"/>
                     <field name="product_id"/>
                     <field name="class_id"/>
@@ -44,21 +44,21 @@
             <field name="model">ab_transfer_line</field>
             <field name="arch" type="xml">
                 <form string="Transfer Line">
-                    <field name="sent_to_eplus" invisible="1"/>
+                    <field name="btn_submit" invisible="1"/>
                     <sheet>
                         <group>
                             <group>
-                                <field name="header_id" readonly="sent_to_eplus"/>
+                                <field name="header_id" readonly="btn_submit"/>
                                 <field name="from_store_id" readonly="1"/>
                                 <field name="to_store_id" readonly="1"/>
-                                <field name="product_id" readonly="sent_to_eplus"/>
-                                <field name="class_id" readonly="sent_to_eplus"/>
+                                <field name="product_id" readonly="btn_submit"/>
+                                <field name="class_id" readonly="btn_submit"/>
                             </group>
                             <group>
-                                <field name="qty" readonly="sent_to_eplus"/>
-                                <field name="expiry_date" readonly="sent_to_eplus"/>
+                                <field name="qty" readonly="btn_submit"/>
+                                <field name="expiry_date" readonly="btn_submit"/>
                                 <field name="user_id" readonly="1"/>
-                                <field name="uom_id" readonly="sent_to_eplus"/>
+                                <field name="uom_id" readonly="btn_submit"/>
                                 <field name="sell_price" readonly="1"/>
                                 <field name="cost" readonly="1"/>
                                 <field name="purchase_price" readonly="1"/>

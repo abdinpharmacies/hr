@@ -101,19 +101,19 @@ class AbTransferHeader(models.Model):
     )
     # stnh_tot_cost_value = total_cost
 
-    sent_to_eplus = fields.Boolean(
+    btn_submit = fields.Boolean(
         string="Sent to EPlus",
         default=False,
         copy=False,
     )
 
-    eplus_sent_at = fields.Datetime(
-        string="EPlus Sent At",
+    sent_at = fields.Datetime(
+        string="Sent At",
         copy=False,
     )
 
-    eplus_error_message = fields.Text(
-        string="EPlus Error",
+    error_message = fields.Text(
+        string="Error",
         copy=False,
     )
 
@@ -210,31 +210,31 @@ class AbTransferHeader(models.Model):
             if rec.selection in ("pending", "saved") and not rec.line_ids:
                 raise ValidationError(_("You cannot continue without lines."))
 
-    def _check_not_sent_to_eplus(self):
-        locked = self.filtered("sent_to_eplus")
+    def _check_not_btn_submit(self):
+        locked = self.filtered("btn_submit")
         if locked:
             raise UserError(_("Submitted transfers cannot be edited."))
 
     def write(self, vals):
-        if vals and any(rec.sent_to_eplus for rec in self):
+        if vals and any(rec.btn_submit for rec in self):
             allowed_after_submit = {
-                "eplus_error_message",
+                "error_message",
             }
             if set(vals) - allowed_after_submit:
-                self._check_not_sent_to_eplus()
+                self._check_not_btn_submit()
         return super().write(vals)
 
     def unlink(self):
-        self._check_not_sent_to_eplus()
+        self._check_not_btn_submit()
         return super().unlink()
 
     # =========================
     # Public Button Action
     # =========================
-    def action_send_to_eplus(self):
+    def action_submit(self):
         self.ensure_one()
 
-        if self.sent_to_eplus:
+        if self.btn_submit:
             raise ValidationError(_("تم إرسال هذا التحويل إلى إي بلس مسبقًا."))
 
         line_model = self.env["ab_transfer_line"]
@@ -540,9 +540,9 @@ class AbTransferHeader(models.Model):
 
                     self.write({
                         "selection": "saved",
-                        "sent_to_eplus": True,
-                        "eplus_sent_at": fields.Datetime.now(),
-                        "eplus_error_message": False,
+                        "btn_submit": True,
+                        "sent_at": fields.Datetime.now(),
+                        "error_message": False,
                     })
 
                     return True
@@ -557,7 +557,7 @@ class AbTransferHeader(models.Model):
             _logger.exception("EPlus transfer failed for header ID %s", self.id)
 
             self.write({
-                "eplus_error_message": error_message,
+                "error_message": error_message,
             })
 
             raise ValidationError(_("فشل إرسال التحويل إلى إي بلس:\n%s") % error_message)

@@ -37,8 +37,8 @@
                     <field name="items_count"/>
                     <field name="total_sell_price"/>
                     <field name="total_cost"/>
-                    <field name="sent_to_eplus"/>
-                    <field name="eplus_sent_at"/>
+                    <field name="btn_submit"/>
+                    <field name="sent_at"/>
                 </list>
             </field>
         </record>
@@ -49,11 +49,11 @@
             <field name="arch" type="xml">
                 <form string="Transfer">
                     <header>
-                        <button name="action_send_to_eplus"
+                        <button name="action_submit"
                                 type="object"
-                                string="Send to EPlus"
+                                string="Submit"
                                 class="btn-primary"
-                                invisible="sent_to_eplus"/>
+                                invisible="btn_submit"/>
                         <field name="selection" widget="statusbar" statusbar_visible="prepending,pending,saved"/>
                     </header>
                     <sheet>
@@ -64,23 +64,23 @@
                         </div>
                         <group>
                             <group>
-                                <field name="from_store_id" readonly="sent_to_eplus"/>
-                                <field name="to_store_id" readonly="sent_to_eplus"/>
+                                <field name="from_store_id" readonly="btn_submit"/>
+                                <field name="to_store_id" readonly="btn_submit"/>
                                 <field name="user_id" readonly="1"/>
-                                <field name="notes" readonly="sent_to_eplus"/>
+                                <field name="notes" readonly="btn_submit"/>
                             </group>
                             <group>
-                                <field name="company_id" readonly="sent_to_eplus"/>
+                                <field name="company_id" readonly="btn_submit"/>
                                 <field name="items_count" readonly="1"/>
                                 <field name="total_sell_price" readonly="1"/>
                                 <field name="total_cost" readonly="1"/>
-                                <field name="sent_to_eplus" readonly="1"/>
-                                <field name="eplus_sent_at" readonly="1"/>
+                                <field name="btn_submit" readonly="1"/>
+                                <field name="sent_at" readonly="1"/>
                             </group>
                         </group>
                         <notebook>
                             <page string="Lines">
-                                <field name="line_ids" readonly="sent_to_eplus">
+                                <field name="line_ids" readonly="btn_submit">
                                     <list editable="bottom">
                                         <field name="product_id"/>
                                         <field name="class_id"/>
@@ -97,13 +97,13 @@
                                             <group>
                                                 <group>
                                                     <field name="header_id" readonly="1"/>
-                                                    <field name="product_id" readonly="parent.sent_to_eplus"/>
-                                                    <field name="class_id" readonly="parent.sent_to_eplus"/>
-                                                    <field name="qty" readonly="parent.sent_to_eplus"/>
-                                                    <field name="expiry_date" readonly="parent.sent_to_eplus"/>
+                                                    <field name="product_id" readonly="parent.btn_submit"/>
+                                                    <field name="class_id" readonly="parent.btn_submit"/>
+                                                    <field name="qty" readonly="parent.btn_submit"/>
+                                                    <field name="expiry_date" readonly="parent.btn_submit"/>
                                                 </group>
                                                 <group>
-                                                    <field name="uom_id" readonly="parent.sent_to_eplus"/>
+                                                    <field name="uom_id" readonly="parent.btn_submit"/>
                                                     <field name="sell_price" readonly="1"/>
                                                     <field name="cost" readonly="1"/>
                                                     <field name="purchase_price" readonly="1"/>
@@ -118,7 +118,7 @@
                                 </field>
                             </page>
                             <page string="Errors">
-                                <field name="eplus_error_message" readonly="1"/>
+                                <field name="error_message" readonly="1"/>
                             </page>
                         </notebook>
                     </sheet>

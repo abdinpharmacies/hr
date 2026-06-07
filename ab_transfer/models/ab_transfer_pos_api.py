@@ -333,7 +333,7 @@ class AbTransferPosApi(models.TransientModel):
         self.env["ab_transfer_line"].create(lines_to_create)
 
         try:
-            header.action_send_to_eplus()
+            header.action_submit()
         except (UserError, ValidationError):
             raise
 

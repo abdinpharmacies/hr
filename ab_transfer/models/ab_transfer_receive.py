@@ -11,7 +11,7 @@ class AbTransferReceiveHeader(models.Model):
     _name = "ab_transfer_receive_header"
     _inherit = ["ab_eplus_connect"]
     _description = "Transfer Receive Queue"
-    _order = "sec_insert_date desc, stnh_id desc"
+    _order = "sec_insert_date desc, transfer_serial desc"
     _rec_name = "display_name"
 
     display_name = fields.Char(
@@ -20,19 +20,19 @@ class AbTransferReceiveHeader(models.Model):
         store=True,
     )
 
-    stnh_id = fields.Integer(
-        string="EPlus Transfer Number",
+    transfer_serial = fields.Integer(
+        string="Transfer Serial",
         required=True,
         index=True,
         readonly=True,
     )
     from_store_sql_id = fields.Integer(
-        string="From Store EPlus ID",
+        string="From Store ID",
         required=True,
         readonly=True,
     )
     to_store_sql_id = fields.Integer(
-        string="To Store EPlus ID",
+        string="To Store ID",
         required=True,
         readonly=True,
     )
@@ -88,10 +88,7 @@ class AbTransferReceiveHeader(models.Model):
         string="Destination Active",
         readonly=True,
     )
-    eplus_state_label = fields.Char(
-        string="EPlus State",
-        readonly=True,
-    )
+
     line_ids = fields.One2many(
         "ab_transfer_receive_line",
         "header_id",
@@ -114,8 +111,8 @@ class AbTransferReceiveHeader(models.Model):
         readonly=True,
         copy=False,
     )
-    eplus_error_message = fields.Text(
-        string="EPlus Error",
+    error_message = fields.Text(
+        string="Error",
         readonly=True,
         copy=False,
     )
@@ -127,27 +124,27 @@ class AbTransferReceiveHeader(models.Model):
         readonly=True,
     )
 
-    _uniq_eplus_transfer_receive = models.Constraint(
-        "UNIQUE(stnh_id, from_store_sql_id, to_store_sql_id)",
+    _uniq_transfer_receive = models.Constraint(
+        "UNIQUE(transfer_serial, from_store_sql_id, to_store_sql_id)",
         "EPlus transfer already exists in the receive queue.",
     )
 
-    @api.depends("stnh_id", "from_store_name", "to_store_name")
+    @api.depends("transfer_serial", "from_store_name", "to_store_name")
     def _compute_display_name(self):
         for rec in self:
-            if rec.stnh_id:
-                rec.display_name = _("Receive %s") % rec.stnh_id
+            if rec.transfer_serial:
+                rec.display_name = _("Receive %s") % rec.transfer_serial
             else:
                 rec.display_name = _("Transfer Receive")
 
     @api.model
     def web_search_read(self, domain, specification, offset=0, limit=None, order=None, count_limit=None):
-        self._sync_pending_from_eplus()
+        self._sync_pending()
         return super().web_search_read(domain, specification, offset=offset, limit=limit, order=order, count_limit=count_limit)
 
     @api.model
     def web_read_group(self, domain, groupby, aggregates=(), limit=None, offset=0, order=None, **kwargs):
-        self._sync_pending_from_eplus()
+        self._sync_pending()
         return super().web_read_group(
             domain,
             groupby,
@@ -237,7 +234,7 @@ class AbTransferReceiveHeader(models.Model):
         return True
 
     @api.model
-    def _sync_pending_from_eplus(self):
+    def _sync_pending(self):
         if self.env.context.get("skip_receive_sync"):
             return True
         branch_sql_id = self._get_current_branch_sql_id()
@@ -279,13 +276,13 @@ class AbTransferReceiveHeader(models.Model):
             ("to_store_sql_id", "=", branch_sql_id),
         ])
         existing_by_key = {
-            (rec.stnh_id, rec.from_store_sql_id, rec.to_store_sql_id): rec
+            (rec.transfer_serial, rec.from_store_sql_id, rec.to_store_sql_id): rec
             for rec in existing
         }
 
         for row in rows:
             values = self._pending_row_to_values(row, stores_by_serial)
-            key = (values["stnh_id"], values["from_store_sql_id"], values["to_store_sql_id"])
+            key = (values["transfer_serial"], values["from_store_sql_id"], values["to_store_sql_id"])
             pending_keys.add(key)
             record = existing_by_key.get(key)
             if record:
@@ -295,7 +292,7 @@ class AbTransferReceiveHeader(models.Model):
 
         stale = existing.filtered(
             lambda rec: rec.state == "pending"
-            and (rec.stnh_id, rec.from_store_sql_id, rec.to_store_sql_id) not in pending_keys
+            and (rec.transfer_serial, rec.from_store_sql_id, rec.to_store_sql_id) not in pending_keys
         )
         if stale:
             stale.write({"state": "received"})
@@ -322,7 +319,7 @@ class AbTransferReceiveHeader(models.Model):
         from_store_sql_id = int(row[1] or 0)
         to_store_sql_id = int(row[2] or 0)
         return {
-            "stnh_id": int(row[0] or 0),
+            "transfer_serial": int(row[0] or 0),
             "from_store_sql_id": from_store_sql_id,
             "to_store_sql_id": to_store_sql_id,
             "from_store_id": stores_by_serial.get(from_store_sql_id) or False,
@@ -337,7 +334,6 @@ class AbTransferReceiveHeader(models.Model):
             "total_sell_value": float(row[10] or 0.0),
             "total_cost_value": float(row[11] or 0.0),
             "destination_activated": bool(row[12]),
-            "eplus_state_label": row[13] or "",
             "state": "pending",
             "company_id": self.env.company.id,
         }
@@ -377,7 +373,7 @@ class AbTransferReceiveHeader(models.Model):
                           AND st.st_from_store = ?
                           AND st.st_to_store = ?
                         """,
-                        (rec.stnh_id, rec.from_store_sql_id, rec.to_store_sql_id),
+                        (rec.transfer_serial, rec.from_store_sql_id, rec.to_store_sql_id),
                     )
                     rows = cursor.fetchall() or []
                     if not rows:
@@ -411,7 +407,7 @@ class AbTransferReceiveHeader(models.Model):
         received_qty = float(row[8] or 0.0)
         return {
             "header_id": self.id,
-            "stnh_id": int(row[4] or 0),
+            "transfer_serial": int(row[4] or 0),
             "from_store_sql_id": int(row[0] or 0),
             "to_store_sql_id": int(row[1] or 0),
             "from_store_name": row[2] or "",
@@ -423,7 +419,7 @@ class AbTransferReceiveHeader(models.Model):
             "class_id": int(row[9] or 0),
             "transferred_qty": transferred_qty,
             "pharm_price": float(row[7] or 0.0),
-            "eplus_received_qty": received_qty,
+            "received_qty": received_qty,
             "receive_qty": max(transferred_qty - received_qty, 0.0),
             "company_id": self.env.company.id,
         }
@@ -450,7 +446,7 @@ class AbTransferReceiveHeader(models.Model):
                     self.with_context(receive_sync=True).sudo().write({
                         "state": "received",
                         "received_at": fields.Datetime.now(),
-                        "eplus_error_message": False,
+                        "error_message": False,
                     })
                     conn.commit()
                 except Exception:
@@ -459,8 +455,8 @@ class AbTransferReceiveHeader(models.Model):
                 finally:
                     cursor.close()
             _logger.info(
-                "Transfer received: stnh_id=%s source_store=%s/%s destination_store=%s/%s received_item_count=%s user=%s",
-                self.stnh_id,
+                "Transfer received: transfer_serial=%s source_store=%s/%s destination_store=%s/%s received_item_count=%s user=%s",
+                self.transfer_serial,
                 self.from_store_sql_id,
                 self.from_store_name,
                 self.to_store_sql_id,
@@ -471,8 +467,8 @@ class AbTransferReceiveHeader(models.Model):
             return {"type": "ir.actions.client", "tag": "reload"}
         except Exception as exc:
             error_message = str(exc)
-            _logger.exception("EPlus transfer receive failed for stnh_id %s", self.stnh_id)
-            self.with_context(receive_sync=True).sudo().write({"eplus_error_message": error_message})
+            _logger.exception("EPlus transfer receive failed for transfer_serial %s", self.transfer_serial)
+            self.with_context(receive_sync=True).sudo().write({"error_message": error_message})
             raise ValidationError(_("Failed to receive transfer:\n%s") % error_message)
 
     def _validate_receive_lines_before_post(self):
@@ -514,7 +510,7 @@ class AbTransferReceiveHeader(models.Model):
               AND stnh_f_Sto_id = ?
               AND stnh_t_Sto_id = ?
             """,
-            (self.stnh_id, self.from_store_sql_id, self.to_store_sql_id),
+            (self.transfer_serial, self.from_store_sql_id, self.to_store_sql_id),
         )
         row = cursor.fetchone()
         if not row:
@@ -566,7 +562,7 @@ class AbTransferReceiveHeader(models.Model):
               AND stnh_t_Sto_id = ?
               AND stnh_flag = 'S'
             """,
-            (self.stnh_id, self.from_store_sql_id, self.to_store_sql_id),
+            (self.transfer_serial, self.from_store_sql_id, self.to_store_sql_id),
         )
         if cursor.rowcount == 0:
             raise ValidationError(_("EPlus transfer header was not found for receive flag update."))
@@ -712,7 +708,7 @@ class AbTransferReceiveHeader(models.Model):
               AND st.st_itm_id = ?
             """,
             (
-                self.stnh_id,
+                self.transfer_serial,
                 self.from_store_sql_id,
                 self.to_store_sql_id,
                 int(line.class_id or 0),
@@ -761,17 +757,17 @@ class AbTransferReceiveLine(models.Model):
         required=True,
         ondelete="cascade",
     )
-    stnh_id = fields.Integer(
-        string="EPlus Transfer Number",
+    transfer_serial = fields.Integer(
+        string="Transfer Number",
         required=True,
         readonly=True,
     )
     from_store_sql_id = fields.Integer(
-        string="From Store EPlus ID",
+        string="Store EPlus ID",
         readonly=True,
     )
     to_store_sql_id = fields.Integer(
-        string="To Store EPlus ID",
+        string="Store ID",
         readonly=True,
     )
     from_store_name = fields.Char(
@@ -783,7 +779,7 @@ class AbTransferReceiveLine(models.Model):
         readonly=True,
     )
     product_sql_id = fields.Integer(
-        string="Product EPlus ID",
+        string="Product ID",
         required=True,
         readonly=True,
     )
@@ -820,8 +816,8 @@ class AbTransferReceiveLine(models.Model):
         digits=(16, 3),
         readonly=True,
     )
-    eplus_received_qty = fields.Float(
-        string="EPlus Received Qty",
+    received_qty = fields.Float(
+        string="Received Qty",
         digits=(16, 3),
         readonly=True,
     )

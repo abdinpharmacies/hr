@@ -124,8 +124,8 @@ class AbTransferLine(models.Model):
         string="Status",
     )
 
-    sent_to_eplus = fields.Boolean(
-        related="header_id.sent_to_eplus",
+    btn_submit = fields.Boolean(
+        related="header_id.btn_submit",
         readonly=True,
     )
 
@@ -333,8 +333,8 @@ class AbTransferLine(models.Model):
             if not rec.expiry_date:
                 raise ValidationError(_("Expiry date is required."))
 
-    def _check_header_not_sent_to_eplus(self):
-        locked = self.filtered(lambda rec: rec.header_id.sent_to_eplus)
+    def _check_header_not_btn_submit(self):
+        locked = self.filtered(lambda rec: rec.header_id.btn_submit)
         if locked:
             raise ValidationError(_("Submitted transfer lines cannot be edited."))
 
@@ -343,18 +343,18 @@ class AbTransferLine(models.Model):
         header_ids = [vals.get("header_id") for vals in vals_list if vals.get("header_id")]
         if header_ids:
             headers = self.env["ab_transfer_header"].browse(header_ids).exists()
-            if any(headers.mapped("sent_to_eplus")):
+            if any(headers.mapped("btn_submit")):
                 raise ValidationError(_("Submitted transfer lines cannot be edited."))
         return super().create(vals_list)
 
     def write(self, vals):
-        allowed_after_submit = {"state", "sent_to_eplus"}
+        allowed_after_submit = {"state", "btn_submit"}
         if vals and set(vals) - allowed_after_submit:
-            self._check_header_not_sent_to_eplus()
+            self._check_header_not_btn_submit()
         return super().write(vals)
 
     def unlink(self):
-        self._check_header_not_sent_to_eplus()
+        self._check_header_not_btn_submit()
         return super().unlink()
 
     @api.onchange("header_id")
