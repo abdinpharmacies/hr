@@ -3,6 +3,7 @@ import logging
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
+from odoo.tools.sql import column_exists, rename_column
 
 _logger = logging.getLogger(__name__)
 
@@ -129,6 +130,21 @@ class AbTransferReceiveHeader(models.Model):
         "EPlus transfer already exists in the receive queue.",
     )
 
+    def _auto_init(self):
+        self._rename_existing_columns({
+            "stnh_id": "transfer_serial",
+            "eplus_error_message": "error_message",
+        })
+        return super()._auto_init()
+
+    def _rename_existing_columns(self, renames):
+        for old_name, new_name in renames.items():
+            if (
+                column_exists(self.env.cr, self._table, old_name)
+                and not column_exists(self.env.cr, self._table, new_name)
+            ):
+                rename_column(self.env.cr, self._table, old_name, new_name)
+
     @api.depends("transfer_serial", "from_store_name", "to_store_name")
     def _compute_display_name(self):
         for rec in self:
@@ -137,29 +153,8 @@ class AbTransferReceiveHeader(models.Model):
             else:
                 rec.display_name = _("Transfer Receive")
 
-    @api.model
-    def web_search_read(self, domain, specification, offset=0, limit=None, order=None, count_limit=None):
-        self._sync_pending()
-        return super().web_search_read(domain, specification, offset=offset, limit=limit, order=order, count_limit=count_limit)
-
-    @api.model
-    def web_read_group(self, domain, groupby, aggregates=(), limit=None, offset=0, order=None, **kwargs):
-        self._sync_pending()
-        return super().web_read_group(
-            domain,
-            groupby,
-            aggregates=aggregates,
-            limit=limit,
-            offset=offset,
-            order=order,
-            **kwargs,
-        )
-
     def web_read(self, specification):
         self._check_current_branch_access()
-        pending = self.filtered(lambda rec: rec.state == "pending")
-        if pending:
-            pending._sync_lines_from_eplus()
         return super().web_read(specification)
 
     @api.model_create_multi
@@ -180,28 +175,49 @@ class AbTransferReceiveHeader(models.Model):
 
     @api.model
     def _get_current_branch_store(self):
-        Header = self.env["ab_transfer_header"].sudo()
-        store = Header._get_default_source_store()
-        if not store:
-            allowed_store_ids = Header._get_allowed_source_store_ids()
-            if len(allowed_store_ids) == 1:
-                store = self.env["ab_store"].sudo().browse(allowed_store_ids[0]).exists()
-        if not store:
-            raise UserError(
-                _(
-                    "Current branch store could not be determined from Transfer From Store criteria. "
-                    "Set a default source store or leave one allowed source store."
-                )
-            )
-        if not store.eplus_serial:
-            raise UserError(_("Current branch store has no EPlus serial."))
+        store = self._get_branch_connection_store()
         if not (store.ip1 or store.ip2):
             raise UserError(_("Current branch store MSSQL server IP is missing."))
         return store
 
     @api.model
-    def _get_branch_sql_connection(self):
-        store = self._get_current_branch_store()
+    def _get_allowed_branch_stores(self):
+        try:
+            replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        except Exception:
+            return self.env["ab_store"].browse()
+        if not replica_db:
+            return self.env["ab_store"].browse()
+        return replica_db.allowed_sales_store_ids.filtered("allow_sale")
+
+    @api.model
+    def _get_allowed_branch_sql_ids(self):
+        return sorted({
+            int(store.eplus_serial)
+            for store in self._get_allowed_branch_stores()
+            if store.eplus_serial
+        })
+
+    @api.model
+    def _get_branch_connection_store(self):
+        Header = self.env["ab_transfer_header"].sudo()
+        store = Header._get_default_source_store()
+        if store and (store.ip1 or store.ip2):
+            return store
+        stores = self._get_allowed_branch_stores().filtered(lambda branch: branch.ip1 or branch.ip2)
+        if stores:
+            return stores[0]
+        raise UserError(_("No allowed Transfer From Store has an MSSQL server IP configured."))
+
+    @api.model
+    def _get_receive_sync_stores(self):
+        return self._get_allowed_branch_stores().filtered(
+            lambda store: store.eplus_serial and (store.ip1 or store.ip2)
+        )
+
+    @api.model
+    def _get_branch_sql_connection(self, store=None):
+        store = store or self._get_branch_connection_store()
         return self.connect_eplus(
             server=store.ip1 or store.ip2,
             param_str="?",
@@ -211,36 +227,133 @@ class AbTransferReceiveHeader(models.Model):
 
     @api.model
     def _get_current_branch_sql_id(self):
-        return int(self._get_current_branch_store().eplus_serial)
+        branch_sql_ids = self._get_allowed_branch_sql_ids()
+        if not branch_sql_ids:
+            raise UserError(_("No allowed Transfer From Store has an EPlus serial configured."))
+        return branch_sql_ids[0]
+
+    def _get_receive_connection_store(self):
+        self.ensure_one()
+        store = self.to_store_id
+        if not store and self.to_store_sql_id:
+            store = self.env["ab_store"].sudo().search(
+                [("eplus_serial", "=", self.to_store_sql_id)],
+                limit=1,
+            )
+        if store and (store.ip1 or store.ip2):
+            return store
+        return self._get_branch_connection_store()
 
     @api.model
     def _search(self, domain, offset=0, limit=None, order=None, **kwargs):
         if not self.env.context.get("skip_receive_branch_filter"):
+            try:
+                branch_sql_ids = self._get_allowed_branch_sql_ids()
+            except Exception:
+                _logger.exception("Could not determine current branch for transfer receive search.")
+                branch_sql_ids = []
+            branch_domain = [("to_store_sql_id", "in", branch_sql_ids)] if branch_sql_ids else [("to_store_sql_id", "=", 0)]
             domain = fields.Domain.AND([
                 domain if domain is not None else [],
-                [("to_store_sql_id", "=", self._get_current_branch_sql_id())],
+                branch_domain,
             ])
         return super()._search(domain, offset=offset, limit=limit, order=order, **kwargs)
 
     def _check_current_branch_access(self):
         if self.env.context.get("skip_receive_branch_filter"):
             return True
-        branch_sql_id = self._get_current_branch_sql_id()
+        branch_sql_ids = set(self._get_allowed_branch_sql_ids())
         forbidden = self.filtered(
-            lambda rec: rec.to_store_sql_id and rec.to_store_sql_id != branch_sql_id
+            lambda rec: rec.to_store_sql_id and rec.to_store_sql_id not in branch_sql_ids
         )
         if forbidden:
             raise UserError(_("You can only access transfers assigned to the current branch."))
         return True
 
     @api.model
-    def _sync_pending(self):
+    def cron_sync_pending_receives(self):
+        try:
+            self.sudo()._sync_pending(raise_on_error=False)
+        except Exception:
+            _logger.exception("Scheduled transfer receive pending sync failed.")
+        return True
+
+    def action_sync_pending_receives(self):
+        self.env["ab_transfer_receive_header"]._sync_pending(raise_on_error=True)
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("Pending Receives"),
+                "message": _("Pending receives were synced successfully."),
+                "type": "success",
+                "sticky": False,
+                "next": {"type": "ir.actions.client", "tag": "reload"},
+            },
+        }
+
+    @api.model
+    def _sync_pending(self, raise_on_error=True):
         if self.env.context.get("skip_receive_sync"):
             return True
-        branch_sql_id = self._get_current_branch_sql_id()
+        sync_stores = self._get_receive_sync_stores()
+        if not sync_stores:
+            message = _("No allowed Transfer From Store has both EPlus serial and MSSQL server IP configured.")
+            if raise_on_error:
+                raise UserError(message)
+            _logger.warning(message)
+            return False
         pending_keys = set()
+        rows = []
+        synced_branch_sql_ids = []
+        errors = []
 
-        with self._get_branch_sql_connection() as conn:
+        for store in sync_stores:
+            branch_sql_id = int(store.eplus_serial or 0)
+            try:
+                store_rows = self._fetch_pending_rows_from_store(store, branch_sql_id)
+                rows.extend(store_rows)
+                synced_branch_sql_ids.append(branch_sql_id)
+            except Exception as exc:
+                _logger.exception("Transfer receive pending sync failed for store %s.", store.display_name)
+                errors.append("%s: %s" % (store.display_name, exc))
+
+        if errors and raise_on_error:
+            raise UserError(_("Failed to sync pending receives:\n%s") % "\n".join(errors))
+        if not synced_branch_sql_ids:
+            return False
+
+        sync_model = self.with_context(receive_sync=True, skip_receive_sync=True).sudo()
+        stores_by_serial = self._get_stores_by_eplus_serial(rows)
+        existing = sync_model.search([
+            ("to_store_sql_id", "in", synced_branch_sql_ids),
+        ])
+        existing_by_key = {
+            (rec.transfer_serial, rec.from_store_sql_id, rec.to_store_sql_id): rec
+            for rec in existing
+        }
+
+        for row in rows:
+            values = self._pending_row_to_values(row, stores_by_serial)
+            key = (values["transfer_serial"], values["from_store_sql_id"], values["to_store_sql_id"])
+            pending_keys.add(key)
+            record = existing_by_key.get(key)
+            if record:
+                record.write(values)
+            else:
+                sync_model.create(values)
+
+        stale = existing.filtered(
+            lambda rec: rec.state == "pending"
+            and (rec.transfer_serial, rec.from_store_sql_id, rec.to_store_sql_id) not in pending_keys
+        )
+        if stale:
+            stale.write({"state": "received"})
+        return True
+
+    @api.model
+    def _fetch_pending_rows_from_store(self, store, branch_sql_id):
+        with self._get_branch_sql_connection(store) as conn:
             with conn.cursor() as cursor:
                 cursor.execute(
                     """
@@ -268,35 +381,7 @@ class AbTransferReceiveHeader(models.Model):
                     """,
                     (branch_sql_id,),
                 )
-                rows = cursor.fetchall() or []
-
-        sync_model = self.with_context(receive_sync=True, skip_receive_sync=True).sudo()
-        stores_by_serial = self._get_stores_by_eplus_serial(rows)
-        existing = sync_model.search([
-            ("to_store_sql_id", "=", branch_sql_id),
-        ])
-        existing_by_key = {
-            (rec.transfer_serial, rec.from_store_sql_id, rec.to_store_sql_id): rec
-            for rec in existing
-        }
-
-        for row in rows:
-            values = self._pending_row_to_values(row, stores_by_serial)
-            key = (values["transfer_serial"], values["from_store_sql_id"], values["to_store_sql_id"])
-            pending_keys.add(key)
-            record = existing_by_key.get(key)
-            if record:
-                record.write(values)
-            else:
-                sync_model.create(values)
-
-        stale = existing.filtered(
-            lambda rec: rec.state == "pending"
-            and (rec.transfer_serial, rec.from_store_sql_id, rec.to_store_sql_id) not in pending_keys
-        )
-        if stale:
-            stale.write({"state": "received"})
-        return True
+                return cursor.fetchall() or []
 
     @api.model
     def _get_stores_by_eplus_serial(self, rows):
@@ -341,11 +426,11 @@ class AbTransferReceiveHeader(models.Model):
     def _sync_lines_from_eplus(self):
         sync_line = self.env["ab_transfer_receive_line"].with_context(receive_sync=True).sudo()
         products_by_serial = {}
-        with self._get_branch_sql_connection() as conn:
-            with conn.cursor() as cursor:
-                for rec in self:
-                    if rec.state != "pending":
-                        continue
+        for rec in self:
+            if rec.state != "pending":
+                continue
+            with rec._get_branch_sql_connection(rec._get_receive_connection_store()) as conn:
+                with conn.cursor() as cursor:
                     cursor.execute(
                         """
                         SELECT stnh_f_Sto_id,
@@ -376,16 +461,16 @@ class AbTransferReceiveHeader(models.Model):
                         (rec.transfer_serial, rec.from_store_sql_id, rec.to_store_sql_id),
                     )
                     rows = cursor.fetchall() or []
-                    if not rows:
-                        rec.line_ids.with_context(receive_sync=True).sudo().unlink()
-                        rec.with_context(receive_sync=True).sudo().write({"state": "received"})
-                        continue
-                    products_by_serial.update(self._get_products_by_eplus_serial(rows))
+                if not rows:
                     rec.line_ids.with_context(receive_sync=True).sudo().unlink()
-                    sync_line.create([
-                        rec._line_row_to_values(row, products_by_serial)
-                        for row in rows
-                    ])
+                    rec.with_context(receive_sync=True).sudo().write({"state": "received"})
+                    continue
+                products_by_serial.update(self._get_products_by_eplus_serial(rows))
+                rec.line_ids.with_context(receive_sync=True).sudo().unlink()
+                sync_line.create([
+                    rec._line_row_to_values(row, products_by_serial)
+                    for row in rows
+                ])
         return True
 
     @api.model
@@ -439,7 +524,7 @@ class AbTransferReceiveHeader(models.Model):
         received_item_count = len(self.line_ids.filtered(lambda line: line.receive_qty > 0))
 
         try:
-            with self._get_branch_sql_connection() as conn:
+            with self._get_branch_sql_connection(self._get_receive_connection_store()) as conn:
                 cursor = conn.cursor()
                 try:
                     self._post_receive_to_eplus(cursor)
@@ -496,10 +581,10 @@ class AbTransferReceiveHeader(models.Model):
 
     def _post_receive_to_eplus(self, cursor):
         self.ensure_one()
-        branch_sql_id = self._get_current_branch_sql_id()
-        if self.to_store_sql_id != branch_sql_id:
+        branch_sql_ids = set(self._get_allowed_branch_sql_ids())
+        if self.to_store_sql_id not in branch_sql_ids:
             raise ValidationError(
-                _("Destination store does not match the current branch store.")
+                _("Destination store is not allowed for the current branch.")
             )
         update_user_sql_id = self._get_receive_user_sql_id()
         cursor.execute(
@@ -839,6 +924,21 @@ class AbTransferReceiveLine(models.Model):
         readonly=True,
     )
 
+    def _auto_init(self):
+        self._rename_existing_columns({
+            "stnh_id": "transfer_serial",
+            "eplus_received_qty": "received_qty",
+        })
+        return super()._auto_init()
+
+    def _rename_existing_columns(self, renames):
+        for old_name, new_name in renames.items():
+            if (
+                column_exists(self.env.cr, self._table, old_name)
+                and not column_exists(self.env.cr, self._table, new_name)
+            ):
+                rename_column(self.env.cr, self._table, old_name, new_name)
+
     @api.depends("product_id", "product_code", "product_name", "product_sql_id")
     def _compute_product_display_name(self):
         for rec in self:
@@ -857,19 +957,24 @@ class AbTransferReceiveLine(models.Model):
     @api.model
     def _search(self, domain, offset=0, limit=None, order=None, **kwargs):
         if not self.env.context.get("skip_receive_branch_filter"):
-            branch_sql_id = self.env["ab_transfer_receive_header"]._get_current_branch_sql_id()
+            try:
+                branch_sql_ids = self.env["ab_transfer_receive_header"]._get_allowed_branch_sql_ids()
+            except Exception:
+                _logger.exception("Could not determine current branch for transfer receive line search.")
+                branch_sql_ids = []
+            branch_domain = [("to_store_sql_id", "in", branch_sql_ids)] if branch_sql_ids else [("to_store_sql_id", "=", 0)]
             domain = fields.Domain.AND([
                 domain if domain is not None else [],
-                [("to_store_sql_id", "=", branch_sql_id)],
+                branch_domain,
             ])
         return super()._search(domain, offset=offset, limit=limit, order=order, **kwargs)
 
     def _check_current_branch_access(self):
         if self.env.context.get("skip_receive_branch_filter"):
             return True
-        branch_sql_id = self.env["ab_transfer_receive_header"]._get_current_branch_sql_id()
+        branch_sql_ids = set(self.env["ab_transfer_receive_header"]._get_allowed_branch_sql_ids())
         forbidden = self.filtered(
-            lambda rec: rec.to_store_sql_id and rec.to_store_sql_id != branch_sql_id
+            lambda rec: rec.to_store_sql_id and rec.to_store_sql_id not in branch_sql_ids
         )
         if forbidden:
             raise UserError(_("You can only access transfer receive lines assigned to the current branch."))

@@ -25,6 +25,13 @@
             <field name="model">ab_transfer_receive_header</field>
             <field name="arch" type="xml">
                 <list string="Pending Transfer Receives" create="0" edit="0" delete="0" duplicate="0">
+                    <header>
+                        <button name="action_sync_pending_receives"
+                                type="object"
+                                string="Sync"
+                                class="btn-primary"
+                                display="always"/>
+                    </header>
                     <field name="transfer_serial"/>
                     <field name="from_store_name"/>
                     <field name="to_store_name"/>

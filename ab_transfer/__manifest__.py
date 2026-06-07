@@ -7,6 +7,7 @@
     'category': 'AbdinSupplyChain',
     'data': [
         'security/ir.model.access.csv',
+        'data/ir_cron.xml',
         'views/menus.xml',
         'views/pos_action.xml',
         'views/ab_transfer_header.xml',

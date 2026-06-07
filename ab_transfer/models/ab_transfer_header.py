@@ -3,6 +3,7 @@ import logging
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
+from odoo.tools.sql import column_exists, rename_column
 
 _logger = logging.getLogger(__name__)
 
@@ -123,6 +124,19 @@ class AbTransferHeader(models.Model):
         default=lambda self: self.env.company,
         required=True,
     )
+
+    def _auto_init(self):
+        for old_name, new_name in {
+            "sent_to_eplus": "btn_submit",
+            "eplus_sent_at": "sent_at",
+            "eplus_error_message": "error_message",
+        }.items():
+            if (
+                column_exists(self.env.cr, self._table, old_name)
+                and not column_exists(self.env.cr, self._table, new_name)
+            ):
+                rename_column(self.env.cr, self._table, old_name, new_name)
+        return super()._auto_init()
 
     @api.model
     def _get_allowed_source_store_ids(self):
