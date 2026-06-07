@@ -446,7 +446,8 @@
                                                     <div class="o_ab_sales_pos_price_badges ab_pos_line_price_badges">
                                                         <t t-if="line.available_prices and line.available_prices.length">
                                                             <t t-foreach="line.available_prices" t-as="p"
-                                                               t-key="p.price">
+                                                               t-foreach-index="priceIdx"
+                                                               t-key="p.badge_key || priceIdx">
                                                                 <button type="button"
                                                                         class="btn btn-outline-secondary o_ab_sales_pos_price_badge ab_pos_line_price_badge_btn"
                                                                         t-attf-class="#{p.is_default ? 'btn-outline-primary' : 'btn-outline-secondary'}"

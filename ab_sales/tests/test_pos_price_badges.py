@@ -61,13 +61,13 @@ class TestPosPriceBadges(TransactionCase):
             },
         })
 
-    def test_unpriced_product_uses_highest_available_price_only(self):
+    def test_unpriced_product_shows_all_badges_with_highest_price(self):
         product = self._create_product("POS-HIGH-ONLY", 10.0, False)
         items = self.env["ab_sales_pos_api"].sudo()._available_prices_list(self._price_line(product))
 
-        self.assertEqual(len(items), 1)
-        self.assertEqual(items[0]["price"], 15.0)
-        self.assertEqual(items[0]["qty"], 2.0)
+        self.assertEqual(len(items), 4)
+        self.assertEqual([item["price"] for item in items], [15.0, 15.0, 15.0, 15.0])
+        self.assertEqual([item["qty"] for item in items], [0.0, 5.0, 3.0, 2.0])
 
     def test_priced_product_keeps_all_available_prices(self):
         product = self._create_product("POS-ALL-PRICES", 10.0, True)

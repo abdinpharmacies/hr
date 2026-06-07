@@ -529,13 +529,20 @@ class AbSalesPosApi(models.TransientModel):
 
         price_qty = {}
         for row in rows:
+            if not isinstance(row, dict):
+                continue
             price = row.get("price")
             qty = row.get("qty") or 0.0
             if price is None:
                 continue
-            if float(qty) < 0.01:
+            try:
+                price = float(price)
+                qty = float(qty or 0.0)
+            except Exception:
                 continue
-            price_qty[float(price)] = price_qty.get(float(price), 0.0) + float(qty)
+            if qty < 0.01:
+                continue
+            price_qty[price] = price_qty.get(price, 0.0) + qty
 
         default_price = float(line.product_id.default_price or 0.0)
         default_qty = price_qty.pop(default_price, 0.0) if price_qty else 0.0
@@ -544,6 +551,7 @@ class AbSalesPosApi(models.TransientModel):
             "price": default_price,
             "qty": default_qty,
             "is_default": True,
+            "badge_key": "default",
         }]
 
         for price in sorted(price_qty.keys()):
@@ -551,10 +559,13 @@ class AbSalesPosApi(models.TransientModel):
                 "price": price,
                 "qty": price_qty[price],
                 "is_default": False,
+                "badge_key": "price-%s" % price,
             })
 
         if not line.product_id.is_priced and items:
-            return [max(items, key=lambda row: float(row.get("price") or 0.0))]
+            highest_price = max(float(item.get("price") or 0.0) for item in items)
+            for item in items:
+                item["price"] = highest_price
 
         return items
 

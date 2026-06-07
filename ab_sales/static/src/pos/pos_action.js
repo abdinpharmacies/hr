@@ -2799,23 +2799,22 @@ class AbSalesPosAction extends Component {
         if (defaultFactor > 0 && selectedFactor > 0) {
             ratio = selectedFactor / defaultFactor;
         }
-        const availablePrices = baseList.map((row) => {
+        const availablePrices = baseList.map((row, index) => {
             const price = parseFloat(row?.price || 0) || 0;
             return {
                 ...row,
+                badge_key: row?.badge_key || `price-${index}`,
                 price: price * ratio,
             };
         });
-        if (line.product_is_priced === false && availablePrices.length > 1) {
-            let highest = availablePrices[0];
-            for (const row of availablePrices.slice(1)) {
-                const price = parseFloat(row?.price || 0) || 0;
-                const highestPrice = parseFloat(highest?.price || 0) || 0;
-                if (price > highestPrice) {
-                    highest = row;
-                }
-            }
-            line.available_prices = highest ? [highest] : [];
+        if (line.product_is_priced === false && availablePrices.length) {
+            const highestPrice = Math.max(
+                ...availablePrices.map((row) => parseFloat(row?.price || 0) || 0)
+            );
+            line.available_prices = availablePrices.map((row) => ({
+                ...row,
+                price: highestPrice,
+            }));
             return;
         }
         line.available_prices = availablePrices;
