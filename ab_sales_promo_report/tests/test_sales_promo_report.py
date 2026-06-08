@@ -15,6 +15,11 @@ class TestSalesPromoReport(TransactionCase):
             "code": "PROMO-PROD",
             "eplus_serial": 200,
         })
+        self.other_product = self.env["ab_product"].sudo().create({
+            "product_card_id": card.id,
+            "code": "NO-PROMO-PROD",
+            "eplus_serial": 201,
+        })
         self.promo = self.env["ab_promo_program"].sudo().create({
             "name": "May Promo",
             "rule_date_from": "2026-05-01 00:00:00",
@@ -49,11 +54,12 @@ class TestSalesPromoReport(TransactionCase):
         self.assertEqual(vals_list[0]["promo_id"], self.promo.id)
         self.assertEqual(vals_list[0]["total_compensation"], 250.0)
         self.assertEqual(vals_list[0]["promo_discount"], 250.0)
+        self.assertEqual(vals_list[0]["promo_date_status"], "in_date")
 
-    def test_build_report_vals_ignores_invoice_outside_promo_date(self):
+    def test_build_report_vals_uses_out_of_date_promo_when_no_date_match(self):
         wizard = self.env["ab_sales_promo_report_wizard"].new({
-            "date_from": "2026-04-01",
-            "date_to": "2026-04-30",
+            "date_from": "2026-06-01",
+            "date_to": "2026-06-30",
         })
         rows = [{
             "invoice_eplus_serial": 10002,
@@ -65,7 +71,37 @@ class TestSalesPromoReport(TransactionCase):
             "total_bill": 250.0,
             "total_bill_after_disc": 250.0,
             "total_bill_net": 250.0,
-            "invoice_date": "2026-04-20",
+            "invoice_date": "2026-06-02",
         }]
 
-        self.assertFalse(wizard._build_report_vals(rows))
+        vals_list = wizard._build_report_vals(rows)
+
+        self.assertEqual(len(vals_list), 1)
+        self.assertEqual(vals_list[0]["promo_id"], self.promo.id)
+        self.assertEqual(vals_list[0]["promo_date_status"], "out_of_date")
+
+    def test_build_report_vals_keeps_rows_without_any_promo(self):
+        wizard = self.env["ab_sales_promo_report_wizard"].new({
+            "date_from": "2026-05-01",
+            "date_to": "2026-05-31",
+        })
+        rows = [{
+            "invoice_eplus_serial": 10003,
+            "store_eplus_serial": 100,
+            "product_eplus_serial": 201,
+            "qty": 1.0,
+            "price": 300.0,
+            "total_price": 300.0,
+            "total_bill": 300.0,
+            "total_bill_after_disc": 300.0,
+            "total_bill_net": 300.0,
+            "invoice_date": "2026-05-09",
+        }]
+
+        vals_list = wizard._build_report_vals(rows)
+
+        self.assertEqual(len(vals_list), 1)
+        self.assertEqual(vals_list[0]["product_id"], self.other_product.id)
+        self.assertFalse(vals_list[0]["promo_id"])
+        self.assertEqual(vals_list[0]["promo_discount"], 0.0)
+        self.assertEqual(vals_list[0]["promo_date_status"], "no_promo_found")

@@ -19,6 +19,7 @@
                     <field name="promo_discount"/>
                     <field name="invoice_date"/>
                     <field name="promo_id"/>
+                    <field name="promo_date_status"/>
                     <field name="promo_start"/>
                     <field name="promo_end"/>
                     <field name="store_eplus_serial" optional="hide"/>
@@ -37,11 +38,16 @@
                     <field name="store_id"/>
                     <field name="product_id"/>
                     <field name="promo_id"/>
+                    <field name="promo_date_status"/>
                     <field name="invoice_date"/>
+                    <filter name="promo_in_date" string="In Promo Date" domain="[('promo_date_status', '=', 'in_date')]"/>
+                    <filter name="promo_out_of_date" string="Out of Promo Date" domain="[('promo_date_status', '=', 'out_of_date')]"/>
+                    <filter name="promo_no_promo_found" string="No Promo Found" domain="[('promo_date_status', '=', 'no_promo_found')]"/>
                     <filter name="group_store" string="Store" context="{'group_by': 'store_id'}"/>
                     <filter name="group_invoice" string="Invoice" context="{'group_by': 'invoice_eplus_serial'}"/>
                     <filter name="group_product" string="Product" context="{'group_by': 'product_id'}"/>
                     <filter name="group_promo" string="Promo" context="{'group_by': 'promo_id'}"/>
+                    <filter name="group_promo_date_status" string="Promo Date Status" context="{'group_by': 'promo_date_status'}"/>
                     <filter name="group_invoice_date" string="Invoice Date" context="{'group_by': 'invoice_date'}"/>
                 </search>
             </field>
