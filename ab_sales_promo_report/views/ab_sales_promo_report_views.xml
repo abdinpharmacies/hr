@@ -17,6 +17,7 @@
                     <field name="total_invoice_after_promo"/>
                     <field name="total_compensation"/>
                     <field name="promo_discount"/>
+                    <field name="is_odoo"/>
                     <field name="invoice_date"/>
                     <field name="promo_id"/>
                     <field name="promo_date_status"/>
@@ -39,14 +40,19 @@
                     <field name="product_id"/>
                     <field name="promo_id"/>
                     <field name="promo_date_status"/>
+                    <field name="is_odoo"/>
                     <field name="invoice_date"/>
+                    <filter name="odoo_invoice" string="Odoo Invoice" domain="[('is_odoo', '=', True)]"/>
+                    <filter name="bconnect_invoice" string="BConnect Invoice" domain="[('is_odoo', '=', False)]"/>
                     <filter name="promo_in_date" string="In Promo Date" domain="[('promo_date_status', '=', 'in_date')]"/>
                     <filter name="promo_out_of_date" string="Out of Promo Date" domain="[('promo_date_status', '=', 'out_of_date')]"/>
                     <filter name="promo_no_promo_found" string="No Promo Found" domain="[('promo_date_status', '=', 'no_promo_found')]"/>
+                    <filter name="promo_no_promo_applied" string="No Promo Applied" domain="[('promo_date_status', '=', 'no_promo_applied')]"/>
                     <filter name="group_store" string="Store" context="{'group_by': 'store_id'}"/>
                     <filter name="group_invoice" string="Invoice" context="{'group_by': 'invoice_eplus_serial'}"/>
                     <filter name="group_product" string="Product" context="{'group_by': 'product_id'}"/>
                     <filter name="group_promo" string="Promo" context="{'group_by': 'promo_id'}"/>
+                    <filter name="group_is_odoo" string="Odoo Invoice" context="{'group_by': 'is_odoo'}"/>
                     <filter name="group_promo_date_status" string="Promo Date Status" context="{'group_by': 'promo_date_status'}"/>
                     <filter name="group_invoice_date" string="Invoice Date" context="{'group_by': 'invoice_date'}"/>
                 </search>
@@ -101,7 +107,6 @@
                                 <field name="include_promo_notice"/>
                                 <field name="include_off_customer"/>
                                 <field name="include_no_promo_found"/>
-                                <field name="show_all_matching_promos"/>
                                 <field name="replace_existing"/>
                             </group>
                         </group>

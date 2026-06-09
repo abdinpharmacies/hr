@@ -52,6 +52,7 @@ class AbSalesPromoReportLine(models.Model):
         aggregator=False,
         help="Expected invoice-level discount from the matched local promotion rule.",
     )
+    is_odoo = fields.Boolean(string="Odoo Invoice", index=True, readonly=True)
     invoice_date = fields.Date(string="Invoice Date", index=True, readonly=True)
     promo_id = fields.Many2one("ab_promo_program", string="Promo", index=True, readonly=True)
     promo_start = fields.Datetime(related="promo_id.rule_date_from", string="Promo Start", store=True, readonly=True)
@@ -61,6 +62,7 @@ class AbSalesPromoReportLine(models.Model):
             ("in_date", "In Promo Date"),
             ("out_of_date", "Out of Promo Date"),
             ("no_promo_found", "No Promo Found"),
+            ("no_promo_applied", "No Promo Applied"),
         ],
         string="Promo Date Status",
         default="in_date",
@@ -177,11 +179,13 @@ class AbSalesPromoReportWizard(models.TransientModel):
         if product_serials:
             where.append(self._sql_in_clause("d.itm_id", product_serials, params))
 
+        odoo_marker = "ISNULL(h.sth_notice, '') LIKE N'%§§§%'"
+        off_customer_marker = "ISNULL(c.cust_code, '') LIKE '%off%'"
         marker_parts = []
         if self.include_promo_notice:
-            marker_parts.append("ISNULL(h.sth_notice, '') LIKE N'%§§§%'")
+            marker_parts.append(odoo_marker)
         if self.include_off_customer:
-            marker_parts.append("ISNULL(c.cust_code, '') LIKE '%off%'")
+            marker_parts.append(off_customer_marker)
         where.append("(" + " OR ".join(marker_parts) + ")")
 
         query = f"""
@@ -197,6 +201,7 @@ class AbSalesPromoReportWizard(models.TransientModel):
                 CAST(SUM((ISNULL(d.qnty, 0) - ISNULL(d.itm_back, 0)) * ISNULL(d.itm_sell, 0)) AS DECIMAL(38, 6))
                     AS total_price,
                 CAST(h.sec_insert_date AS DATE) AS invoice_date,
+                CAST(MAX(CASE WHEN {odoo_marker} THEN 1 ELSE 0 END) AS BIT) AS is_odoo,
                 MIN(h.sec_insert_date) AS invoice_datetime
             FROM r_sales_trans_h h WITH (NOLOCK)
             JOIN r_sales_trans_d d WITH (NOLOCK)
@@ -275,48 +280,79 @@ class AbSalesPromoReportWizard(models.TransientModel):
         vals_list = []
         for invoice_key, grouped_rows in invoice_rows.items():
             store = stores_by_serial.get(invoice_key[1])
-            promo_discount_by_id = {}
-            for row in grouped_rows:
-                product = products_by_serial.get(self._row_int(row, "product_eplus_serial"))
-                matching_promos, promo_date_status = self._matching_promos_for_line(
-                    promos,
-                    promo_scope_by_id,
-                    store,
-                    invoice_key[2],
-                    product,
-                )
-                if not matching_promos:
-                    if self.include_no_promo_found:
-                        vals_list.append(self._report_vals_from_row(
-                            row,
-                            store,
-                            product,
-                            self.env["ab_promo_program"],
-                            0.0,
-                            "no_promo_found",
-                        ))
-                    continue
+            invoice_products = self.env["ab_product"].sudo().browse([
+                products_by_serial[product_serial].id
+                for product_serial in {
+                    self._row_int(row, "product_eplus_serial")
+                    for row in grouped_rows
+                }
+                if product_serial in products_by_serial
+            ])
+            invoice_compensation = self._invoice_total_compensation(grouped_rows)
+            is_odoo = any(self._row_bool(row, "is_odoo") for row in grouped_rows)
+            candidate_promos = self._product_matching_promos(
+                promos,
+                promo_scope_by_id,
+                store,
+                invoice_products,
+            )
+            matched_promo, promo_discount = self._matched_promo_for_invoice(
+                candidate_promos,
+                promo_scope_by_id,
+                grouped_rows,
+                products_by_serial,
+                store,
+                invoice_compensation,
+                is_odoo,
+            )
 
-                if not self.show_all_matching_promos:
-                    matching_promos = matching_promos[:1]
-
-                for promo in matching_promos:
-                    promo_products = promo_scope_by_id.get(promo.id, self.env["ab_product"])
-                    if promo.id not in promo_discount_by_id:
-                        promo_discount_by_id[promo.id] = self._promo_discount_for_invoice(
-                            grouped_rows,
-                            products_by_serial,
-                            store,
-                            promo,
-                            promo_products,
-                        )
+            added_row_indexes = set()
+            if matched_promo:
+                promo_products = promo_scope_by_id.get(matched_promo.id, self.env["ab_product"])
+                promo_date_status = self._promo_date_status(matched_promo, invoice_key[2])
+                for row_index, row in enumerate(grouped_rows):
+                    product = products_by_serial.get(self._row_int(row, "product_eplus_serial"))
+                    if not product or product not in promo_products:
+                        continue
                     vals_list.append(self._report_vals_from_row(
                         row,
                         store,
                         product,
-                        promo,
-                        promo_discount_by_id[promo.id],
+                        matched_promo,
+                        promo_discount,
                         promo_date_status,
+                    ))
+                    added_row_indexes.add(row_index)
+            elif self._has_total_compensation(invoice_compensation) and candidate_promos:
+                promo_products = self._promos_report_products(candidate_promos, promo_scope_by_id)
+                for row_index, row in enumerate(grouped_rows):
+                    product = products_by_serial.get(self._row_int(row, "product_eplus_serial"))
+                    if not product or product not in promo_products:
+                        continue
+                    vals_list.append(self._report_vals_from_row(
+                        row,
+                        store,
+                        product,
+                        self.env["ab_promo_program"],
+                        0.0,
+                        "no_promo_applied",
+                    ))
+                    added_row_indexes.add(row_index)
+
+            if self.include_no_promo_found:
+                for row_index, row in enumerate(grouped_rows):
+                    if row_index in added_row_indexes:
+                        continue
+                    product = products_by_serial.get(self._row_int(row, "product_eplus_serial"))
+                    if not product:
+                        continue
+                    vals_list.append(self._report_vals_from_row(
+                        row,
+                        store,
+                        product,
+                        self.env["ab_promo_program"],
+                        0.0,
+                        "no_promo_found",
                     ))
 
         return vals_list
@@ -343,42 +379,64 @@ class AbSalesPromoReportWizard(models.TransientModel):
             domain.append(("id", "in", self.promo_ids.ids))
         return self.env["ab_promo_program"].sudo().search(domain, order="sequence,id")
 
-    def _matching_promos_for_line(self, promos, promo_scope_by_id, store, invoice_date, product):
-        if not store or not product:
-            return promos.browse(), "no_promo_found"
+    def _product_matching_promos(self, promos, promo_scope_by_id, store, invoice_products):
+        if not store or not invoice_products:
+            return promos.browse()
 
-        product_matching = promos.browse()
-        date_matching = promos.browse()
+        matching = promos.browse()
         for promo in promos:
             if promo.store_ids and store not in promo.store_ids:
                 continue
             scope = promo_scope_by_id.get(promo.id, self.env["ab_product"])
-            if not scope or product not in scope:
-                continue
-            product_matching |= promo
-            if self._promo_date_matches(promo, invoice_date):
-                date_matching |= promo
+            if scope and (scope & invoice_products):
+                matching |= promo
+        return matching
 
-        if date_matching:
-            return date_matching, "in_date"
-        if product_matching:
-            return self._sort_out_of_date_promos(product_matching, invoice_date), "out_of_date"
-        return promos.browse(), "no_promo_found"
+    def _matched_promo_for_invoice(
+        self,
+        candidate_promos,
+        promo_scope_by_id,
+        rows,
+        products_by_serial,
+        store,
+        invoice_compensation,
+        is_odoo,
+    ):
+        if not self._has_total_compensation(invoice_compensation):
+            return candidate_promos.browse(), 0.0
 
-    def _sort_out_of_date_promos(self, promos, invoice_date):
-        return promos.sorted(lambda promo: self._out_of_date_promo_sort_key(promo, invoice_date))
+        tolerance = 1.0 if is_odoo else 5.0
+        for promo in candidate_promos:
+            promo_products = promo_scope_by_id.get(promo.id, self.env["ab_product"])
+            promo_discount = self._promo_discount_for_invoice(
+                rows,
+                products_by_serial,
+                store,
+                promo,
+                promo_products,
+            )
+            if abs(promo_discount - invoice_compensation) <= tolerance:
+                return promo, promo_discount
+        return candidate_promos.browse(), 0.0
+
+    def _promos_report_products(self, promos, promo_scope_by_id):
+        products = self.env["ab_product"].browse()
+        for promo in promos:
+            products |= promo_scope_by_id.get(promo.id, self.env["ab_product"])
+        return products
+
+    def _promo_date_status(self, promo, invoice_date):
+        return "in_date" if self._promo_date_matches(promo, invoice_date) else "out_of_date"
+
+    def _invoice_total_compensation(self, rows):
+        if not rows:
+            return 0.0
+        row = rows[0]
+        return self._row_float(row, "total_bill") - self._row_float(row, "total_bill_net")
 
     @staticmethod
-    def _out_of_date_promo_sort_key(promo, invoice_date):
-        if not invoice_date:
-            return (0, promo.sequence or 0, promo.id)
-        date_from = fields.Date.to_date(promo.rule_date_from) if promo.rule_date_from else False
-        date_to = fields.Date.to_date(promo.rule_date_to) if promo.rule_date_to else False
-        if date_to and invoice_date > date_to:
-            return ((invoice_date - date_to).days, 0, promo.sequence or 0, promo.id)
-        if date_from and invoice_date < date_from:
-            return ((date_from - invoice_date).days, 1, promo.sequence or 0, promo.id)
-        return (0, 2, promo.sequence or 0, promo.id)
+    def _has_total_compensation(total_compensation):
+        return abs(total_compensation) > 1e-8
 
     @api.model
     def _program_report_products(self, promo):
@@ -414,7 +472,7 @@ class AbSalesPromoReportWizard(models.TransientModel):
 
         promo_rows = [
             row for row in rows
-            if products_by_serial.get(self._row_int(row, "product_eplus_serial")) in promo_products
+            if self._row_product_in_products(row, products_by_serial, promo_products)
         ]
         if not promo_rows:
             return 0.0
@@ -458,6 +516,10 @@ class AbSalesPromoReportWizard(models.TransientModel):
             return sum(price * pct for index, price in enumerate(units) if (index + 1) % need == 0)
 
         return 0.0
+
+    def _row_product_in_products(self, row, products_by_serial, products):
+        product = products_by_serial.get(self._row_int(row, "product_eplus_serial"))
+        return bool(product and product in products)
 
     def _promo_discount_with_sales_logic(self, rows, products_by_serial, store, promo):
         line_commands = []
@@ -523,6 +585,7 @@ class AbSalesPromoReportWizard(models.TransientModel):
             "total_invoice_after_promo": total_bill_net,
             "total_compensation": total_bill - total_bill_net,
             "promo_discount": promo_discount,
+            "is_odoo": self._row_bool(row, "is_odoo"),
             "invoice_date": self._row_date(row, "invoice_date"),
             "promo_id": promo.id if promo else False,
             "promo_date_status": promo_date_status,
@@ -541,6 +604,13 @@ class AbSalesPromoReportWizard(models.TransientModel):
             return int(row.get(key) or 0)
         except Exception:
             return 0
+
+    @staticmethod
+    def _row_bool(row, key):
+        try:
+            return bool(row.get(key))
+        except Exception:
+            return False
 
     @staticmethod
     def _row_date(row, key):
