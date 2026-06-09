@@ -82,6 +82,10 @@ class AbSalesPromoReportWizard(models.TransientModel):
     exclude_store_eplus_serial = fields.Integer(string="Exclude Store EPlus Serial", default=140)
     include_promo_notice = fields.Boolean(string="Invoices Marked With Promo Notice", default=True)
     include_off_customer = fields.Boolean(string="Invoices For Off Customers", default=True)
+    include_no_promo_found = fields.Boolean(
+        string="Include Lines With No Promo Found",
+        help="If enabled, BConnect rows with no matching local promo are included and marked as No Promo Found.",
+    )
     show_all_matching_promos = fields.Boolean(
         string="Show All Matching Promos",
         help="If enabled, an invoice line can appear once for each matching promo.",
@@ -117,7 +121,8 @@ class AbSalesPromoReportWizard(models.TransientModel):
             if rows:
                 raise UserError(_(
                     "BConnect returned %s line(s), but no lines matched local stores/products/promotions. "
-                    "Use 'Show BConnect Query' to verify the SQL, then check eplus_serial mappings and promo dates/products."
+                    "Use 'Show BConnect Query' to verify the SQL, then check eplus_serial mappings and promo dates/products. "
+                    "Enable 'Include Lines With No Promo Found' to include unmatched rows."
                 ) % len(rows))
             raise UserError(_("No matching sales promo lines were found. BConnect returned no rows."))
 
@@ -281,14 +286,15 @@ class AbSalesPromoReportWizard(models.TransientModel):
                     product,
                 )
                 if not matching_promos:
-                    vals_list.append(self._report_vals_from_row(
-                        row,
-                        store,
-                        product,
-                        self.env["ab_promo_program"],
-                        0.0,
-                        "no_promo_found",
-                    ))
+                    if self.include_no_promo_found:
+                        vals_list.append(self._report_vals_from_row(
+                            row,
+                            store,
+                            product,
+                            self.env["ab_promo_program"],
+                            0.0,
+                            "no_promo_found",
+                        ))
                     continue
 
                 if not self.show_all_matching_promos:
