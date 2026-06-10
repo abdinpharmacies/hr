@@ -459,6 +459,26 @@
     box-shadow: 0 8px 20px rgba(15, 118, 110, 0.1);
 }
 
+.o_ab_transfer_pos_product_card.is-selected {
+    border-color: var(--bs-primary);
+    box-shadow: 0 8px 20px rgba(13, 110, 253, 0.16);
+    outline: 0;
+}
+
+.o_ab_transfer_pos_product_card:focus {
+    outline: 2px solid rgba(13, 110, 253, 0.35);
+    outline-offset: 2px;
+}
+
+.o_ab_transfer_pos_qty_buffer {
+    z-index: 10;
+    opacity: 0.5;
+    font-size: 42px;
+    pointer-events: none;
+    user-select: none;
+    line-height: 1;
+}
+
 .o_ab_transfer_pos_product_code {
     min-width: 0;
 }

@@ -200,6 +200,7 @@
                                            placeholder="Type name/code..."
                                            t-att-value="state.productQuery"
                                            t-ref="searchInput"
+                                           t-on-keydown="onProductSearchKeydown"
                                            t-on-input="onProductSearch"/>
                                     <t t-if="state.loadingProducts">
                                         <span class="o_ab_transfer_pos_loading">Loading...</span>
@@ -211,13 +212,19 @@
                                     <span class="badge text-bg-light">Search Results</span>
                                 </div>
                                 <t t-if="state.productResults.length">
-                                    <div class="o_ab_transfer_pos_product_results row row-cols-1 g-2">
-                                        <t t-foreach="state.productResults" t-as="p" t-key="p.id">
+                                    <div class="o_ab_transfer_pos_product_results row row-cols-1 g-2"
+                                         t-ref="cardsContainer">
+                                        <t t-foreach="state.productResults" t-as="p" t-key="p.id" t-foreach-index="idx">
                                             <div class="col">
                                                 <div role="button"
-                                                     class="card position-relative o_ab_transfer_pos_product_card"
+                                                     t-attf-class="card position-relative o_ab_transfer_pos_product_card #{idx === state.selectionIndex ? 'border-primary shadow-sm is-selected' : ''}"
                                                      t-att-data-product-id="p.id"
+                                                     t-att-tabindex="idx === state.selectionIndex ? 0 : -1"
                                                      t-on-click="() => this.addProductFromSearch(p)">
+                                                    <t t-if="state.qtyBufferProductId === p.id and state.qtyBuffer">
+                                                        <span class="position-absolute top-50 start-50 translate-middle fw-bold text-success o_ab_transfer_pos_qty_buffer"
+                                                              t-esc="state.qtyBuffer"/>
+                                                    </t>
                                                     <div class="card-body p-2 h-100 d-flex flex-column justify-content-between">
                                                         <div class="d-flex justify-content-between align-items-start">
                                                             <div class="d-inline-flex align-items-center gap-1 text-muted o_ab_transfer_pos_product_code">
@@ -287,7 +294,7 @@
                                                 </tr>
                                             </t>
                                             <t t-foreach="currentDraft.lines" t-as="line" t-key="line.id">
-                                                <tr t-att-class="line.id === state.selectedLineId ? 'is-active' : ''"
+                                                <tr t-attf-class="ab_transfer_pos_line_row #{line.id === state.selectedLineId ? 'is-active' : ''}"
                                                     t-att-data-line-id="line.id"
                                                     t-att-data-product-id="line.product_id">
                                                     <td t-on-click="() => this.selectLine(line.id)">
@@ -308,6 +315,8 @@
                                                     <td>
                                                         <input class="form-control form-control-sm"
                                                                type="text"
+                                                               inputmode="decimal"
+                                                               data-field="qty_str"
                                                                t-att-value="line.qty_str"
                                                                t-on-input="(ev) => this.onQtyInput(line, ev)"/>
                                                     </td>
@@ -352,5 +361,56 @@
                      t-on-pointerdown="onWindowResizeStart"/>
             </div>
         </t>
+    </t>
+
+    <t t-name="ab_transfer.PosBarcodeLinkDialog">
+        <Dialog title="'Link Barcode'" size="'md'">
+            <div class="d-flex flex-column gap-3">
+                <t t-if="props.allowEdit">
+                    <div>
+                        <label class="form-label">Barcode</label>
+                        <input class="form-control"
+                               t-ref="barcodeInput"
+                               t-att-value="state.barcode"
+                               t-on-input="onBarcodeInput"
+                               placeholder="Scan or type barcode"/>
+                    </div>
+                </t>
+                <t t-else="">
+                    <div class="alert alert-warning mb-0">
+                        <strong>Barcode not found:</strong>
+                        <span t-esc="props.barcode"/>
+                    </div>
+                </t>
+                <div>
+                    <label class="form-label">Linked Products (Temp)</label>
+                    <t t-if="state.loadingLinks">
+                        <div class="small text-muted mb-1">Loading linked products...</div>
+                    </t>
+                    <ABMany2many
+                            relation="'ab_product'"
+                            value="state.selected"
+                            onUpdate="onProductsUpdate"
+                            placeholder="'Search product...'"
+                            domain="() => []"
+                            canCreate="false"
+                            canCreateEdit="false"
+                            canQuickCreate="false"
+                            canOpen="false"
+                            canWrite="true"
+                            string="'Products'"
+                    />
+                </div>
+                <div class="d-flex justify-content-end gap-2">
+                    <button class="btn btn-outline-secondary" type="button" t-on-click="cancel">Skip</button>
+                    <button class="btn btn-primary"
+                            type="button"
+                            t-att-disabled="!state.barcode or state.loadingLinks"
+                            t-on-click="confirm">
+                        Save Links
+                    </button>
+                </div>
+            </div>
+        </Dialog>
     </t>
 </templates>

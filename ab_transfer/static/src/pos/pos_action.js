@@ -1,17 +1,20 @@
 /** @odoo-module **/
 
 import {registry} from "@web/core/registry";
-import {Component, markup, onWillStart, onWillUnmount, useRef, useState} from "@odoo/owl";
+import {Component, markup, onMounted, onWillStart, onWillUnmount, useExternalListener, useRef, useState} from "@odoo/owl";
+import {Dialog} from "@web/core/dialog/dialog";
 import {useService} from "@web/core/utils/hooks";
 import {session} from "@web/session";
+import {ABMany2many} from "@ab_widgets/ab_many2many";
 import {ABMany2one} from "@ab_widgets/ab_many2one";
 
 const CACHE_PREFIX = "ab_transfer_pos_cache_v1";
 const LEGACY_CACHE_KEY = "ab_transfer_pos_cache_v1";
-const DEFAULT_QTY = "1";
 const SAFE_QTY_RE = /^[0-9+\-*/().\s]+$/;
 const MIN_WINDOW_WIDTH = 720;
 const MIN_WINDOW_HEIGHT = 520;
+const BARCODE_START_KEY = "F12";
+const BARCODE_END_KEY = "Enter";
 const TRANSFER_TYPE_OPTIONS = [
     {value: "1", label: "1 - دورة رواكد رئيسية"},
     {value: "2", label: "2 - دورة رواكد مصغرة"},
@@ -55,6 +58,85 @@ const parseQtyExpression = (value) => {
     }
 };
 
+class AbTransferPosBarcodeLinkDialog extends Component {
+    static template = "ab_transfer.PosBarcodeLinkDialog";
+    static components = {Dialog, ABMany2many};
+    static props = {
+        barcode: String,
+        allowEdit: {type: Boolean, optional: true},
+        onSave: {type: Function, optional: true},
+        close: Function,
+    };
+
+    setup() {
+        this.orm = useService("orm");
+        this.state = useState({
+            barcode: (this.props.barcode || "").trim(),
+            selected: [],
+            loadingLinks: false,
+        });
+        this.barcodeRef = useRef("barcodeInput");
+        this.onProductsUpdate = this.onProductsUpdate.bind(this);
+        this.onBarcodeInput = this.onBarcodeInput.bind(this);
+        this.confirm = this.confirm.bind(this);
+        this._loadLinkedProducts = this._loadLinkedProducts.bind(this);
+
+        onMounted(() => {
+            if (this.props.allowEdit && this.barcodeRef.el) {
+                this.barcodeRef.el.focus();
+                if (typeof this.barcodeRef.el.select === "function") {
+                    this.barcodeRef.el.select();
+                }
+            }
+            this._loadLinkedProducts();
+        });
+    }
+
+    onBarcodeInput(ev) {
+        this.state.barcode = ev.target.value || "";
+        this._loadLinkedProducts();
+    }
+
+    onProductsUpdate(value) {
+        this.state.selected = Array.isArray(value) ? value : [];
+    }
+
+    async confirm() {
+        const barcode = (this.state.barcode || "").trim();
+        if (!barcode) {
+            return;
+        }
+        if (this.props.onSave) {
+            await this.props.onSave({
+                barcode,
+                productIds: this.state.selected.map((row) => row.id),
+            });
+        }
+        this.props.close?.();
+    }
+
+    async _loadLinkedProducts() {
+        const barcode = (this.state.barcode || "").trim();
+        if (!barcode) {
+            this.state.selected = [];
+            return;
+        }
+        this.state.loadingLinks = true;
+        try {
+            const products = await this.orm.call("ab_transfer_pos_api", "pos_barcode_temp_products", [], {barcode});
+            this.state.selected = Array.isArray(products) ? products : [];
+        } catch {
+            this.state.selected = [];
+        } finally {
+            this.state.loadingLinks = false;
+        }
+    }
+
+    cancel() {
+        this.props.close?.();
+    }
+}
+
 class AbTransferPosAction extends Component {
     static template = "ab_transfer.PosAction";
     static components = {ABMany2one};
@@ -62,6 +144,7 @@ class AbTransferPosAction extends Component {
     setup() {
         this.orm = useService("orm");
         this.action = useService("action");
+        this.dialog = useService("dialog");
         this.notification = useService("notification");
         this.cacheKey = `${CACHE_PREFIX}_${session.user_id || 0}`;
         const viewport = getViewportRect();
@@ -84,6 +167,9 @@ class AbTransferPosAction extends Component {
             productResults: [],
             productQuery: "",
             loadingProducts: false,
+            selectionIndex: -1,
+            qtyBuffer: "",
+            qtyBufferProductId: null,
             selectedLineId: null,
             submitting: false,
             sidebarCollapsed: true,
@@ -97,8 +183,13 @@ class AbTransferPosAction extends Component {
         this._dragState = null;
         this._resizeState = null;
         this.searchInputRef = useRef("searchInput");
+        this.cardsContainerRef = useRef("cardsContainer");
         this._productSearchTimer = null;
         this._uomFactorCache = new Map();
+        this._barcodeActive = false;
+        this._barcodeBuffer = "";
+        this._lineFocusObserver = null;
+        this._lineFocusTimer = null;
         this.onProductPick = this.onProductPick.bind(this);
         this.onProductSearch = this.onProductSearch.bind(this);
         this.searchProducts = this.searchProducts.bind(this);
@@ -113,6 +204,8 @@ class AbTransferPosAction extends Component {
         this.toggleWindowMaximize = this.toggleWindowMaximize.bind(this);
         this.toggleFullScreen = this.toggleFullScreen.bind(this);
         this.closeWindow = this.closeWindow.bind(this);
+        this.onProductSearchKeydown = this.onProductSearchKeydown.bind(this);
+        this.onKeydown = this.onKeydown.bind(this);
 
         this.fromStoreDomain = () => {
             const domain = [["allow_sale", "=", true]];
@@ -144,7 +237,10 @@ class AbTransferPosAction extends Component {
                 clearTimeout(this._productSearchTimer);
                 this._productSearchTimer = null;
             }
+            this._clearLineFocusObserver();
         });
+
+        useExternalListener(window, "keydown", this.onKeydown, {capture: true});
     }
 
     get currentDraft() {
@@ -317,6 +413,9 @@ class AbTransferPosAction extends Component {
         this.state.currentDraftId = draft.id;
         this.state.selectedLineId = null;
         this.state.productPicker = false;
+        this.state.selectionIndex = -1;
+        this.state.qtyBuffer = "";
+        this.state.qtyBufferProductId = null;
         if (this.state.loaded) {
             this.searchProducts((this.state.productQuery || "").trim());
         }
@@ -332,6 +431,9 @@ class AbTransferPosAction extends Component {
         const draft = this.currentDraft;
         this.state.selectedLineId = draft?.lines[0]?.id || null;
         this.state.productPicker = false;
+        this.state.selectionIndex = -1;
+        this.state.qtyBuffer = "";
+        this.state.qtyBufferProductId = null;
         this.searchProducts((this.state.productQuery || "").trim());
         this._saveCache();
     }
@@ -374,6 +476,9 @@ class AbTransferPosAction extends Component {
             draft.lines = [];
             this.state.selectedLineId = null;
             this.state.productPicker = false;
+            this.state.selectionIndex = -1;
+            this.state.qtyBuffer = "";
+            this.state.qtyBufferProductId = null;
             this.searchProducts((this.state.productQuery || "").trim());
         }
         this._touchCurrentDraft();
@@ -450,7 +555,7 @@ class AbTransferPosAction extends Component {
         if (!value?.id) {
             return;
         }
-        await this.addProduct(value.id);
+        await this.addProductAndFocus(value);
         this.state.productPicker = false;
     }
 
@@ -479,10 +584,38 @@ class AbTransferPosAction extends Component {
         }, 200);
     }
 
+    onProductSearchKeydown(ev) {
+        const key = ev.key;
+        if (this.state.loadingProducts || this.state.submitting) {
+            return;
+        }
+        if (key === "ArrowDown") {
+            const products = this.state.productResults || [];
+            if (products.length) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this._selectNextCard();
+            }
+            return;
+        }
+        if (key === "Enter") {
+            ev.preventDefault();
+            ev.stopPropagation();
+            return;
+        }
+        if (ev.ctrlKey || ev.metaKey || ev.altKey) {
+            return;
+        }
+        if ((key && key.length === 1) || key === "Backspace" || key === "Delete") {
+            ev.stopPropagation();
+        }
+    }
+
     async searchProducts(query) {
         const draft = this.currentDraft;
         if (!draft) {
             this.state.productResults = [];
+            this.state.selectionIndex = -1;
             return;
         }
         this.state.loadingProducts = true;
@@ -493,8 +626,12 @@ class AbTransferPosAction extends Component {
                 limit: 24,
             });
             this.state.productResults = Array.isArray(results) ? results : [];
+            this.state.selectionIndex = -1;
+            this.state.qtyBuffer = "";
+            this.state.qtyBufferProductId = null;
         } catch (err) {
             this.state.productResults = [];
+            this.state.selectionIndex = -1;
             this.notification.add(err?.message || "Failed to search products.", {type: "danger"});
         } finally {
             this.state.loadingProducts = false;
@@ -505,19 +642,34 @@ class AbTransferPosAction extends Component {
         if (!product?.id) {
             return;
         }
-        await this.addProduct(product.id);
-        if (this.searchInputRef.el) {
-            this.searchInputRef.el.focus();
-        }
+        await this.addProductAndFocus(product);
     }
 
-    async addProduct(productId) {
+    async addProductAndFocus(product, qty = 1) {
+        if (!product?.id) {
+            return null;
+        }
+        const line = await this.addProduct(product.id, qty);
+        if (!line) {
+            return null;
+        }
+        if (this.searchInputRef.el) {
+            this.searchInputRef.el.blur();
+        }
+        if (document.activeElement && document.activeElement !== document.body) {
+            document.activeElement.blur?.();
+        }
+        this._focusLineQty(line);
+        return line;
+    }
+
+    async addProduct(productId, qty = 1) {
         const draft = this.currentDraft;
         if (!draft?.header.from_store_id || !productId) {
             if (!draft?.header.from_store_id) {
                 this.notification.add("Select a source store first.", {type: "warning"});
             }
-            return;
+            return null;
         }
         try {
             const details = await this.orm.call("ab_transfer_pos_api", "pos_product_details", [], {
@@ -525,13 +677,15 @@ class AbTransferPosAction extends Component {
                 product_id: productId,
             });
             const inventoryRows = Array.isArray(details?.inventory_rows) ? details.inventory_rows : [];
+            const parsedQty = parseQtyExpression(qty);
+            const lineQty = Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
             const line = {
                 id: generateId("line"),
                 product_id: details.product_id || productId,
                 product_name: details.product_name || "",
                 product_code: details.product_code || "",
-                qty_str: DEFAULT_QTY,
-                qty: 1,
+                qty_str: String(lineQty),
+                qty: lineQty,
                 class_id: details.class_id || parseInt(inventoryRows[0]?.source_id || 0, 10) || 0,
                 expiry_date: details.expiry_date || String(inventoryRows[0]?.exp_date || "").split(" ")[0],
                 uom_id: details.uom_id || false,
@@ -551,8 +705,10 @@ class AbTransferPosAction extends Component {
             draft.lines = [line, ...draft.lines];
             this.state.selectedLineId = line.id;
             this._touchCurrentDraft();
+            return line;
         } catch (err) {
             this.notification.add(err?.message || "Failed to load product details.", {type: "danger"});
+            return null;
         }
     }
 
@@ -568,6 +724,522 @@ class AbTransferPosAction extends Component {
         draft.lines = draft.lines.filter((line) => line.id !== lineId);
         this.state.selectedLineId = draft.lines[0]?.id || null;
         this._touchCurrentDraft();
+    }
+
+    _focusSearchSelectAll() {
+        const el = this.searchInputRef.el;
+        if (!el) {
+            return;
+        }
+        setTimeout(() => {
+            el.focus();
+            if (typeof el.select === "function") {
+                el.select();
+            }
+            if (typeof el.setSelectionRange === "function") {
+                el.setSelectionRange(0, el.value?.length || 0);
+            }
+        }, 0);
+        this.state.selectionIndex = -1;
+        this.state.qtyBuffer = "";
+        this.state.qtyBufferProductId = null;
+    }
+
+    _selectPreviousCard() {
+        const products = this.state.productResults || [];
+        if (!products.length) {
+            return;
+        }
+        if (this.state.selectionIndex <= 0) {
+            this._focusSearchSelectAll();
+            return;
+        }
+        this._setSelectionIndex(this.state.selectionIndex - 1);
+    }
+
+    _selectNextCard() {
+        const products = this.state.productResults || [];
+        if (!products.length) {
+            return;
+        }
+        if (this.state.selectionIndex < 0) {
+            this._setSelectionIndex(0);
+            return;
+        }
+        this._setSelectionIndex(Math.min(this.state.selectionIndex + 1, products.length - 1));
+    }
+
+    _setSelectionIndex(index) {
+        const products = this.state.productResults || [];
+        if (!products.length) {
+            this.state.selectionIndex = -1;
+            this.state.qtyBuffer = "";
+            this.state.qtyBufferProductId = null;
+            return;
+        }
+        const next = Math.max(-1, Math.min(index, products.length - 1));
+        this.state.selectionIndex = next;
+        this.state.qtyBuffer = "";
+        this.state.qtyBufferProductId = null;
+        if (next >= 0) {
+            const product = products[next];
+            const container = this.cardsContainerRef.el;
+            const card = container?.querySelector?.(`[data-product-id="${product.id}"]`);
+            card?.scrollIntoView?.({block: "nearest"});
+            card?.focus?.();
+        }
+    }
+
+    _getSelectedProduct(products) {
+        if (this.state.selectionIndex < 0) {
+            return null;
+        }
+        return (products || [])[this.state.selectionIndex] || null;
+    }
+
+    _consumeQtyForProduct(product) {
+        let qty = 1;
+        if (this.state.qtyBufferProductId === product.id && this.state.qtyBuffer) {
+            const parsed = parseQtyExpression(this.state.qtyBuffer);
+            if (Number.isFinite(parsed) && parsed > 0) {
+                qty = parsed;
+            }
+        }
+        this.state.qtyBuffer = "";
+        this.state.qtyBufferProductId = null;
+        return qty;
+    }
+
+    _isQtyInputKey(key) {
+        const isDigit = key.length === 1 && key >= "0" && key <= "9";
+        const isOp = key === "." || key === "/" || key === "*" || key === "+" || key === "-" || key === "(" || key === ")";
+        return isDigit || isOp || key === "Backspace" || key === "Escape";
+    }
+
+    _handleQtyInputKey(ev, key, products, isSearchFocused) {
+        if (isSearchFocused || this.state.selectionIndex < 0 || !this._isQtyInputKey(key)) {
+            return false;
+        }
+        const product = this._getSelectedProduct(products);
+        if (!product) {
+            return true;
+        }
+
+        ev.preventDefault();
+        if (key === "Escape") {
+            this.state.qtyBuffer = "";
+            this.state.qtyBufferProductId = null;
+            return true;
+        }
+        if (key === "Backspace") {
+            if (this.state.qtyBufferProductId === product.id) {
+                this.state.qtyBuffer = (this.state.qtyBuffer || "").slice(0, -1);
+                if (!this.state.qtyBuffer) {
+                    this.state.qtyBufferProductId = null;
+                }
+            }
+            return true;
+        }
+        if (key === "." && (this.state.qtyBufferProductId === product.id ? this.state.qtyBuffer : "").includes(".")) {
+            return true;
+        }
+        if (this.state.qtyBufferProductId !== product.id) {
+            this.state.qtyBuffer = "";
+            this.state.qtyBufferProductId = product.id;
+        }
+        this.state.qtyBuffer = `${this.state.qtyBuffer || ""}${key}`;
+        return true;
+    }
+
+    _onHotkeyArrowDown(ev, {isSearchFocused} = {}) {
+        if (isSearchFocused) {
+            return;
+        }
+        ev.preventDefault();
+        this._selectNextCard();
+    }
+
+    _onHotkeyArrowUp(ev, {isSearchFocused} = {}) {
+        if (isSearchFocused) {
+            return;
+        }
+        ev.preventDefault();
+        this._selectPreviousCard();
+    }
+
+    async _onHotkeyEnter(ev, {isSearchFocused, products} = {}) {
+        if (isSearchFocused || this.state.selectionIndex < 0) {
+            return;
+        }
+        ev.preventDefault();
+        const product = this._getSelectedProduct(products);
+        if (!product) {
+            return;
+        }
+        const qty = this._consumeQtyForProduct(product);
+        await this.addProductAndFocus(product, qty);
+    }
+
+    _isEditableElement(el) {
+        if (!el) {
+            return false;
+        }
+        const tag = el.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+            return true;
+        }
+        return el.isContentEditable === true;
+    }
+
+    _resetBarcodeBuffer() {
+        this._barcodeActive = false;
+        this._barcodeBuffer = "";
+    }
+
+    _handleBarcodeKeydown(ev) {
+        const key = ev.key;
+        if (key === BARCODE_START_KEY) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            ev.stopImmediatePropagation?.();
+            if (document.body.classList.contains("modal-open")) {
+                this._resetBarcodeBuffer();
+                return true;
+            }
+            this._barcodeActive = true;
+            this._barcodeBuffer = "";
+            return true;
+        }
+        if (!this._barcodeActive) {
+            return false;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation?.();
+        if (key === BARCODE_END_KEY) {
+            const barcode = (this._barcodeBuffer || "").trim();
+            this._resetBarcodeBuffer();
+            if (barcode) {
+                this._handleBarcodeScan(barcode);
+            }
+            return true;
+        }
+        if (key === "Escape") {
+            this._resetBarcodeBuffer();
+            return true;
+        }
+        if (key && key.length === 1) {
+            this._barcodeBuffer += key;
+            return true;
+        }
+        return true;
+    }
+
+    async _handleBarcodeScan(barcode) {
+        if (this.state.submitting) {
+            return;
+        }
+        const draft = this.currentDraft;
+        if (!draft) {
+            this.notification.add("Create a transfer before scanning.", {type: "warning"});
+            return;
+        }
+        if (!draft.header.from_store_id) {
+            this.notification.add("Select a source store before scanning.", {type: "warning"});
+            return;
+        }
+        this.state.loadingProducts = true;
+        try {
+            const products = await this._fetchBarcodeProducts(barcode, draft.header.from_store_id);
+            this._applyBarcodeResults(barcode, products);
+            if (!products.length) {
+                this._openBarcodeLinkDialog(barcode);
+                return;
+            }
+            if (products.length === 1) {
+                await this.addProductAndFocus(products[0], 1);
+            }
+        } catch (err) {
+            this.notification.add(err?.message || "Barcode scan failed.", {type: "danger"});
+        } finally {
+            this.state.loadingProducts = false;
+        }
+    }
+
+    async _fetchBarcodeProducts(barcode, fromStoreId) {
+        const products = await this.orm.call("ab_transfer_pos_api", "pos_barcode_products", [], {
+            barcode,
+            from_store_id: fromStoreId || false,
+        });
+        return Array.isArray(products) ? products : [];
+    }
+
+    _applyBarcodeResults(barcode, products) {
+        this.state.productQuery = barcode || "";
+        this.state.productResults = Array.isArray(products) ? products : [];
+        this.state.selectionIndex = -1;
+        this.state.qtyBuffer = "";
+        this.state.qtyBufferProductId = null;
+    }
+
+    _openBarcodeLinkDialog(barcode) {
+        if (!barcode) {
+            return;
+        }
+        this.dialog.add(AbTransferPosBarcodeLinkDialog, {
+            barcode,
+            allowEdit: false,
+            onSave: async ({barcode: linkBarcode, productIds}) => {
+                await this._linkBarcodeProducts(linkBarcode, productIds);
+            },
+        });
+    }
+
+    _openBarcodeRegisterDialog() {
+        this.dialog.add(AbTransferPosBarcodeLinkDialog, {
+            barcode: "",
+            allowEdit: true,
+            onSave: async ({barcode: linkBarcode, productIds}) => {
+                await this._linkBarcodeProducts(linkBarcode, productIds);
+            },
+        });
+    }
+
+    async _linkBarcodeProducts(barcode, productIds) {
+        try {
+            const result = await this.orm.call("ab_transfer_pos_api", "pos_link_barcode_temp", [], {
+                barcode,
+                product_ids: productIds,
+            });
+            const count = Array.isArray(result?.product_ids) ? result.product_ids.length : 0;
+            this.notification.add(`Barcode links saved (${count} product(s)).`, {type: "success"});
+            const draft = this.currentDraft;
+            if (draft?.header.from_store_id) {
+                const products = await this._fetchBarcodeProducts(barcode, draft.header.from_store_id);
+                this._applyBarcodeResults(barcode, products);
+                if (products.length === 1) {
+                    await this.addProductAndFocus(products[0], 1);
+                }
+            }
+        } catch (err) {
+            this.notification.add(err?.message || "Failed to save barcode links.", {type: "danger"});
+        }
+    }
+
+    _clearLineFocusObserver() {
+        if (this._lineFocusObserver) {
+            this._lineFocusObserver.disconnect();
+            this._lineFocusObserver = null;
+        }
+        if (this._lineFocusTimer) {
+            clearTimeout(this._lineFocusTimer);
+            this._lineFocusTimer = null;
+        }
+    }
+
+    _focusLineQty(line) {
+        const lineId = line?.id;
+        const productId = line?.product_id;
+        if (!lineId && !productId) {
+            return;
+        }
+        if (lineId) {
+            this.state.selectedLineId = lineId;
+        }
+        this._clearLineFocusObserver();
+        const findInput = () => {
+            const root = this.el || document.querySelector(".o_ab_transfer_pos_window");
+            if (!root) {
+                return null;
+            }
+            let row = null;
+            if (lineId) {
+                row = root.querySelector(`tr[data-line-id="${lineId}"]`);
+            }
+            if (!row && productId) {
+                row = root.querySelector(`tr[data-product-id="${productId}"]`);
+            }
+            return row?.querySelector?.('input[data-field="qty_str"]') || null;
+        };
+        const focusInput = (input) => {
+            if (!input) {
+                return false;
+            }
+            const selectAll = () => {
+                try {
+                    input.select?.();
+                    input.setSelectionRange?.(0, input.value?.length || 0);
+                } catch {
+                    // Ignore selection errors for non-text inputs.
+                }
+            };
+            input.focus();
+            selectAll();
+            requestAnimationFrame(selectAll);
+            setTimeout(selectAll, 0);
+            input.scrollIntoView?.({block: "nearest"});
+            return true;
+        };
+
+        if (focusInput(findInput())) {
+            return;
+        }
+
+        const observerTarget =
+            document.querySelector(".o_ab_transfer_pos_lines_table tbody") || document.body;
+        this._lineFocusObserver = new MutationObserver(() => {
+            if (focusInput(findInput())) {
+                this._clearLineFocusObserver();
+            }
+        });
+        this._lineFocusObserver.observe(observerTarget, {childList: true, subtree: true});
+        this._lineFocusTimer = setTimeout(() => {
+            this._clearLineFocusObserver();
+        }, 2500);
+    }
+
+    _getFocusedLine() {
+        const active = document.activeElement;
+        const row = active?.closest?.(".ab_transfer_pos_line_row");
+        const root = this.el || document.querySelector(".o_ab_transfer_pos_window");
+        if (!row || (root && !root.contains(row))) {
+            return null;
+        }
+        const lineId = row.dataset.lineId || "";
+        const draft = this.currentDraft;
+        if (!lineId || !draft) {
+            return null;
+        }
+        return (draft.lines || []).find((line) => String(line.id) === String(lineId)) || null;
+    }
+
+    _getLineIndex(line) {
+        const draft = this.currentDraft;
+        if (!line || !draft) {
+            return -1;
+        }
+        return (draft.lines || []).findIndex((candidate) => String(candidate.id) === String(line.id));
+    }
+
+    _getLineFocusTargetAfterRemoval(line) {
+        const draft = this.currentDraft;
+        const lines = draft?.lines || [];
+        const index = this._getLineIndex(line);
+        if (index < 0) {
+            return null;
+        }
+        return lines[index - 1] || lines[index + 1] || null;
+    }
+
+    _handleRemoveFocusedLineShortcut(ev) {
+        if (ev.key !== "Delete" || !ev.ctrlKey || ev.altKey || ev.metaKey) {
+            return false;
+        }
+        const line = this._getFocusedLine();
+        if (!line) {
+            return false;
+        }
+        const focusTarget = this._getLineFocusTargetAfterRemoval(line);
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation?.();
+        this.removeLine(line.id);
+        if (focusTarget) {
+            this._focusLineQty(focusTarget);
+        }
+        return true;
+    }
+
+    _handleTransferLineArrowNavigation(ev) {
+        if (
+            (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") ||
+            ev.ctrlKey ||
+            ev.altKey ||
+            ev.metaKey ||
+            ev.shiftKey
+        ) {
+            return false;
+        }
+        if (document.activeElement?.closest?.(".o_ab_many2one_wrapper")) {
+            return false;
+        }
+        const line = this._getFocusedLine();
+        const draft = this.currentDraft;
+        if (!line || !draft) {
+            return false;
+        }
+        const lines = draft.lines || [];
+        const index = this._getLineIndex(line);
+        if (index < 0) {
+            return false;
+        }
+        const nextIndex = ev.key === "ArrowUp" ? index - 1 : index + 1;
+        const nextLine = lines[nextIndex] || null;
+        ev.preventDefault();
+        ev.stopPropagation();
+        ev.stopImmediatePropagation?.();
+        if (nextLine) {
+            this._focusLineQty(nextLine);
+        }
+        return true;
+    }
+
+    onKeydown(ev) {
+        if (this._handleBarcodeKeydown(ev)) {
+            return;
+        }
+        if (ev.key === "F2") {
+            if (!document.body.classList.contains("modal-open")) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this._focusSearchSelectAll();
+            }
+            return;
+        }
+        if (ev.key === "F9") {
+            if (!document.body.classList.contains("modal-open")) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this._openBarcodeRegisterDialog();
+            }
+            return;
+        }
+        if (ev.key === "F10") {
+            if (!this.state.submitting && !document.body.classList.contains("modal-open")) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this.submitCurrentDraft();
+            }
+            return;
+        }
+        if (this.state.loadingProducts || this.state.submitting || document.body.classList.contains("modal-open")) {
+            return;
+        }
+        const key = ev.key;
+        if (this._handleRemoveFocusedLineShortcut(ev)) {
+            return;
+        }
+        if (this._handleTransferLineArrowNavigation(ev)) {
+            return;
+        }
+        const isSearchFocused = document.activeElement === this.searchInputRef.el;
+        if (this._isEditableElement(document.activeElement) && !isSearchFocused) {
+            return;
+        }
+        const products = this.state.productResults || [];
+        if (isSearchFocused) {
+            return;
+        }
+        if (this._handleQtyInputKey(ev, key, products, isSearchFocused)) {
+            return;
+        }
+        if (key === "ArrowDown") {
+            this._onHotkeyArrowDown(ev, {isSearchFocused, products});
+        } else if (key === "ArrowUp") {
+            this._onHotkeyArrowUp(ev, {isSearchFocused, products});
+        } else if (key === "Enter") {
+            this._onHotkeyEnter(ev, {isSearchFocused, products});
+        }
     }
 
     onQtyInput(line, ev) {

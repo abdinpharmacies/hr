@@ -203,8 +203,12 @@ class AbTransferPosApi(models.TransientModel):
             limit = 24
         limit = max(1, min(limit, 80))
 
-        if from_store_id:
-            from_store = self.env["ab_store"].browse(int(from_store_id)).exists()
+        try:
+            parsed_from_store_id = int(from_store_id or 0)
+        except Exception:
+            parsed_from_store_id = 0
+        if parsed_from_store_id:
+            from_store = self.env["ab_store"].browse(parsed_from_store_id).exists()
         else:
             from_store = self._default_from_store()
 
@@ -237,6 +241,103 @@ class AbTransferPosApi(models.TransientModel):
             if len(result) >= limit:
                 break
         return result
+
+    @api.model
+    def pos_barcode_products(self, barcode=None, from_store_id=None):
+        self._require_models("ab_transfer_header", "ab_product", "ab_product_barcode", "ab_product_barcode_temp")
+        barcode = (barcode or "").strip()
+        if not barcode:
+            return []
+
+        barcode_rows = self.env["ab_product_barcode"].search([("name", "=", barcode)])
+        temp_rows = self.env["ab_product_barcode_temp"].search([("name", "=", barcode)])
+        products = (barcode_rows.mapped("product_ids") | temp_rows.mapped("product_ids")).exists()
+        if not products:
+            return []
+
+        try:
+            parsed_from_store_id = int(from_store_id or 0)
+        except Exception:
+            parsed_from_store_id = 0
+        if parsed_from_store_id:
+            from_store = self.env["ab_store"].browse(parsed_from_store_id).exists()
+        else:
+            from_store = self._default_from_store()
+
+        fields_list = [
+            field_name
+            for field_name in (
+                "name",
+                "product_card_name",
+                "code",
+                "default_price",
+                "uom_id",
+                "uom_category_id",
+            )
+            if field_name in self.env["ab_product"]._fields
+        ]
+        rows_by_id = {row["id"]: row for row in products.read(fields_list)}
+        balances = self._inventory_balance_by_product(from_store, products)
+        return [
+            self._normalize_product_search_row(
+                rows_by_id.get(product.id, {"id": product.id}),
+                product,
+                float(balances.get(product.id, 0.0) or 0.0),
+            )
+            for product in products
+        ]
+
+    @api.model
+    def pos_link_barcode_temp(self, barcode=None, product_ids=None):
+        self._require_models("ab_product", "ab_product_barcode_temp")
+        barcode = (barcode or "").strip()
+        if not barcode:
+            raise UserError(_("Barcode is required."))
+
+        ids = []
+        for product_id in product_ids or []:
+            try:
+                product_id = int(product_id)
+            except Exception:
+                product_id = 0
+            if product_id:
+                ids.append(product_id)
+        products = self.env["ab_product"].browse(list(set(ids))).exists() if ids else self.env["ab_product"]
+
+        Barcode = self.env["ab_product_barcode_temp"]
+        record = Barcode.search([("name", "=", barcode)], limit=1)
+        if record:
+            if products:
+                record.write({"product_ids": [(6, 0, products.ids)]})
+            else:
+                record.write({"product_ids": [(5, 0, 0)]})
+        elif products:
+            record = Barcode.create({
+                "name": barcode,
+                "product_ids": [(6, 0, products.ids)],
+            })
+        else:
+            return {
+                "id": False,
+                "product_ids": [],
+            }
+
+        return {
+            "id": record.id,
+            "product_ids": record.product_ids.ids,
+        }
+
+    @api.model
+    def pos_barcode_temp_products(self, barcode=None):
+        self._require_models("ab_product", "ab_product_barcode_temp")
+        barcode = (barcode or "").strip()
+        if not barcode:
+            return []
+
+        record = self.env["ab_product_barcode_temp"].search([("name", "=", barcode)], limit=1)
+        if not record:
+            return []
+        return record.product_ids.read(["display_name", "name", "code"])
 
     @api.model
     def pos_product_details(self, from_store_id, product_id):
