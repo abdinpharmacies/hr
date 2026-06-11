@@ -38,8 +38,8 @@ def parse_jobs(csv_path: str, default_timeout: float):
 
         if not headers:
             raise ValueError("CSV must contain headers")
-        if "server" not in headers:
-            raise ValueError("CSV must include `server` header")
+        if "ip" not in headers:
+            raise ValueError("CSV must include `ip` header")
         if "port" not in headers:
             raise ValueError("CSV must include `port` header")
 
@@ -60,9 +60,9 @@ def parse_jobs(csv_path: str, default_timeout: float):
 
             rows.append(normalized)
 
-            server = normalized.get("server", "")
-            if not server:
-                raise ValueError(f"CSV line {row_no} missing `server` value")
+            ip = normalized.get("ip", "")
+            if not ip:
+                raise ValueError(f"CSV line {row_no} missing `ip` value")
 
             port_raw = normalized.get("port", "")
             if not port_raw:
@@ -90,7 +90,7 @@ def parse_jobs(csv_path: str, default_timeout: float):
             jobs.append(
                 {
                     "item": len(jobs) + 1,
-                    "server": server,
+                    "ip": ip,
                     "port": port,
                     "timeout": timeout,
                     "row": normalized,
@@ -125,14 +125,14 @@ def write_rows(csv_path: str, rows, headers, extra_headers):
             writer.writerow(output_row)
 
 
-def check_port(server: str, port: int, timeout: float):
+def check_port(ip: str, port: int, timeout: float):
     start = time.perf_counter()
     try:
-        with socket.create_connection((server, port), timeout=timeout):
+        with socket.create_connection((ip, port), timeout=timeout):
             latency_ms = (time.perf_counter() - start) * 1000.0
-            return server, port, True, f"{latency_ms:.1f} ms"
+            return ip, port, True, f"{latency_ms:.1f} ms"
     except Exception as exc:
-        return server, port, False, str(exc)
+        return ip, port, False, str(exc)
 
 
 def main():
@@ -210,7 +210,7 @@ def main():
                 break
             index, job = item
             future = executor.submit(
-                check_port, job["server"], job["port"], job["timeout"]
+                check_port, job["ip"], job["port"], job["timeout"]
             )
             future_to_index[future] = index
 
@@ -219,14 +219,14 @@ def main():
             for future in done:
                 index = future_to_index.pop(future)
                 try:
-                    server, port, is_open, detail = future.result()
+                    ip, port, is_open, detail = future.result()
                 except Exception as exc:
-                    server = jobs[index]["server"]
+                    ip = jobs[index]["ip"]
                     port = jobs[index]["port"]
                     is_open = False
                     detail = f"Unexpected error: {exc}"
                 statuses[index] = {
-                    "server": server,
+                    "ip": ip,
                     "port": port,
                     "is_open": is_open,
                     "detail": detail,
@@ -238,7 +238,7 @@ def main():
                     break
                 index, job = item
                 future = executor.submit(
-                    check_port, job["server"], job["port"], job["timeout"]
+                    check_port, job["ip"], job["port"], job["timeout"]
                 )
                 future_to_index[future] = index
 
@@ -275,22 +275,22 @@ def main():
     closed_count = 0
 
     for index, job in enumerate(jobs):
-        server = job["server"]
+        ip = job["ip"]
         port = job["port"]
         status_info = statuses.get(index)
         if not status_info:
-            print(f"{server}:{port} SKIPPED")
+            print(f"{ip}:{port} SKIPPED")
             all_open = False
             closed_count += 1
             continue
 
         if status_info["is_open"]:
             open_count += 1
-            print(f"{server}:{port} OPEN ({status_info['detail']})")
+            print(f"{ip}:{port} OPEN ({status_info['detail']})")
         else:
             closed_count += 1
             all_open = False
-            print(f"{server}:{port} CLOSED ({status_info['detail']})")
+            print(f"{ip}:{port} CLOSED ({status_info['detail']})")
 
     print("--------------------------------")
     print(f"TOTAL: {len(jobs)} | OPEN: {open_count} | CLOSED: {closed_count}")
