@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 import argparse
 import csv
+import os
 import socket
+import subprocess
 import sys
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from datetime import datetime
 from pathlib import Path
 
 
@@ -100,10 +103,18 @@ def parse_jobs(csv_path: str, default_timeout: float):
     return jobs, rows, headers
 
 
-def write_rows(csv_path: str, rows, headers, status_column: str):
+def default_output_csv_path(csv_path: str):
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    input_path = Path(csv_path)
+    suffix = input_path.suffix or ".csv"
+    return str(input_path.with_name(f"{input_path.stem}_{timestamp}{suffix}"))
+
+
+def write_rows(csv_path: str, rows, headers, extra_headers):
     output_headers = [h for h in headers if h]
-    if status_column not in output_headers:
-        output_headers.append(status_column)
+    for header in extra_headers:
+        if header and header not in output_headers:
+            output_headers.append(header)
 
     # Keep UTF-8 BOM so Excel/Windows tools keep Arabic text decoding correctly.
     with Path(csv_path).open(mode="w", encoding="utf-8-sig", newline="") as fh:
@@ -130,8 +141,8 @@ def main():
     )
     parser.add_argument(
         "--csv",
-        default="servers_ports.csv",
-        help="Input CSV path (default: servers_ports.csv)",
+        default="servers.csv",
+        help="Input CSV path (default: servers.csv)",
     )
     parser.add_argument(
         "--concurrency",
@@ -150,12 +161,38 @@ def main():
         default="status",
         help="Column name used to write OPEN/CLOSED/SKIPPED (default: status)",
     )
+    parser.add_argument(
+        "--summary-column",
+        default="summary",
+        help="Column name used to write latency/error detail (default: summary)",
+    )
+    parser.add_argument(
+        "--output-csv",
+        help="Path to output CSV file (default: timestamped copy beside input CSV)",
+    )
     args = parser.parse_args()
 
     if args.concurrency < 1:
         parser.error("--concurrency must be >= 1")
     if args.timeout <= 0:
         parser.error("--timeout must be > 0")
+
+    args.status_column = args.status_column.strip()
+    args.summary_column = args.summary_column.strip()
+    if not args.status_column:
+        parser.error("--status-column must not be empty")
+    if not args.summary_column:
+        parser.error("--summary-column must not be empty")
+
+    if args.output_csv is None:
+        args.output_csv = default_output_csv_path(args.csv)
+
+    input_csv_path = Path(args.csv).resolve()
+    output_csv_path = Path(args.output_csv).resolve()
+    if input_csv_path == output_csv_path:
+        parser.error(
+            "--output-csv must be different from --csv to keep the input unchanged"
+        )
 
     try:
         jobs, rows, headers = parse_jobs(args.csv, args.timeout)
@@ -210,10 +247,27 @@ def main():
         status_info = statuses.get(index)
         if not status_info:
             row[args.status_column] = "SKIPPED"
+            row[args.summary_column] = ""
             continue
         row[args.status_column] = "OPEN" if status_info["is_open"] else "CLOSED"
+        row[args.summary_column] = status_info["detail"]
 
-    write_rows(args.csv, rows, headers, args.status_column)
+    write_rows(
+        args.output_csv,
+        rows,
+        headers,
+        [args.status_column, args.summary_column],
+    )
+
+    try:
+        if sys.platform == "win32":
+            os.startfile(args.output_csv)
+        elif sys.platform == "darwin":
+            subprocess.run(["open", args.output_csv], check=False)
+        else:
+            subprocess.run(["xdg-open", args.output_csv], check=False)
+    except Exception as exc:
+        print(f"Could not open CSV file automatically: {exc}")
 
     print("====== PORT CHECK SUMMARY ======")
     all_open = True
@@ -240,6 +294,7 @@ def main():
 
     print("--------------------------------")
     print(f"TOTAL: {len(jobs)} | OPEN: {open_count} | CLOSED: {closed_count}")
+    print(f"CSV FILE UPDATED: {args.output_csv}")
     print("================================")
     sys.exit(0 if all_open else 1)
 
