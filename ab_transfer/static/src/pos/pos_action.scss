@@ -566,17 +566,35 @@
     border-radius: 8px;
 }
 
-.o_ab_transfer_request_load_cards {
+.o_ab_transfer_request_load_dialog {
+    min-height: 58vh;
+}
+
+.o_ab_transfer_request_load_layout {
+    display: grid;
+    grid-template-columns: minmax(220px, 28%) minmax(0, 1fr);
+    gap: 12px;
+    height: 66vh;
+    max-height: 760px;
+    min-height: 0;
+}
+
+.o_ab_transfer_request_load_list,
+.o_ab_transfer_request_load_preview {
+    min-height: 0;
+    overflow: auto;
+}
+
+.o_ab_transfer_request_load_list {
     display: flex;
     flex-direction: column;
     gap: 8px;
-    max-height: 56vh;
-    overflow: auto;
+    padding-right: 4px;
 }
 
 .o_ab_transfer_request_load_card {
     width: 100%;
-    padding: 12px;
+    padding: 10px 12px;
     border: 1px solid var(--ab-transfer-border, #e5e7eb);
     border-radius: 8px;
     background: #fff;
@@ -590,25 +608,199 @@
 
 .o_ab_transfer_request_load_card_head,
 .o_ab_transfer_request_load_meta,
-.o_ab_transfer_request_load_products {
+.o_ab_transfer_request_load_title {
     display: flex;
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
 }
 
-.o_ab_transfer_request_load_card_head {
+.o_ab_transfer_request_load_card_head,
+.o_ab_transfer_request_load_title {
     justify-content: space-between;
 }
 
 .o_ab_transfer_request_load_meta {
     margin-top: 8px;
     color: var(--ab-transfer-muted, #6b7280);
-    font-size: 0.88rem;
+    font-size: 0.85rem;
 }
 
-.o_ab_transfer_request_load_products {
+.o_ab_transfer_request_load_preview {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.o_ab_transfer_request_load_header,
+.o_ab_transfer_request_product_table {
+    border: 1px solid var(--ab-transfer-border, #e5e7eb);
+    border-radius: 8px;
+    background: #fff;
+}
+
+.o_ab_transfer_request_load_header {
+    flex: 0 0 auto;
+    padding: 12px;
+}
+
+.o_ab_transfer_request_load_title h4 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.o_ab_transfer_request_load_header_grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
     margin-top: 10px;
+}
+
+.o_ab_transfer_request_load_actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    flex: 0 0 auto;
+    padding: 10px 12px;
+    border: 1px solid var(--ab-transfer-border, #e5e7eb);
+    border-radius: 8px;
+    background: #f9fafb;
+}
+
+.o_ab_transfer_request_info_item {
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid #eef2f7;
+    border-radius: 6px;
+    background: #f9fafb;
+}
+
+.o_ab_transfer_request_info_item span {
+    display: block;
+    color: var(--ab-transfer-muted, #6b7280);
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+
+.o_ab_transfer_request_info_item strong {
+    display: block;
+    margin-top: 2px;
+    color: #111827;
+    font-size: 0.94rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.o_ab_transfer_request_preview_loading {
+    flex: 0 0 auto;
+    padding: 8px 10px;
+    color: var(--ab-transfer-muted, #6b7280);
+    border: 1px dashed var(--ab-transfer-border, #e5e7eb);
+    border-radius: 8px;
+    background: #f9fafb;
+}
+
+.o_ab_transfer_request_products_section {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+}
+
+.o_ab_transfer_request_products_section h5 {
+    flex: 0 0 auto;
+    margin: 0;
+    font-size: 0.98rem;
+    font-weight: 800;
+}
+
+.o_ab_transfer_request_product_table {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
+.o_ab_transfer_request_product_head,
+.o_ab_transfer_request_product_row {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.4fr) minmax(90px, 0.55fr) repeat(3, minmax(86px, 0.48fr)) minmax(130px, 0.72fr);
+    gap: 8px;
+    align-items: center;
+}
+
+.o_ab_transfer_request_product_head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 9px 10px;
+    color: var(--ab-transfer-muted, #6b7280);
+    font-size: 0.74rem;
+    font-weight: 800;
+    background: #f3f4f6;
+    border-bottom: 1px solid var(--ab-transfer-border, #e5e7eb);
+}
+
+.o_ab_transfer_request_product_row {
+    padding: 10px;
+    border-bottom: 1px solid #eef2f7;
+}
+
+.o_ab_transfer_request_product_row:last-child {
+    border-bottom: 0;
+}
+
+.o_ab_transfer_request_product_row.is-partial {
+    background: #fffbeb;
+}
+
+.o_ab_transfer_request_product_row.is-unavailable {
+    background: #fef2f2;
+}
+
+.o_ab_transfer_request_product_name {
+    min-width: 0;
+}
+
+.o_ab_transfer_request_product_name strong,
+.o_ab_transfer_request_product_name small,
+.o_ab_transfer_request_product_code {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.o_ab_transfer_request_product_name small,
+.o_ab_transfer_request_product_code {
+    color: var(--ab-transfer-muted, #6b7280);
+}
+
+.o_ab_transfer_request_qty {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.o_ab_transfer_request_qty.is-load {
+    font-weight: 800;
+}
+
+.o_ab_transfer_request_status_badge.is-full {
+    color: #166534;
+    background: #dcfce7;
+}
+
+.o_ab_transfer_request_status_badge.is-partial {
+    color: #92400e;
+    background: #fef3c7;
+}
+
+.o_ab_transfer_request_status_badge.is-unavailable {
+    color: #991b1b;
+    background: #fee2e2;
 }
 
 @media (max-width: 1200px) {
@@ -627,6 +819,10 @@
 
     .o_ab_transfer_pos_product_results {
         max-height: 360px;
+    }
+
+    .o_ab_transfer_request_load_header_grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
@@ -655,5 +851,20 @@
 
     .o_ab_transfer_pos_detail_grid {
         grid-template-columns: 1fr;
+    }
+
+    .o_ab_transfer_request_load_layout {
+        grid-template-columns: 1fr;
+        height: 70vh;
+    }
+
+    .o_ab_transfer_request_load_list {
+        max-height: 160px;
+    }
+
+    .o_ab_transfer_request_product_head,
+    .o_ab_transfer_request_product_row {
+        grid-template-columns: minmax(180px, 1.2fr) repeat(4, minmax(76px, 0.55fr)) minmax(120px, 0.8fr);
+        min-width: 720px;
     }
 }

@@ -153,9 +153,12 @@ class AbTransferRequestLoadDialog extends Component {
         this.state = useState({
             loading: false,
             loadingSelected: false,
+            previewLoading: false,
             requests: [],
             selectedRequestId: null,
+            preview: this._emptyPreview(),
         });
+        this._previewToken = 0;
         this.loadRequests = this.loadRequests.bind(this);
         this.confirm = this.confirm.bind(this);
 
@@ -174,9 +177,11 @@ class AbTransferRequestLoadDialog extends Component {
             });
             this.state.requests = Array.isArray(requests) ? requests : [];
             this.state.selectedRequestId = this.state.requests[0]?.id || null;
+            await this._loadSelectedRequestPreview();
         } catch (err) {
             this.state.requests = [];
             this.state.selectedRequestId = null;
+            this.state.preview = this._emptyPreview();
             const message = err?.data?.message || err?.message || "Failed to load transfer requests.";
             this.notification.add(message, {type: "danger"});
         } finally {
@@ -184,12 +189,168 @@ class AbTransferRequestLoadDialog extends Component {
         }
     }
 
-    selectRequest(request) {
+    async selectRequest(request) {
         this.state.selectedRequestId = request?.id || null;
+        await this._loadSelectedRequestPreview();
     }
 
     selectedRequest() {
         return this.state.requests.find((request) => request.id === this.state.selectedRequestId) || null;
+    }
+
+    _emptyPreview(request = null, error = "") {
+        const products = (request?.products || []).map((product) => ({
+            ...product,
+            available_qty: 0,
+            load_qty: 0,
+            availability_status: "unavailable",
+            availability_label: "Unavailable",
+        }));
+        return {
+            request,
+            requested_by: "",
+            error,
+            products,
+            summary: this._buildPreviewSummary(products),
+        };
+    }
+
+    _buildPreviewSummary(products) {
+        const rows = Array.isArray(products) ? products : [];
+        return {
+            line_count: rows.length,
+            total_requested_qty: rows.reduce((sum, row) => sum + (parseFloat(row.requested_qty || 0) || 0), 0),
+            total_available_qty: rows.reduce((sum, row) => sum + (parseFloat(row.available_qty || 0) || 0), 0),
+            total_load_qty: rows.reduce((sum, row) => sum + (parseFloat(row.load_qty || 0) || 0), 0),
+            fully_available_count: rows.filter((row) => row.availability_status === "full").length,
+            partially_available_count: rows.filter((row) => row.availability_status === "partial").length,
+            unavailable_count: rows.filter((row) => row.availability_status === "unavailable").length,
+        };
+    }
+
+    _availabilityStatus(requestedQty, loadQty) {
+        const requested = parseFloat(requestedQty || 0) || 0;
+        const load = parseFloat(loadQty || 0) || 0;
+        if (requested > 0 && load >= requested) {
+            return {value: "full", label: "Fully available"};
+        }
+        if (load > 0) {
+            return {value: "partial", label: "Partially available"};
+        }
+        return {value: "unavailable", label: "Unavailable"};
+    }
+
+    async _readRequestedBy(request) {
+        if (!request?.id) {
+            return "";
+        }
+        try {
+            const [record] = await this.orm.read("ab_transfer_request", [request.id], ["user_id"]);
+            const user = record?.user_id;
+            return Array.isArray(user) ? user[1] || "" : "";
+        } catch {
+            return "";
+        }
+    }
+
+    _buildPreviewFromLoadResult(request, result, requestedBy) {
+        const loadedByLineId = new Map();
+        for (const line of result?.lines || []) {
+            const lineId = line.request_line_id || false;
+            if (!lineId) {
+                continue;
+            }
+            const current = loadedByLineId.get(lineId) || {available_qty: 0, load_qty: 0};
+            current.available_qty = Math.max(
+                current.available_qty,
+                parseFloat(line.available_qty || 0) || 0
+            );
+            current.load_qty += parseFloat(line.qty || 0) || 0;
+            loadedByLineId.set(lineId, current);
+        }
+        const products = (request.products || []).map((product) => {
+            const loaded = loadedByLineId.get(product.line_id) || {available_qty: 0, load_qty: 0};
+            const status = this._availabilityStatus(product.requested_qty, loaded.load_qty);
+            return {
+                ...product,
+                available_qty: loaded.available_qty,
+                load_qty: loaded.load_qty,
+                availability_status: status.value,
+                availability_label: status.label,
+            };
+        });
+        return {
+            request,
+            requested_by: requestedBy || "",
+            error: "",
+            products,
+            summary: this._buildPreviewSummary(products),
+        };
+    }
+
+    async _buildPreviewFromProductDetails(request, requestedBy, error) {
+        const products = [];
+        for (const product of request?.products || []) {
+            let availableQty = 0;
+            try {
+                const details = await this.orm.call("ab_transfer_pos_api", "pos_product_details", [], {
+                    from_store_id: this.props.fromStoreId || false,
+                    product_id: product.product_id,
+                });
+                availableQty = parseFloat(details?.balance || 0) || 0;
+            } catch {
+                availableQty = 0;
+            }
+            const requestedQty = parseFloat(product.requested_qty || 0) || 0;
+            const loadQty = Math.min(requestedQty, availableQty);
+            const status = this._availabilityStatus(requestedQty, loadQty);
+            products.push({
+                ...product,
+                available_qty: availableQty,
+                load_qty: loadQty,
+                availability_status: status.value,
+                availability_label: status.label,
+            });
+        }
+        return {
+            request,
+            requested_by: requestedBy || "",
+            error: error || "",
+            products,
+            summary: this._buildPreviewSummary(products),
+        };
+    }
+
+    async _loadSelectedRequestPreview() {
+        const request = this.selectedRequest();
+        const token = ++this._previewToken;
+        if (!request) {
+            this.state.preview = this._emptyPreview();
+            return;
+        }
+        this.state.previewLoading = true;
+        this.state.preview = this._emptyPreview(request);
+        const requestedBy = await this._readRequestedBy(request);
+        try {
+            const result = await this.orm.call("ab_transfer_pos_api", "pos_load_transfer_request", [], {
+                request_id: request.id,
+                from_store_id: this.props.fromStoreId || false,
+                to_store_id: this.props.toStoreId || false,
+            });
+            if (token === this._previewToken) {
+                this.state.preview = this._buildPreviewFromLoadResult(request, result, requestedBy);
+            }
+        } catch (err) {
+            const message = err?.data?.message || err?.message || "";
+            const fallbackPreview = await this._buildPreviewFromProductDetails(request, requestedBy, message);
+            if (token === this._previewToken) {
+                this.state.preview = fallbackPreview;
+            }
+        } finally {
+            if (token === this._previewToken) {
+                this.state.previewLoading = false;
+            }
+        }
     }
 
     async confirm() {

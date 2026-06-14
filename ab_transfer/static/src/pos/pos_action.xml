@@ -392,55 +392,130 @@
                     <div class="o_ab_transfer_pos_empty">No pending transfer requests.</div>
                 </t>
                 <t t-else="">
-                    <div class="o_ab_transfer_request_load_cards">
-                        <t t-foreach="state.requests" t-as="request" t-key="request.id">
-                            <button type="button"
-                                    t-attf-class="o_ab_transfer_request_load_card #{request.id === state.selectedRequestId ? 'is-active' : ''}"
-                                    t-on-click="() => this.selectRequest(request)">
-                                <div class="o_ab_transfer_request_load_card_head">
-                                    <div>
-                                        <div class="fw-semibold" t-esc="request.display_name"/>
-                                        <div class="text-muted small" t-esc="formatDateTime(request.create_date)"/>
+                    <div class="o_ab_transfer_request_load_layout">
+                        <div class="o_ab_transfer_request_load_list">
+                            <t t-foreach="state.requests" t-as="request" t-key="request.id">
+                                <button type="button"
+                                        t-attf-class="o_ab_transfer_request_load_card #{request.id === state.selectedRequestId ? 'is-active' : ''}"
+                                        t-on-click="() => this.selectRequest(request)">
+                                    <div class="o_ab_transfer_request_load_card_head">
+                                        <div>
+                                            <div class="fw-semibold" t-esc="request.display_name"/>
+                                            <div class="text-muted small" t-esc="formatDateTime(request.create_date)"/>
+                                        </div>
+                                        <span class="badge text-bg-light" t-esc="request.state_label || request.state"/>
                                     </div>
-                                    <span class="badge text-bg-light" t-esc="request.state_label || request.state"/>
+                                    <div class="o_ab_transfer_request_load_meta">
+                                        <span t-esc="request.from_store_name || '-'"/>
+                                        <span>|</span>
+                                        <span t-esc="request.items_count || 0"/>
+                                        <span>lines</span>
+                                    </div>
+                                </button>
+                            </t>
+                        </div>
+
+                        <div class="o_ab_transfer_request_load_preview">
+                            <t t-if="state.preview.request">
+                                <div class="o_ab_transfer_request_load_header">
+                                    <div class="o_ab_transfer_request_load_title">
+                                        <h4 t-esc="state.preview.request.display_name"/>
+                                        <span t-attf-class="badge o_ab_transfer_request_state_badge #{state.preview.request.execution_state === 'pending' ? 'text-bg-warning' : 'text-bg-success'}"
+                                              t-esc="state.preview.request.execution_state_label || state.preview.request.execution_state"/>
+                                    </div>
+                                    <div class="o_ab_transfer_request_load_header_grid">
+                                        <div class="o_ab_transfer_request_info_item">
+                                            <span>Request Number</span>
+                                            <strong t-esc="state.preview.request.display_name || '-'"/>
+                                        </div>
+                                        <div class="o_ab_transfer_request_info_item">
+                                            <span>Requesting Store</span>
+                                            <strong t-esc="state.preview.request.from_store_name || '-'"/>
+                                        </div>
+                                        <div class="o_ab_transfer_request_info_item">
+                                            <span>Request Date</span>
+                                            <strong t-esc="formatDateTime(state.preview.request.create_date)"/>
+                                        </div>
+                                        <div class="o_ab_transfer_request_info_item">
+                                            <span>Requested By</span>
+                                            <strong t-esc="state.preview.requested_by || '-'"/>
+                                        </div>
+                                        <div class="o_ab_transfer_request_info_item">
+                                            <span>Request State</span>
+                                            <strong t-esc="state.preview.request.state_label || state.preview.request.state || '-'"/>
+                                        </div>
+                                        <div class="o_ab_transfer_request_info_item">
+                                            <span>Execution State</span>
+                                            <strong t-esc="state.preview.request.execution_state_label || state.preview.request.execution_state || '-'"/>
+                                        </div>
+                                        <div class="o_ab_transfer_request_info_item">
+                                            <span>Total Products Count</span>
+                                            <strong t-esc="state.preview.summary.line_count"/>
+                                        </div>
+                                    </div>
                                 </div>
-                                <div class="o_ab_transfer_request_load_meta">
-                                    <span>Store</span>
-                                    <strong t-esc="request.from_store_name || '-'"/>
-                                    <span>Items</span>
-                                    <strong t-esc="request.items_count || 0"/>
-                                    <span>Requested</span>
-                                    <strong t-esc="formatQty(request.total_requested_qty || 0)"/>
+
+                                <div class="o_ab_transfer_request_load_actions">
+                                    <button class="btn btn-primary"
+                                            type="button"
+                                            t-att-disabled="!state.selectedRequestId || state.loading || state.loadingSelected || state.previewLoading"
+                                            t-on-click="confirm">
+                                        <t t-esc="state.loadingSelected ? 'Loading...' : 'Load Request'"/>
+                                    </button>
+                                    <button class="btn btn-outline-secondary" type="button" t-on-click="cancel">Cancel</button>
                                 </div>
-                                <div class="o_ab_transfer_request_load_products">
-                                    <t t-foreach="request.products" t-as="product" t-key="product.line_id">
-                                        <span class="badge text-bg-light">
-                                            <span t-esc="product.product_name"/>
-                                            <span>:</span>
-                                            <span t-esc="formatQty(product.requested_qty)"/>
-                                            <t t-if="product.uom_name">
-                                                <span t-esc="' ' + product.uom_name"/>
-                                            </t>
-                                        </span>
-                                    </t>
+
+                                <t t-if="state.previewLoading">
+                                    <div class="o_ab_transfer_request_preview_loading">Calculating availability...</div>
+                                </t>
+                                <t t-if="state.preview.error">
+                                    <div class="alert alert-warning py-2 mb-2" t-esc="state.preview.error"/>
+                                </t>
+
+                                <div class="o_ab_transfer_request_products_section">
+                                    <h5>Products List</h5>
+                                    <div class="o_ab_transfer_request_product_table">
+                                        <div class="o_ab_transfer_request_product_head">
+                                            <span>Product</span>
+                                            <span>Code</span>
+                                            <span>Requested</span>
+                                            <span>Available</span>
+                                            <span>Will Load</span>
+                                            <span>Status</span>
+                                        </div>
+                                        <t t-foreach="state.preview.products" t-as="product" t-key="product.line_id">
+                                            <div t-attf-class="o_ab_transfer_request_product_row is-#{product.availability_status}">
+                                                <div class="o_ab_transfer_request_product_name">
+                                                    <strong t-esc="product.product_name"/>
+                                                    <t t-if="product.uom_name">
+                                                        <small t-esc="product.uom_name"/>
+                                                    </t>
+                                                </div>
+                                                <div class="o_ab_transfer_request_product_code" t-esc="product.product_code || '-'"/>
+                                                <div class="o_ab_transfer_request_qty" t-esc="formatQty(product.requested_qty)"/>
+                                                <div class="o_ab_transfer_request_qty" t-esc="formatQty(product.available_qty)"/>
+                                                <div class="o_ab_transfer_request_qty is-load" t-esc="formatQty(product.load_qty)"/>
+                                                <div>
+                                                    <span t-attf-class="badge o_ab_transfer_request_status_badge is-#{product.availability_status}"
+                                                          t-esc="product.availability_label"/>
+                                                </div>
+                                            </div>
+                                        </t>
+                                        <t t-if="!state.preview.products.length">
+                                            <div class="o_ab_transfer_pos_empty">No products on this request.</div>
+                                        </t>
+                                    </div>
                                 </div>
-                            </button>
-                        </t>
+                            </t>
+                            <t t-else="">
+                                <div class="o_ab_transfer_pos_empty">Select a request.</div>
+                            </t>
+                        </div>
                     </div>
                 </t>
-                <div class="d-flex justify-content-end gap-2 mt-3">
-                    <button class="btn btn-outline-secondary" type="button" t-on-click="cancel">Cancel</button>
-                    <button class="btn btn-primary"
-                            type="button"
-                            t-att-disabled="!state.selectedRequestId || state.loading || state.loadingSelected"
-                            t-on-click="confirm">
-                        <t t-esc="state.loadingSelected ? 'Loading...' : 'Load Request'"/>
-                    </button>
-                </div>
             </div>
         </Dialog>
     </t>
-
     <t t-name="ab_transfer.PosBarcodeLinkDialog">
         <Dialog title="'Link Barcode'" size="'md'">
             <div class="d-flex flex-column gap-3">
