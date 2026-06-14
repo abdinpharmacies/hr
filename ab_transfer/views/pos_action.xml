@@ -6,11 +6,17 @@
             <field name="tag">ab_transfer.pos</field>
         </record>
 
+        <menuitem id="ab_transfer_parent_menu"
+                  name="Transfer"
+                  parent="menu_root"
+                  sequence="10"
+                  groups="base.group_system"/>
+
         <menuitem id="ab_transfer_pos_menu"
                   name="Transfer POS"
-                  parent="menu_root"
+                  parent="ab_transfer_parent_menu"
                   action="ab_transfer_pos_action"
-                  sequence="10"
+                  sequence="30"
                   groups="base.group_system"/>
     </data>
 </odoo>

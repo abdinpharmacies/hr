@@ -134,10 +134,10 @@
         </record>
 
         <menuitem id="ab_transfer_header_menu"
-                  name="Transfer Headers"
-                  parent="menu_root"
+                  name="Transfer Header"
+                  parent="ab_transfer_parent_menu"
                   action="ab_transfer_header_action"
-                  sequence="20"
+                  sequence="10"
                   groups="base.group_system"/>
     </data>
 </odoo>
