@@ -432,6 +432,17 @@ class AbTransferPosApi(models.TransientModel):
         }
 
     @api.model
+    def _transfer_request_active_states(self):
+        field = self.env["ab_transfer_request"]._fields["state"]
+        selection = field.selection
+        if callable(selection):
+            selection = selection(self.env["ab_transfer_request"])
+        values = {value for value, _label in selection or []}
+        if "confirmed" in values:
+            return ["confirmed"]
+        return list(values - {"draft", "cancelled", "cancel"})
+
+    @api.model
     def pos_pending_transfer_requests(self, from_store_id=None, to_store_id=None, limit=30):
         self._require_models("ab_transfer_request", "ab_transfer_request_line")
         try:
@@ -447,11 +458,16 @@ class AbTransferPosApi(models.TransientModel):
         if not to_store:
             raise UserError(_("Destination store is invalid."))
 
+        active_states = self._transfer_request_active_states()
+        if not active_states:
+            return []
+
         requests = self.env["ab_transfer_request"].search(
             [
-                ("state", "=", "confirmed"),
+                ("state", "in", active_states),
                 ("execution_state", "=", "pending"),
                 ("from_store_id", "=", to_store.id),
+                ("line_ids", "!=", False),
             ],
             limit=limit,
             order="create_date desc, id desc",
@@ -475,12 +491,14 @@ class AbTransferPosApi(models.TransientModel):
     def _validate_pos_transfer_request(self, request, to_store):
         if not request:
             raise UserError(_("Transfer request is invalid."))
-        if request.state != "confirmed":
+        if request.state not in self._transfer_request_active_states():
             raise UserError(_("Only confirmed transfer requests can be loaded."))
         if request.execution_state != "pending":
             raise UserError(_("Only pending transfer requests can be loaded."))
         if request.from_store_id != to_store:
             raise UserError(_("The request requesting store must match the transfer destination store."))
+        if not request.line_ids:
+            raise UserError(_("Transfer request has no lines."))
 
     @api.model
     def _lock_transfer_request_for_submit(self, request_id):

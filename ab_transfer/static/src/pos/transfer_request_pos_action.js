@@ -182,8 +182,19 @@ class AbTransferRequestPosAction extends Component {
 
     updateDestination(value) {
         const normalized = this._normalizeMany2oneValue(value);
+        const defaultStoreId = this.state.defaults.from_store?.id || false;
+        const shouldMirrorRequestingStore =
+            !this.state.header.from_store_id
+            || (
+                defaultStoreId
+                && String(this.state.header.from_store_id) === String(defaultStoreId)
+            );
         this.state.header.to_store_id = normalized.id || false;
         this.state.header.to_store_name = normalized.display_name || "";
+        if (normalized.id && shouldMirrorRequestingStore) {
+            this.state.header.from_store_id = normalized.id;
+            this.state.header.from_store_name = normalized.display_name || "";
+        }
     }
 
     onNotesInput(ev) {

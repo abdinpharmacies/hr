@@ -2,6 +2,7 @@
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
+from odoo.tools.sql import column_exists, table_exists
 
 
 class AbTransferRequest(models.Model):
@@ -88,6 +89,38 @@ class AbTransferRequest(models.Model):
         default=lambda self: self.env.company,
         required=True,
     )
+
+    def _auto_init(self):
+        result = super()._auto_init()
+        if column_exists(self.env.cr, self._table, "execution_state"):
+            self.env.cr.execute(
+                """
+                UPDATE ab_transfer_request
+                SET execution_state = 'pending'
+                WHERE execution_state IS NULL
+                """
+            )
+
+            default_store_id = self._default_from_store_id()
+            if default_store_id and table_exists(self.env.cr, "ab_transfer_request_line"):
+                self.env.cr.execute(
+                    """
+                    UPDATE ab_transfer_request request
+                    SET from_store_id = request.to_store_id
+                    WHERE request.execution_state = 'pending'
+                      AND request.state = 'confirmed'
+                      AND request.from_store_id = %s
+                      AND request.to_store_id IS NOT NULL
+                      AND request.to_store_id != request.from_store_id
+                      AND EXISTS (
+                          SELECT 1
+                          FROM ab_transfer_request_line line
+                          WHERE line.request_id = request.id
+                      )
+                    """,
+                    [default_store_id],
+                )
+        return result
 
     @api.model
     def _default_user_id(self):
@@ -421,14 +454,22 @@ class AbTransferRequestPosApi(models.TransientModel):
         raw_header_vals = payload.get("header") or {}
         header_vals = self._filter_vals("ab_transfer_request", raw_header_vals)
         line_vals = payload.get("lines") or []
+        Request = self.env["ab_transfer_request"]
+        default_store = Request._get_default_source_store()
+        default_store_id = default_store.id if default_store else False
 
         if not header_vals.get("from_store_id"):
-            default_store = self.env["ab_transfer_request"]._get_default_source_store()
             header_vals["from_store_id"] = default_store.id if default_store else False
         if not header_vals.get("from_store_id"):
             raise UserError(_("Requesting store is required."))
         if not header_vals.get("to_store_id"):
             raise UserError(_("Destination branch is required."))
+        if (
+            default_store_id
+            and int(header_vals.get("from_store_id") or 0) == default_store_id
+            and int(header_vals.get("to_store_id") or 0) != default_store_id
+        ):
+            header_vals["from_store_id"] = header_vals["to_store_id"]
         if not header_vals.get("user_id"):
             default_user = self._default_user()
             header_vals["user_id"] = default_user.id if default_user else False
