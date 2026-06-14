@@ -7,6 +7,7 @@
             <field name="arch" type="xml">
                 <search string="Transfer Requests">
                     <field name="display_name"/>
+                    <field name="from_store_id"/>
                     <field name="to_store_id"/>
                     <field name="user_id"/>
                     <field name="state"/>
@@ -14,6 +15,7 @@
                     <filter name="filter_confirmed" string="Confirmed" domain="[('state', '=', 'confirmed')]"/>
                     <filter name="filter_cancelled" string="Cancelled" domain="[('state', '=', 'cancelled')]"/>
                     <separator/>
+                    <filter name="group_by_from_store" string="From Store" context="{'group_by': 'from_store_id'}"/>
                     <filter name="group_by_to_store" string="Destination Branch" context="{'group_by': 'to_store_id'}"/>
                     <filter name="group_by_user" string="User" context="{'group_by': 'user_id'}"/>
                     <filter name="group_by_status" string="Status" context="{'group_by': 'state'}"/>
@@ -27,6 +29,7 @@
             <field name="arch" type="xml">
                 <list string="Transfer Requests">
                     <field name="display_name"/>
+                    <field name="from_store_id"/>
                     <field name="to_store_id"/>
                     <field name="user_id"/>
                     <field name="state"/>
@@ -66,6 +69,7 @@
                         </div>
                         <group>
                             <group>
+                                <field name="from_store_id" readonly="state != 'draft'"/>
                                 <field name="to_store_id" readonly="state != 'draft'" domain="[('allow_transfer', '=', True)]"/>
                                 <field name="user_id" readonly="1"/>
                                 <field name="notes" readonly="state != 'draft'"/>

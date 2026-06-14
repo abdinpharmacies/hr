@@ -16,6 +16,14 @@ class AbTransferRequest(models.Model):
         store=True,
     )
 
+    from_store_id = fields.Many2one(
+        "ab_store",
+        string="From Store",
+        domain=lambda self: self._get_allowed_source_store_domain(),
+        default=lambda self: self._default_from_store_id(),
+        required=True,
+    )
+
     to_store_id = fields.Many2one(
         "ab_store",
         string="Destination Branch",
@@ -83,7 +91,23 @@ class AbTransferRequest(models.Model):
         )
         return employee.costcenter_id.id if employee and employee.costcenter_id else False
 
-    @api.depends("to_store_id")
+    @api.model
+    def _get_allowed_source_store_ids(self):
+        return self.env["ab_transfer_header"]._get_allowed_source_store_ids()
+
+    @api.model
+    def _get_allowed_source_store_domain(self):
+        return self.env["ab_transfer_header"]._get_allowed_source_store_domain()
+
+    @api.model
+    def _get_default_source_store(self):
+        return self.env["ab_transfer_header"]._get_default_source_store()
+
+    @api.model
+    def _default_from_store_id(self):
+        return self.env["ab_transfer_header"]._default_from_store_id()
+
+    @api.depends("from_store_id", "to_store_id")
     def _compute_display_name(self):
         for rec in self:
             rec.display_name = _("Transfer Request %s") % rec.id if rec.id else _("New Transfer Request")
@@ -242,8 +266,16 @@ class AbTransferRequestPosApi(models.TransientModel):
     @api.model
     def pos_defaults(self):
         self._require_models("ab_transfer_request")
+        Request = self.env["ab_transfer_request"]
+        store = Request._get_default_source_store()
         user = self._default_user()
         return {
+            "from_store": {
+                "id": store.id if store else False,
+                "name": store.display_name if store else "",
+                "code": store.code if store else "",
+            },
+            "allowed_from_store_ids": Request._get_allowed_source_store_ids(),
             "user": {
                 "id": user.id if user else False,
                 "name": user.display_name if user else "",
@@ -379,6 +411,11 @@ class AbTransferRequestPosApi(models.TransientModel):
         header_vals = self._filter_vals("ab_transfer_request", raw_header_vals)
         line_vals = payload.get("lines") or []
 
+        if not header_vals.get("from_store_id"):
+            default_store = self.env["ab_transfer_request"]._get_default_source_store()
+            header_vals["from_store_id"] = default_store.id if default_store else False
+        if not header_vals.get("from_store_id"):
+            raise UserError(_("Requesting store is required."))
         if not header_vals.get("to_store_id"):
             raise UserError(_("Destination branch is required."))
         if not header_vals.get("user_id"):

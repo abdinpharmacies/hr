@@ -42,10 +42,14 @@ class AbTransferRequestPosAction extends Component {
         this.state = useState({
             loaded: false,
             defaults: {
+                from_store: {id: false, name: "", code: ""},
+                allowed_from_store_ids: [],
                 user: {id: false, name: "", code: ""},
             },
             requestNumber: generateRequestNumber(),
             header: {
+                from_store_id: false,
+                from_store_name: "",
                 to_store_id: false,
                 to_store_name: "",
                 user_id: false,
@@ -60,6 +64,14 @@ class AbTransferRequestPosAction extends Component {
             windowClosed: false,
         });
         this._productSearchTimer = null;
+        this.fromStoreDomain = () => {
+            const domain = [["allow_sale", "=", true]];
+            const storeIds = this.state.defaults.allowed_from_store_ids || [];
+            if (storeIds.length) {
+                domain.push(["id", "in", storeIds]);
+            }
+            return domain;
+        };
         this.toStoreDomain = () => [["allow_transfer", "=", true]];
 
         onWillStart(async () => {
@@ -89,15 +101,20 @@ class AbTransferRequestPosAction extends Component {
             this.state.defaults = await this.orm.call("ab_transfer_request_pos_api", "pos_defaults", [], {});
         } catch {
             this.state.defaults = {
+                from_store: {id: false, name: "", code: ""},
+                allowed_from_store_ids: [],
                 user: {id: false, name: "", code: ""},
             };
         }
     }
 
     _resetRequest(searchAfterReset = true) {
+        const fromStore = this.state.defaults.from_store || {};
         const user = this.state.defaults.user || {};
         this.state.requestNumber = generateRequestNumber();
         this.state.header = {
+            from_store_id: fromStore.id || false,
+            from_store_name: fromStore.name || "",
             to_store_id: false,
             to_store_name: "",
             user_id: user.id || false,
@@ -112,6 +129,16 @@ class AbTransferRequestPosAction extends Component {
 
     createNewRequest() {
         this._resetRequest();
+    }
+
+    sourceValue() {
+        if (!this.state.header.from_store_id) {
+            return false;
+        }
+        return {
+            id: this.state.header.from_store_id,
+            display_name: this.state.header.from_store_name || "",
+        };
     }
 
     destinationValue() {
@@ -145,6 +172,12 @@ class AbTransferRequestPosAction extends Component {
             };
         }
         return {id: false, display_name: ""};
+    }
+
+    updateSource(value) {
+        const normalized = this._normalizeMany2oneValue(value);
+        this.state.header.from_store_id = normalized.id || false;
+        this.state.header.from_store_name = normalized.display_name || "";
     }
 
     updateDestination(value) {
@@ -252,6 +285,10 @@ class AbTransferRequestPosAction extends Component {
         if (this.state.submitting) {
             return;
         }
+        if (!this.state.header.from_store_id) {
+            this.notification.add("Requesting store is required.", {type: "warning"});
+            return;
+        }
         if (!this.state.header.to_store_id) {
             this.notification.add("Destination branch is required.", {type: "warning"});
             return;
@@ -276,6 +313,7 @@ class AbTransferRequestPosAction extends Component {
         try {
             const result = await this.orm.call("ab_transfer_request_pos_api", "pos_submit", [], {
                 header: {
+                    from_store_id: this.state.header.from_store_id,
                     to_store_id: this.state.header.to_store_id,
                     user_id: this.state.header.user_id || false,
                     notes: this.state.header.notes || "",

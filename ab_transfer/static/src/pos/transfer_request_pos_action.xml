@@ -38,6 +38,8 @@
                                     <span class="badge text-bg-light" t-esc="summary.items_count"/>
                                 </div>
                                 <div class="o_ab_transfer_pos_draft_meta">
+                                    <span t-esc="state.header.from_store_name || 'No requesting store'"/>
+                                    <span>-></span>
                                     <span t-esc="state.header.to_store_name || 'No destination'"/>
                                 </div>
                                 <div class="o_ab_transfer_pos_draft_meta">
@@ -71,6 +73,20 @@
                                     </div>
 
                                     <div class="o_ab_transfer_pos_header_grid">
+                                        <div class="o_ab_transfer_pos_field">
+                                            <label>Requesting Store</label>
+                                            <ABMany2one relation="'ab_store'"
+                                                        value="sourceValue()"
+                                                        update="(value) => this.updateSource(value)"
+                                                        placeholder="'Requesting Store...'"
+                                                        domain="fromStoreDomain"
+                                                        canCreate="false"
+                                                        canCreateEdit="false"
+                                                        canQuickCreate="false"
+                                                        canOpen="false"
+                                                        canWrite="true"
+                                                        string="'Requesting Store'"/>
+                                        </div>
                                         <div class="o_ab_transfer_pos_field">
                                             <label>Destination Branch</label>
                                             <ABMany2one relation="'ab_store'"
