@@ -11,6 +11,7 @@
         'views/menus.xml',
         'views/pos_action.xml',
         'views/ab_transfer_request.xml',
+        'views/ab_transfer_request_report.xml',
         'views/ab_transfer_request_pos_action.xml',
         'views/ab_transfer_request_loader_cleanup.xml',
         'views/ab_transfer_header.xml',
