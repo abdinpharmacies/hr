@@ -52,6 +52,17 @@ class AbTransferRequest(models.Model):
         required=True,
     )
 
+    execution_state = fields.Selection(
+        [
+            ("pending", "Pending"),
+            ("done", "Done"),
+        ],
+        string="Execution State",
+        default="pending",
+        required=True,
+        copy=False,
+    )
+
     line_ids = fields.One2many(
         "ab_transfer_request_line",
         "request_id",
@@ -435,6 +446,7 @@ class AbTransferRequestPosApi(models.TransientModel):
             raise UserError(_("At least one valid line is required."))
 
         header_vals["state"] = "draft"
+        header_vals["execution_state"] = "pending"
         request = self.env["ab_transfer_request"].create(header_vals)
         for vals in lines_to_create:
             vals["request_id"] = request.id

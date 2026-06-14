@@ -566,6 +566,51 @@
     border-radius: 8px;
 }
 
+.o_ab_transfer_request_load_cards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 56vh;
+    overflow: auto;
+}
+
+.o_ab_transfer_request_load_card {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--ab-transfer-border, #e5e7eb);
+    border-radius: 8px;
+    background: #fff;
+    text-align: left;
+}
+
+.o_ab_transfer_request_load_card.is-active {
+    border-color: var(--ab-transfer-accent, #0f766e);
+    box-shadow: 0 8px 18px rgba(15, 118, 110, 0.12);
+}
+
+.o_ab_transfer_request_load_card_head,
+.o_ab_transfer_request_load_meta,
+.o_ab_transfer_request_load_products {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.o_ab_transfer_request_load_card_head {
+    justify-content: space-between;
+}
+
+.o_ab_transfer_request_load_meta {
+    margin-top: 8px;
+    color: var(--ab-transfer-muted, #6b7280);
+    font-size: 0.88rem;
+}
+
+.o_ab_transfer_request_load_products {
+    margin-top: 10px;
+}
+
 @media (max-width: 1200px) {
     .o_ab_transfer_pos_header_grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));

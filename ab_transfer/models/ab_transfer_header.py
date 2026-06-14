@@ -374,7 +374,7 @@ class AbTransferHeader(models.Model):
                                 line_ctx["current_stock"],
                                 line_ctx["purchase_price"],
                                 line_ctx["tax_value"],
-                                0,
+                                line.requested_qty or 0,
                                 line_ctx["itm_purchase_unit"],
                                 line_ctx["itm_unit1_unit2"],
                                 line_ctx["itm_unit1_unit3"],

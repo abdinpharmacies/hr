@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from odoo import api, models, _
+from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 
 
@@ -388,6 +388,226 @@ class AbTransferPosApi(models.TransientModel):
         }
 
     @api.model
+    def _selection_label(self, record, field_name):
+        value = record[field_name]
+        selection = record._fields[field_name].selection
+        if callable(selection):
+            selection = selection(record)
+        return dict(selection or []).get(value, value or "")
+
+    @api.model
+    def _product_display_name(self, product):
+        if "product_card_name" in product._fields and product.product_card_name:
+            return product.product_card_name
+        return product.display_name or product.name or ""
+
+    @api.model
+    def _format_transfer_request(self, request):
+        products = []
+        for line in request.line_ids:
+            product = line.product_id
+            products.append({
+                "line_id": line.id,
+                "product_id": product.id,
+                "product_name": self._product_display_name(product),
+                "product_code": product.code if "code" in product._fields else "",
+                "requested_qty": line.requested_qty or 0.0,
+                "uom_name": line.uom_id.name if line.uom_id else "",
+            })
+        return {
+            "id": request.id,
+            "display_name": request.display_name,
+            "from_store_id": request.from_store_id.id if request.from_store_id else False,
+            "from_store_name": request.from_store_id.display_name if request.from_store_id else "",
+            "to_store_id": request.to_store_id.id if request.to_store_id else False,
+            "to_store_name": request.to_store_id.display_name if request.to_store_id else "",
+            "create_date": fields.Datetime.to_string(request.create_date) if request.create_date else "",
+            "state": request.state,
+            "state_label": self._selection_label(request, "state"),
+            "execution_state": request.execution_state,
+            "execution_state_label": self._selection_label(request, "execution_state"),
+            "items_count": len(request.line_ids),
+            "total_requested_qty": request.total_requested_qty or 0.0,
+            "products": products,
+        }
+
+    @api.model
+    def pos_pending_transfer_requests(self, from_store_id=None, to_store_id=None, limit=30):
+        self._require_models("ab_transfer_request", "ab_transfer_request_line")
+        try:
+            to_store_id = int(to_store_id or 0)
+            limit = int(limit or 30)
+        except Exception:
+            raise UserError(_("Invalid store or limit."))
+        limit = max(1, min(limit, 80))
+        if not to_store_id:
+            raise UserError(_("Destination store is required before loading a transfer request."))
+
+        to_store = self.env["ab_store"].browse(to_store_id).exists()
+        if not to_store:
+            raise UserError(_("Destination store is invalid."))
+
+        requests = self.env["ab_transfer_request"].search(
+            [
+                ("state", "=", "confirmed"),
+                ("execution_state", "=", "pending"),
+                ("from_store_id", "=", to_store.id),
+            ],
+            limit=limit,
+            order="create_date desc, id desc",
+        )
+        return [self._format_transfer_request(request) for request in requests]
+
+    @api.model
+    def _row_qty_in_uom(self, row, uom_factor):
+        factor = float(uom_factor or 1.0) or 1.0
+        qty_small = row.get("qty_in_small_unit")
+        if qty_small not in (None, False, ""):
+            return float(qty_small or 0.0) / factor
+        return float(row.get("qty") or 0.0)
+
+    @api.model
+    def _row_expiry_date(self, row):
+        exp_date = str(row.get("exp_date") or "").split(" ")[0]
+        return exp_date or False
+
+    @api.model
+    def _validate_pos_transfer_request(self, request, to_store):
+        if not request:
+            raise UserError(_("Transfer request is invalid."))
+        if request.state != "confirmed":
+            raise UserError(_("Only confirmed transfer requests can be loaded."))
+        if request.execution_state != "pending":
+            raise UserError(_("Only pending transfer requests can be loaded."))
+        if request.from_store_id != to_store:
+            raise UserError(_("The request requesting store must match the transfer destination store."))
+
+    @api.model
+    def _lock_transfer_request_for_submit(self, request_id):
+        try:
+            with self.env.cr.savepoint():
+                self.env.cr.execute(
+                    "SELECT id FROM ab_transfer_request WHERE id = %s FOR UPDATE NOWAIT",
+                    [request_id],
+                )
+                row = self.env.cr.fetchone()
+        except Exception:
+            raise UserError(
+                _("This transfer request is already being submitted by another user. Please refresh and try again.")
+            )
+        return self.env["ab_transfer_request"].browse(row[0]).exists() if row else self.env["ab_transfer_request"].browse()
+
+    @api.model
+    def _prepare_pos_request_line_allocation(self, request_line, from_store):
+        product = request_line.product_id
+        uom = request_line.uom_id or product.uom_id
+        uom_factor = uom.factor if uom and uom.factor else 1.0
+        header = self.env["ab_transfer_header"].new({"from_store_id": from_store.id})
+        preview_line = self.env["ab_transfer_line"].new({
+            "header_id": header,
+            "product_id": product.id,
+            "uom_id": uom.id if uom else False,
+        })
+        preview_line._recompute_inventory_json()
+        inventory_rows = preview_line._get_inventory_rows()
+
+        requested_qty = float(request_line.requested_qty or 0.0)
+        remaining_qty = requested_qty
+        available_qty = 0.0
+        transfer_lines = []
+
+        for row in inventory_rows:
+            row_qty = self._row_qty_in_uom(row, uom_factor)
+            class_id = int(row.get("source_id") or 0)
+            expiry_date = self._row_expiry_date(row)
+            if row_qty <= 0 or not class_id or not expiry_date:
+                continue
+            available_qty += row_qty
+            if remaining_qty <= 0:
+                continue
+            line_qty = min(remaining_qty, row_qty)
+            if line_qty <= 0:
+                continue
+            transfer_lines.append({
+                "request_line_id": request_line.id,
+                "product_id": product.id,
+                "product_name": self._product_display_name(product),
+                "product_code": product.code if "code" in product._fields else "",
+                "qty": line_qty,
+                "requested_qty": requested_qty,
+                "available_qty": available_qty,
+                "class_id": class_id,
+                "expiry_date": expiry_date,
+                "uom_id": uom.id if uom else False,
+                "uom_name": uom.name if uom else "",
+                "uom_category_id": product.uom_category_id.id if product.uom_category_id else False,
+                "uom_factor": float(uom_factor or 1.0),
+                "default_uom_id": product.uom_id.id if product.uom_id else False,
+                "default_uom_factor": product.uom_id.factor if product.uom_id else 1.0,
+                "sell_price": float(row.get("price") or 0.0),
+                "cost": float(row.get("cost") or 0.0),
+                "purchase_price": float(row.get("pharm_price") or 0.0),
+                "tax_value": float(row.get("sell_tax") or 0.0),
+                "balance": 0.0,
+                "inventory_rows": inventory_rows,
+                "inventory_table_html": "",
+            })
+            remaining_qty -= line_qty
+
+        for line in transfer_lines:
+            line["available_qty"] = available_qty
+            line["balance"] = available_qty
+
+        return {
+            "available_qty": available_qty,
+            "load_qty": min(requested_qty, available_qty),
+            "transfer_lines": transfer_lines,
+        }
+
+    @api.model
+    def pos_load_transfer_request(self, request_id, from_store_id=None, to_store_id=None):
+        self._require_models("ab_transfer_header", "ab_transfer_line", "ab_transfer_request", "ab_transfer_request_line")
+        try:
+            request_id = int(request_id or 0)
+            from_store_id = int(from_store_id or 0)
+            to_store_id = int(to_store_id or 0)
+        except Exception:
+            raise UserError(_("Invalid transfer request or store."))
+        if not request_id:
+            raise UserError(_("Transfer request is required."))
+        if not from_store_id:
+            raise UserError(_("Source store is required before loading a transfer request."))
+        if not to_store_id:
+            raise UserError(_("Destination store is required before loading a transfer request."))
+
+        request = self.env["ab_transfer_request"].browse(request_id).exists()
+        from_store = self.env["ab_store"].browse(from_store_id).exists()
+        to_store = self.env["ab_store"].browse(to_store_id).exists()
+        if not from_store:
+            raise UserError(_("Source store is invalid."))
+        if not to_store:
+            raise UserError(_("Destination store is invalid."))
+        self._validate_pos_transfer_request(request, to_store)
+
+        lines = []
+        skipped_products = []
+        for request_line in request.line_ids:
+            allocation = self._prepare_pos_request_line_allocation(request_line, from_store)
+            if allocation["transfer_lines"]:
+                lines.extend(allocation["transfer_lines"])
+            else:
+                skipped_products.append(self._product_display_name(request_line.product_id))
+
+        if not lines:
+            raise UserError(_("No available source stock rows were found to load into this transfer."))
+
+        return {
+            "request": self._format_transfer_request(request),
+            "lines": lines,
+            "skipped_products": skipped_products,
+        }
+
+    @api.model
     def pos_submit(self, payload=None, **kwargs):
         self._require_models("ab_transfer_header", "ab_transfer_line")
         if payload is None and kwargs:
@@ -418,6 +638,17 @@ class AbTransferPosApi(models.TransientModel):
         if not line_vals:
             raise UserError(_("At least one line is required."))
 
+        transfer_request = self.env["ab_transfer_request"].browse()
+        if header_vals.get("transfer_request_id"):
+            self._require_models("ab_transfer_request")
+            try:
+                transfer_request_id = int(header_vals.get("transfer_request_id") or 0)
+            except Exception:
+                transfer_request_id = 0
+            transfer_request = self._lock_transfer_request_for_submit(transfer_request_id)
+            to_store = self.env["ab_store"].browse(int(header_vals.get("to_store_id") or 0)).exists()
+            self._validate_pos_transfer_request(transfer_request, to_store)
+
         lines_to_create = []
         for line in line_vals:
             vals = self._filter_vals("ab_transfer_line", line or {})
@@ -437,6 +668,9 @@ class AbTransferPosApi(models.TransientModel):
             header.action_submit()
         except (UserError, ValidationError):
             raise
+
+        if transfer_request:
+            transfer_request.write({"execution_state": "done"})
 
         # return {
         #     "type": "ir.actions.act_window",

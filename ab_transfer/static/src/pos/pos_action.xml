@@ -105,6 +105,14 @@
                                 </div>
                             </div>
                             <div class="o_ab_transfer_pos_top_actions">
+                                <t t-if="currentDraft.header.transfer_request_name">
+                                    <span class="badge text-bg-light" t-esc="currentDraft.header.transfer_request_name"/>
+                                </t>
+                                <button class="btn btn-outline-primary"
+                                        type="button"
+                                        t-on-click="openTransferRequestDialog">
+                                    Load Transfer Request
+                                </button>
                                 <button class="btn btn-outline-secondary" type="button" t-on-click="openHeaderList">Headers</button>
                                 <button class="btn btn-outline-danger" type="button" t-on-click="removeCurrentDraft">Discard</button>
                                 <button class="btn btn-primary"
@@ -279,6 +287,7 @@
                                                 <th>Product</th>
                                                 <th>Source Batch</th>
                                                 <th>Qty</th>
+                                                <th>Requested</th>
                                                 <th>Available</th>
                                                 <th>Expiry</th>
                                                 <th>UOM</th>
@@ -290,7 +299,7 @@
                                         <tbody>
                                             <t t-if="!currentDraft.lines.length">
                                                 <tr>
-                                                    <td colspan="9" class="text-center text-muted">No lines yet.</td>
+                                                    <td colspan="10" class="text-center text-muted">No lines yet.</td>
                                                 </tr>
                                             </t>
                                             <t t-foreach="currentDraft.lines" t-as="line" t-key="line.id">
@@ -320,6 +329,7 @@
                                                                t-att-value="line.qty_str"
                                                                t-on-input="(ev) => this.onQtyInput(line, ev)"/>
                                                     </td>
+                                                    <td t-esc="line.requested_qty ? formatQty(line.requested_qty) : '-'"/>
                                                     <td t-esc="lineSourceQty(line)"/>
                                                     <td t-esc="line.expiry_date || '-'"/>
                                                     <td>
@@ -361,6 +371,74 @@
                      t-on-pointerdown="onWindowResizeStart"/>
             </div>
         </t>
+    </t>
+
+    <t t-name="ab_transfer.PosTransferRequestLoadDialog">
+        <Dialog title="'Load Transfer Request'" size="'xl'">
+            <div class="o_ab_transfer_request_load_dialog">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                    <div class="small text-muted">Pending requests for the selected destination store.</div>
+                    <button class="btn btn-outline-secondary btn-sm"
+                            type="button"
+                            t-on-click="loadRequests"
+                            t-att-disabled="state.loading">
+                        <t t-esc="state.loading ? 'Loading...' : 'Refresh'"/>
+                    </button>
+                </div>
+                <t t-if="state.loading">
+                    <div class="o_ab_transfer_pos_empty">Loading requests...</div>
+                </t>
+                <t t-elif="!state.requests.length">
+                    <div class="o_ab_transfer_pos_empty">No pending transfer requests.</div>
+                </t>
+                <t t-else="">
+                    <div class="o_ab_transfer_request_load_cards">
+                        <t t-foreach="state.requests" t-as="request" t-key="request.id">
+                            <button type="button"
+                                    t-attf-class="o_ab_transfer_request_load_card #{request.id === state.selectedRequestId ? 'is-active' : ''}"
+                                    t-on-click="() => this.selectRequest(request)">
+                                <div class="o_ab_transfer_request_load_card_head">
+                                    <div>
+                                        <div class="fw-semibold" t-esc="request.display_name"/>
+                                        <div class="text-muted small" t-esc="formatDateTime(request.create_date)"/>
+                                    </div>
+                                    <span class="badge text-bg-light" t-esc="request.state_label || request.state"/>
+                                </div>
+                                <div class="o_ab_transfer_request_load_meta">
+                                    <span>Store</span>
+                                    <strong t-esc="request.from_store_name || '-'"/>
+                                    <span>Items</span>
+                                    <strong t-esc="request.items_count || 0"/>
+                                    <span>Requested</span>
+                                    <strong t-esc="formatQty(request.total_requested_qty || 0)"/>
+                                </div>
+                                <div class="o_ab_transfer_request_load_products">
+                                    <t t-foreach="request.products" t-as="product" t-key="product.line_id">
+                                        <span class="badge text-bg-light">
+                                            <span t-esc="product.product_name"/>
+                                            <span>:</span>
+                                            <span t-esc="formatQty(product.requested_qty)"/>
+                                            <t t-if="product.uom_name">
+                                                <span t-esc="' ' + product.uom_name"/>
+                                            </t>
+                                        </span>
+                                    </t>
+                                </div>
+                            </button>
+                        </t>
+                    </div>
+                </t>
+                <div class="d-flex justify-content-end gap-2 mt-3">
+                    <button class="btn btn-outline-secondary" type="button" t-on-click="cancel">Cancel</button>
+                    <button class="btn btn-primary"
+                            type="button"
+                            t-att-disabled="!state.selectedRequestId || state.loading || state.loadingSelected"
+                            t-on-click="confirm">
+                        <t t-esc="state.loadingSelected ? 'Loading...' : 'Load Request'"/>
+                    </button>
+                </div>
+            </div>
+        </Dialog>
     </t>
 
     <t t-name="ab_transfer.PosBarcodeLinkDialog">

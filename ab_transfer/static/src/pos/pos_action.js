@@ -137,6 +137,102 @@ class AbTransferPosBarcodeLinkDialog extends Component {
     }
 }
 
+class AbTransferRequestLoadDialog extends Component {
+    static template = "ab_transfer.PosTransferRequestLoadDialog";
+    static components = {Dialog};
+    static props = {
+        fromStoreId: {optional: true},
+        toStoreId: {optional: true},
+        onSelect: {type: Function},
+        close: Function,
+    };
+
+    setup() {
+        this.orm = useService("orm");
+        this.notification = useService("notification");
+        this.state = useState({
+            loading: false,
+            loadingSelected: false,
+            requests: [],
+            selectedRequestId: null,
+        });
+        this.loadRequests = this.loadRequests.bind(this);
+        this.confirm = this.confirm.bind(this);
+
+        onWillStart(async () => {
+            await this.loadRequests();
+        });
+    }
+
+    async loadRequests() {
+        this.state.loading = true;
+        try {
+            const requests = await this.orm.call("ab_transfer_pos_api", "pos_pending_transfer_requests", [], {
+                from_store_id: this.props.fromStoreId || false,
+                to_store_id: this.props.toStoreId || false,
+                limit: 50,
+            });
+            this.state.requests = Array.isArray(requests) ? requests : [];
+            this.state.selectedRequestId = this.state.requests[0]?.id || null;
+        } catch (err) {
+            this.state.requests = [];
+            this.state.selectedRequestId = null;
+            const message = err?.data?.message || err?.message || "Failed to load transfer requests.";
+            this.notification.add(message, {type: "danger"});
+        } finally {
+            this.state.loading = false;
+        }
+    }
+
+    selectRequest(request) {
+        this.state.selectedRequestId = request?.id || null;
+    }
+
+    selectedRequest() {
+        return this.state.requests.find((request) => request.id === this.state.selectedRequestId) || null;
+    }
+
+    async confirm() {
+        const request = this.selectedRequest();
+        if (!request || this.state.loadingSelected) {
+            return;
+        }
+        this.state.loadingSelected = true;
+        try {
+            await this.props.onSelect(request);
+            this.props.close?.();
+        } catch (err) {
+            const message = err?.data?.message || err?.message || "Failed to load transfer request.";
+            this.notification.add(message, {type: "danger"});
+        } finally {
+            this.state.loadingSelected = false;
+        }
+    }
+
+    cancel() {
+        this.props.close?.();
+    }
+
+    formatQty(value) {
+        const parsed = parseFloat(value || 0);
+        if (!Number.isFinite(parsed)) {
+            return "0";
+        }
+        return parsed.toFixed(3).replace(/(?:\.0+|(\.\d*?)0+)$/, "$1");
+    }
+
+    formatDateTime(value) {
+        if (!value) {
+            return "-";
+        }
+        try {
+            return new Date(value).toLocaleString();
+        } catch {
+            return value;
+        }
+    }
+}
+
 class AbTransferPosAction extends Component {
     static template = "ab_transfer.PosAction";
     static components = {ABMany2one};
@@ -194,6 +290,8 @@ class AbTransferPosAction extends Component {
         this.onProductSearch = this.onProductSearch.bind(this);
         this.searchProducts = this.searchProducts.bind(this);
         this.addProductFromSearch = this.addProductFromSearch.bind(this);
+        this.openTransferRequestDialog = this.openTransferRequestDialog.bind(this);
+        this.loadTransferRequest = this.loadTransferRequest.bind(this);
         this.onLineUomUpdate = this.onLineUomUpdate.bind(this);
         this.toggleSidebar = this.toggleSidebar.bind(this);
         this.savePosUiSettings = this.savePosUiSettings.bind(this);
@@ -332,6 +430,8 @@ class AbTransferPosAction extends Component {
                     employee_delivery_name: "",
                     transfer_type: draft.header?.transfer_type || draft.header?.notes_type || "",
                     notes: draft.header?.notes || "",
+                    transfer_request_id: draft.header?.transfer_request_id || false,
+                    transfer_request_name: draft.header?.transfer_request_name || "",
                 },
             }));
             this.state.currentDraftId = this.state.drafts[0]?.id || null;
@@ -359,6 +459,8 @@ class AbTransferPosAction extends Component {
             employee_delivery_name: "",
             transfer_type: "",
             notes: "",
+            transfer_request_id: false,
+            transfer_request_name: "",
         };
     }
 
@@ -468,18 +570,25 @@ class AbTransferPosAction extends Component {
             return;
         }
         const normalized = this._normalizeMany2oneValue(value);
+        const previousValue = draft.header[field] || false;
         draft.header[field] = normalized.id || false;
         if (labelField) {
             draft.header[labelField] = normalized.display_name || "";
         }
         if (field === "from_store_id") {
             draft.lines = [];
+            draft.header.transfer_request_id = false;
+            draft.header.transfer_request_name = "";
             this.state.selectedLineId = null;
             this.state.productPicker = false;
             this.state.selectionIndex = -1;
             this.state.qtyBuffer = "";
             this.state.qtyBufferProductId = null;
             this.searchProducts((this.state.productQuery || "").trim());
+        }
+        if (field === "to_store_id" && previousValue !== (draft.header[field] || false)) {
+            draft.header.transfer_request_id = false;
+            draft.header.transfer_request_name = "";
         }
         this._touchCurrentDraft();
     }
@@ -645,6 +754,85 @@ class AbTransferPosAction extends Component {
         await this.addProductAndFocus(product);
     }
 
+    openTransferRequestDialog() {
+        const draft = this.currentDraft;
+        if (!draft) {
+            return;
+        }
+        if (!draft.header.from_store_id) {
+            this.notification.add("Source store is required before loading a transfer request.", {type: "warning"});
+            return;
+        }
+        if (!draft.header.to_store_id) {
+            this.notification.add("Destination store is required before loading a transfer request.", {type: "warning"});
+            return;
+        }
+        if (draft.header.transfer_request_id) {
+            this.notification.add("This transfer already has a loaded transfer request.", {type: "warning"});
+            return;
+        }
+        this.dialog.add(AbTransferRequestLoadDialog, {
+            fromStoreId: draft.header.from_store_id,
+            toStoreId: draft.header.to_store_id,
+            onSelect: async (request) => {
+                await this.loadTransferRequest(request.id);
+            },
+        });
+    }
+
+    async loadTransferRequest(requestId) {
+        const draft = this.currentDraft;
+        if (!draft) {
+            return;
+        }
+        const result = await this.orm.call("ab_transfer_pos_api", "pos_load_transfer_request", [], {
+            request_id: requestId,
+            from_store_id: draft.header.from_store_id || false,
+            to_store_id: draft.header.to_store_id || false,
+        });
+        const request = result?.request || {};
+        const loadedLines = (Array.isArray(result?.lines) ? result.lines : []).map((line) => ({
+            id: generateId("line"),
+            request_line_id: line.request_line_id || false,
+            product_id: line.product_id,
+            product_name: line.product_name || "",
+            product_code: line.product_code || "",
+            qty_str: this.formatQty(line.qty || 0),
+            qty: parseFloat(line.qty || 0) || 0,
+            requested_qty: parseFloat(line.requested_qty || 0) || 0,
+            requested_qty_str: this.formatQty(line.requested_qty || 0),
+            available_qty: parseFloat(line.available_qty || 0) || 0,
+            class_id: line.class_id || 0,
+            expiry_date: line.expiry_date || "",
+            uom_id: line.uom_id || false,
+            uom_name: line.uom_name || "",
+            uom_category_id: line.uom_category_id || false,
+            uom_factor: parseFloat(line.uom_factor || 0) || 0,
+            default_uom_id: line.default_uom_id || line.uom_id || false,
+            default_uom_factor: parseFloat(line.default_uom_factor || line.uom_factor || 0) || 1,
+            sell_price: parseFloat(line.sell_price || 0) || 0,
+            cost: parseFloat(line.cost || 0) || 0,
+            purchase_price: parseFloat(line.purchase_price || 0) || 0,
+            tax_value: parseFloat(line.tax_value || 0) || 0,
+            balance: parseFloat(line.balance || 0) || 0,
+            inventory_rows: Array.isArray(line.inventory_rows) ? line.inventory_rows : [],
+            inventory_table_html: line.inventory_table_html || "",
+        }));
+        if (!loadedLines.length) {
+            throw new Error("No transfer request lines were loaded.");
+        }
+        draft.header.transfer_request_id = request.id || requestId;
+        draft.header.transfer_request_name = request.display_name || "";
+        draft.lines = [...loadedLines, ...draft.lines];
+        this.state.selectedLineId = loadedLines[0]?.id || draft.lines[0]?.id || null;
+        this._touchCurrentDraft();
+        this.notification.add(`${draft.header.transfer_request_name || "Transfer request"} loaded.`, {type: "success"});
+        const skipped = Array.isArray(result?.skipped_products) ? result.skipped_products : [];
+        if (skipped.length) {
+            this.notification.add(`No available stock rows for: ${skipped.join(", ")}`, {type: "warning"});
+        }
+    }
+
     async addProductAndFocus(product, qty = 1) {
         if (!product?.id) {
             return null;
@@ -698,6 +886,8 @@ class AbTransferPosAction extends Component {
                 cost: parseFloat(details.cost || 0) || 0,
                 purchase_price: parseFloat(details.purchase_price || 0) || 0,
                 tax_value: parseFloat(details.tax_value || 0) || 0,
+                requested_qty: 0,
+                requested_qty_str: "",
                 balance: parseFloat(details.balance || 0) || 0,
                 inventory_rows: inventoryRows,
                 inventory_table_html: details.inventory_table_html || "",
@@ -1315,11 +1505,13 @@ class AbTransferPosAction extends Component {
                     user_id: draft.header.user_id,
                     transfer_type: draft.header.transfer_type || "",
                     notes: draft.header.notes || "",
+                    transfer_request_id: draft.header.transfer_request_id || false,
                 },
                 lines: draft.lines.map((line) => ({
                     product_id: line.product_id,
                     class_id: line.class_id,
                     qty: line.qty || parseQtyExpression(line.qty_str),
+                    requested_qty: line.requested_qty || 0,
                     expiry_date: line.expiry_date,
                     uom_id: line.uom_id || false,
                 })),
