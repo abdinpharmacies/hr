@@ -8,9 +8,9 @@
 
         <menuitem id="ab_transfer_request_pos_menu"
                   name="Transfer Request POS"
-                  parent="menu_root"
+                  parent="ab_transfer_request_parent_menu"
                   action="ab_transfer_request_pos_action"
-                  sequence="16"
+                  sequence="20"
                   groups="base.group_system"/>
     </data>
 </odoo>

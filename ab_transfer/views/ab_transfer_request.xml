@@ -130,11 +130,17 @@
             <field name="search_view_id" ref="ab_transfer_request_view_search"/>
         </record>
 
-        <menuitem id="ab_transfer_request_menu"
+        <menuitem id="ab_transfer_request_parent_menu"
                   name="Transfer Request"
                   parent="menu_root"
-                  action="ab_transfer_request_action"
                   sequence="15"
+                  groups="base.group_system"/>
+
+        <menuitem id="ab_transfer_request_menu"
+                  name="Transfer Request"
+                  parent="ab_transfer_request_parent_menu"
+                  action="ab_transfer_request_action"
+                  sequence="10"
                   groups="base.group_system"/>
     </data>
 </odoo>

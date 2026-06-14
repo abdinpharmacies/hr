@@ -90,9 +90,9 @@
 
         <menuitem id="ab_transfer_request_report_menu"
                   name="Transfer Request Report"
-                  parent="menu_root"
+                  parent="ab_transfer_request_parent_menu"
                   action="ab_transfer_request_report_action"
-                  sequence="17"
+                  sequence="30"
                   groups="base.group_system"/>
     </data>
 </odoo>
