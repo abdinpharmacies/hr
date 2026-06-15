@@ -20,6 +20,9 @@
     ],
     'assets': {
         'web.assets_backend': [
+            'ab_transfer/static/src/dashboard/**/*.js',
+            'ab_transfer/static/src/dashboard/**/*.xml',
+            'ab_transfer/static/src/dashboard/**/*.scss',
             'ab_transfer/static/src/pos/**/*.js',
             'ab_transfer/static/src/pos/**/*.xml',
             'ab_transfer/static/src/pos/**/*.scss',

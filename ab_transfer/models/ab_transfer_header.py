@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import logging
+from datetime import datetime, time
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
@@ -202,6 +203,168 @@ class AbTransferHeader(models.Model):
             rec.items_count = len(rec.line_ids)
             rec.total_sell_price = sum(rec.line_ids.mapped("sell_price"))
             rec.total_cost = sum(rec.line_ids.mapped("cost"))
+
+    @api.model
+    def get_transfer_dashboard_payload(self):
+        today = fields.Date.context_today(self)
+        today_start = fields.Datetime.to_string(datetime.combine(today, time.min))
+
+        Transfer = self.env["ab_transfer_header"]
+        Request = self.env["ab_transfer_request"]
+        Receive = self.env["ab_transfer_receive_header"]
+        RequestReport = self.env["ab_transfer_request_report"]
+
+        pending_transfers = Transfer.search_count([("selection", "=", "pending")])
+        draft_transfers = Transfer.search_count([("selection", "=", "prepending")])
+        submitted_today = Transfer.search_count([
+            ("btn_submit", "=", True),
+            ("sent_at", ">=", today_start),
+        ])
+        pending_receives = Receive.search_count([("state", "=", "pending")])
+        pending_requests = Request.search_count([
+            ("state", "=", "confirmed"),
+            ("execution_state", "=", "pending"),
+        ])
+
+        report_rows = RequestReport.read_group(
+            [],
+            ["execution_status"],
+            ["execution_status"],
+        )
+        report_counts = {
+            row.get("execution_status"): row.get("__count", row.get("execution_status_count", 0))
+            for row in report_rows
+            if row.get("execution_status")
+        }
+
+        return {
+            "updated_at": fields.Datetime.to_string(fields.Datetime.now()),
+            "quick_actions": [
+                {
+                    "key": "fast_transfer",
+                    "title": _("Fast Transfer"),
+                    "icon": "fa-bolt",
+                    "tone": "primary",
+                    "action": "ab_transfer.ab_transfer_pos_action",
+                },
+                {
+                    "key": "smart_transfer",
+                    "title": _("Smart Transfer"),
+                    "icon": "fa-random",
+                    "tone": "teal",
+                    "action": "ab_transfer.ab_transfer_header_action",
+                },
+                {
+                    "key": "transfer_request",
+                    "title": _("Transfer Request"),
+                    "icon": "fa-list-alt",
+                    "tone": "amber",
+                    "action": "ab_transfer.ab_transfer_request_action",
+                },
+                {
+                    "key": "receive_transfer",
+                    "title": _("Receive Transfer"),
+                    "icon": "fa-download",
+                    "tone": "blue",
+                    "action": "ab_transfer.ab_transfer_receive_header_action",
+                },
+                {
+                    "key": "request_report",
+                    "title": _("Request Report"),
+                    "icon": "fa-bar-chart",
+                    "tone": "slate",
+                    "action": "ab_transfer.ab_transfer_request_report_action",
+                },
+            ],
+            "metrics": [
+                {
+                    "key": "pending_transfers",
+                    "label": _("Pending Transfers"),
+                    "value": pending_transfers,
+                    "icon": "fa-clock-o",
+                    "tone": "warning",
+                    "action": {
+                        "type": "ir.actions.act_window",
+                        "name": _("Pending Transfers"),
+                        "res_model": "ab_transfer_header",
+                        "view_mode": "list,form",
+                        "views": [[False, "list"], [False, "form"]],
+                        "domain": [["selection", "=", "pending"]],
+                        "context": {"search_default_filter_pending": 1},
+                    },
+                },
+                {
+                    "key": "pending_receives",
+                    "label": _("Pending Receives"),
+                    "value": pending_receives,
+                    "icon": "fa-inbox",
+                    "tone": "danger",
+                    "action": "ab_transfer.ab_transfer_receive_header_action",
+                },
+                {
+                    "key": "pending_requests",
+                    "label": _("Pending Requests"),
+                    "value": pending_requests,
+                    "icon": "fa-tasks",
+                    "tone": "primary",
+                    "action": {
+                        "type": "ir.actions.act_window",
+                        "name": _("Pending Transfer Requests"),
+                        "res_model": "ab_transfer_request",
+                        "view_mode": "list,form",
+                        "views": [[False, "list"], [False, "form"]],
+                        "domain": [
+                            ["state", "=", "confirmed"],
+                            ["execution_state", "=", "pending"],
+                        ],
+                        "context": {
+                            "search_default_filter_confirmed": 1,
+                            "search_default_filter_execution_pending": 1,
+                        },
+                    },
+                },
+                {
+                    "key": "submitted_today",
+                    "label": _("Submitted Today"),
+                    "value": submitted_today,
+                    "icon": "fa-check-circle",
+                    "tone": "success",
+                    "action": {
+                        "type": "ir.actions.act_window",
+                        "name": _("Submitted Today"),
+                        "res_model": "ab_transfer_header",
+                        "view_mode": "list,form",
+                        "views": [[False, "list"], [False, "form"]],
+                        "domain": [
+                            ["btn_submit", "=", True],
+                            ["sent_at", ">=", today_start],
+                        ],
+                        "context": {},
+                    },
+                },
+            ],
+            "request_execution": [
+                {
+                    "key": "pending",
+                    "label": _("Pending"),
+                    "value": report_counts.get("pending", 0),
+                    "tone": "danger",
+                },
+                {
+                    "key": "partially_executed",
+                    "label": _("Partial"),
+                    "value": report_counts.get("partially_executed", 0),
+                    "tone": "warning",
+                },
+                {
+                    "key": "fully_executed",
+                    "label": _("Done"),
+                    "value": report_counts.get("fully_executed", 0),
+                    "tone": "success",
+                },
+            ],
+            "draft_transfers": draft_transfers,
+        }
 
     @api.constrains("from_store_id", "to_store_id")
     def _check_store_difference(self):
