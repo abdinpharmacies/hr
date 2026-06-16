@@ -11,15 +11,15 @@
                             type="object"
                             string="Smart Transfer Calculation"
                             class="btn-secondary"
-                            invisible="btn_submit"/>
+                            invisible="is_submitted"/>
                     <button name="action_open_smart_transfer_lines"
                             type="object"
                             string="Smart Transfer Data"
                             class="btn-secondary"/>
                 </xpath>
                 <xpath expr="//field[@name='to_store_id']" position="after">
-                    <field name="smart_days" readonly="btn_submit"/>
-                    <field name="smart_stock_method" readonly="btn_submit"/>
+                    <field name="smart_days" readonly="is_submitted"/>
+                    <field name="smart_stock_method" readonly="is_submitted"/>
                 </xpath>
                 <xpath expr="//field[@name='line_ids']/list/field[@name='qty']" position="after">
                     <field name="smart_source_stock_qty" readonly="1" optional="hide"/>
@@ -59,14 +59,14 @@
                             <field name="smart_product_domain"
                                    widget="domain"
                                    options="{'model': 'ab_product', 'count_limit': 1000, 'in_dialog': True}"
-                                   readonly="btn_submit"/>
+                                   readonly="is_submitted"/>
                         </group>
                         <button name="action_clear_target_products"
                                 type="object"
                                 string="Remove All Products"
                                 class="btn-secondary"
-                                invisible="btn_submit"/>
-                        <field name="target_product_ids" readonly="btn_submit">
+                                invisible="is_submitted"/>
+                        <field name="target_product_ids" readonly="is_submitted">
                             <list limit="1000">
                                 <field name="code"/>
                                 <field name="name"/>
@@ -75,7 +75,7 @@
                         </field>
                     </page>
                     <page string="Fair Stores">
-                        <field name="fair_store_ids" readonly="btn_submit">
+                        <field name="fair_store_ids" readonly="is_submitted">
                             <list limit="100">
                                 <field name="code"/>
                                 <field name="name"/>

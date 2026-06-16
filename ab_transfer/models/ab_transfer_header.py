@@ -103,8 +103,8 @@ class AbTransferHeader(models.Model):
     )
     # stnh_tot_cost_value = total_cost
 
-    btn_submit = fields.Boolean(
-        string="Sent to EPlus",
+    is_submitted = fields.Boolean(
+        string="Submitted?",
         default=False,
         copy=False,
     )
@@ -128,13 +128,13 @@ class AbTransferHeader(models.Model):
 
     def _auto_init(self):
         for old_name, new_name in {
-            "sent_to_eplus": "btn_submit",
+            "sent_to_eplus": "is_submitted",
             "eplus_sent_at": "sent_at",
             "eplus_error_message": "error_message",
         }.items():
             if (
-                column_exists(self.env.cr, self._table, old_name)
-                and not column_exists(self.env.cr, self._table, new_name)
+                    column_exists(self.env.cr, self._table, old_name)
+                    and not column_exists(self.env.cr, self._table, new_name)
             ):
                 rename_column(self.env.cr, self._table, old_name, new_name)
         return super()._auto_init()
@@ -217,7 +217,7 @@ class AbTransferHeader(models.Model):
         pending_transfers = Transfer.search_count([("selection", "=", "pending")])
         draft_transfers = Transfer.search_count([("selection", "=", "prepending")])
         submitted_today = Transfer.search_count([
-            ("btn_submit", "=", True),
+            ("is_submitted", "=", True),
             ("sent_at", ">=", today_start),
         ])
         pending_receives = Receive.search_count([("state", "=", "pending")])
@@ -336,7 +336,7 @@ class AbTransferHeader(models.Model):
                         "view_mode": "list,form",
                         "views": [[False, "list"], [False, "form"]],
                         "domain": [
-                            ["btn_submit", "=", True],
+                            ["is_submitted", "=", True],
                             ["sent_at", ">=", today_start],
                         ],
                         "context": {},
@@ -379,7 +379,8 @@ class AbTransferHeader(models.Model):
             return
         for rec in self:
             if rec.from_store_id and rec.from_store_id.id not in store_ids:
-                raise ValidationError(_("Source store %s is not allowed for sales POS.") % rec.from_store_id.display_name)
+                raise ValidationError(
+                    _("Source store %s is not allowed for sales POS.") % rec.from_store_id.display_name)
 
     @api.constrains("line_ids")
     def _check_lines_exist_when_saved(self):
@@ -387,22 +388,22 @@ class AbTransferHeader(models.Model):
             if rec.selection in ("pending", "saved") and not rec.line_ids:
                 raise ValidationError(_("You cannot continue without lines."))
 
-    def _check_not_btn_submit(self):
-        locked = self.filtered("btn_submit")
+    def _check_not_is_submitted(self):
+        locked = self.filtered("is_submitted")
         if locked:
             raise UserError(_("Submitted transfers cannot be edited."))
 
     def write(self, vals):
-        if vals and any(rec.btn_submit for rec in self):
+        if vals and any(rec.is_submitted for rec in self):
             allowed_after_submit = {
                 "error_message",
             }
             if set(vals) - allowed_after_submit:
-                self._check_not_btn_submit()
+                self._check_not_is_submitted()
         return super().write(vals)
 
     def unlink(self):
-        self._check_not_btn_submit()
+        self._check_not_is_submitted()
         return super().unlink()
 
     # =========================
@@ -411,7 +412,7 @@ class AbTransferHeader(models.Model):
     def action_submit(self):
         self.ensure_one()
 
-        if self.btn_submit:
+        if self.is_submitted:
             raise ValidationError(_("تم إرسال هذا التحويل إلى إي بلس مسبقًا."))
 
         line_model = self.env["ab_transfer_line"]
@@ -430,7 +431,7 @@ class AbTransferHeader(models.Model):
                     sql_ctx = self._validate_sql_prerequisites(cursor, lines)
 
                     # 2) Write header
-                    sql_flag = 'S' # self._map_sql_flag(self.selection)
+                    sql_flag = 'S'  # self._map_sql_flag(self.selection)
 
                     from_store_sql_id = self._get_ref_id(self.from_store_id, "المخزن المصدر")
                     to_store_sql_id = self._get_ref_id(self.to_store_id, "المخزن الهدف")
@@ -563,7 +564,6 @@ class AbTransferHeader(models.Model):
                             ),
                         )
                         if sql_ctx["has_replication"]:
-
                             cursor.execute(
                                 """
                                 INSERT INTO Replication_Trans (trans_typ_1,
@@ -722,7 +722,7 @@ class AbTransferHeader(models.Model):
 
                     self.write({
                         "selection": "saved",
-                        "btn_submit": True,
+                        "is_submitted": True,
                         "sent_at": fields.Datetime.now(),
                         "error_message": False,
                     })

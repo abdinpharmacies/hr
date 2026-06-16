@@ -124,8 +124,8 @@ class AbTransferLine(models.Model):
         string="Status",
     )
 
-    btn_submit = fields.Boolean(
-        related="header_id.btn_submit",
+    is_submitted = fields.Boolean(
+        related="header_id.is_submitted",
         readonly=True,
     )
 
@@ -151,24 +151,23 @@ class AbTransferLine(models.Model):
                     with conn.cursor() as cursor:
                         cursor.execute(
                             """
-                            SELECT
-                                ics.c_id AS source_id,
-                                ics.itm_id AS product_eplus_serial,
-                                ics.sto_id AS store_eplus_serial,
-                                ISNULL(ics.sell_price, 0) AS sell_price,
-                                ISNULL(ics.itm_qty, 0) AS qty_in_small_unit,
-                                CASE
-                                    WHEN ISNULL(ic.itm_unit1_unit3, 0) = 0 THEN 0
-                                    ELSE ISNULL(ics.itm_qty, 0) / ic.itm_unit1_unit3
-                                END AS qty,
-                                ISNULL(ics.pharm_price, 0) AS pharm_price,
-                                ISNULL(ics.sell_tax, 0) AS sell_tax,
-                                ics.itm_expiry_date AS exp_date,
-                                ISNULL(ic.itm_purchase_unit, 1) AS itm_purchase_unit,
-                                ISNULL(ic.itm_unit1_unit2, 1) AS itm_unit1_unit2,
-                                ISNULL(ic.itm_unit1_unit3, 1) AS itm_unit1_unit3
+                            SELECT ics.c_id                        AS source_id,
+                                   ics.itm_id                      AS product_eplus_serial,
+                                   ics.sto_id                      AS store_eplus_serial,
+                                   ISNULL(ics.sell_price, 0)       AS sell_price,
+                                   ISNULL(ics.itm_qty, 0)          AS qty_in_small_unit,
+                                   CASE
+                                       WHEN ISNULL(ic.itm_unit1_unit3, 0) = 0 THEN 0
+                                       ELSE ISNULL(ics.itm_qty, 0) / ic.itm_unit1_unit3
+                                       END                         AS qty,
+                                   ISNULL(ics.pharm_price, 0)      AS pharm_price,
+                                   ISNULL(ics.sell_tax, 0)         AS sell_tax,
+                                   ics.itm_expiry_date             AS exp_date,
+                                   ISNULL(ic.itm_purchase_unit, 1) AS itm_purchase_unit,
+                                   ISNULL(ic.itm_unit1_unit2, 1)   AS itm_unit1_unit2,
+                                   ISNULL(ic.itm_unit1_unit3, 1)   AS itm_unit1_unit3
                             FROM Item_Class_Store ics
-                            INNER JOIN item_catalog ic ON ic.itm_id = ics.itm_id
+                                     INNER JOIN item_catalog ic ON ic.itm_id = ics.itm_id
                             WHERE ics.sto_id = ?
                               AND ics.itm_id = ?
                               AND ISNULL(ics.itm_qty, 0) > 0
@@ -333,8 +332,8 @@ class AbTransferLine(models.Model):
             if not rec.expiry_date:
                 raise ValidationError(_("Expiry date is required."))
 
-    def _check_header_not_btn_submit(self):
-        locked = self.filtered(lambda rec: rec.header_id.btn_submit)
+    def _check_header_not_is_submitted(self):
+        locked = self.filtered(lambda rec: rec.header_id.is_submitted)
         if locked:
             raise ValidationError(_("Submitted transfer lines cannot be edited."))
 
@@ -343,18 +342,18 @@ class AbTransferLine(models.Model):
         header_ids = [vals.get("header_id") for vals in vals_list if vals.get("header_id")]
         if header_ids:
             headers = self.env["ab_transfer_header"].browse(header_ids).exists()
-            if any(headers.mapped("btn_submit")):
+            if any(headers.mapped("is_submitted")):
                 raise ValidationError(_("Submitted transfer lines cannot be edited."))
         return super().create(vals_list)
 
     def write(self, vals):
-        allowed_after_submit = {"state", "btn_submit"}
+        allowed_after_submit = {"state", "is_submitted"}
         if vals and set(vals) - allowed_after_submit:
-            self._check_header_not_btn_submit()
+            self._check_header_not_is_submitted()
         return super().write(vals)
 
     def unlink(self):
-        self._check_header_not_btn_submit()
+        self._check_header_not_is_submitted()
         return super().unlink()
 
     @api.onchange("header_id")

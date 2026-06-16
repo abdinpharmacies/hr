@@ -302,7 +302,7 @@ class AbTransferHeader(models.Model):
 
     def action_clear_target_products(self):
         for rec in self:
-            if rec.btn_submit:
+            if rec.is_submitted:
                 raise UserError(_("Submitted transfers cannot be edited."))
             rec.target_product_ids = [(5, 0, 0)]
         return self._smart_notification(
@@ -353,7 +353,7 @@ class AbTransferHeader(models.Model):
 
     def _validate_smart_transfer_header(self):
         self.ensure_one()
-        if self.btn_submit:
+        if self.is_submitted:
             raise UserError(_("Submitted transfers cannot be recalculated."))
         if not self.from_store_id:
             raise UserError(_("Source store is required."))

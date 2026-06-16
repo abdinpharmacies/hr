@@ -122,7 +122,7 @@ class AbTransferRequestReport(models.Model):
                     FROM ab_transfer_line line
                     INNER JOIN ab_transfer_header header ON header.id = line.header_id
                     WHERE header.transfer_request_id IS NOT NULL
-                      AND header.btn_submit IS TRUE
+                      AND header.is_submitted IS TRUE
                       AND header.selection = 'saved'
                     GROUP BY
                         header.transfer_request_id,
