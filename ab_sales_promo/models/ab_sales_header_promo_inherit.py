@@ -6,6 +6,7 @@ from odoo.tools.translate import _
 from odoo.exceptions import ValidationError
 from odoo.tools.safe_eval import safe_eval
 from odoo.tools import float_round
+from odoo.addons.ab_sales.models.ab_sales_header import PARAM_STR
 import logging
 
 _logger = logging.getLogger(__name__)
@@ -73,6 +74,35 @@ class AbSalesHeaderPromo(models.Model):
         if self.applied_program_ids.filtered(lambda p: self._program_is_effective(p)):
             description += '§§§'
         return description
+
+    def _insert_sales_trans_d(self, cur, sth_id, emp_code):
+        lines_count = super()._insert_sales_trans_d(cur=cur, sth_id=sth_id, emp_code=emp_code)
+        program = self.applied_program_ids.filtered(lambda p: self._program_is_effective(p))[:1]
+        if not program:
+            return lines_count
+
+        product_serials = [
+            int(product.eplus_serial)
+            for product in self.line_ids.mapped('product_id')
+            if product.eplus_serial and (self._discount_for_program_on_product(program, product) or 0.0) > 0.0
+        ]
+        if product_serials:
+            placeholders = ",".join([PARAM_STR] * len(product_serials))
+            marker = "§§§"
+            cur.execute(
+                f"""
+                    UPDATE sales_trans_d
+                       SET col1 = CASE
+                                      WHEN ISNULL(col1, '') = '' THEN {PARAM_STR}
+                                      ELSE col1 + {PARAM_STR}
+                                  END
+                     WHERE sth_id = {PARAM_STR}
+                       AND CHARINDEX({PARAM_STR}, ISNULL(col1, '')) = 0
+                       AND itm_id IN ({placeholders})
+                """,
+                (marker, marker, int(sth_id), marker, *product_serials),
+            )
+        return lines_count
 
     # Totals (untaxed math)
     currency_id = fields.Many2one('res.currency', default=lambda s: s.env.company.currency_id.id, required=True)
