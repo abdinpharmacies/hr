@@ -11,6 +11,9 @@ access_ab_sales_return_line_sales_manager,access_ab_sales_return_line_sales_mana
 
 access_ab_sales_inventory_sys,access_ab_sales_inventory_sys,model_ab_sales_inventory,base.group_system,1,1,1,1
 access_ab_sales_inventory_user,access_ab_sales_inventory_user,model_ab_sales_inventory,base.group_user,1,0,0,0
+access_ab_sales_per_day_sys,access_ab_sales_per_day_sys,model_ab_sales_per_day,base.group_system,1,1,1,1
+access_ab_sales_per_day_user,access_ab_sales_per_day_user,model_ab_sales_per_day,base.group_user,1,0,0,0
+access_ab_sales_per_day_sync_state_sys,access_ab_sales_per_day_sync_state_sys,model_ab_sales_per_day_sync_state,base.group_system,1,1,1,1
 
 access_ab_sales_header_user,access_ab_sales_header_user,model_ab_sales_header,base.group_user,1,1,1,1
 access_ab_sales_line_user,access_ab_sales_line_user,model_ab_sales_line,base.group_user,1,1,1,1
