@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import ast
 import logging
+from datetime import timedelta
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
@@ -111,135 +112,6 @@ SMART_TRANSFER_SQL = """
                      order by
                          ic.itm_code; \
                      """
-
-SMART_OTHER_BRANCHES_SQL = """
-                           WITH target_products AS (SELECT CAST(v.itm_id AS INT) AS itm_id
-                                                    FROM (VALUES {product_values}) AS v(itm_id)),
-                                target_stores AS (SELECT CAST(v.sto_id AS INT) AS sto_id
-                                                  FROM (VALUES {store_values}) AS v(sto_id)),
-                                stock AS (SELECT ics.itm_id,
-                                                 ics.sto_id,
-                                                 SUM(
-                                                         CASE
-                                                             WHEN ISNULL(ic.itm_unit1_unit3, 0) = 0 THEN 0
-                                                             ELSE ISNULL(ics.itm_qty, 0) / ic.itm_unit1_unit3
-                                                             END
-                                                 ) AS branch_stock_qty
-                                          FROM Item_Class_Store ics
-                                                   INNER JOIN item_catalog ic
-                                                              ON ic.itm_id = ics.itm_id
-                                                   INNER JOIN target_products tp
-                                                              ON tp.itm_id = ics.itm_id
-                                                   INNER JOIN target_stores ts
-                                                              ON ts.sto_id = ics.sto_id
-                                          GROUP BY ics.itm_id,
-                                                   ics.sto_id),
-                                sales AS (SELECT sd.itm_id,
-                                                 sh.sto_id,
-
-                                                 SUM(CASE
-                                                         WHEN sd.sec_insert_date >= dateadd(month,-1, getdate())
-                                                             AND sd.sec_insert_date < getdate()
-                                                             THEN
-                                                             CASE sd.itm_unit
-                                                                 WHEN 1
-                                                                     THEN cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4))
-                                                                 WHEN 2 THEN
-                                                                     cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4)) /
-                                                                     nullif(cast(ic2.itm_unit1_unit2 as decimal(18, 4)), 0)
-                                                                 WHEN 3 THEN
-                                                                     cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4)) /
-                                                                     nullif(cast(ic2.itm_unit1_unit3 as decimal(18, 4)), 0)
-                                                                 ELSE cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4))
-                                                                 END
-                                                         ELSE 0
-                                                     END) AS month1_sales,
-
-                                                 SUM(CASE
-                                                         WHEN sd.sec_insert_date >= dateadd(month,-2, getdate())
-                                                             AND sd.sec_insert_date < dateadd(month,-1, getdate())
-                                                             THEN
-                                                             CASE sd.itm_unit
-                                                                 WHEN 1
-                                                                     THEN cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4))
-                                                                 WHEN 2 THEN
-                                                                     cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4)) /
-                                                                     nullif(cast(ic2.itm_unit1_unit2 as decimal(18, 4)), 0)
-                                                                 WHEN 3 THEN
-                                                                     cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4)) /
-                                                                     nullif(cast(ic2.itm_unit1_unit3 as decimal(18, 4)), 0)
-                                                                 ELSE cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4))
-                                                                 END
-                                                         ELSE 0
-                                                     END) AS month2_sales,
-
-                                                 SUM(CASE
-                                                         WHEN sd.sec_insert_date >= dateadd(month,-3, getdate())
-                                                             AND sd.sec_insert_date < dateadd(month,-2, getdate())
-                                                             THEN
-                                                             CASE sd.itm_unit
-                                                                 WHEN 1
-                                                                     THEN cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4))
-                                                                 WHEN 2 THEN
-                                                                     cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4)) /
-                                                                     nullif(cast(ic2.itm_unit1_unit2 as decimal(18, 4)), 0)
-                                                                 WHEN 3 THEN
-                                                                     cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4)) /
-                                                                     nullif(cast(ic2.itm_unit1_unit3 as decimal(18, 4)), 0)
-                                                                 ELSE cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4))
-                                                                 END
-                                                         ELSE 0
-                                                     END) AS month3_sales,
-
-                                                 SUM(
-                                                         CASE sd.itm_unit
-                                                             WHEN 1
-                                                                 THEN cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4))
-                                                             WHEN 2 THEN
-                                                                 cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4)) /
-                                                                 nullif(cast(ic2.itm_unit1_unit2 as decimal(18, 4)), 0)
-                                                             WHEN 3 THEN
-                                                                 cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4)) /
-                                                                 nullif(cast(ic2.itm_unit1_unit3 as decimal(18, 4)), 0)
-                                                             ELSE cast(isnull(sd.qnty, 0) - isnull(sd.itm_back, 0) as decimal(18, 4))
-                                                             END
-                                                 )        AS total_3_months_sales
-
-                                          FROM r_sales_trans_d sd
-                                                   INNER JOIN item_catalog ic2
-                                                              ON ic2.itm_id = sd.itm_id
-                                                   INNER JOIN r_sales_trans_h sh
-                                                              ON sd.sth_id = sh.sth_id
-                                                   INNER JOIN target_products tp
-                                                              ON tp.itm_id = sd.itm_id
-                                                   INNER JOIN target_stores ts
-                                                              ON ts.sto_id = sh.sto_id
-                                          WHERE sd.sec_insert_date >= dateadd(month,-3, getdate())
-                                            AND sd.sec_insert_date < getdate()
-                                          GROUP BY sd.itm_id,
-                                                   sh.sto_id)
-                           SELECT tp.itm_id AS [product_eplus_serial],
-    CAST(NULL AS varchar(50)) AS [item_code],
-    CAST(NULL AS nvarchar(255)) AS [item_name],
-    ts.sto_id AS [branch_id],
-    ISNULL(st.branch_stock_qty, 0) AS [branch_stock_qty],
-    ISNULL(sa.month1_sales, 0) AS [month1_sales],
-    ISNULL(sa.month2_sales, 0) AS [month2_sales],
-    ISNULL(sa.month3_sales, 0) AS [month3_sales],
-    ISNULL(sa.total_3_months_sales, 0) AS [total_3_months_sales]
-                           FROM target_products tp
-                               CROSS JOIN target_stores ts
-                               LEFT JOIN stock st
-                           ON st.itm_id = tp.itm_id
-                               AND st.sto_id = ts.sto_id
-                               LEFT JOIN sales sa
-                               ON sa.itm_id = tp.itm_id
-                               AND sa.sto_id = ts.sto_id
-                           ORDER BY
-                               tp.itm_id,
-                               ts.sto_id; \
-                           """
-
 
 class AbTransferHeader(models.Model):
     _inherit = "ab_transfer_header"
@@ -634,55 +506,170 @@ class AbTransferHeader(models.Model):
         if not branch_sql_ids or not product_serials:
             return {}
 
+        self._validate_smart_sales_cache_coverage()
+        store_by_sql_id = self._get_smart_cache_store_by_sql_id(branch_sql_ids)
+        store_ids = sorted(store.id for store in store_by_sql_id.values())
+        if not store_ids:
+            return {}
+
+        periods = self._get_smart_sales_cache_periods()
+        month1_sales = self._read_smart_cached_sales(
+            store_ids,
+            product_serials,
+            periods["month1_start"],
+            periods["month1_end"],
+        )
+        month2_sales = self._read_smart_cached_sales(
+            store_ids,
+            product_serials,
+            periods["month2_start"],
+            periods["month2_end"],
+        )
+        month3_sales = self._read_smart_cached_sales(
+            store_ids,
+            product_serials,
+            periods["month3_start"],
+            periods["month3_end"],
+        )
+        stock_by_key = self._read_smart_cached_stock(store_ids, product_serials)
+
         result = {}
-        product_chunk_size = self._get_smart_other_branches_product_chunk_size(branch_sql_ids)
-        with self.connect_eplus(
-                param_str="?",
-                autocommit=True,
-                propagate_error=True,
-        ) as conn:
-            with conn.cursor() as cursor:
-                for chunk in self._smart_chunks(product_serials, product_chunk_size):
-                    product_values = ", ".join(["(?)"] * len(chunk))
-                    store_values = ", ".join(["(?)"] * len(branch_sql_ids))
-                    cursor.execute(
-                        SMART_OTHER_BRANCHES_SQL.format(
-                            product_values=product_values,
-                            store_values=store_values,
-                        ),
-                        (*chunk, *branch_sql_ids),
-                    )
-                    for row in cursor.fetchall() or []:
-                        product_serial = self._smart_row_int(row, SMART_ROW_PRODUCT_SERIAL)
-                        if not product_serial:
-                            continue
-                        branch_stock_qty = self._smart_row_float(row, SMART_ROW_BRANCH_STOCK_QTY)
-                        month1_sales = self._smart_row_float(row, SMART_ROW_LAST_MONTH_SALES)
-                        month2_sales = self._smart_row_float(row, SMART_ROW_PREVIOUS_MONTH_SALES)
-                        month3_sales = self._smart_row_float(row, SMART_ROW_THIRD_MONTH_SALES)
-                        total_3_months_sales = self._smart_row_float(row, SMART_ROW_TOTAL_3_MONTHS_SALES)
-                        branch_need = self._calculate_smart_required_qty(
-                            total_3_months_sales,
-                            branch_stock_qty,
-                            self.smart_days,
-                            method=self.smart_stock_method,
-                            last_month_sales=month1_sales,
-                            previous_month_sales=month2_sales,
-                            third_month_sales=month3_sales,
-                        )
-                        context = result.setdefault(product_serial, {
-                            "required_qty": 0.0,
-                            "stock_qty": 0.0,
-                            "month1_sales": 0.0,
-                            "month2_sales": 0.0,
-                            "month3_sales": 0.0,
-                        })
-                        context["stock_qty"] += branch_stock_qty
-                        context["month1_sales"] += month1_sales
-                        context["month2_sales"] += month2_sales
-                        context["month3_sales"] += month3_sales
-                        if branch_need > 0:
-                            context["required_qty"] += branch_need
+        for product_serial in product_serials:
+            for store_id in store_ids:
+                key = (product_serial, store_id)
+                branch_stock_qty = stock_by_key.get(key, 0.0)
+                store_month1_sales = month1_sales.get(key, 0.0)
+                store_month2_sales = month2_sales.get(key, 0.0)
+                store_month3_sales = month3_sales.get(key, 0.0)
+                total_3_months_sales = store_month1_sales + store_month2_sales + store_month3_sales
+                branch_need = self._calculate_smart_required_qty(
+                    total_3_months_sales,
+                    branch_stock_qty,
+                    self.smart_days,
+                    method=self.smart_stock_method,
+                    last_month_sales=store_month1_sales,
+                    previous_month_sales=store_month2_sales,
+                    third_month_sales=store_month3_sales,
+                )
+                context = result.setdefault(product_serial, {
+                    "required_qty": 0.0,
+                    "stock_qty": 0.0,
+                    "month1_sales": 0.0,
+                    "month2_sales": 0.0,
+                    "month3_sales": 0.0,
+                })
+                context["stock_qty"] += branch_stock_qty
+                context["month1_sales"] += store_month1_sales
+                context["month2_sales"] += store_month2_sales
+                context["month3_sales"] += store_month3_sales
+                if branch_need > 0:
+                    context["required_qty"] += branch_need
+        return result
+
+    def _get_smart_sales_cache_periods(self):
+        self.ensure_one()
+        today = fields.Date.context_today(self)
+        month1_end = today - timedelta(days=1)
+        month1_start = month1_end - timedelta(days=29)
+        month2_end = month1_start - timedelta(days=1)
+        month2_start = month2_end - timedelta(days=29)
+        month3_end = month2_start - timedelta(days=1)
+        month3_start = month3_end - timedelta(days=29)
+        return {
+            "month1_start": month1_start,
+            "month1_end": month1_end,
+            "month2_start": month2_start,
+            "month2_end": month2_end,
+            "month3_start": month3_start,
+            "month3_end": month3_end,
+            "window_start": month3_start,
+            "window_end": month1_end,
+        }
+
+    def _validate_smart_sales_cache_coverage(self):
+        self.ensure_one()
+        periods = self._get_smart_sales_cache_periods()
+        start_date = periods["window_start"]
+        end_date = periods["window_end"]
+        self.env["ab_sales_per_day"].sudo()._ensure_sync_states(start_date, end_date)
+        states = self.env["ab_sales_per_day_sync_state"].sudo().search([
+            ("sale_date", ">=", start_date),
+            ("sale_date", "<=", end_date),
+            ("state", "=", "done"),
+        ])
+        done_dates = {
+            fields.Date.to_date(value)
+            for value in states.mapped("sale_date")
+        }
+        missing_dates = []
+        current = start_date
+        while current <= end_date:
+            if current not in done_dates:
+                missing_dates.append(current)
+            current += timedelta(days=1)
+
+        if missing_dates:
+            preview = ", ".join(fields.Date.to_string(day) for day in missing_dates[:5])
+            if len(missing_dates) > 5:
+                preview = _("%s, and %s more") % (preview, len(missing_dates) - 5)
+            raise UserError(
+                _(
+                    "Smart Transfer sales cache is not ready for other branches. "
+                    "Missing synced sales days: %s. Run the Sales Per Day sync first."
+                )
+                % preview
+            )
+
+    def _get_smart_cache_store_by_sql_id(self, branch_sql_ids):
+        stores = self.env["ab_store"].sudo().search([
+            ("eplus_serial", "in", branch_sql_ids),
+        ])
+        result = {}
+        for store in stores:
+            try:
+                store_sql_id = int(store.eplus_serial or 0)
+            except (TypeError, ValueError):
+                store_sql_id = 0
+            if store_sql_id and store_sql_id in branch_sql_ids:
+                result[store_sql_id] = store
+        return result
+
+    def _read_smart_cached_sales(self, store_ids, product_serials, start_date, end_date):
+        groups = self.env["ab_sales_per_day"].sudo().read_group(
+            [
+                ("store_id", "in", store_ids),
+                ("product_eplus_serial", "in", product_serials),
+                ("sale_date", ">=", start_date),
+                ("sale_date", "<=", end_date),
+            ],
+            ["sales_qty:sum"],
+            ["product_eplus_serial", "store_id"],
+            lazy=False,
+        )
+        result = {}
+        for group in groups:
+            product_serial = self._group_int(group.get("product_eplus_serial"))
+            store_id = self._group_many2one_id(group.get("store_id"))
+            if product_serial and store_id:
+                result[(product_serial, store_id)] = float(group.get("sales_qty", 0.0) or 0.0)
+        return result
+
+    def _read_smart_cached_stock(self, store_ids, product_serials):
+        groups = self.env["ab_sales_inventory"].sudo().read_group(
+            [
+                ("store_id", "in", store_ids),
+                ("product_eplus_serial", "in", product_serials),
+            ],
+            ["balance:sum"],
+            ["product_eplus_serial", "store_id"],
+            lazy=False,
+        )
+        result = {}
+        for group in groups:
+            product_serial = self._group_int(group.get("product_eplus_serial"))
+            store_id = self._group_many2one_id(group.get("store_id"))
+            if product_serial and store_id:
+                result[(product_serial, store_id)] = float(group.get("balance", 0.0) or 0.0)
         return result
 
     def _get_smart_other_branch_store_sql_ids(self):
@@ -962,6 +949,27 @@ class AbTransferHeader(models.Model):
             value = row[index]
         except (IndexError, TypeError):
             return 0
+        try:
+            return int(value or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    @staticmethod
+    def _group_int(value):
+        try:
+            if isinstance(value, (list, tuple)):
+                value = value[0]
+            return int(value or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    @staticmethod
+    def _group_many2one_id(value):
+        if isinstance(value, (list, tuple)) and value:
+            try:
+                return int(value[0] or 0)
+            except (TypeError, ValueError):
+                return 0
         try:
             return int(value or 0)
         except (TypeError, ValueError):
