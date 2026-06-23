@@ -1,6 +1,6 @@
 import math
 
-from odoo import fields, models, api
+from odoo import api, fields, models
 from odoo.tools.translate import _
 from odoo.exceptions import UserError
 from .ab_sales_header import PARAM_STR
@@ -44,6 +44,8 @@ class InventoryEplus(models.Model):
     _description = 'ab_sales_inventory'
 
     product_eplus_serial = fields.Integer(index=True)
+    product_id = fields.Many2one('ab_product', index=True, readonly=True)
+    product_code = fields.Char(index=True, readonly=True)
     store_id = fields.Many2one('ab_store', index=True)
     balance = fields.Float()
     default_price = fields.Float()
@@ -61,6 +63,101 @@ class InventoryEplus(models.Model):
                                 ON ab_sales_inventory (product_eplus_serial)
                                 WHERE store_id IS NULL AND balance > 0
                             """)
+        self.env.cr.execute("""
+                            CREATE INDEX IF NOT EXISTS ab_sales_inventory_product_store_bal_idx
+                                ON ab_sales_inventory (product_id, store_id)
+                                WHERE product_id IS NOT NULL AND balance > 0
+                            """)
+        self.env.cr.execute("""
+                            CREATE INDEX IF NOT EXISTS ab_sales_inventory_store_product_bal_idx
+                                ON ab_sales_inventory (store_id, product_id)
+                                WHERE product_id IS NOT NULL AND balance > 0
+                            """)
+        self.env.cr.execute("""
+                            CREATE INDEX IF NOT EXISTS ab_sales_inventory_product_code_idx
+                                ON ab_sales_inventory (product_code)
+                                WHERE product_code IS NOT NULL
+                            """)
+
+    @api.model
+    def _product_lookup_by_eplus_serial(self, product_serials):
+        serials = sorted({
+            int(serial)
+            for serial in product_serials
+            if serial
+        })
+        if not serials:
+            return {}
+
+        products = self.env['ab_product'].with_context(active_test=False).search(
+            [('eplus_serial', 'in', serials)],
+            order='eplus_serial, active desc, id',
+        )
+        products_by_serial = {}
+        for product in products:
+            serial = int(product.eplus_serial or 0)
+            if serial and serial not in products_by_serial:
+                products_by_serial[serial] = product
+        return products_by_serial
+
+    @api.model
+    def _product_sync_vals(self, product_serial, products_by_serial):
+        product = products_by_serial.get(int(product_serial or 0))
+        if not product:
+            return {
+                'product_id': False,
+                'product_code': False,
+            }
+        return {
+            'product_id': product.id,
+            'product_code': product.code or False,
+        }
+
+    @api.model
+    def _needs_product_sync(self, inventory_lines, product_vals):
+        target_product_id = product_vals.get('product_id') or False
+        target_product_code = product_vals.get('product_code') or False
+        return any(
+            line.product_id.id != target_product_id
+            or (line.product_code or False) != target_product_code
+            for line in inventory_lines
+        )
+
+    def _resync_empty_product_fields(self, domain):
+        inventory_lines = self.search(
+            list(domain or []) + [
+                ('product_eplus_serial', '!=', False),
+                '|',
+                ('product_id', '=', False),
+                ('product_code', '=', False),
+            ]
+        )
+        if not inventory_lines:
+            return 0
+
+        products_by_serial = self._product_lookup_by_eplus_serial(
+            inventory_lines.mapped('product_eplus_serial')
+        )
+        buckets = {}
+        for line in inventory_lines:
+            product_vals = self._product_sync_vals(line.product_eplus_serial, products_by_serial)
+            if not self._needs_product_sync(line, product_vals):
+                continue
+            key = (
+                product_vals.get('product_id') or False,
+                product_vals.get('product_code') or False,
+            )
+            buckets.setdefault(key, self.browse())
+            buckets[key] = buckets[key] | line
+
+        updated_count = 0
+        for (product_id, product_code), lines in buckets.items():
+            lines.write({
+                'product_id': product_id,
+                'product_code': product_code,
+            })
+            updated_count += len(lines)
+        return updated_count
 
     def btn_update_balance_total(self):
         eInv = self.env['ab_sales_inventory'].sudo()
@@ -70,7 +167,8 @@ class InventoryEplus(models.Model):
         has_bal_list = []
         try:
             if not store_eplus_serials:
-                self.search([]).write({'balance': 0})
+                eInv.search([]).write({'balance': 0})
+                eInv._resync_empty_product_fields([])
                 return
 
             def _chunks(seq, size):
@@ -92,6 +190,9 @@ class InventoryEplus(models.Model):
                             )
 
                     rows = sorted(totals_by_product.items(), key=lambda r: r[0])
+                    products_by_serial = eInv._product_lookup_by_eplus_serial(
+                        prod_eplus_ser for prod_eplus_ser, _balance in rows
+                    )
                     i = 1
                     for j, (prod_eplus_ser, balance) in enumerate(rows, 1):
                         if j % 1000 == 0:
@@ -105,21 +206,29 @@ class InventoryEplus(models.Model):
                             ('product_eplus_serial', '=', prod_eplus_ser),
                             ('store_id', '=', False),
                         ])
+                        product_vals = eInv._product_sync_vals(prod_eplus_ser, products_by_serial)
                         if not inv_lines:
                             inv_lines = eInv.create({
                                 'product_eplus_serial': prod_eplus_ser,
                                 'store_id': False,
                                 'balance': balance,
+                                **product_vals,
                             })
 
                         balances = inv_lines.mapped('balance')
+                        write_vals = {}
                         if any(not math.isclose(balance, b, abs_tol=0.01) for b in balances):
-                            inv_lines.write({'balance': balance})
+                            write_vals['balance'] = balance
+                        if eInv._needs_product_sync(inv_lines, product_vals):
+                            write_vals.update(product_vals)
+                        if write_vals:
+                            inv_lines.write(write_vals)
 
                     self.search([
                         ('product_eplus_serial', 'not in', has_bal_list),
                         ('store_id', '=', False),
                     ]).write({'balance': 0})
+                    eInv._resync_empty_product_fields([('store_id', '=', False)])
         except Exception as ex:
             _logger.error(repr(ex))
 
@@ -142,6 +251,7 @@ class InventoryEplus(models.Model):
 
         if not store_pairs:
             eInv.search([('store_id', '!=', False)]).write({'balance': 0})
+            eInv._resync_empty_product_fields([('store_id', '!=', False)])
             return
 
         def _chunks(seq, size):
@@ -180,6 +290,7 @@ class InventoryEplus(models.Model):
                                 balances_by_product[prod_eplus_ser] = balance
 
                             product_serials = sorted(balances_by_product.keys())
+                            products_by_serial = eInv._product_lookup_by_eplus_serial(product_serials)
                             existing_by_product = {}
                             for prod_chunk in _chunks(product_serials, 1000):
                                 existing_lines = eInv.search([
@@ -193,28 +304,39 @@ class InventoryEplus(models.Model):
                             updated_count = 0
                             for prod_eplus_ser, balance in balances_by_product.items():
                                 inv_line = existing_by_product.get(prod_eplus_ser)
+                                product_vals = eInv._product_sync_vals(prod_eplus_ser, products_by_serial)
                                 if not inv_line:
                                     created_vals.append({
                                         'product_eplus_serial': prod_eplus_ser,
                                         'store_id': store.id,
                                         'balance': balance,
+                                        **product_vals,
                                     })
                                     continue
 
+                                write_vals = {}
                                 if not math.isclose(balance, inv_line.balance, abs_tol=0.01):
-                                    inv_line.write({'balance': balance})
+                                    write_vals['balance'] = balance
+                                if eInv._needs_product_sync(inv_line, product_vals):
+                                    write_vals.update(product_vals)
+                                if write_vals:
+                                    inv_line.write(write_vals)
                                     updated_count += 1
 
                             if created_vals:
                                 eInv.create(created_vals)
+                            product_resynced_count = eInv._resync_empty_product_fields([
+                                ('store_id', '=', store.id),
+                            ])
 
                             _logger.info(
-                                "Inventory per store sync finished: %s (eplus=%s) products=%s created=%s updated=%s",
+                                "Inventory per store sync finished: %s (eplus=%s) products=%s created=%s updated=%s product_resynced=%s",
                                 store.display_name,
                                 store_eplus_serial,
                                 len(product_serials),
                                 len(created_vals),
                                 updated_count,
+                                product_resynced_count,
                             )
                             self.env.cr.commit()
                         except Exception as ex:
