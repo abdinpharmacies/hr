@@ -37,6 +37,9 @@
     'assets': {
         'web.assets_backend': [
             'ab_sales/static/src/js/many2one_search_more_f1.js',
+            'ab_sales/static/src/dashboard/**/*.js',
+            'ab_sales/static/src/dashboard/**/*.xml',
+            'ab_sales/static/src/dashboard/**/*.scss',
             'ab_sales/static/src/add_products/**/*.js',
             'ab_sales/static/src/add_products/**/*.xml',
             'ab_sales/static/src/add_products/**/*.scss',

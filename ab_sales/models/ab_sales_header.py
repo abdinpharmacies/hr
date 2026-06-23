@@ -1,7 +1,7 @@
 import logging
 import math
 import re
-from datetime import datetime
+from datetime import datetime, time
 from decimal import Decimal, ROUND_HALF_EVEN
 
 import json
@@ -521,6 +521,81 @@ class AbdinSalesHeader(models.Model):
                 pos_store_id=self.store_id.id if self.store_id else False,
                 pos_store_name=self.store_id.display_name if self.store_id else "",
             ),
+        }
+
+    @api.model
+    def get_sales_dashboard_payload(self):
+        today = fields.Date.context_today(self)
+        today_start = fields.Datetime.to_string(datetime.combine(today, time.min))
+
+        Header = self.env["ab_sales_header"]
+
+        pending_bills = Header.search_count([("status", "=", "pending")])
+        saved_bills_today = Header.search_count([
+            ("status", "=", "saved"),
+            ("write_date", ">=", today_start),
+        ])
+
+        return {
+            "updated_at": fields.Datetime.to_string(fields.Datetime.now()),
+            "quick_actions": [
+                {
+                    "key": "pos",
+                    "title": _("POS"),
+                    "icon": "fa-shopping-cart",
+                    "tone": "primary",
+                    "action": "ab_sales.ab_sales_pos_action",
+                },
+                {
+                    "key": "bill_wizard",
+                    "title": _("Bill Wizard"),
+                    "icon": "fa-magic",
+                    "tone": "teal",
+                    "action": "ab_sales.ab_sales_bill_wizard_action",
+                },
+                {
+                    "key": "sales_details",
+                    "title": _("Sales Details"),
+                    "icon": "fa-list",
+                    "tone": "slate",
+                    "action": "ab_sales.ab_sales_line_action",
+                },
+            ],
+            "metrics": [
+                {
+                    "key": "pending_bills",
+                    "label": _("Pending Bills"),
+                    "value": pending_bills,
+                    "icon": "fa-clock-o",
+                    "tone": "warning",
+                    "action": {
+                        "type": "ir.actions.act_window",
+                        "name": _("Pending Bills"),
+                        "res_model": "ab_sales_header",
+                        "view_mode": "list,form",
+                        "views": [[False, "list"], [False, "form"]],
+                        "domain": [["status", "=", "pending"]],
+                    },
+                },
+                {
+                    "key": "saved_bills_today",
+                    "label": _("Saved Bills Today"),
+                    "value": saved_bills_today,
+                    "icon": "fa-check-circle",
+                    "tone": "success",
+                    "action": {
+                        "type": "ir.actions.act_window",
+                        "name": _("Saved Bills Today"),
+                        "res_model": "ab_sales_header",
+                        "view_mode": "list,form",
+                        "views": [[False, "list"], [False, "form"]],
+                        "domain": [
+                            ["status", "=", "saved"],
+                            ["write_date", ">=", today_start],
+                        ],
+                    },
+                },
+            ],
         }
 
     def action_open_form_dialog(self):
