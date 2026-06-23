@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
-from datetime import timedelta
+from datetime import date, timedelta
+from unittest.mock import patch
 
 from odoo import fields
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase
 
 
@@ -68,3 +69,86 @@ class TestSalesPerDay(TransactionCase):
         ])
         self.assertEqual(len(states), 3)
         self.assertEqual(set(states.mapped("state")), {"pending"})
+
+    def test_claim_next_sync_state_uses_custom_rolling_days(self):
+        SalesPerDay = self.env["ab_sales_per_day"]
+        State = self.env["ab_sales_per_day_sync_state"]
+        window_start = date(2020, 1, 1)
+        window_end = date(2020, 1, 20)
+        State.create([
+            {
+                "sale_date": date(2020, 1, 5),
+                "state": "done",
+                "finished_at": "2020-01-05 00:00:00",
+            },
+            {
+                "sale_date": date(2020, 1, 15),
+                "state": "done",
+                "finished_at": "2020-01-15 00:00:00",
+            },
+        ])
+
+        with patch.object(self.env.cr, "commit", lambda: None):
+            state = SalesPerDay._claim_next_sync_state(
+                window_start,
+                window_end,
+                rolling_days=10,
+                allow_rolling=True,
+            )
+
+        self.assertEqual(fields.Date.to_date(state.sale_date), date(2020, 1, 15))
+        self.assertEqual(state.state, "running")
+
+    def test_claim_next_sync_state_force_resync_can_pick_done_day(self):
+        SalesPerDay = self.env["ab_sales_per_day"]
+        State = self.env["ab_sales_per_day_sync_state"]
+        sale_date = date(2020, 2, 1)
+        State.create({
+            "sale_date": sale_date,
+            "state": "done",
+            "finished_at": "2020-02-01 00:00:00",
+        })
+
+        with patch.object(self.env.cr, "commit", lambda: None):
+            state = SalesPerDay._claim_next_sync_state(
+                sale_date,
+                sale_date,
+                force_resync=True,
+                allow_rolling=False,
+            )
+
+        self.assertEqual(fields.Date.to_date(state.sale_date), sale_date)
+        self.assertEqual(state.state, "running")
+
+    def test_sync_wizard_rejects_today_and_future_dates(self):
+        today = fields.Date.context_today(self.env["ab_sales_per_day_sync_wizard"])
+        wizard = self.env["ab_sales_per_day_sync_wizard"].create({
+            "date_from": today,
+            "date_to": today,
+        })
+
+        with self.assertRaises(UserError):
+            wizard.action_sync_sales_per_day()
+
+    def test_sync_wizard_calls_sync_day_by_day(self):
+        Wizard = self.env["ab_sales_per_day_sync_wizard"]
+        SalesPerDay = self.env["ab_sales_per_day"]
+        date_from = date(2020, 3, 1)
+        date_to = date(2020, 3, 3)
+        calls = []
+
+        def fake_sync(self, start_date=False, end_date=False, force_resync=False, rolling_days=10):
+            calls.append((start_date, end_date, force_resync, rolling_days))
+            return True
+
+        wizard = Wizard.create({
+            "date_from": date_from,
+            "date_to": date_to,
+            "force_resync": True,
+        })
+        with patch.object(type(SalesPerDay), "cron_sync_next_sales_day", fake_sync):
+            wizard.action_sync_sales_per_day()
+
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(calls[0], (date_from, date_from, True, 10))
+        self.assertEqual(calls[2], (date_to, date_to, True, 10))

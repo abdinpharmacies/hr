@@ -1,5 +1,6 @@
 from . import ab_sales_inventory
 from . import ab_sales_per_day
+from . import ab_sales_per_day_sync_wizard
 from . import ab_sales_header
 from . import ab_replica_db_inherit
 from . import ab_sales_line

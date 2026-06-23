@@ -101,16 +101,34 @@ class AbSalesPerDay(models.Model):
         """)
 
     @api.model
-    def cron_sync_next_sales_day(self):
+    def cron_sync_next_sales_day(
+            self,
+            start_date=False,
+            end_date=False,
+            force_resync=False,
+            rolling_days=10,
+    ):
         self = self.sudo()
         today = fields.Date.context_today(self)
-        window_end = today - timedelta(days=1)
-        window_start = window_end - timedelta(days=89)
+        if start_date or end_date:
+            window_start = fields.Date.to_date(start_date or end_date)
+            window_end = fields.Date.to_date(end_date or start_date)
+            allow_rolling = False
+        else:
+            window_end = today - timedelta(days=1)
+            window_start = window_end - timedelta(days=89)
+            allow_rolling = True
         if window_start > window_end:
             return False
 
         self._ensure_sync_states(window_start, window_end)
-        state = self._claim_next_sync_state(window_start, window_end)
+        state = self._claim_next_sync_state(
+            window_start,
+            window_end,
+            force_resync=force_resync,
+            rolling_days=rolling_days,
+            allow_rolling=allow_rolling,
+        )
         if not state:
             return False
 
@@ -161,7 +179,14 @@ class AbSalesPerDay(models.Model):
             State.create(vals_list)
 
     @api.model
-    def _claim_next_sync_state(self, window_start, window_end):
+    def _claim_next_sync_state(
+            self,
+            window_start,
+            window_end,
+            force_resync=False,
+            rolling_days=10,
+            allow_rolling=True,
+    ):
         State = self.env["ab_sales_per_day_sync_state"].sudo()
         stale_before = fields.Datetime.now() - timedelta(hours=6)
         State.search([
@@ -173,23 +198,27 @@ class AbSalesPerDay(models.Model):
             "error_message": _("Sync was marked failed because the previous run became stale."),
         })
 
+        states = ("pending", "failed", "done") if force_resync else ("pending", "failed")
         self.env.cr.execute(
             """
             SELECT id
             FROM ab_sales_per_day_sync_state
             WHERE sale_date >= %s
               AND sale_date <= %s
-              AND state IN ('pending', 'failed')
-            ORDER BY sale_date
+              AND state = ANY(%s)
+            ORDER BY
+              CASE WHEN state IN ('pending', 'failed') THEN 0 ELSE 1 END,
+              sale_date
             FOR UPDATE SKIP LOCKED
             LIMIT 1
             """,
-            [window_start, window_end],
+            [window_start, window_end, list(states)],
         )
         row = self.env.cr.fetchone()
 
-        if not row:
-            rolling_start = window_end - timedelta(days=29)
+        if not row and allow_rolling:
+            rolling_days = max(1, int(rolling_days or 10))
+            rolling_start = window_end - timedelta(days=rolling_days - 1)
             self.env.cr.execute(
                 """
                 SELECT id
