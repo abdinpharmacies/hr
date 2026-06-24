@@ -208,7 +208,7 @@ class AbSalesPerDay(models.Model):
               AND state = ANY(%s)
             ORDER BY
               CASE WHEN state IN ('pending', 'failed') THEN 0 ELSE 1 END,
-              sale_date
+              sale_date DESC
             FOR UPDATE SKIP LOCKED
             LIMIT 1
             """,

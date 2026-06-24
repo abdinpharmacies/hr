@@ -99,6 +99,27 @@ class TestSalesPerDay(TransactionCase):
         self.assertEqual(fields.Date.to_date(state.sale_date), date(2020, 1, 15))
         self.assertEqual(state.state, "running")
 
+    def test_claim_next_sync_state_claims_pending_days_newest_first(self):
+        SalesPerDay = self.env["ab_sales_per_day"]
+        State = self.env["ab_sales_per_day_sync_state"]
+        window_start = date(2020, 1, 1)
+        window_end = date(2020, 1, 3)
+        State.create([
+            {"sale_date": date(2020, 1, 1), "state": "pending"},
+            {"sale_date": date(2020, 1, 2), "state": "pending"},
+            {"sale_date": date(2020, 1, 3), "state": "pending"},
+        ])
+
+        with patch.object(self.env.cr, "commit", lambda: None):
+            state = SalesPerDay._claim_next_sync_state(
+                window_start,
+                window_end,
+                allow_rolling=False,
+            )
+
+        self.assertEqual(fields.Date.to_date(state.sale_date), date(2020, 1, 3))
+        self.assertEqual(state.state, "running")
+
     def test_claim_next_sync_state_force_resync_can_pick_done_day(self):
         SalesPerDay = self.env["ab_sales_per_day"]
         State = self.env["ab_sales_per_day_sync_state"]
