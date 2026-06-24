@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
 
+from datetime import timedelta
+
+from odoo import fields
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests.common import TransactionCase
 
@@ -25,6 +28,7 @@ class TestAbSalesLead(TransactionCase):
         self.product = self.env["ab_product"].sudo().create({
             "product_card_id": self.product_card.id,
             "code": "LEAD-001",
+            "eplus_serial": 990001,
             "uom_category_id": self.uom_category.id,
             "uom_id": self.uom.id,
             "default_price": 15.0,
@@ -73,3 +77,56 @@ class TestAbSalesLead(TransactionCase):
         self.assertTrue(lead.with_user(user).read(["id"]))
         with self.assertRaises(AccessError):
             lead.with_user(user).write({"notes": "Updated by cashier."})
+
+    def test_pos_item_report_uses_inventory_and_last_30_days_sales(self):
+        other_store = self.env["ab_store"].sudo().create({
+            "name": "Lead Other Store",
+            "code": "LOS",
+        })
+        today = fields.Date.context_today(self.env["ab_sales_lead"])
+
+        Inventory = self.env["ab_sales_inventory"].sudo()
+        Inventory.create({
+            "product_eplus_serial": self.product.eplus_serial,
+            "store_id": self.store.id,
+            "balance": 0.0,
+        })
+        Inventory.create({
+            "product_eplus_serial": self.product.eplus_serial,
+            "store_id": other_store.id,
+            "balance": 12.0,
+        })
+
+        SalesPerDay = self.env["ab_sales_per_day"].sudo()
+        SalesPerDay.create({
+            "store_id": self.store.id,
+            "product_eplus_serial": self.product.eplus_serial,
+            "product_id": self.product.id,
+            "sale_date": today - timedelta(days=2),
+            "sales_qty": 5.0,
+        })
+        SalesPerDay.create({
+            "store_id": other_store.id,
+            "product_eplus_serial": self.product.eplus_serial,
+            "product_id": self.product.id,
+            "sale_date": today - timedelta(days=5),
+            "sales_qty": 2.0,
+        })
+        SalesPerDay.create({
+            "store_id": other_store.id,
+            "product_eplus_serial": self.product.eplus_serial,
+            "product_id": self.product.id,
+            "sale_date": today - timedelta(days=45),
+            "sales_qty": 100.0,
+        })
+
+        result = self.env["ab_sales_lead"].pos_item_report(self.product.id)
+        rows = result["rows"]
+
+        self.assertEqual([row["store_id"] for row in rows], [other_store.id, self.store.id])
+        self.assertEqual(rows[0]["balance"], 12.0)
+        self.assertEqual(rows[0]["last_30_days_sales"], 2.0)
+        self.assertEqual(rows[1]["balance"], 0.0)
+        self.assertEqual(rows[1]["last_30_days_sales"], 5.0)
+        self.assertEqual(result["total_balance"], 12.0)
+        self.assertEqual(result["total_last_30_days_sales"], 7.0)

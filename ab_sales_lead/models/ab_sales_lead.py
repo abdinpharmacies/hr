@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 
+from datetime import timedelta
+
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 
@@ -191,4 +193,84 @@ class AbSalesLead(models.Model):
             "id": record.id,
             "display_name": record.display_name,
             "message": _("Sales lead saved."),
+        }
+
+    @api.model
+    def pos_item_report(self, product_id=None):
+        try:
+            product_id = int(product_id or 0)
+        except Exception:
+            product_id = 0
+        product = self.env["ab_product"].browse(product_id).exists()
+        if not product:
+            raise ValidationError(_("Select a valid product."))
+
+        try:
+            product_serial = int(product.eplus_serial or 0)
+        except Exception:
+            product_serial = 0
+        if not product_serial:
+            return {
+                "rows": [],
+                "total_balance": 0.0,
+                "total_last_30_days_sales": 0.0,
+                "message": _("This product has no ePlus serial."),
+            }
+
+        today = fields.Date.context_today(self)
+        date_from = today - timedelta(days=29)
+
+        rows_by_store = {}
+        Inventory = self.env["ab_sales_inventory"]
+        inventory_lines = Inventory.search([
+            ("product_eplus_serial", "=", product_serial),
+            ("store_id", "!=", False),
+        ])
+        for line in inventory_lines:
+            store = line.store_id
+            if not store:
+                continue
+            bucket = rows_by_store.setdefault(store.id, {
+                "store_id": store.id,
+                "store_name": store.display_name,
+                "store_code": store.code or "",
+                "balance": 0.0,
+                "last_30_days_sales": 0.0,
+            })
+            bucket["balance"] += float(line.balance or 0.0)
+
+        SalesPerDay = self.env["ab_sales_per_day"]
+        sales_lines = SalesPerDay.search([
+            ("product_eplus_serial", "=", product_serial),
+            ("sale_date", ">=", date_from),
+            ("sale_date", "<=", today),
+        ])
+        for line in sales_lines:
+            store = line.store_id
+            if not store:
+                continue
+            bucket = rows_by_store.setdefault(store.id, {
+                "store_id": store.id,
+                "store_name": store.display_name,
+                "store_code": store.code or "",
+                "balance": 0.0,
+                "last_30_days_sales": 0.0,
+            })
+            bucket["last_30_days_sales"] += float(line.sales_qty or 0.0)
+
+        rows = sorted(
+            rows_by_store.values(),
+            key=lambda row: (
+                -float(row["balance"] or 0.0),
+                -float(row["last_30_days_sales"] or 0.0),
+                row["store_name"] or row["store_code"] or "",
+            ),
+        )
+        return {
+            "rows": rows,
+            "total_balance": sum(float(row["balance"] or 0.0) for row in rows),
+            "total_last_30_days_sales": sum(float(row["last_30_days_sales"] or 0.0) for row in rows),
+            "date_from": fields.Date.to_string(date_from),
+            "date_to": fields.Date.to_string(today),
+            "message": False,
         }

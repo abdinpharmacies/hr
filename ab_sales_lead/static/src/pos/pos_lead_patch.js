@@ -43,11 +43,18 @@ class AbSalesLeadPosDialog extends Component {
             neededDate: "",
             contactPreference: "phone",
             notes: "",
+            reportLoading: false,
+            reportLoaded: false,
+            reportRows: [],
+            reportTotals: {},
+            reportMessage: "",
+            reportStoreFilter: "",
             errors: {},
             saving: false,
         });
         this.setLeadType = this.setLeadType.bind(this);
         this.onFieldInput = this.onFieldInput.bind(this);
+        this.loadItemReport = this.loadItemReport.bind(this);
         this.save = this.save.bind(this);
         this.cancel = this.cancel.bind(this);
     }
@@ -55,6 +62,9 @@ class AbSalesLeadPosDialog extends Component {
     setLeadType(type) {
         this.state.leadType = type;
         this.state.errors = {};
+        if (type === "item_report") {
+            this.loadItemReport();
+        }
     }
 
     onFieldInput(field, value) {
@@ -66,6 +76,50 @@ class AbSalesLeadPosDialog extends Component {
 
     productTitle() {
         return this.props.productLabel(this.props.product);
+    }
+
+    reportRows() {
+        const filter = (this.state.reportStoreFilter || "").trim().toLowerCase();
+        const rows = this.state.reportRows || [];
+        if (!filter) {
+            return rows;
+        }
+        return rows.filter((row) => {
+            const storeName = (row.store_name || "").toLowerCase();
+            const storeCode = (row.store_code || "").toLowerCase();
+            return storeName.includes(filter) || storeCode.includes(filter);
+        });
+    }
+
+    async loadItemReport() {
+        if (this.state.reportLoading || this.state.reportLoaded) {
+            return;
+        }
+        const productId = this.props.product?.id;
+        if (!productId) {
+            return;
+        }
+        this.state.reportLoading = true;
+        this.state.reportMessage = "";
+        try {
+            const result = await this.orm.call("ab_sales_lead", "pos_item_report", [], {
+                product_id: productId,
+            });
+            this.state.reportRows = result?.rows || [];
+            this.state.reportTotals = {
+                total_balance: result?.total_balance || 0,
+                total_last_30_days_sales: result?.total_last_30_days_sales || 0,
+                date_from: result?.date_from || "",
+                date_to: result?.date_to || "",
+            };
+            this.state.reportMessage = result?.message || "";
+            this.state.reportLoaded = true;
+        } catch (err) {
+            this.state.reportMessage = err?.message || "Item report failed to load.";
+            this.notification.add(this.state.reportMessage, {type: "danger"});
+        } finally {
+            this.state.reportLoading = false;
+        }
     }
 
     _validate() {
