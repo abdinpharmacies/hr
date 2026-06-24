@@ -9,6 +9,11 @@ class AbSalesHeader(models.Model):
         self._raise_sales_prevented()
         return super().action_open_add_products()
 
+    @api.model
+    def get_sales_dashboard_payload(self):
+        self._raise_sales_prevented()
+        return super().get_sales_dashboard_payload()
+
     def action_open_form_dialog(self):
         self._raise_sales_prevented()
         return super().action_open_form_dialog()

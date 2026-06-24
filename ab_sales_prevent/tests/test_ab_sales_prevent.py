@@ -56,6 +56,30 @@ class TestAbSalesPrevent(TransactionCase):
         self._set_prevent_enabled(False)
         self.assertFalse(prevented_ids & set(menus._load_menus_blacklist()))
 
+    def test_dashboard_action_is_removed_from_sales_root_when_enabled(self):
+        menus = self.env["ir.ui.menu"]
+        root_menu = self.env.ref("ab_sales.sales_menu_root")
+        dashboard_action = self.env.ref("ab_sales.ab_sales_dashboard_action")
+
+        self._set_prevent_enabled(True)
+        menu_data = {
+            "action_model": "ir.actions.client",
+            "action_id": dashboard_action.id,
+            "action_path": False,
+        }
+        menus._sales_prevent_clear_dashboard_menu_action(menu_data, dashboard_action)
+        self.assertFalse(menu_data["action_model"])
+        self.assertFalse(menu_data["action_id"])
+
+        root_data = {
+            "children": [{
+                "id": root_menu.id,
+                "action": f"ir.actions.client,{dashboard_action.id}",
+            }],
+        }
+        menus._sales_prevent_clear_dashboard_root_action(root_data, root_menu, dashboard_action)
+        self.assertFalse(root_data["children"][0]["action"])
+
     def test_settings_toggle_updates_parameter(self):
         settings = self.env["res.config.settings"].create({
             "ab_sales_prevent_enabled": False,
@@ -97,3 +121,5 @@ class TestAbSalesPrevent(TransactionCase):
             self.env["ab_sales_cashier_api"].get_cashier_bootstrap()
         with self.assertRaises(AccessError):
             self.env["ab_sales_lead"].pos_item_report()
+        with self.assertRaises(AccessError):
+            self.env["ab_sales_header"].get_sales_dashboard_payload()
