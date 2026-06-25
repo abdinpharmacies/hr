@@ -39,6 +39,11 @@
                     <field name="total_cost"/>
                     <field name="is_submitted"/>
                     <field name="sent_at"/>
+                    <field name="sent_at"/>
+                    <field name="create_uid" optional="hide"/>
+                    <field name="create_date" optional="hide"/>
+                    <field name="write_uid" optional="hide"/>
+                    <field name="write_date" optional="hide"/>
                 </list>
             </field>
         </record>
