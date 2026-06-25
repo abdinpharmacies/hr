@@ -24,6 +24,7 @@ class AbTransferSmartLine(models.Model):
             ("expired", "Expired"),
             ("damaged", "Damaged"),
             ("wrong_balance", "Wrong Balance"),
+            ("dropout_coverage", "Dropout Coverage"),
         ],
         string="Exclusion Reason",
         copy=False,

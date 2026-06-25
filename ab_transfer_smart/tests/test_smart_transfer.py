@@ -103,6 +103,21 @@ class TestSmartTransfer(TransactionCase):
 
         self.assertEqual(defaults["smart_stock_method"], SMART_STOCK_METHOD_WEIGHTED)
 
+    def test_smart_wizard_source_defaults_match_transfer_header(self):
+        Wizard = self.env["ab_transfer_smart_wizard"]
+        Header = self.env["ab_transfer_header"]
+
+        wizard_defaults = Wizard.default_get(["from_store_id", "user_id", "company_id"])
+        header_defaults = Header.default_get(["from_store_id", "user_id", "company_id"])
+
+        self.assertEqual(
+            Wizard._get_allowed_source_store_domain(),
+            Header._get_allowed_source_store_domain(),
+        )
+        self.assertEqual(wizard_defaults.get("from_store_id"), header_defaults.get("from_store_id"))
+        self.assertEqual(wizard_defaults.get("user_id"), header_defaults.get("user_id"))
+        self.assertEqual(wizard_defaults.get("company_id"), header_defaults.get("company_id"))
+
     def test_calculate_smart_required_qty(self):
         header = self.env["ab_transfer_header"]
 
@@ -182,6 +197,16 @@ class TestSmartTransfer(TransactionCase):
 
         self.assertAlmostEqual(distribution_ratio, 0.46, places=5)
         self.assertAlmostEqual(distribution_ratio * 50, 23, places=5)
+
+    def test_destination_coverage_is_percentage_of_planned_qty(self):
+        header = self.env["ab_transfer_header"]
+
+        coverage = header._calculate_smart_destination_coverage(
+            planned_qty=100,
+            destination_stock_qty=80,
+        )
+
+        self.assertEqual(coverage, 80)
 
     def test_other_branch_store_sql_ids_fallback_uses_sale_stores(self):
         source = self._create_store_or_skip({
@@ -303,6 +328,42 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(len(header.smart_line_ids), 1)
         self.assertFalse(header.line_ids)
         self.assertEqual(header.smart_line_ids.product_id, product)
+
+    def test_apply_smart_transfer_rows_marks_dropout_coverage_lines_excluded(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-DROPOUT-P1", 99012, uom)
+        header.write({
+            "smart_stock_method": SMART_STOCK_METHOD_NORMAL,
+            "smart_dropout_coverage": 75,
+            "target_product_ids": [(6, 0, product.ids)],
+        })
+
+        with patch.object(
+                type(header),
+                "_get_smart_source_stock_by_product_serial",
+                return_value={99012: 50},
+        ), patch.object(
+                type(header),
+                "_get_smart_other_branches_context_by_serial",
+                return_value={},
+        ), patch.object(
+                type(header),
+                "_prepare_smart_line_vals",
+                return_value={
+                    "class_id": 502,
+                    "qty": 20,
+                    "expiry_date": fields.Date.today(),
+                    "uom_id": uom.id,
+                    "smart_source_stock_qty": 50,
+                },
+        ):
+            result = header._apply_smart_transfer_rows([
+                (99012, "P002", "Product", 8102, 80, 0, 0, 0, 150),
+            ])
+
+        self.assertEqual(result["dropout_excluded"], 1)
+        self.assertEqual(header.smart_line_ids.exclusion_reason, "dropout_coverage")
 
     def test_pre_submit_copies_only_non_excluded_smart_lines(self):
         header = self._create_smart_header()
@@ -469,3 +530,70 @@ class TestSmartTransfer(TransactionCase):
             header._get_smart_other_branches_context_by_serial({
                 9902: self.env["ab_product"].browse(),
             })
+
+    def test_other_branch_context_can_skip_sales_cache_after_warning_acceptance(self):
+        source = self._create_store_or_skip({
+            "name": "Smart Accepted Cache Source",
+            "code": "SMART-ACCEPT-SRC",
+            "eplus_serial": 411,
+            "allow_sale": True,
+        })
+        destination = self._create_store_or_skip({
+            "name": "Smart Accepted Cache Destination",
+            "code": "SMART-ACCEPT-DST",
+            "eplus_serial": 412,
+            "allow_sale": True,
+        })
+        other = self._create_store_or_skip({
+            "name": "Smart Accepted Cache Other",
+            "code": "SMART-ACCEPT-OTH",
+            "eplus_serial": 413,
+            "allow_sale": True,
+        })
+        header = self.env["ab_transfer_header"].new({
+            "from_store_id": source.id,
+            "to_store_id": destination.id,
+            "smart_days": 30,
+            "smart_stock_method": SMART_STOCK_METHOD_NORMAL,
+            "fair_store_ids": [(6, 0, other.ids)],
+        })
+
+        context = header.with_context(
+            skip_smart_sales_cache_coverage=True
+        )._get_smart_other_branches_context_by_serial({
+            9903: self.env["ab_product"].browse(),
+        })
+
+        self.assertIn(9903, context)
+
+    def test_smart_calculation_returns_persistent_warning_wizard_for_missing_cache(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-WARNING-P1", 99041, uom)
+        header.target_product_ids = [(6, 0, product.ids)]
+        missing_day = fields.Date.today() - timedelta(days=1)
+
+        with patch.object(
+                type(header),
+                "_validate_smart_source_connection",
+                return_value=None,
+        ), patch.object(
+                type(header),
+                "_get_smart_destination_server",
+                return_value="127.0.0.1",
+        ), patch.object(
+                type(header),
+                "_get_smart_other_branch_store_sql_ids",
+                return_value=[999],
+        ), patch.object(
+                type(header),
+                "_get_smart_missing_sales_cache_dates",
+                return_value=[missing_day],
+        ):
+            action = header.action_smart_transfer_calculation()
+
+        wizard = self.env["ab_transfer_smart_wizard"].browse(action["res_id"])
+        self.assertEqual(action["res_model"], "ab_transfer_smart_wizard")
+        self.assertEqual(wizard.target_mode, "single")
+        self.assertEqual(wizard.source_header_id, header)
+        self.assertIn(fields.Date.to_string(missing_day), wizard.sales_cache_warning_message)

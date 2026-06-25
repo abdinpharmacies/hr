@@ -165,6 +165,13 @@ class AbTransferHeader(models.Model):
         copy=False,
     )
 
+    smart_wizard_id = fields.Many2one(
+        "ab_transfer_smart_wizard",
+        string="Smart Wizard",
+        copy=False,
+        ondelete="set null",
+    )
+
     target_product_ids = fields.Many2many(
         comodel_name='ab_product',
         relation='ab_transfer_header_product_rel',
@@ -205,12 +212,24 @@ class AbTransferHeader(models.Model):
             "After planning, destination stock is deducted and the result is capped by source stock."
         ),
     )
+    smart_dropout_coverage = fields.Integer(
+        string="Dropout Coverage %",
+        default=0,
+        copy=False,
+        help="Exclude smart lines when destination stock covers this percentage of the planned quantity.",
+    )
 
     @api.constrains("smart_days")
     def _check_smart_days(self):
         for rec in self:
             if rec.smart_days < 1:
                 raise ValidationError(_("Smart days must be at least 1."))
+
+    @api.constrains("smart_dropout_coverage")
+    def _check_smart_dropout_coverage(self):
+        for rec in self:
+            if rec.smart_dropout_coverage < 0 or rec.smart_dropout_coverage > 100:
+                raise ValidationError(_("Dropout coverage must be between 0 and 100."))
 
     @api.constrains("target_product_ids")
     def _check_target_product_limit(self):
@@ -248,11 +267,42 @@ class AbTransferHeader(models.Model):
             "context": {"default_header_id": self.id},
         }
 
+    def action_open_smart_transfer_wizard(self):
+        self.ensure_one()
+        self._check_smart_group(SMART_GROUP_PURCHASE)
+        self._check_smart_stage(SMART_STAGE_PURCHASE_PREPARATION)
+        self._check_smart_not_submitted()
+        wizard = self.env["ab_transfer_smart_wizard"].create(
+            self._prepare_smart_transfer_wizard_vals()
+        )
+        return wizard._reopen_wizard_action()
+
+    def _prepare_smart_transfer_wizard_vals(self):
+        self.ensure_one()
+        return {
+            "target_mode": "batch",
+            "source_header_id": self.id,
+            "from_store_id": self.from_store_id.id,
+            "to_stores_id": [(6, 0, self.to_store_id.ids)],
+            "user_id": self.user_id.id,
+            "notes": self.notes,
+            "company_id": self.company_id.id,
+            "target_product_ids": [(6, 0, self.target_product_ids.ids)],
+            "fair_store_ids": [(6, 0, self.fair_store_ids.ids)],
+            "smart_product_domain": self.smart_product_domain or "[]",
+            "smart_days": self.smart_days,
+            "smart_stock_method": self.smart_stock_method,
+            "dropout_coverage": self.smart_dropout_coverage,
+        }
+
     def action_smart_transfer_calculation(self):
         self.ensure_one()
         self._check_smart_group(SMART_GROUP_PURCHASE)
         self._check_smart_stage(SMART_STAGE_PURCHASE_PREPARATION)
         self._validate_smart_transfer_header()
+        warning_action = self._get_smart_sales_cache_warning_action_if_needed()
+        if warning_action:
+            return warning_action
 
         destination_rows = self._fetch_destination_smart_rows()
         result = self._apply_smart_transfer_rows(destination_rows)
@@ -268,7 +318,8 @@ class AbTransferHeader(models.Model):
             _("Smart Transfer Calculation"),
             _(
                 "Smart transfer completed. Created: %(created)s, Updated: %(updated)s, "
-                "Skipped missing products: %(missing)s, Skipped no source stock: %(no_stock)s."
+                "Dropout excluded: %(dropout_excluded)s, Skipped missing products: %(missing)s, "
+                "Skipped no source stock: %(no_stock)s."
             )
             % result,
             "success",
@@ -557,6 +608,7 @@ class AbTransferHeader(models.Model):
         result = {
             "created": 0,
             "updated": 0,
+            "dropout_excluded": 0,
             "missing": 0,
             "no_stock": 0,
         }
@@ -613,6 +665,15 @@ class AbTransferHeader(models.Model):
                 continue
 
             existing_line = existing_lines_by_product.get(product.id)
+            if self._is_smart_dropout_coverage_excluded(
+                    required_context["planned_qty"],
+                    required_context["destination_stock_qty"],
+            ):
+                line_vals["exclusion_reason"] = "dropout_coverage"
+                result["dropout_excluded"] += 1
+            elif existing_line and existing_line.exclusion_reason == "dropout_coverage":
+                line_vals["exclusion_reason"] = False
+
             if existing_line:
                 existing_line.write(line_vals)
                 result["updated"] += 1
@@ -658,21 +719,26 @@ class AbTransferHeader(models.Model):
             previous_month_sales = self._smart_row_float(row, SMART_ROW_PREVIOUS_MONTH_SALES)
             third_month_sales = self._smart_row_float(row, SMART_ROW_THIRD_MONTH_SALES)
             total_3_months_sales = self._smart_row_float(row, SMART_ROW_TOTAL_3_MONTHS_SALES)
-            required_qty = self._calculate_smart_required_qty(
+            planned_qty = self._calculate_smart_planned_qty(
                 total_3_months_sales,
-                destination_stock_qty,
                 self.smart_days,
                 method=self.smart_stock_method,
                 last_month_sales=last_month_sales,
                 previous_month_sales=previous_month_sales,
                 third_month_sales=third_month_sales,
             )
+            required_qty = planned_qty - destination_stock_qty
             if required_qty <= 0:
                 continue
 
             required_context_by_serial[product_serial] = {
+                "planned_qty": planned_qty,
                 "required_qty": required_qty,
                 "destination_stock_qty": destination_stock_qty,
+                "destination_coverage": self._calculate_smart_destination_coverage(
+                    planned_qty,
+                    destination_stock_qty,
+                ),
                 "month1_sales": last_month_sales,
                 "month2_sales": previous_month_sales,
                 "month3_sales": third_month_sales,
@@ -746,6 +812,28 @@ class AbTransferHeader(models.Model):
                     context["required_qty"] += branch_need
         return result
 
+    def _get_smart_sales_cache_warning_action_if_needed(self):
+        self.ensure_one()
+        if self.env.context.get("skip_smart_sales_cache_coverage"):
+            return False
+        if not self._get_smart_other_branch_store_sql_ids():
+            return False
+
+        missing_dates = self._get_smart_missing_sales_cache_dates()
+        if not missing_dates:
+            return False
+
+        message = self._format_smart_sales_cache_warning_message(missing_dates)
+        wizard = self.env["ab_transfer_smart_wizard"].create({
+            **self._prepare_smart_transfer_wizard_vals(),
+            "target_mode": "single",
+            "to_stores_id": [(6, 0, self.to_store_id.ids)],
+            "allow_incomplete_sales_cache": False,
+            "sales_cache_warning_message": message,
+            "sales_cache_missing_days_count": len(missing_dates),
+        })
+        return wizard._reopen_wizard_action()
+
     def _get_smart_sales_cache_periods(self):
         self.ensure_one()
         today = fields.Date.context_today(self)
@@ -766,7 +854,7 @@ class AbTransferHeader(models.Model):
             "window_end": month1_end,
         }
 
-    def _validate_smart_sales_cache_coverage(self):
+    def _get_smart_missing_sales_cache_dates(self):
         self.ensure_one()
         periods = self._get_smart_sales_cache_periods()
         start_date = periods["window_start"]
@@ -787,18 +875,32 @@ class AbTransferHeader(models.Model):
             if current not in done_dates:
                 missing_dates.append(current)
             current += timedelta(days=1)
+        return missing_dates
 
+    @api.model
+    def _format_smart_sales_cache_warning_message(self, missing_dates):
+        missing_dates = missing_dates or []
+        preview = ", ".join(fields.Date.to_string(day) for day in missing_dates[:5])
+        if len(missing_dates) > 5:
+            preview = _("%s, and %s more") % (preview, len(missing_dates) - 5)
+        return _(
+            "Smart Transfer sales cache is not ready for other branches. "
+            "Missing synced sales days: %s. You can continue for workflow testing, "
+            "but smart quantities may be inaccurate."
+        ) % preview
+
+    def _validate_smart_sales_cache_coverage(self):
+        self.ensure_one()
+        missing_dates = self._get_smart_missing_sales_cache_dates()
         if missing_dates:
-            preview = ", ".join(fields.Date.to_string(day) for day in missing_dates[:5])
-            if len(missing_dates) > 5:
-                preview = _("%s, and %s more") % (preview, len(missing_dates) - 5)
-            raise UserError(
-                _(
-                    "Smart Transfer sales cache is not ready for other branches. "
-                    "Missing synced sales days: %s. Run the Sales Per Day sync first."
+            message = self._format_smart_sales_cache_warning_message(missing_dates)
+            if self.env.context.get("skip_smart_sales_cache_coverage"):
+                _logger.warning(
+                    "Smart transfer sales cache coverage was accepted with missing days: %s",
+                    ", ".join(fields.Date.to_string(day) for day in missing_dates[:5]),
                 )
-                % preview
-            )
+                return
+            raise UserError(message)
 
     def _get_smart_cache_store_by_sql_id(self, branch_sql_ids):
         stores = self.env["ab_store"].sudo().search([
@@ -1011,6 +1113,33 @@ class AbTransferHeader(models.Model):
             if self._dict_float(row, "qty") >= required_qty:
                 return row
         return max(rows, key=lambda row: self._dict_float(row, "qty"))
+
+    def _get_smart_dropout_coverage(self):
+        self.ensure_one()
+        context_coverage = self.env.context.get("smart_dropout_coverage")
+        if context_coverage is not None:
+            try:
+                return float(context_coverage or 0.0)
+            except (TypeError, ValueError):
+                return 0.0
+        return float(self.smart_dropout_coverage or 0.0)
+
+    def _is_smart_dropout_coverage_excluded(self, planned_qty, destination_stock_qty):
+        self.ensure_one()
+        dropout_coverage = self._get_smart_dropout_coverage()
+        if dropout_coverage <= 0.0:
+            return False
+        return self._calculate_smart_destination_coverage(
+            planned_qty,
+            destination_stock_qty,
+        ) >= dropout_coverage
+
+    @api.model
+    def _calculate_smart_destination_coverage(self, planned_qty, destination_stock_qty):
+        planned_qty = float(planned_qty or 0.0)
+        if planned_qty <= 0.0:
+            return 0.0
+        return (float(destination_stock_qty or 0.0) / planned_qty) * 100.0
 
     @api.model
     def _calculate_smart_required_qty(

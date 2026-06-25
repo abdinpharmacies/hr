@@ -1,0 +1,345 @@
+# -*- coding: utf-8 -*-
+
+from odoo import api, fields, models, _
+from odoo.exceptions import UserError, ValidationError
+
+
+class AbTransferSmartWizard(models.Model):
+    _name = "ab_transfer_smart_wizard"
+    _description = "Smart Transfer Wizard"
+    _order = "id desc"
+    _rec_name = "display_name"
+
+    display_name = fields.Char(
+        string="Name",
+        compute="_compute_display_name",
+    )
+    target_mode = fields.Selection(
+        selection=[
+            ("batch", "Batch"),
+            ("single", "Single Transfer"),
+        ],
+        default="batch",
+        required=True,
+        copy=False,
+    )
+    state = fields.Selection(
+        selection=[
+            ("draft", "Draft"),
+            ("done", "Done"),
+        ],
+        default="draft",
+        required=True,
+        copy=False,
+    )
+    source_header_id = fields.Many2one(
+        "ab_transfer_header",
+        string="Source Transfer",
+        copy=False,
+        ondelete="set null",
+    )
+    from_store_id = fields.Many2one(
+        "ab_store",
+        string="From Store",
+        domain=lambda self: self._get_allowed_source_store_domain(),
+        default=lambda self: self._default_from_store_id(),
+        required=True,
+    )
+    to_stores_id = fields.Many2many(
+        "ab_store",
+        "ab_transfer_smart_wizard_to_store_rel",
+        "wizard_id",
+        "store_id",
+        string="To Stores",
+        required=True,
+    )
+    user_id = fields.Many2one(
+        "ab_costcenter",
+        string="User",
+        default=lambda self: self._default_user_id(),
+        required=True,
+        readonly=True,
+    )
+    notes = fields.Char(
+        string="Notes",
+    )
+    company_id = fields.Many2one(
+        "res.company",
+        string="Company",
+        default=lambda self: self.env.company,
+        required=True,
+    )
+    target_product_ids = fields.Many2many(
+        "ab_product",
+        "ab_transfer_smart_wizard_product_rel",
+        "wizard_id",
+        "product_id",
+        string="Target Products",
+    )
+    fair_store_ids = fields.Many2many(
+        "ab_store",
+        "ab_transfer_smart_wizard_fair_store_rel",
+        "wizard_id",
+        "store_id",
+        string="Fair Stores",
+    )
+    smart_product_domain = fields.Char(
+        string="Product Filter",
+        default="[]",
+    )
+    smart_days = fields.Integer(
+        string="Smart Days",
+        default=60,
+        required=True,
+    )
+    smart_stock_method = fields.Selection(
+        selection=[
+            ("weighted", "طريقة الوزن"),
+            ("normal", "الطريقة العادية"),
+        ],
+        string="Stock Calculation Method",
+        default="weighted",
+        required=True,
+    )
+    dropout_coverage = fields.Integer(
+        string="Dropout Coverage %",
+        default=0,
+        help="Exclude smart lines when destination stock covers this percentage of the planned quantity.",
+    )
+    allow_incomplete_sales_cache = fields.Boolean(
+        string="Continue Without Complete Sales Cache",
+        copy=False,
+    )
+    sales_cache_warning_message = fields.Text(
+        string="Sales Cache Warning",
+        copy=False,
+        readonly=True,
+    )
+    sales_cache_missing_days_count = fields.Integer(
+        string="Missing Sales Cache Days",
+        copy=False,
+        readonly=True,
+    )
+    sales_cache_warning_accepted_by = fields.Many2one(
+        "res.users",
+        string="Warning Accepted By",
+        copy=False,
+        readonly=True,
+    )
+    sales_cache_warning_accepted_at = fields.Datetime(
+        string="Warning Accepted At",
+        copy=False,
+        readonly=True,
+    )
+    generated_header_ids = fields.One2many(
+        "ab_transfer_header",
+        "smart_wizard_id",
+        string="Generated Transfers",
+        copy=False,
+    )
+    generated_header_count = fields.Integer(
+        string="Generated Transfers",
+        compute="_compute_generated_header_count",
+    )
+
+    @api.depends("source_header_id")
+    def _compute_display_name(self):
+        for rec in self:
+            if rec.source_header_id:
+                rec.display_name = _("Smart Wizard for %s") % rec.source_header_id.display_name
+            elif rec.id:
+                rec.display_name = _("Smart Wizard %s") % rec.id
+            else:
+                rec.display_name = _("New Smart Wizard")
+
+    @api.depends("generated_header_ids")
+    def _compute_generated_header_count(self):
+        for rec in self:
+            rec.generated_header_count = len(rec.generated_header_ids)
+
+    @api.model
+    def _get_allowed_source_store_ids(self):
+        return self.env["ab_transfer_header"]._get_allowed_source_store_ids()
+
+    @api.model
+    def _get_allowed_source_store_domain(self):
+        return self.env["ab_transfer_header"]._get_allowed_source_store_domain()
+
+    @api.model
+    def _default_from_store_id(self):
+        return self.env["ab_transfer_header"]._default_from_store_id()
+
+    @api.model
+    def _default_user_id(self):
+        return self.env["ab_transfer_header"]._default_user_id()
+
+    @api.constrains("dropout_coverage")
+    def _check_dropout_coverage(self):
+        for rec in self:
+            if rec.dropout_coverage < 0 or rec.dropout_coverage > 100:
+                raise ValidationError(_("Dropout coverage must be between 0 and 100."))
+
+    @api.constrains("from_store_id", "to_stores_id")
+    def _check_to_stores(self):
+        for rec in self:
+            if rec.from_store_id and rec.from_store_id in rec.to_stores_id:
+                raise ValidationError(_("Source store cannot be one of the destination stores."))
+
+    def action_generate_transfers(self):
+        self.ensure_one()
+        self._validate_generation_values()
+        warning_action = self._get_sales_cache_warning_action()
+        if warning_action:
+            return warning_action
+
+        if self.target_mode == "single":
+            return self._action_run_single_header_calculation()
+        return self._action_generate_batch_transfers()
+
+    def action_accept_sales_cache_warning_and_generate(self):
+        self.ensure_one()
+        self.write({
+            "allow_incomplete_sales_cache": True,
+            "sales_cache_warning_accepted_by": self.env.user.id,
+            "sales_cache_warning_accepted_at": fields.Datetime.now(),
+        })
+        return self.action_generate_transfers()
+
+    def action_open_generated_transfers(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Generated Smart Transfers"),
+            "res_model": "ab_transfer_header",
+            "view_mode": "list,form",
+            "domain": [("id", "in", self.generated_header_ids.ids)],
+            "context": {"create": False},
+        }
+
+    def _validate_generation_values(self):
+        self.ensure_one()
+        if self.state == "done":
+            raise UserError(_("This wizard already generated transfers."))
+        if not self.to_stores_id:
+            raise UserError(_("Please select at least one destination store."))
+        if self.from_store_id in self.to_stores_id:
+            raise UserError(_("Source store cannot be one of the destination stores."))
+        if self.smart_days < 1:
+            raise UserError(_("Smart days must be at least 1."))
+        if not self.smart_stock_method:
+            raise UserError(_("Stock calculation method is required."))
+
+    def _get_sales_cache_warning_action(self):
+        self.ensure_one()
+        if self.allow_incomplete_sales_cache:
+            return False
+
+        missing_dates = self._get_missing_sales_cache_dates_for_destinations()
+        if not missing_dates:
+            return False
+
+        message = self.env["ab_transfer_header"]._format_smart_sales_cache_warning_message(
+            missing_dates
+        )
+        self.write({
+            "sales_cache_warning_message": message,
+            "sales_cache_missing_days_count": len(missing_dates),
+        })
+        return self._reopen_wizard_action()
+
+    def _get_missing_sales_cache_dates_for_destinations(self):
+        self.ensure_one()
+        missing_dates = set()
+        Header = self.env["ab_transfer_header"]
+        for destination in self.to_stores_id:
+            header = Header.new(self._prepare_header_probe_vals(destination))
+            if not header._get_smart_other_branch_store_sql_ids():
+                continue
+            missing_dates.update(header._get_smart_missing_sales_cache_dates())
+        return sorted(missing_dates)
+
+    def _prepare_header_probe_vals(self, destination):
+        self.ensure_one()
+        return {
+            "from_store_id": self.from_store_id.id,
+            "to_store_id": destination.id,
+            "user_id": self.user_id.id,
+            "company_id": self.company_id.id,
+            "smart_days": self.smart_days,
+            "smart_stock_method": self.smart_stock_method,
+            "smart_product_domain": self.smart_product_domain or "[]",
+            "fair_store_ids": [(6, 0, self.fair_store_ids.ids)],
+            "target_product_ids": [(6, 0, self.target_product_ids.ids)],
+        }
+
+    def _prepare_header_create_vals(self, destination):
+        self.ensure_one()
+        return {
+            "from_store_id": self.from_store_id.id,
+            "to_store_id": destination.id,
+            "user_id": self.user_id.id,
+            "notes": self.notes,
+            "company_id": self.company_id.id,
+            "smart_days": self.smart_days,
+            "smart_stock_method": self.smart_stock_method,
+            "smart_product_domain": self.smart_product_domain or "[]",
+            "smart_dropout_coverage": self.dropout_coverage,
+            "smart_wizard_id": self.id,
+            "target_product_ids": [(6, 0, self.target_product_ids.ids)],
+            "fair_store_ids": [(6, 0, self.fair_store_ids.ids)],
+        }
+
+    def _get_calculation_context(self):
+        self.ensure_one()
+        context = {
+            "smart_dropout_coverage": self.dropout_coverage,
+        }
+        if self.allow_incomplete_sales_cache:
+            context["skip_smart_sales_cache_coverage"] = True
+        return context
+
+    def _action_run_single_header_calculation(self):
+        self.ensure_one()
+        if not self.source_header_id:
+            raise UserError(_("Source transfer is required for single transfer calculation."))
+        self.source_header_id.with_context(**self._get_calculation_context()).action_smart_transfer_calculation()
+        self.write({"state": "done"})
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Smart Transfer"),
+            "res_model": "ab_transfer_header",
+            "res_id": self.source_header_id.id,
+            "view_mode": "form",
+        }
+
+    def _action_generate_batch_transfers(self):
+        self.ensure_one()
+        Header = self.env["ab_transfer_header"]
+        created_headers = Header.browse()
+        for destination in self.to_stores_id:
+            header = Header.create(self._prepare_header_create_vals(destination))
+            header.with_context(**self._get_calculation_context()).action_smart_transfer_calculation()
+            created_headers |= header
+
+        self.write({
+            "state": "done",
+        })
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Generated Smart Transfers"),
+            "res_model": "ab_transfer_header",
+            "view_mode": "list,form",
+            "domain": [("id", "in", created_headers.ids)],
+            "context": {"create": False},
+        }
+
+    def _reopen_wizard_action(self):
+        self.ensure_one()
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Smart Transfer Wizard"),
+            "res_model": self._name,
+            "res_id": self.id,
+            "view_mode": "form",
+            "target": "new",
+        }

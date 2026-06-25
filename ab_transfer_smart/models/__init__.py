@@ -2,4 +2,5 @@
 
 from . import ab_transfer_line
 from . import ab_transfer_smart_line
+from . import ab_transfer_smart_wizard
 from . import ab_transfer_header

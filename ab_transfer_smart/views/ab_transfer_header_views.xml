@@ -11,6 +11,12 @@
                     <attribute name="invisible">is_submitted or smart_stage != 'pre_submit'</attribute>
                 </xpath>
                 <xpath expr="//form/header/button[@name='action_submit']" position="before">
+                    <button name="action_open_smart_transfer_wizard"
+                            type="object"
+                            string="Multi Store Smart Transfer"
+                            class="btn-secondary"
+                            groups="ab_transfer_smart.group_transfer_smart_purchase"
+                            invisible="is_submitted or smart_stage != 'purchase_preparation'"/>
                     <button name="action_smart_transfer_calculation"
                             type="object"
                             string="Smart Transfer Calculation"
@@ -49,6 +55,8 @@
                     <field name="smart_days"
                            readonly="is_submitted or smart_stage != 'purchase_preparation'"/>
                     <field name="smart_stock_method"
+                           readonly="is_submitted or smart_stage != 'purchase_preparation'"/>
+                    <field name="smart_dropout_coverage"
                            readonly="is_submitted or smart_stage != 'purchase_preparation'"/>
                 </xpath>
                 <xpath expr="//field[@name='line_ids']/list/field[@name='qty']" position="after">
