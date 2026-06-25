@@ -7,6 +7,7 @@ from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase
 
 from odoo.addons.ab_transfer_smart.models.ab_transfer_header import (
+    SMART_STAGE_PURCHASE_PREPARATION,
     SMART_STAGE_PRE_SUBMIT,
     SMART_STAGE_STORE_REVISION,
     SMART_ROW_BRANCH_STOCK_QTY,
@@ -475,6 +476,36 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(refresh.call_args.args[0], header.to_store_id)
         self.assertEqual(action["params"]["type"], "success")
 
+    def test_header_calculation_returns_danger_after_cache_when_validation_fails(self):
+        header = self.env["ab_transfer_header"].new({
+            "smart_stage": SMART_STAGE_PURCHASE_PREPARATION,
+        })
+        calls = []
+
+        def refresh_cache(force=False):
+            calls.append("cache")
+            return {"stores": 1, "stock_rows": 0, "sales_rows": 0}
+
+        def validate_header():
+            calls.append("validate")
+            raise UserError("Source store is offline.")
+
+        with patch.object(
+                type(header),
+                "_refresh_smart_destination_cache",
+                side_effect=refresh_cache,
+        ), patch.object(
+                type(header),
+                "_validate_smart_transfer_header",
+                side_effect=validate_header,
+        ):
+            action = header.action_smart_transfer_calculation()
+
+        self.assertEqual(calls, ["cache", "validate"])
+        self.assertEqual(action["tag"], "display_notification")
+        self.assertEqual(action["params"]["type"], "danger")
+        self.assertIn("Source store is offline.", action["params"]["message"])
+
     def test_wizard_refresh_smart_cache_refreshes_all_destinations(self):
         source = self._create_store_or_skip({
             "name": "Smart Wizard Cache Source",
@@ -517,6 +548,103 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(refresh.call_args.kwargs["force"], True)
         self.assertEqual(refresh.call_args.args[0], wizard.to_stores_id)
         self.assertEqual(action["params"]["type"], "success")
+
+    def test_wizard_generate_ensures_cache_before_warning_check(self):
+        source = self._create_store_or_skip({
+            "name": "Smart Wizard Ensure Source",
+            "code": "SMART-WENS-SRC",
+            "eplus_serial": 8401,
+            "allow_sale": True,
+        })
+        destination = self._create_store_or_skip({
+            "name": "Smart Wizard Ensure Destination",
+            "code": "SMART-WENS-DST",
+            "eplus_serial": 8402,
+            "allow_sale": True,
+        })
+        user = self.env["ab_costcenter"].create({
+            "name": "Smart Wizard Ensure User",
+            "code": "SMARTWENSUSR",
+            "eplus_serial": 9301,
+        })
+        wizard = self.env["ab_transfer_smart_wizard"].create({
+            "from_store_id": source.id,
+            "to_stores_id": [(6, 0, destination.ids)],
+            "user_id": user.id,
+        })
+        calls = []
+
+        def ensure_cache():
+            calls.append("cache")
+            return {"stores": 1, "stock_rows": 0, "sales_rows": 0}
+
+        def warning_action():
+            calls.append("warning")
+            return {"type": "ir.actions.act_window", "name": "Warning"}
+
+        with patch.object(
+                type(wizard),
+                "_ensure_smart_destination_caches",
+                side_effect=ensure_cache,
+        ), patch.object(
+                type(wizard),
+                "_get_sales_cache_warning_action",
+                side_effect=warning_action,
+        ):
+            action = wizard.action_generate_transfers()
+
+        self.assertEqual(calls, ["cache", "warning"])
+        self.assertEqual(action["name"], "Warning")
+
+    def test_wizard_generate_returns_danger_after_cache_when_validation_fails(self):
+        wizard = self.env["ab_transfer_smart_wizard"].new({
+            "target_mode": "batch",
+        })
+        calls = []
+
+        def validate_values():
+            calls.append("validate_values")
+
+        def ensure_cache():
+            calls.append("cache")
+            return {"stores": 1, "stock_rows": 0, "sales_rows": 0}
+
+        def warning_action():
+            calls.append("warning")
+            return False
+
+        def validation_error_action():
+            calls.append("calculation_validation")
+            return {
+                "type": "ir.actions.client",
+                "tag": "display_notification",
+                "params": {
+                    "type": "danger",
+                    "message": "Source store is offline.",
+                },
+            }
+
+        with patch.object(
+                type(wizard),
+                "_validate_generation_values",
+                side_effect=validate_values,
+        ), patch.object(
+                type(wizard),
+                "_ensure_smart_destination_caches",
+                side_effect=ensure_cache,
+        ), patch.object(
+                type(wizard),
+                "_get_sales_cache_warning_action",
+                side_effect=warning_action,
+        ), patch.object(
+                type(wizard),
+                "_get_calculation_validation_error_action",
+                side_effect=validation_error_action,
+        ):
+            action = wizard.action_generate_transfers()
+
+        self.assertEqual(calls, ["validate_values", "cache", "warning", "calculation_validation"])
+        self.assertEqual(action["params"]["type"], "danger")
 
     def test_apply_dropout_button_updates_only_automatic_dropout_reasons(self):
         header = self._create_smart_header()
@@ -773,6 +901,15 @@ class TestSmartTransfer(TransactionCase):
         product = self._create_smart_product("SMART-WARNING-P1", 99041, uom)
         header.target_product_ids = [(6, 0, product.ids)]
         missing_day = fields.Date.today() - timedelta(days=1)
+        calls = []
+
+        def refresh_cache(force=False):
+            calls.append("cache")
+            return {"stores": 1, "stock_rows": 0, "sales_rows": 0}
+
+        def missing_sales_dates():
+            calls.append("warning")
+            return [missing_day]
 
         with patch.object(
                 type(header),
@@ -780,16 +917,21 @@ class TestSmartTransfer(TransactionCase):
                 return_value=None,
         ), patch.object(
                 type(header),
+                "_refresh_smart_destination_cache",
+                side_effect=refresh_cache,
+        ), patch.object(
+                type(header),
                 "_get_smart_other_branch_store_sql_ids",
                 return_value=[999],
         ), patch.object(
                 type(header),
                 "_get_smart_missing_sales_cache_dates",
-                return_value=[missing_day],
+                side_effect=missing_sales_dates,
         ):
             action = header.action_smart_transfer_calculation()
 
         wizard = self.env["ab_transfer_smart_wizard"].browse(action["res_id"])
+        self.assertEqual(calls, ["cache", "warning"])
         self.assertEqual(action["res_model"], "ab_transfer_smart_wizard")
         self.assertEqual(wizard.target_mode, "single")
         self.assertEqual(wizard.source_header_id, header)

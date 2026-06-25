@@ -225,12 +225,21 @@ class AbTransferHeader(models.Model):
         self.ensure_one()
         self._check_smart_group(SMART_GROUP_PURCHASE)
         self._check_smart_stage(SMART_STAGE_PURCHASE_PREPARATION)
-        self._validate_smart_transfer_header()
-        warning_action = self._get_smart_sales_cache_warning_action_if_needed()
-        if warning_action:
-            return warning_action
+        self._ensure_smart_destination_cache()
+        try:
+            self._validate_smart_transfer_header()
+            warning_action = self._get_smart_sales_cache_warning_action_if_needed()
+            if warning_action:
+                return warning_action
 
-        destination_rows = self._fetch_destination_smart_rows()
+            destination_rows = self._fetch_destination_smart_rows()
+        except UserError as error:
+            return self._smart_notification(
+                _("Smart Transfer Calculation"),
+                str(error),
+                "danger",
+            )
+
         result = self._apply_smart_transfer_rows(destination_rows)
 
         if not result["created"] and not result["updated"]:
@@ -478,7 +487,7 @@ class AbTransferHeader(models.Model):
 
     def _ensure_smart_destination_cache(self):
         self.ensure_one()
-        self._refresh_smart_destination_cache(force=False)
+        return self._refresh_smart_destination_cache(force=False)
 
     def _refresh_smart_destination_cache(self, force=False):
         self.ensure_one()

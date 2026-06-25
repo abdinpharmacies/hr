@@ -191,9 +191,13 @@ class AbTransferSmartWizard(models.Model):
     def action_generate_transfers(self):
         self.ensure_one()
         self._validate_generation_values()
+        self._ensure_smart_destination_caches()
         warning_action = self._get_sales_cache_warning_action()
         if warning_action:
             return warning_action
+        validation_error_action = self._get_calculation_validation_error_action()
+        if validation_error_action:
+            return validation_error_action
 
         if self.target_mode == "single":
             return self._action_run_single_header_calculation()
@@ -258,6 +262,32 @@ class AbTransferSmartWizard(models.Model):
             raise UserError(_("Smart days must be at least 1."))
         if not self.smart_stock_method:
             raise UserError(_("Stock calculation method is required."))
+
+    def _ensure_smart_destination_caches(self):
+        self.ensure_one()
+        return self.env["ab_transfer_smart_stock_cache"].sudo().refresh_stores_cache(
+            self.to_stores_id,
+            force=False,
+        )
+
+    def _get_calculation_validation_error_action(self):
+        self.ensure_one()
+        try:
+            if self.target_mode == "single":
+                if not self.source_header_id:
+                    raise UserError(_("Source transfer is required for single transfer calculation."))
+                self.source_header_id._validate_smart_transfer_header()
+            else:
+                Header = self.env["ab_transfer_header"]
+                for destination in self.to_stores_id:
+                    Header.new(self._prepare_header_probe_vals(destination))._validate_smart_transfer_header()
+        except UserError as error:
+            return self._smart_notification(
+                _("Smart Transfer Calculation"),
+                str(error),
+                "danger",
+            )
+        return False
 
     def _get_sales_cache_warning_action(self):
         self.ensure_one()
@@ -332,7 +362,11 @@ class AbTransferSmartWizard(models.Model):
         self.ensure_one()
         if not self.source_header_id:
             raise UserError(_("Source transfer is required for single transfer calculation."))
-        self.source_header_id.with_context(**self._get_calculation_context()).action_smart_transfer_calculation()
+        calculation_action = self.source_header_id.with_context(
+            **self._get_calculation_context()
+        ).action_smart_transfer_calculation()
+        if self._is_danger_notification(calculation_action):
+            return calculation_action
         self.write({"state": "done"})
         return {
             "type": "ir.actions.act_window",
@@ -348,7 +382,11 @@ class AbTransferSmartWizard(models.Model):
         created_headers = Header.browse()
         for destination in self.to_stores_id:
             header = Header.create(self._prepare_header_create_vals(destination))
-            header.with_context(**self._get_calculation_context()).action_smart_transfer_calculation()
+            calculation_action = header.with_context(
+                **self._get_calculation_context()
+            ).action_smart_transfer_calculation()
+            if self._is_danger_notification(calculation_action):
+                return calculation_action
             created_headers |= header
 
         self.write({
@@ -372,4 +410,26 @@ class AbTransferSmartWizard(models.Model):
             "res_id": self.id,
             "view_mode": "form",
             "target": "new",
+        }
+
+    @staticmethod
+    def _is_danger_notification(action):
+        return (
+            isinstance(action, dict)
+            and action.get("type") == "ir.actions.client"
+            and action.get("tag") == "display_notification"
+            and (action.get("params") or {}).get("type") == "danger"
+        )
+
+    @staticmethod
+    def _smart_notification(title, message, notification_type):
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": title,
+                "message": message,
+                "type": notification_type,
+                "sticky": False,
+            },
         }
