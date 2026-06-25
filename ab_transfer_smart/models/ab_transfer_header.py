@@ -141,6 +141,7 @@ SMART_TRANSFER_SQL = """
                          ic.itm_code; \
                      """
 
+
 class AbTransferHeader(models.Model):
     _inherit = "ab_transfer_header"
 
@@ -320,6 +321,27 @@ class AbTransferHeader(models.Model):
                 "Smart transfer completed. Created: %(created)s, Updated: %(updated)s, "
                 "Dropout excluded: %(dropout_excluded)s, Skipped missing products: %(missing)s, "
                 "Skipped no source stock: %(no_stock)s."
+            )
+            % result,
+            "success",
+        )
+
+    def action_smart_apply_dropout_coverage(self):
+        self.ensure_one()
+        self._check_smart_group(SMART_GROUP_PURCHASE)
+        self._check_smart_stage(SMART_STAGE_PURCHASE_PREPARATION)
+        self._check_smart_not_submitted()
+        if self.smart_dropout_coverage <= 0:
+            raise UserError(_("Set Dropout Coverage % before applying dropout."))
+        if not self.smart_line_ids:
+            raise UserError(_("There are no smart lines to apply dropout coverage to."))
+
+        result = self._apply_smart_dropout_coverage_to_lines()
+        return self._smart_notification(
+            _("Smart Transfer Dropout"),
+            _(
+                "Dropout coverage applied. Excluded: %(excluded)s, Cleared: %(cleared)s, "
+                "Manual exclusions kept: %(manual_kept)s."
             )
             % result,
             "success",
@@ -543,6 +565,7 @@ class AbTransferHeader(models.Model):
         destination_server = self._get_smart_destination_server()
         destination_store_sql_id = self._get_smart_destination_store_sql_id()
         product_serials = self._get_smart_target_product_serials_with_source_stock()
+        print(product_serials)
         if not product_serials:
             return []
 
@@ -1113,6 +1136,48 @@ class AbTransferHeader(models.Model):
             if self._dict_float(row, "qty") >= required_qty:
                 return row
         return max(rows, key=lambda row: self._dict_float(row, "qty"))
+
+    def _apply_smart_dropout_coverage_to_lines(self):
+        self.ensure_one()
+        result = {
+            "excluded": 0,
+            "cleared": 0,
+            "manual_kept": 0,
+        }
+        for line in self.smart_line_ids:
+            planned_qty = self._calculate_smart_line_planned_qty(line)
+            should_exclude = self._is_smart_dropout_coverage_excluded(
+                planned_qty,
+                line.smart_destination_stock_qty,
+            )
+            if should_exclude:
+                if not line.exclusion_reason:
+                    line.write({"exclusion_reason": "dropout_coverage"})
+                    result["excluded"] += 1
+                elif line.exclusion_reason != "dropout_coverage":
+                    result["manual_kept"] += 1
+                continue
+
+            if line.exclusion_reason == "dropout_coverage":
+                line.write({"exclusion_reason": False})
+                result["cleared"] += 1
+        return result
+
+    def _calculate_smart_line_planned_qty(self, smart_line):
+        self.ensure_one()
+        total_3_months_sales = (
+            float(smart_line.smart_month1_sales or 0.0)
+            + float(smart_line.smart_month2_sales or 0.0)
+            + float(smart_line.smart_month3_sales or 0.0)
+        )
+        return self._calculate_smart_planned_qty(
+            total_3_months_sales,
+            self.smart_days,
+            method=self.smart_stock_method,
+            last_month_sales=smart_line.smart_month1_sales,
+            previous_month_sales=smart_line.smart_month2_sales,
+            third_month_sales=smart_line.smart_month3_sales,
+        )
 
     def _get_smart_dropout_coverage(self):
         self.ensure_one()

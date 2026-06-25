@@ -23,6 +23,12 @@
                             class="btn-secondary"
                             groups="ab_transfer_smart.group_transfer_smart_purchase"
                             invisible="is_submitted or smart_stage != 'purchase_preparation'"/>
+                    <button name="action_smart_apply_dropout_coverage"
+                            type="object"
+                            string="Apply Dropout"
+                            class="btn-secondary"
+                            groups="ab_transfer_smart.group_transfer_smart_purchase"
+                            invisible="is_submitted or smart_stage != 'purchase_preparation'"/>
                     <button name="action_smart_to_store_preparation"
                             type="object"
                             string="Store Preparation"

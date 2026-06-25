@@ -208,6 +208,21 @@ class TestSmartTransfer(TransactionCase):
 
         self.assertEqual(coverage, 80)
 
+    def test_smart_line_planned_qty_uses_header_stock_method(self):
+        header = self.env["ab_transfer_header"].new({
+            "smart_days": 60,
+            "smart_stock_method": SMART_STOCK_METHOD_NORMAL,
+        })
+        line = self.env["ab_transfer_smart_line"].new({
+            "smart_month1_sales": 60,
+            "smart_month2_sales": 45,
+            "smart_month3_sales": 45,
+        })
+
+        planned_qty = header._calculate_smart_line_planned_qty(line)
+
+        self.assertEqual(planned_qty, 100)
+
     def test_other_branch_store_sql_ids_fallback_uses_sale_stores(self):
         source = self._create_store_or_skip({
             "name": "Smart Source",
@@ -364,6 +379,54 @@ class TestSmartTransfer(TransactionCase):
 
         self.assertEqual(result["dropout_excluded"], 1)
         self.assertEqual(header.smart_line_ids.exclusion_reason, "dropout_coverage")
+
+    def test_apply_dropout_button_updates_only_automatic_dropout_reasons(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        covered_product = self._create_smart_product("SMART-DROP-COVERED", 99051, uom)
+        uncovered_product = self._create_smart_product("SMART-DROP-UNCOVERED", 99052, uom)
+        manual_product = self._create_smart_product("SMART-DROP-MANUAL", 99053, uom)
+        header.write({
+            "smart_stock_method": SMART_STOCK_METHOD_NORMAL,
+            "smart_days": 60,
+            "smart_dropout_coverage": 75,
+        })
+
+        covered_line = self._create_smart_line(
+            header,
+            covered_product,
+            uom,
+            smart_destination_stock_qty=80,
+            smart_month1_sales=60,
+            smart_month2_sales=45,
+            smart_month3_sales=45,
+        )
+        uncovered_line = self._create_smart_line(
+            header,
+            uncovered_product,
+            uom,
+            exclusion_reason="dropout_coverage",
+            smart_destination_stock_qty=20,
+            smart_month1_sales=60,
+            smart_month2_sales=45,
+            smart_month3_sales=45,
+        )
+        manual_line = self._create_smart_line(
+            header,
+            manual_product,
+            uom,
+            exclusion_reason="expired",
+            smart_destination_stock_qty=80,
+            smart_month1_sales=60,
+            smart_month2_sales=45,
+            smart_month3_sales=45,
+        )
+
+        header.action_smart_apply_dropout_coverage()
+
+        self.assertEqual(covered_line.exclusion_reason, "dropout_coverage")
+        self.assertFalse(uncovered_line.exclusion_reason)
+        self.assertEqual(manual_line.exclusion_reason, "expired")
 
     def test_pre_submit_copies_only_non_excluded_smart_lines(self):
         header = self._create_smart_header()
