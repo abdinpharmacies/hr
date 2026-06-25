@@ -380,6 +380,104 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(result["dropout_excluded"], 1)
         self.assertEqual(header.smart_line_ids.exclusion_reason, "dropout_coverage")
 
+    def test_fetch_destination_smart_rows_reads_today_cache(self):
+        header = self._create_smart_header()
+        today = fields.Date.context_today(header)
+        self.env["ab_transfer_smart_stock_cache"].create({
+            "store_id": header.to_store_id.id,
+            "product_eplus_serial": 99061,
+            "stock_qty": 80,
+            "cache_date": today,
+        })
+        self.env["ab_transfer_smart_sales_cache"].create({
+            "store_id": header.to_store_id.id,
+            "product_eplus_serial": 99061,
+            "month1_sales": 30,
+            "month2_sales": 20,
+            "month3_sales": 10,
+            "total_3_months_sales": 60,
+            "cache_date": today,
+        })
+
+        with patch.object(
+                type(header),
+                "_get_smart_target_product_serials_with_source_stock",
+                return_value=[99061, 99062],
+        ), patch.object(
+                type(header),
+                "_ensure_smart_destination_cache",
+                return_value=None,
+        ):
+            rows = header._fetch_destination_smart_rows()
+
+        rows_by_serial = {row[SMART_ROW_PRODUCT_SERIAL]: row for row in rows}
+        self.assertEqual(rows_by_serial[99061][SMART_ROW_BRANCH_STOCK_QTY], 80)
+        self.assertEqual(rows_by_serial[99061][SMART_ROW_LAST_MONTH_SALES], 30)
+        self.assertEqual(rows_by_serial[99061][SMART_ROW_PREVIOUS_MONTH_SALES], 20)
+        self.assertEqual(rows_by_serial[99061][SMART_ROW_THIRD_MONTH_SALES], 10)
+        self.assertEqual(rows_by_serial[99061][SMART_ROW_TOTAL_3_MONTHS_SALES], 60)
+        self.assertEqual(rows_by_serial[99062][SMART_ROW_BRANCH_STOCK_QTY], 0)
+        self.assertEqual(rows_by_serial[99062][SMART_ROW_TOTAL_3_MONTHS_SALES], 0)
+
+    def test_header_refresh_destination_cache_forces_refresh(self):
+        header = self._create_smart_header()
+        StockCache = self.env["ab_transfer_smart_stock_cache"]
+
+        with patch.object(
+                type(StockCache),
+                "refresh_stores_cache",
+                return_value={"stores": 1, "stock_rows": 2, "sales_rows": 3},
+        ) as refresh:
+            action = header.action_smart_refresh_destination_cache()
+
+        refresh.assert_called_once()
+        self.assertEqual(refresh.call_args.kwargs["force"], True)
+        self.assertEqual(refresh.call_args.args[0], header.to_store_id)
+        self.assertEqual(action["params"]["type"], "success")
+
+    def test_wizard_refresh_smart_cache_refreshes_all_destinations(self):
+        source = self._create_store_or_skip({
+            "name": "Smart Wizard Cache Source",
+            "code": "SMART-WCACHE-SRC",
+            "eplus_serial": 8201,
+            "allow_sale": True,
+        })
+        destination_1 = self._create_store_or_skip({
+            "name": "Smart Wizard Cache Destination 1",
+            "code": "SMART-WCACHE-D1",
+            "eplus_serial": 8202,
+            "allow_sale": True,
+        })
+        destination_2 = self._create_store_or_skip({
+            "name": "Smart Wizard Cache Destination 2",
+            "code": "SMART-WCACHE-D2",
+            "eplus_serial": 8203,
+            "allow_sale": True,
+        })
+        user = self.env["ab_costcenter"].create({
+            "name": "Smart Wizard Cache User",
+            "code": "SMARTWCACHEUSR",
+            "eplus_serial": 9201,
+        })
+        wizard = self.env["ab_transfer_smart_wizard"].create({
+            "from_store_id": source.id,
+            "to_stores_id": [(6, 0, (destination_1 | destination_2).ids)],
+            "user_id": user.id,
+        })
+        StockCache = self.env["ab_transfer_smart_stock_cache"]
+
+        with patch.object(
+                type(StockCache),
+                "refresh_stores_cache",
+                return_value={"stores": 2, "stock_rows": 4, "sales_rows": 5},
+        ) as refresh:
+            action = wizard.action_refresh_smart_cache()
+
+        refresh.assert_called_once()
+        self.assertEqual(refresh.call_args.kwargs["force"], True)
+        self.assertEqual(refresh.call_args.args[0], wizard.to_stores_id)
+        self.assertEqual(action["params"]["type"], "success")
+
     def test_apply_dropout_button_updates_only_automatic_dropout_reasons(self):
         header = self._create_smart_header()
         uom = self._create_smart_uom()
@@ -640,10 +738,6 @@ class TestSmartTransfer(TransactionCase):
                 type(header),
                 "_validate_smart_source_connection",
                 return_value=None,
-        ), patch.object(
-                type(header),
-                "_get_smart_destination_server",
-                return_value="127.0.0.1",
         ), patch.object(
                 type(header),
                 "_get_smart_other_branch_store_sql_ids",

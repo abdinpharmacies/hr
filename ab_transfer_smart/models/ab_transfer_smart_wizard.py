@@ -1,7 +1,10 @@
 # -*- coding: utf-8 -*-
 
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
+
+
+SMART_GROUP_PURCHASE = "ab_transfer_smart.group_transfer_smart_purchase"
 
 
 class AbTransferSmartWizard(models.Model):
@@ -214,6 +217,33 @@ class AbTransferSmartWizard(models.Model):
             "view_mode": "list,form",
             "domain": [("id", "in", self.generated_header_ids.ids)],
             "context": {"create": False},
+        }
+
+    def action_refresh_smart_cache(self):
+        self.ensure_one()
+        if not self.env.user.has_group(SMART_GROUP_PURCHASE):
+            raise AccessError(_("You are not allowed to refresh smart transfer cache."))
+        if self.state == "done":
+            raise UserError(_("Done wizards cannot refresh smart cache."))
+        if not self.to_stores_id:
+            raise UserError(_("Please select at least one destination store."))
+        result = self.env["ab_transfer_smart_stock_cache"].sudo().refresh_stores_cache(
+            self.to_stores_id,
+            force=True,
+        )
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("Smart Transfer Cache"),
+                "message": _(
+                    "Smart cache refreshed. Stores: %(stores)s, Stock rows: %(stock_rows)s, "
+                    "Sales rows: %(sales_rows)s."
+                )
+                % result,
+                "type": "success",
+                "sticky": False,
+            },
         }
 
     def _validate_generation_values(self):

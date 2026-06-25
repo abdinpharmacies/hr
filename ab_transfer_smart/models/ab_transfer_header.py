@@ -51,97 +51,6 @@ SMART_TRANSFER_LINE_COPY_FIELDS = (
     "smart_distribution_ratio",
 )
 
-SMART_TRANSFER_SQL = """
-                     select ic.itm_id as [product_eplus_serial],
-    ic.itm_code as [item_code],
-    ic.itm_name_ar as [item_name],
-    st.sto_id as [branch_id],
-    st.stock_qty/ic.itm_unit1_unit3 as [branch_stock_qty],
-
-    isnull(sa.month1_sales,0) as [month1_sales],
-    isnull(sa.month2_sales,0) as [month2_sales],
-    isnull(sa.month3_sales,0) as [month3_sales],
-    isnull(sa.total_3_months_sales,0) as [total_3_months_sales]
-
-                     from (
-                         select
-                         itm_id, sto_id, sum (isnull(itm_qty, 0)) as stock_qty
-                         from Item_Class_Store
-                         where sto_id = ?
-                         and itm_id in ({product_placeholders})
-                         group by itm_id, sto_id
-                         ) st
-                         join item_catalog ic
-                     on ic.itm_id = st.itm_id
-                         left join (
-                         select
-                         sd.itm_id,
-                         sh.sto_id as sto_id,
-                         sum (case
-                         when sd.sec_insert_date >= dateadd(month,-1,getdate())
-                         and sd.sec_insert_date < getdate()
-                         then
-                         case sd.itm_unit
-                         when 1 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4))
-                         when 2 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4)) / nullif (cast (ic2.itm_unit1_unit2 as decimal (18,4)),0)
-                         when 3 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4)) / nullif (cast (ic2.itm_unit1_unit3 as decimal (18,4)),0)
-                         else cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4))
-                         end
-                         else 0
-                         end) as month1_sales,
-                         sum (case
-                         when sd.sec_insert_date >= dateadd(month,-2,getdate())
-                         and sd.sec_insert_date < dateadd(month,-1,getdate())
-                         then
-                         case sd.itm_unit
-                         when 1 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4))
-                         when 2 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4)) / nullif (cast (ic2.itm_unit1_unit2 as decimal (18,4)),0)
-                         when 3 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4)) / nullif (cast (ic2.itm_unit1_unit3 as decimal (18,4)),0)
-                         else cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4))
-                         end
-                         else 0
-                         end) as month2_sales,
-                         sum (case
-                         when sd.sec_insert_date >= dateadd(month,-3,getdate())
-                         and sd.sec_insert_date < dateadd(month,-2,getdate())
-                         then
-                         case sd.itm_unit
-                         when 1 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4))
-                         when 2 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4)) / nullif (cast (ic2.itm_unit1_unit2 as decimal (18,4)),0)
-                         when 3 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4)) / nullif (cast (ic2.itm_unit1_unit3 as decimal (18,4)),0)
-                         else cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4))
-                         end
-                         else 0
-                         end) as month3_sales,
-                         sum (
-                         case sd.itm_unit
-                         when 1 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4))
-                         when 2 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4)) / nullif (cast (ic2.itm_unit1_unit2 as decimal (18,4)),0)
-                         when 3 then cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4)) / nullif (cast (ic2.itm_unit1_unit3 as decimal (18,4)),0)
-                         else cast (isnull(sd.qnty,0) - isnull(sd.itm_back,0) as decimal (18,4))
-                         end
-                         ) as total_3_months_sales
-                         from sales_trans_d sd
-                         join item_catalog ic2
-                         on ic2.itm_id = sd.itm_id
-                         join sales_trans_h sh
-                         on sd.sth_id = sh.sth_id
-                         where sh.sto_id = ?
-                         and sd.itm_id in ({product_placeholders})
-                         and sd.sec_insert_date >= dateadd(month,-3,getdate())
-                         and sd.sec_insert_date < getdate()
-                         group by
-                         sd.itm_id,
-                         sh.sto_id
-                         ) sa
-                         on sa.itm_id = st.itm_id
-                         and sa.sto_id = st.sto_id
-
-                     order by
-                         ic.itm_code; \
-                     """
-
-
 class AbTransferHeader(models.Model):
     _inherit = "ab_transfer_header"
 
@@ -295,6 +204,22 @@ class AbTransferHeader(models.Model):
             "smart_stock_method": self.smart_stock_method,
             "dropout_coverage": self.smart_dropout_coverage,
         }
+
+    def action_smart_refresh_destination_cache(self):
+        self.ensure_one()
+        self._check_smart_group(SMART_GROUP_PURCHASE)
+        self._check_smart_stage(SMART_STAGE_PURCHASE_PREPARATION)
+        self._check_smart_not_submitted()
+        result = self._refresh_smart_destination_cache(force=True)
+        return self._smart_notification(
+            _("Smart Transfer Cache"),
+            _(
+                "Smart cache refreshed. Stores: %(stores)s, Stock rows: %(stock_rows)s, "
+                "Sales rows: %(sales_rows)s."
+            )
+            % result,
+            "success",
+        )
 
     def action_smart_transfer_calculation(self):
         self.ensure_one()
@@ -495,7 +420,6 @@ class AbTransferHeader(models.Model):
         self._get_ref_id(self.from_store_id, _("Source Store"))
         self._get_smart_destination_store_sql_id()
         self._validate_smart_source_connection()
-        self._get_smart_destination_server()
 
     def _get_smart_product_filter_domain(self):
         self.ensure_one()
@@ -528,27 +452,6 @@ class AbTransferHeader(models.Model):
                 cursor.execute("SELECT 1")
                 cursor.fetchone()
 
-    def _get_smart_destination_server(self):
-        self.ensure_one()
-        destination_store = self.to_store_id
-        destination_server = destination_store.ip1
-        if not destination_server:
-            raise UserError(
-                _("Destination store MSSQL server IP1 is missing: %s")
-                % destination_store.display_name
-            )
-        if not self.is_port_open(destination_server, port=1433, timeout=3):
-            _logger.warning(
-                "Smart transfer destination IP1 is not reachable: store=%s server=%s",
-                destination_store.display_name,
-                destination_server,
-            )
-            raise UserError(
-                _("Destination store MSSQL server IP1 is unreachable: %s")
-                % destination_server
-            )
-        return destination_server
-
     def _get_smart_destination_store_sql_id(self):
         self.ensure_one()
         destination_store = self.to_store_id
@@ -562,28 +465,73 @@ class AbTransferHeader(models.Model):
 
     def _fetch_destination_smart_rows(self):
         self.ensure_one()
-        destination_server = self._get_smart_destination_server()
         destination_store_sql_id = self._get_smart_destination_store_sql_id()
         product_serials = self._get_smart_target_product_serials_with_source_stock()
-        print(product_serials)
         if not product_serials:
             return []
 
+        self._ensure_smart_destination_cache()
+        return self._read_smart_destination_cache_rows(
+            product_serials,
+            destination_store_sql_id,
+        )
+
+    def _ensure_smart_destination_cache(self):
+        self.ensure_one()
+        self._refresh_smart_destination_cache(force=False)
+
+    def _refresh_smart_destination_cache(self, force=False):
+        self.ensure_one()
+        if not self.to_store_id:
+            raise UserError(_("Destination store is required."))
+        return self.env["ab_transfer_smart_stock_cache"].sudo().refresh_stores_cache(
+            self.to_store_id,
+            force=force,
+        )
+
+    def _read_smart_destination_cache_rows(self, product_serials, destination_store_sql_id):
+        self.ensure_one()
+        cache_date = fields.Date.context_today(self)
+        serials = sorted({int(serial) for serial in product_serials if serial})
+        if not serials:
+            return []
+
+        StockCache = self.env["ab_transfer_smart_stock_cache"].sudo()
+        SalesCache = self.env["ab_transfer_smart_sales_cache"].sudo()
+        stock_by_serial = {
+            int(line.product_eplus_serial): float(line.stock_qty or 0.0)
+            for line in StockCache.search([
+                ("store_id", "=", self.to_store_id.id),
+                ("cache_date", "=", cache_date),
+                ("product_eplus_serial", "in", serials),
+            ])
+        }
+        sales_by_serial = {
+            int(line.product_eplus_serial): line
+            for line in SalesCache.search([
+                ("store_id", "=", self.to_store_id.id),
+                ("cache_date", "=", cache_date),
+                ("product_eplus_serial", "in", serials),
+            ])
+        }
+
         rows = []
-        with self.connect_eplus(
-                server=destination_server,
-                param_str="?",
-                autocommit=True,
-                propagate_error=True,
-        ) as conn:
-            with conn.cursor() as cursor:
-                for chunk in self._smart_chunks(product_serials, 900):
-                    placeholders = ", ".join(["?"] * len(chunk))
-                    cursor.execute(
-                        SMART_TRANSFER_SQL.format(product_placeholders=placeholders),
-                        (destination_store_sql_id, *chunk, destination_store_sql_id, *chunk),
-                    )
-                    rows.extend(cursor.fetchall() or [])
+        for product_serial in serials:
+            sales_line = sales_by_serial.get(product_serial)
+            month1_sales = float(sales_line.month1_sales or 0.0) if sales_line else 0.0
+            month2_sales = float(sales_line.month2_sales or 0.0) if sales_line else 0.0
+            month3_sales = float(sales_line.month3_sales or 0.0) if sales_line else 0.0
+            rows.append((
+                product_serial,
+                "",
+                "",
+                destination_store_sql_id,
+                stock_by_serial.get(product_serial, 0.0),
+                month1_sales,
+                month2_sales,
+                month3_sales,
+                month1_sales + month2_sales + month3_sales,
+            ))
         return rows
 
     def _get_smart_target_product_serials_with_source_stock(self):
