@@ -10,6 +10,8 @@
         "ab_eplus_connect",
     ],
     "data": [
+        "security/security_groups.xml",
+        "security/ir.model.access.csv",
         "views/ab_transfer_header_views.xml",
     ],
     "installable": True,

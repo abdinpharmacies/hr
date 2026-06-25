@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
 from datetime import timedelta
+from unittest.mock import patch
 
 from odoo import fields
 from odoo.exceptions import UserError, ValidationError
 from odoo.tests.common import TransactionCase
 
 from odoo.addons.ab_transfer_smart.models.ab_transfer_header import (
+    SMART_STAGE_PRE_SUBMIT,
+    SMART_STAGE_STORE_REVISION,
     SMART_ROW_BRANCH_STOCK_QTY,
     SMART_ROW_LAST_MONTH_SALES,
     SMART_ROW_PREVIOUS_MONTH_SALES,
@@ -18,6 +21,16 @@ from odoo.addons.ab_transfer_smart.models.ab_transfer_header import (
 
 
 class TestSmartTransfer(TransactionCase):
+    def setUp(self):
+        super().setUp()
+        self.env.user.write({
+            "group_ids": [
+                (4, self.env.ref("ab_transfer_smart.group_transfer_smart_purchase").id),
+                (4, self.env.ref("ab_transfer_smart.group_trnasfer_smart_store_preparation").id),
+                (4, self.env.ref("ab_transfer_smart.group_trnasfer_smart_store_revision").id),
+            ],
+        })
+
     def _create_store_or_skip(self, vals):
         try:
             return self.env["ab_store"].create(vals)
@@ -25,6 +38,65 @@ class TestSmartTransfer(TransactionCase):
             if "Replication Database" in str(error):
                 self.skipTest("Replica database blocks creating ab_store test records.")
             raise
+
+    def _create_smart_uom(self):
+        category = self.env["ab_product_uom_category"].create({
+            "name": "Smart Transfer Test UOM",
+            "active": True,
+        })
+        return self.env["ab_product_uom"].create({
+            "name": "Smart Unit",
+            "category_id": category.id,
+            "factor": 1.0,
+        })
+
+    def _create_smart_product(self, code, eplus_serial, uom):
+        card = self.env["ab_product_card"].create({
+            "name": code,
+        })
+        return self.env["ab_product"].create({
+            "product_card_id": card.id,
+            "code": code,
+            "uom_category_id": uom.category_id.id,
+            "uom_id": uom.id,
+            "eplus_serial": eplus_serial,
+        })
+
+    def _create_smart_header(self):
+        source = self._create_store_or_skip({
+            "name": "Smart Copy Source",
+            "code": "SMART-COPY-SRC",
+            "eplus_serial": 8101,
+            "allow_sale": True,
+        })
+        destination = self._create_store_or_skip({
+            "name": "Smart Copy Destination",
+            "code": "SMART-COPY-DST",
+            "eplus_serial": 8102,
+            "allow_sale": True,
+        })
+        user = self.env["ab_costcenter"].create({
+            "name": "Smart Transfer User",
+            "code": "SMARTUSR",
+            "eplus_serial": 9101,
+        })
+        return self.env["ab_transfer_header"].create({
+            "from_store_id": source.id,
+            "to_store_id": destination.id,
+            "user_id": user.id,
+        })
+
+    def _create_smart_line(self, header, product, uom, **extra_vals):
+        vals = {
+            "header_id": header.id,
+            "product_id": product.id,
+            "class_id": extra_vals.pop("class_id", 1001),
+            "qty": extra_vals.pop("qty", 5),
+            "expiry_date": extra_vals.pop("expiry_date", fields.Date.today()),
+            "uom_id": uom.id,
+        }
+        vals.update(extra_vals)
+        return self.env["ab_transfer_smart_line"].create(vals)
 
     def test_weighted_method_is_default(self):
         defaults = self.env["ab_transfer_header"].default_get(["smart_stock_method"])
@@ -197,6 +269,100 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(header._smart_row_float(row, SMART_ROW_PREVIOUS_MONTH_SALES), 2)
         self.assertEqual(header._smart_row_float(row, SMART_ROW_THIRD_MONTH_SALES), 3)
         self.assertEqual(header._smart_row_float(row, SMART_ROW_TOTAL_3_MONTHS_SALES), 90)
+
+    def test_apply_smart_transfer_rows_creates_smart_line_not_transfer_line(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-STAGE-P1", 99011, uom)
+        header.target_product_ids = [(6, 0, product.ids)]
+
+        with patch.object(
+                type(header),
+                "_get_smart_source_stock_by_product_serial",
+                return_value={99011: 50},
+        ), patch.object(
+                type(header),
+                "_get_smart_other_branches_context_by_serial",
+                return_value={},
+        ), patch.object(
+                type(header),
+                "_prepare_smart_line_vals",
+                return_value={
+                    "class_id": 501,
+                    "qty": 7,
+                    "expiry_date": fields.Date.today(),
+                    "uom_id": uom.id,
+                    "smart_source_stock_qty": 50,
+                },
+        ):
+            result = header._apply_smart_transfer_rows([
+                (99011, "P001", "Product", 8102, 0, 90, 0, 0, 90),
+            ])
+
+        self.assertEqual(result["created"], 1)
+        self.assertEqual(len(header.smart_line_ids), 1)
+        self.assertFalse(header.line_ids)
+        self.assertEqual(header.smart_line_ids.product_id, product)
+
+    def test_pre_submit_copies_only_non_excluded_smart_lines(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        included_product = self._create_smart_product("SMART-INCLUDED", 99021, uom)
+        excluded_product = self._create_smart_product("SMART-EXCLUDED", 99022, uom)
+        header.write({"smart_stage": SMART_STAGE_STORE_REVISION})
+
+        self._create_smart_line(
+            header,
+            included_product,
+            uom,
+            class_id=601,
+            qty=8,
+            smart_source_stock_qty=20,
+        )
+        self._create_smart_line(
+            header,
+            excluded_product,
+            uom,
+            class_id=602,
+            qty=9,
+            exclusion_reason="expired",
+        )
+
+        header.action_smart_pre_submit()
+
+        self.assertEqual(header.smart_stage, SMART_STAGE_PRE_SUBMIT)
+        self.assertEqual(len(header.line_ids), 1)
+        self.assertEqual(header.line_ids.product_id, included_product)
+        self.assertEqual(header.line_ids.qty, 8)
+        self.assertEqual(header.line_ids.class_id, 601)
+        self.assertEqual(header.line_ids.smart_source_stock_qty, 20)
+
+    def test_pre_submit_updates_existing_transfer_line_for_product(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-UPDATE", 99031, uom)
+        header.write({"smart_stage": SMART_STAGE_STORE_REVISION})
+        self.env["ab_transfer_line"].create({
+            "header_id": header.id,
+            "product_id": product.id,
+            "class_id": 701,
+            "qty": 1,
+            "expiry_date": fields.Date.today(),
+            "uom_id": uom.id,
+        })
+        self._create_smart_line(
+            header,
+            product,
+            uom,
+            class_id=702,
+            qty=6,
+        )
+
+        header.action_smart_pre_submit()
+
+        self.assertEqual(len(header.line_ids), 1)
+        self.assertEqual(header.line_ids.class_id, 702)
+        self.assertEqual(header.line_ids.qty, 6)
 
     def test_other_branch_context_uses_cached_sales_and_calculates_need_per_store(self):
         source = self._create_store_or_skip({

@@ -4,7 +4,7 @@ import logging
 from datetime import timedelta
 
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
@@ -22,6 +22,34 @@ SMART_ROW_PREVIOUS_MONTH_SALES = 6
 SMART_ROW_THIRD_MONTH_SALES = 7
 SMART_ROW_TOTAL_3_MONTHS_SALES = 8
 SMART_TARGET_PRODUCT_LIMIT = 1000
+SMART_STAGE_PURCHASE_PREPARATION = "purchase_preparation"
+SMART_STAGE_STORE_PREPARATION = "store_preparation"
+SMART_STAGE_STORE_REVISION = "store_revision"
+SMART_STAGE_PRE_SUBMIT = "pre_submit"
+SMART_STAGE_SUBMIT = "submit"
+SMART_GROUP_PURCHASE = "ab_transfer_smart.group_transfer_smart_purchase"
+SMART_GROUP_STORE_PREPARATION = "ab_transfer_smart.group_trnasfer_smart_store_preparation"
+SMART_GROUP_STORE_REVISION = "ab_transfer_smart.group_trnasfer_smart_store_revision"
+SMART_TRANSFER_LINE_COPY_FIELDS = (
+    "class_id",
+    "qty",
+    "expiry_date",
+    "uom_id",
+    "smart_source_stock_qty",
+    "smart_qty_before_int",
+    "smart_destination_stock_qty",
+    "smart_month1_sales",
+    "smart_month2_sales",
+    "smart_month3_sales",
+    "smart_other_stores_stock_qty",
+    "smart_other_stores_month1_sales",
+    "smart_other_stores_month2_sales",
+    "smart_other_stores_month3_sales",
+    "smart_need_destination_store",
+    "smart_need_other_store",
+    "smart_total_need",
+    "smart_distribution_ratio",
+)
 
 SMART_TRANSFER_SQL = """
                      select ic.itm_id as [product_eplus_serial],
@@ -116,6 +144,27 @@ SMART_TRANSFER_SQL = """
 class AbTransferHeader(models.Model):
     _inherit = "ab_transfer_header"
 
+    smart_stage = fields.Selection(
+        selection=[
+            (SMART_STAGE_PURCHASE_PREPARATION, "Purchase Preparation"),
+            (SMART_STAGE_STORE_PREPARATION, "Store Preparation"),
+            (SMART_STAGE_STORE_REVISION, "Store Revision"),
+            (SMART_STAGE_PRE_SUBMIT, "Pre-Submit"),
+            (SMART_STAGE_SUBMIT, "Submit"),
+        ],
+        string="Smart Stage",
+        default=SMART_STAGE_PURCHASE_PREPARATION,
+        required=True,
+        copy=False,
+    )
+
+    smart_line_ids = fields.One2many(
+        "ab_transfer_smart_line",
+        "header_id",
+        string="Smart Lines",
+        copy=False,
+    )
+
     target_product_ids = fields.Many2many(
         comodel_name='ab_product',
         relation='ab_transfer_header_product_rel',
@@ -185,13 +234,13 @@ class AbTransferHeader(models.Model):
 
     def action_open_smart_transfer_lines(self):
         self.ensure_one()
-        list_view = self.env.ref("ab_transfer_smart.ab_transfer_line_view_list_smart_data")
-        form_view = self.env.ref("ab_transfer.ab_transfer_line_view_form")
-        search_view = self.env.ref("ab_transfer.ab_transfer_line_view_search")
+        list_view = self.env.ref("ab_transfer_smart.ab_transfer_smart_line_view_list")
+        form_view = self.env.ref("ab_transfer_smart.ab_transfer_smart_line_view_form")
+        search_view = self.env.ref("ab_transfer_smart.ab_transfer_smart_line_view_search")
         return {
             "type": "ir.actions.act_window",
             "name": _("Smart Transfer Data"),
-            "res_model": "ab_transfer_line",
+            "res_model": "ab_transfer_smart_line",
             "view_mode": "list,form",
             "views": [(list_view.id, "list"), (form_view.id, "form")],
             "search_view_id": search_view.id,
@@ -201,6 +250,8 @@ class AbTransferHeader(models.Model):
 
     def action_smart_transfer_calculation(self):
         self.ensure_one()
+        self._check_smart_group(SMART_GROUP_PURCHASE)
+        self._check_smart_stage(SMART_STAGE_PURCHASE_PREPARATION)
         self._validate_smart_transfer_header()
 
         destination_rows = self._fetch_destination_smart_rows()
@@ -222,6 +273,135 @@ class AbTransferHeader(models.Model):
             % result,
             "success",
         )
+
+    def action_smart_to_store_preparation(self):
+        self.ensure_one()
+        self._check_smart_group(SMART_GROUP_PURCHASE)
+        self._check_smart_stage(SMART_STAGE_PURCHASE_PREPARATION)
+        self._check_smart_not_submitted()
+        self.write({"smart_stage": SMART_STAGE_STORE_PREPARATION})
+        return self._smart_notification(
+            _("Smart Transfer Stage"),
+            _("Smart transfer moved to Store Preparation."),
+            "success",
+        )
+
+    def action_smart_to_store_revision(self):
+        self.ensure_one()
+        self._check_smart_group(SMART_GROUP_STORE_PREPARATION)
+        self._check_smart_stage(SMART_STAGE_STORE_PREPARATION)
+        self._check_smart_not_submitted()
+        self.write({"smart_stage": SMART_STAGE_STORE_REVISION})
+        return self._smart_notification(
+            _("Smart Transfer Stage"),
+            _("Smart transfer moved to Store Revision."),
+            "success",
+        )
+
+    def action_smart_pre_submit(self):
+        self.ensure_one()
+        self._check_smart_group(SMART_GROUP_STORE_REVISION)
+        self._check_smart_stage(SMART_STAGE_STORE_REVISION)
+        self._check_smart_not_submitted()
+        result = self._copy_smart_lines_to_transfer_lines()
+        self.write({"smart_stage": SMART_STAGE_PRE_SUBMIT})
+        return self._smart_notification(
+            _("Smart Transfer Pre-Submit"),
+            _(
+                "Pre-submit completed. Created: %(created)s, Updated: %(updated)s, "
+                "Excluded: %(excluded)s."
+            )
+            % result,
+            "success",
+        )
+
+    def action_submit(self):
+        self.ensure_one()
+        if not self.is_submitted:
+            self._check_smart_group(SMART_GROUP_STORE_REVISION)
+            self._check_smart_stage(SMART_STAGE_PRE_SUBMIT)
+
+        previous_stage = self.smart_stage
+        if not self.is_submitted and self.smart_stage != SMART_STAGE_SUBMIT:
+            self.write({"smart_stage": SMART_STAGE_SUBMIT})
+
+        try:
+            return super().action_submit()
+        except Exception:
+            if not self.is_submitted and self.smart_stage != previous_stage:
+                self.write({"smart_stage": previous_stage})
+            raise
+
+    def _check_smart_group(self, group_xmlid):
+        if not self.env.user.has_group(group_xmlid):
+            raise AccessError(_("You are not allowed to perform this smart transfer action."))
+
+    def _check_smart_stage(self, expected_stage):
+        self.ensure_one()
+        if self.smart_stage != expected_stage:
+            raise UserError(
+                _("This action is only allowed in the %(stage)s stage.")
+                % {"stage": self._get_smart_stage_label(expected_stage)}
+            )
+
+    def _check_smart_not_submitted(self):
+        self.ensure_one()
+        if self.is_submitted:
+            raise UserError(_("Submitted transfers cannot be edited."))
+
+    def _get_smart_stage_label(self, stage):
+        selection = dict(self._fields["smart_stage"].selection)
+        return selection.get(stage, stage)
+
+    def _copy_smart_lines_to_transfer_lines(self):
+        self.ensure_one()
+        smart_lines = self.smart_line_ids
+        eligible_lines = smart_lines.filtered(lambda line: not line.exclusion_reason)
+        excluded_count = len(smart_lines) - len(eligible_lines)
+        if not eligible_lines:
+            raise UserError(_("There are no eligible smart lines to pre-submit."))
+
+        existing_lines_by_product = {
+            line.product_id.id: line
+            for line in self.line_ids
+            if line.product_id
+        }
+        result = {
+            "created": 0,
+            "updated": 0,
+            "excluded": excluded_count,
+        }
+
+        for smart_line in eligible_lines:
+            vals = self._prepare_transfer_line_vals_from_smart_line(smart_line)
+            existing_line = existing_lines_by_product.get(smart_line.product_id.id)
+            if existing_line:
+                existing_line.write(vals)
+                result["updated"] += 1
+                continue
+
+            new_line = self.env["ab_transfer_line"].create(vals)
+            existing_lines_by_product[smart_line.product_id.id] = new_line
+            result["created"] += 1
+
+        return result
+
+    def _prepare_transfer_line_vals_from_smart_line(self, smart_line):
+        self.ensure_one()
+        vals = {
+            "header_id": self.id,
+            "product_id": smart_line.product_id.id,
+        }
+        target_fields = self.env["ab_transfer_line"]._fields
+        for field_name in SMART_TRANSFER_LINE_COPY_FIELDS:
+            if field_name not in smart_line._fields or field_name not in target_fields:
+                continue
+            field = smart_line._fields[field_name]
+            value = smart_line[field_name]
+            if field.type == "many2one":
+                value = value.id
+            vals[field_name] = value
+        return vals
 
     def _validate_smart_transfer_header(self):
         self.ensure_one()
@@ -370,7 +550,7 @@ class AbTransferHeader(models.Model):
         )
         existing_lines_by_product = {
             line.product_id.id: line
-            for line in self.line_ids
+            for line in self.smart_line_ids
             if line.product_id
         }
 
@@ -437,7 +617,7 @@ class AbTransferHeader(models.Model):
                 existing_line.write(line_vals)
                 result["updated"] += 1
             else:
-                new_line = self.env["ab_transfer_line"].create({
+                new_line = self.env["ab_transfer_smart_line"].create({
                     **line_vals,
                     "header_id": self.id,
                     "product_id": product.id,
@@ -811,7 +991,7 @@ class AbTransferHeader(models.Model):
 
     def _get_source_inventory_rows(self, product):
         self.ensure_one()
-        line = self.env["ab_transfer_line"].new({
+        line = self.env["ab_transfer_smart_line"].new({
             "header_id": self.id,
             "product_id": product.id,
             "uom_id": product.uom_id.id if product.uom_id else False,
