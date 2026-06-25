@@ -8,10 +8,14 @@
                 <search string="Smart Stock Cache">
                     <field name="cache_date"/>
                     <field name="store_id"/>
+                    <field name="product_code"/>
+                    <field name="product_id"/>
                     <field name="product_eplus_serial"/>
                     <separator/>
                     <filter name="group_by_cache_date" string="Cache Date" context="{'group_by': 'cache_date'}"/>
                     <filter name="group_by_store" string="Store" context="{'group_by': 'store_id'}"/>
+                    <filter name="group_by_product" string="Product" context="{'group_by': 'product_id'}"/>
+                    <filter name="group_by_product_code" string="Product Code" context="{'group_by': 'product_code'}"/>
                     <filter name="group_by_product_serial" string="Product Serial"
                             context="{'group_by': 'product_eplus_serial'}"/>
                 </search>
@@ -25,7 +29,9 @@
                 <list string="Smart Stock Cache" create="0" edit="0" delete="0">
                     <field name="cache_date"/>
                     <field name="store_id"/>
-                    <field name="product_eplus_serial"/>
+                    <field name="product_code"/>
+                    <field name="product_id"/>
+                    <field name="product_eplus_serial" optional="hide"/>
                     <field name="stock_qty" sum="Stock Quantity"/>
                     <field name="create_date" optional="hide"/>
                     <field name="write_date" optional="hide"/>
@@ -45,6 +51,8 @@
                                 <field name="store_id"/>
                             </group>
                             <group>
+                                <field name="product_code"/>
+                                <field name="product_id"/>
                                 <field name="product_eplus_serial"/>
                                 <field name="stock_qty"/>
                             </group>
@@ -68,10 +76,14 @@
                 <search string="Smart Sales Cache">
                     <field name="cache_date"/>
                     <field name="store_id"/>
+                    <field name="product_code"/>
+                    <field name="product_id"/>
                     <field name="product_eplus_serial"/>
                     <separator/>
                     <filter name="group_by_cache_date" string="Cache Date" context="{'group_by': 'cache_date'}"/>
                     <filter name="group_by_store" string="Store" context="{'group_by': 'store_id'}"/>
+                    <filter name="group_by_product" string="Product" context="{'group_by': 'product_id'}"/>
+                    <filter name="group_by_product_code" string="Product Code" context="{'group_by': 'product_code'}"/>
                     <filter name="group_by_product_serial" string="Product Serial"
                             context="{'group_by': 'product_eplus_serial'}"/>
                 </search>
@@ -85,7 +97,9 @@
                 <list string="Smart Sales Cache" create="0" edit="0" delete="0">
                     <field name="cache_date"/>
                     <field name="store_id"/>
-                    <field name="product_eplus_serial"/>
+                    <field name="product_code"/>
+                    <field name="product_id"/>
+                    <field name="product_eplus_serial" optional="hide"/>
                     <field name="month1_sales" sum="Month 1 Sales"/>
                     <field name="month2_sales" sum="Month 2 Sales"/>
                     <field name="month3_sales" sum="Month 3 Sales"/>
@@ -106,6 +120,8 @@
                             <group>
                                 <field name="cache_date"/>
                                 <field name="store_id"/>
+                                <field name="product_code"/>
+                                <field name="product_id"/>
                                 <field name="product_eplus_serial"/>
                             </group>
                             <group>

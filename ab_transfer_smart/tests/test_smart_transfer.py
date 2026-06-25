@@ -419,6 +419,46 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(rows_by_serial[99062][SMART_ROW_BRANCH_STOCK_QTY], 0)
         self.assertEqual(rows_by_serial[99062][SMART_ROW_TOTAL_3_MONTHS_SALES], 0)
 
+    def test_smart_cache_product_fields_resolve_from_eplus_serial(self):
+        store = self._create_store_or_skip({
+            "name": "Smart Product Cache Store",
+            "code": "SMART-PROD-CACHE",
+            "eplus_serial": 8301,
+            "allow_sale": True,
+        })
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-CACHE-PRODUCT", 99101, uom)
+        today = fields.Date.context_today(self.env["ab_transfer_smart_stock_cache"])
+
+        stock_cache = self.env["ab_transfer_smart_stock_cache"].create({
+            "store_id": store.id,
+            "product_eplus_serial": 99101,
+            "stock_qty": 10,
+            "cache_date": today,
+        })
+        sales_cache = self.env["ab_transfer_smart_sales_cache"].create({
+            "store_id": store.id,
+            "product_eplus_serial": 99101,
+            "month1_sales": 3,
+            "month2_sales": 2,
+            "month3_sales": 1,
+            "total_3_months_sales": 6,
+            "cache_date": today,
+        })
+        missing_product_cache = self.env["ab_transfer_smart_stock_cache"].create({
+            "store_id": store.id,
+            "product_eplus_serial": 99102,
+            "stock_qty": 5,
+            "cache_date": today,
+        })
+
+        self.assertEqual(stock_cache.product_id, product)
+        self.assertEqual(stock_cache.product_code, product.code)
+        self.assertEqual(sales_cache.product_id, product)
+        self.assertEqual(sales_cache.product_code, product.code)
+        self.assertFalse(missing_product_cache.product_id)
+        self.assertFalse(missing_product_cache.product_code)
+
     def test_header_refresh_destination_cache_forces_refresh(self):
         header = self._create_smart_header()
         StockCache = self.env["ab_transfer_smart_stock_cache"]

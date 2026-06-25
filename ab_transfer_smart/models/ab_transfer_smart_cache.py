@@ -81,6 +81,40 @@ class AbTransferSmartCacheTools:
             raise UserError(_("Store is required."))
         return store
 
+    @api.depends("product_eplus_serial")
+    def _compute_product_fields(self):
+        product_serials = sorted({
+            self._safe_int(record.product_eplus_serial)
+            for record in self
+            if record.product_eplus_serial
+        })
+        products_by_serial = self._get_products_by_eplus_serial(product_serials)
+        for record in self:
+            product = products_by_serial.get(self._safe_int(record.product_eplus_serial))
+            record.product_id = product.id if product else False
+            record.product_code = product.code if product else False
+
+    @api.model
+    def _get_products_by_eplus_serial(self, product_serials):
+        serials = sorted({
+            self._safe_int(product_serial)
+            for product_serial in product_serials
+            if product_serial
+        })
+        if not serials:
+            return {}
+
+        products = self.env["ab_product"].with_context(active_test=False).search(
+            [("eplus_serial", "in", serials)],
+            order="eplus_serial, active desc, id",
+        )
+        products_by_serial = {}
+        for product in products:
+            product_serial = self._safe_int(product.eplus_serial)
+            if product_serial and product_serial not in products_by_serial:
+                products_by_serial[product_serial] = product
+        return products_by_serial
+
 
 class AbTransferSmartStockCache(AbTransferSmartCacheTools, models.Model):
     _name = "ab_transfer_smart_stock_cache"
@@ -98,6 +132,21 @@ class AbTransferSmartStockCache(AbTransferSmartCacheTools, models.Model):
     product_eplus_serial = fields.Integer(
         string="Product EPlus Serial",
         required=True,
+        index=True,
+    )
+    product_id = fields.Many2one(
+        "ab_product",
+        string="Product",
+        compute="_compute_product_fields",
+        store=True,
+        readonly=True,
+        index=True,
+    )
+    product_code = fields.Char(
+        string="Product Code",
+        compute="_compute_product_fields",
+        store=True,
+        readonly=True,
         index=True,
     )
     stock_qty = fields.Float(
@@ -238,6 +287,21 @@ class AbTransferSmartSalesCache(AbTransferSmartCacheTools, models.Model):
     product_eplus_serial = fields.Integer(
         string="Product EPlus Serial",
         required=True,
+        index=True,
+    )
+    product_id = fields.Many2one(
+        "ab_product",
+        string="Product",
+        compute="_compute_product_fields",
+        store=True,
+        readonly=True,
+        index=True,
+    )
+    product_code = fields.Char(
+        string="Product Code",
+        compute="_compute_product_fields",
+        store=True,
+        readonly=True,
         index=True,
     )
     month1_sales = fields.Float(
