@@ -30,6 +30,7 @@ SALES_PER_DAY_SQL = """
     FROM r_sales_trans_d sd WITH (NOLOCK)
     INNER JOIN r_sales_trans_h sh WITH (NOLOCK)
         ON sd.sth_id = sh.sth_id
+        AND sd.std_stock_id = sh.sto_id
     INNER JOIN item_catalog ic WITH (NOLOCK)
         ON ic.itm_id = sd.itm_id
     WHERE sd.sec_insert_date >= ?
