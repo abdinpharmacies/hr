@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from datetime import timedelta
 
-from odoo import fields, models, _
+from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
 
@@ -22,6 +22,18 @@ class AbSalesPerDaySyncWizard(models.TransientModel):
         default=True,
         help="Refresh days that were already synced successfully.",
     )
+
+    @api.model
+    def cron_sync_last_90_sales_per_day(self):
+        today = fields.Date.context_today(self)
+        date_to = today - timedelta(days=1)
+        date_from = date_to - timedelta(days=89)
+        wizard = self.sudo().create({
+            "date_from": date_from,
+            "date_to": date_to,
+            "force_resync": True,
+        })
+        return wizard.action_sync_sales_per_day()
 
     def action_sync_sales_per_day(self):
         self.ensure_one()

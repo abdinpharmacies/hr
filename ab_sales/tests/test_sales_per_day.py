@@ -173,3 +173,23 @@ class TestSalesPerDay(TransactionCase):
         self.assertEqual(len(calls), 3)
         self.assertEqual(calls[0], (date_from, date_from, True, 10))
         self.assertEqual(calls[2], (date_to, date_to, True, 10))
+
+    def test_cron_sync_last_90_sales_per_day_uses_refresh_window(self):
+        Wizard = self.env["ab_sales_per_day_sync_wizard"]
+        today = fields.Date.context_today(Wizard)
+        expected_date_to = today - timedelta(days=1)
+        expected_date_from = expected_date_to - timedelta(days=89)
+        calls = []
+
+        def fake_action(self):
+            calls.append((
+                fields.Date.to_date(self.date_from),
+                fields.Date.to_date(self.date_to),
+                self.force_resync,
+            ))
+            return True
+
+        with patch.object(type(Wizard), "action_sync_sales_per_day", fake_action):
+            Wizard.cron_sync_last_90_sales_per_day()
+
+        self.assertEqual(calls, [(expected_date_from, expected_date_to, True)])

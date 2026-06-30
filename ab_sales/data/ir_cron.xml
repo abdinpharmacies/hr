@@ -21,6 +21,16 @@
             <field name="state">code</field>
             <field name="code">model.cron_sync_next_sales_day()</field>
         </record>
+        <record id="ir_cron_refresh_sales_per_day_last_90_days" model="ir.cron">
+            <field name="name">Sales: Refresh Sales Per Day Last 90 Days</field>
+            <field name="active" eval="True"/>
+            <field name="user_id" ref="base.user_root"/>
+            <field name="interval_number" eval="1"/>
+            <field name="interval_type">days</field>
+            <field name="model_id" ref="model_ab_sales_per_day_sync_wizard"/>
+            <field name="state">code</field>
+            <field name="code">model.cron_sync_last_90_sales_per_day()</field>
+        </record>
         <record id="ir_cron_sync_sales_status_from_store" model="ir.cron">
             <field name="name">Sales: Sync Pending Status From Store</field>
             <field name="active" eval="True"/>
