@@ -1205,7 +1205,10 @@ class AbTransferHeader(models.Model):
 
     @api.model
     def _calculate_smart_integer_qty(self, qty):
-        return int(max(float(qty or 0.0), 0.0))
+        qty = max(float(qty or 0.0), 0.0)
+        if 0.0 < qty < 1.0:
+            return 1
+        return int(qty)
 
     @api.model
     def _calculate_smart_distribution_ratio(

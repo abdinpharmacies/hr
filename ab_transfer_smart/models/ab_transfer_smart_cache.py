@@ -15,6 +15,7 @@ SMART_DESTINATION_STOCK_SQL = """
     FROM Item_Class_Store
     WHERE sto_id = ?
     GROUP BY itm_id, sto_id
+    HAVING SUM(ISNULL(itm_qty, 0)) <> 0
 """
 
 SMART_DESTINATION_SALES_QTY_EXPR = """
@@ -217,7 +218,7 @@ class AbTransferSmartStockCache(AbTransferSmartCacheTools, models.Model):
                 "cache_date": cache_date,
             }
             for product_serial, stock_qty in rows.items()
-            if product_serial
+            if product_serial and float(stock_qty or 0.0) != 0.0
         ]
         if vals_list:
             self.create(vals_list)
@@ -253,8 +254,9 @@ class AbTransferSmartStockCache(AbTransferSmartCacheTools, models.Model):
                     cursor.execute(SMART_DESTINATION_STOCK_SQL, (store_sql_id,))
                     for product_serial, _store_sql_id, stock_qty in cursor.fetchall() or []:
                         product_serial = self._safe_int(product_serial)
-                        if product_serial:
-                            stock_by_product[product_serial] = float(stock_qty or 0.0)
+                        stock_qty = float(stock_qty or 0.0)
+                        if product_serial and stock_qty != 0.0:
+                            stock_by_product[product_serial] = stock_qty
             return stock_by_product
         except Exception as error:
             _logger.exception("Smart transfer stock cache refresh failed: store=%s", store.display_name)

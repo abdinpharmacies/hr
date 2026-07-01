@@ -188,6 +188,18 @@ class TestSmartTransfer(TransactionCase):
 
         self.assertEqual(header._calculate_smart_integer_qty(distributed_qty), 23)
 
+    def test_integer_qty_uses_one_for_positive_distribution_below_one(self):
+        header = self.env["ab_transfer_header"]
+
+        distributed_qty = header._calculate_smart_distributed_qty(
+            destination_required_qty=1,
+            other_branches_required_qty=100,
+            source_stock_qty=50,
+        )
+
+        self.assertLess(distributed_qty, 1)
+        self.assertEqual(header._calculate_smart_integer_qty(distributed_qty), 1)
+
     def test_distribution_ratio_recreates_integer_qty_from_source_stock(self):
         header = self.env["ab_transfer_header"]
 
@@ -419,6 +431,36 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(rows_by_serial[99061][SMART_ROW_TOTAL_3_MONTHS_SALES], 60)
         self.assertEqual(rows_by_serial[99062][SMART_ROW_BRANCH_STOCK_QTY], 0)
         self.assertEqual(rows_by_serial[99062][SMART_ROW_TOTAL_3_MONTHS_SALES], 0)
+
+    def test_stock_cache_refresh_skips_zero_balance_rows(self):
+        store = self._create_store_or_skip({
+            "name": "Smart Nonzero Stock Cache Store",
+            "code": "SMART-NONZERO-CACHE",
+            "eplus_serial": 8302,
+            "allow_sale": True,
+        })
+        StockCache = self.env["ab_transfer_smart_stock_cache"]
+
+        with patch.object(
+                type(StockCache),
+                "_fetch_store_stock_rows",
+                return_value={
+                    99111: 10.0,
+                    99112: 0.0,
+                    99113: -2.0,
+                },
+        ):
+            created_count = StockCache.refresh_store_cache(store, force=True)
+
+        cached_stock = {
+            row.product_eplus_serial: row.stock_qty
+            for row in StockCache.search([("store_id", "=", store.id)])
+        }
+        self.assertEqual(created_count, 2)
+        self.assertEqual(cached_stock, {
+            99111: 10.0,
+            99113: -2.0,
+        })
 
     def test_smart_cache_product_fields_resolve_from_eplus_serial(self):
         store = self._create_store_or_skip({
