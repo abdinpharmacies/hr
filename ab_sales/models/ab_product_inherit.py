@@ -226,12 +226,38 @@ class Product(models.Model):
         return [('eplus_serial', 'in', eplus_serials)]
 
     def _compute_balance(self):
-        eInv = self.env['ab_sales_inventory'].sudo()
+        product_serials = []
+        for serial in self.mapped('eplus_serial'):
+            try:
+                serial_int = int(serial or 0)
+            except Exception:
+                serial_int = 0
+            if serial_int:
+                product_serials.append(serial_int)
+
+        balance_by_serial = {}
+        if product_serials:
+            self.env.cr.execute("""
+                                select product_eplus_serial, sum(balance) as balance
+                                from ab_sales_inventory
+                                where product_eplus_serial = any(%s)
+                                  and store_id is not null
+                                  and balance != 0
+                                group by product_eplus_serial
+                                having sum(balance) > 0
+                                """, (product_serials,))
+            balance_by_serial = {
+                int(serial): float(balance or 0.0)
+                for serial, balance in self.env.cr.fetchall()
+                if serial
+            }
+
         for rec in self:
-            rec.balance = eInv.search([
-                ('product_eplus_serial', '=', rec.eplus_serial),
-                ('store_id', '=', False),
-            ], limit=1).balance or 0
+            try:
+                rec_serial = int(rec.eplus_serial or 0)
+            except Exception:
+                rec_serial = 0
+            rec.balance = balance_by_serial.get(rec_serial, 0.0)
 
     def _compute_has_balance(self):
         for rec in self:
@@ -282,8 +308,10 @@ class Product(models.Model):
         self.env.cr.execute("""
                             select product_eplus_serial
                             from ab_sales_inventory
-                            where balance > 0
-                              and store_id is null
+                            where store_id is not null
+                              and balance != 0
+                            group by product_eplus_serial
+                            having sum(balance) > 0
                             """)
         eplus_serials = [row[0] for row in self.env.cr.fetchall()]
 

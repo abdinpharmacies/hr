@@ -64,6 +64,11 @@ class InventoryEplus(models.Model):
                                 WHERE store_id IS NULL AND balance > 0
                             """)
         self.env.cr.execute("""
+                            CREATE INDEX IF NOT EXISTS ab_sales_inventory_prod_store_sum_idx
+                                ON ab_sales_inventory (product_eplus_serial)
+                                WHERE store_id IS NOT NULL AND balance != 0
+                            """)
+        self.env.cr.execute("""
                             CREATE INDEX IF NOT EXISTS ab_sales_inventory_product_store_bal_idx
                                 ON ab_sales_inventory (product_id, store_id)
                                 WHERE product_id IS NOT NULL AND balance > 0

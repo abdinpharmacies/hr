@@ -1060,8 +1060,8 @@ for ($i = $startInt; $i -le $endInt; $i++) {
     def _inventory_total_and_pos_balances_by_serial(self, product_serials, store_id=None):
         """
         Return tuple:
-          - total_balance_by_serial: global balance (store_id IS NULL) only
-          - pos_balance_by_serial: store-specific balance only (no fallback)
+          - total_balance_by_serial: sum of store-specific rows
+          - pos_balance_by_serial: selected store balance only (no fallback)
         """
         if not product_serials:
             return {}, {}
@@ -1079,15 +1079,16 @@ for ($i = $startInt; $i -le $endInt; $i++) {
             self.env.cr.execute(
                 """
                 SELECT product_eplus_serial,
-                       MAX(CASE WHEN store_id = %s THEN balance END)    AS pos_balance,
-                       MAX(CASE WHEN store_id IS NULL THEN balance END) AS total_balance
+                       SUM(CASE WHEN store_id = %s THEN balance ELSE 0 END) AS pos_balance,
+                       SUM(balance) AS total_balance
                 FROM ab_sales_inventory
                 WHERE product_eplus_serial = ANY (%s)
-                  AND balance > 0
-                  AND (store_id = %s OR store_id IS NULL)
+                  AND store_id IS NOT NULL
+                  AND balance != 0
                 GROUP BY product_eplus_serial
+                HAVING SUM(balance) > 0
                 """,
-                (store_id, product_serials, store_id),
+                (store_id, product_serials),
             )
 
             total_balance_by_serial = {}
@@ -1104,15 +1105,16 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                     total_balance_by_serial[serial] = max(total_balance_by_serial.get(serial, 0.0), total_val)
             return total_balance_by_serial, pos_balance_by_serial
 
-        # No store: global only
+        # No selected store: return the all-stores aggregate only.
         self.env.cr.execute(
             """
-            SELECT product_eplus_serial, MAX(balance) AS balance
+            SELECT product_eplus_serial, SUM(balance) AS balance
             FROM ab_sales_inventory
             WHERE product_eplus_serial = ANY (%s)
-              AND store_id IS NULL
-              AND balance > 0
+              AND store_id IS NOT NULL
+              AND balance != 0
             GROUP BY product_eplus_serial
+            HAVING SUM(balance) > 0
             """,
             (product_serials,),
         )
@@ -1704,20 +1706,26 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                     f"""
                     SELECT
                         p.id,
-                        MAX(i.balance) AS pos_balance,
-                        COALESCE(MAX(g.balance), 0) AS total_balance
+                        i.balance AS pos_balance,
+                        COALESCE(g.balance, 0) AS total_balance
                     FROM ab_product p
-                    JOIN ab_sales_inventory i
-                      ON i.product_eplus_serial = p.eplus_serial
-                     AND i.store_id = %s
-                     AND i.balance > 0
-                    LEFT JOIN ab_sales_inventory g
-                      ON g.product_eplus_serial = p.eplus_serial
-                     AND g.store_id IS NULL
-                     AND g.balance > 0
+                    JOIN (
+                        SELECT product_eplus_serial, SUM(balance) AS balance
+                        FROM ab_sales_inventory
+                        WHERE store_id = %s
+                          AND balance > 0
+                        GROUP BY product_eplus_serial
+                    ) i ON i.product_eplus_serial = p.eplus_serial
+                    LEFT JOIN LATERAL (
+                        SELECT SUM(g.balance) AS balance
+                        FROM ab_sales_inventory g
+                        WHERE g.product_eplus_serial = p.eplus_serial
+                          AND g.store_id IS NOT NULL
+                          AND g.balance != 0
+                        HAVING SUM(g.balance) > 0
+                    ) g ON TRUE
                     WHERE p.active = TRUE
                       {extra_where}
-                    GROUP BY p.id, p.name
                     ORDER BY p.name
                     LIMIT %s
                     """,
