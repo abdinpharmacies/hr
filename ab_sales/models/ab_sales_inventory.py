@@ -7,6 +7,7 @@ from .ab_sales_header import PARAM_STR
 import logging
 
 _logger = logging.getLogger(__name__)
+DEFAULT_STORE_DIRECT_SERVER = "192.168.1.150"
 
 SQL_TOTAL = """
             SELECT main.itm_id                                                    AS product_eplus_serial,
@@ -164,6 +165,110 @@ class InventoryEplus(models.Model):
             updated_count += len(lines)
         return updated_count
 
+    @api.model
+    def _chunks(self, seq, size):
+        for i in range(0, len(seq), size):
+            yield seq[i:i + size]
+
+    @api.model
+    def _get_default_sales_store(self):
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        return replica_db.default_sales_store_id if replica_db and replica_db.default_sales_store_id else self.env["ab_store"]
+
+    @api.model
+    def _store_eplus_serial(self, store):
+        try:
+            return int(store.eplus_serial or 0)
+        except Exception:
+            return 0
+
+    @api.model
+    def _get_working_balance_store_pairs(self, exclude_default=False, default_store=None):
+        stores = self.env['ab_store'].sudo().search([('has_working_balance', '=', True)])
+        if default_store is None:
+            default_store = self._get_default_sales_store() if exclude_default else self.env["ab_store"]
+        store_pairs = []
+        for store in stores:
+            if default_store and store.id == default_store.id:
+                continue
+            store_eplus_serial = self._store_eplus_serial(store)
+            if store_eplus_serial:
+                store_pairs.append((store, store_eplus_serial))
+        return store_pairs
+
+    @api.model
+    def _get_default_sales_store_direct_server(self, store):
+        if not store:
+            return False
+        # Existing POS store-connection helpers route the local/default store through this direct server.
+        return DEFAULT_STORE_DIRECT_SERVER
+
+    @api.model
+    def _apply_store_balance_rows(self, store, store_eplus_serial, rows):
+        eInv = self.sudo()
+        eInv.search([('store_id', '=', store.id)]).write({'balance': 0})
+
+        balances_by_product = {}
+        for prod_eplus_ser, row_store_eplus_ser, balance in rows or []:
+            try:
+                prod_eplus_ser = int(prod_eplus_ser)
+                row_store_eplus_ser = int(row_store_eplus_ser)
+                balance = float(balance or 0.0)
+            except Exception:
+                continue
+
+            if row_store_eplus_ser != store_eplus_serial:
+                continue
+            if balance <= 0.0:
+                continue
+            balances_by_product[prod_eplus_ser] = balance
+
+        product_serials = sorted(balances_by_product.keys())
+        products_by_serial = eInv._product_lookup_by_eplus_serial(product_serials)
+        existing_by_product = {}
+        for prod_chunk in self._chunks(product_serials, 1000):
+            existing_lines = eInv.search([
+                ('store_id', '=', store.id),
+                ('product_eplus_serial', 'in', prod_chunk),
+            ])
+            for line in existing_lines:
+                existing_by_product[int(line.product_eplus_serial)] = line
+
+        created_vals = []
+        updated_count = 0
+        for prod_eplus_ser, balance in balances_by_product.items():
+            inv_line = existing_by_product.get(prod_eplus_ser)
+            product_vals = eInv._product_sync_vals(prod_eplus_ser, products_by_serial)
+            if not inv_line:
+                created_vals.append({
+                    'product_eplus_serial': prod_eplus_ser,
+                    'store_id': store.id,
+                    'balance': balance,
+                    **product_vals,
+                })
+                continue
+
+            write_vals = {}
+            if not math.isclose(balance, inv_line.balance, abs_tol=0.01):
+                write_vals['balance'] = balance
+            if eInv._needs_product_sync(inv_line, product_vals):
+                write_vals.update(product_vals)
+            if write_vals:
+                inv_line.write(write_vals)
+                updated_count += 1
+
+        if created_vals:
+            eInv.create(created_vals)
+        product_resynced_count = eInv._resync_empty_product_fields([
+            ('store_id', '=', store.id),
+        ])
+        return {
+            "product_count": len(product_serials),
+            "created_count": len(created_vals),
+            "updated_count": updated_count,
+            "product_resynced_count": product_resynced_count,
+        }
+
     def btn_update_balance_total(self):
         eInv = self.env['ab_sales_inventory'].sudo()
 
@@ -176,15 +281,11 @@ class InventoryEplus(models.Model):
                 eInv._resync_empty_product_fields([])
                 return
 
-            def _chunks(seq, size):
-                for i in range(0, len(seq), size):
-                    yield seq[i:i + size]
-
             with self.connect_eplus(param_str=PARAM_STR, charset='CP1256') as conn:
                 with conn.cursor() as crx:
                     totals_by_product = {}
                     # SQL Server has a 2100-parameter limit; keep some margin.
-                    for store_chunk in _chunks(store_eplus_serials, 2000):
+                    for store_chunk in self._chunks(store_eplus_serials, 2000):
                         store_placeholders = ",".join([PARAM_STR] * len(store_chunk))
                         sql = SQL_TOTAL.format(store_placeholders=store_placeholders)
                         crx.execute(sql, tuple(store_chunk))
@@ -239,29 +340,22 @@ class InventoryEplus(models.Model):
 
     def btn_update_balance_per_pos(self):
         """
-        Update balances per store (POS) into ab_sales_inventory(store_id, product_eplus_serial).
+        Update remote-store balances into ab_sales_inventory(store_id, product_eplus_serial).
+        When a default sales store is configured, it is refreshed by
+        btn_update_balance_default_sales_store() through the direct store connection.
         If a store has no products, its balances are set to 0.
         """
         eInv = self.env['ab_sales_inventory'].sudo()
 
-        stores = self.env['ab_store'].sudo().search([('has_working_balance', '=', True)])
-        store_pairs = []
-        for store in stores:
-            try:
-                store_eplus_serial = int(store.eplus_serial or 0)
-            except Exception:
-                store_eplus_serial = 0
-            if store_eplus_serial:
-                store_pairs.append((store, store_eplus_serial))
+        default_store = self._get_default_sales_store()
+        store_pairs = self._get_working_balance_store_pairs(exclude_default=bool(default_store))
 
         if not store_pairs:
-            eInv.search([('store_id', '!=', False)]).write({'balance': 0})
-            eInv._resync_empty_product_fields([('store_id', '!=', False)])
+            if not default_store:
+                eInv.search([('store_id', '!=', False)]).write({'balance': 0})
+                eInv._resync_empty_product_fields([('store_id', '!=', False)])
+            _logger.info("Inventory remote per-store sync skipped: no remote working stores.")
             return
-
-        def _chunks(seq, size):
-            for i in range(0, len(seq), size):
-                yield seq[i:i + size]
 
         try:
             with self.connect_eplus(param_str=PARAM_STR, charset='CP1256') as conn:
@@ -269,86 +363,91 @@ class InventoryEplus(models.Model):
                     for store, store_eplus_serial in store_pairs:
                         try:
                             _logger.info(
-                                "Inventory per store sync started: %s (eplus=%s)",
+                                "Inventory remote per-store sync started: %s (eplus=%s)",
                                 store.display_name, store_eplus_serial
                             )
-
-                            eInv.search([('store_id', '=', store.id)]).write({'balance': 0})
 
                             sql = SQL_PER_POS.format(store_placeholders=PARAM_STR)
                             crx.execute(sql, (store_eplus_serial,))
                             rows = crx.fetchall()  # [(prod_eplus_ser, store_eplus_ser, balance)]
 
-                            balances_by_product = {}
-                            for prod_eplus_ser, store_eplus_ser, balance in rows:
-                                try:
-                                    prod_eplus_ser = int(prod_eplus_ser)
-                                    store_eplus_ser = int(store_eplus_ser)
-                                    balance = float(balance or 0.0)
-                                except Exception:
-                                    continue
-
-                                if store_eplus_ser != store_eplus_serial:
-                                    continue
-                                if balance <= 0.0:
-                                    continue
-                                balances_by_product[prod_eplus_ser] = balance
-
-                            product_serials = sorted(balances_by_product.keys())
-                            products_by_serial = eInv._product_lookup_by_eplus_serial(product_serials)
-                            existing_by_product = {}
-                            for prod_chunk in _chunks(product_serials, 1000):
-                                existing_lines = eInv.search([
-                                    ('store_id', '=', store.id),
-                                    ('product_eplus_serial', 'in', prod_chunk),
-                                ])
-                                for line in existing_lines:
-                                    existing_by_product[int(line.product_eplus_serial)] = line
-
-                            created_vals = []
-                            updated_count = 0
-                            for prod_eplus_ser, balance in balances_by_product.items():
-                                inv_line = existing_by_product.get(prod_eplus_ser)
-                                product_vals = eInv._product_sync_vals(prod_eplus_ser, products_by_serial)
-                                if not inv_line:
-                                    created_vals.append({
-                                        'product_eplus_serial': prod_eplus_ser,
-                                        'store_id': store.id,
-                                        'balance': balance,
-                                        **product_vals,
-                                    })
-                                    continue
-
-                                write_vals = {}
-                                if not math.isclose(balance, inv_line.balance, abs_tol=0.01):
-                                    write_vals['balance'] = balance
-                                if eInv._needs_product_sync(inv_line, product_vals):
-                                    write_vals.update(product_vals)
-                                if write_vals:
-                                    inv_line.write(write_vals)
-                                    updated_count += 1
-
-                            if created_vals:
-                                eInv.create(created_vals)
-                            product_resynced_count = eInv._resync_empty_product_fields([
-                                ('store_id', '=', store.id),
-                            ])
+                            stats = eInv._apply_store_balance_rows(store, store_eplus_serial, rows)
 
                             _logger.info(
-                                "Inventory per store sync finished: %s (eplus=%s) products=%s created=%s updated=%s product_resynced=%s",
+                                "Inventory remote per-store sync finished: %s (eplus=%s) products=%s created=%s updated=%s product_resynced=%s",
                                 store.display_name,
                                 store_eplus_serial,
-                                len(product_serials),
-                                len(created_vals),
-                                updated_count,
-                                product_resynced_count,
+                                stats["product_count"],
+                                stats["created_count"],
+                                stats["updated_count"],
+                                stats["product_resynced_count"],
                             )
                             self.env.cr.commit()
                         except Exception as ex:
                             self.env.cr.rollback()
                             _logger.error(
-                                "Inventory per store sync failed: %s (eplus=%s) error=%s",
+                                "Inventory remote per-store sync failed: %s (eplus=%s) error=%s",
                                 store.display_name, store_eplus_serial, repr(ex)
                             )
         except Exception as ex:
             _logger.error(repr(ex))
+
+    def btn_update_balance_default_sales_store(self):
+        """
+        Update the configured default sales store through its direct local server.
+        This method owns only ab_sales_inventory rows for default_sales_store_id.
+        """
+        eInv = self.env['ab_sales_inventory'].sudo()
+        store = self._get_default_sales_store()
+        if not store:
+            _logger.info("Inventory default-store sync skipped: no default sales store configured.")
+            return
+
+        store_eplus_serial = self._store_eplus_serial(store)
+        if not store_eplus_serial:
+            _logger.warning(
+                "Inventory default-store sync skipped: %s has no E-Plus serial.",
+                store.display_name,
+            )
+            return
+
+        store_server = self._get_default_sales_store_direct_server(store)
+        if not store_server:
+            _logger.warning(
+                "Inventory default-store sync skipped: %s has no direct server.",
+                store.display_name,
+            )
+            return
+
+        try:
+            _logger.info(
+                "Inventory default-store direct sync started: %s (eplus=%s, server=%s)",
+                store.display_name, store_eplus_serial, store_server,
+            )
+            with self.connect_eplus(
+                    server=store_server,
+                    param_str=PARAM_STR,
+                    charset='CP1256',
+            ) as conn:
+                with conn.cursor() as crx:
+                    sql = SQL_PER_POS.format(store_placeholders=PARAM_STR)
+                    crx.execute(sql, (store_eplus_serial,))
+                    rows = crx.fetchall()  # [(prod_eplus_ser, store_eplus_ser, balance)]
+
+            stats = eInv._apply_store_balance_rows(store, store_eplus_serial, rows)
+            _logger.info(
+                "Inventory default-store direct sync finished: %s (eplus=%s) products=%s created=%s updated=%s product_resynced=%s",
+                store.display_name,
+                store_eplus_serial,
+                stats["product_count"],
+                stats["created_count"],
+                stats["updated_count"],
+                stats["product_resynced_count"],
+            )
+            self.env.cr.commit()
+        except Exception as ex:
+            self.env.cr.rollback()
+            _logger.error(
+                "Inventory default-store direct sync failed: %s (eplus=%s, server=%s) error=%s",
+                store.display_name, store_eplus_serial, store_server, repr(ex),
+            )

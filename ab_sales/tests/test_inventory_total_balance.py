@@ -7,10 +7,12 @@ class TestInventoryTotalBalance(TransactionCase):
         self.store_a = self.env["ab_store"].sudo().create({
             "name": "Total Balance Store A",
             "code": "TBSA",
+            "eplus_serial": 1001,
         })
         self.store_b = self.env["ab_store"].sudo().create({
             "name": "Total Balance Store B",
             "code": "TBSB",
+            "eplus_serial": 1002,
         })
         self.product = self._create_product("TB-SUM", 901001)
         self.null_only_product = self._create_product("TB-NULL-ONLY", 901002)
@@ -123,3 +125,42 @@ class TestInventoryTotalBalance(TransactionCase):
         row = next(item for item in rows if item["id"] == self.product.id)
         self.assertEqual(row["balance"], 5.0)
         self.assertEqual(row["pos_balance"], 2.0)
+
+    def test_remote_balance_store_pairs_exclude_default_store(self):
+        self.store_a.has_working_balance = True
+        self.store_b.has_working_balance = True
+        pairs = self.env["ab_sales_inventory"].sudo()._get_working_balance_store_pairs(
+            exclude_default=True,
+            default_store=self.store_a,
+        )
+        pair_store_ids = {store.id for store, _serial in pairs}
+
+        self.assertNotIn(self.store_a.id, pair_store_ids)
+        self.assertIn(self.store_b.id, pair_store_ids)
+
+    def test_apply_store_balance_rows_updates_only_target_store_rows(self):
+        stale_line = self.env["ab_sales_inventory"].sudo().create({
+            "product_eplus_serial": self.product.eplus_serial,
+            "product_id": self.product.id,
+            "product_code": self.product.code,
+            "store_id": self.store_a.id,
+            "balance": 9.0,
+        })
+        other_store_line = self.env["ab_sales_inventory"].sudo().create({
+            "product_eplus_serial": self.product.eplus_serial,
+            "product_id": self.product.id,
+            "product_code": self.product.code,
+            "store_id": self.store_b.id,
+            "balance": 3.0,
+        })
+
+        stats = self.env["ab_sales_inventory"].sudo()._apply_store_balance_rows(
+            self.store_a,
+            1001,
+            [(self.product.eplus_serial, 1001, 4.0)],
+        )
+
+        self.assertEqual(stats["product_count"], 1)
+        self.assertEqual(stats["created_count"], 0)
+        self.assertEqual(stale_line.balance, 4.0)
+        self.assertEqual(other_store_line.balance, 3.0)
