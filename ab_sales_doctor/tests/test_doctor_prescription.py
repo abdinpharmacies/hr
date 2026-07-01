@@ -89,3 +89,47 @@ class TestDoctorPrescription(TransactionCase):
 
         self.assertTrue(payload["lines"][0]["is_doctor_prescription_product"])
         self.assertFalse(payload["lines"][1]["is_doctor_prescription_product"])
+
+    def test_doctor_prescription_products_use_summed_store_total_balance(self):
+        self.product.eplus_serial = 902001
+        other_store = self.env["ab_store"].create({
+            "name": "Doctor Test Other Store",
+            "code": "DRSTORE2",
+            "allow_sale": True,
+        })
+        self.env["ab_product_doctor_prescription"].create({
+            "doctor_id": self.doctor.id,
+            "product_id": self.product.id,
+        })
+        self.env["ab_sales_inventory"].create([
+            {
+                "product_eplus_serial": self.product.eplus_serial,
+                "product_id": self.product.id,
+                "product_code": self.product.code,
+                "store_id": False,
+                "balance": 999.0,
+            },
+            {
+                "product_eplus_serial": self.product.eplus_serial,
+                "product_id": self.product.id,
+                "product_code": self.product.code,
+                "store_id": self.store.id,
+                "balance": 4.0,
+            },
+            {
+                "product_eplus_serial": self.product.eplus_serial,
+                "product_id": self.product.id,
+                "product_code": self.product.code,
+                "store_id": other_store.id,
+                "balance": 6.0,
+            },
+        ])
+
+        rows = self.env["ab_sales_ui_api"].doctor_prescription_products(
+            doctor_id=self.doctor.id,
+            store_id=self.store.id,
+        )
+
+        row = next(item for item in rows if item["id"] == self.product.id)
+        self.assertEqual(row["balance"], 10.0)
+        self.assertEqual(row["pos_balance"], 4.0)
