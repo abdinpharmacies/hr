@@ -6,6 +6,7 @@ venv/
 *.db
 z_tools/commands.py
 z_tools/servers_*.csv
+z_tools/servers_*.ods
 00_loop_bconnect_servers/*.log
 # The file containing environment variables
 .env
