@@ -5,7 +5,7 @@
             <field name="name">ab_product_view_tree</field>
             <field name="model">ab_product</field>
             <field name="arch" type="xml">
-                <list string="ab_product_tree">
+                <list string="ab_product_tree" multi_edit="1">
                     <field name="id" optional="hide"/>
                     <field name="code"/>
                     <field name="name"/>
@@ -14,6 +14,8 @@
                     <field name="default_cost" optional="hide"/>
                     <field name="default_reference_cost" optional="hide"/>
                     <field name="uom_category_id" optional="hide"/>
+                    <field name="location" optional="show"/>
+                    <field name="is_priced" optional="show"/>
                     <field name="uom_id" optional="hide"/>
                     <!--                    <field name="unit_l_id" string="Large Unit" optional="hide"/>-->
                     <!--                    <field name="unit_m_id" string="Medium Unit" context="{'default_unit_size':'medium'}" optional="hide"/>-->
@@ -60,6 +62,8 @@
                             <field name="tag_ids" widget="many2many_tags"/>
                             <field name="barcode_ids" widget="many2many_tags"/>
                             <field name="code"/>
+                            <field name="location"/>
+                            <field name="is_priced"/>
                         </group>
                     </sheet>
                 </form>
@@ -73,6 +77,8 @@
                     <field name="product_search"/>
                     <field name="name"/>
                     <field name="code"/>
+                    <field name="location"/>
+                    <field name="is_priced"/>
                     <field name="default_price"/>
                     <field name="eplus_serial"/>
                 </search>

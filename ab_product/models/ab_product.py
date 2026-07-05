@@ -52,8 +52,51 @@ class AbdinProduct(models.Model):
     allow_sell_fraction = fields.Boolean(default=False)
     u_s_num = fields.Integer(default=1)
     u_s_name = fields.Char()
-
+    location = fields.Char(string="Location", index=True)
+    is_priced = fields.Boolean(default=False, index=True)
+    notes = fields.Char()
     product_search = fields.Char(compute='_compute_product_search', search='_search_product_search')
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        vals_list = [dict(vals) for vals in vals_list]
+        product_card_ids = set()
+        for vals in vals_list:
+            product_card_id = vals.get('product_card_id')
+            if isinstance(product_card_id, (list, tuple)):
+                product_card_id = product_card_id[0] if product_card_id else False
+            try:
+                product_card_id = int(product_card_id or 0)
+            except Exception:
+                product_card_id = 0
+            if product_card_id and 'is_priced' not in vals and 'is_medicine' not in vals:
+                product_card_ids.add(product_card_id)
+
+        cards_by_id = {
+            card.id: card
+            for card in self.env['ab_product_card'].browse(list(product_card_ids)).exists()
+        } if product_card_ids else {}
+
+        for vals in vals_list:
+            if 'is_priced' in vals:
+                continue
+
+            is_medicine = vals.get('is_medicine')
+            if is_medicine is None:
+                product_card_id = vals.get('product_card_id')
+                if isinstance(product_card_id, (list, tuple)):
+                    product_card_id = product_card_id[0] if product_card_id else False
+                try:
+                    product_card_id = int(product_card_id or 0)
+                except Exception:
+                    product_card_id = 0
+                card = cards_by_id.get(product_card_id)
+                is_medicine = card.is_medicine if card else False
+
+            if is_medicine:
+                vals['is_priced'] = True
+
+        return super().create(vals_list)
 
     @api.depends('default_price', 'default_cost', 'u_s_num')
     def _compute_default_reference(self):
