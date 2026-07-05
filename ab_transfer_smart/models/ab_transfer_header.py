@@ -177,6 +177,27 @@ class AbTransferHeader(models.Model):
             "context": {"default_header_id": self.id},
         }
 
+    def action_print_smart_transfer_lines(self):
+        self.ensure_one()
+        return self.env.ref(
+            "ab_transfer_smart.action_report_ab_transfer_smart_lines"
+        ).report_action(self)
+
+    def action_print_transfer_lines(self):
+        self.ensure_one()
+        return self.env.ref(
+            "ab_transfer_smart.action_report_ab_transfer_lines"
+        ).report_action(self)
+
+    def get_smart_report_line_chunks(self, lines, first_page_rows=18, next_page_rows=20):
+        self.ensure_one()
+        if not lines:
+            return [lines]
+        chunks = [lines[:first_page_rows]]
+        for index in range(first_page_rows, len(lines), next_page_rows):
+            chunks.append(lines[index:index + next_page_rows])
+        return chunks
+
     def action_open_smart_transfer_wizard(self):
         self.ensure_one()
         self._check_smart_group(SMART_GROUP_PURCHASE)

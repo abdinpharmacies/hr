@@ -57,6 +57,14 @@
                             type="object"
                             string="Smart Transfer Data"
                             class="btn-secondary"/>
+                    <button name="action_print_smart_transfer_lines"
+                            type="object"
+                            string="Print Smart Lines"
+                            class="btn-secondary"/>
+                    <button name="action_print_transfer_lines"
+                            type="object"
+                            string="Print Transfer Lines"
+                            class="btn-secondary"/>
                 </xpath>
                 <xpath expr="//form/header/field[@name='selection']" position="before">
                     <field name="smart_stage"
