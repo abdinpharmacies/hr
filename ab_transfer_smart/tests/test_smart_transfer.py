@@ -736,6 +736,94 @@ class TestSmartTransfer(TransactionCase):
         self.assertFalse(uncovered_line.exclusion_reason)
         self.assertEqual(manual_line.exclusion_reason, "expired")
 
+    def test_purchase_can_decrease_smart_line_qty_to_zero(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-QTY-DECREASE", 99101, uom)
+        line = self._create_smart_line(
+            header,
+            product,
+            uom,
+            qty=10,
+            smart_source_stock_qty=30,
+            smart_total_need=25,
+        )
+
+        line.write({"qty": 0})
+
+        self.assertEqual(line.qty, 0)
+
+    def test_purchase_can_increase_smart_line_qty_within_source_surplus(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-QTY-INCREASE", 99102, uom)
+        line = self._create_smart_line(
+            header,
+            product,
+            uom,
+            qty=10,
+            smart_source_stock_qty=50,
+            smart_total_need=42,
+        )
+
+        line.write({"qty": 18})
+
+        self.assertEqual(line.qty, 18)
+
+    def test_purchase_cannot_increase_smart_line_qty_above_source_surplus(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-QTY-OVER", 99103, uom)
+        line = self._create_smart_line(
+            header,
+            product,
+            uom,
+            qty=10,
+            smart_source_stock_qty=50,
+            smart_total_need=42,
+        )
+
+        with self.assertRaisesRegex(ValidationError, "cannot exceed 18.000"):
+            line.write({"qty": 19})
+
+    def test_smart_line_qty_increase_uses_original_qty_after_decrease(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-QTY-ORIGINAL", 99104, uom)
+        line = self._create_smart_line(
+            header,
+            product,
+            uom,
+            qty=10,
+            smart_source_stock_qty=50,
+            smart_total_need=42,
+        )
+
+        line.write({"qty": 0})
+        line.write({"qty": 18})
+
+        with self.assertRaisesRegex(ValidationError, "cannot exceed 18.000"):
+            line.write({"qty": 19})
+
+    def test_smart_line_qty_cannot_be_negative(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-QTY-NEGATIVE", 99105, uom)
+        line = self._create_smart_line(header, product, uom, qty=10)
+
+        with self.assertRaisesRegex(ValidationError, "cannot be negative"):
+            line.write({"qty": -1})
+
+    def test_smart_line_qty_can_only_be_edited_in_purchase_preparation(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-QTY-STAGE", 99106, uom)
+        line = self._create_smart_line(header, product, uom, qty=10)
+        header.write({"smart_stage": SMART_STAGE_STORE_REVISION})
+
+        with self.assertRaisesRegex(ValidationError, "purchase preparation"):
+            line.write({"qty": 0})
+
     def test_pre_submit_copies_only_non_excluded_smart_lines(self):
         header = self._create_smart_header()
         uom = self._create_smart_uom()
