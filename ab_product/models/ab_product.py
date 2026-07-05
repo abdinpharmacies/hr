@@ -2,7 +2,7 @@ import math
 
 from odoo import api, fields, models
 from odoo.tools.translate import _
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 import re
 
 
@@ -97,6 +97,22 @@ class AbdinProduct(models.Model):
                 vals['is_priced'] = True
 
         return super().create(vals_list)
+
+    def write(self, vals):
+        self._check_product_field_write_access(vals)
+        return super().write(vals)
+
+    def _check_product_field_write_access(self, vals):
+        if not vals or self.env.is_system():
+            return
+
+        allowed_fields = self.env['ab_product_management_field_rule']._allowed_field_names_for_user()
+        denied_fields = sorted(set(vals) - allowed_fields)
+        if denied_fields:
+            raise AccessError(
+                _('You are not allowed to update these product field(s): %s')
+                % ', '.join(denied_fields)
+            )
 
     @api.depends('default_price', 'default_cost', 'u_s_num')
     def _compute_default_reference(self):
