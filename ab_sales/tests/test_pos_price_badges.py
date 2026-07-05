@@ -15,12 +15,8 @@ class TestPosPriceBadges(TransactionCase):
             "product_card_id": card.id,
             "code": code,
             "default_price": default_price,
+            **({"is_priced": is_priced} if is_priced is not None else {}),
         })
-        if is_priced is not None:
-            self.env["ab_product_metadata"].sudo().create({
-                "product_id": product.id,
-                "is_priced": is_priced,
-            })
         return product
 
     def _price_line(self, product):
@@ -89,7 +85,7 @@ class TestPosPriceBadges(TransactionCase):
         with self.assertRaises(ValidationError):
             self._create_sales_line(product, 7.0)
 
-    def test_is_priced_search_uses_priced_product_rows(self):
+    def test_is_priced_search_uses_stored_product_field(self):
         unpriced = self._create_product("POS-SEARCH-UNPRICED", 10.0, False)
         priced = self._create_product("POS-SEARCH-PRICED", 10.0, True, is_medicine=False)
         default_priced = self._create_product("POS-SEARCH-DEFAULT", 10.0, is_medicine=True)
@@ -114,7 +110,7 @@ class TestPosPriceBadges(TransactionCase):
 
         self.assertEqual(flag.product_id, product)
         self.assertEqual(flag.product_code, product.code)
-        self.assertFalse(product.is_priced)
+        self.assertTrue(product.is_priced)
 
     def test_product_priced_import_resolves_inactive_product_code(self):
         product = self._create_product("POS-IMPORT-INACTIVE", 10.0)
