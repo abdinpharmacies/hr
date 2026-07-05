@@ -69,9 +69,10 @@
         </record>
 
         <menuitem id="ab_product_metadata_menu"
-                  name="Product Metadata"
+                  name="Product Access Management"
                   parent="config_sub_menu"
-                  action="ab_product_metadata_action"
-                  sequence="310"/>
+                  action="ab_product.ab_product_management_field_rule_action"
+                  sequence="310"
+                  groups="base.group_system"/>
     </data>
 </odoo>
