@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 {
-    'name': "abdin_disable_text_wrap",
+    'name': "AB Import Export Fix",
 
-    'summary': """abdin_disable_text_wrap""",
+    'summary': """Import and export fixes for Abdin custom workflows.""",
 
     'description': """
-        abdin_disable_text_wrap
+        Disables XLSX text wrapping and exposes Database ID in import mappings.
     """,
 
     'author': "Emad Abdin",
@@ -19,7 +19,7 @@
     'version': '19.0.1.0.0',
 
     # any module necessary for this one to work correctly
-    'depends': ['base'],
+    'depends': ['base_import'],
 
     # always loaded
     'data': [
