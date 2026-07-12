@@ -208,6 +208,10 @@ class AbTransferHeader(models.Model):
             chunks.append(lines[index:index + next_page_rows])
         return chunks
 
+    def get_smart_report_sorted_lines(self, lines):
+        self.ensure_one()
+        return self._sort_smart_lines_by_product_location(lines)
+
     def action_open_smart_transfer_wizard(self):
         self.ensure_one()
         self._check_smart_group(SMART_GROUP_PURCHASE)
