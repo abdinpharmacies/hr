@@ -78,6 +78,13 @@
                            readonly="is_submitted or smart_stage != 'purchase_preparation'"/>
                     <field name="smart_dropout_coverage"
                            readonly="is_submitted or smart_stage != 'purchase_preparation'"/>
+                    <field name="smart_items_count" readonly="1"/>
+                </xpath>
+                <xpath expr="//field[@name='line_ids']/list" position="attributes">
+                    <attribute name="default_order">smart_product_location, product_id</attribute>
+                </xpath>
+                <xpath expr="//field[@name='line_ids']/list/field[@name='product_id']" position="after">
+                    <field name="smart_product_location" readonly="1" optional="show"/>
                 </xpath>
                 <xpath expr="//field[@name='line_ids']/list/field[@name='qty']" position="after">
                     <field name="smart_source_stock_qty" readonly="1" optional="hide"/>
@@ -115,10 +122,11 @@
                     <page string="Smart Lines">
                         <field name="smart_line_ids"
                                readonly="is_submitted or smart_stage in ('pre_submit', 'submit')">
-                            <list editable="bottom" create="0" delete="0">
+                            <list editable="bottom" create="0" delete="0" default_order="smart_product_location, product_id">
                                 <field name="is_submitted" column_invisible="1"/>
                                 <field name="smart_stage" column_invisible="1"/>
                                 <field name="product_id" readonly="1"/>
+                                <field name="smart_product_location" readonly="1" optional="show"/>
                                 <field name="class_id" readonly="1"/>
                                 <field name="qty"
                                        readonly="is_submitted or smart_stage != 'purchase_preparation'"/>
@@ -242,6 +250,17 @@
                     <field name="smart_need_other_store" readonly="1"/>
                     <field name="smart_total_need" readonly="1"/>
                     <field name="smart_distribution_ratio" readonly="1"/>
+                </xpath>
+            </field>
+        </record>
+
+        <record id="ab_transfer_header_view_list_smart" model="ir.ui.view">
+            <field name="name">ab_transfer_header_view_list_smart</field>
+            <field name="model">ab_transfer_header</field>
+            <field name="inherit_id" ref="ab_transfer.ab_transfer_header_view_list"/>
+            <field name="arch" type="xml">
+                <xpath expr="//list/field[@name='items_count']" position="before">
+                    <field name="smart_items_count"/>
                 </xpath>
             </field>
         </record>

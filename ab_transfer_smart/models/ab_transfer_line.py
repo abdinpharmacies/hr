@@ -6,6 +6,12 @@ from odoo import fields, models
 class AbTransferLine(models.Model):
     _inherit = "ab_transfer_line"
 
+    smart_product_location = fields.Char(
+        string="Location",
+        related="product_id.location",
+        store=True,
+        readonly=True,
+    )
     smart_source_stock_qty = fields.Float(
         string="Source Stock",
         digits=(16, 3),

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from datetime import timedelta
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from odoo import fields
@@ -51,17 +52,20 @@ class TestSmartTransfer(TransactionCase):
             "factor": 1.0,
         })
 
-    def _create_smart_product(self, code, eplus_serial, uom):
+    def _create_smart_product(self, code, eplus_serial, uom, location=None):
         card = self.env["ab_product_card"].create({
             "name": code,
         })
-        return self.env["ab_product"].create({
+        vals = {
             "product_card_id": card.id,
             "code": code,
             "uom_category_id": uom.category_id.id,
             "uom_id": uom.id,
             "eplus_serial": eplus_serial,
-        })
+        }
+        if location is not None:
+            vals["location"] = location
+        return self.env["ab_product"].create(vals)
 
     def _create_smart_header(self):
         source = self._create_store_or_skip({
@@ -118,6 +122,19 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(wizard_defaults.get("from_store_id"), header_defaults.get("from_store_id"))
         self.assertEqual(wizard_defaults.get("user_id"), header_defaults.get("user_id"))
         self.assertEqual(wizard_defaults.get("company_id"), header_defaults.get("company_id"))
+
+    def test_smart_wizard_items_per_header_defaults_to_50(self):
+        defaults = self.env["ab_transfer_smart_wizard"].default_get(["items_per_header"])
+
+        self.assertEqual(defaults["items_per_header"], 50)
+
+    def test_smart_wizard_items_per_header_must_be_positive(self):
+        wizard = self.env["ab_transfer_smart_wizard"].new({
+            "items_per_header": 0,
+        })
+
+        with self.assertRaisesRegex(ValidationError, "at least 1"):
+            wizard._check_items_per_header()
 
     def test_calculate_smart_required_qty(self):
         header = self.env["ab_transfer_header"]
@@ -323,6 +340,39 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(header._smart_row_float(row, SMART_ROW_THIRD_MONTH_SALES), 3)
         self.assertEqual(header._smart_row_float(row, SMART_ROW_TOTAL_3_MONTHS_SALES), 90)
 
+    def test_smart_rows_sort_helper_orders_by_product_location(self):
+        header = self.env["ab_transfer_header"]
+        product_b = SimpleNamespace(
+            location="B-01",
+            display_name="Product B",
+            name="Product B",
+        )
+        product_a = SimpleNamespace(
+            location="A-01",
+            display_name="Product A",
+            name="Product A",
+        )
+        product_c = SimpleNamespace(
+            location="A-01",
+            display_name="Product C",
+            name="Product C",
+        )
+
+        rows = header._sort_smart_rows_by_product_location(
+            [
+                (99402, "P002", "Product B", 8102, 0, 90, 0, 0, 90),
+                (99403, "P003", "Product C", 8102, 0, 90, 0, 0, 90),
+                (99401, "P001", "Product A", 8102, 0, 90, 0, 0, 90),
+            ],
+            {
+                99401: product_a,
+                99402: product_b,
+                99403: product_c,
+            },
+        )
+
+        self.assertEqual([row[SMART_ROW_PRODUCT_SERIAL] for row in rows], [99401, 99403, 99402])
+
     def test_apply_smart_transfer_rows_creates_smart_line_not_transfer_line(self):
         header = self._create_smart_header()
         uom = self._create_smart_uom()
@@ -356,6 +406,40 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(len(header.smart_line_ids), 1)
         self.assertFalse(header.line_ids)
         self.assertEqual(header.smart_line_ids.product_id, product)
+
+    def test_apply_smart_transfer_rows_orders_smart_lines_by_product_location(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product_b = self._create_smart_product("SMART-LOC-B", 99202, uom, location="B-01")
+        product_a = self._create_smart_product("SMART-LOC-A", 99201, uom, location="A-01")
+        header.target_product_ids = [(6, 0, (product_b | product_a).ids)]
+
+        with patch.object(
+                type(header),
+                "_get_smart_source_stock_by_product_serial",
+                return_value={99201: 50, 99202: 50},
+        ), patch.object(
+                type(header),
+                "_get_smart_other_branches_context_by_serial",
+                return_value={},
+        ), patch.object(
+                type(header),
+                "_prepare_smart_line_vals",
+                return_value={
+                    "class_id": 511,
+                    "qty": 5,
+                    "expiry_date": fields.Date.today(),
+                    "uom_id": uom.id,
+                    "smart_source_stock_qty": 50,
+                },
+        ):
+            result = header._apply_smart_transfer_rows([
+                (99202, "P002", "Product B", 8102, 0, 90, 0, 0, 90),
+                (99201, "P001", "Product A", 8102, 0, 90, 0, 0, 90),
+            ])
+
+        self.assertEqual(result["created"], 2)
+        self.assertEqual(header.smart_line_ids.mapped("smart_product_location"), ["A-01", "B-01"])
 
     def test_apply_smart_transfer_rows_marks_dropout_coverage_lines_excluded(self):
         header = self._create_smart_header()
@@ -687,6 +771,103 @@ class TestSmartTransfer(TransactionCase):
 
         self.assertEqual(calls, ["validate_values", "cache", "warning", "calculation_validation"])
         self.assertEqual(action["params"]["type"], "danger")
+
+    def test_smart_line_chunks_uses_items_per_header_size(self):
+        Wizard = self.env["ab_transfer_smart_wizard"]
+
+        chunks = list(Wizard._smart_line_chunks([1, 2, 3, 4, 5], 2))
+
+        self.assertEqual(chunks, [[1, 2], [3, 4], [5]])
+
+    def test_wizard_generate_splits_each_store_by_items_per_header(self):
+        source = self._create_store_or_skip({
+            "name": "Smart Split Source",
+            "code": "SMART-SPLIT-SRC",
+            "eplus_serial": 8501,
+            "allow_sale": True,
+        })
+        destination_1 = self._create_store_or_skip({
+            "name": "Smart Split Destination 1",
+            "code": "SMART-SPLIT-D1",
+            "eplus_serial": 8502,
+            "allow_sale": True,
+        })
+        destination_2 = self._create_store_or_skip({
+            "name": "Smart Split Destination 2",
+            "code": "SMART-SPLIT-D2",
+            "eplus_serial": 8503,
+            "allow_sale": True,
+        })
+        user = self.env["ab_costcenter"].create({
+            "name": "Smart Split User",
+            "code": "SMARTSPLITUSR",
+            "eplus_serial": 9501,
+        })
+        uom = self._create_smart_uom()
+        products = self.env["ab_product"].browse()
+        for index, location in enumerate(["C-01", "A-01", "E-01", "B-01", "D-01"], start=1):
+            products |= self._create_smart_product(
+                "SMART-SPLIT-%s" % index,
+                99300 + index,
+                uom,
+                location=location,
+            )
+        wizard = self.env["ab_transfer_smart_wizard"].create({
+            "from_store_id": source.id,
+            "to_stores_id": [(6, 0, (destination_1 | destination_2).ids)],
+            "user_id": user.id,
+            "items_per_header": 2,
+        })
+        Header = self.env["ab_transfer_header"]
+
+        def fake_calculation(header):
+            for product in products:
+                self.env["ab_transfer_smart_line"].create({
+                    "header_id": header.id,
+                    "product_id": product.id,
+                    "class_id": 801,
+                    "qty": 1,
+                    "expiry_date": fields.Date.today(),
+                    "uom_id": uom.id,
+                })
+            return {
+                "type": "ir.actions.client",
+                "tag": "display_notification",
+                "params": {"type": "success"},
+            }
+
+        with patch.object(
+                type(wizard),
+                "_ensure_smart_destination_caches",
+                return_value={"stores": 2, "stock_rows": 0, "sales_rows": 0},
+        ), patch.object(
+                type(wizard),
+                "_get_sales_cache_warning_action",
+                return_value=False,
+        ), patch.object(
+                type(wizard),
+                "_get_calculation_validation_error_action",
+                return_value=False,
+        ), patch.object(
+                type(Header),
+                "action_smart_transfer_calculation",
+                autospec=True,
+                side_effect=fake_calculation,
+        ):
+            action = wizard.action_generate_transfers()
+
+        self.assertEqual(action["res_model"], "ab_transfer_header")
+        self.assertEqual(wizard.state, "done")
+        self.assertEqual(len(wizard.generated_header_ids), 6)
+        for destination in (destination_1, destination_2):
+            headers = wizard.generated_header_ids.filtered(
+                lambda header: header.to_store_id == destination
+            ).sorted(key=lambda header: header.id)
+            self.assertEqual(headers.mapped("smart_items_count"), [2, 2, 1])
+            self.assertEqual(
+                [header.smart_line_ids.mapped("smart_product_location") for header in headers],
+                [["A-01", "B-01"], ["C-01", "D-01"], ["E-01"]],
+            )
 
     def test_apply_dropout_button_updates_only_automatic_dropout_reasons(self):
         header = self._create_smart_header()

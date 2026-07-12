@@ -12,7 +12,7 @@ class AbTransferSmartLine(models.Model):
     _name = "ab_transfer_smart_line"
     _inherit = "ab_transfer_line"
     _description = "Smart Transfer Line"
-    _order = "id desc"
+    _order = "smart_product_location, product_id, id"
 
     smart_stage = fields.Selection(
         related="header_id.smart_stage",

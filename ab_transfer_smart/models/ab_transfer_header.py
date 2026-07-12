@@ -74,6 +74,11 @@ class AbTransferHeader(models.Model):
         string="Smart Lines",
         copy=False,
     )
+    smart_items_count = fields.Integer(
+        string="Smart Items Count",
+        compute="_compute_smart_items_count",
+        store=True,
+    )
 
     smart_wizard_id = fields.Many2one(
         "ab_transfer_smart_wizard",
@@ -149,6 +154,11 @@ class AbTransferHeader(models.Model):
                     _("Target products are limited to %s products.")
                     % SMART_TARGET_PRODUCT_LIMIT
                 )
+
+    @api.depends("smart_line_ids")
+    def _compute_smart_items_count(self):
+        for rec in self:
+            rec.smart_items_count = len(rec.smart_line_ids)
 
     def action_clear_target_products(self):
         for rec in self:
@@ -385,6 +395,7 @@ class AbTransferHeader(models.Model):
         self.ensure_one()
         smart_lines = self.smart_line_ids
         eligible_lines = smart_lines.filtered(lambda line: not line.exclusion_reason)
+        eligible_lines = self._sort_smart_lines_by_product_location(eligible_lines)
         excluded_count = len(smart_lines) - len(eligible_lines)
         if not eligible_lines:
             raise UserError(_("There are no eligible smart lines to pre-submit."))
@@ -591,6 +602,7 @@ class AbTransferHeader(models.Model):
         self.ensure_one()
         rows = destination_rows or []
         products_by_serial = self._get_smart_products_by_eplus_serial(rows)
+        rows = self._sort_smart_rows_by_product_location(rows, products_by_serial)
         required_context_by_serial = self._get_smart_required_context_by_serial(rows, products_by_serial)
         required_products_by_serial = {
             serial: products_by_serial[serial]
@@ -707,6 +719,30 @@ class AbTransferHeader(models.Model):
             if product_serial in product_serials and product_serial not in products_by_serial:
                 products_by_serial[product_serial] = product
         return products_by_serial
+
+    @api.model
+    def _smart_product_location_sort_key(self, product):
+        location = str(product.location or "").strip() if product else ""
+        name = str(product.display_name or product.name or "").strip() if product else ""
+        return (
+            not bool(location),
+            location.casefold(),
+            name.casefold(),
+        )
+
+    @api.model
+    def _sort_smart_lines_by_product_location(self, lines):
+        return lines.sorted(
+            key=lambda line: self._smart_product_location_sort_key(line.product_id)
+        )
+
+    def _sort_smart_rows_by_product_location(self, rows, products_by_serial):
+        return sorted(
+            rows or [],
+            key=lambda row: self._smart_product_location_sort_key(
+                products_by_serial.get(self._smart_row_int(row, SMART_ROW_PRODUCT_SERIAL))
+            ),
+        )
 
     def _get_smart_required_context_by_serial(self, rows, products_by_serial):
         required_context_by_serial = {}

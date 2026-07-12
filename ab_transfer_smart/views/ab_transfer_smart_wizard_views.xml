@@ -38,6 +38,7 @@
                     <field name="smart_days"/>
                     <field name="smart_stock_method" optional="hide"/>
                     <field name="dropout_coverage"/>
+                    <field name="items_per_header"/>
                     <field name="sales_cache_missing_days_count" optional="hide"/>
                     <field name="generated_header_count"/>
                     <field name="create_uid" optional="hide"/>
@@ -104,6 +105,7 @@
                                 <field name="smart_days" readonly="state == 'done'"/>
                                 <field name="smart_stock_method" readonly="state == 'done'"/>
                                 <field name="dropout_coverage" readonly="state == 'done'"/>
+                                <field name="items_per_header" readonly="state == 'done'"/>
                                 <field name="company_id" readonly="state == 'done'"/>
                                 <field name="notes" readonly="state == 'done'"/>
                             </group>
@@ -140,6 +142,7 @@
                                         <field name="from_store_id"/>
                                         <field name="to_store_id"/>
                                         <field name="smart_stage"/>
+                                        <field name="smart_items_count"/>
                                         <field name="items_count"/>
                                         <field name="is_submitted"/>
                                     </list>

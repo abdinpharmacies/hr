@@ -109,6 +109,13 @@ class AbTransferSmartWizard(models.Model):
         default=0,
         help="Exclude smart lines when destination stock covers this percentage of the planned quantity.",
     )
+    items_per_header = fields.Integer(
+        string="Items Per Header",
+        default=50,
+        required=True,
+        copy=False,
+        help="Maximum generated smart item lines per transfer header.",
+    )
     allow_incomplete_sales_cache = fields.Boolean(
         string="Continue Without Complete Sales Cache",
         copy=False,
@@ -181,6 +188,12 @@ class AbTransferSmartWizard(models.Model):
         for rec in self:
             if rec.dropout_coverage < 0 or rec.dropout_coverage > 100:
                 raise ValidationError(_("Dropout coverage must be between 0 and 100."))
+
+    @api.constrains("items_per_header")
+    def _check_items_per_header(self):
+        for rec in self:
+            if rec.items_per_header < 1:
+                raise ValidationError(_("Items per header must be at least 1."))
 
     @api.constrains("from_store_id", "to_stores_id")
     def _check_to_stores(self):
@@ -262,6 +275,8 @@ class AbTransferSmartWizard(models.Model):
             raise UserError(_("Smart days must be at least 1."))
         if not self.smart_stock_method:
             raise UserError(_("Stock calculation method is required."))
+        if self.items_per_header < 1:
+            raise UserError(_("Items per header must be at least 1."))
 
     def _ensure_smart_destination_caches(self):
         self.ensure_one()
@@ -387,7 +402,7 @@ class AbTransferSmartWizard(models.Model):
             ).action_smart_transfer_calculation()
             if self._is_danger_notification(calculation_action):
                 return calculation_action
-            created_headers |= header
+            created_headers |= self._split_generated_header_by_items(header)
 
         self.write({
             "state": "done",
@@ -400,6 +415,48 @@ class AbTransferSmartWizard(models.Model):
             "domain": [("id", "in", created_headers.ids)],
             "context": {"create": False},
         }
+
+    def _split_generated_header_by_items(self, header):
+        self.ensure_one()
+        limit = int(self.items_per_header or 0)
+        if limit < 1:
+            raise UserError(_("Items per header must be at least 1."))
+
+        sorted_lines = header._sort_smart_lines_by_product_location(header.smart_line_ids)
+        if len(sorted_lines) <= limit:
+            return header
+
+        Header = self.env["ab_transfer_header"]
+        created_headers = header
+        chunks = list(self._smart_line_chunks(sorted_lines, limit))
+        self._apply_chunk_product_filter(header, chunks[0])
+        for chunk in chunks[1:]:
+            chunk_header = Header.create(
+                self._prepare_chunk_header_create_vals(header.to_store_id, chunk)
+            )
+            chunk.write({"header_id": chunk_header.id})
+            created_headers |= chunk_header
+        return created_headers
+
+    def _prepare_chunk_header_create_vals(self, destination, smart_lines):
+        vals = self._prepare_header_create_vals(destination)
+        vals.update(self._chunk_product_filter_vals(smart_lines))
+        return vals
+
+    def _apply_chunk_product_filter(self, header, smart_lines):
+        header.write(self._chunk_product_filter_vals(smart_lines))
+
+    @staticmethod
+    def _chunk_product_filter_vals(smart_lines):
+        return {
+            "smart_product_domain": "[]",
+            "target_product_ids": [(6, 0, smart_lines.mapped("product_id").ids)],
+        }
+
+    @staticmethod
+    def _smart_line_chunks(lines, size):
+        for index in range(0, len(lines), size):
+            yield lines[index:index + size]
 
     def _reopen_wizard_action(self):
         self.ensure_one()
