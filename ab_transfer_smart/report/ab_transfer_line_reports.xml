@@ -153,21 +153,24 @@
                                         <td colspan="6" class="ab-smart-header-cell">
                                             <table class="ab-smart-header-split">
                                                 <colgroup>
-                                                    <col style="width: 50%;"/>
-                                                    <col style="width: 50%;"/>
+                                                    <col style="width: 12%;"/>
+                                                    <col style="width: 38%;"/>
+                                                    <col style="width: 12%;"/>
+                                                    <col style="width: 38%;"/>
                                                 </colgroup>
                                                 <tr class="ab-smart-info-row">
-                                                    <th><span class="ab-smart-title" t-field="o.display_name"/></th>
-                                                    <td><span t-field="o.company_id"/></td>
+                                                    <th colspan="2"><span class="ab-smart-title" t-field="o.display_name"/></th>
+                                                    <td colspan="2"><span t-field="o.company_id"/></td>
                                                 </tr>
                                                 <tr class="ab-smart-info-row">
-                                                    <td><strong>From Store: </strong><span
-                                                            t-field="o.from_store_id"/></td>
-                                                    <td><strong>To Store: </strong><span t-field="o.to_store_id"/></td>
+                                                    <th>From Store</th>
+                                                    <td><span t-field="o.from_store_id"/></td>
+                                                    <th>To Store</th>
+                                                    <td><span t-field="o.to_store_id"/></td>
                                                 </tr>
                                                 <tr class="ab-smart-info-row">
-                                                    <td><span t-field="o.user_id"/></td>
-                                                    <td><span t-field="o.notes"/></td>
+                                                    <td colspan="2"><span t-field="o.user_id"/></td>
+                                                    <td colspan="2"><span t-field="o.notes"/></td>
                                                 </tr>
                                             </table>
                                         </td>
