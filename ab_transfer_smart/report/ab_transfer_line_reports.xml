@@ -45,8 +45,8 @@
                                 }
 
                                 .ab-smart-title {
-                                    margin: 0 0 2px 0;
-                                    font-size: 18px;
+                                    margin: 0;
+                                    font-weight: 700;
                                     line-height: 1.1;
                                 }
 
@@ -84,63 +84,104 @@
                                     border: 0;
                                     padding: 3px 0;
                                 }
+
                                 .ab-smart-lines-report .ab-smart-header-cell {
                                     border: 0;
                                     padding: 0;
                                 }
+
                                 .ab-smart-header-split {
                                     width: 100%;
                                     table-layout: fixed;
                                     border-collapse: collapse;
                                 }
+
+                                .ab-smart-lines-report .ab-smart-info-row th,
+                                .ab-smart-lines-report .ab-smart-info-row td {
+                                    font-size: 125%;
+                                    line-height: 1.1;
+                                    padding-top: 4px;
+                                    padding-bottom: 4px;
+                                    text-align: left;
+                                }
+
+                                .ab-smart-lines-report .ab-smart-info-row span {
+                                    display: inline;
+                                }
+
+                                .ab-smart-lines-report .ab-smart-column-header th {
+                                    font-size: 125%;
+                                    line-height: 1.1;
+                                    padding-top: 4px;
+                                    padding-bottom: 4px;
+                                }
+
+                                .ab-smart-lines-report .ab-smart-code-text,
+                                .ab-smart-lines-report .ab-smart-qty-text {
+                                    font-size: 125%;
+                                    line-height: 1.1;
+                                }
+
+                                .ab-smart-lines-report td.ab-smart-product-cell,
+                                .ab-smart-lines-report td.ab-smart-product-cell span {
+                                    overflow: visible;
+                                    text-align: left;
+                                    direction: ltr;
+                                    white-space: normal;
+                                }
+
+                                .ab-smart-lines-report .ab-smart-product-text {
+                                    display: inline;
+                                    font-size: 150%;
+                                    line-height: 1.05;
+                                    overflow-wrap: break-word;
+                                    word-break: break-word;
+                                    word-wrap: break-word;
+                                }
                             </style>
-                            <h3 class="text-center ab-smart-title"><span t-field="o.display_name"/></h3>
                             <table class="table table-sm table-bordered table-striped align-middle ab-smart-lines-report">
                                 <colgroup>
                                     <col style="width: 8%;"/>
-                                    <col style="width: 60%;"/>
+                                    <col style="width: 66%;"/>
                                     <col style="width: 8%;"/>
                                     <col style="width: 6%;"/>
-                                    <col style="width: 10%;"/>
-                                    <col style="width: 8%;"/>
+                                    <col style="width: 6%;"/>
+                                    <col style="width: 6%;"/>
                                 </colgroup>
                                 <thead class="table-light">
-                                    <tr>
-                                        <th>Company</th>
-                                        <td colspan="5"><span t-field="o.company_id"/></td>
-                                    </tr>
                                     <tr>
                                         <td colspan="6" class="ab-smart-header-cell">
                                             <table class="ab-smart-header-split">
                                                 <colgroup>
-                                                    <col style="width: 10%;"/>
-                                                    <col style="width: 40%;"/>
-                                                    <col style="width: 10%;"/>
-                                                    <col style="width: 40%;"/>
+                                                    <col style="width: 50%;"/>
+                                                    <col style="width: 50%;"/>
                                                 </colgroup>
-                                                <tr>
-                                                    <th>From Store</th>
-                                                    <td><span t-field="o.from_store_id"/></td>
-                                                    <th>To Store</th>
-                                                    <td><span t-field="o.to_store_id"/></td>
+                                                <tr class="ab-smart-info-row">
+                                                    <th><span class="ab-smart-title" t-field="o.display_name"/></th>
+                                                    <td><span t-field="o.company_id"/></td>
+                                                </tr>
+                                                <tr class="ab-smart-info-row">
+                                                    <td><strong>From Store: </strong><span
+                                                            t-field="o.from_store_id"/></td>
+                                                    <td><strong>To Store: </strong><span t-field="o.to_store_id"/></td>
+                                                </tr>
+                                                <tr class="ab-smart-info-row">
+                                                    <td><span t-field="o.user_id"/></td>
+                                                    <td><span t-field="o.notes"/></td>
                                                 </tr>
                                             </table>
                                         </td>
                                     </tr>
                                     <tr>
-                                        <th>User</th>
-                                        <td colspan="5"><span t-field="o.user_id"/></td>
-                                    </tr>
-                                    <tr>
                                         <th colspan="6" class="ab-smart-spacer"></th>
                                     </tr>
-                                    <tr>
+                                    <tr class="ab-smart-column-header">
                                         <th class="text-nowrap">Code</th>
                                         <th class="text-nowrap">Product</th>
                                         <th class="text-end text-nowrap">Qty</th>
                                         <th class="text-nowrap">UoM</th>
-                                        <th class="text-nowrap">Exclusion Reason</th>
-                                        <th class="text-end text-nowrap">Source Stock</th>
+                                        <th class="text-nowrap">Exc.</th>
+                                        <th class="text-end text-nowrap">Stock</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -148,12 +189,14 @@
                                         <td colspan="6" class="text-center">No smart transfer lines found.</td>
                                     </tr>
                                     <tr t-foreach="o.smart_line_ids" t-as="line">
-                                        <td class="text-nowrap"><span t-field="line.product_id.code"/></td>
-                                        <td class="text-uppercase text-nowrap">
-                                            <span t-field="line.product_id.name"/>
+                                        <td class="text-nowrap"><span class="ab-smart-code-text"
+                                                                      t-field="line.product_id.code"/></td>
+                                        <td class="text-uppercase ab-smart-product-cell">
+                                            <span class="ab-smart-product-text" t-field="line.product_id.name"/>
                                         </td>
                                         <td class="text-end text-nowrap">
-                                            <span t-esc="('%.3f' % (line.qty or 0.0)).rstrip('0').rstrip('.')"/>
+                                            <span class="ab-smart-qty-text"
+                                                  t-esc="('%.3f' % (line.qty or 0.0)).rstrip('0').rstrip('.')"/>
                                         </td>
                                         <td class="text-nowrap"><span t-field="line.uom_id"/></td>
                                         <td class="text-nowrap">

@@ -3,7 +3,6 @@
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 
-
 SMART_GROUP_PURCHASE = "ab_transfer_smart.group_transfer_smart_purchase"
 
 
@@ -111,7 +110,7 @@ class AbTransferSmartWizard(models.Model):
     )
     items_per_header = fields.Integer(
         string="Items Per Header",
-        default=50,
+        default=40,
         required=True,
         copy=False,
         help="Maximum generated smart item lines per transfer header.",
@@ -257,7 +256,7 @@ class AbTransferSmartWizard(models.Model):
                     "Smart cache refreshed. Stores: %(stores)s, Stock rows: %(stock_rows)s, "
                     "Sales rows: %(sales_rows)s."
                 )
-                % result,
+                           % result,
                 "type": "success",
                 "sticky": False,
             },
@@ -472,10 +471,10 @@ class AbTransferSmartWizard(models.Model):
     @staticmethod
     def _is_danger_notification(action):
         return (
-            isinstance(action, dict)
-            and action.get("type") == "ir.actions.client"
-            and action.get("tag") == "display_notification"
-            and (action.get("params") or {}).get("type") == "danger"
+                isinstance(action, dict)
+                and action.get("type") == "ir.actions.client"
+                and action.get("tag") == "display_notification"
+                and (action.get("params") or {}).get("type") == "danger"
         )
 
     @staticmethod
