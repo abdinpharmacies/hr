@@ -17,67 +17,132 @@
             <field name="dpi">90</field>
         </record>
 
+        <record id="paperformat_ab_transfer_smart_line_reports" model="report.paperformat">
+            <field name="name">AB Transfer Smart Line Reports</field>
+            <field name="default" eval="False"/>
+            <field name="format">A4</field>
+            <field name="page_height">0</field>
+            <field name="page_width">0</field>
+            <field name="orientation">Portrait</field>
+            <field name="margin_top">3</field>
+            <field name="margin_bottom">3</field>
+            <field name="margin_left">2</field>
+            <field name="margin_right">2</field>
+            <field name="header_line" eval="False"/>
+            <field name="header_spacing">3</field>
+            <field name="dpi">90</field>
+        </record>
+
         <template id="report_ab_transfer_smart_lines">
             <t t-call="web.html_container">
                 <t t-foreach="docs" t-as="o">
-                    <t t-call="web.external_layout">
-                        <t t-foreach="o.get_smart_report_line_chunks(o.get_smart_report_sorted_lines(o.smart_line_ids))" t-as="line_chunk">
-                            <div class="page" t-att-style="'page-break-before: always;' if line_chunk_index else ''">
-                                <t t-if="not line_chunk_index">
-                                    <h3 class="text-center mb-3">Smart Transfer Lines</h3>
-                                    <table class="table table-sm mb-3">
-                                        <tbody>
-                                            <tr>
-                                                <th>Transfer</th>
-                                                <td><span t-field="o.display_name"/></td>
-                                                <th>Smart Stage</th>
-                                                <td><span t-field="o.smart_stage"/></td>
-                                            </tr>
-                                            <tr>
-                                                <th>From Store</th>
-                                                <td><span t-field="o.from_store_id"/></td>
-                                                <th>To Store</th>
-                                                <td><span t-field="o.to_store_id"/></td>
-                                            </tr>
-                                            <tr>
-                                                <th>User</th>
-                                                <td><span t-field="o.user_id"/></td>
-                                                <th>Company</th>
-                                                <td><span t-field="o.company_id"/></td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </t>
+                    <t t-call="web.basic_layout">
+                        <div class="page ab-smart-report-page">
+                            <style>
+                                .ab-smart-report-page {
+                                    margin: 0;
+                                    padding: 0;
+                                }
 
-                                <table class="table table-sm table-bordered table-striped align-middle fs-5">
-                                    <thead class="table-light">
-                                        <tr>
-                                            <th class="col-1 text-nowrap">Code</th>
-                                            <th class="col-5">Product</th>
-                                            <th class="col-1 text-end text-nowrap">Qty</th>
-                                            <th class="col-1 text-nowrap">UoM</th>
-                                            <th class="col-2">Exclusion Reason</th>
-                                            <th class="col-2 text-end text-nowrap">Source Stock</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr t-if="not line_chunk">
-                                            <td colspan="6" class="text-center">No smart transfer lines found.</td>
-                                        </tr>
-                                        <tr t-foreach="line_chunk" t-as="line">
-                                            <td class="col-1 text-nowrap"><span t-field="line.product_id.code"/></td>
-                                            <td class="col-5 text-uppercase text-break"><span t-field="line.product_id.name"/></td>
-                                            <td class="col-1 text-end text-nowrap"><span t-field="line.qty"/></td>
-                                            <td class="col-1 text-nowrap"><span t-field="line.uom_id"/></td>
-                                            <td class="col-2 text-break"><span t-field="line.exclusion_reason"/></td>
-                                            <td class="col-2 text-end text-nowrap">
-                                                <span t-esc="'%.1f' % (line.smart_source_stock_qty or 0.0)"/>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </t>
+                                .ab-smart-title {
+                                    margin: 0 0 2px 0;
+                                    font-size: 18px;
+                                    line-height: 1.1;
+                                }
+
+                                .ab-smart-lines-report {
+                                    table-layout: fixed;
+                                    width: 98%;
+                                    margin-left: auto;
+                                    margin-right: auto;
+                                    font-size: 13px;
+                                    line-height: 1.15;
+                                    border-collapse: collapse;
+                                }
+
+                                .ab-smart-lines-report thead {
+                                    display: table-header-group;
+                                }
+
+                                .ab-smart-lines-report th,
+                                .ab-smart-lines-report td {
+                                    border: 1px solid #000;
+                                    padding: 2px 4px;
+                                    overflow: hidden;
+                                    text-overflow: clip;
+                                    white-space: nowrap;
+                                }
+
+                                .ab-smart-lines-report span {
+                                    display: block;
+                                    overflow: hidden;
+                                    text-overflow: clip;
+                                    white-space: nowrap;
+                                }
+
+                                .ab-smart-lines-report .ab-smart-spacer {
+                                    border: 0;
+                                    padding: 3px 0;
+                                }
+                            </style>
+                            <h3 class="text-center ab-smart-title"><span t-field="o.display_name"/></h3>
+                            <table class="table table-sm table-bordered table-striped align-middle ab-smart-lines-report">
+                                <colgroup>
+                                    <col style="width: 8%;"/>
+                                    <col style="width: 60%;"/>
+                                    <col style="width: 8%;"/>
+                                    <col style="width: 6%;"/>
+                                    <col style="width: 10%;"/>
+                                    <col style="width: 8%;"/>
+                                </colgroup>
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Company</th>
+                                        <td colspan="5"><span t-field="o.company_id"/></td>
+                                    </tr>
+                                    <tr>
+                                        <th>From Store</th>
+                                        <td colspan="2"><span t-field="o.from_store_id"/></td>
+                                        <th>To Store</th>
+                                        <td colspan="2"><span t-field="o.to_store_id"/></td>
+                                    </tr>
+                                    <tr>
+                                        <th>User</th>
+                                        <td colspan="5"><span t-field="o.user_id"/></td>
+                                    </tr>
+                                    <tr>
+                                        <th colspan="6" class="ab-smart-spacer"></th>
+                                    </tr>
+                                    <tr>
+                                        <th class="text-nowrap">Code</th>
+                                        <th class="text-nowrap">Product</th>
+                                        <th class="text-end text-nowrap">Qty</th>
+                                        <th class="text-nowrap">UoM</th>
+                                        <th class="text-nowrap">Exclusion Reason</th>
+                                        <th class="text-end text-nowrap">Source Stock</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-if="not o.smart_line_ids">
+                                        <td colspan="6" class="text-center">No smart transfer lines found.</td>
+                                    </tr>
+                                    <tr t-foreach="o.smart_line_ids" t-as="line">
+                                        <td class="text-nowrap"><span t-field="line.product_id.code"/></td>
+                                        <td class="text-uppercase text-nowrap">
+                                            <span t-field="line.product_id.name"/>
+                                        </td>
+                                        <td class="text-end text-nowrap"><span t-field="line.qty"/></td>
+                                        <td class="text-nowrap"><span t-field="line.uom_id"/></td>
+                                        <td class="text-nowrap">
+                                            <span t-field="line.exclusion_reason"/>
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            <span t-esc="'%.1f' % (line.smart_source_stock_qty or 0.0)"/>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </t>
                 </t>
             </t>
@@ -132,7 +197,8 @@
                                         </tr>
                                         <tr t-foreach="line_chunk" t-as="line">
                                             <td class="col-1 text-nowrap"><span t-field="line.product_id.code"/></td>
-                                            <td class="col-5 text-uppercase text-break"><span t-field="line.product_id.name"/></td>
+                                            <td class="col-5 text-uppercase text-break"><span
+                                                    t-field="line.product_id.name"/></td>
                                             <td class="col-1 text-end text-nowrap"><span t-field="line.qty"/></td>
                                             <td class="col-1 text-nowrap"><span t-field="line.uom_id"/></td>
                                             <td class="col-2 text-break"/>
@@ -155,7 +221,7 @@
             <field name="report_type">qweb-pdf</field>
             <field name="report_name">ab_transfer_smart.report_ab_transfer_smart_lines</field>
             <field name="report_file">ab_transfer_smart.report_ab_transfer_smart_lines</field>
-            <field name="paperformat_id" ref="ab_transfer_smart.paperformat_ab_transfer_line_reports"/>
+            <field name="paperformat_id" ref="ab_transfer_smart.paperformat_ab_transfer_smart_line_reports"/>
             <field name="print_report_name">'Smart Transfer Lines - %s' % (object.display_name or '')</field>
         </record>
 
