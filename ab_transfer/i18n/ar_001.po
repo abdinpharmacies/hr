@@ -1,0 +1,1467 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* ab_transfer
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-07-14 15:05+0000\n"
+"PO-Revision-Date: 2026-07-14 15:05+0000\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: ar_001\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5;\n"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "'Destination Branch'"
+msgstr "'الفرع الوجهة'"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "'Destination Branch...'"
+msgstr "'الفرع الوجهة...'"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "'From Store'"
+msgstr "'المخزن المصدر'"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "'From Store...'"
+msgstr "'المخزن المصدر...'"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "'Link Barcode'"
+msgstr "'ربط الباركود'"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "'Load Transfer Request'"
+msgstr "'تحميل طلب التحويل'"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "'Products'"
+msgstr "'الأصناف'"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "'Requesting Store'"
+msgstr "'المخزن الطالب'"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "'Requesting Store...'"
+msgstr "'المخزن الطالب...'"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "'Search product...'"
+msgstr "'ابحث عن صنف...'"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "'To Store'"
+msgstr "'المخزن الوجهة'"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "'To Store...'"
+msgstr "'المخزن الوجهة...'"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "'UoM'"
+msgstr "'وحدة القياس'"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "'UOM'"
+msgstr "'وحدة القياس'"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "'UoM...'"
+msgstr "'وحدة القياس...'"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "'UOM...'"
+msgstr "'وحدة القياس...'"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/__manifest__.py:0
+msgid "Abdin Transfer"
+msgstr "تحويلات عابدين"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "Add"
+msgstr "إضافة"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "and %s more"
+msgstr "و%s أخرى"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "At least one line is required."
+msgstr "يجب إضافة سطر واحد على الأقل."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "At least one valid line is required."
+msgstr "يجب إضافة سطر صالح واحد على الأقل."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Available"
+msgstr "المتاح"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Balance"
+msgstr "الرصيد"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Barcode"
+msgstr "الباركود"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Barcode is required."
+msgstr "الباركود مطلوب."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Barcode not found:"
+msgstr "الباركود غير موجود:"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "Branch demand entry"
+msgstr "إدخال طلب الفرع"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Calculating availability..."
+msgstr "جاري حساب المتاح..."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/views/ab_transfer_request.xml:0
+msgid "Cancel"
+msgstr "إلغاء"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request.xml:0
+msgid "Cancelled"
+msgstr "ملغي"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "Cancelled transfer requests must be reset to draft before confirmation."
+msgstr "يجب إرجاع طلبات التحويل الملغاة إلى مسودة قبل التأكيد."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Class ID"
+msgstr "معرف الفئة"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "Close"
+msgstr "إغلاق"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Code"
+msgstr "الكود"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+#: code:addons/ab_transfer/models/ab_transfer_request_report.py:0
+msgid "Company"
+msgstr "الشركة"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request.xml:0
+msgid "Confirm"
+msgstr "تأكيد"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request.xml:0
+msgid "Confirmed"
+msgstr "مؤكد"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "Cost"
+msgstr "التكلفة"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Current branch store MSSQL server IP is missing."
+msgstr "عنوان IP لخادم MSSQL لمخزن الفرع الحالي غير موجود."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Current user has no linked EPlus cost center."
+msgstr "لا يوجد مركز تكلفة إي بلس مرتبط بالمستخدم الحالي."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Delivery Employee"
+msgstr "مندوب التسليم"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Destination Active"
+msgstr "الوجهة نشطة"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+#: ab_transfer/views/ab_transfer_request.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "Destination Branch"
+msgstr "الفرع الوجهة"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "Destination branch is required."
+msgstr "الفرع الوجهة مطلوب."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Destination store is invalid."
+msgstr "المخزن الوجهة غير صالح."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Destination store is not allowed for the current branch."
+msgstr "المخزن الوجهة غير مسموح به للفرع الحالي."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Destination store is required before loading a transfer request."
+msgstr "يجب تحديد المخزن الوجهة قبل تحميل طلب التحويل."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Destination store is required."
+msgstr "المخزن الوجهة مطلوب."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Discard"
+msgstr "تجاهل"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Done"
+msgstr "تم"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request.xml:0
+msgid "Done Execution"
+msgstr "اكتمل التنفيذ"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request.xml:0
+msgid "Draft"
+msgstr "مسودة"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/dashboard/transfer_dashboard.xml:0
+msgid "Drafts"
+msgstr "المسودات"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Employee"
+msgstr "الموظف"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "EPlus transfer header was not found for receive flag update."
+msgstr "لم يتم العثور على رأس التحويل في إي بلس لتحديث علامة الاستلام."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "EPlus transfer header was not found."
+msgstr "لم يتم العثور على رأس التحويل في إي بلس."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "EPlus transfer line was not found for destination stock creation."
+msgstr "لم يتم العثور على سطر التحويل في إي بلس لإنشاء رصيد الوجهة."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Error"
+msgstr "الخطأ"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_header.xml:0
+#: ab_transfer/views/ab_transfer_receive.xml:0
+msgid "Errors"
+msgstr "الأخطاء"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/views/ab_transfer_request.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "Execution State"
+msgstr "حالة التنفيذ"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request_report.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_request_report.py:0
+msgid "Execution Status"
+msgstr "حالة التنفيذ"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Expiry"
+msgstr "الصلاحية"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "Expiry Date"
+msgstr "تاريخ الصلاحية"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "Expiry date is required."
+msgstr "تاريخ الصلاحية مطلوب."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid ""
+"Failed to receive transfer:\n"
+"%s"
+msgstr ""
+"فشل استلام التحويل:\n"
+"%s"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid ""
+"Failed to sync pending receives:\n"
+"%s"
+msgstr ""
+"فشلت مزامنة الاستلامات المعلقة:\n"
+"%s"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Failed to update destination stock row for product %s."
+msgstr "فشل تحديث سطر رصيد الوجهة للصنف %s."
+
+#. module: ab_transfer
+#: ab_transfer/views/pos_action.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Fast Transfer"
+msgstr "تحويل سريع"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/views/ab_transfer_header.xml:0
+#: ab_transfer/views/ab_transfer_line.xml:0
+#: ab_transfer/views/ab_transfer_receive.xml:0
+#: ab_transfer/views/ab_transfer_request.xml:0
+msgid "From Store"
+msgstr "المخزن المصدر"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "From Store ID"
+msgstr "معرف المخزن المصدر"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "From Store Name"
+msgstr "اسم المخزن المصدر"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Full Screen"
+msgstr "ملء الشاشة"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request_report.xml:0
+msgid "Fully Executed"
+msgstr "منفذ بالكامل"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_line.xml:0
+msgid "Header"
+msgstr "الرأس"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Header-driven store transfer flow"
+msgstr "مسار تحويل مخازن قائم على رأس التحويل"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Headers"
+msgstr "الرؤوس"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "Invalid payload."
+msgstr "البيانات المرسلة غير صالحة."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Invalid store or limit."
+msgstr "المخزن أو الحد غير صالح."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Invalid store or product."
+msgstr "المخزن أو الصنف غير صالح."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Invalid transfer request or store."
+msgstr "طلب التحويل أو المخزن غير صالح."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "Inventory JSON"
+msgstr "بيانات المخزون JSON"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "Inventory Table"
+msgstr "جدول المخزون"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Item_Class_Store key columns were not found."
+msgstr "لم يتم العثور على أعمدة المفاتيح في Item_Class_Store."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+#: ab_transfer/views/ab_transfer_receive.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Items"
+msgstr "الأصناف"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "Items Count"
+msgstr "عدد الأصناف"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_header.xml:0
+#: ab_transfer/views/ab_transfer_request.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "Lines"
+msgstr "السطور"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "lines"
+msgstr "سطور"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Linked Products (Temp)"
+msgstr "الأصناف المرتبطة (مؤقت)"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Load Transfer Request"
+msgstr "تحميل طلب التحويل"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/dashboard/transfer_dashboard.xml:0
+msgid "Loading"
+msgstr "جاري التحميل"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Loading linked products..."
+msgstr "جاري تحميل الأصناف المرتبطة..."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Loading requests..."
+msgstr "جاري تحميل الطلبات..."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "Loading..."
+msgstr "جاري التحميل..."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Maximize"
+msgstr "تكبير"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Minimize"
+msgstr "تصغير"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "Missing required models: %s"
+msgstr "الموديلات المطلوبة غير موجودة: %s"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "Name"
+msgstr "الاسم"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "New Request"
+msgstr "طلب جديد"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "New Transfer"
+msgstr "تحويل جديد"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "New Transfer Request"
+msgstr "طلب تحويل جديد"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "No allowed Transfer From Store has an EPlus serial configured."
+msgstr "لا يوجد مخزن مصدر مسموح له مضبوط له مسلسل إي بلس."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "No allowed Transfer From Store has an MSSQL server IP configured."
+msgstr "لا يوجد مخزن مصدر مسموح له مضبوط له عنوان IP لخادم MSSQL."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "No allowed Transfer From Store has both EPlus serial and MSSQL server IP configured."
+msgstr "لا يوجد مخزن مصدر مسموح له مضبوط له مسلسل إي بلس وعنوان IP لخادم MSSQL معاً."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "No available source stock rows were found to load into this transfer."
+msgstr "لم يتم العثور على سطور رصيد مصدر متاحة لتحميلها في هذا التحويل."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "No lines yet."
+msgstr "لا توجد سطور بعد."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "No local drafts."
+msgstr "لا توجد مسودات محلية."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "No pending lines were found for this transfer."
+msgstr "لم يتم العثور على سطور معلقة لهذا التحويل."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "No pending transfer requests."
+msgstr "لا توجد طلبات تحويل معلقة."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "No products found."
+msgstr "لم يتم العثور على أصناف."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "No products on this request."
+msgstr "لا توجد أصناف في هذا الطلب."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "Notes"
+msgstr "ملاحظات"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Only confirmed transfer requests can be loaded."
+msgstr "يمكن تحميل طلبات التحويل المؤكدة فقط."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Only pending transfer requests can be loaded."
+msgstr "يمكن تحميل طلبات التحويل المعلقة فقط."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Only pending transfers can be received."
+msgstr "يمكن استلام التحويلات المعلقة فقط."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Partial"
+msgstr "جزئي"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request_report.xml:0
+msgid "Partially Executed"
+msgstr "منفذ جزئياً"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_header.xml:0
+#: ab_transfer/views/ab_transfer_receive.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Pending"
+msgstr "قيد الانتظار"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request.xml:0
+msgid "Pending Execution"
+msgstr "بانتظار التنفيذ"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request_report.xml:0
+msgid "Pending Only"
+msgstr "المعلقة فقط"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Pending Receives"
+msgstr "الاستلامات المعلقة"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Pending receives and lines were synced successfully."
+msgstr "تمت مزامنة الاستلامات المعلقة وسطورها بنجاح."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid ""
+"Pending receives synced, but line sync failed:\n"
+"%s"
+msgstr ""
+"تمت مزامنة الاستلامات المعلقة، لكن فشلت مزامنة السطور:\n"
+"%s"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Pending Requests"
+msgstr "الطلبات المعلقة"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Pending requests for the selected destination store."
+msgstr "الطلبات المعلقة للمخزن الوجهة المحدد."
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_receive.xml:0
+msgid "Pending Transfer Receives"
+msgstr "استلامات التحويل المعلقة"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Pending Transfer Requests"
+msgstr "طلبات التحويل المعلقة"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Pending Transfers"
+msgstr "التحويلات المعلقة"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Pharm Price"
+msgstr "سعر الصيدلية"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_header.xml:0
+msgid "Prepending"
+msgstr "جاري الإضافة في البداية"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Price"
+msgstr "السعر"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+#: ab_transfer/views/ab_transfer_line.xml:0
+#: ab_transfer/views/ab_transfer_request_report.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "Product"
+msgstr "الصنف"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Product Code"
+msgstr "كود الصنف"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Product ID"
+msgstr "معرف الصنف"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Product Name"
+msgstr "اسم الصنف"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "Products"
+msgstr "الأصناف"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Products List"
+msgstr "قائمة الأصناف"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "Purchase Price"
+msgstr "سعر الشراء"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "Qty"
+msgstr "الكمية"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "qty"
+msgstr "كمية"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "Quantity"
+msgstr "الكمية"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "Quantity must be greater than zero."
+msgstr "يجب أن تكون الكمية أكبر من صفر."
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_receive.xml:0
+msgid "Receive"
+msgstr "استلام"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Receive %s"
+msgstr "استلام %s"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Receive Header"
+msgstr "رأس الاستلام"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Receive Qty"
+msgstr "كمية الاستلام"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Receive Status"
+msgstr "حالة الاستلام"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_receive.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Receive Transfer"
+msgstr "استلام تحويل"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Receive User"
+msgstr "مستخدم الاستلام"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Received At"
+msgstr "وقت الاستلام"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Received Qty"
+msgstr "الكمية المستلمة"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/dashboard/transfer_dashboard.xml:0
+msgid "Refresh"
+msgstr "تحديث"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request_report.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_request_report.py:0
+msgid "Related Transfer"
+msgstr "التحويل المرتبط"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request_report.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_request_report.py:0
+msgid "Remaining Quantity"
+msgstr "الكمية المتبقية"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "Remove"
+msgstr "إزالة"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/dashboard/transfer_dashboard.xml:0
+msgid "Report"
+msgstr "التقرير"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/views/ab_transfer_request_report.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_request_report.py:0
+msgid "Request Date"
+msgstr "تاريخ الطلب"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/dashboard/transfer_dashboard.xml:0
+msgid "Request Execution"
+msgstr "تنفيذ الطلب"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "Request Lines"
+msgstr "سطور الطلب"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Request Number"
+msgstr "رقم الطلب"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request_pos_action.xml:0
+msgid "Request POS"
+msgstr "طلبات نقاط البيع"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Request Report"
+msgstr "تقرير الطلبات"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Request State"
+msgstr "حالة الطلب"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_request_report.py:0
+msgid "Request Status"
+msgstr "حالة الطلب"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Requested"
+msgstr "مطلوب"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_request_report.py:0
+msgid "Requested By"
+msgstr "مقدم الطلب"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "Requested Qty"
+msgstr "الكمية المطلوبة"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request_report.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+#: code:addons/ab_transfer/models/ab_transfer_request_loader.py:0
+#: code:addons/ab_transfer/models/ab_transfer_request_report.py:0
+msgid "Requested Quantity"
+msgstr "الكمية المطلوبة"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "Requested quantity must be greater than zero."
+msgstr "يجب أن تكون الكمية المطلوبة أكبر من صفر."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+#: ab_transfer/views/ab_transfer_request_report.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_request_report.py:0
+msgid "Requesting Store"
+msgstr "المخزن الطالب"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "Requesting store is required."
+msgstr "المخزن الطالب مطلوب."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "Requests"
+msgstr "الطلبات"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request.xml:0
+msgid "Reset to Draft"
+msgstr "إرجاع إلى مسودة"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Save Links"
+msgstr "حفظ الروابط"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Save settings"
+msgstr "حفظ الإعدادات"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_header.xml:0
+msgid "Saved"
+msgstr "تم الحفظ"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Scan or type barcode"
+msgstr "امسح أو اكتب الباركود"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "Search"
+msgstr "بحث"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Search Results"
+msgstr "نتائج البحث"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Select a request."
+msgstr "اختر طلباً."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Select..."
+msgstr "اختر..."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Sell"
+msgstr "بيع"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "Sell Price"
+msgstr "سعر البيع"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Sent At"
+msgstr "وقت الإرسال"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Skip"
+msgstr "تخطي"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_header.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Smart Transfer"
+msgstr "تحويل ذكي"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Some EPlus items do not exist in Odoo products. Create/link products by EPlus serial (itm_id) before receiving: %s"
+msgstr "بعض أصناف إي بلس غير موجودة في أصناف أودو. أنشئ/اربط الأصناف باستخدام مسلسل إي بلس (itm_id) قبل الاستلام: %s"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Source Batch"
+msgstr "تشغيلة المصدر"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Source store %s is not allowed for sales POS."
+msgstr "المخزن المصدر %s غير مسموح به لنقاط بيع المبيعات."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "Source store and destination store cannot be the same."
+msgstr "لا يمكن أن يكون المخزن المصدر هو نفس المخزن الوجهة."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Source store and product are required."
+msgstr "المخزن المصدر والصنف مطلوبان."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Source store is invalid."
+msgstr "المخزن المصدر غير صالح."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Source store is required before loading a transfer request."
+msgstr "يجب تحديد المخزن المصدر قبل تحميل طلب التحويل."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Source store is required."
+msgstr "المخزن المصدر مطلوب."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Source store MSSQL server IP is missing."
+msgstr "عنوان IP لخادم MSSQL للمخزن المصدر غير موجود."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "SQL Server did not return Store_Trans_h.stnh_id."
+msgstr "لم يُرجع SQL Server القيمة Store_Trans_h.stnh_id."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/views/ab_transfer_header.xml:0
+#: ab_transfer/views/ab_transfer_receive.xml:0
+#: ab_transfer/views/ab_transfer_request.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Status"
+msgstr "الحالة"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Store EPlus ID"
+msgstr "معرف المخزن في إي بلس"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Store ID"
+msgstr "معرف المخزن"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "Structured inventory data: {'data': [...]}"
+msgstr "بيانات مخزون منظمة: {'data': [...]}"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_header.xml:0
+msgid "Submit"
+msgstr "إرسال"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Submitted Today"
+msgstr "المُرسلة اليوم"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "Submitted transfer lines cannot be edited."
+msgstr "لا يمكن تعديل سطور التحويل المرسلة."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Submitted transfers cannot be edited."
+msgstr "لا يمكن تعديل التحويلات المرسلة."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Submitted?"
+msgstr "تم الإرسال؟"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_receive.xml:0
+msgid "Sync"
+msgstr "مزامنة"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "Tax Value"
+msgstr "قيمة الضريبة"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "The request requesting store must match the transfer destination store."
+msgstr "يجب أن يطابق المخزن الطالب في الطلب المخزن الوجهة للتحويل."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "This transfer is no longer pending in EPlus."
+msgstr "هذا التحويل لم يعد معلقاً في إي بلس."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "This transfer request is already being submitted by another user. Please refresh and try again."
+msgstr "طلب التحويل هذا يتم إرساله حالياً بواسطة مستخدم آخر. يرجى التحديث والمحاولة مرة أخرى."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "This transfer was already received in EPlus."
+msgstr "تم استلام هذا التحويل مسبقاً في إي بلس."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/views/ab_transfer_header.xml:0
+#: ab_transfer/views/ab_transfer_receive.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "To Store"
+msgstr "المخزن الوجهة"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "To Store ID"
+msgstr "معرف المخزن الوجهة"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "To Store Name"
+msgstr "اسم المخزن الوجهة"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Toggle transfers panel"
+msgstr "إظهار/إخفاء لوحة التحويلات"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "TOH ID"
+msgstr "معرف TOH"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Total Cost"
+msgstr "إجمالي التكلفة"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Total Products Count"
+msgstr "إجمالي عدد الأصناف"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "Total Requested Quantity"
+msgstr "إجمالي الكمية المطلوبة"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Total Sale"
+msgstr "إجمالي البيع"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Total Sell Price"
+msgstr "إجمالي سعر البيع"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_header.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Transfer"
+msgstr "تحويل"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "Transfer %s"
+msgstr "تحويل %s"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/static/src/dashboard/transfer_dashboard.js:0
+msgid "Transfer dashboard failed to load."
+msgstr "فشل تحميل لوحة التحويلات."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+#: code:addons/ab_transfer/models/ab_transfer_request_report.py:0
+msgid "Transfer Date"
+msgstr "تاريخ التحويل"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "Transfer Header"
+msgstr "رأس التحويل"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_header.xml:0
+#: ab_transfer/views/ab_transfer_line.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+msgid "Transfer Line"
+msgstr "سطر التحويل"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/views/ab_transfer_line.xml:0
+msgid "Transfer Lines"
+msgstr "سطور التحويل"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Transfer Number"
+msgstr "رقم التحويل"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Transfer POS"
+msgstr "تحويلات نقاط البيع"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Transfer POS API"
+msgstr "واجهة API لتحويلات نقاط البيع"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_receive.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Transfer Receive"
+msgstr "استلام تحويل"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_receive.xml:0
+msgid "Transfer Receive Item"
+msgstr "صنف استلام التحويل"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Transfer receive lines are loaded from EPlus. Manual creation is not allowed."
+msgstr "يتم تحميل سطور استلام التحويل من إي بلس. الإنشاء اليدوي غير مسموح."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Transfer receive lines cannot be deleted manually."
+msgstr "لا يمكن حذف سطور استلام التحويل يدوياً."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Transfer receive lines cannot be edited manually."
+msgstr "لا يمكن تعديل سطور استلام التحويل يدوياً."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Transfer Receive Queue"
+msgstr "قائمة انتظار استلام التحويلات"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Transfer Receive Queue Line"
+msgstr "سطر قائمة انتظار استلام التحويلات"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Transfer receive records are loaded from EPlus. Manual creation is not allowed."
+msgstr "يتم تحميل سجلات استلام التحويل من إي بلس. الإنشاء اليدوي غير مسموح."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Transfer receive records are managed from EPlus and cannot be edited manually."
+msgstr "تتم إدارة سجلات استلام التحويل من إي بلس ولا يمكن تعديلها يدوياً."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Transfer receive records cannot be deleted manually."
+msgstr "لا يمكن حذف سجلات استلام التحويل يدوياً."
+
+#. module: ab_transfer
+#: ab_transfer/data/ir_cron.xml:0
+msgid "Transfer Receive: Sync Pending Receives"
+msgstr "استلام التحويلات: مزامنة الاستلامات المعلقة"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+#: ab_transfer/views/ab_transfer_request.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+#: code:addons/ab_transfer/models/ab_transfer_request_loader.py:0
+msgid "Transfer Request"
+msgstr "طلب تحويل"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "Transfer Request %s"
+msgstr "طلب تحويل %s"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Transfer request has no lines."
+msgstr "طلب التحويل لا يحتوي على سطور."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Transfer request is invalid."
+msgstr "طلب التحويل غير صالح."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Transfer request is required."
+msgstr "طلب التحويل مطلوب."
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "Transfer Request Line"
+msgstr "سطر طلب التحويل"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "Transfer Request POS"
+msgstr "طلبات التحويل في نقاط البيع"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "Transfer Request POS API"
+msgstr "واجهة API لطلبات التحويل في نقاط البيع"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request_report.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_request_report.py:0
+msgid "Transfer Request Report"
+msgstr "تقرير طلبات التحويل"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request.xml:0
+msgid "Transfer Requests"
+msgstr "طلبات التحويل"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Transfer Serial"
+msgstr "مسلسل التحويل"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Transfer Type"
+msgstr "نوع التحويل"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "Transfer type is required."
+msgstr "نوع التحويل مطلوب."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "Transferred Qty"
+msgstr "الكمية المحولة"
+
+#. module: ab_transfer
+#: ab_transfer/views/ab_transfer_request_report.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_request_report.py:0
+msgid "Transferred Quantity"
+msgstr "الكمية المحولة"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/dashboard/transfer_dashboard.xml:0
+#: ab_transfer/views/ab_transfer_header.xml:0
+msgid "Transfers"
+msgstr "التحويلات"
+
+#. module: ab_transfer
+#: ab_transfer/views/menus.xml:0
+msgid "Transfers Dashboard"
+msgstr "لوحة التحويلات"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+msgid "Type name/code..."
+msgstr "اكتب الاسم/الكود..."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_line.py:0
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "UOM"
+msgstr "وحدة القياس"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "UoM Category"
+msgstr "فئة وحدة القياس"
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+#: ab_transfer/static/src/pos/transfer_request_pos_action.xml:0
+#: ab_transfer/views/ab_transfer_header.xml:0
+#: ab_transfer/views/ab_transfer_request.xml:0
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "User"
+msgstr "المستخدم"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_pos_api.py:0
+msgid "User is required."
+msgstr "المستخدم مطلوب."
+
+#. module: ab_transfer
+#: ab_transfer/static/src/pos/pos_action.xml:0
+msgid "Will Load"
+msgstr "سيتم التحميل"
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "You can only access transfer receive lines assigned to the current branch."
+msgstr "يمكنك الوصول فقط إلى سطور استلام التحويل المخصصة للفرع الحالي."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_receive.py:0
+msgid "You can only access transfers assigned to the current branch."
+msgstr "يمكنك الوصول فقط إلى التحويلات المخصصة للفرع الحالي."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_request.py:0
+msgid "You cannot confirm a transfer request without lines."
+msgstr "لا يمكنك تأكيد طلب تحويل بدون سطور."
+
+#. module: ab_transfer
+#: code:addons/ab_transfer/models/ab_transfer_header.py:0
+msgid "You cannot continue without lines."
+msgstr "لا يمكنك المتابعة بدون سطور."
