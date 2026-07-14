@@ -84,6 +84,15 @@
                                     border: 0;
                                     padding: 3px 0;
                                 }
+                                .ab-smart-lines-report .ab-smart-header-cell {
+                                    border: 0;
+                                    padding: 0;
+                                }
+                                .ab-smart-header-split {
+                                    width: 100%;
+                                    table-layout: fixed;
+                                    border-collapse: collapse;
+                                }
                             </style>
                             <h3 class="text-center ab-smart-title"><span t-field="o.display_name"/></h3>
                             <table class="table table-sm table-bordered table-striped align-middle ab-smart-lines-report">
@@ -101,10 +110,22 @@
                                         <td colspan="5"><span t-field="o.company_id"/></td>
                                     </tr>
                                     <tr>
-                                        <th>From Store</th>
-                                        <td colspan="2"><span t-field="o.from_store_id"/></td>
-                                        <th>To Store</th>
-                                        <td colspan="2"><span t-field="o.to_store_id"/></td>
+                                        <td colspan="6" class="ab-smart-header-cell">
+                                            <table class="ab-smart-header-split">
+                                                <colgroup>
+                                                    <col style="width: 10%;"/>
+                                                    <col style="width: 40%;"/>
+                                                    <col style="width: 10%;"/>
+                                                    <col style="width: 40%;"/>
+                                                </colgroup>
+                                                <tr>
+                                                    <th>From Store</th>
+                                                    <td><span t-field="o.from_store_id"/></td>
+                                                    <th>To Store</th>
+                                                    <td><span t-field="o.to_store_id"/></td>
+                                                </tr>
+                                            </table>
+                                        </td>
                                     </tr>
                                     <tr>
                                         <th>User</th>
