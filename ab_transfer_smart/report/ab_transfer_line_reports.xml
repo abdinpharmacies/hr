@@ -131,13 +131,15 @@
                                         <td class="text-uppercase text-nowrap">
                                             <span t-field="line.product_id.name"/>
                                         </td>
-                                        <td class="text-end text-nowrap"><span t-field="line.qty"/></td>
+                                        <td class="text-end text-nowrap">
+                                            <span t-esc="('%.3f' % (line.qty or 0.0)).rstrip('0').rstrip('.')"/>
+                                        </td>
                                         <td class="text-nowrap"><span t-field="line.uom_id"/></td>
                                         <td class="text-nowrap">
                                             <span t-field="line.exclusion_reason"/>
                                         </td>
                                         <td class="text-end text-nowrap">
-                                            <span t-esc="'%.1f' % (line.smart_source_stock_qty or 0.0)"/>
+                                            <span t-esc="('%.1f' % (line.smart_source_stock_qty or 0.0)).rstrip('0').rstrip('.')"/>
                                         </td>
                                     </tr>
                                 </tbody>
