@@ -160,6 +160,15 @@ class AbTransferHeader(models.Model):
         for rec in self:
             rec.smart_items_count = len(rec.smart_line_ids)
 
+    @api.model
+    def get_transfer_dashboard_payload(self):
+        payload = super().get_transfer_dashboard_payload()
+        for action in payload.get("quick_actions", []):
+            if action.get("key") == "smart_transfer":
+                action["action"] = "ab_transfer_smart.ab_transfer_smart_wizard_action"
+                break
+        return payload
+
     def action_clear_target_products(self):
         for rec in self:
             if rec.is_submitted:

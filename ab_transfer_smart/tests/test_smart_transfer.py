@@ -155,6 +155,8 @@ class TestSmartTransfer(TransactionCase):
         self.assertIn("metrics", payload)
         self.assertIn("request_execution", payload)
         self.assertIn("pending_receives", [metric["key"] for metric in payload["metrics"]])
+        smart_action = next(action for action in payload["quick_actions"] if action["key"] == "smart_transfer")
+        self.assertEqual(smart_action["action"], "ab_transfer_smart.ab_transfer_smart_wizard_action")
 
     def test_calculate_smart_required_qty(self):
         header = self.env["ab_transfer_header"]
