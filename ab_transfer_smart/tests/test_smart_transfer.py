@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from datetime import timedelta
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -394,6 +395,18 @@ class TestSmartTransfer(TransactionCase):
         )
 
         self.assertEqual([row[SMART_ROW_PRODUCT_SERIAL] for row in rows], [99401, 99403, 99402])
+
+    def test_print_reports_use_sorted_lines_without_report_chunking(self):
+        report_xml = (
+            Path(__file__).resolve().parents[1]
+            / "report"
+            / "ab_transfer_line_reports.xml"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("get_smart_report_sorted_lines(o.smart_line_ids)", report_xml)
+        self.assertIn("get_smart_report_sorted_lines(o.line_ids)", report_xml)
+        self.assertNotIn("get_smart_report_line_chunks", report_xml)
+        self.assertNotIn("line_chunk", report_xml)
 
     def test_apply_smart_transfer_rows_creates_smart_line_not_transfer_line(self):
         header = self._create_smart_header()
