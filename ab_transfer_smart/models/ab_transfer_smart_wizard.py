@@ -421,13 +421,13 @@ class AbTransferSmartWizard(models.Model):
         if limit < 1:
             raise UserError(_("Items per header must be at least 1."))
 
+        Header = self.env["ab_transfer_header"]
         sorted_lines = header._sort_smart_lines_by_product_location(header.smart_line_ids)
-        if len(sorted_lines) <= limit:
+        chunks = list(self._smart_location_line_chunks(sorted_lines, limit))
+        if len(chunks) <= 1:
             return header
 
-        Header = self.env["ab_transfer_header"]
         created_headers = header
-        chunks = list(self._smart_line_chunks(sorted_lines, limit))
         self._apply_chunk_product_filter(header, chunks[0])
         for chunk in chunks[1:]:
             chunk_header = Header.create(
@@ -451,6 +451,26 @@ class AbTransferSmartWizard(models.Model):
             "smart_product_domain": "[]",
             "target_product_ids": [(6, 0, smart_lines.mapped("product_id").ids)],
         }
+
+    @api.model
+    def _smart_location_line_chunks(self, lines, size):
+        start = 0
+        current_location = None
+        for index, line in enumerate(lines):
+            location = self._smart_line_location_key(line)
+            if index == start:
+                current_location = location
+                continue
+            if location != current_location or index - start >= size:
+                yield lines[start:index]
+                start = index
+                current_location = location
+        if len(lines) > start:
+            yield lines[start:]
+
+    @staticmethod
+    def _smart_line_location_key(line):
+        return str(line.product_id.location or "").strip()
 
     @staticmethod
     def _smart_line_chunks(lines, size):

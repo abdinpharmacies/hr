@@ -801,7 +801,22 @@ class TestSmartTransfer(TransactionCase):
 
         self.assertEqual(chunks, [[1, 2], [3, 4], [5]])
 
-    def test_wizard_generate_splits_each_store_by_items_per_header(self):
+    def test_smart_location_line_chunks_split_by_location_before_size(self):
+        lines = [
+            SimpleNamespace(product_id=SimpleNamespace(location=location))
+            for location in ["A-01", "A-01", "A-01", "B-01", "B-01"]
+        ]
+
+        chunks = list(self.env["ab_transfer_smart_wizard"]._smart_location_line_chunks(lines, 2))
+
+        self.assertEqual(
+            [[line.product_id.location for line in chunk] for chunk in chunks],
+            [["A-01", "A-01"], ["A-01"], ["B-01", "B-01"]],
+        )
+        for chunk in chunks:
+            self.assertEqual(len({line.product_id.location for line in chunk}), 1)
+
+    def test_wizard_generate_splits_each_store_by_location_then_items_per_header(self):
         source = self._create_store_or_skip({
             "name": "Smart Split Source",
             "code": "SMART-SPLIT-SRC",
@@ -827,7 +842,7 @@ class TestSmartTransfer(TransactionCase):
         })
         uom = self._create_smart_uom()
         products = self.env["ab_product"].browse()
-        for index, location in enumerate(["C-01", "A-01", "E-01", "B-01", "D-01"], start=1):
+        for index, location in enumerate(["A-01", "A-01", "A-01", "B-01", "B-01"], start=1):
             products |= self._create_smart_product(
                 "SMART-SPLIT-%s" % index,
                 99300 + index,
@@ -886,10 +901,16 @@ class TestSmartTransfer(TransactionCase):
                 lambda header: header.to_store_id == destination
             ).sorted(key=lambda header: header.id)
             self.assertEqual(headers.mapped("smart_items_count"), [2, 2, 1])
+            location_chunks = [
+                header.smart_line_ids.mapped("smart_product_location")
+                for header in headers
+            ]
             self.assertEqual(
-                [header.smart_line_ids.mapped("smart_product_location") for header in headers],
-                [["A-01", "B-01"], ["C-01", "D-01"], ["E-01"]],
+                location_chunks,
+                [["A-01", "A-01"], ["A-01"], ["B-01", "B-01"]],
             )
+            for locations in location_chunks:
+                self.assertEqual(len(set(locations)), 1)
 
     def test_apply_dropout_button_updates_only_automatic_dropout_reasons(self):
         header = self._create_smart_header()
