@@ -405,6 +405,10 @@ class TestSmartTransfer(TransactionCase):
 
         self.assertIn("get_smart_report_sorted_lines(o.smart_line_ids)", report_xml)
         self.assertIn("get_smart_report_sorted_lines(o.line_ids)", report_xml)
+        self.assertEqual(report_xml.count("Transfer Date"), 2)
+        self.assertEqual(report_xml.count("Printing Date"), 2)
+        self.assertEqual(report_xml.count("get_smart_report_transfer_date_text()"), 2)
+        self.assertEqual(report_xml.count("get_smart_report_printing_date_text()"), 2)
         self.assertNotIn("get_smart_report_line_chunks", report_xml)
         self.assertNotIn("line_chunk", report_xml)
 

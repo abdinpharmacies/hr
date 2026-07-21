@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tools import format_datetime
 
 _logger = logging.getLogger(__name__)
 
@@ -211,6 +212,22 @@ class AbTransferHeader(models.Model):
     def get_smart_report_sorted_lines(self, lines):
         self.ensure_one()
         return self._sort_smart_lines_by_product_location(lines)
+
+    def get_smart_report_transfer_date_text(self):
+        self.ensure_one()
+        transfer_date = self.sent_at or self.create_date
+        return self._format_smart_report_datetime(transfer_date)
+
+    def get_smart_report_printing_date_text(self):
+        self.ensure_one()
+        return self._format_smart_report_datetime(fields.Datetime.now())
+
+    def _format_smart_report_datetime(self, value):
+        return format_datetime(
+            self.env,
+            value,
+            dt_format="yyyy-MM-dd HH:mm",
+        ) if value else ""
 
     def action_open_smart_transfer_wizard(self):
         self.ensure_one()

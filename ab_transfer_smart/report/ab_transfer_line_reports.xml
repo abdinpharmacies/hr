@@ -138,6 +138,14 @@
                                     word-break: break-word;
                                     word-wrap: break-word;
                                 }
+
+                                .ab-smart-report-footer {
+                                    width: 98%;
+                                    margin: 4px auto 0;
+                                    font-size: 12px;
+                                    line-height: 1.2;
+                                    text-align: right;
+                                }
                             </style>
                             <table class="table table-sm table-bordered table-striped align-middle ab-smart-lines-report">
                                 <colgroup>
@@ -159,8 +167,10 @@
                                                     <col style="width: 38%;"/>
                                                 </colgroup>
                                                 <tr class="ab-smart-info-row">
-                                                    <th colspan="2"><span class="ab-smart-title" t-field="o.display_name"/></th>
-                                                    <td colspan="2"><span t-field="o.company_id"/></td>
+                                                    <th>Transfer</th>
+                                                    <td><span class="ab-smart-title" t-field="o.display_name"/></td>
+                                                    <th>Transfer Date</th>
+                                                    <td><span t-esc="o.get_smart_report_transfer_date_text()"/></td>
                                                 </tr>
                                                 <tr class="ab-smart-info-row">
                                                     <th>From Store</th>
@@ -169,8 +179,14 @@
                                                     <td><span t-field="o.to_store_id"/></td>
                                                 </tr>
                                                 <tr class="ab-smart-info-row">
-                                                    <td colspan="2"><span t-field="o.user_id"/></td>
-                                                    <td colspan="2"><span t-field="o.notes"/></td>
+                                                    <th>Company</th>
+                                                    <td><span t-field="o.company_id"/></td>
+                                                    <th>User</th>
+                                                    <td><span t-field="o.user_id"/></td>
+                                                </tr>
+                                                <tr class="ab-smart-info-row">
+                                                    <th>Notes</th>
+                                                    <td colspan="3"><span t-field="o.notes"/></td>
                                                 </tr>
                                             </table>
                                         </td>
@@ -213,6 +229,10 @@
                                     </tr>
                                 </tbody>
                             </table>
+                            <div class="ab-smart-report-footer">
+                                Printing Date:
+                                <span t-esc="o.get_smart_report_printing_date_text()"/>
+                            </div>
                         </div>
                     </t>
                 </t>
@@ -232,8 +252,14 @@
                                     <tr>
                                         <th>Transfer</th>
                                         <td><span t-field="o.display_name"/></td>
+                                        <th>Transfer Date</th>
+                                        <td><span t-esc="o.get_smart_report_transfer_date_text()"/></td>
+                                    </tr>
+                                    <tr>
                                         <th>Smart Stage</th>
                                         <td><span t-field="o.smart_stage"/></td>
+                                        <th>Company</th>
+                                        <td><span t-field="o.company_id"/></td>
                                     </tr>
                                     <tr>
                                         <th>From Store</th>
@@ -244,8 +270,8 @@
                                     <tr>
                                         <th>User</th>
                                         <td><span t-field="o.user_id"/></td>
-                                        <th>Company</th>
-                                        <td><span t-field="o.company_id"/></td>
+                                        <th>Notes</th>
+                                        <td><span t-field="o.notes"/></td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -278,6 +304,10 @@
                                     </tr>
                                 </tbody>
                             </table>
+                            <div class="text-end mt-2 small text-muted">
+                                Printing Date:
+                                <span t-esc="o.get_smart_report_printing_date_text()"/>
+                            </div>
                         </div>
                     </t>
                 </t>
