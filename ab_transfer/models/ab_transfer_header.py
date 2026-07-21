@@ -209,10 +209,10 @@ class AbTransferHeader(models.Model):
         today = fields.Date.context_today(self)
         today_start = fields.Datetime.to_string(datetime.combine(today, time.min))
 
-        Transfer = self.env["ab_transfer_header"]
-        Request = self.env["ab_transfer_request"]
-        Receive = self.env["ab_transfer_receive_header"]
-        RequestReport = self.env["ab_transfer_request_report"]
+        Transfer = self.env["ab_transfer_header"].sudo()
+        Request = self.env["ab_transfer_request"].sudo()
+        Receive = self.env["ab_transfer_receive_header"].sudo()
+        RequestReport = self.env["ab_transfer_request_report"].sudo()
 
         pending_transfers = Transfer.search_count([("selection", "=", "pending")])
         draft_transfers = Transfer.search_count([("selection", "=", "prepending")])
@@ -226,15 +226,15 @@ class AbTransferHeader(models.Model):
             ("execution_state", "=", "pending"),
         ])
 
-        report_rows = RequestReport.read_group(
+        report_rows = RequestReport._read_group(
             [],
-            ["execution_status"],
-            ["execution_status"],
+            groupby=["execution_status"],
+            aggregates=["__count"],
         )
         report_counts = {
-            row.get("execution_status"): row.get("__count", row.get("execution_status_count", 0))
-            for row in report_rows
-            if row.get("execution_status")
+            execution_status: count
+            for execution_status, count in report_rows
+            if execution_status
         }
 
         return {
