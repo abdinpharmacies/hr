@@ -16,24 +16,24 @@ class AbSalesHeaderContract(models.Model):
     # Stored totals for clarity on the header.
     discount = fields.Float(
         string="Total Discount",
-        compute="_compute_contract_totals",
+        compute="_compute_contract_amount_totals",
         store=True,
         readonly=True,
     )
     total_after_discount = fields.Float(
         string="Total After Discount",
-        compute="_compute_contract_totals",
+        compute="_compute_contract_amount_totals",
         store=True,
         readonly=True,
     )
     cust_pay = fields.Float(
         string="Customer Pay",
-        compute="_compute_contract_totals",
+        compute="_compute_contract_payment_totals",
         readonly=True,
     )
     company_pay = fields.Float(
         string="Company Pay",
-        compute="_compute_contract_totals",
+        compute="_compute_contract_payment_totals",
         readonly=True,
     )
 
@@ -249,6 +249,88 @@ class AbSalesHeaderContract(models.Model):
     # -------------------------------------------------------------------------
     # Totals
     # -------------------------------------------------------------------------
+    def _ab_contract_base_total_values(self):
+        self.ensure_one()
+
+        if not self.contract_id:
+            gross_total = sum(
+                float(l.qty or 0.0) * float(l.sell_price or 0.0) for l in self.line_ids
+            )
+            return {
+                "discount": 0.0,
+                "total_after_discount": gross_total,
+                "cust_pay": 0.0,
+                "company_pay": 0.0,
+            }
+
+        discount = sum(self.line_ids.mapped("ab_contract_discount_amount"))
+        total_after_discount = sum(self.line_ids.mapped("ab_contract_net_amount"))
+        gross_total = sum(
+            float(l.ab_contract_gross_amount or (float(l.qty or 0.0) * float(l.sell_price or 0.0)))
+            for l in self.line_ids
+        )
+        base_cust_pay = sum(self.line_ids.mapped("ab_customer_amount"))
+        base_company_pay = sum(self.line_ids.mapped("ab_company_amount"))
+
+        cap = float(self.contract_id.max_bill_value or 0.0)
+        if 0.0 < cap < gross_total:
+            overage = gross_total - cap
+            paid_percentage = float(self.contract_id.paid_percentage or 0.0)
+            paid_amount = float(self.contract_id.paid_amount or 0.0)
+            discount_rule = self.contract_id.discount_percentage_rule or "company"
+
+            if paid_percentage > 0.0:
+                base_customer = cap * (paid_percentage / 100.0)
+            elif paid_amount > 0.0:
+                base_customer = min(paid_amount, cap)
+            else:
+                base_customer = 0.0
+
+            base_company = cap - base_customer
+            cap_discount = 0.0
+            if gross_total > 0.0 and discount:
+                cap_discount = discount * (cap / gross_total)
+            cap_discount = min(cap, max(0.0, cap_discount))
+            net_cap = cap - cap_discount
+
+            if discount_rule == "person":
+                cust_pay_cap = max(0.0, base_customer - cap_discount)
+                cust_pay_cap = min(net_cap, cust_pay_cap)
+                company_pay = net_cap - cust_pay_cap
+            elif discount_rule == "all":
+                if cap > 0.0:
+                    customer_discount = cap_discount * (base_customer / cap)
+                else:
+                    customer_discount = 0.0
+                cust_pay_cap = max(0.0, base_customer - customer_discount)
+                cust_pay_cap = min(net_cap, cust_pay_cap)
+                company_pay = net_cap - cust_pay_cap
+            else:
+                company_pay = max(0.0, base_company - cap_discount)
+                company_pay = min(net_cap, company_pay)
+                cust_pay_cap = net_cap - company_pay
+
+            cust_pay = cust_pay_cap + overage
+        else:
+            cust_pay = base_cust_pay
+            company_pay = base_company_pay
+
+        return {
+            "discount": discount,
+            "total_after_discount": total_after_discount,
+            "cust_pay": cust_pay,
+            "company_pay": company_pay,
+        }
+
+    def _ab_contract_adjust_total_values(self, totals):
+        self.ensure_one()
+        return totals
+
+    def _ab_contract_total_values(self):
+        self.ensure_one()
+        totals = self._ab_contract_base_total_values()
+        return self._ab_contract_adjust_total_values(totals) or totals
+
     @api.depends(
         "contract_id",
         "contract_id.max_bill_value",
@@ -259,72 +341,31 @@ class AbSalesHeaderContract(models.Model):
         "line_ids.qty",
         "line_ids.sell_price",
     )
-    def _compute_contract_totals(self):
+    def _compute_contract_amount_totals(self):
         for rec in self:
-            if rec.contract_id:
-                rec.discount = sum(rec.line_ids.mapped("ab_contract_discount_amount"))
-                total_after_discount = sum(rec.line_ids.mapped("ab_contract_net_amount"))
-                gross_total = sum(
-                    float(l.ab_contract_gross_amount or (float(l.qty or 0.0) * float(l.sell_price or 0.0)))
-                    for l in rec.line_ids
-                )
-                base_cust_pay = sum(rec.line_ids.mapped("ab_customer_amount"))
-                base_company_pay = sum(rec.line_ids.mapped("ab_company_amount"))
+            totals = rec._ab_contract_total_values()
+            rec.discount = totals["discount"]
+            rec.total_after_discount = totals["total_after_discount"]
 
-                cap = float(rec.contract_id.max_bill_value or 0.0)
-                if 0.0 < cap < gross_total:
-                    overage = gross_total - cap
-                    paid_percentage = float(rec.contract_id.paid_percentage or 0.0)
-                    paid_amount = float(rec.contract_id.paid_amount or 0.0)
-                    discount_rule = rec.contract_id.discount_percentage_rule or "company"
+    @api.depends(
+        "contract_id",
+        "contract_id.max_bill_value",
+        "line_ids.ab_contract_discount_amount",
+        "line_ids.ab_contract_net_amount",
+        "line_ids.ab_customer_amount",
+        "line_ids.ab_company_amount",
+        "line_ids.qty",
+        "line_ids.sell_price",
+    )
+    def _compute_contract_payment_totals(self):
+        for rec in self:
+            totals = rec._ab_contract_total_values()
+            rec.cust_pay = totals["cust_pay"]
+            rec.company_pay = totals["company_pay"]
 
-                    if paid_percentage > 0.0:
-                        base_customer = cap * (paid_percentage / 100.0)
-                    elif paid_amount > 0.0:
-                        base_customer = min(paid_amount, cap)
-                    else:
-                        base_customer = 0.0
-
-                    base_company = cap - base_customer
-                    cap_discount = 0.0
-                    if gross_total > 0.0 and rec.discount:
-                        cap_discount = rec.discount * (cap / gross_total)
-                    cap_discount = min(cap, max(0.0, cap_discount))
-                    net_cap = cap - cap_discount
-
-                    if discount_rule == "person":
-                        cust_pay_cap = max(0.0, base_customer - cap_discount)
-                        cust_pay_cap = min(net_cap, cust_pay_cap)
-                        company_pay = net_cap - cust_pay_cap
-                    elif discount_rule == "all":
-                        if cap > 0.0:
-                            customer_discount = cap_discount * (base_customer / cap)
-                        else:
-                            customer_discount = 0.0
-                        cust_pay_cap = max(0.0, base_customer - customer_discount)
-                        cust_pay_cap = min(net_cap, cust_pay_cap)
-                        company_pay = net_cap - cust_pay_cap
-                    else:
-                        company_pay = max(0.0, base_company - cap_discount)
-                        company_pay = min(net_cap, company_pay)
-                        cust_pay_cap = net_cap - company_pay
-
-                    cust_pay = cust_pay_cap + overage
-                else:
-                    cust_pay = base_cust_pay
-                    company_pay = base_company_pay
-
-                rec.total_after_discount = total_after_discount
-                rec.cust_pay = cust_pay
-                rec.company_pay = company_pay
-            else:
-                gross_total = sum(
-                    float(l.qty or 0.0) * float(l.sell_price or 0.0) for l in rec.line_ids
-                )
-                rec.discount = 0.0
-                rec.total_after_discount = gross_total
-                rec.cust_pay = 0.0
-                rec.company_pay = 0.0
+    def _compute_contract_totals(self):
+        self._compute_contract_amount_totals()
+        self._compute_contract_payment_totals()
 
     @api.depends(
         "line_ids",

@@ -86,6 +86,20 @@ class AbSalesHeaderTotalInvoiceDiscount(models.Model):
         if self.total_invoice_discount and self.total_invoice_discount < 0.0:
             self.total_invoice_discount = 0.0
 
+    def _ab_contract_adjust_total_values(self, totals):
+        totals = super()._ab_contract_adjust_total_values(totals)
+        total_after_discount, cust_pay, company_pay = self._ab_contract_apply_total_invoice_discount(
+            totals["total_after_discount"],
+            totals["cust_pay"],
+            totals["company_pay"],
+        )
+        return {
+            **totals,
+            "total_after_discount": total_after_discount,
+            "cust_pay": cust_pay,
+            "company_pay": company_pay,
+        }
+
     @api.depends(
         "contract_id",
         "contract_id.max_bill_value",
@@ -99,17 +113,24 @@ class AbSalesHeaderTotalInvoiceDiscount(models.Model):
         "contract_id.allow_total_invoice_discount",
         "contract_id.total_invoice_discount_source",
     )
-    def _compute_contract_totals(self):
-        super()._compute_contract_totals()
-        for rec in self.filtered("contract_id"):
-            total_after_discount, cust_pay, company_pay = rec._ab_contract_apply_total_invoice_discount(
-                rec.total_after_discount,
-                rec.cust_pay,
-                rec.company_pay,
-            )
-            rec.total_after_discount = total_after_discount
-            rec.cust_pay = cust_pay
-            rec.company_pay = company_pay
+    def _compute_contract_amount_totals(self):
+        super()._compute_contract_amount_totals()
+
+    @api.depends(
+        "contract_id",
+        "contract_id.max_bill_value",
+        "line_ids.ab_contract_discount_amount",
+        "line_ids.ab_contract_net_amount",
+        "line_ids.ab_customer_amount",
+        "line_ids.ab_company_amount",
+        "line_ids.qty",
+        "line_ids.sell_price",
+        "total_invoice_discount",
+        "contract_id.allow_total_invoice_discount",
+        "contract_id.total_invoice_discount_source",
+    )
+    def _compute_contract_payment_totals(self):
+        super()._compute_contract_payment_totals()
 
     def _compute_header_numbers(self, cur=None):
         totals = super()._compute_header_numbers(cur=cur)
