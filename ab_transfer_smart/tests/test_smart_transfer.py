@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from odoo import fields
-from odoo.exceptions import UserError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase
 
 from odoo.addons.ab_transfer_smart.models.ab_transfer_header import (
@@ -135,6 +135,26 @@ class TestSmartTransfer(TransactionCase):
 
         with self.assertRaisesRegex(ValidationError, "at least 1"):
             wizard._check_items_per_header()
+
+    def test_store_preparation_user_can_load_dashboard_payload_with_sudoed_reports(self):
+        dashboard_user = self.env["res.users"].sudo().with_context(no_reset_password=True).create({
+            "name": "Smart Dashboard User",
+            "login": "smart_dashboard_user",
+            "email": "smart_dashboard_user@example.com",
+            "group_ids": [(6, 0, [
+                self.env.ref("base.group_user").id,
+                self.env.ref("ab_transfer_smart.group_trnasfer_smart_store_preparation").id,
+            ])],
+        })
+
+        with self.assertRaises(AccessError):
+            self.env["ab_transfer_receive_header"].with_user(dashboard_user).browse().check_access("read")
+
+        payload = self.env["ab_transfer_header"].with_user(dashboard_user).get_transfer_dashboard_payload()
+
+        self.assertIn("metrics", payload)
+        self.assertIn("request_execution", payload)
+        self.assertIn("pending_receives", [metric["key"] for metric in payload["metrics"]])
 
     def test_calculate_smart_required_qty(self):
         header = self.env["ab_transfer_header"]
