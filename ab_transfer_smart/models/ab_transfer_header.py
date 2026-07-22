@@ -5,7 +5,7 @@ from datetime import timedelta
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tools import format_datetime
+from odoo.tools import float_compare, format_datetime
 
 _logger = logging.getLogger(__name__)
 
@@ -32,9 +32,6 @@ SMART_GROUP_PURCHASE = "ab_transfer_smart.group_transfer_smart_purchase"
 SMART_GROUP_STORE_PREPARATION = "ab_transfer_smart.group_trnasfer_smart_store_preparation"
 SMART_GROUP_STORE_REVISION = "ab_transfer_smart.group_trnasfer_smart_store_revision"
 SMART_TRANSFER_LINE_COPY_FIELDS = (
-    "class_id",
-    "qty",
-    "expiry_date",
     "uom_id",
     "smart_source_stock_qty",
     "smart_qty_before_int",
@@ -421,11 +418,11 @@ class AbTransferHeader(models.Model):
         if not eligible_lines:
             raise UserError(_("There are no eligible smart lines to pre-submit."))
 
-        existing_lines_by_product = {
-            line.product_id.id: line
-            for line in self.line_ids
-            if line.product_id
-        }
+        existing_lines_by_product = {}
+        for line in self.line_ids.sorted(key=lambda rec: (rec.product_id.id, rec.id)):
+            if not line.product_id:
+                continue
+            existing_lines_by_product.setdefault(line.product_id.id, []).append(line)
         result = {
             "created": 0,
             "updated": 0,
@@ -433,20 +430,21 @@ class AbTransferHeader(models.Model):
         }
 
         for smart_line in eligible_lines:
-            vals = self._prepare_transfer_line_vals_from_smart_line(smart_line)
-            existing_line = existing_lines_by_product.get(smart_line.product_id.id)
-            if existing_line:
-                existing_line.write(vals)
-                result["updated"] += 1
-                continue
+            vals_list = self._prepare_transfer_line_vals_list_from_smart_line(smart_line)
+            existing_lines = existing_lines_by_product.setdefault(smart_line.product_id.id, [])
+            for vals in vals_list:
+                existing_line = existing_lines.pop(0) if existing_lines else False
+                if existing_line:
+                    existing_line.write(vals)
+                    result["updated"] += 1
+                    continue
 
-            new_line = self.env["ab_transfer_line"].create(vals)
-            existing_lines_by_product[smart_line.product_id.id] = new_line
-            result["created"] += 1
+                self.env["ab_transfer_line"].create(vals)
+                result["created"] += 1
 
         return result
 
-    def _prepare_transfer_line_vals_from_smart_line(self, smart_line):
+    def _prepare_transfer_line_vals_list_from_smart_line(self, smart_line):
         self.ensure_one()
         vals = {
             "header_id": self.id,
@@ -461,7 +459,50 @@ class AbTransferHeader(models.Model):
             if field.type == "many2one":
                 value = value.id
             vals[field_name] = value
-        return vals
+
+        remaining_qty = float(smart_line.qty or 0.0)
+        if float_compare(remaining_qty, 0.0, precision_digits=3) <= 0:
+            return []
+
+        vals_list = []
+        for source_row in self._get_source_inventory_rows(smart_line.product_id):
+            source_qty = self._dict_float(source_row, "qty")
+            class_id = int(source_row.get("source_id") or 0)
+            expiry_date = str(source_row.get("exp_date") or "").split(" ")[0]
+            if (
+                    float_compare(source_qty, 0.0, precision_digits=3) <= 0
+                    or not class_id
+                    or not expiry_date
+            ):
+                continue
+
+            transfer_qty = min(remaining_qty, source_qty)
+            if float_compare(transfer_qty, 0.0, precision_digits=3) <= 0:
+                continue
+
+            vals_list.append({
+                **vals,
+                "class_id": class_id,
+                "qty": transfer_qty,
+                "expiry_date": expiry_date,
+            })
+            remaining_qty -= transfer_qty
+            if float_compare(remaining_qty, 0.0, precision_digits=3) <= 0:
+                break
+
+        if float_compare(remaining_qty, 0.0, precision_digits=3) > 0:
+            raise UserError(
+                _(
+                    "Source stock is no longer enough for %(product)s. "
+                    "Missing quantity: %(qty).3f."
+                )
+                % {
+                    "product": smart_line.product_id.display_name,
+                    "qty": remaining_qty,
+                }
+            )
+
+        return vals_list
 
     def _validate_smart_transfer_header(self):
         self.ensure_one()
@@ -1103,7 +1144,7 @@ class AbTransferHeader(models.Model):
             _logger.warning("Smart transfer skipped product without source stock: %s", product.display_name)
             return {}
 
-        available_qty = self._dict_float(selected, "qty")
+        available_qty = float(source_stock_qty or 0.0)
         qty_before_int = min(required_qty, available_qty)
         if qty_before_int <= 0:
             return {}
@@ -1129,7 +1170,6 @@ class AbTransferHeader(models.Model):
             source_stock_qty,
         )
         return {
-            "class_id": source_id,
             "qty": final_qty,
             "expiry_date": expiry_date,
             "uom_id": product.uom_id.id,

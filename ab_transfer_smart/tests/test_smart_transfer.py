@@ -93,16 +93,23 @@ class TestSmartTransfer(TransactionCase):
         })
 
     def _create_smart_line(self, header, product, uom, **extra_vals):
+        extra_vals.pop("class_id", None)
         vals = {
             "header_id": header.id,
             "product_id": product.id,
-            "class_id": extra_vals.pop("class_id", 1001),
             "qty": extra_vals.pop("qty", 5),
             "expiry_date": extra_vals.pop("expiry_date", fields.Date.today()),
             "uom_id": uom.id,
         }
         vals.update(extra_vals)
         return self.env["ab_transfer_smart_line"].create(vals)
+
+    def _smart_source_row(self, source_id, qty, exp_date=None):
+        return {
+            "source_id": source_id,
+            "qty": qty,
+            "exp_date": exp_date or fields.Date.today(),
+        }
 
     def test_weighted_method_is_default(self):
         defaults = self.env["ab_transfer_header"].default_get(["smart_stock_method"])
@@ -412,6 +419,15 @@ class TestSmartTransfer(TransactionCase):
         self.assertNotIn("get_smart_report_line_chunks", report_xml)
         self.assertNotIn("line_chunk", report_xml)
 
+    def test_smart_line_views_do_not_show_class_id(self):
+        view_xml = (
+            Path(__file__).resolve().parents[1]
+            / "views"
+            / "ab_transfer_header_views.xml"
+        ).read_text(encoding="utf-8")
+
+        self.assertNotIn('name="class_id"', view_xml)
+
     def test_apply_smart_transfer_rows_creates_smart_line_not_transfer_line(self):
         header = self._create_smart_header()
         uom = self._create_smart_uom()
@@ -430,7 +446,6 @@ class TestSmartTransfer(TransactionCase):
                 type(header),
                 "_prepare_smart_line_vals",
                 return_value={
-                    "class_id": 501,
                     "qty": 7,
                     "expiry_date": fields.Date.today(),
                     "uom_id": uom.id,
@@ -445,6 +460,7 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(len(header.smart_line_ids), 1)
         self.assertFalse(header.line_ids)
         self.assertEqual(header.smart_line_ids.product_id, product)
+        self.assertFalse(header.smart_line_ids.class_id)
 
     def test_apply_smart_transfer_rows_orders_smart_lines_by_product_location(self):
         header = self._create_smart_header()
@@ -465,7 +481,6 @@ class TestSmartTransfer(TransactionCase):
                 type(header),
                 "_prepare_smart_line_vals",
                 return_value={
-                    "class_id": 511,
                     "qty": 5,
                     "expiry_date": fields.Date.today(),
                     "uom_id": uom.id,
@@ -502,7 +517,6 @@ class TestSmartTransfer(TransactionCase):
                 type(header),
                 "_prepare_smart_line_vals",
                 return_value={
-                    "class_id": 502,
                     "qty": 20,
                     "expiry_date": fields.Date.today(),
                     "uom_id": uom.id,
@@ -515,6 +529,36 @@ class TestSmartTransfer(TransactionCase):
 
         self.assertEqual(result["dropout_excluded"], 1)
         self.assertEqual(header.smart_line_ids.exclusion_reason, "dropout_coverage")
+
+    def test_prepare_smart_line_vals_uses_total_source_stock_without_class_id(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-TOTAL-SOURCE", 99013, uom)
+
+        with patch.object(
+                type(header),
+                "_get_source_inventory_rows",
+                return_value=[
+                    self._smart_source_row(701, 4),
+                    self._smart_source_row(702, 6),
+                ],
+        ):
+            vals = header._prepare_smart_line_vals(
+                product,
+                required_qty=8,
+                source_stock_qty=10,
+                destination_stock_qty=0,
+                month1_sales=30,
+                month2_sales=30,
+                month3_sales=30,
+                destination_required_qty=8,
+                other_required_qty=0,
+                total_required_qty=8,
+            )
+
+        self.assertNotIn("class_id", vals)
+        self.assertEqual(vals["qty"], 8)
+        self.assertEqual(vals["smart_source_stock_qty"], 10)
 
     def test_fetch_destination_smart_rows_reads_today_cache(self):
         header = self._create_smart_header()
@@ -879,7 +923,6 @@ class TestSmartTransfer(TransactionCase):
                 self.env["ab_transfer_smart_line"].create({
                     "header_id": header.id,
                     "product_id": product.id,
-                    "class_id": 801,
                     "qty": 1,
                     "expiry_date": fields.Date.today(),
                     "uom_id": uom.id,
@@ -1076,7 +1119,6 @@ class TestSmartTransfer(TransactionCase):
             header,
             included_product,
             uom,
-            class_id=601,
             qty=8,
             smart_source_stock_qty=20,
         )
@@ -1084,12 +1126,16 @@ class TestSmartTransfer(TransactionCase):
             header,
             excluded_product,
             uom,
-            class_id=602,
             qty=9,
             exclusion_reason="expired",
         )
 
-        header.action_smart_pre_submit()
+        with patch.object(
+                type(header),
+                "_get_source_inventory_rows",
+                return_value=[self._smart_source_row(601, 20)],
+        ):
+            header.action_smart_pre_submit()
 
         self.assertEqual(header.smart_stage, SMART_STAGE_PRE_SUBMIT)
         self.assertEqual(len(header.line_ids), 1)
@@ -1115,15 +1161,46 @@ class TestSmartTransfer(TransactionCase):
             header,
             product,
             uom,
-            class_id=702,
             qty=6,
         )
 
-        header.action_smart_pre_submit()
+        with patch.object(
+                type(header),
+                "_get_source_inventory_rows",
+                return_value=[self._smart_source_row(702, 20)],
+        ):
+            header.action_smart_pre_submit()
 
         self.assertEqual(len(header.line_ids), 1)
         self.assertEqual(header.line_ids.class_id, 702)
         self.assertEqual(header.line_ids.qty, 6)
+
+    def test_pre_submit_splits_transfer_lines_by_source_class(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-SPLIT-CLASS", 99032, uom)
+        header.write({"smart_stage": SMART_STAGE_STORE_REVISION})
+        self._create_smart_line(
+            header,
+            product,
+            uom,
+            qty=9,
+            smart_source_stock_qty=12,
+        )
+
+        with patch.object(
+                type(header),
+                "_get_source_inventory_rows",
+                return_value=[
+                    self._smart_source_row(801, 4),
+                    self._smart_source_row(802, 8),
+                ],
+        ):
+            header.action_smart_pre_submit()
+
+        lines = header.line_ids.sorted(key=lambda line: line.class_id)
+        self.assertEqual(lines.mapped("class_id"), [801, 802])
+        self.assertEqual(lines.mapped("qty"), [4, 5])
 
     def test_other_branch_context_uses_cached_sales_and_calculates_need_per_store(self):
         source = self._create_store_or_skip({

@@ -14,6 +14,12 @@ class AbTransferSmartLine(models.Model):
     _description = "Smart Transfer Line"
     _order = "smart_product_location, product_id, id"
 
+    class_id = fields.Integer(
+        string="Class ID",
+        required=False,
+        copy=False,
+    )
+
     smart_stage = fields.Selection(
         related="header_id.smart_stage",
         string="Smart Stage",
@@ -102,12 +108,17 @@ class AbTransferSmartLine(models.Model):
                 raise ValidationError(_("Pre-submitted smart transfer lines cannot be edited."))
         default_qty = self.default_get(["qty"]).get("qty", 1.0)
         for vals in vals_list:
+            vals.pop("class_id", None)
             qty = vals.get("qty", default_qty) or 0.0
             self._check_smart_qty_value(qty)
             vals.setdefault("smart_original_qty", qty)
         return super().create(vals_list)
 
     def write(self, vals):
+        vals = dict(vals or {})
+        vals.pop("class_id", None)
+        if not vals:
+            return True
         allowed_system_fields = {"state", "is_submitted"}
         if vals and set(vals) - allowed_system_fields:
             self._check_smart_line_editable()
