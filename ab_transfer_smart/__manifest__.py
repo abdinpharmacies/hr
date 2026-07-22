@@ -19,6 +19,11 @@
         "views/ab_transfer_smart_cache_views.xml",
         "report/ab_transfer_line_reports.xml",
     ],
+    "assets": {
+        "web.assets_backend": [
+            "ab_transfer_smart/static/src/scss/smart_header.scss",
+        ],
+    },
     "installable": True,
     "application": False,
     "license": "LGPL-3",

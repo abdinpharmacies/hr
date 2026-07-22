@@ -10,29 +10,14 @@
                     <attribute name="groups">ab_transfer_smart.group_trnasfer_smart_store_revision</attribute>
                     <attribute name="invisible">is_submitted or smart_stage != 'pre_submit'</attribute>
                 </xpath>
+                <xpath expr="//form/header/field[@name='selection']" position="attributes">
+                    <attribute name="invisible">1</attribute>
+                </xpath>
                 <xpath expr="//form/header/button[@name='action_submit']" position="before">
-                    <button name="action_open_smart_transfer_wizard"
-                            type="object"
-                            string="Multi Store Smart Transfer"
-                            class="btn-secondary"
-                            groups="ab_transfer_smart.group_transfer_smart_purchase"
-                            invisible="is_submitted or smart_stage != 'purchase_preparation'"/>
-                    <button name="action_smart_transfer_calculation"
-                            type="object"
-                            string="Smart Transfer Calculation"
-                            class="btn-secondary"
-                            groups="ab_transfer_smart.group_transfer_smart_purchase"
-                            invisible="is_submitted or smart_stage != 'purchase_preparation'"/>
-                    <button name="action_smart_refresh_destination_cache"
-                            type="object"
-                            string="Refresh Smart Cache"
-                            class="btn-secondary"
-                            groups="ab_transfer_smart.group_transfer_smart_purchase"
-                            invisible="is_submitted or smart_stage != 'purchase_preparation'"/>
                     <button name="action_smart_apply_dropout_coverage"
                             type="object"
                             string="Apply Dropout"
-                            class="btn-secondary"
+                            class="btn-warning"
                             groups="ab_transfer_smart.group_transfer_smart_purchase"
                             invisible="is_submitted or smart_stage != 'purchase_preparation'"/>
                     <button name="action_smart_to_store_preparation"
@@ -53,23 +38,43 @@
                             class="btn-primary"
                             groups="ab_transfer_smart.group_trnasfer_smart_store_revision"
                             invisible="is_submitted or smart_stage != 'store_revision'"/>
+                </xpath>
+                <xpath expr="//form/header/field[@name='selection']" position="after">
                     <button name="action_open_smart_transfer_lines"
                             type="object"
-                            string="Smart Transfer Data"
-                            class="btn-secondary"/>
+                            string="Open Smart Transfer Data"
+                            class="btn-info ms-auto o_smart_transfer_header_end_button o_smart_transfer_header_end_start"/>
                     <button name="action_print_smart_transfer_lines"
                             type="object"
                             string="Print Smart Lines"
-                            class="btn-secondary"/>
+                            class="btn-success o_smart_transfer_header_end_button"/>
                     <button name="action_print_transfer_lines"
                             type="object"
                             string="Print Transfer Lines"
-                            class="btn-secondary"/>
+                            class="btn-success o_smart_transfer_header_end_button"/>
                 </xpath>
-                <xpath expr="//form/header/field[@name='selection']" position="before">
-                    <field name="smart_stage"
-                           widget="statusbar"
-                           statusbar_visible="purchase_preparation,store_preparation,store_revision,pre_submit,submit"/>
+                <xpath expr="//sheet/div[@class='oe_title']" position="before">
+                    <field name="smart_stage" invisible="1"/>
+                    <widget name="web_ribbon"
+                            title="Purchase Preparation"
+                            bg_color="text-bg-info"
+                            invisible="smart_stage != 'purchase_preparation'"/>
+                    <widget name="web_ribbon"
+                            title="Store Preparation"
+                            bg_color="text-bg-primary"
+                            invisible="smart_stage != 'store_preparation'"/>
+                    <widget name="web_ribbon"
+                            title="Store Revision"
+                            bg_color="text-bg-warning"
+                            invisible="smart_stage != 'store_revision'"/>
+                    <widget name="web_ribbon"
+                            title="Pre-Submit"
+                            bg_color="text-bg-secondary"
+                            invisible="smart_stage != 'pre_submit'"/>
+                    <widget name="web_ribbon"
+                            title="Submitted"
+                            bg_color="text-bg-success"
+                            invisible="smart_stage != 'submit'"/>
                 </xpath>
                 <xpath expr="//field[@name='to_store_id']" position="after">
                     <field name="smart_days"
@@ -122,7 +127,8 @@
                     <page string="Smart Lines">
                         <field name="smart_line_ids"
                                readonly="is_submitted or smart_stage in ('pre_submit', 'submit')">
-                            <list editable="bottom" create="0" delete="0" default_order="smart_product_location, product_id">
+                            <list editable="bottom" create="0" delete="0"
+                                  default_order="smart_product_location, product_id">
                                 <field name="is_submitted" column_invisible="1"/>
                                 <field name="smart_stage" column_invisible="1"/>
                                 <field name="product_id" readonly="1"/>
