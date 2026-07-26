@@ -11,6 +11,7 @@ from odoo.tests.common import TransactionCase
 from odoo.addons.ab_transfer_smart.models.ab_transfer_header import (
     SMART_STAGE_PURCHASE_PREPARATION,
     SMART_STAGE_PRE_SUBMIT,
+    SMART_STAGE_STORE_PREPARATION,
     SMART_STAGE_STORE_REVISION,
     SMART_ROW_BRANCH_STOCK_QTY,
     SMART_ROW_LAST_MONTH_SALES,
@@ -428,6 +429,17 @@ class TestSmartTransfer(TransactionCase):
 
         self.assertNotIn('name="class_id"', view_xml)
 
+    def test_header_view_keeps_smart_stage_buttons(self):
+        view_xml = (
+            Path(__file__).resolve().parents[1]
+            / "views"
+            / "ab_transfer_header_views.xml"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn('name="action_smart_to_store_preparation"', view_xml)
+        self.assertIn('name="action_smart_to_store_revision"', view_xml)
+        self.assertIn('name="action_smart_pre_submit"', view_xml)
+
     def test_apply_smart_transfer_rows_creates_smart_line_not_transfer_line(self):
         header = self._create_smart_header()
         uom = self._create_smart_uom()
@@ -684,6 +696,30 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(refresh.call_args.kwargs["force"], True)
         self.assertEqual(refresh.call_args.args[0], header.to_store_id)
         self.assertEqual(action["params"]["type"], "success")
+
+    def test_stage_buttons_return_soft_reload_notifications(self):
+        header = self._create_smart_header()
+
+        action = header.action_smart_to_store_preparation()
+        self.assertEqual(header.smart_stage, SMART_STAGE_STORE_PREPARATION)
+        self.assertEqual(action["tag"], "display_notification")
+        self.assertEqual(action["params"]["next"]["tag"], "soft_reload")
+
+        action = header.action_smart_to_store_revision()
+        self.assertEqual(header.smart_stage, SMART_STAGE_STORE_REVISION)
+        self.assertEqual(action["tag"], "display_notification")
+        self.assertEqual(action["params"]["next"]["tag"], "soft_reload")
+
+        with patch.object(
+                type(header),
+                "_copy_smart_lines_to_transfer_lines",
+                return_value={"created": 0, "updated": 0, "excluded": 0},
+        ):
+            action = header.action_smart_pre_submit()
+
+        self.assertEqual(header.smart_stage, SMART_STAGE_PRE_SUBMIT)
+        self.assertEqual(action["tag"], "display_notification")
+        self.assertEqual(action["params"]["next"]["tag"], "soft_reload")
 
     def test_header_calculation_returns_danger_after_cache_when_validation_fails(self):
         header = self.env["ab_transfer_header"].new({

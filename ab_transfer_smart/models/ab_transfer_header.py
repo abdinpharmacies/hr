@@ -340,6 +340,7 @@ class AbTransferHeader(models.Model):
             _("Smart Transfer Stage"),
             _("Smart transfer moved to Store Preparation."),
             "success",
+            next_action=self._smart_soft_reload_action(),
         )
 
     def action_smart_to_store_revision(self):
@@ -352,6 +353,7 @@ class AbTransferHeader(models.Model):
             _("Smart Transfer Stage"),
             _("Smart transfer moved to Store Revision."),
             "success",
+            next_action=self._smart_soft_reload_action(),
         )
 
     def action_smart_pre_submit(self):
@@ -369,6 +371,7 @@ class AbTransferHeader(models.Model):
             )
             % result,
             "success",
+            next_action=self._smart_soft_reload_action(),
         )
 
     def action_submit(self):
@@ -382,7 +385,8 @@ class AbTransferHeader(models.Model):
             self.write({"smart_stage": SMART_STAGE_SUBMIT})
 
         try:
-            return super().action_submit()
+            result = super().action_submit()
+            return self._smart_soft_reload_action() if result is True else result
         except Exception:
             if not self.is_submitted and self.smart_stage != previous_stage:
                 self.write({"smart_stage": previous_stage})
@@ -1440,8 +1444,15 @@ class AbTransferHeader(models.Model):
             yield values[index:index + size]
 
     @staticmethod
-    def _smart_notification(title, message, notification_type):
+    def _smart_soft_reload_action():
         return {
+            "type": "ir.actions.client",
+            "tag": "soft_reload",
+        }
+
+    @staticmethod
+    def _smart_notification(title, message, notification_type, next_action=None):
+        action = {
             "type": "ir.actions.client",
             "tag": "display_notification",
             "params": {
@@ -1451,3 +1462,6 @@ class AbTransferHeader(models.Model):
                 "sticky": False,
             },
         }
+        if next_action:
+            action["params"]["next"] = next_action
+        return action
