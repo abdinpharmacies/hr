@@ -14,12 +14,6 @@
                     <attribute name="invisible">1</attribute>
                 </xpath>
                 <xpath expr="//form/header/button[@name='action_submit']" position="before">
-                    <button name="action_smart_apply_dropout_coverage"
-                            type="object"
-                            string="Apply Dropout"
-                            class="btn-warning"
-                            groups="ab_transfer_smart.group_transfer_smart_purchase"
-                            invisible="is_submitted or smart_stage != 'purchase_preparation'"/>
                     <button name="action_smart_to_store_preparation"
                             type="object"
                             string="Store Preparation"
@@ -81,8 +75,6 @@
                            readonly="is_submitted or smart_stage != 'purchase_preparation'"/>
                     <field name="smart_stock_method"
                            readonly="is_submitted or smart_stage != 'purchase_preparation'"/>
-                    <field name="smart_dropout_coverage"
-                           readonly="is_submitted or smart_stage != 'purchase_preparation'"/>
                     <field name="smart_items_count" readonly="1"/>
                 </xpath>
                 <xpath expr="//field[@name='line_ids']/list" position="attributes">
@@ -125,6 +117,20 @@
                 </xpath>
                 <xpath expr="//sheet/notebook" position="inside">
                     <page string="Smart Lines">
+                        <group>
+                            <group>
+                                <field name="smart_dropout_coverage"
+                                       readonly="is_submitted or smart_stage != 'purchase_preparation'"/>
+                            </group>
+                            <group>
+                                <button name="action_smart_apply_dropout_coverage"
+                                        type="object"
+                                        string="Apply Dropout"
+                                        class="btn-warning"
+                                        groups="ab_transfer_smart.group_transfer_smart_purchase"
+                                        invisible="is_submitted or smart_stage != 'purchase_preparation'"/>
+                            </group>
+                        </group>
                         <field name="smart_line_ids"
                                readonly="is_submitted or smart_stage in ('pre_submit', 'submit')">
                             <list editable="bottom" create="0" delete="0"
