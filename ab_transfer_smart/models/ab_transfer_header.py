@@ -670,6 +670,13 @@ class AbTransferHeader(models.Model):
         products_by_serial = self._get_smart_products_by_eplus_serial(rows)
         rows = self._sort_smart_rows_by_product_location(rows, products_by_serial)
         required_context_by_serial = self._get_smart_required_context_by_serial(rows, products_by_serial)
+        required_context_by_serial.update(
+            self._get_smart_target_default_context_by_serial(
+                rows,
+                products_by_serial,
+                required_context_by_serial,
+            )
+        )
         required_products_by_serial = {
             serial: products_by_serial[serial]
             for serial in required_context_by_serial
@@ -717,11 +724,15 @@ class AbTransferHeader(models.Model):
             destination_required_qty = required_context["required_qty"]
             other_required_qty = other_branches_context.get("required_qty", 0.0)
             total_required_qty = destination_required_qty + other_required_qty
-            transfer_required_qty = self._calculate_smart_distributed_qty(
-                destination_required_qty,
-                other_required_qty,
-                source_stock_qty,
-            )
+            is_target_default_qty = bool(required_context.get("target_default_qty"))
+            if is_target_default_qty:
+                transfer_required_qty = destination_required_qty
+            else:
+                transfer_required_qty = self._calculate_smart_distributed_qty(
+                    destination_required_qty,
+                    other_required_qty,
+                    source_stock_qty,
+                )
             if transfer_required_qty <= 0:
                 result["no_stock"] += 1
                 continue
@@ -767,12 +778,55 @@ class AbTransferHeader(models.Model):
 
         return result
 
+    def _get_smart_target_default_context_by_serial(
+            self,
+            rows,
+            products_by_serial,
+            existing_context_by_serial,
+    ):
+        self.ensure_one()
+        target_serials = self._get_smart_product_serials(self.target_product_ids)
+        if not target_serials:
+            return {}
+
+        rows_by_serial = {
+            self._smart_row_int(row, SMART_ROW_PRODUCT_SERIAL): row
+            for row in rows or []
+            if self._smart_row_int(row, SMART_ROW_PRODUCT_SERIAL)
+        }
+        result = {}
+        for product_serial in target_serials:
+            if (
+                    not product_serial
+                    or product_serial in existing_context_by_serial
+                    or product_serial not in products_by_serial
+            ):
+                continue
+
+            row = rows_by_serial.get(product_serial)
+            month1_sales = self._smart_row_float(row, SMART_ROW_LAST_MONTH_SALES)
+            month2_sales = self._smart_row_float(row, SMART_ROW_PREVIOUS_MONTH_SALES)
+            month3_sales = self._smart_row_float(row, SMART_ROW_THIRD_MONTH_SALES)
+
+            result[product_serial] = {
+                "planned_qty": 0.0,
+                "required_qty": 1.0,
+                "destination_stock_qty": self._smart_row_float(row, SMART_ROW_BRANCH_STOCK_QTY),
+                "destination_coverage": 0.0,
+                "month1_sales": month1_sales,
+                "month2_sales": month2_sales,
+                "month3_sales": month3_sales,
+                "target_default_qty": True,
+            }
+        return result
+
     def _get_smart_products_by_eplus_serial(self, rows):
         product_serials = {
             self._smart_row_int(row, SMART_ROW_PRODUCT_SERIAL)
             for row in rows
             if self._smart_row_int(row, SMART_ROW_PRODUCT_SERIAL)
         }
+        product_serials.update(self._get_smart_product_serials(self.target_product_ids))
         if not product_serials:
             return {}
 
@@ -785,6 +839,18 @@ class AbTransferHeader(models.Model):
             if product_serial in product_serials and product_serial not in products_by_serial:
                 products_by_serial[product_serial] = product
         return products_by_serial
+
+    @api.model
+    def _get_smart_product_serials(self, products):
+        serials = set()
+        for product in products:
+            try:
+                product_serial = int(product.eplus_serial or 0)
+            except (TypeError, ValueError):
+                product_serial = 0
+            if product_serial:
+                serials.add(product_serial)
+        return serials
 
     @api.model
     def _smart_product_location_sort_key(self, product):

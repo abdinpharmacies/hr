@@ -132,10 +132,10 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(wizard_defaults.get("user_id"), header_defaults.get("user_id"))
         self.assertEqual(wizard_defaults.get("company_id"), header_defaults.get("company_id"))
 
-    def test_smart_wizard_items_per_header_defaults_to_50(self):
+    def test_smart_wizard_items_per_header_defaults_to_40(self):
         defaults = self.env["ab_transfer_smart_wizard"].default_get(["items_per_header"])
 
-        self.assertEqual(defaults["items_per_header"], 50)
+        self.assertEqual(defaults["items_per_header"], 40)
 
     def test_smart_wizard_items_per_header_must_be_positive(self):
         wizard = self.env["ab_transfer_smart_wizard"].new({
@@ -473,6 +473,129 @@ class TestSmartTransfer(TransactionCase):
         self.assertFalse(header.line_ids)
         self.assertEqual(header.smart_line_ids.product_id, product)
         self.assertFalse(header.smart_line_ids.class_id)
+
+    def test_target_product_with_zero_destination_need_gets_default_smart_line_qty(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        target_product = self._create_smart_product("SMART-ZERO-NEED-TARGET", 99014, uom)
+        domain_product = self._create_smart_product("SMART-ZERO-NEED-DOMAIN", 99015, uom)
+        header.write({
+            "target_product_ids": [(6, 0, target_product.ids)],
+            "smart_product_domain": "[('id', '=', %s)]" % domain_product.id,
+        })
+        prepare_calls = []
+
+        def prepare_line_vals(
+                product,
+                required_qty,
+                source_stock_qty,
+                destination_stock_qty,
+                month1_sales,
+                month2_sales,
+                month3_sales,
+                destination_required_qty,
+                other_required_qty,
+                total_required_qty,
+                other_branches_context=None,
+        ):
+            prepare_calls.append({
+                "product": product,
+                "required_qty": required_qty,
+                "source_stock_qty": source_stock_qty,
+                "destination_stock_qty": destination_stock_qty,
+                "month_sales": month1_sales + month2_sales + month3_sales,
+                "destination_required_qty": destination_required_qty,
+                "other_required_qty": other_required_qty,
+                "total_required_qty": total_required_qty,
+                "other_branches_context": other_branches_context,
+            })
+            return {
+                "qty": required_qty,
+                "expiry_date": fields.Date.today(),
+                "uom_id": uom.id,
+                "smart_source_stock_qty": source_stock_qty,
+                "smart_destination_stock_qty": destination_stock_qty,
+                "smart_month1_sales": month1_sales,
+                "smart_month2_sales": month2_sales,
+                "smart_month3_sales": month3_sales,
+                "smart_need_destination_store": destination_required_qty,
+                "smart_need_other_store": other_required_qty,
+                "smart_total_need": total_required_qty,
+            }
+
+        with patch.object(
+                type(header),
+                "_get_smart_source_stock_by_product_serial",
+                return_value={99014: 20, 99015: 20},
+        ), patch.object(
+                type(header),
+                "_get_smart_other_branches_context_by_serial",
+                return_value={},
+        ), patch.object(
+                type(header),
+                "_prepare_smart_line_vals",
+                side_effect=prepare_line_vals,
+        ):
+            result = header._apply_smart_transfer_rows([
+                (99014, "P014", "Target", 8102, 100, 10, 0, 0, 10),
+                (99015, "P015", "Domain", 8102, 0, 0, 0, 0, 0),
+            ])
+
+        self.assertEqual(result["created"], 1)
+        self.assertEqual(len(header.smart_line_ids), 1)
+        self.assertEqual(header.smart_line_ids.product_id, target_product)
+        self.assertEqual(header.smart_line_ids.qty, 1)
+        self.assertEqual(header.smart_line_ids.smart_source_stock_qty, 20)
+        self.assertEqual(header.smart_line_ids.smart_destination_stock_qty, 100)
+        self.assertEqual(header.smart_line_ids.smart_month1_sales, 10)
+        self.assertEqual(len(prepare_calls), 1)
+        self.assertEqual(prepare_calls[0]["product"], target_product)
+        self.assertEqual(prepare_calls[0]["required_qty"], 1)
+        self.assertEqual(prepare_calls[0]["destination_required_qty"], 1)
+        self.assertEqual(prepare_calls[0]["total_required_qty"], 1)
+        self.assertEqual(prepare_calls[0]["month_sales"], 10)
+
+    def test_target_product_still_requires_source_stock_filter(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        target_product = self._create_smart_product("SMART-NO-STOCK-TARGET", 99016, uom)
+        header.target_product_ids = [(6, 0, target_product.ids)]
+
+        with patch.object(
+                type(header),
+                "_get_smart_source_stock_by_product_serial",
+                return_value={},
+        ):
+            serials = header._get_smart_target_product_serials_with_source_stock()
+
+        self.assertNotIn(99016, serials)
+
+    def test_target_product_with_no_source_stock_does_not_create_smart_line(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        target_product = self._create_smart_product("SMART-ZERO-STOCK-TARGET", 99017, uom)
+        header.target_product_ids = [(6, 0, target_product.ids)]
+
+        with patch.object(
+                type(header),
+                "_get_smart_source_stock_by_product_serial",
+                return_value={99017: 0},
+        ), patch.object(
+                type(header),
+                "_get_smart_other_branches_context_by_serial",
+                return_value={},
+        ), patch.object(
+                type(header),
+                "_prepare_smart_line_vals",
+                return_value={},
+        ):
+            result = header._apply_smart_transfer_rows([
+                (99017, "P017", "Target", 8102, 0, 0, 0, 0, 0),
+            ])
+
+        self.assertEqual(result["created"], 0)
+        self.assertEqual(result["no_stock"], 1)
+        self.assertFalse(header.smart_line_ids)
 
     def test_apply_smart_transfer_rows_orders_smart_lines_by_product_location(self):
         header = self._create_smart_header()
