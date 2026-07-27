@@ -4,6 +4,7 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 SMART_GROUP_PURCHASE = "ab_transfer_smart.group_transfer_smart_purchase"
+SMART_STAGE_PURCHASE_PREPARATION = "purchase_preparation"
 
 
 class AbTransferSmartWizard(models.Model):
@@ -33,6 +34,10 @@ class AbTransferSmartWizard(models.Model):
         default="draft",
         required=True,
         copy=False,
+    )
+    active = fields.Boolean(
+        default=True,
+        index=True,
     )
     source_header_id = fields.Many2one(
         "ab_transfer_header",
@@ -235,6 +240,37 @@ class AbTransferSmartWizard(models.Model):
             "context": {"create": False},
         }
 
+    def action_archive(self):
+        self._check_archive_allowed()
+        generated_headers = self._get_generated_headers_for_archive()
+        blocked_headers = generated_headers.filtered(
+            lambda header: (
+                    header.smart_stage != SMART_STAGE_PURCHASE_PREPARATION
+                    or header.is_submitted
+            )
+        )
+        if blocked_headers:
+            blocked_names = ", ".join(blocked_headers[:5].mapped("display_name"))
+            if len(blocked_headers) > 5:
+                blocked_names += _(", and %s more") % (len(blocked_headers) - 5)
+            raise UserError(
+                _(
+                    "You can only archive smart wizard transfers while all generated "
+                    "transfers are in Purchase Preparation and not submitted. Blocked: %s"
+                )
+                % blocked_names
+            )
+
+        if generated_headers:
+            generated_headers.sudo().write({"active": False})
+        self.sudo().write({"active": False})
+        return self._smart_notification(
+            _("Smart Transfer Wizard"),
+            _("Smart wizard and generated transfers archived."),
+            "success",
+            next_action=self._smart_soft_reload_action(),
+        )
+
     def action_refresh_smart_cache(self):
         self.ensure_one()
         if not self.env.user.has_group(SMART_GROUP_PURCHASE):
@@ -261,6 +297,17 @@ class AbTransferSmartWizard(models.Model):
                 "sticky": False,
             },
         }
+
+    def _check_archive_allowed(self):
+        if not self.env.user.has_group(SMART_GROUP_PURCHASE):
+            raise AccessError(_("You are not allowed to archive smart transfer wizards."))
+
+    def _get_generated_headers_for_archive(self):
+        Header = self.env["ab_transfer_header"]
+        generated_headers = Header.browse()
+        for rec in self.with_context(active_test=False):
+            generated_headers |= rec.generated_header_ids.with_context(active_test=False)
+        return generated_headers
 
     def _validate_generation_values(self):
         self.ensure_one()
@@ -498,8 +545,15 @@ class AbTransferSmartWizard(models.Model):
         )
 
     @staticmethod
-    def _smart_notification(title, message, notification_type):
+    def _smart_soft_reload_action():
         return {
+            "type": "ir.actions.client",
+            "tag": "soft_reload",
+        }
+
+    @staticmethod
+    def _smart_notification(title, message, notification_type, next_action=None):
+        action = {
             "type": "ir.actions.client",
             "tag": "display_notification",
             "params": {
@@ -509,3 +563,6 @@ class AbTransferSmartWizard(models.Model):
                 "sticky": False,
             },
         }
+        if next_action:
+            action["params"]["next"] = next_action
+        return action

@@ -52,6 +52,11 @@ SMART_TRANSFER_LINE_COPY_FIELDS = (
 class AbTransferHeader(models.Model):
     _inherit = "ab_transfer_header"
 
+    active = fields.Boolean(
+        default=True,
+        index=True,
+    )
+
     smart_stage = fields.Selection(
         selection=[
             (SMART_STAGE_PURCHASE_PREPARATION, "Purchase Preparation"),

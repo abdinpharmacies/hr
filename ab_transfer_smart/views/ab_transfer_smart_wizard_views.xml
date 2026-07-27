@@ -53,6 +53,13 @@
             <field name="arch" type="xml">
                 <form string="Smart Transfer Wizard" delete="0">
                     <header>
+                        <button name="action_archive"
+                                type="object"
+                                string="Archive"
+                                class="btn-secondary"
+                                groups="ab_transfer_smart.group_transfer_smart_purchase"
+                                invisible="not active"
+                                confirm="Archive this wizard and all generated transfers?"/>
                         <button name="action_refresh_smart_cache"
                                 type="object"
                                 string="Refresh Smart Cache"
@@ -79,6 +86,11 @@
                         <field name="state" widget="statusbar" statusbar_visible="draft,done"/>
                     </header>
                     <sheet>
+                        <field name="active" invisible="1"/>
+                        <widget name="web_ribbon"
+                                title="Archived"
+                                bg_color="text-bg-danger"
+                                invisible="active"/>
                         <div class="oe_title">
                             <h1>
                                 <field name="display_name" readonly="1"/>

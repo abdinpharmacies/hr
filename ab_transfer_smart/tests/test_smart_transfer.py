@@ -93,6 +93,34 @@ class TestSmartTransfer(TransactionCase):
             "user_id": user.id,
         })
 
+    def _create_smart_header_from_existing_records_or_skip(self):
+        Header = self.env["ab_transfer_header"]
+        Store = self.env["ab_store"].sudo()
+        source_domain = [("allow_sale", "=", True)]
+        allowed_store_ids = Header._get_allowed_source_store_ids()
+        if allowed_store_ids:
+            source_domain.append(("id", "in", allowed_store_ids))
+        source = Store.search(source_domain, limit=1)
+        if not source:
+            self.skipTest("No allowed source store is available for smart archive tests.")
+
+        destination = Store.search([
+            ("id", "!=", source.id),
+            ("allow_sale", "=", True),
+        ], limit=1)
+        if not destination:
+            self.skipTest("No destination store is available for smart archive tests.")
+
+        user = self.env["ab_costcenter"].sudo().search([], limit=1)
+        if not user:
+            self.skipTest("No costcenter is available for smart archive tests.")
+
+        return Header.create({
+            "from_store_id": source.id,
+            "to_store_id": destination.id,
+            "user_id": user.id,
+        })
+
     def _create_smart_line(self, header, product, uom, **extra_vals):
         extra_vals.pop("class_id", None)
         vals = {
@@ -111,6 +139,36 @@ class TestSmartTransfer(TransactionCase):
             "qty": qty,
             "exp_date": exp_date or fields.Date.today(),
         }
+
+    def _create_smart_archive_wizard(self, smart_stage=SMART_STAGE_PURCHASE_PREPARATION):
+        header = self._create_smart_header_from_existing_records_or_skip()
+        wizard = self.env["ab_transfer_smart_wizard"].create({
+            "state": "done",
+            "from_store_id": header.from_store_id.id,
+            "to_stores_id": [(6, 0, header.to_store_id.ids)],
+            "user_id": header.user_id.id,
+            "company_id": header.company_id.id,
+        })
+        header.write({
+            "smart_wizard_id": wizard.id,
+            "smart_stage": smart_stage,
+        })
+        return wizard, header
+
+    def _create_generated_header_for_archive_wizard(
+            self,
+            wizard,
+            template_header,
+            smart_stage=SMART_STAGE_PURCHASE_PREPARATION,
+    ):
+        return self.env["ab_transfer_header"].create({
+            "from_store_id": template_header.from_store_id.id,
+            "to_store_id": template_header.to_store_id.id,
+            "user_id": template_header.user_id.id,
+            "company_id": template_header.company_id.id,
+            "smart_wizard_id": wizard.id,
+            "smart_stage": smart_stage,
+        })
 
     def test_weighted_method_is_default(self):
         defaults = self.env["ab_transfer_header"].default_get(["smart_stock_method"])
@@ -439,6 +497,53 @@ class TestSmartTransfer(TransactionCase):
         self.assertIn('name="action_smart_to_store_preparation"', view_xml)
         self.assertIn('name="action_smart_to_store_revision"', view_xml)
         self.assertIn('name="action_smart_pre_submit"', view_xml)
+
+    def test_smart_wizard_form_has_archive_button(self):
+        view_xml = (
+            Path(__file__).resolve().parents[1]
+            / "views"
+            / "ab_transfer_smart_wizard_views.xml"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn('name="action_archive"', view_xml)
+        self.assertIn("Archive this wizard and all generated transfers?", view_xml)
+        self.assertIn('title="Archived"', view_xml)
+        self.assertIn('bg_color="text-bg-danger"', view_xml)
+        self.assertIn('invisible="active"', view_xml)
+
+    def test_purchase_can_archive_wizard_and_generated_purchase_preparation_transfers(self):
+        wizard, header = self._create_smart_archive_wizard()
+        extra_header = self._create_generated_header_for_archive_wizard(wizard, header)
+
+        action = wizard.action_archive()
+
+        self.assertEqual(action["tag"], "display_notification")
+        self.assertEqual(action["params"]["next"]["tag"], "soft_reload")
+        self.assertFalse(wizard.with_context(active_test=False).active)
+        self.assertFalse(any((header | extra_header).with_context(active_test=False).mapped("active")))
+        self.assertFalse(self.env["ab_transfer_smart_wizard"].search([("id", "=", wizard.id)]))
+        self.assertFalse(self.env["ab_transfer_header"].search([("id", "=", header.id)]))
+        self.assertFalse(self.env["ab_transfer_header"].search([("id", "=", extra_header.id)]))
+        self.assertEqual(
+            self.env["ab_transfer_smart_wizard"].with_context(active_test=False).search([("id", "=", wizard.id)]),
+            wizard,
+        )
+        archived_headers = self.env["ab_transfer_header"].with_context(active_test=False).search([
+            ("id", "in", (header | extra_header).ids),
+        ])
+        self.assertEqual(set(archived_headers.ids), set((header | extra_header).ids))
+
+    def test_archive_wizard_blocks_if_generated_transfer_not_purchase_preparation(self):
+        wizard, header = self._create_smart_archive_wizard(
+            smart_stage=SMART_STAGE_STORE_PREPARATION,
+        )
+        extra_header = self._create_generated_header_for_archive_wizard(wizard, header)
+
+        with self.assertRaisesRegex(UserError, "Purchase Preparation"):
+            wizard.action_archive()
+
+        self.assertTrue(wizard.active)
+        self.assertTrue(all((header | extra_header).mapped("active")))
 
     def test_apply_smart_transfer_rows_creates_smart_line_not_transfer_line(self):
         header = self._create_smart_header()
