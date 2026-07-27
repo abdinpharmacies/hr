@@ -478,6 +478,14 @@ class TestSmartTransfer(TransactionCase):
         self.assertNotIn("get_smart_report_line_chunks", report_xml)
         self.assertNotIn("line_chunk", report_xml)
 
+    def test_smart_lines_report_is_bound_to_transfer_list_multi_print(self):
+        report_action = self.env.ref("ab_transfer_smart.action_report_ab_transfer_smart_lines")
+
+        self.assertEqual(report_action.binding_model_id.model, "ab_transfer_header")
+        self.assertEqual(report_action.binding_type, "report")
+        self.assertEqual(report_action.binding_view_types, "list")
+        self.assertTrue(report_action.multi)
+
     def test_smart_line_views_do_not_show_class_id(self):
         view_xml = (
             Path(__file__).resolve().parents[1]
