@@ -411,7 +411,7 @@ class AbTransferHeader(models.Model):
         self._check_smart_group(SMART_GROUP_STORE_MANAGER)
         self._check_smart_stage(SMART_STAGE_PRE_SUBMIT)
         self._check_smart_not_submitted()
-        removed_count = self._clear_smart_transfer_lines()
+        removed_count = self._clear_smart_transfer_lines(sudo_unlink=True)
         self.write({"smart_stage": SMART_STAGE_STORE_REVISION})
         return self._smart_notification(
             _("Smart Transfer Stage"),
@@ -487,11 +487,12 @@ class AbTransferHeader(models.Model):
         }
         return result
 
-    def _clear_smart_transfer_lines(self):
+    def _clear_smart_transfer_lines(self, sudo_unlink=False):
         self.ensure_one()
-        removed_count = len(self.line_ids)
-        if self.line_ids:
-            self.line_ids.unlink()
+        line_ids = self.sudo().line_ids if sudo_unlink else self.line_ids
+        removed_count = len(line_ids)
+        if line_ids:
+            line_ids.unlink()
         return removed_count
 
     def _prepare_transfer_line_vals_list_from_smart_line(self, smart_line):

@@ -998,6 +998,34 @@ class TestSmartTransfer(TransactionCase):
         with self.assertRaises(AccessError):
             header.action_smart_back_to_store_revision()
 
+    def test_store_manager_can_unlink_transfer_lines_when_moving_back_to_revision(self):
+        manager_user = self.env["res.users"].sudo().with_context(no_reset_password=True).create({
+            "name": "Smart Store Manager",
+            "login": "smart_store_manager",
+            "email": "smart_store_manager@example.com",
+            "group_ids": [(6, 0, [
+                self.env.ref("base.group_user").id,
+                self.env.ref("ab_transfer_smart.group_trnasfer_smart_store_manager").id,
+            ])],
+        })
+        header = self._create_smart_header_from_existing_records_or_skip()
+        product = self._get_existing_smart_products_or_skip(1)
+        header.write({"smart_stage": SMART_STAGE_PRE_SUBMIT})
+        self.env["ab_transfer_line"].create({
+            "header_id": header.id,
+            "product_id": product.id,
+            "class_id": 981,
+            "qty": 1,
+            "expiry_date": fields.Date.today(),
+            "uom_id": product.uom_id.id,
+        })
+
+        action = header.with_user(manager_user).action_smart_back_to_store_revision()
+
+        self.assertEqual(action["params"]["next"]["tag"], "soft_reload")
+        self.assertEqual(header.smart_stage, SMART_STAGE_STORE_REVISION)
+        self.assertFalse(header.line_ids)
+
     def test_backward_stage_move_is_blocked_after_submit(self):
         self.env.user.write({
             "group_ids": [(4, self.env.ref("ab_transfer_smart.group_trnasfer_smart_store_manager").id)],
