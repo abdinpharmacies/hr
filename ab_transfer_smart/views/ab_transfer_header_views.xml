@@ -32,6 +32,24 @@
                             class="btn-primary"
                             groups="ab_transfer_smart.group_trnasfer_smart_store_revision"
                             invisible="is_submitted or smart_stage != 'store_revision'"/>
+                    <button name="action_smart_back_to_purchase_preparation"
+                            type="object"
+                            string="Back to Purchase Preparation"
+                            class="btn-secondary"
+                            groups="ab_transfer_smart.group_trnasfer_smart_store_manager"
+                            invisible="is_submitted or smart_stage != 'store_preparation'"/>
+                    <button name="action_smart_back_to_store_preparation"
+                            type="object"
+                            string="Back to Store Preparation"
+                            class="btn-secondary"
+                            groups="ab_transfer_smart.group_trnasfer_smart_store_manager"
+                            invisible="is_submitted or smart_stage != 'store_revision'"/>
+                    <button name="action_smart_back_to_store_revision"
+                            type="object"
+                            string="Back to Store Revision"
+                            class="btn-secondary"
+                            groups="ab_transfer_smart.group_trnasfer_smart_store_manager"
+                            invisible="is_submitted or smart_stage != 'pre_submit'"/>
                 </xpath>
                 <xpath expr="//form/header/field[@name='selection']" position="after">
                     <button name="action_open_smart_transfer_lines"

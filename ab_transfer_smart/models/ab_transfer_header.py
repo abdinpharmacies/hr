@@ -31,6 +31,7 @@ SMART_STAGE_SUBMIT = "submit"
 SMART_GROUP_PURCHASE = "ab_transfer_smart.group_transfer_smart_purchase"
 SMART_GROUP_STORE_PREPARATION = "ab_transfer_smart.group_trnasfer_smart_store_preparation"
 SMART_GROUP_STORE_REVISION = "ab_transfer_smart.group_trnasfer_smart_store_revision"
+SMART_GROUP_STORE_MANAGER = "ab_transfer_smart.group_trnasfer_smart_store_manager"
 SMART_TRANSFER_LINE_COPY_FIELDS = (
     "uom_id",
     "smart_source_stock_qty",
@@ -379,6 +380,50 @@ class AbTransferHeader(models.Model):
             next_action=self._smart_soft_reload_action(),
         )
 
+    def action_smart_back_to_purchase_preparation(self):
+        self.ensure_one()
+        self._check_smart_group(SMART_GROUP_STORE_MANAGER)
+        self._check_smart_stage(SMART_STAGE_STORE_PREPARATION)
+        self._check_smart_not_submitted()
+        self.write({"smart_stage": SMART_STAGE_PURCHASE_PREPARATION})
+        return self._smart_notification(
+            _("Smart Transfer Stage"),
+            _("Smart transfer moved back to Purchase Preparation."),
+            "success",
+            next_action=self._smart_soft_reload_action(),
+        )
+
+    def action_smart_back_to_store_preparation(self):
+        self.ensure_one()
+        self._check_smart_group(SMART_GROUP_STORE_MANAGER)
+        self._check_smart_stage(SMART_STAGE_STORE_REVISION)
+        self._check_smart_not_submitted()
+        self.write({"smart_stage": SMART_STAGE_STORE_PREPARATION})
+        return self._smart_notification(
+            _("Smart Transfer Stage"),
+            _("Smart transfer moved back to Store Preparation."),
+            "success",
+            next_action=self._smart_soft_reload_action(),
+        )
+
+    def action_smart_back_to_store_revision(self):
+        self.ensure_one()
+        self._check_smart_group(SMART_GROUP_STORE_MANAGER)
+        self._check_smart_stage(SMART_STAGE_PRE_SUBMIT)
+        self._check_smart_not_submitted()
+        removed_count = self._clear_smart_transfer_lines()
+        self.write({"smart_stage": SMART_STAGE_STORE_REVISION})
+        return self._smart_notification(
+            _("Smart Transfer Stage"),
+            _(
+                "Smart transfer moved back to Store Revision. "
+                "Transfer lines removed: %(removed)s."
+            )
+            % {"removed": removed_count},
+            "success",
+            next_action=self._smart_soft_reload_action(),
+        )
+
     def action_submit(self):
         self.ensure_one()
         if not self.is_submitted:
@@ -427,31 +472,27 @@ class AbTransferHeader(models.Model):
         if not eligible_lines:
             raise UserError(_("There are no eligible smart lines to pre-submit."))
 
-        existing_lines_by_product = {}
-        for line in self.line_ids.sorted(key=lambda rec: (rec.product_id.id, rec.id)):
-            if not line.product_id:
-                continue
-            existing_lines_by_product.setdefault(line.product_id.id, []).append(line)
+        vals_list = []
+        for smart_line in eligible_lines:
+            vals_list.extend(self._prepare_transfer_line_vals_list_from_smart_line(smart_line))
+
+        self._clear_smart_transfer_lines()
+        if vals_list:
+            self.env["ab_transfer_line"].create(vals_list)
+
         result = {
-            "created": 0,
+            "created": len(vals_list),
             "updated": 0,
             "excluded": excluded_count,
         }
-
-        for smart_line in eligible_lines:
-            vals_list = self._prepare_transfer_line_vals_list_from_smart_line(smart_line)
-            existing_lines = existing_lines_by_product.setdefault(smart_line.product_id.id, [])
-            for vals in vals_list:
-                existing_line = existing_lines.pop(0) if existing_lines else False
-                if existing_line:
-                    existing_line.write(vals)
-                    result["updated"] += 1
-                    continue
-
-                self.env["ab_transfer_line"].create(vals)
-                result["created"] += 1
-
         return result
+
+    def _clear_smart_transfer_lines(self):
+        self.ensure_one()
+        removed_count = len(self.line_ids)
+        if self.line_ids:
+            self.line_ids.unlink()
+        return removed_count
 
     def _prepare_transfer_line_vals_list_from_smart_line(self, smart_line):
         self.ensure_one()

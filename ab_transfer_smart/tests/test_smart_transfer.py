@@ -11,6 +11,7 @@ from odoo.tests.common import TransactionCase
 from odoo.addons.ab_transfer_smart.models.ab_transfer_header import (
     SMART_STAGE_PURCHASE_PREPARATION,
     SMART_STAGE_PRE_SUBMIT,
+    SMART_STAGE_SUBMIT,
     SMART_STAGE_STORE_PREPARATION,
     SMART_STAGE_STORE_REVISION,
     SMART_ROW_BRANCH_STOCK_QTY,
@@ -120,6 +121,14 @@ class TestSmartTransfer(TransactionCase):
             "to_store_id": destination.id,
             "user_id": user.id,
         })
+
+    def _get_existing_smart_products_or_skip(self, count):
+        products = self.env["ab_product"].sudo().search([
+            ("uom_id", "!=", False),
+        ], limit=count)
+        if len(products) < count:
+            self.skipTest("Not enough existing products are available for smart transfer tests.")
+        return products
 
     def _create_smart_line(self, header, product, uom, **extra_vals):
         extra_vals.pop("class_id", None)
@@ -505,6 +514,10 @@ class TestSmartTransfer(TransactionCase):
         self.assertIn('name="action_smart_to_store_preparation"', view_xml)
         self.assertIn('name="action_smart_to_store_revision"', view_xml)
         self.assertIn('name="action_smart_pre_submit"', view_xml)
+        self.assertIn('name="action_smart_back_to_purchase_preparation"', view_xml)
+        self.assertIn('name="action_smart_back_to_store_preparation"', view_xml)
+        self.assertIn('name="action_smart_back_to_store_revision"', view_xml)
+        self.assertIn("group_trnasfer_smart_store_manager", view_xml)
 
     def test_smart_wizard_form_has_archive_button(self):
         view_xml = (
@@ -956,6 +969,54 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(header.smart_stage, SMART_STAGE_PRE_SUBMIT)
         self.assertEqual(action["tag"], "display_notification")
         self.assertEqual(action["params"]["next"]["tag"], "soft_reload")
+
+    def test_store_manager_can_move_smart_stage_backward_before_submit(self):
+        self.env.user.write({
+            "group_ids": [(4, self.env.ref("ab_transfer_smart.group_trnasfer_smart_store_manager").id)],
+        })
+        header = self._create_smart_header_from_existing_records_or_skip()
+
+        header.write({"smart_stage": SMART_STAGE_STORE_PREPARATION})
+        action = header.action_smart_back_to_purchase_preparation()
+        self.assertEqual(header.smart_stage, SMART_STAGE_PURCHASE_PREPARATION)
+        self.assertEqual(action["params"]["next"]["tag"], "soft_reload")
+
+        header.write({"smart_stage": SMART_STAGE_STORE_REVISION})
+        action = header.action_smart_back_to_store_preparation()
+        self.assertEqual(header.smart_stage, SMART_STAGE_STORE_PREPARATION)
+        self.assertEqual(action["params"]["next"]["tag"], "soft_reload")
+
+        header.write({"smart_stage": SMART_STAGE_PRE_SUBMIT})
+        action = header.action_smart_back_to_store_revision()
+        self.assertEqual(header.smart_stage, SMART_STAGE_STORE_REVISION)
+        self.assertEqual(action["params"]["next"]["tag"], "soft_reload")
+
+    def test_backward_stage_move_requires_store_manager_group(self):
+        header = self._create_smart_header_from_existing_records_or_skip()
+        header.write({"smart_stage": SMART_STAGE_PRE_SUBMIT})
+
+        with self.assertRaises(AccessError):
+            header.action_smart_back_to_store_revision()
+
+    def test_backward_stage_move_is_blocked_after_submit(self):
+        self.env.user.write({
+            "group_ids": [(4, self.env.ref("ab_transfer_smart.group_trnasfer_smart_store_manager").id)],
+        })
+        header = self._create_smart_header_from_existing_records_or_skip()
+        header.write({
+            "smart_stage": SMART_STAGE_PRE_SUBMIT,
+            "is_submitted": True,
+        })
+
+        with self.assertRaisesRegex(UserError, "Submitted"):
+            header.action_smart_back_to_store_revision()
+
+        stage_submit_header = self._create_smart_header_from_existing_records_or_skip()
+        stage_submit_header.write({
+            "smart_stage": SMART_STAGE_SUBMIT,
+        })
+        with self.assertRaisesRegex(UserError, "Pre-Submit"):
+            stage_submit_header.action_smart_back_to_store_revision()
 
     def test_header_calculation_returns_danger_after_cache_when_validation_fails(self):
         header = self.env["ab_transfer_header"].new({
@@ -1416,12 +1477,12 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(header.line_ids.class_id, 601)
         self.assertEqual(header.line_ids.smart_source_stock_qty, 20)
 
-    def test_pre_submit_updates_existing_transfer_line_for_product(self):
-        header = self._create_smart_header()
-        uom = self._create_smart_uom()
-        product = self._create_smart_product("SMART-UPDATE", 99031, uom)
+    def test_pre_submit_recreates_existing_transfer_line_for_product(self):
+        header = self._create_smart_header_from_existing_records_or_skip()
+        product = self._get_existing_smart_products_or_skip(1)
+        uom = product.uom_id
         header.write({"smart_stage": SMART_STAGE_STORE_REVISION})
-        self.env["ab_transfer_line"].create({
+        old_line = self.env["ab_transfer_line"].create({
             "header_id": header.id,
             "product_id": product.id,
             "class_id": 701,
@@ -1446,6 +1507,50 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(len(header.line_ids), 1)
         self.assertEqual(header.line_ids.class_id, 702)
         self.assertEqual(header.line_ids.qty, 6)
+        self.assertFalse(old_line.exists())
+
+    def test_pre_submit_rebuilds_transfer_lines_after_backward_revision_exclusion(self):
+        self.env.user.write({
+            "group_ids": [(4, self.env.ref("ab_transfer_smart.group_trnasfer_smart_store_manager").id)],
+        })
+        header = self._create_smart_header_from_existing_records_or_skip()
+        included_product, excluded_product = self._get_existing_smart_products_or_skip(2)
+        header.write({"smart_stage": SMART_STAGE_STORE_REVISION})
+        included_line = self._create_smart_line(
+            header,
+            included_product,
+            included_product.uom_id,
+            qty=3,
+        )
+        excluded_line = self._create_smart_line(
+            header,
+            excluded_product,
+            excluded_product.uom_id,
+            qty=4,
+        )
+
+        with patch.object(
+                type(header),
+                "_get_source_inventory_rows",
+                return_value=[self._smart_source_row(901, 20)],
+        ):
+            header.action_smart_pre_submit()
+            self.assertEqual(
+                set(header.line_ids.mapped("product_id").ids),
+                set((included_product | excluded_product).ids),
+            )
+
+            header.action_smart_back_to_store_revision()
+            self.assertEqual(header.smart_stage, SMART_STAGE_STORE_REVISION)
+            self.assertFalse(header.line_ids)
+
+            excluded_line.write({"exclusion_reason": "expired"})
+            header.action_smart_pre_submit()
+
+        self.assertEqual(header.smart_stage, SMART_STAGE_PRE_SUBMIT)
+        self.assertEqual(len(header.line_ids), 1)
+        self.assertEqual(header.line_ids.product_id, included_product)
+        self.assertEqual(header.line_ids.qty, included_line.qty)
 
     def test_pre_submit_splits_transfer_lines_by_source_class(self):
         header = self._create_smart_header()
