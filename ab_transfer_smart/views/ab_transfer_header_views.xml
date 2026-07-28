@@ -288,6 +288,7 @@
             <field name="inherit_id" ref="ab_transfer.ab_transfer_header_view_list"/>
             <field name="arch" type="xml">
                 <xpath expr="//list/field[@name='items_count']" position="before">
+                    <field name="smart_stage"/>
                     <field name="smart_items_count"/>
                 </xpath>
             </field>
