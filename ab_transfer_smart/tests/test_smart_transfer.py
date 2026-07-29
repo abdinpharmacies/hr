@@ -94,6 +94,24 @@ class TestSmartTransfer(TransactionCase):
             "user_id": user.id,
         })
 
+    def _create_smart_header_for_source(
+            self,
+            source_header,
+            destination_code,
+            destination_serial,
+    ):
+        destination = self._create_store_or_skip({
+            "name": destination_code,
+            "code": destination_code,
+            "eplus_serial": destination_serial,
+            "allow_sale": True,
+        })
+        return self.env["ab_transfer_header"].create({
+            "from_store_id": source_header.from_store_id.id,
+            "to_store_id": destination.id,
+            "user_id": source_header.user_id.id,
+        })
+
     def _create_smart_header_from_existing_records_or_skip(self):
         Header = self.env["ab_transfer_header"]
         Store = self.env["ab_store"].sudo()
@@ -484,6 +502,7 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(report_xml.count("Printing Date"), 2)
         self.assertEqual(report_xml.count("get_smart_report_transfer_date_text()"), 2)
         self.assertEqual(report_xml.count("get_smart_report_printing_date_text()"), 2)
+        self.assertIn("smart_expected_source_stock_qty", report_xml)
         self.assertNotIn("get_smart_report_line_chunks", report_xml)
         self.assertNotIn("line_chunk", report_xml)
 
@@ -503,6 +522,7 @@ class TestSmartTransfer(TransactionCase):
         ).read_text(encoding="utf-8")
 
         self.assertNotIn('name="class_id"', view_xml)
+        self.assertIn('name="smart_expected_source_stock_qty"', view_xml)
 
     def test_header_view_keeps_smart_stage_buttons(self):
         view_xml = (
@@ -820,6 +840,52 @@ class TestSmartTransfer(TransactionCase):
         self.assertNotIn("class_id", vals)
         self.assertEqual(vals["qty"], 8)
         self.assertEqual(vals["smart_source_stock_qty"], 10)
+
+    def test_expected_source_stock_subtracts_active_smart_reservations(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-EXPECTED-STOCK", 99018, uom)
+        reference_line = self._create_smart_line(
+            header,
+            product,
+            uom,
+            qty=6,
+            smart_source_stock_qty=50,
+        )
+
+        active_preparation = self._create_smart_header_for_source(header, "SMART-EXP-PREP", 8301)
+        self._create_smart_line(active_preparation, product, uom, qty=4)
+        active_preparation.write({"smart_stage": SMART_STAGE_STORE_PREPARATION})
+
+        active_revision = self._create_smart_header_for_source(header, "SMART-EXP-REV", 8302)
+        self._create_smart_line(active_revision, product, uom, qty=3)
+        active_revision.write({"smart_stage": SMART_STAGE_STORE_REVISION})
+
+        active_pre_submit = self._create_smart_header_for_source(header, "SMART-EXP-PRE-SUB", 8303)
+        self._create_smart_line(active_pre_submit, product, uom, qty=2)
+        active_pre_submit.write({"smart_stage": SMART_STAGE_PRE_SUBMIT})
+
+        purchase_preparation = self._create_smart_header_for_source(header, "SMART-EXP-PUR", 8304)
+        self._create_smart_line(purchase_preparation, product, uom, qty=7)
+
+        submitted = self._create_smart_header_for_source(header, "SMART-EXP-SUB", 8305)
+        self._create_smart_line(submitted, product, uom, qty=11)
+        submitted.write({
+            "smart_stage": SMART_STAGE_STORE_REVISION,
+            "is_submitted": True,
+        })
+
+        excluded = self._create_smart_header_for_source(header, "SMART-EXP-EXC", 8306)
+        self._create_smart_line(excluded, product, uom, qty=13, exclusion_reason="expired")
+        excluded.write({"smart_stage": SMART_STAGE_STORE_REVISION})
+
+        reserved_qty = self.env["ab_transfer_header"]._read_smart_active_reserved_qty_by_product_store(
+            [product.id],
+            [header.from_store_id.id],
+        )
+
+        self.assertEqual(reserved_qty[(product.id, header.from_store_id.id)], 9)
+        self.assertEqual(reference_line.smart_expected_source_stock_qty, 41)
 
     def test_fetch_destination_smart_rows_reads_today_cache(self):
         header = self._create_smart_header()
@@ -1469,6 +1535,53 @@ class TestSmartTransfer(TransactionCase):
         with self.assertRaisesRegex(ValidationError, "purchase preparation"):
             line.write({"qty": 0})
 
+    def test_pre_submit_blocks_when_other_active_smart_transfer_reserved_stock(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-PRE-SUB-STOCK-BLOCK", 99107, uom)
+        self._create_smart_line(header, product, uom, qty=8)
+        header.write({"smart_stage": SMART_STAGE_STORE_REVISION})
+
+        other_header = self._create_smart_header_for_source(header, "SMART-PRE-SUB-OTHER", 8311)
+        self._create_smart_line(other_header, product, uom, qty=5)
+        other_header.write({"smart_stage": SMART_STAGE_STORE_REVISION})
+
+        with patch.object(
+                type(header),
+                "_get_smart_source_stock_by_product_serial",
+                return_value={99107: 10},
+        ), self.assertRaisesRegex(UserError, "already reserved"):
+            header.action_smart_pre_submit()
+
+        self.assertEqual(header.smart_stage, SMART_STAGE_STORE_REVISION)
+        self.assertFalse(header.line_ids)
+
+    def test_pre_submit_stock_validation_ignores_current_header_reservation(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-PRE-SUB-STOCK-CURRENT", 99108, uom)
+        self._create_smart_line(header, product, uom, qty=8, smart_source_stock_qty=10)
+        header.write({"smart_stage": SMART_STAGE_STORE_REVISION})
+
+        other_header = self._create_smart_header_for_source(header, "SMART-PRE-SUB-SMALL", 8312)
+        self._create_smart_line(other_header, product, uom, qty=2)
+        other_header.write({"smart_stage": SMART_STAGE_STORE_REVISION})
+
+        with patch.object(
+                type(header),
+                "_get_smart_source_stock_by_product_serial",
+                return_value={99108: 10},
+        ), patch.object(
+                type(header),
+                "_get_source_inventory_rows",
+                return_value=[self._smart_source_row(901, 10)],
+        ):
+            header.action_smart_pre_submit()
+
+        self.assertEqual(header.smart_stage, SMART_STAGE_PRE_SUBMIT)
+        self.assertEqual(header.line_ids.qty, 8)
+        self.assertEqual(header.line_ids.class_id, 901)
+
     def test_pre_submit_copies_only_non_excluded_smart_lines(self):
         header = self._create_smart_header()
         uom = self._create_smart_uom()
@@ -1492,6 +1605,10 @@ class TestSmartTransfer(TransactionCase):
         )
 
         with patch.object(
+                type(header),
+                "_get_smart_source_stock_by_product_serial",
+                return_value={99021: 20},
+        ), patch.object(
                 type(header),
                 "_get_source_inventory_rows",
                 return_value=[self._smart_source_row(601, 20)],
@@ -1524,8 +1641,15 @@ class TestSmartTransfer(TransactionCase):
             uom,
             qty=6,
         )
+        product_serial = header._get_smart_product_serial(product)
+        if not product_serial:
+            self.skipTest("Existing product has no EPlus serial for smart stock validation.")
 
         with patch.object(
+                type(header),
+                "_get_smart_source_stock_by_product_serial",
+                return_value={product_serial: 20},
+        ), patch.object(
                 type(header),
                 "_get_source_inventory_rows",
                 return_value=[self._smart_source_row(702, 20)],
@@ -1556,8 +1680,20 @@ class TestSmartTransfer(TransactionCase):
             excluded_product.uom_id,
             qty=4,
         )
+        included_serial = header._get_smart_product_serial(included_product)
+        excluded_serial = header._get_smart_product_serial(excluded_product)
+        if not included_serial or not excluded_serial:
+            self.skipTest("Existing products have no EPlus serial for smart stock validation.")
+        source_stock_by_serial = {
+            included_serial: 20,
+            excluded_serial: 20,
+        }
 
         with patch.object(
+                type(header),
+                "_get_smart_source_stock_by_product_serial",
+                return_value=source_stock_by_serial,
+        ), patch.object(
                 type(header),
                 "_get_source_inventory_rows",
                 return_value=[self._smart_source_row(901, 20)],
@@ -1594,6 +1730,10 @@ class TestSmartTransfer(TransactionCase):
         )
 
         with patch.object(
+                type(header),
+                "_get_smart_source_stock_by_product_serial",
+                return_value={99032: 12},
+        ), patch.object(
                 type(header),
                 "_get_source_inventory_rows",
                 return_value=[

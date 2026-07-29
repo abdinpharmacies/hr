@@ -103,6 +103,7 @@
                 </xpath>
                 <xpath expr="//field[@name='line_ids']/list/field[@name='qty']" position="after">
                     <field name="smart_source_stock_qty" readonly="1" optional="hide"/>
+                    <field name="smart_expected_source_stock_qty" readonly="1" optional="hide"/>
                     <field name="smart_qty_before_int" readonly="1" optional="hide"/>
                     <field name="smart_destination_stock_qty" readonly="1" optional="hide"/>
                     <field name="smart_month1_sales" readonly="1" optional="hide"/>
@@ -119,6 +120,7 @@
                 </xpath>
                 <xpath expr="//field[@name='line_ids']/form//field[@name='qty']" position="after">
                     <field name="smart_source_stock_qty" readonly="1"/>
+                    <field name="smart_expected_source_stock_qty" readonly="1"/>
                     <field name="smart_qty_before_int" readonly="1"/>
                     <field name="smart_destination_stock_qty" readonly="1"/>
                     <field name="smart_month1_sales" readonly="1"/>
@@ -155,6 +157,7 @@
                                   default_order="smart_product_location, product_id">
                                 <field name="is_submitted" column_invisible="1"/>
                                 <field name="smart_stage" column_invisible="1"/>
+                                <field name="product_code" readonly="1"/>
                                 <field name="product_id" readonly="1"/>
                                 <field name="smart_product_location" readonly="1" optional="show"/>
                                 <field name="qty"
@@ -164,6 +167,7 @@
                                 <field name="exclusion_reason"
                                        readonly="smart_stage in ('pre_submit', 'submit')"/>
                                 <field name="smart_source_stock_qty" readonly="1" optional="hide"/>
+                                <field name="smart_expected_source_stock_qty" readonly="1" optional="hide"/>
                                 <field name="smart_qty_before_int" readonly="1" optional="hide"/>
                                 <field name="smart_destination_stock_qty" readonly="1" optional="hide"/>
                                 <field name="smart_month1_sales" readonly="1" optional="hide"/>
@@ -241,6 +245,7 @@
             <field name="arch" type="xml">
                 <xpath expr="//list/field[@name='qty']" position="after">
                     <field name="smart_source_stock_qty" readonly="1" optional="hide"/>
+                    <field name="smart_expected_source_stock_qty" readonly="1" optional="hide"/>
                     <field name="smart_qty_before_int" readonly="1" optional="hide"/>
                     <field name="smart_destination_stock_qty" readonly="1" optional="hide"/>
                     <field name="smart_month1_sales" readonly="1" optional="hide"/>
@@ -265,6 +270,7 @@
             <field name="arch" type="xml">
                 <xpath expr="//form//field[@name='qty']" position="after">
                     <field name="smart_source_stock_qty" readonly="1"/>
+                    <field name="smart_expected_source_stock_qty" readonly="1"/>
                     <field name="smart_qty_before_int" readonly="1"/>
                     <field name="smart_destination_stock_qty" readonly="1"/>
                     <field name="smart_month1_sales" readonly="1"/>
@@ -338,6 +344,7 @@
                     <field name="exclusion_reason"
                            readonly="is_submitted or smart_stage in ('pre_submit', 'submit')"/>
                     <field name="smart_source_stock_qty" readonly="1"/>
+                    <field name="smart_expected_source_stock_qty" readonly="1"/>
                     <field name="smart_qty_before_int" readonly="1"/>
                     <field name="smart_destination_stock_qty" readonly="1"/>
                     <field name="smart_month1_sales" readonly="1"/>
@@ -381,6 +388,7 @@
                         </group>
                         <group>
                             <field name="smart_source_stock_qty" readonly="1"/>
+                            <field name="smart_expected_source_stock_qty" readonly="1"/>
                             <field name="smart_qty_before_int" readonly="1"/>
                             <field name="smart_destination_stock_qty" readonly="1"/>
                             <field name="smart_month1_sales" readonly="1"/>
