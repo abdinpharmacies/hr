@@ -346,6 +346,9 @@ class AbTransferHeader(models.Model):
         self._check_smart_group(SMART_GROUP_PURCHASE)
         self._check_smart_stage(SMART_STAGE_PURCHASE_PREPARATION)
         self._check_smart_not_submitted()
+        self._validate_smart_source_stock_available(
+            self.smart_line_ids.filtered(lambda line: not line.exclusion_reason)
+        )
         self.write({"smart_stage": SMART_STAGE_STORE_PREPARATION})
         return self._smart_notification(
             _("Smart Transfer Stage"),
@@ -477,7 +480,7 @@ class AbTransferHeader(models.Model):
         if not eligible_lines:
             raise UserError(_("There are no eligible smart lines to pre-submit."))
 
-        self._validate_smart_pre_submit_source_stock(eligible_lines)
+        self._validate_smart_source_stock_available(eligible_lines)
 
         vals_list = []
         for smart_line in eligible_lines:
@@ -494,7 +497,7 @@ class AbTransferHeader(models.Model):
         }
         return result
 
-    def _validate_smart_pre_submit_source_stock(self, smart_lines):
+    def _validate_smart_source_stock_available(self, smart_lines):
         self.ensure_one()
         smart_lines = smart_lines.filtered(lambda line: line.product_id)
         if not smart_lines:
@@ -550,7 +553,7 @@ class AbTransferHeader(models.Model):
         if errors:
             raise UserError(
                 _(
-                    "Cannot pre-submit because source stock is no longer available. "
+                    "Cannot continue because source stock is no longer available. "
                     "Some quantities are already reserved by active smart transfers:\n%s"
                 )
                 % "\n".join(errors)

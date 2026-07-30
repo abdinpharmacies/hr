@@ -1036,6 +1036,26 @@ class TestSmartTransfer(TransactionCase):
         self.assertEqual(action["tag"], "display_notification")
         self.assertEqual(action["params"]["next"]["tag"], "soft_reload")
 
+    def test_store_preparation_blocks_when_other_active_smart_transfer_reserved_stock(self):
+        header = self._create_smart_header()
+        uom = self._create_smart_uom()
+        product = self._create_smart_product("SMART-STORE-PREP-STOCK-BLOCK", 99109, uom)
+        self._create_smart_line(header, product, uom, qty=8)
+
+        other_header = self._create_smart_header_for_source(header, "SMART-STORE-PREP-OTHER", 8313)
+        self._create_smart_line(other_header, product, uom, qty=5)
+        other_header.write({"smart_stage": SMART_STAGE_STORE_REVISION})
+
+        with patch.object(
+                type(header),
+                "_get_smart_source_stock_by_product_serial",
+                return_value={99109: 10},
+        ), self.assertRaisesRegex(UserError, "already reserved"):
+            header.action_smart_to_store_preparation()
+
+        self.assertEqual(header.smart_stage, SMART_STAGE_PURCHASE_PREPARATION)
+        self.assertFalse(header.line_ids)
+
     def test_store_manager_can_move_smart_stage_backward_before_submit(self):
         self.env.user.write({
             "group_ids": [(4, self.env.ref("ab_transfer_smart.group_trnasfer_smart_store_manager").id)],
