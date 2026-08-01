@@ -26,6 +26,7 @@
                 <list string="Transfer Lines">
                     <field name="is_submitted" column_invisible="1"/>
                     <field name="header_id"/>
+                    <field name="product_code"/>
                     <field name="product_id"/>
                     <field name="class_id"/>
                     <field name="qty"/>
@@ -34,7 +35,13 @@
                     <field name="sell_price"/>
                     <field name="cost"/>
                     <field name="purchase_price"/>
-                    <field name="tax_value"/>
+                    <field name="tax_value" optional="hide"/>
+                    <field name="user_id"/>
+                    <field name="create_uid" optional="hide"/>
+                    <field name="create_date" optional="hide"/>
+                    <field name="write_uid" optional="hide"/>
+                    <field name="write_date" optional="hide"/>
+
                 </list>
             </field>
         </record>
