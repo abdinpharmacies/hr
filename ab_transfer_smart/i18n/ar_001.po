@@ -6,15 +6,21 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 19.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-07-19 15:40+0000\n"
-"PO-Revision-Date: 2026-07-19 15:40+0000\n"
+"POT-Creation-Date: 2026-08-06 00:00+0000\n"
+"PO-Revision-Date: 2026-08-06 00:00+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
-"Language: ar\n"
+"Language: ar_001\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: \n"
 "Plural-Forms: \n"
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
+msgid "%(product)s: live stock %(live).3f, already reserved %(reserved).3f, available %(available).3f, requested %(requested).3f."
+msgstr "%(product)s: الرصيد الفعلي %(live).3f، المحجوز بالفعل %(reserved).3f، المتاح %(available).3f، المطلوب %(requested).3f."
 
 #. module: ab_transfer_smart
 #. odoo-python
@@ -33,9 +39,61 @@ msgid "'Transfer Lines - %s' % (object.display_name or '')"
 msgstr "'سطور التحويل - %s' % (object.display_name or '')"
 
 #. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
+msgid ", and %s more"
+msgstr "، و%s أخرى"
+
+#. module: ab_transfer_smart
+#: model:ir.model,name:ab_transfer_smart.model_ab_product
+msgid "Abdin Product"
+msgstr "صنف عابدين"
+
+#. module: ab_transfer_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_header__active
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__active
+msgid "Active"
+msgstr "نشط"
+
+#. module: ab_transfer_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
+msgid "Add Product"
+msgstr "إضافة صنف"
+
+#. module: ab_transfer_smart
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_header_view_form_smart
 msgid "Apply Dropout"
 msgstr "تطبيق الاستبعاد"
+
+#. module: ab_transfer_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
+msgid "Archive"
+msgstr "أرشفة"
+
+#. module: ab_transfer_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
+msgid "Archive this wizard and all generated transfers?"
+msgstr "هل تريد أرشفة هذا المعالج وكل التحويلات المنشأة؟"
+
+#. module: ab_transfer_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
+msgid "Archived"
+msgstr "مؤرشف"
+
+#. module: ab_transfer_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_header_view_form_smart
+msgid "Back to Purchase Preparation"
+msgstr "العودة إلى تحضير الشراء"
+
+#. module: ab_transfer_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_header_view_form_smart
+msgid "Back to Store Preparation"
+msgstr "العودة إلى تحضير المخزن"
+
+#. module: ab_transfer_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_header_view_form_smart
+msgid "Back to Store Revision"
+msgstr "العودة إلى مراجعة المخزن"
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_smart_wizard__target_mode__batch
@@ -48,6 +106,17 @@ msgid "Build a product filter to include matching products in Smart Transfer."
 msgstr "أنشئ فلترًا للأصناف لإدراج الأصناف المطابقة في التحويل الذكي."
 
 #. module: ab_transfer_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
+msgid "Bulk Entry"
+msgstr "إدخال جماعي"
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
+msgid "BOX"
+msgstr "علبة"
+
+#. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_sales_cache__cache_date
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_stock_cache__cache_date
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_sales_cache_view_search
@@ -56,20 +125,51 @@ msgid "Cache Date"
 msgstr "تاريخ الكاش"
 
 #. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
+msgid ""
+"Cannot continue because source stock is no longer available. Some quantities are already reserved by active smart transfers:\n"
+"%s"
+msgstr ""
+"لا يمكن المتابعة لأن رصيد المصدر لم يعد متاحًا. بعض الكميات محجوزة بالفعل بواسطة تحويلات ذكية نشطة:\n"
+"%s"
+
+#. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__class_id
 msgid "Class ID"
 msgstr "معرف الفئة"
 
 #. module: ab_transfer_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__product_code
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_product_line__product_code
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_lines
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_smart_lines
 msgid "Code"
 msgstr "الكود"
 
 #. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_line.py:0
+msgid ""
+"Code: %(code)s\n"
+"Product: %(product)s\n"
+"Qty: %(qty).3f\n"
+"Source: %(source)s\n"
+"Create Day: %(create_day)s\n"
+"Existing Transfer: %(transfer)s"
+msgstr ""
+"الكود: %(code)s\n"
+"الصنف: %(product)s\n"
+"الكمية: %(qty).3f\n"
+"المصدر: %(source)s\n"
+"يوم الإنشاء: %(create_day)s\n"
+"التحويل الموجود: %(transfer)s"
+
+#. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__company_id
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__company_id
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_lines
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_smart_lines
 msgid "Company"
 msgstr "الشركة"
 
@@ -89,7 +189,14 @@ msgid "Cost"
 msgstr "التكلفة"
 
 #. module: ab_transfer_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__create_day
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_line_view_search
+msgid "Create Day"
+msgstr "يوم الإنشاء"
+
+#. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__create_uid
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_product_line__create_uid
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_sales_cache__create_uid
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_stock_cache__create_uid
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__create_uid
@@ -98,6 +205,7 @@ msgstr "أنشئ بواسطة"
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__create_date
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_product_line__create_date
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_sales_cache__create_date
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_stock_cache__create_date
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__create_date
@@ -110,6 +218,11 @@ msgid "Damaged"
 msgstr "تالف"
 
 #. module: ab_transfer_smart
+#: model:ir.model.fields,help:ab_transfer_smart.field_ab_product__smart_transfer_min_qty
+msgid "Default manual quantity used by Smart Transfer product lines."
+msgstr "الكمية اليدوية الافتراضية المستخدمة في سطور أصناف التحويل الذكي."
+
+#. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_line__smart_need_destination_store
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__smart_need_destination_store
 msgid "Destination Need"
@@ -119,7 +232,7 @@ msgstr "احتياج الوجهة"
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_line__smart_destination_stock_qty
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__smart_destination_stock_qty
 msgid "Destination Stock"
-msgstr "مخزون الوجهة"
+msgstr "رصيد الوجهة"
 
 #. module: ab_transfer_smart
 #. odoo-python
@@ -140,8 +253,10 @@ msgid "Destination store is required."
 msgstr "المخزن الهدف مطلوب."
 
 #. module: ab_transfer_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_product__display_name
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_line__display_name
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__display_name
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_product_line__display_name
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_sales_cache__display_name
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_stock_cache__display_name
 msgid "Display Name"
@@ -154,10 +269,21 @@ msgid "Distribution Ratio"
 msgstr "نسبة التوزيع"
 
 #. module: ab_transfer_smart
+#: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_smart_line__source_type__domain
+msgid "Domain"
+msgstr "فلتر"
+
+#. module: ab_transfer_smart
 #: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_smart_wizard__state__done
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_search
 msgid "Done"
 msgstr "تم"
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
+msgid "Done wizards cannot import products."
+msgstr "لا يمكن استيراد أصناف في المعالجات المكتملة."
 
 #. module: ab_transfer_smart
 #. odoo-python
@@ -185,9 +311,7 @@ msgstr "نسبة تغطية الاستبعاد %"
 #. module: ab_transfer_smart
 #. odoo-python
 #: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
-msgid ""
-"Dropout coverage applied. Excluded: %(excluded)s, Cleared: %(cleared)s, "
-"Manual exclusions kept: %(manual_kept)s."
+msgid "Dropout coverage applied. Excluded: %(excluded)s, Cleared: %(cleared)s, Manual exclusions kept: %(manual_kept)s."
 msgstr "تم تطبيق تغطية الاستبعاد. المستبعد: %(excluded)s، الذي تم مسحه: %(cleared)s، الاستبعادات اليدوية المحتفظ بها: %(manual_kept)s."
 
 #. module: ab_transfer_smart
@@ -198,6 +322,25 @@ msgid "Dropout coverage must be between 0 and 100."
 msgstr "يجب أن تكون تغطية الاستبعاد بين 0 و100."
 
 #. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_line.py:0
+msgid ""
+"Duplicated transfer products found:\n"
+"\n"
+"%s"
+msgstr ""
+"تم العثور على أصناف تحويل مكررة:\n"
+"\n"
+"%s"
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
+msgid "Each product can be added once only. Update the existing line quantity instead."
+msgstr "يمكن إضافة كل صنف مرة واحدة فقط. عدّل كمية السطر الموجود بدلاً من ذلك."
+
+#. module: ab_transfer_smart
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_smart_lines
 msgid "Exc."
 msgstr "استبعاد"
@@ -205,10 +348,8 @@ msgstr "استبعاد"
 #. module: ab_transfer_smart
 #: model:ir.model.fields,help:ab_transfer_smart.field_ab_transfer_header__smart_dropout_coverage
 #: model:ir.model.fields,help:ab_transfer_smart.field_ab_transfer_smart_wizard__dropout_coverage
-msgid ""
-"Exclude smart lines when destination stock covers this percentage of the "
-"planned quantity."
-msgstr "استبعاد السطور الذكية عندما يغطي مخزون الوجهة هذه النسبة من الكمية المخططة."
+msgid "Exclude smart lines when destination stock covers this percentage of the planned quantity."
+msgstr "استبعاد السطور الذكية عندما يغطي رصيد الوجهة هذه النسبة من الكمية المخططة."
 
 #. module: ab_transfer_smart
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_line_view_search
@@ -221,6 +362,18 @@ msgstr "مستبعد"
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_lines
 msgid "Exclusion Reason"
 msgstr "سبب الاستبعاد"
+
+#. module: ab_transfer_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_smart_lines
+msgid "Expected"
+msgstr "متوقع"
+
+#. module: ab_transfer_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_line__smart_expected_source_stock_qty
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__smart_expected_source_stock_qty
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_lines
+msgid "Expected Stock"
+msgstr "الرصيد المتوقع"
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_smart_line__exclusion_reason__expired
@@ -244,7 +397,7 @@ msgstr "مخزن عادل"
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_header_view_form_smart
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
 msgid "Fair Stores"
-msgstr "مخازن عادلة"
+msgstr "المخازن العادلة"
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__from_store_id
@@ -254,6 +407,11 @@ msgstr "مخازن عادلة"
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_smart_lines
 msgid "From Store"
 msgstr "من المخزن"
+
+#. module: ab_transfer_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_product_line__product_name
+msgid "Full Name"
+msgstr "الاسم الكامل"
 
 #. module: ab_transfer_smart
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
@@ -274,9 +432,11 @@ msgid "Generated Transfers"
 msgstr "التحويلات المنشأة"
 
 #. module: ab_transfer_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_product__id
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_header__id
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_line__id
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__id
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_product_line__id
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_sales_cache__id
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_stock_cache__id
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__id
@@ -322,6 +482,7 @@ msgstr "يجب أن يكون عدد الأصناف لكل رأس 1 على الأ
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__write_uid
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_product_line__write_uid
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_sales_cache__write_uid
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_stock_cache__write_uid
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__write_uid
@@ -330,6 +491,7 @@ msgstr "آخر تحديث بواسطة"
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__write_date
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_product_line__write_date
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_sales_cache__write_date
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_stock_cache__write_date
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__write_date
@@ -337,17 +499,48 @@ msgid "Last Updated on"
 msgstr "آخر تحديث في"
 
 #. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
+msgid "Line %(line)s has an invalid quantity: %(qty)s"
+msgstr "السطر %(line)s يحتوي على كمية غير صالحة: %(qty)s"
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
+msgid "Line %(line)s must contain a product code."
+msgstr "السطر %(line)s يجب أن يحتوي على كود صنف."
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
+msgid "Line %(line)s must contain product code and quantity."
+msgstr "السطر %(line)s يجب أن يحتوي على كود صنف وكمية."
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
+msgid "Line %(line)s quantity must be greater than zero."
+msgstr "كمية السطر %(line)s يجب أن تكون أكبر من صفر."
+
+#. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_line__smart_product_location
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__smart_product_location
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_product_view_form_smart_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_product_view_list_smart_transfer
 msgid "Location"
 msgstr "الموقع"
+
+#. module: ab_transfer_smart
+#: model:ir.model.fields,help:ab_transfer_smart.field_ab_transfer_smart_wizard__items_per_header
+msgid "Maximum generated smart item lines per transfer header."
+msgstr "الحد الأقصى لسطور الأصناف الذكية المنشأة لكل رأس تحويل."
 
 #. module: ab_transfer_smart
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_product_card_view_form_smart_transfer
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_product_view_form_smart_transfer
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_product_view_list_smart_transfer
 msgid "Min Sale/Purchase Qty"
-msgstr "الحد الأدنى لكمية البيع/الشراء"
+msgstr "أقل كمية بيع/شراء"
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_product__min_sale_purchase_qty
@@ -355,9 +548,9 @@ msgid "Minimum Sale/Purchase Qty"
 msgstr "الحد الأدنى لكمية البيع/الشراء"
 
 #. module: ab_transfer_smart
-#: model:ir.model.fields,help:ab_transfer_smart.field_ab_transfer_smart_wizard__items_per_header
-msgid "Maximum generated smart item lines per transfer header."
-msgstr "الحد الأقصى لسطور الأصناف الذكية المنشأة لكل رأس تحويل."
+#: model:ir.model.fields,help:ab_transfer_smart.field_ab_product__min_sale_purchase_qty
+msgid "Minimum quantity used for selling, buying, and manual Smart Transfer requests."
+msgstr "أقل كمية مستخدمة في البيع والشراء وطلبات التحويل الذكي اليدوية."
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__sales_cache_missing_days_count
@@ -389,11 +582,6 @@ msgid "Month 3 Sales"
 msgstr "مبيعات الشهر 3"
 
 #. module: ab_transfer_smart
-#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_header_view_form_smart
-msgid "Multi Store Smart Transfer"
-msgstr "تحويل ذكي متعدد المخازن"
-
-#. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_header__display_name
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__display_name
 msgid "Name"
@@ -422,17 +610,28 @@ msgid "No transfer lines found."
 msgstr "لم يتم العثور على سطور تحويل."
 
 #. module: ab_transfer_smart
+#: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_header__smart_stock_method__normal
+#: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_smart_wizard__smart_stock_method__normal
+msgid "Normal Method"
+msgstr "الطريقة العادية"
+
+#. module: ab_transfer_smart
 #. odoo-python
 #: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
-msgid ""
-"Normal method: total sales for the last 3 months is divided by 90 and "
-"multiplied by Smart Days."
-msgstr "الطريقة العادية: يتم قسمة إجمالي مبيعات آخر 3 شهور على 90 ثم ضربه في أيام التحويل الذكي."
+msgid "Normal method: total sales for the last 3 months is divided by 90 and multiplied by Smart Days."
+msgstr "Normal method: total sales for the last 3 months is divided by 90 and multiplied by Smart Days."
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__notes
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_lines
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_smart_lines
 msgid "Notes"
 msgstr "ملاحظات"
+
+#. module: ab_transfer_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_header_view_form_smart
+msgid "Open Smart Transfer Data"
+msgstr "فتح بيانات التحويل الذكي"
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__smart_original_qty
@@ -473,7 +672,35 @@ msgstr "احتياج المخازن الأخرى"
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_line__smart_other_stores_stock_qty
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__smart_other_stores_stock_qty
 msgid "Other Stores Stock"
-msgstr "مخزون المخازن الأخرى"
+msgstr "رصيد المخازن الأخرى"
+
+#. module: ab_transfer_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_line__smart_over_need_qty
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__smart_over_need_qty
+msgid "Over Need"
+msgstr "الزيادة عن الاحتياج"
+
+#. module: ab_transfer_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__product_import_text
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
+msgid "Paste Products"
+msgstr "لصق الأصناف"
+
+#. module: ab_transfer_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
+msgid "Paste from Excel: product code and quantity, one product per line"
+msgstr "الصق من إكسل: كود الصنف والكمية، صنف واحد في كل سطر"
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
+msgid "Paste product code and quantity before adding products."
+msgstr "الصق كود الصنف والكمية قبل إضافة الأصناف."
+
+#. module: ab_transfer_smart
+#: model:ir.model.fields,help:ab_transfer_smart.field_ab_transfer_smart_wizard__product_import_text
+msgid "Paste product code and quantity from Excel, one product per line."
+msgstr "الصق كود الصنف والكمية من إكسل، صنف واحد في كل سطر."
 
 #. module: ab_transfer_smart
 #. odoo-python
@@ -496,9 +723,7 @@ msgstr "ما قبل الإرسال"
 #. module: ab_transfer_smart
 #. odoo-python
 #: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
-msgid ""
-"Pre-submit completed. Created: %(created)s, Updated: %(updated)s, Excluded: "
-"%(excluded)s."
+msgid "Pre-submit completed. Created: %(created)s, Updated: %(updated)s, Excluded: %(excluded)s."
 msgstr "اكتملت مرحلة ما قبل الإرسال. تم الإنشاء: %(created)s، تم التحديث: %(updated)s، تم الاستبعاد: %(excluded)s."
 
 #. module: ab_transfer_smart
@@ -518,7 +743,14 @@ msgid "Print Transfer Lines"
 msgstr "طباعة سطور التحويل"
 
 #. module: ab_transfer_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_lines
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_smart_lines
+msgid "Printing Date:"
+msgstr "تاريخ الطباعة:"
+
+#. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__product_id
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_product_line__product_id
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_sales_cache__product_id
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_stock_cache__product_id
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_line_view_search
@@ -528,6 +760,12 @@ msgstr "طباعة سطور التحويل"
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_smart_lines
 msgid "Product"
 msgstr "الصنف"
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_product_line.py:0
+msgid "Product %s is already added. Update the existing line quantity instead."
+msgstr "الصنف %s مضاف بالفعل. عدّل كمية السطر الموجود بدلاً من ذلك."
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_sales_cache__product_code
@@ -546,8 +784,14 @@ msgstr "رقم إي بلس التسلسلي للصنف"
 #. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_header__smart_product_domain
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__smart_product_domain
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
 msgid "Product Filter"
 msgstr "فلتر الأصناف"
+
+#. module: ab_transfer_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
+msgid "Product Selection"
+msgstr "اختيار الأصناف"
 
 #. module: ab_transfer_smart
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_sales_cache_view_search
@@ -556,6 +800,19 @@ msgid "Product Serial"
 msgstr "رقم الصنف التسلسلي"
 
 #. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
+msgid "Product code(s) were not found: %s"
+msgstr "لم يتم العثور على أكواد الأصناف: %s"
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
+msgid "Product lines added. Created: %(created)s, Updated: %(updated)s."
+msgstr "تمت إضافة سطور الأصناف. تم الإنشاء: %(created)s، تم التحديث: %(updated)s."
+
+#. module: ab_transfer_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__product_line_ids
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
 msgid "Products"
 msgstr "الأصناف"
@@ -563,6 +820,7 @@ msgstr "الأصناف"
 #. module: ab_transfer_smart
 #: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_header__smart_stage__purchase_preparation
 #: model:res.groups,name:ab_transfer_smart.group_transfer_smart_purchase
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_header_view_form_smart
 msgid "Purchase Preparation"
 msgstr "تحضير الشراء"
 
@@ -581,15 +839,25 @@ msgstr "الكمية"
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_line__smart_qty_before_int
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__smart_qty_before_int
 msgid "Qty Before Int"
-msgstr "الكمية قبل التحويل لعدد صحيح"
+msgstr "الكمية قبل التقريب"
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__qty
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_product_line__qty
 msgid "Quantity"
 msgstr "الكمية"
 
 #. module: ab_transfer_smart
-#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_header_view_form_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__smart_qty_exceeds_expected_stock
+msgid "Quantity Exceeds Expected Stock"
+msgstr "الكمية تتجاوز الرصيد المتوقع"
+
+#. module: ab_transfer_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__smart_qty_exceeds_over_need
+msgid "Quantity Exceeds Over Need"
+msgstr "الكمية تتجاوز الزيادة عن الاحتياج"
+
+#. module: ab_transfer_smart
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
 msgid "Refresh Smart Cache"
 msgstr "تحديث الكاش الذكي"
@@ -603,6 +871,12 @@ msgstr "إزالة كل الأصناف"
 #: model:ir.ui.menu,name:ab_transfer_smart.ab_transfer_smart_reports_menu
 msgid "Reports"
 msgstr "التقارير"
+
+#. module: ab_transfer_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_header__smart_product_line_ids
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
+msgid "Requested Products"
+msgstr "الأصناف المطلوبة"
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__requested_qty
@@ -626,10 +900,15 @@ msgid "Sell Price"
 msgstr "سعر البيع"
 
 #. module: ab_transfer_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_product_line__sequence
+msgid "Sequence"
+msgstr "التسلسل"
+
+#. module: ab_transfer_smart
 #. odoo-python
 #: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
 msgid "Set Dropout Coverage % before applying dropout."
-msgstr "اضبط نسبة تغطية الاستبعاد % قبل تطبيق الاستبعاد."
+msgstr "Set Dropout Coverage % before applying dropout."
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_smart_wizard__target_mode__single
@@ -652,6 +931,12 @@ msgstr "عدد الأصناف الذكية"
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_header_view_form_smart
 msgid "Smart Lines"
 msgstr "السطور الذكية"
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
+msgid "Smart Products"
+msgstr "الأصناف الذكية"
 
 #. module: ab_transfer_smart
 #: model:ir.actions.act_window,name:ab_transfer_smart.ab_transfer_smart_sales_cache_action
@@ -697,14 +982,12 @@ msgstr "كاش التحويل الذكي"
 #. odoo-python
 #: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
 #: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
-#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_header_view_form_smart
 msgid "Smart Transfer Calculation"
 msgstr "حساب التحويل الذكي"
 
 #. module: ab_transfer_smart
 #. odoo-python
 #: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
-#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_header_view_form_smart
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_line_view_list
 msgid "Smart Transfer Data"
 msgstr "بيانات التحويل الذكي"
@@ -728,21 +1011,35 @@ msgstr "استبعاد التحويل الذكي"
 #. module: ab_transfer_smart
 #: model:ir.model,name:ab_transfer_smart.model_ab_transfer_smart_line
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_header_view_form_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_line_report_view_form
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_line_view_form
 msgid "Smart Transfer Line"
 msgstr "سطر التحويل الذكي"
 
 #. module: ab_transfer_smart
+#: model:ir.actions.act_window,name:ab_transfer_smart.ab_transfer_smart_line_report_action
 #: model:ir.actions.report,name:ab_transfer_smart.action_report_ab_transfer_smart_lines
+#: model:ir.ui.menu,name:ab_transfer_smart.ab_transfer_smart_line_report_menu
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_line_report_view_list
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_line_view_search
 msgid "Smart Transfer Lines"
 msgstr "سطور التحويل الذكي"
+
+#. module: ab_transfer_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_product__smart_transfer_min_qty
+msgid "Smart Transfer Minimum Qty"
+msgstr "الحد الأدنى لكمية التحويل الذكي"
 
 #. module: ab_transfer_smart
 #. odoo-python
 #: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
 msgid "Smart Transfer Pre-Submit"
 msgstr "ما قبل إرسال التحويل الذكي"
+
+#. module: ab_transfer_smart
+#: model:ir.model,name:ab_transfer_smart.model_ab_transfer_smart_product_line
+msgid "Smart Transfer Requested Product"
+msgstr "صنف مطلوب للتحويل الذكي"
 
 #. module: ab_transfer_smart
 #. odoo-python
@@ -769,11 +1066,8 @@ msgstr "معالجات التحويل الذكي"
 #. module: ab_transfer_smart
 #. odoo-python
 #: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
-msgid ""
-"Smart Transfer sales cache is not ready for other branches. Missing synced "
-"sales days: %s. You can continue for workflow testing, but smart quantities "
-"may be inaccurate."
-msgstr "كاش مبيعات التحويل الذكي غير جاهز للفروع الأخرى. أيام المبيعات المتزامنة الناقصة: %s. يمكنك المتابعة لاختبار سير العمل، لكن الكميات الذكية قد تكون غير دقيقة."
+msgid "Smart Transfer sales cache is not ready for other branches. Missing synced sales days: %s. You can continue for workflow testing, but smart quantities may be inaccurate."
+msgstr "Smart Transfer sales cache is not ready for other branches. Missing synced sales days: %s. You can continue for workflow testing, but smart quantities may be inaccurate."
 
 #. module: ab_transfer_smart
 #: model:ir.actions.server,name:ab_transfer_smart.ir_cron_refresh_smart_transfer_cache_ir_actions_server
@@ -782,6 +1076,7 @@ msgstr "التحويل الذكي: تحديث كاش الوجهة"
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_header__smart_wizard_id
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_product_line__wizard_id
 msgid "Smart Wizard"
 msgstr "المعالج الذكي"
 
@@ -801,9 +1096,7 @@ msgstr "معالج ذكي لـ %s"
 #. odoo-python
 #: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
 #: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
-msgid ""
-"Smart cache refreshed. Stores: %(stores)s, Stock rows: %(stock_rows)s, Sales"
-" rows: %(sales_rows)s."
+msgid "Smart cache refreshed. Stores: %(stores)s, Stock rows: %(stock_rows)s, Sales rows: %(sales_rows)s."
 msgstr "تم تحديث الكاش الذكي. المخازن: %(stores)s، سطور المخزون: %(stock_rows)s، سطور المبيعات: %(sales_rows)s."
 
 #. module: ab_transfer_smart
@@ -815,12 +1108,51 @@ msgstr "يجب أن تكون أيام التحويل الذكي 1 على الأ�
 
 #. module: ab_transfer_smart
 #. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_product_line.py:0
+msgid "Smart product line must belong to one wizard or one transfer."
+msgstr "يجب أن ينتمي سطر الصنف الذكي إلى معالج واحد أو تحويل واحد."
+
+#. module: ab_transfer_smart
+#. odoo-python
 #: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
-msgid ""
-"Smart transfer completed. Created: %(created)s, Updated: %(updated)s, "
-"Dropout excluded: %(dropout_excluded)s, Skipped missing products: "
-"%(missing)s, Skipped no source stock: %(no_stock)s."
-msgstr "اكتمل التحويل الذكي. تم الإنشاء: %(created)s، تم التحديث: %(updated)s، المستبعد بتغطية الاستبعاد: %(dropout_excluded)s، تم تخطي أصناف غير موجودة: %(missing)s، تم تخطي أصناف بلا مخزون مصدر: %(no_stock)s."
+msgid "Smart product lines are limited to %s products."
+msgstr "سطور الأصناف الذكية محدودة بـ %s صنف."
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
+msgid "Smart product lines are limited to 1000 products."
+msgstr "سطور الأصناف الذكية محدودة بـ 1000 صنف."
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_product_line.py:0
+msgid "Smart product quantity must be greater than zero."
+msgstr "يجب أن تكون كمية الصنف الذكي أكبر من صفر."
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
+msgid "Smart transfer completed. Created: %(created)s, Updated: %(updated)s, Dropout excluded: %(dropout_excluded)s, Skipped missing products: %(missing)s, Skipped no source stock: %(no_stock)s."
+msgstr "Smart transfer completed. Created: %(created)s, Updated: %(updated)s, Dropout excluded: %(dropout_excluded)s, Skipped missing products: %(missing)s, Skipped no source stock: %(no_stock)s."
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
+msgid "Smart transfer moved back to Purchase Preparation."
+msgstr "تم إرجاع التحويل الذكي إلى تحضير الشراء."
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
+msgid "Smart transfer moved back to Store Preparation."
+msgstr "تم إرجاع التحويل الذكي إلى تحضير المخزن."
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
+msgid "Smart transfer moved back to Store Revision. Transfer lines removed: %(removed)s."
+msgstr "تم إرجاع التحويل الذكي إلى مراجعة المخزن. سطور التحويل المحذوفة: %(removed)s."
 
 #. module: ab_transfer_smart
 #. odoo-python
@@ -837,9 +1169,8 @@ msgstr "تم نقل التحويل الذكي إلى مراجعة المخزن."
 #. module: ab_transfer_smart
 #. odoo-python
 #: code:addons/ab_transfer_smart/models/ab_transfer_smart_line.py:0
-msgid ""
-"Smart transfer quantities can only be edited during purchase preparation."
-msgstr "يمكن تعديل كميات التحويل الذكي فقط أثناء تحضير الشراء."
+msgid "Smart transfer quantities can only be edited during purchase preparation."
+msgstr "Smart transfer quantities can only be edited during purchase preparation."
 
 #. module: ab_transfer_smart
 #. odoo-python
@@ -851,14 +1182,17 @@ msgstr "لا يمكن أن تكون كمية التحويل الذكي سالب�
 #. odoo-python
 #: code:addons/ab_transfer_smart/models/ab_transfer_smart_line.py:0
 msgid ""
-"Smart transfer quantity cannot exceed %(max_qty).3f. Allowed over quantity "
-"is %(allowed_over_qty).3f."
-msgstr "لا يمكن أن تتجاوز كمية التحويل الذكي %(max_qty).3f. الكمية الزائدة المسموح بها هي %(allowed_over_qty).3f."
+"Smart transfer quantity cannot exceed the allowed over for these lines:\n"
+"code | name | qty | allowed_over_qty\n"
+"%s"
+msgstr ""
+"لا يمكن أن تتجاوز كمية التحويل الذكي الزيادة المسموحة لهذه السطور:\n"
+"الكود | الاسم | الكمية | الكمية الزائدة المسموحة\n"
+"%s"
 
 #. module: ab_transfer_smart
 #: model:ir.model.constraint,message:ab_transfer_smart.constraint_ab_transfer_smart_sales_cache_uniq_smart_sales_store_p_35e6d503
-msgid ""
-"Smart transfer sales cache already exists for this store, product, and date."
+msgid "Smart transfer sales cache already exists for this store, product, and date."
 msgstr "كاش مبيعات التحويل الذكي موجود بالفعل لهذا المخزن والصنف والتاريخ."
 
 #. module: ab_transfer_smart
@@ -869,8 +1203,7 @@ msgstr "فشل تحديث كاش مبيعات التحويل الذكي للمخ
 
 #. module: ab_transfer_smart
 #: model:ir.model.constraint,message:ab_transfer_smart.constraint_ab_transfer_smart_stock_cache_uniq_smart_stock_store_p_eb61e109
-msgid ""
-"Smart transfer stock cache already exists for this store, product, and date."
+msgid "Smart transfer stock cache already exists for this store, product, and date."
 msgstr "كاش مخزون التحويل الذكي موجود بالفعل لهذا المخزن والصنف والتاريخ."
 
 #. module: ab_transfer_smart
@@ -880,11 +1213,17 @@ msgid "Smart transfer stock cache refresh failed for %(store)s: %(error)s"
 msgstr "فشل تحديث كاش مخزون التحويل الذكي للمخزن %(store)s: %(error)s"
 
 #. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
+msgid "Smart wizard and generated transfers archived."
+msgstr "تمت أرشفة المعالج الذكي والتحويلات المنشأة."
+
+#. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_line__smart_source_stock_qty
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__smart_source_stock_qty
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_lines
 msgid "Source Stock"
-msgstr "مخزون المصدر"
+msgstr "رصيد المصدر"
 
 #. module: ab_transfer_smart
 #. odoo-python
@@ -897,6 +1236,18 @@ msgstr "المخزن المصدر"
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_search
 msgid "Source Transfer"
 msgstr "التحويل المصدر"
+
+#. module: ab_transfer_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__source_type
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_line_view_search
+msgid "Source Type"
+msgstr "نوع المصدر"
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
+msgid "Source stock is no longer enough for %(product)s. Missing quantity: %(qty).3f."
+msgstr "رصيد المصدر لم يعد كافيًا للصنف %(product)s. الكمية الناقصة: %(qty).3f."
 
 #. module: ab_transfer_smart
 #. odoo-python
@@ -1013,6 +1364,11 @@ msgid "Submit"
 msgstr "إرسال"
 
 #. module: ab_transfer_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_header_view_form_smart
+msgid "Submitted"
+msgstr "مرسل"
+
+#. module: ab_transfer_smart
 #. odoo-python
 #: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
 msgid "Submitted transfers cannot be edited."
@@ -1051,7 +1407,7 @@ msgstr "الأصناف المستهدفة"
 #. odoo-python
 #: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
 msgid "Target products are limited to %s products."
-msgstr "الأصناف المستهدفة محدودة بـ %s صنفًا."
+msgstr "الأصناف المستهدفة محدودة بـ %s صنف."
 
 #. module: ab_transfer_smart
 #. odoo-python
@@ -1125,10 +1481,18 @@ msgid "Total Need"
 msgstr "إجمالي الاحتياج"
 
 #. module: ab_transfer_smart
+#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_product_line__header_id
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_line_view_search
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_lines
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_smart_lines
 msgid "Transfer"
 msgstr "تحويل"
+
+#. module: ab_transfer_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_lines
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_smart_lines
+msgid "Transfer Date"
+msgstr "تاريخ التحويل"
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__header_id
@@ -1158,9 +1522,16 @@ msgid "UoM"
 msgstr "وحدة القياس"
 
 #. module: ab_transfer_smart
+#. odoo-javascript
+#: code:addons/ab_transfer_smart/static/src/xml/binary_upload.xml:0
+msgid "Upload your file"
+msgstr "ارفع ملفك"
+
+#. module: ab_transfer_smart
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_line__user_id
 #: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__user_id
 #: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_lines
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.report_ab_transfer_smart_lines
 msgid "User"
 msgstr "المستخدم"
 
@@ -1175,17 +1546,37 @@ msgid "Warning Accepted By"
 msgstr "تم قبول التحذير بواسطة"
 
 #. module: ab_transfer_smart
+#: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_header__smart_stock_method__weighted
+#: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_smart_wizard__smart_stock_method__weighted
+msgid "Weighted Method"
+msgstr "طريقة الوزن"
+
+#. module: ab_transfer_smart
 #. odoo-python
 #: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
-msgid ""
-"Weighted method: last month 50%, previous month 30%, third month 20%. The "
-"weighted month is divided by 30 and multiplied by Smart Days."
+msgid "Weighted method: last month 50%, previous month 30%, third month 20%. The weighted month is divided by 30 and multiplied by Smart Days."
 msgstr "طريقة الوزن: آخر شهر 50%، الشهر السابق 30%، الشهر الثالث 20%. يتم قسمة الشهر الموزون على 30 ثم ضربه في أيام التحويل الذكي."
+
+#. module: ab_transfer_smart
+#: model:ir.model.fields,help:ab_transfer_smart.field_ab_transfer_header__smart_stock_method
+msgid "Weighted method: last month x 50%, previous month x 30%, third month x 20%, then divide by 30 and multiply by Smart Days. Normal method: total sales for the last 3 months / 90 x Smart Days. After planning, destination stock is deducted and the result is capped by source stock."
+msgstr "طريقة الوزن: آخر شهر 50%، الشهر السابق 30%، الشهر الثالث 20%، ثم القسمة على 30 والضرب في أيام التحويل الذكي. الطريقة العادية: إجمالي مبيعات آخر 3 شهور / 90 × أيام التحويل الذكي. بعد التخطيط يتم خصم رصيد الوجهة ويُحد الناتج برصيد المصدر."
+
+#. module: ab_transfer_smart
+#: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_smart_line__source_type__wizard
+msgid "Wizard"
+msgstr "معالج"
 
 #. module: ab_transfer_smart
 #: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_smart_line__exclusion_reason__wrong_balance
 msgid "Wrong Balance"
 msgstr "رصيد غير صحيح"
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
+msgid "You are not allowed to archive smart transfer wizards."
+msgstr "غير مسموح لك بأرشفة معالجات التحويل الذكي."
 
 #. module: ab_transfer_smart
 #. odoo-python
@@ -1200,6 +1591,12 @@ msgid "You are not allowed to refresh smart transfer cache."
 msgstr "غير مسموح لك بتحديث كاش التحويل الذكي."
 
 #. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
+msgid "You can only archive smart wizard transfers while all generated transfers are in Purchase Preparation and not submitted. Blocked: %s"
+msgstr "يمكنك أرشفة تحويلات المعالج الذكي فقط عندما تكون كل التحويلات المنشأة في مرحلة تحضير الشراء وغير مرسلة. المعطّل: %s"
+
+#. module: ab_transfer_smart
 #: model:ir.model,name:ab_transfer_smart.model_ab_transfer_header
 msgid "ab_transfer_header"
 msgstr "رأس التحويل"
@@ -1211,79 +1608,30 @@ msgid "id"
 msgstr "المعرف"
 
 #. module: ab_transfer_smart
-#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
-msgid "Add Product"
-msgstr "إضافة صنف"
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_product_view_form_smart_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_product_view_list_smart_transfer
+#: model:ir.model.fields,field_description:ab_product.field_ab_product__is_priced
+msgid "Is Priced"
+msgstr "مسعر"
 
 #. module: ab_transfer_smart
-#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
-msgid "Bulk Entry"
-msgstr "إدخال جماعي"
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_product_card_view_form_smart_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_product_view_form_smart_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_product_view_list_smart_transfer
+#: model:ir.model.fields,field_description:ab_product.field_ab_product__tag_ids
+msgid "Tag"
+msgstr "وسم"
 
 #. module: ab_transfer_smart
-#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__product_import_file
-msgid "Excel File"
-msgstr "ملف إكسل"
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_product_card_view_form_smart_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_product_view_form_smart_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_product_view_list_smart_transfer
+#: model:ir.model.fields,field_description:ab_product.field_ab_product__barcode_ids
+msgid "Barcode"
+msgstr "باركود"
 
 #. module: ab_transfer_smart
-#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__product_import_filename
-msgid "Excel Filename"
-msgstr "اسم ملف إكسل"
-
-#. module: ab_transfer_smart
-#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
-msgid "Import Products"
-msgstr "استيراد الأصناف"
-
-#. module: ab_transfer_smart
-#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__product_import_text
-msgid "Paste Products"
-msgstr "لصق الأصناف"
-
-#. module: ab_transfer_smart
-#: model:ir.model.fields,help:ab_transfer_smart.field_ab_transfer_smart_wizard__product_import_text
-msgid "Paste product code and quantity from Excel, one product per line."
-msgstr "الصق كود الصنف والكمية من إكسل، صنف واحد في كل سطر."
-
-#. module: ab_transfer_smart
-#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
-msgid "Paste from Excel: product code and quantity, one product per line"
-msgstr "الصق من إكسل: كود الصنف والكمية، صنف واحد في كل سطر"
-
-#. module: ab_transfer_smart
-#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
-msgid "Product Selection"
-msgstr "اختيار الأصناف"
-
-#. module: ab_transfer_smart
-#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_header__smart_product_ids
-#: model:ir.model.fields,field_description:ab_transfer_smart.field_ab_transfer_smart_wizard__product_line_ids
-#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_smart_wizard_view_form
-msgid "Requested Products"
-msgstr "الأصناف المطلوبة"
-
-#. module: ab_transfer_smart
-#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.BinaryFieldUploadLabel
-msgid "Upload your Excel File"
-msgstr "ارفع ملف إكسل"
-
-#. module: ab_transfer_smart
-#: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_header__smart_stock_method__normal
-#: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_smart_wizard__smart_stock_method__normal
-msgid "الطريقة العادية"
-msgstr "الطريقة العادية"
-
-#. module: ab_transfer_smart
-#: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_header__smart_stock_method__weighted
-#: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_smart_wizard__smart_stock_method__weighted
-msgid "طريقة الوزن"
-msgstr "طريقة الوزن"
-
-#. module: ab_transfer_smart
-#: model:ir.model.fields,help:ab_transfer_smart.field_ab_transfer_header__smart_stock_method
-msgid ""
-"طريقة الوزن: (آخر شهر × 50%) + (الشهر السابق × 30%) + (الشهر الثالث × 20%) "
-"ثم القسمة على 30 وضرب Smart Days. الطريقة العادية: إجمالي مبيعات آخر 3 شهور "
-"÷ 90 × Smart Days. After planning, destination stock is deducted and the "
-"result is capped by source stock."
-msgstr "طريقة الوزن: (آخر شهر × 50%) + (الشهر السابق × 30%) + (الشهر الثالث × 20%) ثم القسمة على 30 وضرب أيام التحويل الذكي. الطريقة العادية: إجمالي مبيعات آخر 3 شهور ÷ 90 × أيام التحويل الذكي. بعد التخطيط، يتم خصم مخزون الوجهة ويُحد الناتج بمخزون المصدر."
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_product_view_list_smart_transfer
+#: model:ir.model.fields,field_description:ab_product.field_ab_product__product_card_id
+msgid "Product Card"
+msgstr "كارت الصنف"
