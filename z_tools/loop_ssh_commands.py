@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 import argparse
 import csv
+import math
 import os
+import shlex
 import subprocess
 import sys
+import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime
 from pathlib import Path
@@ -32,7 +35,158 @@ summarize_kv() {
     printf '__SUMMARY__:%s=%s\\n' "$key" "$*"
 }
 """
-    return f"{summary_helpers}\n{user_command}"
+    script = f"{summary_helpers}\n{user_command}\n"
+    return REMOTE_LAUNCH.replace("__TMUX_WRAPPER__", shlex.quote(TMUX_WRAPPER)).replace(
+        "__SCRIPT_CONTENT__", shlex.quote(script)
+    )
+
+
+# Runs inside tmux, independently of the SSH connection. Never enable shell
+# tracing here: rendered commands and their output can contain credentials.
+TMUX_WRAPPER = r"""
+set -u
+umask 077
+script_path="$1"
+log_path="$2"
+status_path="$3"
+started_at=$(date '+%Y-%m-%dT%H:%M:%S%z')
+finished_at=
+state=running
+exit_code=
+script_exit_code=
+log_exit_code=
+write_status() {
+    local status_tmp="${status_path}.tmp.$$"
+    {
+        printf 'state=%s\nstarted_at=%s\nfinished_at=%s\n' "$state" "$started_at" "$finished_at"
+        printf 'exit_code=%s\nscript_exit_code=%s\nlog_exit_code=%s\n' "$exit_code" "$script_exit_code" "$log_exit_code"
+    } > "$status_tmp" && mv -f -- "$status_tmp" "$status_path"
+}
+finish() {
+    exit_code=$?
+    trap - EXIT
+    finished_at=$(date '+%Y-%m-%dT%H:%M:%S%z')
+    state=failed
+    if [[ "$exit_code" == 0 ]]; then state=succeeded; fi
+    if ! write_status; then
+        printf 'Unable to record update completion in %s\n' "$status_path" >&2
+        exit 1
+    fi
+    exit "$exit_code"
+}
+trap finish EXIT
+write_status || exit 1
+bash "$script_path" 2>&1 | tee "$log_path"
+pipeline_codes=("${PIPESTATUS[@]}")
+script_exit_code=${pipeline_codes[0]}
+log_exit_code=${pipeline_codes[1]}
+if [[ "$script_exit_code" != 0 ]]; then exit "$script_exit_code"; fi
+exit "$log_exit_code"
+"""
+
+REMOTE_LAUNCH = r"""
+set -e
+umask 077
+command -v tmux >/dev/null
+updates_dir="$HOME/updates"
+mkdir -p -- "$updates_dir"
+chmod 700 -- "$updates_dir"
+base_name="update_$(date '+%Y-%m-%d_%H-%M-%S')"
+suffix=0
+while :; do
+    session_name="$base_name"
+    if (( suffix > 0 )); then session_name="${base_name}_$suffix"; fi
+    script_path="$updates_dir/$session_name.sh"
+    log_path="$updates_dir/$session_name.log"
+    status_path="$updates_dir/$session_name.status"
+    if [[ ! -e "$log_path" && ! -L "$log_path" && ! -e "$status_path" && ! -L "$status_path" ]] &&
+       ! tmux has-session -t "=$session_name" 2>/dev/null; then
+        if (set -C; : > "$script_path") 2>/dev/null; then break; fi
+        if [[ ! -e "$script_path" && ! -L "$script_path" ]]; then
+            printf 'Cannot create update script in %s\n' "$updates_dir" >&2
+            exit 1
+        fi
+    fi
+    suffix=$((suffix + 1))
+done
+{
+    printf '#!/usr/bin/env bash\n# Generated: %s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')"
+    printf '%s' __SCRIPT_CONTENT__
+} > "$script_path"
+chmod 700 -- "$script_path"
+: > "$log_path"
+printf 'state=queued\n' > "$status_path"
+chmod 600 -- "$log_path" "$status_path"
+printf '__SUMMARY__:update_script=%s\n' "$script_path"
+printf '__SUMMARY__:update_log=%s\n' "$log_path"
+printf '__SUMMARY__:update_status=%s\n' "$status_path"
+printf '__SUMMARY__:tmux_session=%s\n' "$session_name"
+if tmux new-session -d -s "$session_name" -c "$PWD" bash -c __TMUX_WRAPPER__ -- "$script_path" "$log_path" "$status_path"; then
+    printf '__SUMMARY__:remote_state=running\n'
+else
+    launch_rc=$?
+    printf 'state=failed\nexit_code=%s\nfinished_at=%s\n' "$launch_rc" "$(date '+%Y-%m-%dT%H:%M:%S%z')" > "$status_path"
+    printf '__SUMMARY__:remote_state=failed\n'
+    exit "$launch_rc"
+fi
+"""
+
+
+def build_monitor_command(summary_kv, timeout):
+    """Only observe files/session; ending this SSH process cannot kill the job."""
+    assignments = "\n".join(
+        f"{variable}={shlex.quote(summary_kv[key][-1])}"
+        for variable, key in (
+            ("log_path", "update_log"),
+            ("status_path", "update_status"),
+            ("session_name", "tmux_session"),
+        )
+    )
+    return assignments + f"\nwait_seconds={max(1, math.ceil(timeout))}\n" + r"""
+read_status() {
+    state=unknown
+    exit_code=
+    while IFS='=' read -r key value; do
+        case "$key" in
+            state) state="$value" ;;
+            exit_code) exit_code="$value" ;;
+        esac
+    done < "$status_path"
+}
+is_complete() {
+    [[ "$exit_code" =~ ^(0|[1-9][0-9]{0,2})$ ]] && (( exit_code <= 255 )) &&
+    { [[ "$state" == succeeded && "$exit_code" == 0 ]] ||
+      { [[ "$state" == failed ]] && (( exit_code > 0 )); }; }
+}
+show_result() {
+    cat -- "$log_path" || return 1
+    printf '\n__SUMMARY__:remote_state=%s\n' "$state"
+}
+deadline=$((SECONDS + wait_seconds))
+while :; do
+    read_status
+    if is_complete; then
+        show_result || exit 1
+        exit "$exit_code"
+    fi
+    if ! tmux has-session -t "=$session_name" 2>/dev/null; then
+        # Completion may have been recorded between our first read and tmux exit.
+        read_status
+        if is_complete; then continue; fi
+        state=unknown
+        show_result
+        printf 'Tmux session ended without a completion record; inspect the log.\n' >&2
+        exit 125
+    fi
+    if (( SECONDS >= deadline )); then
+        state=unknown
+        show_result
+        printf 'Monitoring timed out; the tmux update was not stopped.\n' >&2
+        exit 124
+    fi
+    sleep 2
+done
+"""
 
 
 def extract_summary_data(
@@ -232,42 +386,83 @@ def run_host(alias, command, timeout=600, connect_timeout=5):
     ]
 
     log(f"Connecting to {alias}")
+    deadline = time.monotonic() + timeout
+    summary_notes, summary_kv = [], {}
+
+    def collect(stdout, max_length=200):
+        notes, values = extract_summary_data(stdout, max_length=max_length)
+        summary_notes.extend(notes)
+        summary_kv.update(values)
+
+    def display(stdout, stderr):
+        if stdout:
+            print(f"\n----- {alias} STDOUT -----\n{stdout}", flush=True)
+        if stderr:
+            print(f"\n----- {alias} STDERR -----\n{stderr}", flush=True)
+
+    def ssh(remote_command):
+        return subprocess.run(
+            cmd,
+            input=remote_command,
+            text=True,
+            errors="replace",
+            capture_output=True,
+            timeout=max(0.01, deadline - time.monotonic()),
+        )
 
     try:
-        result = subprocess.run(
-            cmd,
-            input=command,
-            text=True,
-            capture_output=True,
-            timeout=timeout,
-        )
-    except subprocess.TimeoutExpired:
-        log(f"TIMEOUT {alias}: command exceeded {timeout}s")
-        print(f"\n----- {alias} STDOUT -----")
-        print("(empty)")
-        print(f"----- {alias} STDERR -----")
-        print(f"Command timed out after {timeout} seconds")
-        return alias, 124, [], {}
-    except Exception as e:
-        log(f"CONNECTION ERROR {alias}: {e}")
-        print(f"\n----- {alias} STDOUT -----")
-        print("(empty)")
-        print(f"----- {alias} STDERR -----")
-        print(str(e))
-        return alias, 255, [], {}
+        launched = ssh(command)
+        collect(launched.stdout, max_length=4096)
+        display(launched.stdout, launched.stderr)
+        if launched.returncode:
+            if launched.returncode == 255:
+                summary_kv["remote_state"] = ["unknown"]
+            return alias, launched.returncode, summary_notes, summary_kv
 
-    print(f"\n----- {alias} STDOUT -----")
-    print(result.stdout or "(empty)")
+        required = ("update_script", "update_log", "update_status", "tmux_session")
+        if not all(summary_kv.get(key) for key in required):
+            log(f"UNKNOWN {alias}: launch metadata missing; inspect ~/updates before retrying")
+            summary_kv["remote_state"] = ["unknown"]
+            return alias, 125, summary_notes, summary_kv
+        log(f"{alias}: tmux session {summary_kv['tmux_session'][-1]}; "
+            f"log {summary_kv['update_log'][-1]}")
+        monitor = build_monitor_command(summary_kv, deadline - time.monotonic())
+        result = ssh(monitor)
+        collect(result.stdout)
+        display(result.stdout, result.stderr)
+        rc = result.returncode
+        if summary_kv.get("remote_state", [""])[-1] not in ("succeeded", "failed"):
+            summary_kv["remote_state"] = ["unknown"]
+            rc = rc or 125
+            log(f"{alias}: monitoring ended without a completion result; "
+                "inspect the remote update before retrying")
+        return alias, rc, summary_notes, summary_kv
+    except subprocess.TimeoutExpired as exc:
+        # TimeoutExpired can contain bytes even when subprocess uses text=True.
+        stdout = exc.stdout or ""
+        stderr = exc.stderr or ""
+        if isinstance(stdout, bytes):
+            stdout = stdout.decode("utf-8", errors="replace")
+        if isinstance(stderr, bytes):
+            stderr = stderr.decode("utf-8", errors="replace")
+        collect(stdout, max_length=4096)
+        display(stdout, stderr)
+        summary_kv["remote_state"] = ["unknown"]
+        log(f"TIMEOUT {alias}: stopped waiting after {timeout}s; "
+            "the remote tmux update was not stopped. Inspect ~/updates before retrying.")
+        return alias, 124, summary_notes, summary_kv
+    except Exception as exc:
+        summary_kv["remote_state"] = ["unknown"]
+        log(f"CONNECTION ERROR {alias}: {exc}; inspect ~/updates before retrying")
+        return alias, 255, summary_notes, summary_kv
 
-    if result.stderr:
-        print(f"----- {alias} STDERR -----")
-        print(result.stderr)
 
-    summary_notes, summary_kv = extract_summary_data(result.stdout)
-    return alias, result.returncode, summary_notes, summary_kv
-
-
-def summarize_status(rc):
+def summarize_status(rc, summary_kv=None):
+    remote_state = (summary_kv or {}).get("remote_state", [""])[-1]
+    if remote_state == "failed":
+        return "FAILED"
+    if rc == 125 and remote_state == "unknown":
+        return "UNKNOWN"
     if rc == 0:
         return "OK"
     if rc == 255:
@@ -279,7 +474,10 @@ def summarize_status(rc):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Run SSH commands using servers from CSV and command template from commands.py"
+        description="Save commands.py as a timestamped script in each SSH user's ~/updates and run it in tmux.",
+        epilog=("Scripts, logs and status files remain in ~/updates. Attach with tmux attach -t SESSION. "
+                "Tmux survives SSH disconnections, not reboots. Privileged commands need noninteractive sudo. "
+                "For production use --concurrency 1; inspect existing runs before retrying.")
     )
     parser.add_argument(
         "--servers-csv",
@@ -301,7 +499,7 @@ def main():
         "--timeout",
         type=int,
         default=600,
-        help="Per-host total execution timeout in seconds (default: 600)"
+        help="Per-host launch/monitoring timeout in seconds; remote tmux updates continue after timeout (default: 600)"
     )
     parser.add_argument(
         "--connect-timeout",
@@ -505,8 +703,9 @@ def main():
                     }
                     rc = 255
 
-                # Always continue on connection failures/timeouts
-                if rc in (124, 255):
+                # Transport failures are distinct from completed scripts exiting 124/255.
+                remote_state = results[index].get("summary_kv", {}).get("remote_state", [""])[-1]
+                if rc in (124, 255) and remote_state not in ("succeeded", "failed"):
                     log(f"Skipping {host} due to connection/timeout issue")
                     continue
 
@@ -581,7 +780,7 @@ def main():
                 row[args.summary_column] = ""
             else:
                 rc = result["rc"]
-                row[args.status_column] = summarize_status(rc)
+                row[args.status_column] = summarize_status(rc, result.get("summary_kv"))
                 row[args.returncode_column] = str(rc)
                 row[args.summary_column] = format_summary_text(
                     result.get("summary_notes", []), result.get("summary_kv", {})
@@ -653,7 +852,7 @@ def main():
             continue
 
         rc = results[index]["rc"]
-        status = summarize_status(rc)
+        status = summarize_status(rc, results[index].get("summary_kv"))
         summary_notes = results[index].get("summary_notes", [])
         summary_kv = results[index].get("summary_kv", {})
         summary_text = format_summary_text(summary_notes, summary_kv)
