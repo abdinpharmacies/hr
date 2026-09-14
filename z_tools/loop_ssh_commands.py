@@ -76,7 +76,8 @@ finish() {
 }
 trap finish EXIT
 write_status || exit 1
-bash "$script_path" 2>&1 | tee "$log_path"
+# Keep history private, but let deployed files be readable by the Odoo user.
+(umask 022; bash "$script_path") 2>&1 | tee "$log_path"
 pipeline_codes=("${PIPESTATUS[@]}")
 script_exit_code=${pipeline_codes[0]}
 log_exit_code=${pipeline_codes[1]}
