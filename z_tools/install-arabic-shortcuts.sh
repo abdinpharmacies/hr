@@ -38,6 +38,48 @@ KEYS = dict(zip(
 STOP = threading.Event()
 
 
+def group_names(keymap):
+    groups = []
+    for number, name in re.findall(r'name\[group(\d+)\]\s*=\s*"([^"]*)";', keymap, re.I):
+        groups.append((int(number), name))
+    return sorted(groups)
+
+
+def key_body(keymap, key):
+    match = re.search(rf'    key <{key}>\s*\{{(.*?)\n    \}};', keymap, re.S)
+    if not match:
+        raise RuntimeError(f'Missing key {key}')
+    return match[1]
+
+
+def symbols_for_group(body, group):
+    match = re.search(rf'symbols\[Group{group}\]\s*=\s*\[([^]]+)\]', body, re.I)
+    if not match:
+        return None
+    return [value.strip() for value in match[1].split(',')]
+
+
+def arabic_groups(keymap):
+    groups = [number for number, name in group_names(keymap) if 'arabic' in name.lower()]
+    if not groups:
+        raise RuntimeError('No Arabic layout group detected.')
+    return groups
+
+
+def latin_source_group(keymap):
+    groups = group_names(keymap)
+    if not groups:
+        raise RuntimeError('No keyboard layout groups detected.')
+    for group, _name in groups:
+        for key, letter in KEYS.items():
+            values = symbols_for_group(key_body(keymap, key), group)
+            if not values or values[:2] != [letter, letter.upper()]:
+                break
+        else:
+            return group
+    raise RuntimeError('No US/QWERTY Latin layout group detected.')
+
+
 def atomic(path, text):
     fd, temporary = tempfile.mkstemp(prefix='.' + path.name, dir=path.parent)
     try:
@@ -58,12 +100,10 @@ def capture():
 
 
 def transform(base):
-    if len(re.findall(r'name\[group\d+\]', base, re.I)) != 2:
-        raise RuntimeError('Use exactly two layouts: English (US) first, standard Arabic second.')
     if TYPE in base:
         raise RuntimeError('Custom type already present; refusing to duplicate it')
-    if not re.search(r'name\[group2\]\s*=\s*"Arabic', base, re.I):
-        raise RuntimeError('Set English (US) first and standard Arabic second in Keyboard settings, then retry.')
+    targets = arabic_groups(base)
+    source = latin_source_group(base)
     # Preserve the original four Arabic levels; add two Latin Ctrl levels.
     definition = f'    type "{TYPE}" {{\n'
     definition += '        modifiers = Shift+Control+LevelThree+Lock;\n'
@@ -88,21 +128,22 @@ def transform(base):
         pattern = rf'(    key <{key}>\s*\{{)(.*?)(\n    \}};)'
         def replace(match):
             body = match[2]
-            us = re.search(r'symbols\[Group1\]\s*=\s*\[([^]]+)\]', body, re.I)
-            if not us or [x.strip() for x in us[1].split(',')] != [letter, letter.upper()]:
-                raise RuntimeError(f'Expected US symbols for {key}')
-            body, n = re.subn(r'type\[group2\]\s*=\s*"FOUR_LEVEL"',
-                              f'type[group2]= "{TYPE}"', body, flags=re.I)
-            if n != 1:
-                raise RuntimeError(f'Unexpected Arabic key type for {key}')
-            def symbols(m):
-                values = [x.strip() for x in m[1].split(',')]
-                if len(values) != 4:
-                    raise RuntimeError(f'Expected four Arabic levels for {key}')
-                return 'symbols[Group2]= [ ' + ', '.join(values + [letter, letter.upper()]) + ' ]'
-            body, n = re.subn(r'symbols\[Group2\]\s*=\s*\[([^]]+)\]', symbols, body, flags=re.I)
-            if n != 1:
-                raise RuntimeError(f'Missing Arabic symbols for {key}')
+            latin = symbols_for_group(body, source)
+            if not latin or latin[:2] != [letter, letter.upper()]:
+                raise RuntimeError(f'Expected US/QWERTY symbols for {key} in group {source}')
+            for target in targets:
+                body, n = re.subn(rf'type\[group{target}\]\s*=\s*"FOUR_LEVEL"',
+                                  f'type[group{target}]= "{TYPE}"', body, flags=re.I)
+                if n != 1:
+                    raise RuntimeError(f'Arabic group {target} has unexpected key/type shape for {key}')
+                def symbols(m):
+                    values = [x.strip() for x in m[1].split(',')]
+                    if len(values) != 4:
+                        raise RuntimeError(f'Arabic group {target} has unexpected symbols shape for {key}')
+                    return f'symbols[Group{target}]= [ ' + ', '.join(values + latin[:2]) + ' ]'
+                body, n = re.subn(rf'symbols\[Group{target}\]\s*=\s*\[([^]]+)\]', symbols, body, flags=re.I)
+                if n != 1:
+                    raise RuntimeError(f'Missing Arabic symbols for {key} in group {target}')
             return match[1] + body + match[3]
         base, count = re.subn(pattern, replace, base, count=1, flags=re.S)
         if count != 1:
@@ -152,6 +193,10 @@ def load(path):
 
 
 def validate(original, candidate, verbose=False, shortcuts=True):
+    groups = [number for number, _name in group_names(original)]
+    if not groups:
+        raise RuntimeError('No keyboard layout groups detected.')
+    target_groups = set(arabic_groups(original))
     lib = C.CDLL('libxkbcommon.so.0')
     pointer = C.c_void_p
     uint = C.c_uint
@@ -182,18 +227,17 @@ def validate(original, candidate, verbose=False, shortcuts=True):
                 raise RuntimeError('libxkbcommon rejected keymap')
             maps.append(keymap)
             states.append(state_new(keymap))
-        names = [f'AD{i:02}' for i in range(1, 11)] + [f'AC{i:02}' for i in range(1, 10)] + [f'AB{i:02}' for i in range(1, 8)]
-        letters = {keycode(maps[1], name.encode()): letter for name, letter in zip(names, 'qwertyuiopasdfghjklzxcvbnm')}
+        letters = {keycode(maps[1], name.encode()): letter for name, letter in KEYS.items()}
         masks = [{name: 1 << mod_index(keymap, name.encode()) for name in ('Shift', 'Control', 'Lock', 'Mod1', 'Mod4', 'Mod5')}
                  for keymap in maps]
         checks = 0
-        for group, shift, ctrl, caps, alt, superkey, altgr in product(range(2), repeat=7):
+        for group, shift, ctrl, caps, alt, superkey, altgr in product(range(max(groups)), *((False, True),) * 6):
             for state, mods in zip(states, masks):
                 depressed = sum(mods[name] for flag, name in ((shift, 'Shift'), (ctrl, 'Control'),
                                       (alt, 'Mod1'), (superkey, 'Mod4'), (altgr, 'Mod5')) if flag)
                 update(state, depressed, 0, mods['Lock'] if caps else 0, 0, 0, group)
             for code in range(8, 256):
-                if shortcuts and group == 1 and ctrl and code in letters:
+                if shortcuts and group + 1 in target_groups and ctrl and code in letters:
                     expected = ord(letters[code].upper() if shift else letters[code])
                     actual = symbol(states[1], code)
                     if actual != expected:
@@ -210,9 +254,9 @@ def validate(original, candidate, verbose=False, shortcuts=True):
                             raise RuntimeError(f'Unintended modifier consumption change at keycode {code}')
                 checks += 1
         if verbose:
-            print(f'Passed {checks} key/modifier comparisons across both layouts.')
-            print('All 26 Ctrl and Ctrl+Shift letter mappings passed, including modifier preservation.')
-            print('Normal Arabic, Shift/AltGr, English, and other keys retain their original symbols.')
+            print(f'Passed {checks} key/modifier comparisons across {max(groups)} layout group(s).')
+            print('All detected Arabic Ctrl and Ctrl+Shift letter mappings passed, including modifier preservation.')
+            print('Normal Arabic, Shift/AltGr, English, and other layout keys retain their original symbols.')
     finally:
         for state in states:
             state_free(state)
