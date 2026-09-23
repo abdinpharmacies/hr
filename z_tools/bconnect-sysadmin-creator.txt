@@ -1,0 +1,163 @@
+#Requires -RunAsAdministrator
+[CmdletBinding()]
+param(
+    [string] $InstanceName = 'ACCDB',
+    [SecureString] $Password
+)
+
+$ErrorActionPreference = 'Stop'
+$instanceName = $InstanceName.Trim()
+if (-not $instanceName) { throw 'An instance name is required.' }
+if ($instanceName -eq 'MSSQLSERVER') {
+    $instance = '.'
+    $engineName = 'MSSQLSERVER'
+    $agentName = 'SQLSERVERAGENT'
+} else {
+    $instance = ".\$instanceName"
+    $engineName = 'MSSQL$' + $instanceName
+    $agentName = 'SQLAgent$' + $instanceName
+}
+$loginName = 'repl'
+
+function Get-ServiceStatus([string] $Name) {
+    return (Get-Service -Name $Name -ErrorAction Stop).Status
+}
+
+function Wait-ServiceStatus([string] $Name, [System.ServiceProcess.ServiceControllerStatus] $Status) {
+    $service = Get-Service -Name $Name -ErrorAction Stop
+    $service.WaitForStatus($Status, [TimeSpan]::FromSeconds(90))
+}
+
+$sqlcmd = (Get-Command sqlcmd.exe -ErrorAction Stop).Source
+$originalSqlCmdPassword = [Environment]::GetEnvironmentVariable('SQLCMDPASSWORD', 'Process')
+$instanceMap = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\Instance Names\SQL' -ErrorAction Stop
+$mappedInstance = $instanceMap.PSObject.Properties[$instanceName]
+if (-not $mappedInstance) { throw "Local SQL Server instance '$instanceName' was not found." }
+$instanceId = $mappedInstance.Value
+$authMode = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Microsoft SQL Server\$instanceId\MSSQLServer" -ErrorAction Stop).LoginMode
+if ($authMode -ne 2) {
+    throw "The $instanceName instance is not configured for SQL Server authentication."
+}
+if ((Get-ServiceStatus $engineName) -ne 'Running') {
+    throw "The $instanceName database engine must be running before this script starts."
+}
+$agentExists = $null -ne (Get-Service -Name $agentName -ErrorAction SilentlyContinue)
+$agentWasRunning = $agentExists -and ((Get-ServiceStatus $agentName) -eq 'Running')
+
+if (-not $Password) {
+    $Password = Read-Host 'Password for the new SQL login repl' -AsSecureString
+}
+$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Password)
+try {
+    $plainPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+} finally {
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+}
+if ([string]::IsNullOrWhiteSpace($plainPassword)) {
+    throw 'A nonempty password is required.'
+}
+$quotedPassword = $plainPassword.Replace("'", "''")
+$sqlBatch = @"
+SET NOCOUNT ON;
+IF EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'$loginName')
+BEGIN
+    RAISERROR('Login repl already exists; no changes made.', 16, 1);
+    RETURN;
+END;
+CREATE LOGIN [repl] WITH PASSWORD = '$quotedPassword', CHECK_POLICY = ON, CHECK_EXPIRATION = OFF;
+ALTER SERVER ROLE [sysadmin] ADD MEMBER [repl];
+IF ISNULL(IS_SRVROLEMEMBER(N'sysadmin', N'repl'), 0) <> 1
+    RAISERROR('Login repl was created but sysadmin membership could not be verified.', 16, 1);
+"@
+$plainPassword = $null
+$quotedPassword = $null
+
+$engineStopped = $false
+$operationError = $null
+$cleanupError = $null
+try {
+    Write-Host "Stopping SQL Server Agent and $instanceName for single-user recovery..."
+    if ($agentWasRunning) {
+        Stop-Service -Name $agentName -ErrorAction Stop
+        Wait-ServiceStatus $agentName 'Stopped'
+    }
+    Stop-Service -Name $engineName -ErrorAction Stop
+    $engineStopped = $true
+    Wait-ServiceStatus $engineName 'Stopped'
+
+    Write-Host "Starting $instanceName in single-user mode for sqlcmd..."
+    $startOutput = & "$env:SystemRoot\System32\net.exe" start $engineName '/mSQLCMD' 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        throw "Could not start $instanceName in single-user mode: $($startOutput -join ' ')"
+    }
+    Wait-ServiceStatus $engineName 'Running'
+
+    $connectionSettings = [System.Data.SqlClient.SqlConnectionStringBuilder]::new()
+    $connectionSettings['Data Source'] = $instance
+    $connectionSettings['Initial Catalog'] = 'master'
+    $connectionSettings['Integrated Security'] = $true
+    $connectionSettings['Application Name'] = 'SQLCMD'
+    $connectionSettings['Connect Timeout'] = 15
+    $connection = [System.Data.SqlClient.SqlConnection]::new($connectionSettings.ConnectionString)
+    try {
+        $connection.Open()
+        $command = $connection.CreateCommand()
+        $command.CommandText = $sqlBatch
+        $command.CommandTimeout = 30
+        [void] $command.ExecuteNonQuery()
+    } finally {
+        $connection.Dispose()
+    }
+    Write-Host 'Login repl created with sysadmin membership.'
+} catch {
+    $operationError = $_
+} finally {
+    $sqlBatch = $null
+    if ($engineStopped) {
+        try {
+            Write-Host "Returning $instanceName to normal multi-user mode..."
+            if ((Get-ServiceStatus $engineName) -eq 'Running') {
+                Stop-Service -Name $engineName -ErrorAction Stop
+                Wait-ServiceStatus $engineName 'Stopped'
+            }
+            Start-Service -Name $engineName -ErrorAction Stop
+            Wait-ServiceStatus $engineName 'Running'
+        } catch {
+            $cleanupError = $_
+        }
+    }
+    if ($agentWasRunning -and (Get-ServiceStatus $engineName) -eq 'Running') {
+        try {
+            if ((Get-ServiceStatus $agentName) -ne 'Running') {
+                Start-Service -Name $agentName -ErrorAction Stop
+                Wait-ServiceStatus $agentName 'Running'
+            }
+        } catch {
+            $cleanupError = $_
+        }
+    }
+}
+
+if ($cleanupError) { throw "SQL Server service cleanup failed: $cleanupError" }
+if ($operationError) { throw $operationError }
+
+Write-Host 'Testing repl login and sysadmin membership after normal startup...'
+$testBstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Password)
+try {
+    $env:SQLCMDPASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($testBstr)
+} finally {
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($testBstr)
+}
+try {
+    $testOutput = & $sqlcmd -S $instance -U $loginName -d master -b -r 1 -W -h -1 -Q "SET NOCOUNT ON; IF IS_SRVROLEMEMBER(N'sysadmin') <> 1 RAISERROR('repl is not sysadmin.', 16, 1); ELSE SELECT 'repl sysadmin verified';" 2>&1
+    if ($LASTEXITCODE -ne 0 -or ($testOutput -join ' ') -notmatch 'repl sysadmin verified') {
+        throw "Verification failed: $($testOutput -join ' ')"
+    }
+    Write-Host 'Verified: repl can connect using SQL authentication and is sysadmin.'
+} finally {
+    [Environment]::SetEnvironmentVariable('SQLCMDPASSWORD', $originalSqlCmdPassword, 'Process')
+}
+
+$serviceNames = @($engineName)
+if ($agentExists) { $serviceNames += $agentName }
+Get-Service -Name $serviceNames | Select-Object Name, Status
