@@ -57,7 +57,7 @@ class AbPromoProgram(models.Model):
     )
 
     max_repetition_per_invoice = fields.Integer(
-        default=3,
+        default=1,
         string="Max Repetition per Invoice",
         help="Maximum number of times this promotion can be applied within a single invoice. "
     )
