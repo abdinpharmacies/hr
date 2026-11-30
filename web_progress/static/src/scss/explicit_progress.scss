@@ -1,21 +1,27 @@
-.o_web_progress_explicit {
+.o_wp_trigger, .o_wp_menu, .o_wp_window {
+    z-index: $zindex-popover + 2;
+}
+.o_wp_window {
     position: fixed;
-    inset-inline-end: 1rem;
-    bottom: 1rem;
-    z-index: $zindex-popover + 1;
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    width: 24rem;
+}
+.o_wp_menu {
     width: 19rem;
-    max-width: calc(100vw - 2rem);
-    max-height: 50vh;
+}
+.o_wp_menu, .o_wp_window {
+    min-width: 0;
+    max-width: 90vw;
+    max-height: 70vh;
     overflow: auto;
-    display: grid;
-    gap: .5rem;
+    overflow-wrap: anywhere;
     font-variant-numeric: tabular-nums;
-
     .o_wp_track {
         height: .5rem;
         background-color: var(--bs-secondary-bg, #e9ecef);
     }
-
     .o_wp_fill {
         background-color: #28a745;
         @media (prefers-reduced-motion: no-preference) {

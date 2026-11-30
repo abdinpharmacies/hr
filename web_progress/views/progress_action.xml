@@ -1,0 +1,6 @@
+<odoo>
+    <record id="action_replication_progress" model="ir.actions.client">
+        <field name="name">Replicate ePlus</field>
+        <field name="tag">web_progress.replicate</field>
+    </record>
+</odoo>

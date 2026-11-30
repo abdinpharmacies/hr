@@ -94,7 +94,7 @@ msgstr "تم إلغاء العملية."
 
 #. module: web_progress
 #. odoo-javascript
-#: code:addons/web_progress/static/src/xml/explicit_progress.xml:0
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
 msgid "Operation progress"
 msgstr "تقدم العملية"
 
@@ -102,3 +102,163 @@ msgstr "تقدم العملية"
 #: model:ir.model.fields,field_description:web_progress.field_web_progress__state
 msgid "State"
 msgstr "الحالة"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/xml/explicit_progress.xml:0
+msgid "Cancellation requested"
+msgstr "طُلب الإلغاء"
+
+#. module: web_progress
+#: model:ir.model,name:web_progress.model_ir_ui_menu
+msgid "Menu"
+msgstr "القائمة"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/xml/explicit_progress.xml:0
+msgid "Minimize"
+msgstr "تصغير"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/xml/explicit_progress.xml:0
+msgid "Open"
+msgstr "فتح"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/xml/explicit_progress.xml:0
+msgid "Owner:"
+msgstr "المالك:"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/xml/explicit_progress.xml:0
+msgid "Progress"
+msgstr "التقدم"
+
+#. module: web_progress
+#: model:ir.actions.client,name:web_progress.action_replication_progress
+msgid "Replicate ePlus"
+msgstr "مزامنة إي بلس"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Replicating barcodes · Part %s"
+msgstr "مزامنة الباركود · الجزء %s"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Replicating cost centers · Part %s"
+msgstr "مزامنة مراكز التكلفة · الجزء %s"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Replicating customers · Part %s"
+msgstr "مزامنة العملاء · الجزء %s"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Replicating products · Part %s"
+msgstr "مزامنة المنتجات · الجزء %s"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Replicating purchase lines · Part %s"
+msgstr "مزامنة بنود المشتريات · الجزء %s"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Replicating purchase return line · Part %s"
+msgstr "مزامنة بند مرتجع المشتريات · الجزء %s"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Replicating purchases · Part %s"
+msgstr "مزامنة المشتريات · الجزء %s"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Replicating suppliers · Part %s"
+msgstr "مزامنة المورّدين · الجزء %s"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/xml/explicit_progress.xml:0
+msgid "Waiting for the next phase"
+msgstr "بانتظار المرحلة التالية"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Processing payroll"
+msgstr "جارٍ معالجة الرواتب"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Processing purchase notices"
+msgstr "جارٍ معالجة إشعارات المشتريات"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Processing purchases"
+msgstr "جارٍ معالجة المشتريات"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Rechecking balances"
+msgstr "جارٍ مراجعة الأرصدة"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Retrieving sales"
+msgstr "جارٍ جلب المبيعات"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Retrieving tax invoice PDFs"
+msgstr "جارٍ جلب ملفات الفواتير الضريبية"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Retrieving transactions"
+msgstr "جارٍ جلب المعاملات"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Sending sales"
+msgstr "جارٍ إرسال المبيعات"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Sending tax invoices"
+msgstr "جارٍ إرسال الفواتير الضريبية"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Submitting notices to inventory"
+msgstr "جارٍ ترحيل الإشعارات إلى المخزون"
+
+#. module: web_progress
+#. odoo-javascript
+#: code:addons/web_progress/static/src/js/explicit_progress.js:0
+msgid "Submitting purchases to inventory"
+msgstr "جارٍ ترحيل المشتريات إلى المخزون"

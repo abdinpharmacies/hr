@@ -1,8 +1,24 @@
 Current changes before commit:
-- Track explicit Python iterators only, with private, throttled events and owner-only cancellation.
-- Show a green progress bar and percentage for known totals, or an activity indicator and count for unsized loops.
-- Restore standard report, download, import, export, cron, and loading-screen behavior.
-- Remove obsolete wrapper assets, descriptions, and legacy tests; add an Arabic progress widget translation.
+- Replace the corner card with an owner-scoped Progress dropdown and an optional centered phase window.
+- Tag only the Replicate ePlus menu launch; keep other tabs and scheduled jobs dropdown-only.
+- Show translated, allowlisted titles and owner names, and preserve minimization across phases.
+- Fix the progress stylesheet compilation error while keeping both views within the viewport on narrow screens.
+Files changed:
+  web_progress/README.rst
+  web_progress/__manifest__.py
+  web_progress/changelog.d
+  web_progress/i18n/ar.po
+  web_progress/i18n/ar_001.po
+  web_progress/models/__init__.py
+  web_progress/models/ir_ui_menu.py
+  web_progress/models/web_progress.py
+  web_progress/static/src/js/explicit_progress.js
+  web_progress/static/src/scss/explicit_progress.scss
+  web_progress/static/src/xml/explicit_progress.xml
+  web_progress/views/progress_action.xml
+
+81ec8ed28 | emadco88 | 2026-11-30 | web_progress/ REFACTOR simplify it and just use method web_progress_iter
+- Replaced automatic instrumentation with explicit, independently cancellable iterators and a corner progress bar.
 Files changed:
   web_progress/README.rst
   web_progress/__init__.py

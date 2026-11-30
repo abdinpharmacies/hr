@@ -1,5 +1,6 @@
 # Part of web_progress. See LICENSE file for full copyright and licensing details.
 import logging
+import re
 from time import monotonic
 from uuid import uuid4
 
@@ -7,10 +8,43 @@ from psycopg2.errors import SerializationFailure
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
+from odoo.http import request
 
 _logger = logging.getLogger(__name__)
 _EVENT = 'web_progress.update'
 _PERIOD = 5
+_PART_TITLES = {
+    'Products': 'products', 'Suppliers': 'suppliers', 'Customers': 'customers',
+    'Costcenters': 'costcenters', 'barcodes': 'barcodes', 'purchase': 'purchases',
+    'purchase line': 'purchase_lines', 'purchase return line': 'return_lines',
+}
+_FIXED_TITLES = {
+    'In Progress ...': 'payroll', 'Action in progress..': 'payroll',
+    'Rechecking Balances ...': 'balances', 'Looping Notices ...': 'notices',
+    'Looping Purchases ...': 'purchase_records', 'Get Tax Invoices PDF': 'tax_pdfs',
+    'Push invoices..........': 'tax_invoices', 'Submit PURCHASES In Inventory': 'submit_purchases',
+    'Submit NOTICES In Inventory': 'submit_notices',
+    'Pull Sales From Local Server': 'pull_sales', 'Push Sales Into Odoo Server': 'push_sales',
+    'Pull Trans From Local Server': 'transactions',
+}
+
+
+def _display_metadata(msg, context, uid):
+    metadata = {}
+    if isinstance(msg, str):
+        part = re.fullmatch(r'Replicating ([A-Za-z ]{1,32}) Part ([1-9][0-9]{0,8})', msg)
+        if part and part[1] in _PART_TITLES:
+            metadata.update(title=_PART_TITLES[part[1]], part=int(part[2]))
+        elif msg in _FIXED_TITLES:
+            metadata['title'] = _FIXED_TITLES[msg]
+    token = context.get('web_progress_request')
+    # A queued job can inherit context. Only echo a token from the active
+    # interactive request, and only while the execution identity still matches.
+    if (isinstance(token, str) and re.fullmatch(r'[a-f0-9]{32}', token)
+            and request and request.httprequest.path == '/web/action/run'
+            and request.session.uid == uid):
+        metadata['request'] = token
+    return metadata
 
 
 class CancelledProgress(UserError):
@@ -41,7 +75,7 @@ class WebProgress(models.TransientModel):
         operation.sudo().write({'state': 'cancel'})
         return True
 
-    def _notify(self, code, phase, done, total, cancellable):
+    def _notify(self, code, phase, done, total, cancellable, metadata):
         # This environment owns only progress state and the bus transaction.
         # Never flush, invalidate, or commit the business cursor here.
         with self.env.registry.cursor() as cr:
@@ -53,6 +87,7 @@ class WebProgress(models.TransientModel):
                 operation = operations.create({
                     'code': code, 'state': 'ongoing', 'cancellable': cancellable,
                 })
+                metadata['owner'] = operation.create_uid.name
             else:
                 operation = operations.search([
                     ('code', '=', code), ('create_uid', '=', env.uid),
@@ -67,9 +102,8 @@ class WebProgress(models.TransientModel):
             elif phase == 'update':
                 # Keep long-running operations alive for transient vacuum.
                 operation.write({'state': 'ongoing'})
-            # The partner channel can span branches/tabs. Never include caller
-            # labels, source records, or business exception text in this payload.
-            payload = {'code': code, 'phase': phase, 'done': done,
+            # Repeat safe metadata so late subscribers can render a heartbeat.
+            payload = {**metadata, 'code': code, 'phase': phase, 'done': done,
                        'total': total, 'cancellable': cancellable}
             if cancelled:
                 # The cancellation request is already committed. Even failure
@@ -93,7 +127,10 @@ class WebProgress(models.TransientModel):
                 pass
         enabled = True
         done = 0
-        level = logging.getLevelNamesMapping().get(str(log_level).upper(), logging.INFO)
+        metadata = _display_metadata(msg, self.env.context, self.env.uid)
+        level = logging.getLevelName(str(log_level).upper())
+        if not isinstance(level, int):
+            level = logging.INFO
 
         def notify(phase):
             nonlocal enabled
@@ -101,10 +138,10 @@ class WebProgress(models.TransientModel):
                 return False
             try:
                 try:
-                    enabled, cancelled = self._notify(code, phase, done, total, cancellable)
+                    enabled, cancelled = self._notify(code, phase, done, total, cancellable, metadata)
                 except SerializationFailure:
                     # A cancel request can race the heartbeat/terminal write.
-                    enabled, cancelled = self._notify(code, phase, done, total, cancellable)
+                    enabled, cancelled = self._notify(code, phase, done, total, cancellable, metadata)
             except Exception:
                 enabled = False
                 _logger.warning('Disabling progress delivery for %s', code, exc_info=True)
