@@ -71,7 +71,7 @@ Files changed:
 - `ab_queue_monitor/changelog.d/current.md`
 - `ab_queue_monitor/changelog.d/2026-10-05-commit-review.md`
 
-## Current changes before commit:
+## Changes included in 81394baf and earlier queue improvements
 
 - Sort all five Job Definitions columns in either direction before pagination,
   retaining filters and showing the active direction.
@@ -124,3 +124,18 @@ Files changed:
 - `ab_queue_monitor/tests/test_monitor.py`
 - `ab_queue_monitor/tests/test_ui.py`
 - `ab_queue_monitor/views/monitor_views.xml`
+
+## Current changes before commit:
+
+- Display time from job creation to start, or current waiting time, in execution details.
+- Translate queue residence time into Arabic.
+- Exercise manual discovery with a synthetic pending job and check its state, execution timestamps and retry counter.
+
+Files changed:
+
+- ab_queue_monitor/changelog.d/current.md
+- ab_queue_monitor/services/runtime.py
+- ab_queue_monitor/static/src/monitor.xml
+- ab_queue_monitor/i18n/ar.po
+- ab_queue_monitor/i18n/ar_001.po
+- ab_queue_monitor/tests/test_ui.py

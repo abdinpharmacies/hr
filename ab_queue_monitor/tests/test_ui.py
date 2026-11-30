@@ -104,7 +104,34 @@ class TestQueueMonitorUI(HttpCase):
         with patch.object(ChromeBrowser, '_wait_code_ok', capture):
             self.browser_js('/odoo/queue-monitor', code, login='admin', timeout=180)
 
+    def test_manual_discovery_preserves_pending_job(self):
+        job = Job(self.env['res.partner'].search_count, args=([],))
+        job.store()
+        record = job.db_record()
+        before = (record.state, record.date_started, record.date_done, record.retry, self.env['queue.job'].search_count([]))
+        self._capture("""
+            (async () => {
+                for (let i = 0; i < 200 && !document.querySelector('.abqm-primary'); i++)
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                document.querySelector('.abqm-primary').click();
+                for (let i = 0; i < 1500; i++) {
+                    if (document.querySelector('.abqm-progress h2')?.textContent === 'Discovery Complete') {
+                        console.log('test successful');
+                        return;
+                    }
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                }
+                throw new Error('Discovery did not finish');
+            })().catch(error => console.error(error));
+        """)
+        self.env.invalidate_all()
+        self.assertEqual((record.state, record.date_started, record.date_done, record.retry, self.env['queue.job'].search_count([])), before)
+
     def test_discover_and_runtime(self):
+        if 'ab_product_classification_run' not in self.env or not self.env['queue.job'].search_count([
+            ('model_name', '=', 'ab_product_classification_run'), ('method_name', '=', '_process_checkpoint')
+        ], limit=1):
+            self.skipTest('Requires the optional classification addon and a retained checkpoint execution')
         before = self.env['queue.job'].search_count([])
         self._capture('''
             (async () => {

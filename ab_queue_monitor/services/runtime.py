@@ -134,7 +134,11 @@ class QueueAdapter:
         reference = (started or get(self.created)) if status == 'running' else max(waiting_dates, default=False)
         delayed = bool(status in ('running', 'pending', 'retrying') and reference
                        and reference <= self.now - timedelta(minutes=self.delay_minutes))
+        created = get(self.created)
+        wait_end = started or (self.now if status in ('pending', 'retrying') else None)
+        wait = max(0, (wait_end - created).total_seconds()) if created and wait_end else None
         return {
+            'waiting_seconds': wait,
             'id': job.id, 'backend': self.backend, 'uuid': get('uuid') or '',
             'model': get('model_name'), 'method': get('method_name'),
             'state': get('state'), 'status': status, 'delayed': delayed,

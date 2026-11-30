@@ -1102,3 +1102,9 @@ msgstr ""
 #: code:addons/ab_queue_monitor/static/src/monitor.xml:0
 msgid "Unverified"
 msgstr "غير متحقق منه"
+
+#. module: ab_queue_monitor
+#. odoo-javascript
+#: code:addons/ab_queue_monitor/static/src/monitor.xml:0
+msgid "Queue residence (seconds)"
+msgstr "مدة الانتظار في الطابور (بالثواني)"
