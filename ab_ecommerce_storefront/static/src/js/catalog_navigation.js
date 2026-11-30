@@ -177,8 +177,12 @@ export class AbStorefrontCatalogNavigation extends Interaction {
             this.resetLoading();
             this.pending = null;
             const interactions = this.services["public.interactions"];
+            const { scrollX, scrollY } = window;
             interactions.stopInteractions(this.el);
             this.grid.replaceWith(next);
+            if (!push) {
+                window.scrollTo({ left: scrollX, top: scrollY, behavior: "instant" });
+            }
             await interactions.startInteractions(this.el);
             for (const card of next.querySelectorAll(".ab-storefront-product-card")) {
                 const selection = selections.get(card.querySelector("[name='product_id']")?.value);

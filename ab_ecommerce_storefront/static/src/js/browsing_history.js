@@ -434,17 +434,21 @@ export class AbStorefrontBrowsingHistorySurface extends Interaction {
         await this.syncLocalHistory();
         const productIds = localProductIds();
         const excludeIds = this.getExcludeIds();
+        let scrollPosition;
         try {
             const response = await this.waitFor(rpc("/ab/storefront/browsing-history/cards", {
                 product_ids: productIds,
                 limit: this.getLimit(),
                 exclude_ids: excludeIds,
             }));
+            scrollPosition = { left: window.scrollX, top: window.scrollY, behavior: "instant" };
             this.renderHistory(response || {});
         } catch {
+            scrollPosition = { left: window.scrollX, top: window.scrollY, behavior: "instant" };
             this.renderError();
         } finally {
             this.setLoading(false);
+            window.scrollTo(scrollPosition);
         }
     }
 
