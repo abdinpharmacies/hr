@@ -53,6 +53,87 @@ class TestStorefrontOffers(TransactionCase):
         order._auto_apply_rewards()
         return order
 
+    def legacy_program(self, website=None):
+        website = website or self.website
+        programs = self.env["loyalty.program"]
+        product = self.product if website == self.website else self.env["product.product"].create({
+            "name": "Other company legacy offer product", "company_id": website.company_id.id,
+        })
+        return programs.create(programs._ab_sheet_values(
+            "Legacy imported offer", website, product.ids,
+            f"legacy-delete-{website.id}", 2, 1, 50, 0, 10, False, False,
+        ))
+
+    def test_delete_legacy_sheet_overview_preserves_coupons_and_confirmed_order(self):
+        program = self.legacy_program()
+        order = self.cart()
+        self.assertTrue(order.order_line.filtered("is_reward_line"))
+        order.action_confirm()
+        coupons = self.env["loyalty.card"].search([("program_id", "=", program.id)])
+        self.assertTrue(coupons)
+        lines = order.order_line
+        fields = ["price_unit", "discount", "product_uom_qty", "price_subtotal", "price_total", "reward_id"]
+        before = lines.read(fields)
+        total = order.amount_total
+        overview = self.env["ab_storefront_offer_overview"].browse(program.id * 3 + 1)
+        self.assertEqual(overview.source, "sheet")
+        overview.with_user(self.manager).unlink()
+        self.env.flush_all()
+        self.env.invalidate_all()
+        self.assertTrue(program.exists())
+        self.assertFalse(program.active)
+        self.assertTrue(program.ab_storefront_offer_deleted)
+        self.assertEqual(coupons.exists(), coupons)
+        self.assertEqual(coupons.program_id, program)
+        self.assertEqual(order.state, "sale")
+        self.assertEqual(order.order_line, lines)
+        self.assertEqual(lines.read(fields), before)
+        self.assertEqual(order.amount_total, total)
+        self.assertFalse(overview.exists())
+        with self.assertRaises(ValidationError):
+            program.write({"active": True})
+        self.assertFalse(self.cart().order_line.filtered("is_reward_line"))
+
+    def test_delete_mixed_manual_and_legacy_overview(self):
+        offer = self.offer()
+        program = self.legacy_program()
+        coupon = self.env["loyalty.card"].create({"program_id": program.id, "partner_id": self.partner.id})
+        overview = self.env["ab_storefront_offer_overview"].browse([offer.id * 3, program.id * 3 + 1])
+        overview.with_user(self.manager).unlink()
+        self.assertFalse(offer.exists())
+        self.assertFalse(overview.exists())
+        self.assertTrue(program.exists())
+        self.assertTrue(coupon.exists())
+        self.assertFalse(program.active)
+        self.assertTrue(program.ab_storefront_offer_deleted)
+
+    def test_delete_legacy_sheet_overview_denies_roles_and_other_company(self):
+        program = self.legacy_program()
+        overview = self.env["ab_storefront_offer_overview"].browse(program.id * 3 + 1)
+        for user in (self.restricted, self.call_center, self.portal):
+            with self.subTest(user=user.login), self.assertRaises(AccessError):
+                overview.with_user(user).unlink()
+        self.assertTrue(program.active)
+        self.assertFalse(program.ab_storefront_offer_deleted)
+        company = self.env["res.company"].create({"name": "Legacy offer other company"})
+        website = self.env["website"].create({"name": "Legacy offer other website", "company_id": company.id})
+        foreign = self.legacy_program(website)
+        foreign_overview = self.env["ab_storefront_offer_overview"].browse(foreign.id * 3 + 1)
+        with self.assertRaises(AccessError):
+            foreign_overview.with_user(self.manager).unlink()
+        self.assertTrue(foreign.active)
+        self.assertFalse(foreign.ab_storefront_offer_deleted)
+
+    def test_delete_legacy_sheet_rejects_ordinary_product_as_reward_service(self):
+        program = self.legacy_program()
+        program.reward_ids.discount_line_product_id = self.product
+        overview = self.env["ab_storefront_offer_overview"].browse(program.id * 3 + 1)
+        with self.assertRaises(UserError):
+            overview.with_user(self.manager).unlink()
+        self.assertTrue(program.active)
+        self.assertFalse(program.ab_storefront_offer_deleted)
+        self.assertTrue(self.product.active)
+
     def test_delete_price_offer_as_designer(self):
         offer = self.offer()
         rules = offer.price_rule_ids

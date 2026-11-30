@@ -84,6 +84,10 @@ class StorefrontOfferOverview(models.Model):
             if not records:
                 continue
             if source == "sheet":
-                records.write({"active": False})
-            records.unlink()
+                for program in records:
+                    wizard = self.env["ab_storefront_offer_sheet"].new({"website_id": program.website_id.id})
+                    wizard._set_stock_review_program_active(program, False)
+                records.write({"ab_storefront_offer_deleted": True})
+            else:
+                records.unlink()
         return True
