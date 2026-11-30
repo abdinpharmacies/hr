@@ -108,7 +108,7 @@
         <record id="rule_ab_fixed_asset_assets_inventory_all_branch_read" model="ir.rule">
             <field name="name">rule_ab_fixed_asset_assets_inventory_all_branch_read</field>
             <field name="model_id" ref="model_ab_fixed_asset_assets_inventory"/>
-            <field name="groups" eval="[(4, ref('group_ab_fixed_asset_accountant')), (4, ref('group_ab_fixed_asset_manager')), (4, ref('base.group_system'))]"/>
+            <field name="groups" eval="[(4, ref('ab_accounting.group_ab_accounting_accountant')), (4, ref('group_ab_fixed_asset_accountant')), (4, ref('group_ab_fixed_asset_manager')), (4, ref('base.group_system'))]"/>
             <field name="domain_force">[]</field>
             <field name="perm_write" eval="0"/>
             <field name="perm_create" eval="0"/>
