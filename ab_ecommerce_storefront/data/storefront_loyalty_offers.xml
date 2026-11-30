@@ -161,23 +161,6 @@
         <field name="required_points">1</field>
     </record>
 
-    <function model="loyalty.rule" name="write">
-        <value model="loyalty.rule" search="[('id', '=', ref('ab_ecommerce_storefront.loyalty_rule_personal_care_discount'))]"/>
-        <value eval="{'product_tag_id': False, 'product_domain': &quot;[('product_tmpl_id.default_code', 'in', ['AB-WEB-005', 'AB-WEB-006'])]&quot;}"/>
-    </function>
-    <function model="loyalty.reward" name="write">
-        <value model="loyalty.reward" search="[('id', '=', ref('ab_ecommerce_storefront.loyalty_reward_personal_care_discount'))]"/>
-        <value eval="{'discount_product_tag_id': False, 'discount_product_domain': &quot;[('product_tmpl_id.default_code', 'in', ['AB-WEB-005', 'AB-WEB-006'])]&quot;}"/>
-    </function>
-    <function model="loyalty.rule" name="write">
-        <value model="loyalty.rule" search="[('id', '=', ref('ab_ecommerce_storefront.loyalty_rule_baby_buy_two_get_one'))]"/>
-        <value eval="{'product_tag_id': False, 'product_domain': &quot;[('product_tmpl_id.default_code', 'in', ['AB-WEB-013', 'AB-WEB-014'])]&quot;}"/>
-    </function>
-    <function model="loyalty.rule" name="write">
-        <value model="loyalty.rule" search="[('id', '=', ref('ab_ecommerce_storefront.loyalty_rule_beauty_points'))]"/>
-        <value eval="{'product_tag_id': False, 'product_domain': &quot;[('product_tmpl_id.default_code', 'in', ['AB-WEB-011', 'AB-WEB-012'])]&quot;}"/>
-    </function>
-
     <function model="product.template" name="write">
         <value model="product.template" search="[('id', '=', ref('loyalty.gift_card_product_50_product_template'))]"/>
         <value eval="{'is_published': True, 'website_sequence': 160}"/>
