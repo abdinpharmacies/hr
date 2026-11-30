@@ -31,7 +31,7 @@
                     </div>
                 </header>
 
-                <EditorSiteMap t-if="state.view === 'sitemap'" nodes="state.siteMap.nodes" onOpen.bind="openSiteMapPage" onBack.bind="backToLibrary"/>
+                <EditorSiteMap t-if="state.view === 'sitemap'" nodes="state.siteMap.nodes" previewCache="siteMapPreviewCache" cacheScope="siteMapCacheScope" onOpen.bind="openSiteMapPage" onBack.bind="backToLibrary"/>
 
                 <div t-if="state.view === 'library'" class="ab_editor__library" t-key="'library'">
                     <div class="ab_editor__library-hero">

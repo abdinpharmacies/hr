@@ -2352,3 +2352,15 @@ msgstr "تصميم تخطيط الصفحة"
 #: code:addons/ab_ecommerce_editor/static/src/section_builder.js:0
 msgid "Keep a single copy of each linked section."
 msgstr "احتفظ بنسخة واحدة من كل قسم مرتبط."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/site_map.xml:0
+msgid "Refresh previews"
+msgstr "تحديث المعاينات"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/site_map.xml:0
+msgid "Previews are cached for five minutes. Refresh to load current pages."
+msgstr "تُحفظ المعاينات مؤقتًا لمدة خمس دقائق. حدّثها لعرض الصفحات الحالية."

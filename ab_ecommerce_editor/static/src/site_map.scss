@@ -16,7 +16,7 @@
     &__map-open:hover { background: var(--ae-ground); }
     &__map-open:focus-visible, &__map-links button:focus-visible { outline: 3px solid var(--ae-blue); outline-offset: 3px; }
     &__map-preview { display: block; position: relative; height: 188px; background: #fff; overflow: hidden; border-bottom: 1px solid var(--ae-border); pointer-events: none; }
-    &__map-preview iframe { position: absolute; inset: 0; width: 1200px; height: 752px; transform: scale(.25); transform-origin: top left; border: 0; pointer-events: none; }
+    &__map-preview iframe { position: absolute; top: 0; left: 0; width: 1200px; height: 752px; transform: scale(.25); transform-origin: top left; border: 0; pointer-events: none; }
     &__map-placeholder { display: grid; position: absolute; inset: 0; place-items: center; background: var(--ae-ground); color: var(--ae-muted); z-index: 1; font-size: 13px; }
     &__map-title { display: flex; justify-content: space-between; gap: 8px; padding: 12px 16px 4px; }
     &__map-open small { display: block; padding-inline: 16px; color: var(--ae-muted); overflow: hidden; text-overflow: ellipsis; }

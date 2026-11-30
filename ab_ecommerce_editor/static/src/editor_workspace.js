@@ -61,6 +61,7 @@ export class EditorWorkspace extends Component {
     setup() {
         this.orm = useService("orm");
         this.previewStyles = "";
+        this.siteMapPreviewCache = new Map();
         onPatched(() => this.refreshNativePreviews());
         this.dialog = useService("dialog");
         this.notification = useService("notification");
@@ -114,6 +115,7 @@ export class EditorWorkspace extends Component {
         onWillUnmount(() => {
             if (this.layoutTimer) this.saveLayout(true);
             this.destroyed = true;
+            this.siteMapPreviewCache.clear();
             this.stageObserver.disconnect();
             for (const { observer } of this.nativeObservers.values()) observer.disconnect();
             this.nativeObservers.clear();
@@ -393,6 +395,10 @@ export class EditorWorkspace extends Component {
 
     get filteredDocuments() {
         return this.state.documents.filter((document) => document.website_id[0] === this.state.websiteId && (this.state.filter === "all" || document.kind === this.state.filter));
+    }
+
+    get siteMapCacheScope() {
+        return JSON.stringify([this.state.websiteId, user.userId, user.context]);
     }
 
     get filteredTemplates() { return this.state.templates.filter((template) => template.website_id[0] === this.state.websiteId); }
@@ -1133,6 +1139,7 @@ export class EditorWorkspace extends Component {
                 await this.orm.write("ab_ecommerce_editor_template", [this.state.templateId], {
                     name: this.state.draft.name, blocks: clone(this.state.draft.blocks_en || []), design_tokens: clone(this.state.draft.design_tokens || {}),
                 });
+                this.siteMapPreviewCache.clear();
                 this.savedDraftSnapshot = snapshot;
                 this.refreshDirty();
                 await this.loadLibrary();
@@ -1149,6 +1156,7 @@ export class EditorWorkspace extends Component {
             const values = Object.fromEntries(EDITABLE_FIELDS.map((field) => [field, this.state.draft[field]]));
             values.website_id = Array.isArray(values.website_id) ? values.website_id[0] : values.website_id;
             const saved = await this.orm.call("ab_ecommerce_editor_document", "save_draft", [[this.state.currentId], values, this.state.draft.draft_token]);
+            this.siteMapPreviewCache.clear();
             this.state.draft.write_date = saved.write_date;
             this.state.draft.draft_token = saved.draft_token;
             this.state.draft.state = saved.state;
@@ -1204,6 +1212,7 @@ export class EditorWorkspace extends Component {
     }
 
     async reloadCurrent() {
+        this.siteMapPreviewCache.clear();
         const id = this.state.currentId;
         this.state.dirty = false;
         await this.loadLibrary();

@@ -1,13 +1,33 @@
 /** @odoo-module **/
 
-import { Component, useState } from "@odoo/owl";
+import { Component, onMounted, onWillUnmount, useRef, useState } from "@odoo/owl";
 
 export class EditorSiteMap extends Component {
     static template = "ab_ecommerce_editor.SiteMap";
-    static props = { nodes: Array, onOpen: Function, onBack: Function };
+    static props = { nodes: Array, onOpen: Function, onBack: Function, previewCache: Map, cacheScope: String };
 
     setup() {
-        this.state = useState({ source: "/", links: {}, loaded: {}, failed: {} });
+        this.root = useRef("map");
+        this.state = useState({ source: "/", links: {}, loaded: {}, failed: {}, requested: {}, html: {}, generation: 0 });
+        this.visible = new Set();
+        this.active = null;
+        this.destroyed = false;
+        onMounted(() => {
+            this.observer = new IntersectionObserver((entries) => {
+                for (const entry of entries) {
+                    const url = entry.target.dataset.url;
+                    if (entry.isIntersecting) this.visible.add(url);
+                    else this.visible.delete(url);
+                }
+                this.loadVisible();
+            }, { root: this.root.el });
+            for (const card of this.root.el.querySelectorAll("[data-url]")) this.observer.observe(card);
+        });
+        onWillUnmount(() => {
+            this.destroyed = true;
+            this.observer?.disconnect();
+            clearTimeout(this.active?.timer);
+        });
     }
 
     get nodes() {
@@ -38,33 +58,100 @@ export class EditorSiteMap extends Component {
         return this.nodes.filter((target) => (this.state.links[node.url] || []).includes(target.url));
     }
 
+    cacheKey(node) {
+        return JSON.stringify([this.props.cacheScope, node.preview_url, node.document_id]);
+    }
+
+    loadVisible() {
+        if (this.destroyed || this.active) return;
+        const node = this.nodes.find((item) => this.visible.has(item.url) && !this.state.requested[item.url]);
+        if (!node) return;
+        const key = this.cacheKey(node);
+        const cached = this.props.previewCache.get(key);
+        if (cached && Date.now() - cached.created < 300000) {
+            this.state.html[node.url] = cached.html;
+            this.state.links[node.url] = cached.links;
+        } else {
+            this.props.previewCache.delete(key);
+        }
+        this.active = { url: node.url, timer: setTimeout(() => this.failPreview(node), 20000) };
+        this.state.requested[node.url] = true;
+    }
+
+    finishPreview(node) {
+        if (this.active?.url !== node.url) return;
+        clearTimeout(this.active.timer);
+        this.active = null;
+        this.loadVisible();
+    }
+
+    failPreview(node) {
+        if (this.destroyed || this.active?.url !== node.url) return;
+        this.state.failed[node.url] = true;
+        this.finishPreview(node);
+    }
+
+    refreshPreviews() {
+        this.props.previewCache.clear();
+        clearTimeout(this.active?.timer);
+        this.active = null;
+        Object.assign(this.state, { links: {}, loaded: {}, failed: {}, requested: {}, html: {}, generation: this.state.generation + 1 });
+        this.loadVisible();
+    }
+
     previewLoaded(node, event) {
         const frame = event.currentTarget;
+        if (this.destroyed || !frame.isConnected || this.state.failed[node.url]) return;
         try {
             const doc = frame.contentDocument;
             const location = new URL(frame.contentWindow.location.href);
             if (location.href === "about:blank") return;
-            if (!doc?.body || location.origin !== window.location.origin || !doc.querySelector("#wrapwrap")) {
-                this.state.failed[node.url] = true;
+            const cached = location.href === "about:srcdoc" && this.state.html[node.url];
+            if (!doc?.body || (!cached && location.origin !== window.location.origin) || !doc.querySelector("#wrapwrap")) {
+                this.failPreview(node);
                 return;
             }
+            doc.querySelectorAll("#ab-speed-launcher, .o_frontend_to_backend_nav, .ab-storefront-page-loader").forEach((element) => element.remove());
             const normalize = (path) => path.replace(/^\/(?:ar|ar_001|en|en_US)(?=\/|$)/, "").replace(/\/$/, "") || "/";
             const links = new Set();
+            const base = cached ? doc.baseURI : location.href;
             for (const anchor of doc.querySelectorAll("a[href]")) {
-                const url = new URL(anchor.getAttribute("href"), location);
-                if (url.origin !== location.origin) continue;
+                const url = new URL(anchor.getAttribute("href"), base);
+                if (url.origin !== window.location.origin) continue;
                 const normalized = normalize(url.pathname);
                 const path = normalized === "/shop/category" && url.searchParams.get("deal") === "discount" ? "/shop/offers" : { "/offers": "/shop/offers", "/categories": "/shop/category" }[normalized] || normalized;
                 if (path !== node.url && this.props.nodes.some((target) => target.url === path)) links.add(path);
             }
+            if (!doc.getElementById("ae-map-preview-style")) {
+                const style = doc.createElement("style");
+                style.id = "ae-map-preview-style";
+                style.textContent = "html,body{overflow:hidden!important}header.o_main_navbar,.o_frontend_to_backend_nav{display:none!important}*,*::before,*::after{animation:none!important;transition:none!important}";
+                doc.head.appendChild(style);
+            }
+            for (const image of doc.querySelectorAll("img")) {
+                if (image.getBoundingClientRect().top < 752) image.loading = "eager";
+            }
             this.state.links[node.url] = [...links];
             this.state.loaded[node.url] = true;
             this.state.failed[node.url] = false;
-            const style = doc.createElement("style");
-            style.textContent = "html,body{overflow:hidden!important}header.o_main_navbar,.o_frontend_to_backend_nav{display:none!important}*,*::before,*::after{animation:none!important;transition:none!important}";
-            doc.head.appendChild(style);
+            if (!cached) {
+                const snapshot = doc.documentElement.cloneNode(true);
+                snapshot.querySelectorAll("script, base, meta[http-equiv], iframe, object, embed, input, textarea, select").forEach((element) => element.remove());
+                const baseElement = doc.createElement("base");
+                baseElement.href = location.href;
+                snapshot.querySelector("head").prepend(baseElement);
+                const html = "<!DOCTYPE html>" + snapshot.outerHTML;
+                if (html.length < 2000000) {
+                    const cache = this.props.previewCache;
+                    const key = this.cacheKey(node);
+                    cache.delete(key);
+                    while (cache.size >= 24) cache.delete(cache.keys().next().value);
+                    cache.set(key, { html, links: [...links], created: Date.now() });
+                }
+            }
+            this.finishPreview(node);
         } catch {
-            this.state.failed[node.url] = true;
+            this.failPreview(node);
         }
     }
 }
