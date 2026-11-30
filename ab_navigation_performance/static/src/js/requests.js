@@ -18,10 +18,10 @@ export function observeRequests(scope, onError) {
                 const startedAt = performance.timeOrigin + entry.startTime;
                 if (startedAt < control.startedAt || !Number.isFinite(entry.duration) || entry.duration < 0) continue;
                 const url = new URL(entry.name, location.href);
-                if (url.origin !== location.origin || url.pathname.replace(/\/$/, "").endsWith("/ab/performance")) continue;
+                if (url.origin !== location.origin || url.pathname.includes("/ab/monitoring/") || url.pathname.replace(/\/$/, "").endsWith("/ab/performance")) continue;
                 rows.push({
                     id: uniqueId(), phase: control.phase, run: control.run, started_at: startedAt,
-                    page: safePath(url.pathname), source_page: safePath(location.pathname),
+                    page: safePath(url.pathname, url.searchParams), source_page: safePath(location.pathname, new URLSearchParams(location.search)),
                     kind: entry.initiatorType, duration_ms: Math.round(entry.duration),
                     ttfb_ms: entry.responseStart > 0 ? Math.round(Math.max(0, entry.responseStart - entry.startTime)) : null,
                     status: entry.responseStatus || null,

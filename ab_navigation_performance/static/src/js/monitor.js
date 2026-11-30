@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import { prefix, readControl, setControl, readRows, readRequests, clearRows, comparisons, endpointSummaries } from "@ab_navigation_performance/js/core";
+import { prefix, readControl, setControl, readRows, readRequests, clearRows, safePath, comparisons, distribution, endpointSummaries } from "@ab_navigation_performance/js/core";
 
 function initializeMonitor() {
     const root = document.getElementById("ab-speed-monitor");
@@ -13,6 +13,11 @@ function initializeMonitor() {
     const status = (state) => root.querySelectorAll("[data-state]").forEach((element) => { element.hidden = element.dataset.state !== state; });
     const format = (value) => typeof value === "number" && Number.isFinite(value) ? `${Math.round(value).toLocaleString()} ${labels.ms}` : "—";
     const sampleLabel = (sample) => `${sample.width}×${sample.height} · ${sample.lang} · ${labels[sample.navigation] || sample.navigation}${sample.query_key ? ` · #${sample.query_key.slice(0, 8)}` : ""}`;
+    const summary = (mean, values, times) => {
+        if (!values.length) return "—";
+        const range = [Math.min(...times), Math.max(...times)].map(value => new Date(value).toLocaleString()).join(" – ");
+        return [format(mean), ...distribution(values).map((v, i) => `p${[50,90,95,99][i]} ${format(v)}`), range].join("\n");
+    };
     const appendRow = (target, values, improvement = null) => {
         const row = root.querySelector("#ab-speed-row").content.firstElementChild.cloneNode(true);
         [...row.children].forEach((cell, index) => {
@@ -48,7 +53,7 @@ function initializeMonitor() {
             table.replaceChildren();
             groups.forEach((group) => appendRow(table, [
                 `${group.sample.page}\n${sampleLabel(group.sample)}`,
-                format(group.beforeMean), format(group.afterMean),
+                summary(group.beforeMean, group.before, group.times.before), summary(group.afterMean, group.after, group.times.after),
                 group.improvement === null ? "—" : `${group.improvement > 0 ? "+" : ""}${group.improvement.toFixed(1)}%`,
                 `${group.before.length} / ${group.after.length}`,
             ], group.improvement));
@@ -78,7 +83,21 @@ function initializeMonitor() {
             if (action === "export") {
                 const rows = readRows(scope);
                 const requests = readRequests(scope);
-                const report = { version: 2, exported_at: new Date().toISOString(), origin: location.origin, visits: rows, requests, endpoints: { before: endpointSummaries(rows, requests, "before"), after: endpointSummaries(rows, requests, "after") }, comparison: comparisons(rows, metric.value), metric: metric.value };
+                const display = row => {
+                    const {query_key, ...result} = row;
+                    for (const field of ["page", "source_page"]) {
+                        if (result[field]?.startsWith("/")) result[field] = safePath(result[field]);
+                    }
+                    return result;
+                };
+                const sanitizedVisits = rows.map(display);
+                const sanitizedRequests = requests.map(display);
+                const report = {
+                    version: 3, exported_at: new Date().toISOString(), visits: sanitizedVisits, requests: sanitizedRequests,
+                    endpoints: Object.fromEntries(["before", "after"].map(phase => [phase, endpointSummaries(sanitizedVisits, sanitizedRequests, phase)])),
+                    comparison: comparisons(rows, metric.value).map(group => ({...group, sample: display(group.sample)})),
+                    metric: metric.value,
+                };
                 const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" }));
                 const link = document.createElement("a");
                 link.href = url;

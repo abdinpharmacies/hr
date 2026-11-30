@@ -28,18 +28,28 @@ async function initializeCollector() {
     const width = window.innerWidth;
     const height = window.innerHeight;
     let observer;
-    let queryKey = "";
     const showError = () => { launcher.querySelector("[data-state='error']").hidden = false; };
     const requests = observeRequests(scope, showError);
     launcher.querySelector("[data-state='unsupported']").hidden = requests.supported;
-    if (location.search) {
+    let matchedKey;
+    const match = async () => {
+        if (matchedKey !== undefined) return;
         try {
-            const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(location.search));
-            queryKey = Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, "0")).join("");
+            const storageKey = controlKey(scope) + ":match";
+            let secret = localStorage.getItem(storageKey);
+            if (!secret) {
+                secret = uniqueId();
+                localStorage.setItem(storageKey, secret);
+            }
+            const encoder = new TextEncoder();
+            const key = await crypto.subtle.importKey("raw", encoder.encode(secret), {name: "HMAC", hash: "SHA-256"}, false, ["sign"]);
+            const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(location.pathname + location.search));
+            matchedKey = Array.from(new Uint8Array(signature), byte => byte.toString(16).padStart(2, "0")).join("");
         } catch {
-            queryKey = null;
+            matchedKey = null;
         }
-    }
+        schedule();
+    };
     const number = (value) => Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
     const save = () => {
         if (!active) return;
@@ -50,8 +60,8 @@ async function initializeCollector() {
             const fcp = performance.getEntriesByName("first-contentful-paint")[0];
             saveRow(scope, {
                 id, phase: active.phase, run: active.run, started_at: startedAt,
-                page: safePath(location.pathname),
-                query_key: queryKey, lang: document.documentElement.lang,
+                page: safePath(location.pathname, new URLSearchParams(location.search)),
+                query_key: matchedKey ?? null, lang: document.documentElement.lang,
                 width, height, dpr: window.devicePixelRatio, background: initiallyHidden,
                 navigation: restored ? "bfcache" : nav?.type || "navigate",
                 ttfb_ms: restored ? null : number(nav?.responseStart),
@@ -82,6 +92,7 @@ async function initializeCollector() {
             active = control && control.startedAt <= performance.timeOrigin ? control : null;
             observer?.disconnect();
             if (!active) return;
+            match();
             if (window.PerformanceObserver?.supportedEntryTypes?.includes("largest-contentful-paint")) {
                 observer = new PerformanceObserver((list) => {
                     lcp = list.getEntries().at(-1)?.startTime ?? lcp;

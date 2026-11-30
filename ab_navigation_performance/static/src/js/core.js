@@ -55,7 +55,31 @@ function saveRecords(scope, rows, kind, limit) {
     }
 }
 
-export const safePath = (path) => path.replace(/\/[a-f0-9-]{32,}(?=\/|$)/gi, "/:record");
+export function safePath(path, keys = new URLSearchParams()) {
+    const clean = path.replace(/^\/(ar|en|ar_001|en_US)(?=\/|$)/, "").replace(/\/$/, "");
+    if (!clean) return "home";
+    if (clean === "/shop" || /^\/shop\/page\/\d+$/.test(clean)) {
+        if (keys.has("search")) return "search";
+        if (["min_price", "max_price", "tags", "attribute_values"].some(key => keys.has(key))) return "filters";
+        return "catalog";
+    }
+    for (const name of ["cart", "checkout", "offers", "category"]) {
+        if (clean === "/shop/" + name || clean.startsWith("/shop/" + name + "/")) return name;
+    }
+    if (/^\/shop\/(?:[^/]+\/)?[^/]+-\d+$/.test(clean)) return "product";
+    if (clean === "/my" || clean.startsWith("/my/")) return "account";
+    return "other";
+}
+
+export function distribution(values) {
+    const sorted = [...values].sort((a, b) => a - b);
+    const quantile = (q, required) => {
+        if (sorted.length < required) return null;
+        const index = (sorted.length - 1) * q;
+        return sorted[Math.floor(index)] + (sorted[Math.ceil(index)] - sorted[Math.floor(index)]) * (index % 1);
+    };
+    return [quantile(.5, 2), quantile(.9, 10), quantile(.95, 20), quantile(.99, 100)];
+}
 
 export function endpointSummaries(visits, requests, phase) {
     const groups = new Map();
@@ -95,9 +119,12 @@ export function comparisons(rows, metric) {
     for (const row of rows) {
         if (row.navigation === "bfcache" || row.background || row.query_key === null) continue;
         const key = JSON.stringify([row.page, row.query_key, row.lang, row.width, row.height, row.dpr, row.navigation]);
-        if (!groups.has(key)) groups.set(key, { sample: row, before: [], after: [] });
+        if (!groups.has(key)) groups.set(key, { sample: row, before: [], after: [], times: { before: [], after: [] } });
         const value = row[metric];
-        if (typeof value === "number" && Number.isFinite(value) && value >= 0) groups.get(key)[row.phase].push(value);
+        if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
+            groups.get(key)[row.phase].push(value);
+            groups.get(key).times[row.phase].push(row.started_at);
+        }
     }
     const mean = (values) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
     return [...groups.values()].map((group) => {
