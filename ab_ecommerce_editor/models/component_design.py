@@ -76,5 +76,3 @@ def component_attributes(block):
     if declarations:
         result['style'] = ';'.join(declarations)
     return result
-
-

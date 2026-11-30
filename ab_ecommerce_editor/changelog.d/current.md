@@ -180,7 +180,7 @@ Files changed:
 - `static/src/section_builder.xml`
 - `views/editor_templates.xml`
 
-## Current changes before commit:
+## Changes included in 3dd1fb07:
 
 - Remove the speed monitor controls from Studio previews and fix blank RTL Site map crops. Cache visible Site map snapshots privately for five minutes and load fresh cards one at a time, with refresh, timeout and cleanup handling.
 - Expand imported storefront bodies into independent semantic sections. Keep nested layout regions coherent, preserve live catalog/forms and source IDs, and support removal/reinsertion, editable reusable copies, keyboard/drag movement and undo/redo.
@@ -220,3 +220,12 @@ Files changed:
 - `static/src/site_map.scss`
 - `static/src/site_map.xml`
 - `views/homepage.xml`
+
+## Current changes before commit:
+
+- Remove surplus blank lines at the end of the component design helper; behavior and translations are unchanged.
+
+Files changed:
+
+- `models/component_design.py`
+- `changelog.d/current.md`
