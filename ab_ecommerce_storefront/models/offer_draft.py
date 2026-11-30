@@ -316,9 +316,9 @@ class OfferDraft(models.Model):
         self._check_decision()
         if self.state != "draft" or self.storefront_offer_id:
             raise UserError(_("Only a pending draft can be published."))
-        if self.stock_review or self.program_id or self.env["loyalty.program"].with_context(active_test=False).search_count([
-            ("ab_sheet_key", "=", self.sheet_key), ("website_id", "=", self.website_id.id),
-            ("company_id", "=", self.company_id.id), ("ab_storefront_offer_deleted", "=", False),
+        if self.stock_review or self.program_id or self.env["ab_storefront_offer"].with_context(active_test=False).search_count([
+            ("sheet_key", "=", self.sheet_key), ("website_id", "=", self.website_id.id),
+            ("company_id", "=", self.company_id.id),
         ]):
             raise UserError(_("An offer already exists for this row. Review the existing offer."))
         evidence = self.review_evidence or self._saved_review_evidence()
@@ -420,17 +420,17 @@ class OfferDraft(models.Model):
         if self.state != "draft" or self.manual_only:
             raise UserError(_("This row requires separate offer setup."))
         if self.stock_review:
-            program = self.program_id.with_context(active_test=False)
+            program = self.storefront_offer_id.with_context(active_test=False)
             if (not program or program.company_id != self.company_id or program.website_id != self.website_id
-                    or self.sheet_key != f"stock-review:{program.ab_sheet_key}"
-                    or len(program.rule_ids) != 1 or len(program.reward_ids) != 1):
+                    or self.sheet_key != f"stock-review:{program.sheet_key}"
+                    or program.offer_type != "sheet"):
                 raise UserError(_("This row requires separate offer setup."))
             program.check_access("write")
             program.lock_for_update(allow_referencing=True)
             if program.date_to and program.date_to < fields.Date.context_today(self):
                 raise UserError(_("This offer has expired."))
             persisted = program.sudo()
-            eligible = persisted.rule_ids.product_ids & persisted.reward_ids.discount_product_ids
+            eligible = persisted._qualifying_products()
             products = self.env["product.product"].with_context(active_test=True).search([
                 ("id", "in", eligible.ids), ("sale_ok", "=", True),
                 ("website_id", "in", [False, self.website_id.id]), ("company_id", "in", [False, self.company_id.id]),
@@ -438,13 +438,12 @@ class OfferDraft(models.Model):
             if set(products.ids) != set(eligible.ids):
                 raise UserError(_("The existing program needs manual review"))
             quantities = self.website_id._ab_offer_available_quantities(products)
-            issue = self.website_id._ab_offer_stock_issue(products, quantities, program.ab_sheet_group_qty)
+            issue = self.website_id._ab_offer_stock_issue(products, quantities, program.sheet_group_qty)
             if issue:
                 raise UserError(issue)
             self.website_id._ab_publish_offer_products(products)
-            wizard = self.env["ab_storefront_offer_sheet"].new({"website_id": self.website_id.id})
-            wizard._set_stock_review_program_active(program, True)
-            super().write({"state": "applied", "storefront_offer_id": program.ab_storefront_offer_id.id})
+            program.write({"active": True})
+            super().write({"state": "applied"})
             return
         if not self.date_from or not self.date_to or self.date_from > self.date_to or not self.product_ids:
             raise UserError(_("Set a valid period and select the eligible products."))
@@ -455,9 +454,9 @@ class OfferDraft(models.Model):
                 or (self.discount_mode == "fixed" and self.fixed_price <= 0)):
             raise UserError(_("Check the quantities and the active discount value."))
         self._check_products()
-        if self.env["loyalty.program"].with_context(active_test=False).search_count([
+        if self.env["ab_storefront_offer"].with_context(active_test=False).search_count([
             ("website_id", "=", self.website_id.id), ("company_id", "=", self.company_id.id),
-            ("ab_sheet_key", "=", self.sheet_key), ("ab_storefront_offer_deleted", "=", False),
+            ("sheet_key", "=", self.sheet_key),
         ]):
             raise UserError(_("An offer already exists for this row. Review the existing offer."))
         quantities = self.website_id._ab_offer_available_quantities(self.product_ids)
@@ -474,6 +473,5 @@ class OfferDraft(models.Model):
                "start": self.date_from, "end": self.date_to, "bundle": self.group_qty,
                "units": self.discount_qty, "rate": self.rate, "fixed": self.fixed_price}
         wizard = self.env["ab_storefront_offer_sheet"].new({"website_id": self.website_id.id})
-        program = wizard._create_program(row, self.product_ids.ids, self.priority)
-        super().write({"state": "applied", "program_id": program.id,
-                       "storefront_offer_id": program.ab_storefront_offer_id.id})
+        offer = wizard._create_offer(row, self.product_ids.ids, self.priority)
+        super().write({"state": "applied", "storefront_offer_id": offer.id})

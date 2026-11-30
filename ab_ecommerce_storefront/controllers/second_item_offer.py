@@ -27,7 +27,7 @@ class StorefrontSecondItemOffer(http.Controller):
             "|", ("date_from", "=", False), ("date_from", "<=", today),
             "|", ("date_to", "=", False), ("date_to", ">=", today),
         ], limit=1)
-        if not offer or not offer.generated_program_ids.filtered("active"):
+        if not offer or (offer.offer_type != "sheet" and not offer.generated_program_ids.filtered("active")):
             raise UserError(request.env._("This offer is no longer available."))
         if offer in request.env["ab_storefront_offer"]._unavailable_for_customer(
             website, request.env.user.partner_id, request.cart,
@@ -286,24 +286,32 @@ class StorefrontSecondItemOffer(http.Controller):
         ):
             raise UserError(request.env._("An item in this offer is no longer available."))
         preview_sudo = self._group_preview_order(cart, products_sudo, selected)
-        points = preview_sudo._get_applicable_program_points()
-        program_sudo = offer.generated_program_ids.filtered(
-            lambda program: program.active and points.get(program, 0) >= min(program.reward_ids.mapped("required_points"), default=1)
-        )[:1]
         unavailable = {"available": False, "reason": request.env._("This selection cannot use this offer.")}
-        if not program_sudo:
-            return unavailable
-        reward_sudo = program_sudo.reward_ids.filtered("active")
-        if len(reward_sudo) != 1 or reward_sudo.reward_type != "discount":
-            return unavailable
-        coupon_sudo = request.env["loyalty.card"].sudo().new({"program_id": program_sudo.id})
-        reward_values = preview_sudo._get_reward_values_discount(reward_sudo, coupon_sudo)
-        reward_lines_sudo = preview_sudo.env["sale.order.line"].concat(*[
-            preview_sudo.env["sale.order.line"].new(dict(values, order_id=preview_sudo.id))
-            for values in reward_values
-        ])
         currency = preview_sudo.currency_id
-        saving = currency.round(-sum(reward_lines_sudo.mapped("price_total")))
+        if offer.offer_type == "sheet":
+            plan = preview_sudo._ab_direct_sheet_plan()
+            if plan.get("offer_id") != offer.id:
+                return unavailable
+            saving = plan["saving"]
+        else:
+            points = preview_sudo._get_applicable_program_points()
+            program_sudo = offer.generated_program_ids.filtered(
+                lambda program: program.active and points.get(program, 0) >= min(program.reward_ids.mapped("required_points"), default=1)
+            )[:1]
+            unavailable = {"available": False, "reason": request.env._("This selection cannot use this offer.")}
+            if not program_sudo:
+                return unavailable
+            reward_sudo = program_sudo.reward_ids.filtered("active")
+            if len(reward_sudo) != 1 or reward_sudo.reward_type != "discount":
+                return unavailable
+            coupon_sudo = request.env["loyalty.card"].sudo().new({"program_id": program_sudo.id})
+            reward_values = preview_sudo._get_reward_values_discount(reward_sudo, coupon_sudo)
+            reward_lines_sudo = preview_sudo.env["sale.order.line"].concat(*[
+                preview_sudo.env["sale.order.line"].new(dict(values, order_id=preview_sudo.id))
+                for values in reward_values
+            ])
+            currency = preview_sudo.currency_id
+            saving = currency.round(-sum(reward_lines_sudo.mapped("price_total")))
         eligible_lines_sudo = preview_sudo.order_line.filtered(lambda line: (
             not line.is_reward_line and line.product_id in products
         ))
@@ -331,7 +339,7 @@ class StorefrontSecondItemOffer(http.Controller):
         lines_sudo = preview_sudo.env["sale.order.line"]
         origins = {}
         if cart:
-            for line in cart.order_line:
+            for line in cart.order_line.filtered(lambda current: not current._ab_is_sheet_benefit()):
                 values = {name: line[name] for name in (
                     "product_id", "product_uom_id", "product_uom_qty", "price_unit", "technical_price_unit",
                     "discount", "tax_ids", "display_type", "is_delivery", "is_downpayment", "sequence",
@@ -394,7 +402,8 @@ class StorefrontSecondItemOffer(http.Controller):
             order._verify_cart_after_update()
             order._ab_check_offer_eligibility()
             if not order.order_line.filtered(lambda line: (
-                line.is_reward_line and line.reward_id.program_id in offer.generated_program_ids
+                line.ab_storefront_mix_benefit_offer_id == offer
+                or line.is_reward_line and line.reward_id.program_id in offer.generated_program_ids
             )):
                 raise UserError(request.env._("The offer could not be applied. Please try again."))
         return {"url": "/shop/cart"}

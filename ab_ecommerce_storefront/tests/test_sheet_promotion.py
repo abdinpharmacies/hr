@@ -188,8 +188,8 @@ class TestSheetPromotion(TransactionCase):
         self.assertFalse(program.active)
         replacement = self.env['ab_storefront_offer'].create(dict(values, sheet_rate=20))
         self.assertEqual(replacement.generated_program_ids, program)
-        self.assertFalse(program.ab_storefront_offer_deleted)
-        self.assertEqual(order.order_line.reward_id.program_id, program)
+        self.assertFalse(replacement.generated_program_ids)
+        self.assertFalse(order.order_line.reward_id)
         self.assertEqual(order.order_line.read(fields), before)
         self.assertEqual(order.amount_total, 400)
 
@@ -286,22 +286,95 @@ class TestSheetPromotion(TransactionCase):
                 'sheet_group_qty': 2, 'sheet_discount_qty': 1, 'sheet_rate': 50, **values,
             })
 
+    def test_direct_sheet_never_creates_loyalty_and_restores_cart(self):
+        before = self.env['loyalty.program'].search_count([])
+        offer = self.group_offer(sheet_rate=30)
+        order = self.cart([2, 2])
+        for _index in range(3):
+            self.apply_promotions(order)
+            self.assertAlmostEqual(order.amount_total, 940)
+        self.assertEqual(order.order_line.ab_storefront_mix_benefit_offer_id, offer)
+        self.assertFalse(order.order_line.reward_id)
+        self.assertFalse(order.coupon_point_ids)
+        self.assertEqual(order._ab_storefront_cart_price_breakdown()['discount'], 60)
+        self.assertEqual(order.cart_quantity, 4)
+        self.assertFalse(order.copy().order_line.filtered(lambda line: line._ab_is_sheet_benefit()))
+        self.assertEqual(self.env['loyalty.program'].search_count([]), before)
+        order.order_line.filtered(lambda line: line.product_id == self.products[1]).product_uom_qty = 1
+        self.apply_promotions(order)
+        self.assertAlmostEqual(order.amount_total, 740)
+        offer.unlink()
+        self.assertAlmostEqual(order.amount_total, 800)
+        self.assertFalse(order.order_line.ab_storefront_mix_benefit_offer_id)
+
+    def test_direct_sheet_tampered_benefit_cannot_be_confirmed(self):
+        self.group_offer(sheet_rate=30)
+        order = self.cart([1, 1])
+        self.apply_promotions(order)
+        benefit = order.order_line.filtered(lambda line: line._ab_is_sheet_benefit())
+        self.assertEqual(benefit._prepare_invoice_line()['price_unit'], -60)
+        manager = new_test_user(self.env, login='direct_sheet_amount_manager', groups='sales_team.group_sale_manager')
+        for values in ({'price_unit': -200}, {'discount': 100}, {'product_uom_qty': 10}):
+            with self.assertRaises(AccessError), self.env.cr.savepoint():
+                benefit.with_user(manager).with_context(ab_storefront_manage_offer_lines=True).write(values)
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            (order.order_line - benefit).with_user(manager).write({'product_id': benefit.product_id.id})
+        benefit.with_context(ab_storefront_manage_offer_lines=True).price_unit = -200
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            order.action_confirm()
+
+    def test_direct_sheet_preserves_baseline_and_rejects_rpc_markers(self):
+        offer = self.group_offer(sheet_rate=30)
+        order = self.cart([2])
+        line = order.order_line
+        line.discount = 10
+        self.apply_promotions(order)
+        self.assertAlmostEqual(order.amount_total, 459)
+        self.apply_promotions(order)
+        self.assertAlmostEqual(order.amount_total, 459)
+        manager = new_test_user(self.env, login='direct_sheet_rpc_manager', groups='sales_team.group_sale_manager')
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            line.with_user(manager).with_context(ab_storefront_manage_offer_lines=True).write({
+                'ab_storefront_mix_benefit_offer_id': offer.id,
+            })
+        with patch.object(type(self.env['product.pricelist.item']), '_is_discount_feature_enabled', return_value=False):
+            line.product_uom_qty = 3
+            self.apply_promotions(order)
+            self.assertAlmostEqual(order.amount_total, 729)
+        offer.active = False
+        self.apply_promotions(order)
+        self.assertAlmostEqual(order.amount_total, 810)
+
+    def test_direct_sheet_confirmation_enforces_scope_dates_and_caps(self):
+        offer = self.group_offer(sheet_rate=30, max_offer_units=3)
+        order = self.cart([1, 1])
+        self.apply_promotions(order)
+        order.action_confirm()
+        self.assertEqual(offer._sold_primary_quantity(), 2)
+        second = self.cart([1, 1])
+        self.apply_promotions(second)
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            second.action_confirm()
+        offer.active = False
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            second._ab_check_offer_eligibility()
+
+    def test_direct_sheet_other_website_cannot_use_offer(self):
+        self.group_offer(sheet_rate=30)
+        order = self.cart([1, 1])
+        other = self.website.copy({'name': 'Other direct offer website'})
+        order.website_id = other
+        self.apply_promotions(order)
+        self.assertAlmostEqual(order.amount_total, 500)
+        self.assertFalse(order.order_line.ab_storefront_mix_benefit_offer_id)
+
     def test_fixed_price_offer_can_be_corrected_to_thirty_percent_on_cheapest_of_two(self):
         offer = self.group_offer(sheet_group_qty=1, sheet_rate=100, sheet_fixed_price=190)
-        program = offer.generated_program_ids
-        rule = program.rule_ids
-        reward = program.reward_ids
         with patch.object(type(self.website), '_ab_offer_available_quantities',
                           return_value={product.id: 100 for product in self.products[:2]}):
             offer.write({'sheet_group_qty': 2, 'sheet_discount_qty': 1,
                          'sheet_rate': 30, 'sheet_fixed_price': 0})
-        self.assertEqual(offer.generated_program_ids, program)
-        self.assertEqual(program.rule_ids, rule)
-        self.assertEqual(program.reward_ids, reward)
-        self.assertEqual(rule.minimum_qty, 2)
-        self.assertEqual(reward.discount, 30)
-        self.assertEqual(reward.discount_applicability, 'cheapest')
-        self.assertEqual(program.ab_sheet_fixed_price, 0)
+        self.assertFalse(offer.generated_program_ids)
         for quantities, expected in [([1], 300), ([1, 1], 440), ([2], 510), ([2, 2], 940)]:
             with self.subTest(quantities=quantities):
                 order = self.cart(quantities)
@@ -322,7 +395,7 @@ class TestSheetPromotion(TransactionCase):
                     form.sheet_rate = 50
                 form.sheet_fixed_price = 190
             self.assertEqual(offer.sheet_discount_mode, 'fixed')
-            self.assertEqual(offer.generated_program_ids.reward_ids.discount, 100)
+            self.assertFalse(offer.generated_program_ids)
             fixed_order = self.cart([1, 1])
             self.apply_promotions(fixed_order)
             self.assertAlmostEqual(fixed_order.amount_total, 490)
@@ -335,7 +408,7 @@ class TestSheetPromotion(TransactionCase):
             self.assertEqual(offer.sheet_discount_mode, 'percent')
             offer.write({'sheet_discount_mode': 'percent', 'sheet_fixed_price': 190, 'sheet_rate': 30})
             self.assertFalse(offer.sheet_fixed_price)
-            self.assertEqual(offer.generated_program_ids.reward_ids.discount, 30)
+            self.assertFalse(offer.generated_program_ids)
             percent_order = self.cart([1, 1])
             self.apply_promotions(percent_order)
             self.assertAlmostEqual(percent_order.amount_total, 440)
@@ -352,8 +425,8 @@ class TestSheetPromotion(TransactionCase):
                                                    'price_unit': 300, 'product_uom_qty': 1})]})
         self.apply_promotions(order)
         self.assertEqual(order.amount_total, 450)
-        self.assertEqual(sum(order.order_line.filtered(lambda line: not line.is_reward_line).mapped('product_uom_qty')), 2)
-        order.order_line.filtered(lambda line: not line.is_reward_line)[0].product_uom_qty = 3
+        self.assertEqual(sum(order.order_line.filtered(lambda line: not line.is_reward_line and not line._ab_is_sheet_benefit()).mapped('product_uom_qty')), 2)
+        order.order_line.filtered(lambda line: not line.is_reward_line and not line._ab_is_sheet_benefit())[0].product_uom_qty = 3
         self.apply_promotions(order)
         self.assertEqual(order.amount_total, 1050)
 
@@ -486,9 +559,11 @@ class TestSheetPromotion(TransactionCase):
                 controller.preview_offer(offer.id, self.products[2].id, 1,
                     [{'product_id': self.products[0].id, 'quantity': 1}])
 
-    def test_group_preview_taxed_percentage_and_fixed_price_match_cart(self):
+    def test_group_preview_preserves_website_tax_policy(self):
         tax = self.env['account.tax'].create({
             'name': 'Preview VAT', 'amount': 10, 'amount_type': 'percent', 'type_tax_use': 'sale',
+            'country_id': (self.company.account_fiscal_country_id or self.env.ref('base.eg')).id,
+            'tax_group_id': self.env['account.tax.group'].create({'name': 'Preview VAT group', 'company_id': self.company.id}).id,
             'company_id': self.company.id, 'price_include_override': 'tax_excluded',
         })
         self.products[:2].taxes_id = [Command.set(tax.ids)]
@@ -509,7 +584,9 @@ class TestSheetPromotion(TransactionCase):
                 self.apply_promotions(order)
                 self.assertTrue(preview['available'])
                 self.assertAlmostEqual(preview['total'], order.amount_total, places=2)
-                self.assertAlmostEqual(preview['saving'], -sum(order.order_line.filtered('is_reward_line').mapped('price_total')), places=2)
+                self.assertFalse(order.order_line.tax_ids)
+                self.assertAlmostEqual(preview['saving'], -sum(order.order_line.filtered(
+                    lambda line: line._ab_is_sheet_benefit()).mapped('price_total')), places=2)
 
     def test_group_preview_uses_existing_quantity_and_rejects_other_website_cart(self):
         offer = self.group_offer(sheet_rate=30)
@@ -885,7 +962,7 @@ class TestOfferGroupPicker(HttpCase):
         self.env.invalidate_all()
         order = self.env['sale.order'].search([('order_line.product_id', 'in', products.ids)])
         self.assertEqual(len(order), 1)
-        paid = order.order_line.filtered(lambda line: not line.is_reward_line)
+        paid = order.order_line.filtered(lambda line: not line.is_reward_line and not line._ab_is_sheet_benefit())
         self.assertEqual(len(paid), 2)
         self.assertEqual(sum(paid.mapped('product_uom_qty')), 2)
         self.assertEqual(order.order_line.reward_id.program_id, offer.generated_program_ids)

@@ -92,16 +92,16 @@ class OfferSheet(models.TransientModel):
         brands = defaultdict(list)
         for brand in self.env["ab_product_company"].with_context(active_test=False).search_fetch([], ["name", "active"]):
             brands[_normalized(brand.name)].append(brand)
-        installed = self.env["loyalty.program"].with_context(active_test=False).search([
+        installed = self.env["ab_storefront_offer"].with_context(active_test=False).search([
             ("website_id", "=", self.website_id.id), ("company_id", "=", self.env.company.id),
-            ("ab_sheet_key", "!=", False), ("ab_storefront_offer_deleted", "=", False)])
-        existing = {program.ab_sheet_key: program for program in installed}
+            ("sheet_key", "!=", False), ("offer_type", "=", "sheet")])
+        existing = {offer.sheet_key: offer for offer in installed}
         today = fields.Date.context_today(self)
         keys = {row["key"] for row in sheet["offers"]}
         current = installed.filtered(lambda p: p.active and (not p.date_to or p.date_to >= today)
-                                      and p.ab_sheet_key in keys)
+                                      and p.sheet_key in keys)
         eligible_by_key = {
-            p.ab_sheet_key: p.rule_ids.filtered("active").product_ids & p.reward_ids.filtered("active").discount_product_ids
+            p.sheet_key: p._qualifying_products()
             for p in current.sudo()
         }
         existing_products = products.browse({pid for members in eligible_by_key.values() for pid in members.ids})
@@ -174,18 +174,18 @@ class OfferSheet(models.TransientModel):
             if not picked and not reasons:
                 reasons.append(_("No matching store products"))
             key = row["key"]
-            program = existing.get(key)
+            offer = existing.get(key)
             pending = set(picked)
             already_imported = False
-            if program:
-                imported_ids = set(program.ab_sheet_imported_product_ids.ids)
+            if offer:
+                imported_ids = set(offer._qualifying_products().ids)
                 pending.difference_update(imported_ids)
                 if imported_ids.difference(picked):
                     reasons.append(_("The existing program needs manual review"))
                 elif not pending:
                     already_imported = True
                     reasons.append(_("Already imported"))
-                elif not program.active or len(program.rule_ids) != 1 or len(program.reward_ids) != 1:
+                elif not offer.active:
                     reasons.append(_("The existing program needs manual review"))
             eligible = scoped_products & eligible_by_key.get(key, products.browse())
             existing_issue = ""
@@ -193,37 +193,37 @@ class OfferSheet(models.TransientModel):
                 if set(eligible.ids) != set(eligible_by_key[key].ids):
                     existing_issue = _("The existing program needs manual review")
                 else:
-                    existing_issue = self.website_id._ab_offer_stock_issue(eligible, quantities, program.ab_sheet_group_qty)
-            proposed = (eligible | products.browse(pending)) if program else products.browse(picked)
+                    existing_issue = self.website_id._ab_offer_stock_issue(eligible, quantities, offer.sheet_group_qty)
+            proposed = (eligible | products.browse(pending)) if offer else products.browse(picked)
             stock_issue = existing_issue
             if not stock_issue and proposed:
-                stock_issue = self.website_id._ab_offer_stock_issue(proposed, quantities, program.ab_sheet_group_qty if program else row["bundle"])
+                stock_issue = self.website_id._ab_offer_stock_issue(proposed, quantities, offer.sheet_group_qty if offer else row["bundle"])
             if stock_issue:
                 details.append(stock_issue)
                 reasons.append(stock_issue)
             evidence = draft_source_evidence(row, sheet, product_problems) if reasons or review else {}
             if stock_issue:
                 evidence["stock_issue"] = stock_issue
-            if program and not already_imported and reasons:
-                evidence["existing_program"] = program.name
+            if offer and not already_imported and reasons:
+                evidence["existing_program"] = offer.name
             state = (self.website_id.id, picked, details, reasons, review, sorted(pending), sorted(eligible.ids),
-                     (program.ab_sheet_priority, program.ab_sheet_group_qty) if program else False)
+                     (offer.sheet_priority, offer.sheet_group_qty) if offer else False)
             fingerprint = hashlib.sha256(repr(state).encode()).hexdigest()
             entries[key] = dict(row=row, evidence=evidence, products=picked, details="\n".join(details), review=review,
-                                reason=" / ".join(reasons), signature=fingerprint, existing=program, pending=pending, already_imported=already_imported,
+                                reason=" / ".join(reasons), signature=fingerprint, existing=offer, pending=pending, already_imported=already_imported,
                                 eligible=eligible, existing_stock_issue=existing_issue)
         brand_text = "\n".join(f"{name} ({len(items)}) — {', '.join(sorted(items))}"
                                for name, items in sorted(brand_summary.items()))
         brand_signature = hashlib.sha256(repr(sorted(
             (name, sorted(ids)) for name, ids in brand_products.items()
         )).encode()).hexdigest()
-        other_programs = installed.filtered(lambda program: program.active and program.ab_sheet_key not in entries)
-        return entries, brands, brand_products, brand_text, brand_signature, other_programs
+        other_offers = installed.filtered(lambda offer: offer.active and offer.sheet_key not in entries)
+        return entries, brands, brand_products, brand_text, brand_signature, other_offers
 
     def action_preview(self):
         self._check_scope()
         payload = self._uploaded_file()
-        entries, _brands, _products, summary, signature, other_programs = self._snapshot(payload)
+        entries, _brands, _products, summary, signature, other_offers = self._snapshot(payload)
         self.write({"brand_summary": summary, "brand_signature": signature, "preview_digest": hashlib.sha256(payload).hexdigest()})
         saved = self.env["ab_storefront_offer_draft"].search([
             ("website_id", "=", self.website_id.id), ("sheet_key", "in", list(entries)),
@@ -238,13 +238,13 @@ class OfferSheet(models.TransientModel):
             for other in entries.values():
                 if other is entry or entry["reason"]:
                     continue
-                program = other["existing"]
-                if program:
-                    if not program.active:
+                offer = other["existing"]
+                if offer:
+                    if not offer.active:
                         continue
-                    from_date = fields.Date.to_string(program.date_from) or ""
-                    to_date = fields.Date.to_string(program.date_to) or "9999-12-31"
-                    product_ids = program.rule_ids.product_ids.ids
+                    from_date = fields.Date.to_string(offer.date_from) or ""
+                    to_date = fields.Date.to_string(offer.date_to) or "9999-12-31"
+                    product_ids = offer._qualifying_products().ids
                 elif not other["reason"]:
                     from_date, to_date = other["row"]["start"], other["row"]["end"]
                     product_ids = other["products"]
@@ -253,11 +253,11 @@ class OfferSheet(models.TransientModel):
                 if start <= to_date and end >= from_date and not entry["products"].keys().isdisjoint(product_ids):
                     overlaps.append(other["row"]["source"])
             if not entry["reason"]:
-                for program in other_programs:
-                    if (not program.date_from or fields.Date.to_string(program.date_from) <= end) and (
-                        not program.date_to or fields.Date.to_string(program.date_to) >= start
-                    ) and not entry["products"].keys().isdisjoint(program.rule_ids.product_ids.ids):
-                        overlaps.append(program.name)
+                for offer in other_offers:
+                    if (not offer.date_from or fields.Date.to_string(offer.date_from) <= end) and (
+                        not offer.date_to or fields.Date.to_string(offer.date_to) >= start
+                    ) and not entry["products"].keys().isdisjoint(offer._qualifying_products().ids):
+                        overlaps.append(offer.name)
             status = entry["reason"]
             if entry["existing_stock_issue"]:
                 status = _("Pause existing offer for review")
@@ -272,7 +272,7 @@ class OfferSheet(models.TransientModel):
                 "description": row["description"], "period": f"{start} — {end}", "result": status,
                 "details": entry["details"], "overlap": "\n".join(overlaps), "signature": entry["signature"],
                 "available": not (key in saved_by_key or entry["reason"] or entry["review"]), "matched": len(entry["products"]),
-                "priority": entry["existing"].ab_sheet_priority if entry["existing"] else 0,
+                "priority": entry["existing"].sheet_priority if entry["existing"] else 0,
             }))
         self.line_ids = commands
         return {"type": "ir.actions.act_window", "res_model": self._name, "res_id": self.id,
@@ -290,29 +290,29 @@ class OfferSheet(models.TransientModel):
         if not self.preview_digest or hashlib.sha256(payload).hexdigest() != self.preview_digest:
             raise UserError(_("The selection needs a new preview."))
         self.website_id.lock_for_update(allow_referencing=True)
-        entries, brands, brand_products, _text, signature, _other_programs = self._snapshot(payload)
+        entries, brands, brand_products, _text, signature, _other_offers = self._snapshot(payload)
         draft_model = self.env["ab_storefront_offer_draft"]
         drafts = draft_model.search([("website_id", "=", self.website_id.id), ("sheet_key", "in", list(entries))])
         known = set(drafts.mapped("sheet_key"))
         stock_drafts = draft_model.search([
             ("website_id", "=", self.website_id.id), ("stock_review", "=", True),
-            ("program_id", "in", [entry["existing"].id for entry in entries.values() if entry["existing"]]),
+            ("storefront_offer_id", "in", [entry["existing"].id for entry in entries.values() if entry["existing"]]),
         ])
-        stock_drafts_by_program = {draft.program_id.id: draft for draft in stock_drafts}
+        stock_drafts_by_offer = {draft.storefront_offer_id.id: draft for draft in stock_drafts}
         drafts |= stock_drafts
         if self.include_brands and self.brand_signature != signature and brand_products:
             raise UserError(_("The selection needs a new preview."))
         lines = {line.sheet_key: line for line in self.line_ids}
         if lines.keys() != entries.keys() or len(lines) != len(self.line_ids):
             raise UserError(_("The selection needs a new preview."))
-        programs = self.env["loyalty.program"]
+        offers = self.env["ab_storefront_offer"]
         publication_ids = set()
         assignments = defaultdict(set)
         draft_values = []
         for key, entry in entries.items():
             line = lines[key]
             existing = entry["existing"]
-            if existing and not existing.active and existing.id in stock_drafts_by_program:
+            if existing and not existing.active and existing.id in stock_drafts_by_offer:
                 continue
             if entry["existing_stock_issue"]:
                 if line.signature != entry["signature"]:
@@ -320,26 +320,24 @@ class OfferSheet(models.TransientModel):
                 values = {
                     "state": "draft", "reason": entry["existing_stock_issue"],
                     "details": entry["details"], "review_evidence": entry["evidence"],
-                    "name": existing.name, "group_qty": existing.ab_sheet_group_qty,
-                    "discount_qty": existing.ab_sheet_discount_qty, "fixed_price": existing.ab_sheet_fixed_price,
-                    "rate": existing.reward_ids.filtered("active")[:1].discount,
-                    "priority": existing.ab_sheet_priority, "date_from": existing.date_from,
+                    "name": existing.name, "group_qty": existing.sheet_group_qty,
+                    "discount_qty": existing.sheet_discount_qty, "fixed_price": existing.sheet_fixed_price,
+                    "rate": existing.sheet_rate,
+                    "priority": existing.sheet_priority, "date_from": existing.date_from,
                     "date_to": existing.date_to, "product_ids": [Command.set(entry["eligible"].ids)],
                 }
-                self._set_stock_review_program_active(existing, False)
-                stock_draft = stock_drafts_by_program.get(existing.id)
+                existing.write({"active": False})
+                stock_draft = stock_drafts_by_offer.get(existing.id)
                 if stock_draft:
                     stock_draft._reopen_stock_review(values)
                 else:
-                    draft_values.append(dict(values, website_id=self.website_id.id, program_id=existing.id,
+                    draft_values.append(dict(values, website_id=self.website_id.id, storefront_offer_id=existing.id,
                                              sheet_key=f"stock-review:{key}", stock_review=True,
                                              source=f"{self.filename or ''} · {entry['row']['source']}"))
                 continue
             if entry["already_imported"]:
                 publication_ids.update(entry["eligible"].ids)
-                if not existing.ab_storefront_offer_id:
-                    self._adopt_program(existing)
-                programs |= existing
+                offers |= existing
             if key in known or entry["already_imported"]:
                 continue
             if line.signature != entry["signature"] or line.priority < 0:
@@ -354,7 +352,7 @@ class OfferSheet(models.TransientModel):
                     "review_evidence": entry["evidence"],
                     "original_terms": "\n".join(filter(None, [self._offer_label(row), row["description"], f"{row['start']} — {row['end']}"])),
                     "reason": entry["reason"] or _("Review matches"), "details": entry["details"],
-                    "program_id": existing.id if existing else False,
+                    "storefront_offer_id": existing.id if existing else False,
                     "manual_only": bool(existing or {"gift", "allocation"}.intersection(row["issues"])),
                     "date_from": start, "date_to": end if not (start and end and end < start) else False,
                     "group_qty": row["bundle"], "discount_qty": row["units"],
@@ -365,12 +363,12 @@ class OfferSheet(models.TransientModel):
                 continue
             ids = sorted(entry["pending"])
             if existing:
-                owner = existing.ab_storefront_offer_id or self._adopt_program(existing)
+                owner = existing
                 owner.write({"second_product_ids": [Command.link(i) for i in ids if i != owner.product_id.id],
                              "sheet_priority": line.priority})
-                programs |= existing
+                offers |= existing
             else:
-                programs |= self._create_program(row, ids, line.priority)
+                offers |= self._create_offer(row, ids, line.priority)
             if _draft_date(row["end"]) >= fields.Date.context_today(self):
                 publication_ids.update(ids)
                 publication_ids.update(entry["eligible"].ids)
@@ -397,12 +395,12 @@ class OfferSheet(models.TransientModel):
         if pending_drafts:
             return {"type": "ir.actions.act_window", "res_model": draft_model._name, "view_mode": "list,form",
                     "name": _("Applied: %(applied)s · Awaiting review: %(pending)s",
-                              applied=len(programs), pending=len(pending_drafts)),
+                              applied=len(offers), pending=len(pending_drafts)),
                     "domain": [("id", "in", pending_drafts.ids)]}
-        if not programs:
+        if not offers:
             return {"type": "ir.actions.act_window_close"}
         return {"type": "ir.actions.act_window", "res_model": "ab_storefront_offer", "view_mode": "list,form",
-                "name": _("Imported Offers"), "domain": [("id", "in", programs.ab_storefront_offer_id.ids)]}
+                "name": _("Imported Offers"), "domain": [("id", "in", offers.ids)]}
 
     def _set_stock_review_program_active(self, program, active):
         program.ensure_one()
@@ -428,7 +426,7 @@ class OfferSheet(models.TransientModel):
         else:
             program.sudo().write({"active": active})
 
-    def _create_program(self, row, product_ids, priority):
+    def _create_offer(self, row, product_ids, priority):
         self._check_scope()
         name = f"{row['name']} · {self._offer_label(row)}"
         offer = self.env["ab_storefront_offer"].with_context({}).create({
@@ -438,25 +436,8 @@ class OfferSheet(models.TransientModel):
             "sheet_rate": row["rate"], "sheet_fixed_price": row["fixed"], "sheet_priority": priority,
             "date_from": row["start"], "date_to": row["end"],
         })
-        return offer.generated_program_ids
+        return offer
 
-    def _adopt_program(self, program):
-        self._check_scope()
-        if (program.website_id != self.website_id or program.company_id != self.env.company
-                or not program.ab_sheet_key or len(program.rule_ids) != 1 or len(program.reward_ids) != 1):
-            raise UserError(_("The existing program needs manual review"))
-        products = program.rule_ids.product_ids & program.reward_ids.discount_product_ids
-        if not products:
-            raise UserError(_("The existing program needs manual review"))
-        return self.env["ab_storefront_offer"].with_context({}).create({
-            "name": program.name, "active": program.active, "offer_type": "sheet",
-            "website_id": self.website_id.id, "product_id": products[0].id,
-            "second_product_ids": [Command.set(products[1:].ids)], "sheet_key": program.ab_sheet_key,
-            "sheet_group_qty": program.ab_sheet_group_qty, "sheet_discount_qty": program.ab_sheet_discount_qty,
-            "sheet_rate": program.reward_ids.discount, "sheet_fixed_price": program.ab_sheet_fixed_price,
-            "sheet_priority": program.ab_sheet_priority, "date_from": program.date_from, "date_to": program.date_to,
-            "carousel_slide_id": program.ab_program_slide_id.id,
-        })
 
 
 class OfferSheetLine(models.TransientModel):

@@ -971,6 +971,9 @@ class SaleOrder(models.Model):
         self.ensure_one()
         discount = 0.0
         for line in self.order_line:
+            if line._ab_is_sheet_benefit():
+                discount += max(0.0, -line.price_subtotal)
+                continue
             if line.display_type or not line.discount:
                 continue
             if "is_delivery" in line._fields and line.is_delivery:
@@ -988,7 +991,7 @@ class SaleOrder(models.Model):
             if line.is_delivery:
                 delivery_total += line.price_total
                 continue
-            if line.is_reward_line:
+            if line.is_reward_line or line._ab_is_sheet_benefit():
                 discount += max(0.0, -line.price_total)
                 continue
             if not line.product_id or line.product_uom_qty <= 0:

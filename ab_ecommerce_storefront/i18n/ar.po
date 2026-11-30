@@ -15176,6 +15176,7 @@ msgstr "عرض سعر المتجر المطبق"
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+#: code:addons/ab_ecommerce_storefront/models/direct_sheet_offer.py:0
 msgid "Applied offers are managed automatically."
 msgstr "تتم إدارة العروض المطبقة تلقائيًا."
 
@@ -16443,6 +16444,7 @@ msgstr "يتم تأكيد العرض في طلب آخر حاليًا. يُرجى
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+#: code:addons/ab_ecommerce_storefront/models/direct_sheet_offer.py:0
 msgid "This offer is no longer available for this order."
 msgstr "لم يعد هذا العرض متاحًا لهذا الطلب."
 
@@ -22817,3 +22819,8 @@ msgstr "اشتري قطعتين · الأرخص بـ%(price)s"
 #: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
 msgid "Your selected quantities complete this offer"
 msgstr "الكميات المختارة بتكمل العرض"
+
+#. module: ab_ecommerce_storefront
+#: model:product.template,name:ab_ecommerce_storefront.product_sheet_offer_discount_product_template
+msgid "Storefront Group Offer Discount"
+msgstr "خصم عرض مجموعة منتجات المتجر"

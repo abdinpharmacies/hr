@@ -390,12 +390,32 @@ class Website(models.Model):
         displayed = offers[offset:offset + limit]
         return displayed, {product.id: prices[product.id] for product in displayed}, len(offers) > offset + limit
 
+    def _ab_direct_sheet_offers(self):
+        self.ensure_one()
+        today = fields.Date.context_today(self)
+        domain = Domain([
+            ("website_id", "=", self.id), ("company_id", "=", self.company_id.id),
+            ("offer_type", "=", "sheet"), ("active", "=", True),
+            "|", ("date_from", "=", False), ("date_from", "<=", today),
+            "|", ("date_to", "=", False), ("date_to", ">=", today),
+        ])
+        try:
+            pricelist = getattr(request, "pricelist", False)
+        except RuntimeError:
+            pricelist = False
+        if (pricelist.currency_id if pricelist else self.currency_id) != self.env.ref("base.EGP"):
+            domain &= Domain("sheet_fixed_price", "=", 0)
+        excluded = self.env["ab_storefront_offer"]._unavailable_for_customer(self, self.env.user.partner_id)
+        domain &= Domain("id", "not in", excluded.ids)
+        return self.env["ab_storefront_offer"].sudo().search(domain)
+
     def _ab_storefront_offer_candidate_domain(self):
         domains = [Domain("compare_list_price", ">", 0)]
         programs = self.env["loyalty.program"].sudo().search(self._ab_storefront_offer_program_domain())
         bundle_offers = programs.ab_storefront_offer_id.filtered(
             lambda offer: offer.active and offer.offer_type in ("gift", "second_half", "mix_discount")
         )
+        bundle_offers |= self._ab_direct_sheet_offers()
         if bundle_offers:
             qualifying_products = self.env["product.product"]
             for offer in bundle_offers:
@@ -504,7 +524,11 @@ class Website(models.Model):
                             discount = linked_discounts.get((program.id, product.product_variant_id.id))
                             if discount:
                                 details[product.id]["discount_percent"] = discount
-        for offer in programs.ab_storefront_offer_id.filtered(
+        direct_offers = self._ab_direct_sheet_offers()
+        for direct_offer in direct_offers:
+            for product in direct_offer._qualifying_products().product_tmpl_id & candidates:
+                sheet_offers.setdefault(product.id, []).append(direct_offer.name)
+        for offer in (programs.ab_storefront_offer_id | direct_offers).filtered(
             lambda current: current.active and current.offer_type in ("gift", "second_half", "mix_discount", "sheet")
         ):
             if offer.offer_type in ("mix_discount", "sheet"):

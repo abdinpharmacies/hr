@@ -57,19 +57,23 @@ class TestOfferSheetImport(TransactionCase):
         with self.assertRaises(UserError):
             wizard.action_preview()
 
-    def test_reimport_adopts_legacy_program_as_storefront_offer(self):
+    def test_reimport_ignores_legacy_program(self):
         product = self.product(self.code)
         row = self.row
         program = self.env['loyalty.program'].create(self.env['loyalty.program']._ab_sheet_values(
             row['name'], self.website, product.ids, row['key'], row['bundle'], row['units'],
             row['rate'], row['fixed'], 0, row['start'], row['end'],
         ))
+        source = dict(row, codes=[self.code], review=False, issues=[])
+        self.patch(offer_sheet, 'parse_offer_workbook', lambda *_args: dict(self.sheet, offers=[source]))
         rules, rewards = program.rule_ids, program.reward_ids
         wizard, _line = self.preview()
         result = wizard.action_apply()
         self.assertEqual(result['res_model'], 'ab_storefront_offer')
-        self.assertTrue(program.ab_storefront_offer_id)
-        self.assertEqual(program.ab_storefront_offer_id.sheet_key, row['key'])
+        self.assertFalse(program.ab_storefront_offer_id)
+        offer = self.env['ab_storefront_offer'].search([('sheet_key', '=', row['key'])])
+        self.assertTrue(offer)
+        self.assertFalse(offer.generated_program_ids)
         self.assertEqual(program.rule_ids, rules)
         self.assertEqual(program.reward_ids, rewards)
         self.assertEqual(self.env['loyalty.program'].search_count([('ab_sheet_key', '=', row['key'])]), 1)
@@ -138,23 +142,14 @@ class TestOfferSheetImport(TransactionCase):
         self.patch(offer_sheet, 'parse_offer_workbook', lambda *_args: dict(self.sheet, offers=[source]))
         wizard, _line = self.preview()
         wizard.action_apply()
-        program = self.env['loyalty.program'].search([('ab_sheet_key', '=', source['key'])])
-        owner = program.ab_storefront_offer_id.with_user(self.manager)
-        rules, rewards = program.rule_ids, program.reward_ids
+        owner = self.env['ab_storefront_offer'].search([('sheet_key', '=', source['key'])]).with_user(self.manager)
         owner.write({'sheet_group_qty': 2, 'sheet_discount_qty': 1,
                      'sheet_rate': 30, 'sheet_fixed_price': 0})
-        wizard, _line = self.preview()
-        wizard.action_apply()
-        self.assertEqual(program.ab_storefront_offer_id, owner)
-        self.assertEqual(program.rule_ids, rules)
-        self.assertEqual(program.reward_ids, rewards)
-        self.assertEqual(program.ab_sheet_group_qty, 2)
-        self.assertEqual(program.ab_sheet_discount_qty, 1)
-        self.assertEqual(program.ab_sheet_fixed_price, 0)
-        self.assertEqual(rules.minimum_qty, 2)
-        self.assertEqual(rewards.discount, 30)
-        self.assertEqual(rewards.discount_applicability, 'cheapest')
-        self.assertEqual(self.env['loyalty.program'].search_count([('ab_sheet_key', '=', source['key'])]), 1)
+        self.preview()[0].action_apply()
+        self.assertEqual((owner.sheet_group_qty, owner.sheet_discount_qty, owner.sheet_rate), (2, 1, 30))
+        self.assertFalse(owner.sheet_fixed_price)
+        self.assertFalse(owner.generated_program_ids)
+        self.assertEqual(self.env['ab_storefront_offer'].search_count([('sheet_key', '=', source['key'])]), 1)
 
     def test_delete_imported_offer_and_reimport_without_duplicate_program(self):
         for code in self.row['codes']:
@@ -163,22 +158,16 @@ class TestOfferSheetImport(TransactionCase):
         self.patch(offer_sheet, 'parse_offer_workbook', lambda *_args: dict(self.sheet, offers=[reviewed]))
         wizard, _line = self.preview()
         wizard.action_apply()
-        program = self.env['loyalty.program'].search([('ab_sheet_key', '=', self.row['key'])])
-        offer = program.ab_storefront_offer_id
+        offer = self.env['ab_storefront_offer'].search([('sheet_key', '=', self.row['key'])])
         self.assertTrue(offer)
         offer.with_user(self.manager).unlink()
         self.assertFalse(offer.exists())
-        self.assertFalse(program.active)
-        self.assertTrue(program.ab_storefront_offer_deleted)
-        overview = self.env['ab_storefront_offer_overview']
-        self.assertFalse(overview.search([('id', '=', program.id * 3 + 1)]))
-        wizard, _line = self.preview()
-        action = wizard.action_apply()
+        action = self.preview()[0].action_apply()
         self.assertEqual(action['res_model'], 'ab_storefront_offer')
-        self.assertTrue(program.active)
-        self.assertFalse(program.ab_storefront_offer_deleted)
-        self.assertTrue(program.ab_storefront_offer_id)
-        self.assertEqual(self.env['loyalty.program'].search_count([('ab_sheet_key', '=', self.row['key'])]), 1)
+        replacement = self.env['ab_storefront_offer'].search([('sheet_key', '=', self.row['key'])])
+        self.assertTrue(replacement)
+        self.assertNotEqual(replacement, offer)
+        self.assertFalse(self.env['loyalty.program'].search([('ab_sheet_key', '=', self.row['key'])]))
 
     def product(self, code, quantity=5):
         product = self.env["product.product"].create({
@@ -216,15 +205,14 @@ class TestOfferSheetImport(TransactionCase):
             self.preview()[0].action_apply()
             self.assertTrue(first.is_published)
             self.assertFalse(second.is_published)
-            self.assertEqual(draft.program_id.rule_ids.product_ids, first)
+            self.assertEqual(draft.storefront_offer_id._qualifying_products(), first)
 
-    def test_reimport_suspends_whole_program_and_restores_same_rules(self):
+    def test_reimport_suspends_and_restores_same_direct_offer(self):
         first, second = [self.product(code) for code in self.row["codes"]]
         row = dict(self.row, start="2020-01-01", end="2099-01-01", review=False)
         with patch.object(offer_sheet, "parse_offer_workbook", return_value=dict(self.sheet, offers=[row])):
             self.preview()[0].action_apply()
-            program = self.env["loyalty.program"].with_context(active_test=False).search([("ab_sheet_key", "=", row["key"])])
-            rules, rewards = program.rule_ids, program.reward_ids
+            program = self.env["ab_storefront_offer"].with_context(active_test=False).search([("sheet_key", "=", row["key"])])
             first.product_tmpl_id.is_published = False
             stale, _line = self.preview()
             quant = self.env["stock.quant"].with_context(inventory_mode=True).search([
@@ -235,24 +223,16 @@ class TestOfferSheetImport(TransactionCase):
             with self.assertRaises(UserError):
                 stale.action_apply()
             self.assertTrue(program.active)
-            unrelated = self.env["product.product"].create({"name": "Unrelated service", "type": "service"})
-            service = rewards.discount_line_product_id
-            rewards.discount_line_product_id = unrelated
-            with self.assertRaises(UserError):
-                self.preview()[0].action_apply()
-            self.assertTrue(unrelated.active)
-            self.assertTrue(program.active)
-            rewards.discount_line_product_id = service
             result = self.preview()[0].action_apply()
             self.assertFalse(program.active)
             self.assertFalse(first.is_published)
             drafts = self.env[result["res_model"]].with_user(self.manager)
             draft = drafts.search(result["domain"])
             self.assertTrue(draft.stock_review)
-            self.assertEqual(draft.program_id, program)
+            self.assertEqual(draft.storefront_offer_id, program)
             self.assertEqual(draft.product_ids, first | second)
             self.preview()[0].action_apply()
-            self.assertEqual(drafts.search_count([("program_id", "=", program.id), ("stock_review", "=", True)]), 1)
+            self.assertEqual(drafts.search_count([("storefront_offer_id", "=", program.id), ("stock_review", "=", True)]), 1)
             with self.assertRaises(UserError):
                 draft.action_apply()
             with self.assertRaises(AccessError):
@@ -268,14 +248,8 @@ class TestOfferSheetImport(TransactionCase):
             self.assertTrue(program.active)
             self.assertTrue(first.is_published)
             self.assertEqual(draft.state, "applied")
-            self.assertEqual(program.rule_ids, rules)
-            self.assertEqual(program.reward_ids, rewards)
-            rules.product_ids = first
-            rewards.discount_product_ids = first
-            second.product_tmpl_id.is_published = False
-            self.preview()[0].action_apply()
-            self.assertFalse(second.is_published)
-            self.assertEqual(program.rule_ids.product_ids, first)
+            self.assertFalse(program.generated_program_ids)
+            self.assertEqual(program._qualifying_products(), first | second)
             program.active = False
             self.preview()[0].action_apply()
             self.assertFalse(program.active)
@@ -322,12 +296,12 @@ class TestOfferSheetImport(TransactionCase):
             self.assertTrue(line.available)
             self.assertFalse(self.env["ab_storefront_offer_draft"].search([]))
             wizard.action_apply()
-            programs = self.env["loyalty.program"].search([("ab_sheet_key", "=", self.row["key"])])
-            self.assertEqual(programs.rule_ids.product_ids, first)
-            self.assertEqual(programs.reward_ids.discount_product_ids, first)
-            self.assertEqual(programs.ab_sheet_priority, 5)
-            self.assertEqual(programs.ab_storefront_offer_id.offer_type, 'sheet')
-            self.assertEqual(programs.ab_storefront_offer_id.sheet_key, self.row['key'])
+            programs = self.env["ab_storefront_offer"].search([("sheet_key", "=", self.row["key"])])
+            self.assertEqual(programs._qualifying_products(), first)
+            self.assertEqual(programs._qualifying_products(), first)
+            self.assertEqual(programs.sheet_priority, 5)
+            self.assertEqual(programs.offer_type, 'sheet')
+            self.assertEqual(programs.sheet_key, self.row['key'])
             self.assertEqual(first.ab_storefront_brand_id.name.lower(), "alejon")
             draft = self.env["ab_storefront_offer_draft"].search([("sheet_key", "=", "missing-dates")])
             self.assertEqual(draft.state, "draft")
@@ -338,8 +312,8 @@ class TestOfferSheetImport(TransactionCase):
             other, line = self.preview()
             self.assertTrue(line.available)
             other.action_apply()
-            self.assertEqual(programs.rule_ids.product_ids, first | second)
-            self.assertEqual(programs.ab_sheet_priority, 5)
+            self.assertEqual(programs._qualifying_products(), first | second)
+            self.assertEqual(programs.sheet_priority, 5)
             self.assertEqual(draft.note, "Keep the correction")
             self.assertEqual(self.env["ab_storefront_offer_draft"].search_count([("sheet_key", "=", "missing-dates")]), 1)
 
@@ -382,13 +356,13 @@ class TestOfferSheetImport(TransactionCase):
         manager_draft.action_apply()
         manager_draft.action_apply()
         self.assertEqual(draft.state, "applied")
-        self.assertEqual(draft.program_id.rule_ids.product_ids, product)
-        self.assertEqual(draft.program_id.reward_ids.discount, 20)
-        self.assertEqual(draft.program_id.website_id, self.website)
+        self.assertEqual(draft.storefront_offer_id._qualifying_products(), product)
+        self.assertEqual(draft.storefront_offer_id.sheet_rate, 20)
+        self.assertEqual(draft.storefront_offer_id.website_id, self.website)
         with self.assertRaises(AccessError):
             editable.write({"rate": 80})
         self.preview()[0].action_apply()
-        self.assertEqual(self.env["loyalty.program"].search_count([("ab_sheet_key", "=", self.row["key"])]), 1)
+        self.assertEqual(self.env["ab_storefront_offer"].search_count([("sheet_key", "=", self.row["key"])]), 1)
 
     def test_choices_keep_source_and_purchase_quantity(self):
         draft = self.env["ab_storefront_offer_draft"].with_context(lang="en_US")
@@ -422,8 +396,8 @@ class TestOfferSheetImport(TransactionCase):
                 draft.action_apply()
             draft.rate = 25
             draft.with_context(lang="en_US").action_apply()
-            self.assertEqual(draft.program_id.reward_ids.discount, 25)
-            self.assertIn("25% on 1 of every 2 units", draft.program_id.with_context(lang="en_US").name)
+            self.assertEqual(draft.storefront_offer_id.sheet_rate, 25)
+            self.assertIn("25% on 1 of every 2 units", draft.storefront_offer_id.with_context(lang="en_US").name)
 
     def test_gift_stays_in_review(self):
         self.product(self.code)
@@ -489,7 +463,7 @@ class TestOfferSheetImport(TransactionCase):
             offers.create({"second_product_ids": [Command.clear()]})
         offer = Form(offers, view=action["views"][0][0]).save()
         self.assertEqual(offer._qualifying_products(), paid | extra)
-        self.assertEqual(offer.generated_program_ids.reward_ids.discount, 37)
+        self.assertEqual(offer.sheet_rate, 37)
         self.assertTrue(paid.is_published and extra.is_published)
         self.assertEqual(draft.storefront_offer_id, offer)
 
@@ -516,7 +490,7 @@ class TestOfferSheetImport(TransactionCase):
                     dict(terms, offer_type=kind)
                 )
                 self.assertEqual(draft.storefront_offer_id, offer)
-                self.assertTrue(offer.generated_program_ids or offer.price_rule_ids)
+                self.assertTrue(offer.offer_type == "sheet" or offer.generated_program_ids or offer.price_rule_ids)
                 self.assertTrue(main.is_published)
                 offer.active = False
 
@@ -668,7 +642,7 @@ class TestOfferSheetImport(TransactionCase):
             wizard, _line = self.preview()
             self.assertFalse(wizard.include_brands)
             wizard.action_apply()
-        self.assertTrue(self.env["loyalty.program"].search([("ab_sheet_key", "=", row["key"])]))
+        self.assertTrue(self.env["ab_storefront_offer"].search([("sheet_key", "=", row["key"])]))
         self.assertFalse(product.ab_storefront_brand_id)
 
     def test_discount_list_entry_and_company_boundary(self):
@@ -789,4 +763,4 @@ class TestOfferDraftList(HttpCase):
         self.assertEqual(draft.state, "applied")
         self.assertEqual(draft.rate, 50)
         self.assertEqual(draft.storefront_offer_id._qualifying_products(), products)
-        self.assertEqual(draft.storefront_offer_id.generated_program_ids.reward_ids.discount, 50)
+        self.assertEqual(draft.storefront_offer_id.sheet_rate, 50)

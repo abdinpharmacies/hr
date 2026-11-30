@@ -234,6 +234,7 @@ class StorefrontOffer(models.Model):
         self.ensure_one()
         programs = self.with_context(active_test=False).generated_program_ids | self.program_id
         applied_line = fields.Domain("ab_storefront_price_offer_id", "=", self.id)
+        applied_line |= fields.Domain("ab_storefront_mix_benefit_offer_id", "=", self.id)
         if programs:
             applied_line |= fields.Domain("reward_id.program_id", "in", programs.ids)
         return self.env["sale.order"].sudo().search(
@@ -247,6 +248,7 @@ class StorefrontOffer(models.Model):
         self.ensure_one()
         programs = self.with_context(active_test=False).generated_program_ids | self.program_id
         has_reward = bool(order.order_line.filtered(lambda line: line.reward_id.program_id in programs))
+        has_reward |= self in order.order_line.ab_storefront_mix_benefit_offer_id
         qualifying_products = self._qualifying_products()
         lines = order.order_line.filtered(lambda line: (
             not line.is_reward_line and line.product_id in qualifying_products and line.product_uom_qty > 0
@@ -569,6 +571,7 @@ class StorefrontOffer(models.Model):
                 & fields.Domain("order_id.state", "=", "sale")
                 & (
                     fields.Domain("ab_storefront_price_offer_id", "=", offer.id)
+                    | fields.Domain("ab_storefront_mix_benefit_offer_id", "=", offer.id)
                     | fields.Domain("reward_id.program_id", "in", programs.ids)
                 ),
             )
@@ -610,6 +613,7 @@ class StorefrontOffer(models.Model):
         ])
         for offer_sudo in offers_sudo:
             uses_sudo.filtered(lambda use: use.offer_id == offer_sudo and not use.offer_name).write({"offer_name": offer_sudo.name})
+        carts_sudo._ab_clear_direct_sheet_discount()
         programs_sudo.write({"active": False, "ab_storefront_offer_id": False, "ab_storefront_offer_deleted": True})
         self.sudo().price_rule_ids.unlink()
         result = super().unlink()
@@ -658,28 +662,7 @@ class StorefrontOffer(models.Model):
         for offer in self:
             programs = offer.with_context(active_test=False).generated_program_ids
             if offer.offer_type == "sheet":
-                product_ids = offer._qualifying_products().ids
-                values = self.env["loyalty.program"]._ab_sheet_values(
-                    offer.name, offer.website_id, product_ids, offer.sheet_key or f"storefront-{offer.id}",
-                    offer.sheet_group_qty, offer.sheet_discount_qty,
-                    100 if offer.sheet_fixed_price else offer.sheet_rate, offer.sheet_fixed_price,
-                    offer.sheet_priority, offer.date_from, offer.date_to,
-                )
-                values.update(active=offer.active, ab_storefront_offer_id=offer.id, ab_program_slide_id=False,
-                              ab_storefront_offer_deleted=False)
-                if not programs and offer.sheet_key:
-                    programs = self.env["loyalty.program"].with_context(active_test=False).search([
-                        ("ab_sheet_key", "=", offer.sheet_key), ("website_id", "=", offer.website_id.id),
-                        ("company_id", "=", offer.company_id.id), ("ab_storefront_offer_id", "=", False),
-                    ])
-                if programs:
-                    rule_values = values.pop("rule_ids")[0][2]
-                    reward_values = values.pop("reward_ids")[0][2]
-                    programs.write(values)
-                    programs.rule_ids.write(rule_values)
-                    programs.reward_ids.write(reward_values)
-                else:
-                    self.env["loyalty.program"].create(values)
+                programs.write({"active": False})
                 continue
             programs.write({"active": False})
             if offer.use_odoo_promotion or offer.offer_type not in ("gift", "second_half", "mix_discount"):
@@ -1007,7 +990,7 @@ class SaleOrder(models.Model):
 
     def _ab_applied_storefront_offers(self):
         self.ensure_one()
-        offers = self.order_line.ab_storefront_price_offer_id.sudo()
+        offers = (self.order_line.ab_storefront_price_offer_id | self.order_line.ab_storefront_mix_benefit_offer_id).sudo()
         programs = self.order_line.filtered("is_reward_line").reward_id.program_id
         if programs:
             offers |= self.env["ab_storefront_offer"].sudo().with_context(active_test=False).search([
@@ -1041,7 +1024,7 @@ class SaleOrder(models.Model):
             programs = order.order_line.filtered(
                 lambda line: line.is_reward_line and not line.reward_id.program_id.is_payment_program
             ).reward_id.program_id
-            price_offers = order.order_line.ab_storefront_price_offer_id
+            price_offers = order.order_line.ab_storefront_price_offer_id | order.order_line.ab_storefront_mix_benefit_offer_id
             applications = set(order.order_line.filtered(
                 lambda line: line.is_reward_line and not line.reward_id.program_id.is_payment_program
             ).mapped("reward_identifier_code"))

@@ -38,6 +38,7 @@
         "data/storefront_catalog.xml",
         "data/storefront_catalog_cleanup.xml",
         "data/storefront_loyalty_offers.xml",
+        "data/direct_sheet_offer.xml",
         "data/storefront_pricelist.xml",
         "data/prescription_sequence.xml",
         "data/mail_template_data.xml",

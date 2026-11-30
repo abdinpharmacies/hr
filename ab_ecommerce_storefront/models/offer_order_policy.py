@@ -51,7 +51,7 @@ class SaleOrder(models.Model):
             not program.is_payment_program and "error" not in result[program]
             and sum(result[program].get("points", [])) >= min(program.reward_ids.mapped("required_points"), default=1)
         ))
-        price_offers = self.order_line.ab_storefront_price_offer_id
+        price_offers = self.order_line.ab_storefront_price_offer_id | self.order_line.ab_storefront_mix_benefit_offer_id
         applied = self.order_line.reward_id.program_id & eligible
         selected = eligible.browse() if price_offers else (
             applied[:1] or eligible.sorted(lambda program: (-program.ab_sheet_priority, program.sequence, program.id))[:1]
@@ -66,7 +66,7 @@ class SaleOrder(models.Model):
                 lambda line: line.is_reward_line and not line.reward_id.program_id.is_payment_program
                 and line.product_uom_qty > 0
             )
-            if self.order_line.ab_storefront_price_offer_id or applied:
+            if self.order_line.ab_storefront_price_offer_id or self.order_line.ab_storefront_mix_benefit_offer_id or applied:
                 return {"error": _("Each order can use one offer once. The customer may use an offer again on a new order.")}
             status = self._program_check_compute_points(reward.program_id)[reward.program_id]
             if "error" in status:
