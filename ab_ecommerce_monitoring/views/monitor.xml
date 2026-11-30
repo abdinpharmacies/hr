@@ -1,0 +1,48 @@
+<odoo>
+    <template id="status" name="Monitoring Status">
+        <span t-if="status == 'healthy'" class="text-success">Healthy</span>
+        <span t-elif="status == 'warning'" class="text-warning">Warning</span>
+        <span t-elif="status == 'critical'" class="text-danger">Critical</span>
+        <span t-else="" class="text-muted">Unknown / No data</span>
+    </template>
+    <template id="overview" name="Monitoring Overview">
+        <t t-call="web.layout">
+            <main class="container py-4" t-att-dir="'rtl' if request.env.lang.startswith('ar') else 'ltr'">
+                <h1>Monitoring</h1>
+                <section t-if="section == 'overview'">
+                    <h2>Overview</h2>
+                    <p>Odoo HTTP and database connectivity: Healthy for this request.</p>
+                    <p>System capacity, database pressure and storefront health: Unknown until reviewed in Grafana.</p>
+                    <table class="table"><tbody>
+                        <tr><th>Host memory</th><td><t t-set="status" t-value="memory"/><t t-call="ab_ecommerce_monitoring.status"/></td></tr>
+                        <tr><th>HTTP worker count</th><td><t t-set="status" t-value="worker"/><t t-call="ab_ecommerce_monitoring.status"/></td></tr>
+                        <tr><th>Queue health</th><td><t t-set="status" t-value="queue"/><t t-call="ab_ecommerce_monitoring.status"/></td></tr>
+                        <tr><th>Last inventory synchronization</th><td><t t-set="status" t-value="integration"/><t t-call="ab_ecommerce_monitoring.status"/></td></tr>
+                    </tbody></table>
+                    <a href="/odoo/queue-monitor">Review queue health</a>
+                    <p><a href="/ab/performance">Compare browser measurements</a></p>
+                </section>
+                <section t-if="section in ('overview', 'workers')">
+                    <h2>Worker Monitor</h2>
+                    <p>Configured HTTP workers: <t t-esc="expected"/></p>
+                    <p t-if="not pool">Worker roles: Unknown</p>
+                    <table t-if="pool" class="table"><thead><tr><th>PID</th><th>Role</th><th>Process state</th><th>RSS (MiB)</th><th>CPU (seconds)</th></tr></thead>
+                        <tbody><tr t-foreach="pool" t-as="p"><td t-esc="p[0]"/><td t-esc="p[1]"/><td t-esc="p[2]"/><td t-esc="round(p[3] / 1048576, 1)"/><td t-esc="round(p[4], 1)"/></tr></tbody></table>
+                </section>
+                <section t-if="section == 'integrations'"><h2>Integrations</h2><p><t t-set="status" t-value="integration"/><t t-call="ab_ecommerce_monitoring.status"/></p><p>Review the last completed inventory synchronization and failed item counts in Grafana.</p></section>
+                <section t-if="section == 'configuration'"><h2>Monitoring Configuration</h2><p t-if="configured">Server instrumentation enabled</p><p t-else="">Server instrumentation disabled</p></section>
+            </main>
+        </t>
+    </template>
+    <menuitem id="menu_monitoring" name="Monitoring" groups="ab_queue_monitor.group_user" web_icon="ab_queue_monitor,static/description/icon.png" sequence="85"/>
+    <record id="ab_queue_monitor.menu_root" model="ir.ui.menu"><field name="parent_id" ref="menu_monitoring"/></record>
+    <record id="ab_navigation_performance.menu_speed_root" model="ir.ui.menu"><field name="parent_id" ref="menu_monitoring"/></record>
+    <record id="action_overview" model="ir.actions.act_url"><field name="name">Overview</field><field name="url">/ab/monitoring/overview?section=overview</field><field name="target">self</field></record>
+    <menuitem id="menu_overview" name="Overview" parent="menu_monitoring" action="action_overview" groups="base.group_system" sequence="1"/>
+    <record id="action_workers" model="ir.actions.act_url"><field name="name">Worker Monitor</field><field name="url">/ab/monitoring/overview?section=workers</field><field name="target">self</field></record>
+    <menuitem id="menu_workers" name="Worker Monitor" parent="menu_monitoring" action="action_workers" groups="base.group_system" sequence="101"/>
+    <record id="action_integrations" model="ir.actions.act_url"><field name="name">Integrations</field><field name="url">/ab/monitoring/overview?section=integrations</field><field name="target">self</field></record>
+    <menuitem id="menu_integrations" name="Integrations" parent="menu_monitoring" action="action_integrations" groups="base.group_system" sequence="102"/>
+    <record id="action_configuration" model="ir.actions.act_url"><field name="name">Monitoring Configuration</field><field name="url">/ab/monitoring/overview?section=configuration</field><field name="target">self</field></record>
+    <menuitem id="menu_configuration" name="Monitoring Configuration" parent="menu_monitoring" action="action_configuration" groups="base.group_system" sequence="103"/>
+</odoo>
