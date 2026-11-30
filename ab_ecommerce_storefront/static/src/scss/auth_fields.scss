@@ -13,7 +13,7 @@
 
     .ab-auth-input {
         > svg {
-            order: 2;
+            order: 0;
             flex: 0 0 20px;
         }
 
@@ -26,6 +26,8 @@
             &[type="tel"],
             &[type="email"],
             &[type="password"],
+            &[autocomplete="current-password"],
+            &[autocomplete="new-password"],
             &[dir="ltr"],
             &[autocomplete="username"] {
                 direction: ltr #{"/*rtl:ignore*/"};
@@ -35,5 +37,9 @@
 
     .ab-auth-password-toggle {
         order: 3;
+    }
+
+    html[dir="rtl"] & .ab-auth-input input {
+        text-align: right #{"/*rtl:ignore*/"};
     }
 }
