@@ -217,10 +217,11 @@ class SaleOrder(models.Model):
             ("product_product_id", "in", products.ids),
             ("state", "in", ("updated", "unchanged")),
         ]).product_product_id
-        if job.state != "done" or set(synced_products.ids) != set(products.ids):
+        if job.state not in ("running", "done") or set(synced_products.ids) != set(products.ids):
             raise UserError(self.env._(
                 "Stock reservation is temporarily unavailable. Your order has not been confirmed. Please try again later."
             ))
+        self.website_id._ab_refresh_product_stock(products)
 
     def write(self, vals):
         if vals.get("state") == "sale":

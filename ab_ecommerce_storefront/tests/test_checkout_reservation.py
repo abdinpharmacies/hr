@@ -50,7 +50,15 @@ class TestStorefrontReservations(TransactionCase):
         return self.website._get_product_available_qty(self.product)
 
     def link_eplus_stock(self):
-        source = self.env["ab_product"].create({"name": "External stock", "code": "HOLD-EXTERNAL-TEST", "default_price": self.product.list_price})
+        units = self.env["ab_uom"].create([
+            {"unit_size": "large", "unit_no": 1},
+            {"unit_size": "medium", "unit_no": 1},
+            {"unit_size": "small", "unit_no": 1},
+        ])
+        source = self.env["ab_product"].create({
+            "name": "External stock", "code": "HOLD-EXTERNAL-TEST", "default_price": self.product.list_price,
+            "unit_l_id": units[0].id, "unit_m_id": units[1].id, "unit_s_id": units[2].id,
+        })
         self.product.product_tmpl_id.write({"ab_product_id": source.id, "eplus_stock_shown_qty_value": 10})
         self.env["ab_eplus_stock_snapshot"].create({
             "itm_id": -15152026, "product_id": source.id, "itm_qty": 10,
@@ -134,6 +142,53 @@ class TestStorefrontReservations(TransactionCase):
         self.assertTrue(cart.picking_ids.move_ids)
         self.assertTrue(all(move.state == "assigned" for move in cart.picking_ids.move_ids))
         self.assertEqual(self.product.with_context(warehouse_id=self.warehouse.id).free_qty, 0)
+
+    def test_running_sync_allows_already_synchronized_cart_products(self):
+        self.link_eplus_stock()
+        job = self.completed_eplus_sync(state="running")
+        job.write({"total_count": 100, "processed_count": 1, "date_done": False})
+        cart = self.cart()
+        cart._cart_add(self.product.id, 2)
+        cart.action_confirm()
+        self.assertEqual(cart.state, "sale")
+        self.assertTrue(all(move.state == "assigned" for move in cart.picking_ids.move_ids))
+        self.assertEqual(job.state, "running")
+
+    def test_running_sync_rejects_pending_cart_product(self):
+        self.link_eplus_stock()
+        job = self.completed_eplus_sync(state="running")
+        job.line_ids.state = "pending"
+        cart = self.cart()
+        cart._cart_add(self.product.id, 1)
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            cart.action_confirm()
+        self.assertEqual(cart.state, "draft")
+        self.assertFalse(cart.picking_ids)
+
+    def test_running_sync_rejects_failed_cart_product(self):
+        self.link_eplus_stock()
+        job = self.completed_eplus_sync(state="running")
+        job.line_ids.state = "failed"
+        cart = self.cart()
+        cart._cart_add(self.product.id, 1)
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            cart.action_confirm()
+        self.assertEqual(cart.state, "draft")
+
+    def test_running_sync_does_not_bypass_insufficient_odoo_stock(self):
+        self.link_eplus_stock()
+        self.completed_eplus_sync(state="running")
+        cart = self.cart()
+        cart._cart_add(self.product.id, 2)
+        quant = self.env["stock.quant"].search([
+            ("product_id", "=", self.product.id), ("location_id", "=", self.warehouse.lot_stock_id.id),
+        ])
+        quant.with_context(inventory_mode=True).write({"inventory_quantity": 1})
+        quant.action_apply_inventory()
+        with self.assertRaises(UserError), self.env.cr.savepoint():
+            cart.action_confirm()
+        self.assertEqual(cart.state, "draft")
+        self.assertFalse(cart.picking_ids)
 
     def test_confirmed_reservation_stays_new_until_picking_starts(self):
         order = self.cart()
@@ -350,6 +405,14 @@ class TestStorefrontReservations(TransactionCase):
         self.assertEqual(cart.ab_checkout_submission_id.transaction_id, cart.transaction_ids)
 
     def test_cash_on_delivery_post_processing_confirms_and_reserves_once(self):
+        self._check_cash_on_delivery_confirmation()
+
+    def test_cash_on_delivery_accepts_synchronized_products_while_full_sync_runs(self):
+        self.link_eplus_stock()
+        self.completed_eplus_sync(state="running")
+        self._check_cash_on_delivery_confirmation()
+
+    def _check_cash_on_delivery_confirmation(self):
         cart = self.cart()
         cart.partner_id = self.env.user.partner_id
         cart.carrier_id = self.env.ref("delivery.free_delivery_carrier")

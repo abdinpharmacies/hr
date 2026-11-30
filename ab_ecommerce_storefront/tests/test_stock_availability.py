@@ -23,9 +23,15 @@ class TestStorefrontStockAvailability(TransactionCase):
         cls.website.warehouse_id = cls.warehouse
         cls.warehouse.out_type_id.reservation_method = "at_confirm"
         cls.partner = cls.env["res.partner"].create({"name": "Storefront stock customer"})
+        units = cls.env["ab_uom"].create([
+            {"unit_size": "large", "unit_no": 1},
+            {"unit_size": "medium", "unit_no": 1},
+            {"unit_size": "small", "unit_no": 1},
+        ])
         cls.source = cls.env["ab_product"].create({
             "name": "Storefront stock product", "product_card_name": "Storefront stock product",
-            "code": "STOREFRONT-STOCK-TEST",
+            "code": "STOREFRONT-STOCK-TEST", "default_price": 10,
+            "unit_l_id": units[0].id, "unit_m_id": units[1].id, "unit_s_id": units[2].id,
         })
         template = cls.env["product.template"].create({
             "name": "Storefront stock product", "type": "consu", "is_storable": True,

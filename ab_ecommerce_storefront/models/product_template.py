@@ -115,6 +115,8 @@ class ProductTemplate(models.Model):
         return prices
 
     def _get_additionnal_combination_info(self, product_or_template, quantity, uom, date, website):
+        if self.env.context.get("website_sale_stock_get_quantity") and product_or_template.is_product_variant:
+            website._ab_refresh_product_stock(product_or_template)
         result = super()._get_additionnal_combination_info(product_or_template, quantity, uom, date, website)
         offer = website._ab_storefront_offer_details(self).get(self.id, {})
         discount = offer.get("discount_percent")

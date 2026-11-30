@@ -38,3 +38,4 @@ from . import legacy_customer
 from . import sheet_promotion
 from . import offer_draft
 from . import offer_overview
+from . import live_stock

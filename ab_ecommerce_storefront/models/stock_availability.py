@@ -10,6 +10,13 @@ class ProductProduct(models.Model):
         if quantity is None:
             return quantity
         website = self.env["website"].get_current_website()
+        live_quantity = website._ab_live_stock_quantity(self)
+        if live_quantity is not None:
+            product_sudo = self.sudo()
+            shown_quantity = max(product_sudo.eplus_stock_shown_qty_value or 0.0, 0.0)
+            if product_sudo.eplus_stock_shown_qty_type == "percentage":
+                shown_quantity = live_quantity * shown_quantity / 100.0
+            quantity = min(live_quantity, shown_quantity)
         warehouse_id = self.env.context.get("warehouse_id") or website._ab_storefront_stock_warehouse_id()
         warehouse = self.env["stock.warehouse"].sudo().browse(warehouse_id).exists()
         product = self.sudo()
