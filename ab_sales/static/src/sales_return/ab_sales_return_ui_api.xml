@@ -28,6 +28,10 @@
                     </div>
                 </div>
 
+                <div t-if="state.record.branch_rejection" class="alert alert-warning mb-0" role="status">
+                    <t t-esc="state.record.branch_rejection"/>
+                    <span>You can edit the return before submitting it again.</span>
+                </div>
                 <div class="row g-3">
                     <div class="col-12 col-xl-8">
                         <div class="card shadow-sm h-100">

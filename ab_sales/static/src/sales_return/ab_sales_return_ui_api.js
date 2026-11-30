@@ -15,7 +15,8 @@ class AbSalesReturnUiApiAction extends Component {
         this.orm = Object.create(useService("orm"));
         const call = this.orm.call.bind(this.orm);
         this.orm.call = (model, method, ...args) => {
-            if (model === "ab_sales_return_ui_api" && method === "abandon_return" && this._returnSubmissionStarted) {
+            if (model === "ab_sales_return_ui_api" && method === "abandon_return" &&
+                (this._returnSubmissionStarted || this.props.action?.params?.resume_existing_return)) {
                 return Promise.resolve({deleted: false});
             }
             return call(model, method, ...args);

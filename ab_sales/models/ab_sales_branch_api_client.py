@@ -284,7 +284,7 @@ class BranchReturn(models.Model):
         help='Employee responsible for a callcenter return submitted from the Administrator form. POS returns use the logged-in employee.',
     )
 
-    def _branch_snapshot(self, response):
+    def _branch_snapshot(self, response, *, preview=False):
         self.ensure_one()
         config = self.env['ab_sales_branch_client']._config(self.store_id)
         config._validate_identity(response)
@@ -294,6 +294,23 @@ class BranchReturn(models.Model):
                 or any(int(row['sth_id']) != int(self.origin_header_id)
                        or int(row['sto_id']) != self.store_id.eplus_serial for row in response['lines'])):
             raise UserError(_('The branch returned lines from another invoice or store.'))
+        rejection = False
+        if response['status'] == 'rejected':
+            message = _('The branch rejected the return for invoice %s.', self.origin_header_id)
+            reason = response.get('message')
+            if isinstance(reason, str) and reason.strip():
+                message = '%s\n%s' % (message, reason.strip())
+            # Only a read/refresh of the same unposted draft can enter the editor.
+            # A rejected submit is still a failure, never a successful commit.
+            remote_id = response.get('branch_return_id')
+            if (not preview or self.status not in ('prepending', 'pending')
+                    or type(remote_id) is not int or remote_id <= 0
+                    or (self.branch_return_id and self.branch_return_id != remote_id)
+                    or self.sales_return_id or self.f_transaction_id
+                    or any(type(response.get(key)) is not int or response[key] != 0
+                           for key in ('sales_return_id', 'f_transaction_id'))):
+                raise UserError(message)
+            rejection = message
         self.write({'branch_return_id': response['branch_return_id'], 'total_sales_net': response['total_sales_net'],
                     'sales_return_id': response['sales_return_id'], 'f_transaction_id': response['f_transaction_id']})
         existing = {int(line.std_id): line for line in self.line_ids}
@@ -332,8 +349,10 @@ class BranchReturn(models.Model):
             else:
                 self.env['ab_sales_return_line'].create(dict(values, header_id=self.id))
         self._compute_totals()
-        self.status = response['status']
+        if not rejection:
+            self.status = response['status']
         self.total_return_value = response['total_return_value']
+        return rejection
 
     def _branch_selections(self):
         self.ensure_one()
@@ -352,7 +371,7 @@ class BranchReturn(models.Model):
             self.branch_request_token = str(uuid4())
         response = client._call(self.store_id, 'get_return_invoice', int(self.origin_header_id),
                                 self.branch_request_token, self._branch_selections() if self.line_ids else False)
-        self._branch_snapshot(response)
+        self._branch_snapshot(response, preview=True)
         return {'type': 'ir.actions.act_window', 'res_model': self._name, 'res_id': self.id,
                 'view_mode': 'form', 'target': self.env.context.get('curr_target', 'current')}
 
@@ -397,9 +416,9 @@ class BranchReturn(models.Model):
         try:
             response = client._call(self.store_id, 'submit_return', int(self.origin_header_id), self.branch_request_token,
                                    self._branch_selections(), self.notes or '', employee_ref)
+            self._branch_snapshot(response)
             log.write({'state': 'success', 'remote_header_id': response['branch_return_id'],
                        'remote_status': response['status'], 'remote_eplus_serial': response['sales_return_id']})
-            self._branch_snapshot(response)
             self.env.cr.commit()
         except Exception as error:
             self.env.cr.rollback()
@@ -436,8 +455,10 @@ class BranchReturnPreview(models.TransientModel):
         if header.status != 'saved' and header.line_ids:
             response = client._call(header.store_id, 'get_return_invoice', int(header.origin_header_id),
                                     header.branch_request_token, header._branch_selections())
-            header._branch_snapshot(response)
+            rejection = header._branch_snapshot(response, preview=True)
             result = super().get_state(return_header_id, **kwargs)
+            if rejection:
+                result.update(branch_rejection=rejection, status_label=_('Rejected'), status_class='text-bg-danger')
         return result
 
 

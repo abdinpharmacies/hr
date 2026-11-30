@@ -1249,7 +1249,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             total_price = float(header.total_return_value or 0.0)
             total_net_amount = float(header.total_return_value or 0.0)
             notes = (header.notes or "").strip()
-            can_return = False
+            can_return = header.status == "prepending" and bool(header.origin_header_id)
             doc_type = "return"
         else:
             payload_id = int(header.id)
@@ -1540,8 +1540,13 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     @api.model
     def bill_wizard_open_return_action(self, header_id):
         record_type, header = self._bill_wizard_get_record_from_ref(header_id)
-        if record_type != "sale":
-            raise UserError("Return action is available for sales bills only.")
+        if record_type == "return":
+            header.check_access("write")
+            if header.status != "prepending" or not header.origin_header_id:
+                raise UserError(_("Only a draft return linked to an invoice can be resumed."))
+            action = self.env["ab_sales_return_ui_api"]._action_payload(return_header_id=header.id)
+            action["params"]["resume_existing_return"] = True
+            return action
         if not header.eplus_serial or header.status not in ("pending", "saved"):
             raise UserError(_("This bill has no ePlus serial."))
         return self.env["ab_sales_return_ui_api"]._action_payload(sale_header_id=header.id)
