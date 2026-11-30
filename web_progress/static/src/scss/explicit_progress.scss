@@ -1,0 +1,25 @@
+.o_web_progress_explicit {
+    position: fixed;
+    inset-inline-end: 1rem;
+    bottom: 1rem;
+    z-index: $zindex-popover + 1;
+    width: 19rem;
+    max-width: calc(100vw - 2rem);
+    max-height: 50vh;
+    overflow: auto;
+    display: grid;
+    gap: .5rem;
+    font-variant-numeric: tabular-nums;
+
+    .o_wp_track {
+        height: .5rem;
+        background-color: var(--bs-secondary-bg, #e9ecef);
+    }
+
+    .o_wp_fill {
+        background-color: #28a745;
+        @media (prefers-reduced-motion: no-preference) {
+            transition: width .35s ease;
+        }
+    }
+}

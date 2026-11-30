@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="web_progress.ExplicitProgress">
+        <aside t-if="Object.keys(rows).length" class="o_web_progress_explicit">
+            <div t-foreach="Object.values(rows)" t-as="row" t-key="row.code"
+                 class="bg-view border rounded-3 shadow-sm p-3">
+                <t t-set="known" t-value="row.total > 0"/>
+                <t t-set="percent" t-value="known ? Math.min(100, Math.max(0, Math.round(100 * row.done / row.total))) : 0"/>
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                    <span class="fw-semibold" t-att-id="'wp-label-' + row.code">Operation progress</span>
+                    <bdi t-if="known" class="fw-semibold"><t t-esc="percent"/>%</bdi>
+                </div>
+                <div t-if="known" class="o_wp_track rounded-pill" role="progressbar"
+                     t-att-aria-labelledby="'wp-label-' + row.code" t-att-aria-valuenow="percent">
+                    <div class="o_wp_fill h-100 rounded-pill" t-att-style="'width: ' + percent + '%'"/>
+                </div>
+                <div class="d-flex justify-content-between align-items-center gap-2 mt-2">
+                    <div role="status" class="text-muted">
+                        <span t-if="!known" class="spinner-border spinner-border-sm me-1" aria-hidden="true"/>
+                        <bdi dir="ltr"><t t-esc="row.done"/><t t-if="row.total !== null"> / <t t-esc="row.total"/></t></bdi>
+                    </div>
+                    <button t-if="row.cancellable" class="btn btn-secondary btn-sm"
+                            t-on-click="() => this.cancel(row)">Cancel</button>
+                </div>
+            </div>
+        </aside>
+    </t>
+</templates>
