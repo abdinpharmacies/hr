@@ -1,0 +1,209 @@
+import base64
+import hashlib
+import io
+
+from PIL import Image
+
+from odoo.tests import HttpCase, tagged
+from odoo.tests.common import new_test_user
+
+from ..models.image_sync_batch import _internal
+
+
+@tagged("post_install", "-at_install")
+class TestStorefrontImageBatchUI(HttpCase):
+    def _dialog_navigation(self, language):
+        user, batch, line = self._fixture(language)
+        action = self.env.ref("ab_ecommerce_storefront.image_upload_action")
+        self.browser_js(f"/odoo/action-{action.id}", """
+            (async () => {
+                const wait = async (getter) => {
+                    for (let i = 0; i < 150; i++) {
+                        const result = getter();
+                        if (result) return result;
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                    }
+                    throw new Error('Image dialog did not reach the expected state: ' + document.querySelector('.o_dialog .modal')?.textContent);
+                };
+                const initialUrl = location.href;
+                const dialog = () => document.querySelector('.o_dialog:not(.o_inactive_modal) .modal');
+                const assertDialog = () => {
+                    if (location.href !== initialUrl) throw new Error('Image workflow navigated away from the dialog');
+                    if (document.querySelectorAll('.o_dialog .modal').length !== 1) throw new Error('Image workflow stacked dialogs');
+                    if (document.querySelector('.o_error_dialog')) throw new Error('Image dialog failed');
+                };
+                await wait(() => dialog()?.querySelector('.ab-storefront-image-upload'));
+                (await wait(() => dialog()?.querySelector('button[name="action_open_image_batches"]'))).click();
+                const row = await wait(() => [...(dialog()?.querySelectorAll('.o_list_view.o_view_controller tr.o_data_row') || [])].find(row => row.textContent.includes('Image review browser test')));
+                assertDialog();
+                row.querySelector('td.o_data_cell').click();
+                await wait(() => dialog()?.querySelector('.ab-image-batch-progress'));
+                assertDialog();
+                const file = await wait(() => [...dialog().querySelectorAll('[name="line_ids"] tr.o_data_row')].find(row => row.textContent.includes('113175 - Copy.jpg')));
+                file.querySelector('button[name="action_open"]').click();
+                await wait(() => dialog()?.querySelector('[name="match_code"]'));
+                assertDialog();
+                if (!dialog().textContent.includes('__BACK_LABEL__')) throw new Error('Return action translation missing');
+                dialog().querySelector('button[name="action_open_batch"]').click();
+                await wait(() => dialog()?.querySelector('.ab-image-batch-progress'));
+                assertDialog();
+                dialog().querySelector('button[name="action_review_files"]').click();
+                const reviewRow = await wait(() => [...(dialog()?.querySelectorAll('.o_list_view.o_view_controller tr.o_data_row') || [])].find(row => row.textContent.includes('113175 - Copy.jpg')));
+                assertDialog();
+                reviewRow.querySelector('td.o_data_cell').click();
+                await wait(() => dialog()?.querySelector('[name="match_code"]'));
+                assertDialog();
+                dialog().querySelector('button[name="action_open_batch"]').click();
+                await wait(() => dialog()?.querySelector('.ab-image-batch-progress'));
+                dialog().querySelector('button[name="action_open_image_batches"]').click();
+                await wait(() => dialog()?.querySelector('.o_list_view.o_view_controller tr.o_data_row'));
+                assertDialog();
+                const upload = dialog().querySelector('button[name="__UPLOAD_ACTION__"]');
+                if (!upload) throw new Error('Upload button missing from dialog history');
+                upload.click();
+                await wait(() => dialog()?.querySelector('.ab-storefront-image-upload'));
+                assertDialog();
+                console.log('test successful');
+            })();
+        """.replace("__UPLOAD_ACTION__", str(action.id)).replace(
+            "__BACK_LABEL__", "الرجوع إلى دفعة الصور" if language == "ar_001" else "Back to Image Batch"
+        ), login=user.login, timeout=120, cookies={"frontend_lang": language})
+
+    def test_image_dialog_navigation_english(self):
+        self._dialog_navigation("en_US")
+
+    def test_image_dialog_navigation_arabic(self):
+        self._dialog_navigation("ar_001")
+
+    def test_upload_scan_pause_and_resume_stay_in_dialog(self):
+        user, batch, line = self._fixture("en_US")
+        action = self.env.ref("ab_ecommerce_storefront.image_upload_action")
+        self.browser_js(f"/odoo/action-{action.id}", """
+            (async () => {
+                const wait = async (getter) => {
+                    for (let i = 0; i < 150; i++) {
+                        const result = getter();
+                        if (result) return result;
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                    }
+                    throw new Error('Image upload dialog did not reach the expected state');
+                };
+                await wait(() => document.querySelector('.o_dialog:not(.o_inactive_modal) .modal .ab-storefront-image-upload'));
+                const initialUrl = location.href;
+                const originalClick = HTMLInputElement.prototype.click;
+                HTMLInputElement.prototype.click = function () {
+                    if (this.type !== 'file') return originalClick.call(this);
+                    HTMLInputElement.prototype.click = originalClick;
+                    const raw = Uint8Array.from(atob('__IMAGE__'), value => value.charCodeAt(0));
+                    const file = new File([raw], '123.png', { type: 'image/png' });
+                    Object.defineProperty(file, 'webkitRelativePath', { value: 'Dialog upload/123.png' });
+                    Object.defineProperty(this, 'files', { value: [file] });
+                    this.dispatchEvent(new Event('change'));
+                };
+                document.querySelector('.ab-storefront-image-upload button').click();
+                await wait(() => document.querySelector('.o_dialog:not(.o_inactive_modal) .modal .ab-image-batch-progress'));
+                if (!document.querySelector('.o_dialog:not(.o_inactive_modal) .modal').textContent.includes('123.png')) throw new Error('Uploaded file missing');
+                document.querySelector('.o_dialog:not(.o_inactive_modal) .modal button[name="action_scan"]').click();
+                const pause = await wait(() => {
+                    const button = document.querySelector('.o_dialog:not(.o_inactive_modal) .modal button[name="action_pause"]');
+                    return button?.getClientRects().length ? button : null;
+                });
+                pause.click();
+                const resume = await wait(() => {
+                    const button = document.querySelector('.o_dialog:not(.o_inactive_modal) .modal button[name="action_resume"]');
+                    return button?.getClientRects().length ? button : null;
+                });
+                resume.click();
+                await wait(() => document.querySelector('.o_dialog:not(.o_inactive_modal) .modal button[name="action_pause"]')?.getClientRects().length);
+                if (location.href !== initialUrl) throw new Error('Upload processing navigated away');
+                if (document.querySelectorAll('.o_dialog .modal').length !== 1) throw new Error('Upload processing stacked dialogs');
+                if (document.querySelector('.o_error_dialog')) throw new Error('Upload processing failed');
+                console.log('test successful');
+            })();
+        """.replace("__IMAGE__", line.image.decode()), login=user.login, timeout=120,
+                        cookies={"frontend_lang": "en_US"})
+
+    def _fixture(self, language):
+        self.env["res.lang"]._activate_lang(language)
+        user = new_test_user(self.env, login="image_batch_ui_" + language,
+                             groups="base.group_system,ab_store.ab_login_from_anywhere", lang=language)
+        self.assertEqual(user.lang, language)
+        website = self.env["website"].search([("company_id", "=", user.company_id.id)], limit=1)
+        batch = _internal(self.env["ab_storefront_image_batch"].with_user(user)).create({
+            "name": "Image review browser test", "company_id": user.company_id.id,
+            "website_id": website.id, "phase": "review"})
+        stream = io.BytesIO()
+        Image.new("RGB", (30, 30), "red").save(stream, format="PNG")
+        raw = stream.getvalue()
+        line = _internal(self.env["ab_storefront_image_file"].with_user(user)).create({
+            "batch_id": batch.id, "name": "READY.png", "image": base64.b64encode(raw),
+            "source_checksum": hashlib.sha256(raw).hexdigest(), "state": "ready", "issue": "ready", "selected": True,
+        })
+        _internal(self.env["ab_storefront_image_file"].with_user(user)).create({
+            "batch_id": batch.id, "name": "113175 - Copy.jpg", "image": base64.b64encode(raw),
+            "source_checksum": hashlib.sha256(raw).hexdigest(), "state": "needs_match", "issue": "copy_name", "match_code": "113175",
+        })
+        batch._log_event("scan_completed")
+        return user, batch, line
+
+    def test_batch_form_log_and_selection_save(self):
+        user, batch, line = self._fixture("en_US")
+        action = self.env.ref("ab_ecommerce_storefront.image_batch_action")
+        self.browser_js(f"/odoo/action-{action.id}/{batch.id}", """
+            (async () => {
+                const wait = async (getter) => {
+                    for (let i = 0; i < 150; i++) {
+                        const result = getter();
+                        if (result) return result;
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                    }
+                    throw new Error('Image batch UI did not reach the expected state');
+                };
+                await wait(() => document.querySelector('.ab-image-batch-progress'));
+                if (!document.body.textContent.includes('Activity Log')) throw new Error('Activity log is missing');
+                if (!document.body.textContent.includes('Scan completed')) throw new Error('Stored activity is missing');
+                const row = await wait(() => [...document.querySelectorAll('[name="line_ids"] tr.o_data_row')].find(row => row.textContent.includes('READY.png')));
+                row.querySelector('td[name="selected"]').click();
+                const checkbox = await wait(() => {
+                    const input = row.querySelector('td[name="selected"] input[type="checkbox"]');
+                    return input && !input.disabled ? input : null;
+                });
+                if (checkbox.checked) checkbox.click();
+                const save = await wait(() => document.querySelector('.o_form_status_indicator_buttons:not(.invisible) .o_form_button_save'));
+                save.click();
+                await wait(() => document.querySelector('.o_form_status_indicator_buttons.invisible'));
+                if (document.querySelector('.o_error_dialog')) throw new Error('Saving review choices failed');
+                console.log('test successful');
+            })();
+        """, login=user.login, timeout=90, cookies={"frontend_lang": "en_US"})
+        line.invalidate_recordset()
+        self.assertFalse(line.selected)
+
+    def test_arabic_batch_history_and_review_form(self):
+        user, batch, line = self._fixture("ar_001")
+        action = self.env.ref("ab_ecommerce_storefront.image_batch_action")
+        self.browser_js(f"/odoo/action-{action.id}", """
+            (async () => {
+                const wait = async (getter) => {
+                    for (let i = 0; i < 150; i++) {
+                        const result = getter();
+                        if (result) return result;
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                    }
+                    throw new Error('Arabic image history did not reach the expected state');
+                };
+                const row = await wait(() => [...document.querySelectorAll('tr.o_data_row')].find(row => row.textContent.includes('Image review browser test')));
+                row.querySelector('td.o_data_cell').click();
+                await wait(() => document.querySelector('.ab-image-batch-progress'));
+                if (!document.body.textContent.includes('سجل النشاط')) throw new Error('Activity log is not translated');
+                if (!document.body.textContent.includes('بدأ') && !document.body.textContent.includes('اكتمل الفحص')) throw new Error('Activity is not translated');
+                if (!document.body.textContent.includes('الملفات المستلمة')) throw new Error('Counts are not translated');
+                if (getComputedStyle(document.querySelector('.o_web_client')).direction !== 'rtl') throw new Error('Arabic layout is not RTL');
+                const translations = await (await fetch('/web/webclient/translations?mods=ab_ecommerce_storefront&lang=ar_001')).json();
+                const messages = translations.modules.ab_ecommerce_storefront.messages;
+                const progressWarning = messages.find(message => message.id === 'Progress could not be refreshed. Reopen this batch to see its saved results.');
+                if (!progressWarning || !progressWarning.string.includes('تعذر تحديث تقدم المعالجة')) throw new Error('Progress warning translation is missing from the browser payload');
+                if (document.querySelector('.o_error_dialog')) throw new Error('Arabic image history failed');
+                console.log('test successful');
+            })();
+        """, login=user.login, timeout=90, cookies={"frontend_lang": "ar_001"})

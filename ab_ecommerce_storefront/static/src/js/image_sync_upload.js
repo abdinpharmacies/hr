@@ -2,6 +2,7 @@
 
 import { registry } from "@web/core/registry";
 import { standardWidgetProps } from "@web/views/widgets/standard_widget_props";
+import { useService } from "@web/core/utils/hooks";
 import { _t } from "@web/core/l10n/translation";
 import { Component, useState } from "@odoo/owl";
 
@@ -12,6 +13,7 @@ class StorefrontImageUpload extends Component {
     static props = { ...standardWidgetProps };
 
     setup() {
+        this.action = useService("action");
         this.state = useState({ uploading: false, progress: 0, error: "" });
     }
 
@@ -85,9 +87,12 @@ class StorefrontImageUpload extends Component {
                     await this.send("folder", {}, batch, total, sent, batchBytes);
                 }
             }
-            await this.send("finish");
+            const result = await this.send("finish");
             this.state.progress = 100;
             await this.props.record.load();
+            if (result.batch_action) {
+                await this.action.doAction(result.batch_action);
+            }
         } catch (error) {
             this.state.error = error.message || _t("Image upload failed.");
             await this.props.record.load();

@@ -39,3 +39,4 @@ from . import sheet_promotion
 from . import offer_draft
 from . import offer_overview
 from . import live_stock
+from . import image_sync_batch

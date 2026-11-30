@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="image_event_company_rule" model="ir.rule">
+        <field name="name">Image activity in allowed companies</field>
+        <field name="model_id" ref="model_ab_storefront_image_event"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="image_batch_company_rule" model="ir.rule">
+        <field name="name">Image batches in allowed companies</field>
+        <field name="model_id" ref="model_ab_storefront_image_batch"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="image_file_company_rule" model="ir.rule">
+        <field name="name">Image files in allowed companies</field>
+        <field name="model_id" ref="model_ab_storefront_image_file"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="image_attempt_company_rule" model="ir.rule">
+        <field name="name">Image attempts in allowed companies</field>
+        <field name="model_id" ref="model_ab_storefront_image_attempt"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

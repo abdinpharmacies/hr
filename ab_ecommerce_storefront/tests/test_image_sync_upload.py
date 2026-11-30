@@ -58,19 +58,39 @@ class TestStorefrontImageSyncUpload(TransactionCase):
             wizard._extract_image_archive(data)
         self.assertEqual(wizard.upload_file_count, 0)
 
-    def test_upload_sync_uses_refresh_and_publication_plan(self):
+    def test_upload_opens_persistent_batch_without_applying_images(self):
         wizard = self._wizard("folder")
         wizard._start_image_upload("folder", "Photos")
         wizard._save_image_file(io.BytesIO(b"image"), "123.png", 5)
         wizard._finish_image_upload()
         Service = type(self.env["ab.website.product.image.sync.service"])
-        plan = {"summary": {}, "report": []}
-        with patch.object(Service, "prepare_publication_sync_plan", return_value=plan) as prepare, \
-             patch.object(Service, "apply_sync_plan", return_value=plan) as apply, \
-             patch.object(type(wizard), "_write_image_sync_report", return_value=True):
-            self.assertTrue(wizard.action_sync_images())
-        prepare.assert_called_once_with(wizard._get_directory_path())
-        apply.assert_called_once_with(plan, publish_requested=True)
+        with patch.object(Service, "apply_sync_plan") as apply:
+            action = wizard.action_sync_images()
+        self.assertEqual(action["res_model"], "ab_storefront_image_batch")
+        self.assertEqual(action["res_id"], wizard.image_batch_id.id)
+        self.assertEqual(action["target"], "new")
+        self.assertTrue(action["context"]["ab_image_sync_dialog"])
+        apply.assert_not_called()
+
+    def test_dialog_navigation_preserves_company_access(self):
+        wizard = self._wizard("folder")
+        wizard._start_image_upload("folder", "Photos")
+        wizard._save_image_file(io.BytesIO(b"image"), "123.png", 5)
+        wizard._finish_image_upload()
+        history = wizard.action_open_image_batches()
+        self.assertEqual(history["target"], "new")
+        batch = wizard.image_batch_id.with_context(history["context"])
+        review = batch.action_review_files()
+        self.assertEqual(review["target"], "new")
+        line = batch.line_ids.with_context(review["context"])
+        self.assertEqual(line.action_open()["target"], "new")
+        self.assertEqual(line.action_open_batch()["res_id"], batch.id)
+        self.assertEqual(line.browse().action_open_batch()["res_id"], batch.id)
+        public = self.env.ref("base.public_user")
+        with self.assertRaises(AccessError):
+            line.with_user(public).action_open()
+        with self.assertRaises(AccessError):
+            line.with_user(public).action_open_batch()
 
     def test_preview_does_not_refresh_eplus(self):
         wizard = self._wizard("folder")
@@ -78,8 +98,7 @@ class TestStorefrontImageSyncUpload(TransactionCase):
         wizard._save_image_file(io.BytesIO(b"image"), "123.png", 5)
         wizard._finish_image_upload()
         Service = type(self.env["ab.website.product.image.sync.service"])
-        with patch.object(Service, "prepare_sync_plan", return_value={}), \
-             patch.object(Service, "prepare_publication_sync_plan") as refresh, \
-             patch.object(type(wizard), "_write_image_sync_report", return_value=True):
-            self.assertTrue(wizard.action_preview_images())
+        with patch.object(Service, "prepare_publication_sync_plan") as refresh, \
+             patch.object(type(wizard.image_batch_id), "_queue"):
+            self.assertEqual(wizard.action_preview_images()["res_model"], "ab_storefront_image_batch")
         refresh.assert_not_called()

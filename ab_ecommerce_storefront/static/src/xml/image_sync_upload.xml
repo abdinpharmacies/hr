@@ -7,14 +7,14 @@
                 <t t-else="">Choose ZIP File</t>
             </button>
             <div class="text-muted mt-2" t-if="!hasSelection and !state.uploading">
-                The files are uploaded from this device to the Odoo server. Scan after upload to review matches.
+                Step 1 of 3: upload files. Next, review matches and apply selected images. Uploading does not change product images.
             </div>
             <div class="text-muted mt-1" t-if="!hasSelection and !state.uploading">
                 Up to 10,000 images (30 MB each, 2 GB total). ZIP files up to 512 MB.
             </div>
             <div class="mt-2" t-if="hasSelection and !state.uploading">
                 <strong t-esc="props.record.data.upload_name"/> ·
-                <t t-esc="props.record.data.upload_file_count"/> images ready to scan
+                <t t-esc="props.record.data.upload_file_count"/> files received — not applied yet
             </div>
             <div class="mt-2" t-if="state.uploading" role="status" aria-live="polite">
                 Uploading images: <t t-esc="state.progress"/>%
@@ -23,6 +23,20 @@
                 </div>
             </div>
             <div class="text-danger mt-2" t-if="state.error" role="alert" t-esc="state.error"/>
+        </div>
+    </t>
+    <t t-name="ab_ecommerce_storefront.ImageBatchProgress">
+        <div class="ab-image-batch-progress" role="status" aria-live="polite" aria-atomic="true">
+            <p class="mb-2" t-esc="props.record.data.summary"/>
+            <t t-if="['scanning', 'applying'].includes(props.record.data.phase)">
+                <p t-if="props.record.data.phase === 'scanning'">Step 2 of 3: scanning files. Product images are unchanged.</p>
+                <p t-else="">Step 3 of 3: applying selected images. You can leave this screen and return later.</p>
+                <div class="progress" role="progressbar" aria-label="Processing progress" t-att-aria-valuenow="Math.round(props.record.data.progress)" aria-valuemin="0" aria-valuemax="100">
+                    <div class="progress-bar" t-att-style="'width: ' + props.record.data.progress + '%'">
+                        <t t-esc="Math.round(props.record.data.progress)"/>%
+                    </div>
+                </div>
+            </t>
         </div>
     </t>
 </templates>

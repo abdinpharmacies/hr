@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="image_sync_queue_channel" model="queue.job.channel">
+        <field name="name">storefront_images</field>
+        <field name="parent_id" ref="integration_queue_job.channel_root"/>
+    </record>
+    <record id="image_sync_queue_function" model="queue.job.function">
+        <field name="model_id" ref="model_ab_storefront_image_batch"/>
+        <field name="method">_process_files</field>
+        <field name="channel_id" ref="image_sync_queue_channel"/>
+    </record>
+</odoo>

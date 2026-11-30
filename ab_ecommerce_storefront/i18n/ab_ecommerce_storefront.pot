@@ -1375,6 +1375,9 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.avatar_picker
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.layout
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.offer_sheet_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.view_storefront_image_sync_wizard_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
 msgid "Close"
 msgstr ""
 
@@ -1407,6 +1410,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_submission__company_id
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_draft__company_id
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_overview__company_id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_attempt__company_id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__company_id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__company_id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__company_id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_collection_product__company_id
 msgid "Company"
 msgstr ""
 
@@ -2387,6 +2395,13 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_sheet_line__id
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_draft__id
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_overview__id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_product_company__id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_attempt__id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_collection_product__id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_loyalty_rule__id
 msgid "ID"
 msgstr ""
 
@@ -3696,6 +3711,11 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.contact_message_search
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_draft__state
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_overview__state
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_attempt__state
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__state
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__state
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_legacy_seo_import__state
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_legacy_seo_import_line__state
 msgid "State"
 msgstr ""
 
@@ -3715,6 +3735,7 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.view_ab_prescription_order_search
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.payment_status_abdin_skin
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_search
 msgid "Status"
 msgstr ""
 
@@ -4153,6 +4174,9 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_sheet__website_id
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_draft__website_id
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_overview__website_id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_auth_challenge__website_id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__website_id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_collection_product__website_id
 msgid "Website"
 msgstr ""
 
@@ -4622,6 +4646,8 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/xml/call_center_order_workspace.xml:0
 #: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_business_partnership__state__completed
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.order_tracking_timeline
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_batch__phase__done
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_batch__state__done
 msgid "Completed"
 msgstr ""
 
@@ -5701,6 +5727,8 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_search
 #: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_offer_overview__state__archived
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_search
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_offer_use__offer_state__archived
 msgid "Archived"
 msgstr ""
 
@@ -6699,6 +6727,8 @@ msgstr ""
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/sale_order.py:0
 #: code:addons/ab_ecommerce_storefront/wizard/offer_sheet.py:0
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__ready
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_legacy_seo_import__state__ready
 msgid "Ready"
 msgstr ""
 
@@ -11444,7 +11474,6 @@ msgstr ""
 msgid "Profile Completion Celebration Seen"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.terms_conditions_page
 msgid "<bdi>19036</bdi>"
@@ -12969,7 +12998,6 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.view_staff_accounts_list
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.view_staff_accounts_form
@@ -13028,6 +13056,7 @@ msgstr ""
 
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_legacy_seo_import__filename
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__name
 msgid "Filename"
 msgstr ""
 
@@ -13155,6 +13184,7 @@ msgstr ""
 
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_legacy_seo_import_line__product_code
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_attempt__product_code
 msgid "Product Code"
 msgstr ""
 
@@ -13306,6 +13336,7 @@ msgstr ""
 
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_legacy_seo_import_line__product_template_id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__template_id
 msgid "Website Product"
 msgstr ""
 
@@ -13531,13 +13562,11 @@ msgstr ""
 msgid "Red Sea"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "Red Sea · Hurghada"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13547,7 +13576,6 @@ msgstr ""
 msgid "Beheira"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13555,7 +13583,6 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "Faiyum"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13565,7 +13592,6 @@ msgstr ""
 msgid "Gharbia"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13573,7 +13599,6 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "Ismailia"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13583,7 +13608,6 @@ msgstr ""
 msgid "Monufia"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13591,7 +13615,6 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "Minya"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13601,7 +13624,6 @@ msgstr ""
 msgid "Luxor"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13609,7 +13631,6 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "New Valley"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13619,7 +13640,6 @@ msgstr ""
 msgid "Al Sharqia"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13627,7 +13647,6 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "6th of October"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13637,7 +13656,6 @@ msgstr ""
 msgid "Suez"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13645,7 +13663,6 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "Aswan"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13655,7 +13672,6 @@ msgstr ""
 msgid "Asyut"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13663,7 +13679,6 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "Beni Suef"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13673,7 +13688,6 @@ msgstr ""
 msgid "Port Said"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13681,7 +13695,6 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "Damietta"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13691,7 +13704,6 @@ msgstr ""
 msgid "Helwan"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13699,7 +13711,6 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "South Sinai"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13709,7 +13720,6 @@ msgstr ""
 msgid "Kafr el-Sheikh"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13718,7 +13728,6 @@ msgstr ""
 msgid "Matrouh"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13726,7 +13735,6 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "Qena"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13742,13 +13750,11 @@ msgstr ""
 msgid "An image exceeds the 30 MB file limit."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
 msgid "An uploaded image has an invalid path."
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -13756,13 +13762,11 @@ msgstr ""
 msgid "Choose Folder"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/image_sync_upload.xml:0
 msgid "Choose ZIP File"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13770,25 +13774,21 @@ msgstr ""
 msgid "Choose a ZIP file first."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
 msgid "Choose and upload an image folder or ZIP file first."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_website_sale_add_many_by_codes_wizard__source_mode__folder
 msgid "Folder on this device"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_website_sale_add_many_by_codes_wizard__source_mode
 msgid "Image source"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -13796,20 +13796,17 @@ msgstr ""
 msgid "Image upload failed."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/image_sync_upload.js:0
 msgid "Image upload failed. Check your connection and try again."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/controllers/image_sync_upload.py:0
 msgid "Invalid image upload operation."
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -13819,13 +13816,11 @@ msgstr ""
 msgid "No supported image files were selected."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/image_sync_upload.js:0
 msgid "Save the image source before uploading."
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13833,13 +13828,11 @@ msgstr ""
 msgid "Select the matching image source before uploading."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
 msgid "Start a ZIP upload before adding images."
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13847,13 +13840,11 @@ msgstr ""
 msgid "Start a folder upload before adding images."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
 msgid "The ZIP contains an unsupported image file."
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13861,13 +13852,11 @@ msgstr ""
 msgid "The ZIP file could not be opened."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/controllers/image_sync_upload.py:0
 msgid "The ZIP file exceeds the 512 MB upload limit."
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -13877,13 +13866,11 @@ msgid ""
 "upload to review matches."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/controllers/image_sync_upload.py:0
 msgid "The image synchronization session is no longer available."
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13891,13 +13878,11 @@ msgstr ""
 msgid "The selected image files could not be read."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
 msgid "The uploaded image folder is unavailable."
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13905,13 +13890,11 @@ msgstr ""
 msgid "This ZIP file exceeds the upload limit."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
 msgid "This image folder exceeds the upload limit."
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -13919,19 +13902,16 @@ msgstr ""
 msgid "Uploading images:"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
 msgid "You can only upload images to your own synchronization session."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_website_sale_add_many_by_codes_wizard__source_mode__zip
 msgid "ZIP file on this device"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -13944,36 +13924,30 @@ msgstr ""
 msgid "Preview Source Mode"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_website_sale_add_many_by_codes_wizard__upload_directory
 msgid "Upload Directory"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_website_sale_add_many_by_codes_wizard__upload_file_count
 msgid "Upload File Count"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_website_sale_add_many_by_codes_wizard__upload_name
 msgid "Upload Name"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_website_sale_add_many_by_codes_wizard__upload_ready
 msgid "Upload Ready"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_website_sale_add_many_by_codes_wizard__upload_source_mode
 msgid "Upload Source Mode"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_website_sale_add_many_by_codes_wizard__upload_total_bytes
@@ -13986,7 +13960,6 @@ msgstr ""
 msgid ""
 "Folder selection is unavailable in this browser. Choose a ZIP file instead."
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14006,13 +13979,11 @@ msgstr ""
 msgid "Abandoned Carts"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/order_overview.js:0
 msgid "Assigned Orders"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14020,13 +13991,11 @@ msgstr ""
 msgid "Could not load the order overview."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/order_overview.js:0
 msgid "Delivered Today"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14034,13 +14003,11 @@ msgstr ""
 msgid "In Processing"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
 msgid "LIVE STATUS"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14048,13 +14015,11 @@ msgstr ""
 msgid "Loading orders..."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
 msgid "Manage every order at a glance."
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14062,13 +14027,11 @@ msgstr ""
 msgid "No recent orders yet."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
 msgid "ORDER WORKSPACE"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14076,13 +14039,11 @@ msgstr ""
 msgid "Open order"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/order_overview.js:0
 msgid "Open order %s"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14092,13 +14053,11 @@ msgstr ""
 msgid "Order Overview"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
 msgid "Orders at a glance"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14106,13 +14065,11 @@ msgstr ""
 msgid "RECENT ACTIVITY"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
 msgid "Refresh overview"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14120,13 +14077,11 @@ msgstr ""
 msgid "Review carts awaiting recovery"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
 msgid "See what needs attention, then open the orders behind each number."
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14134,13 +14089,11 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/order_overview.js:0
 msgid "Unpaid Orders"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14148,13 +14101,11 @@ msgstr ""
 msgid "View carts"
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
 msgid "View orders"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14162,13 +14113,11 @@ msgstr ""
 msgid "We could not load the order overview."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/order_overview.py:0
 msgid "You cannot access the order overview."
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -14176,20 +14125,17 @@ msgstr ""
 msgid "You cannot access this order group."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/order_overview.py:0
 msgid "You cannot access this order."
 msgstr ""
 
-
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
 msgid "eCommerce operations"
 msgstr ""
-
 
 #. module: ab_ecommerce_storefront
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
@@ -18914,6 +18860,7 @@ msgstr ""
 
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_sheet_line__result
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__summary
 msgid "Result"
 msgstr ""
 
@@ -18931,7 +18878,9 @@ msgid "Select an offer or verified brand links to import."
 msgstr ""
 
 #. module: ab_ecommerce_storefront
+#. odoo-javascript
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_sheet_line__selected
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
 msgid "Selected"
 msgstr ""
 
@@ -19101,6 +19050,11 @@ msgstr ""
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_offer_draft__state__applied
 #: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_offer_overview__state__applied
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__applied_count
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__applied
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__state__updated
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__state__updated
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_search
 msgid "Applied"
 msgstr ""
 
@@ -19620,4 +19574,873 @@ msgstr ""
 #. module: ab_ecommerce_storefront
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_publish_form
 msgid "Value for all offer products"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__kind
+msgid "Activity"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid "Activity Log"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__unchanged_count
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__unchanged
+msgid "Already Applied"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__state__unchanged
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__state__unchanged
+msgid "Already applied"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__issue__ignored
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__issue__ignored
+msgid "Another image was chosen for this product."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_event__kind__apply_completed
+msgid "Application completed"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__state__error
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__state__error
+msgid "Application failed"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_event__kind__apply_progress
+msgid "Application progress saved"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_event__kind__applying
+msgid "Application started"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__selected
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__operation__apply
+msgid "Apply"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid "Apply and Publish Selected Images"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid ""
+"Apply the selected images and publish their products? Existing images will "
+"be replaced only after validation succeeds."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_batch__phase__applying
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_batch__resume_phase__applying
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_batch__state__applying
+msgid "Applying"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Archive image batches to preserve their files and history."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__attempt_ids
+msgid "Attempt"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
+msgid "Attempt History"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__batch_id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__batch_id
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_search
+msgid "Batch"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
+msgid "Choose This Image"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
+msgid "Choose a company with a website before uploading images."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__state__choose
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__state__choose
+msgid "Choose an image"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_batch__state__partial
+msgid "Completed with items to review"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
+msgid "Confirm Product Code"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__state__needs_match
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__state__needs_match
+msgid "Confirm product"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__connection_errors
+msgid "Connection Errors"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__state__connection_error
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__state__connection_error
+msgid "Connection unavailable"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Create image batches by uploading files."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__current_image
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
+msgid "Current Image"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__state__changed
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__state__changed
+msgid "Current image changed"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid "Download Review List"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__issue__connection
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__issue__connection
+msgid ""
+"E-Plus is unavailable. The current product image has been kept. Retry later."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.constraint,message:ab_ecommerce_storefront.constraint_ab_storefront_image_file_unique_path
+msgid "Each file path must be unique within its batch."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Enter a valid product code to confirm."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__event_ids
+msgid "Event"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_attempt__file_id
+msgid "File"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid "Files in This Upload"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_event__kind__upload_completed
+msgid "Files received"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid ""
+"Files received — not applied yet. Scan, review the proposed images, then "
+"apply your selection."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__issue__uploaded
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__issue__uploaded
+msgid "Files received. Scan and review before applying."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Finish the scan before applying images."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Finish uploading or pause processing before scanning."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_website_sale_add_many_by_codes_wizard__image_batch_id
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid "Image Batch"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.actions.act_window,name:ab_ecommerce_storefront.image_batch_action
+#: model:ir.ui.menu,name:ab_ecommerce_storefront.image_batch_menu
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_list
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_search
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.view_storefront_image_sync_wizard_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid "Image Batch History"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_list
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_search
+msgid "Image Files"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Image activity history cannot be changed."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Image activity history cannot be removed."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Image activity is recorded by processing actions only."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Image attempt history cannot be changed."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Image attempt history cannot be removed."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Image attempt history is recorded by processing actions only."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Image batch is busy."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Image files can only be added by uploading them."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__issue__ready
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__issue__ready
+msgid "Image matched. Review the current and proposed images before applying."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_batch__state__interrupted
+msgid "Interrupted — resume required"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__state__invalid
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__state__invalid
+msgid "Invalid image"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Keep image files with their batch history."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__product_id
+msgid "Matched Product"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__product_code
+msgid "Matched Product Code"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__candidate_ids
+msgid "Matching Images"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__issue__conflict
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__issue__conflict
+msgid ""
+"More than one image or product matched. Choose the intended image and "
+"product."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_search
+msgid "My Batches"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__review_count
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__review
+msgid "Need Review"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_search
+msgid "Needs Review"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__reason
+msgid "Next Step"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__issue__no_match
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__issue__no_match
+msgid "No product matched. Enter a product code and confirm it."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__ignored_count
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__ignored
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_search
+msgid "Not Chosen"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__state__ignored
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__state__ignored
+msgid "Not chosen"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Only a matched image awaiting a choice can be chosen."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Only a processing batch can be paused."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Only administrators can synchronize product images."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Only files requiring review can be retried."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Only interrupted or paused work can be resumed."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Only ready images can be selected for application."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Only review choices for this batch's files can be edited."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.view_storefront_image_sync_wizard_form
+msgid "Open Image Batch"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
+msgid "Other Images for This Product"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid "Pause"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_batch__phase__paused
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_batch__state__paused
+msgid "Paused"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__actor_id
+msgid "Performed By"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Process product image batch: %s"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__progress
+msgid "Processing Progress"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_event__kind__paused
+msgid "Processing paused"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/image_sync_upload.xml:0
+msgid "Processing progress"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid ""
+"Processing stopped before completion. Saved results are retained. Resume "
+"pending work to continue."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__match_code
+msgid "Product Code to Confirm"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model,name:ab_ecommerce_storefront.model_ab_storefront_image_batch
+msgid "Product Image Batch"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model,name:ab_ecommerce_storefront.model_ab_storefront_image_event
+msgid "Product Image Batch Activity"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model,name:ab_ecommerce_storefront.model_ab_storefront_image_file
+msgid "Product Image File"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model,name:ab_ecommerce_storefront.model_ab_storefront_image_attempt
+msgid "Product Image Processing Attempt"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
+msgid "Product images"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__image
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
+msgid "Proposed Image"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__ready_count
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_search
+msgid "Ready to Apply"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__state__ready
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__state__ready
+msgid "Ready to apply"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__received
+msgid "Received"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__file_count
+msgid "Received Files"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_batch__phase__uploading
+msgid "Receiving files"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid "Resume Pending Work"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Resume the paused application before changing file reviews."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_list
+msgid "Retry"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.actions.server,name:ab_ecommerce_storefront.image_file_retry_action
+msgid "Retry Selected Files"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__operation__review
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_batch__phase__review
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_batch__state__review
+msgid "Review"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid "Review Files"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid "Review Image"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__operation__scan
+msgid "Scan"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
+msgid "Scan This File Again"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid "Scan and Review Files"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_event__kind__scan_completed
+msgid "Scan completed"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_event__kind__scan_progress
+msgid "Scan progress saved"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_event__kind__scanning
+msgid "Scan started"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_batch__phase__scanning
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_batch__resume_phase__scanning
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_batch__state__scanning
+msgid "Scanning"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Select at least one ready image."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Select files from one batch at a time."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid ""
+"Some files have not been applied. Review the remaining files; successful "
+"files will not be repeated."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
+msgid ""
+"Some files were not received. Upload the folder again before continuing."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/image_sync_upload.xml:0
+msgid ""
+"Step 1 of 3: upload files. Next, review matches and apply selected images. "
+"Uploading does not change product images."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/image_sync_upload.xml:0
+msgid "Step 2 of 3: scanning files. Product images are unchanged."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/image_sync_upload.xml:0
+msgid ""
+"Step 3 of 3: applying selected images. You can leave this screen and return "
+"later."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "The background task is still active. Refresh to see its progress."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
+msgid ""
+"The current image stays on the website until the replacement is applied "
+"successfully."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__issue__copy_name
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__issue__copy_name
+msgid "The filename contains Copy. Confirm the suggested product code."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "The image batch must belong to an allowed company and website."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__issue__error
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__issue__error
+msgid ""
+"The image could not be applied. The previous image and publication state "
+"were kept."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__issue__updated
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__issue__updated
+msgid "The image was applied and the product was published."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__issue__scope
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__issue__scope
+msgid "The matched product belongs to another company or website."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__issue__changed
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__issue__changed
+msgid ""
+"The product image changed after review. Scan again before replacing it."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "The product image is being edited. Retry shortly."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "There are no files to scan."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "This batch is being processed. Refresh and try again shortly."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__issue__invalid
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__issue__invalid
+msgid "This file could not be validated as a supported image."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
+msgid "This image batch has already finished receiving files."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__issue__unchanged
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__issue__unchanged
+msgid "This image is already applied. The product was published."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_attempt__attempted_at
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__occurred_at
+msgid "Time"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_search
+msgid "Today"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_list
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_search
+msgid "Upload Date"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_list
+msgid "Upload New Batch"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_batch__state__uploading
+msgid "Upload incomplete"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid ""
+"Upload incomplete. These files have not been applied. Upload the folder "
+"again to start a complete batch."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_event__kind__upload_started
+msgid "Upload started"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_list
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_search
+msgid "Uploaded By"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__state__uploaded
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__state__uploaded
+msgid "Uploaded — not applied"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Use the image batch actions to change processing results."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Use the review actions to change image results."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Wait for processing to finish before reviewing this file."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__state__pending_scan
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__state__pending_scan
+msgid "Waiting for scan"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_attempt__state__queued
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__state__queued
+msgid "Waiting to apply"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/image_sync_upload.xml:0
+msgid "files received — not applied yet"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/image_batch_progress.js:0
+msgid ""
+"Progress could not be refreshed. Reopen this batch to see its saved results."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_list
+msgid "Back to Image Batch"
 msgstr ""

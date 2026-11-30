@@ -15,6 +15,7 @@
                 <field name="preview_source_mode" invisible="1"/>
                 <field name="upload_name" invisible="1"/>
                 <field name="upload_file_count" invisible="1"/>
+                <field name="image_batch_id" invisible="1"/>
             </xpath>
             <xpath expr="//group[field[@name='source_mode']]" position="attributes">
                 <attribute name="string"/>
@@ -23,20 +24,18 @@
             <xpath expr="//group[field[@name='source_mode']]" position="after">
                 <widget name="ab_storefront_image_upload"/>
             </xpath>
-            <xpath expr="//footer/button[@name='action_preview_images']" position="attributes">
-                <attribute name="string">Scan Images</attribute>
-                <attribute name="class">btn-primary</attribute>
-                <attribute name="invisible">image_sync_confirmation_required or not upload_ready or upload_source_mode != source_mode</attribute>
+            <xpath expr="//footer" position="replace">
+                <footer>
+                    <button name="action_sync_images" type="object" string="Open Image Batch" class="btn-primary" invisible="not upload_ready"/>
+                    <button name="action_open_image_batches" type="object" string="Image Batch History" class="btn-secondary"/>
+                    <button string="Close" special="cancel" class="btn-secondary"/>
+                </footer>
             </xpath>
             <xpath expr="//group[field[@name='image_sync_summary']]" position="attributes">
                 <attribute name="invisible">not image_sync_summary or preview_source_mode != source_mode</attribute>
             </xpath>
             <xpath expr="//field[@name='image_sync_line_ids']" position="attributes">
                 <attribute name="invisible">not image_sync_line_ids or preview_source_mode != source_mode</attribute>
-            </xpath>
-            <xpath expr="//footer/button[@name='action_sync_images']" position="attributes">
-                <attribute name="class">btn-secondary</attribute>
-                <attribute name="invisible">not image_sync_summary or preview_source_mode != source_mode or image_sync_confirmation_required</attribute>
             </xpath>
         </field>
     </record>

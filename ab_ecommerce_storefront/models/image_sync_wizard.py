@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import os
 import shutil
 import tempfile
@@ -6,6 +8,8 @@ from pathlib import PurePosixPath
 
 from odoo import _, fields, models
 from odoo.exceptions import AccessError, UserError
+
+from .image_sync_batch import _internal
 
 
 MAX_IMAGE_FILES = 10000
@@ -33,6 +37,7 @@ class StorefrontImageSyncWizard(models.TransientModel):
     upload_file_count = fields.Integer(readonly=True)
     upload_total_bytes = fields.Integer(readonly=True)
     upload_directory = fields.Char(readonly=True)
+    image_batch_id = fields.Many2one("ab_storefront_image_batch", readonly=True, ondelete="restrict")
 
     def _is_staging_directory(self, directory):
         if not directory:
@@ -68,9 +73,23 @@ class StorefrontImageSyncWizard(models.TransientModel):
 
     def action_preview_images(self):
         self.ensure_one()
-        directory = self._validated_upload_directory()
-        plan = self.env["ab.website.product.image.sync.service"].prepare_sync_plan(directory)
-        return self._write_image_sync_report(plan)
+        self._validated_upload_directory()
+        return self.image_batch_id.with_context(ab_image_sync_dialog=True).action_scan()
+
+    def action_sync_images(self):
+        self.ensure_one()
+        self._validated_upload_directory()
+        return self.image_batch_id.with_context(ab_image_sync_dialog=True).action_open()
+
+    def action_confirm_replace_images(self):
+        return self.action_sync_images()
+
+    def action_sync_new_images_only(self):
+        return self.action_sync_images()
+
+    def action_open_image_batches(self):
+        self._check_image_sync_access()
+        return self.env["ab_storefront_image_batch"].with_context(ab_image_sync_dialog=True).action_open_image_batches()
 
     def _prepare_image_sync_plan(self):
         self.ensure_one()
@@ -93,6 +112,14 @@ class StorefrontImageSyncWizard(models.TransientModel):
         if self._is_staging_directory(self.upload_directory):
             shutil.rmtree(self.upload_directory, ignore_errors=True)
         directory = tempfile.mkdtemp(prefix="ab_storefront_image_sync_")
+        website = self.env["website"].search(fields.Domain("company_id", "=", self.env.company.id), limit=1)
+        if not website:
+            raise UserError(_("Choose a company with a website before uploading images."))
+        batch = _internal(self.env["ab_storefront_image_batch"]).create({
+            "name": (upload_name or _("Product images"))[:255],
+            "company_id": self.env.company.id, "website_id": website.id,
+        })
+        batch._log_event("upload_started")
         self.image_sync_line_ids.unlink()
         self.write({
             "upload_directory": directory,
@@ -104,6 +131,7 @@ class StorefrontImageSyncWizard(models.TransientModel):
             "upload_total_bytes": 0,
             "image_sync_summary": False,
             "image_sync_confirmation_required": False,
+            "image_batch_id": batch.id,
         })
 
     def _image_upload_path(self, relative_path):
@@ -150,6 +178,7 @@ class StorefrontImageSyncWizard(models.TransientModel):
             "upload_file_count": self.upload_file_count + 1,
             "upload_total_bytes": self.upload_total_bytes + written,
         })
+        self._store_batch_file(destination, relative_path)
 
     def _extract_image_archive(self, stream):
         self._check_upload_access()
@@ -190,12 +219,39 @@ class StorefrontImageSyncWizard(models.TransientModel):
             "upload_file_count": self.upload_file_count + 1,
             "upload_total_bytes": self.upload_total_bytes + written,
         })
+        self._store_batch_file(destination, relative_path)
+
+    def _store_batch_file(self, path, relative_path):
+        self._check_upload_access()
+        batch = self.image_batch_id
+        batch._lock()
+        if batch.phase != "uploading":
+            raise UserError(_("This image batch has already finished receiving files."))
+        with open(path, "rb") as stream:
+            raw = stream.read()
+        line = _internal(self.env["ab_storefront_image_file"]).create({
+            "batch_id": batch.id, "name": relative_path.replace("\\", "/"),
+            "image": base64.b64encode(raw), "source_checksum": hashlib.sha256(raw).hexdigest(),
+        })
+        self.env.flush_all()
+        line.invalidate_recordset(["image"])
+        self.env["ir.attachment"].invalidate_model(["datas", "raw", "db_datas"])
 
     def _finish_image_upload(self):
         self._check_upload_access()
         if not self.upload_directory or not self.upload_file_count:
             raise UserError(_("No supported image files were selected."))
+        batch = self.image_batch_id
+        batch._lock()
+        if batch.phase != "uploading":
+            if self.upload_ready:
+                return
+            raise UserError(_("This image batch has already finished receiving files."))
+        if len(batch.line_ids) != self.upload_file_count:
+            raise UserError(_("Some files were not received. Upload the folder again before continuing."))
         self.upload_ready = True
+        _internal(batch).write({"phase": "review"})
+        batch._log_event("upload_completed")
 
     def unlink(self):
         directories = self.mapped("upload_directory")
@@ -213,4 +269,5 @@ class StorefrontImageSyncProduct(models.Model):
         action = super().action_open_sync_images_wizard()
         wizard = self.env["ab.website.sale.add.many.by.codes.wizard"].create({})
         action["res_id"] = wizard.id
+        action["context"] = dict(self.env.context, ab_image_sync_dialog=True, dialog_size="xl")
         return action

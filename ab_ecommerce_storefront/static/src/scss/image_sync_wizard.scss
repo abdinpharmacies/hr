@@ -11,3 +11,25 @@
         }
     }
 }
+
+.ab-image-batch {
+    .ab-image-batch-progress {
+        padding: 1rem;
+        margin-block: 1rem;
+        border: 1px solid var(--border-color, #dee2e6);
+        border-radius: 0.5rem;
+
+        .progress {
+            height: 1.25rem;
+        }
+    }
+
+    .ab-image-batch-comparison .o_field_image img {
+        max-height: 280px;
+        object-fit: contain;
+    }
+
+    .btn {
+        min-height: 44px;
+    }
+}

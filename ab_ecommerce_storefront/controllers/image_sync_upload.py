@@ -42,6 +42,7 @@ class StorefrontImageSyncUpload(http.Controller):
                 "ready": wizard.upload_ready,
                 "count": wizard.upload_file_count,
                 "name": wizard.upload_name,
+                "batch_action": wizard.action_sync_images() if operation == "finish" else False,
             })
         except (UserError, AccessError, ValueError, zipfile.BadZipFile) as error:
             return request.make_json_response({"error": str(error)}, status=400)

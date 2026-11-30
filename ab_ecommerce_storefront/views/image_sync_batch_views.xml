@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="image_upload_action" model="ir.actions.act_window">
+        <field name="name">Upload New Image Batch</field>
+        <field name="res_model">ab.website.sale.add.many.by.codes.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="ab_website_sale_product.view_sync_images_wizard_form"/>
+        <field name="target">new</field>
+        <field name="context">{'ab_image_sync_dialog': True, 'dialog_size': 'xl'}</field>
+    </record>
+    <record id="image_file_search" model="ir.ui.view">
+        <field name="name">ab.storefront.image.file.search</field>
+        <field name="model">ab_storefront_image_file</field>
+        <field name="arch" type="xml">
+            <search string="Image Files">
+                <field name="name"/>
+                <field name="product_code"/>
+                <field name="batch_id"/>
+                <filter name="needs_review" string="Needs Review" domain="[('state', 'in', ['needs_match', 'choose', 'connection_error', 'invalid', 'changed', 'error'])]"/>
+                <filter name="ready" string="Ready to Apply" domain="[('state', '=', 'ready')]"/>
+                <filter name="applied" string="Applied" domain="[('state', 'in', ['updated', 'unchanged'])]"/>
+                <filter name="not_chosen" string="Not Chosen" domain="[('state', '=', 'ignored')]"/>
+                <group>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_batch" string="Batch" context="{'group_by': 'batch_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="image_file_list" model="ir.ui.view">
+        <field name="name">ab.storefront.image.file.list</field>
+        <field name="model">ab_storefront_image_file</field>
+        <field name="arch" type="xml">
+            <list string="Image Files" create="0" delete="0" action="action_open" type="object" decoration-success="state in ['updated', 'unchanged']" decoration-warning="state in ['needs_match', 'choose', 'changed', 'connection_error']" decoration-danger="state in ['invalid', 'error']">
+                <header><button name="action_open_batch" type="object" string="Back to Image Batch" display="always" invisible="not context.get('ab_image_sync_dialog')"/></header>
+                <field name="name"/>
+                <field name="product_code"/>
+                <field name="state" widget="badge"/>
+                <field name="reason"/>
+                <field name="batch_id" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+                <button name="action_retry" type="object" string="Retry" invisible="state not in ['needs_match', 'choose', 'connection_error', 'invalid', 'changed', 'error']"/>
+            </list>
+        </field>
+    </record>
+    <record id="image_file_form" model="ir.ui.view">
+        <field name="name">ab.storefront.image.file.form</field>
+        <field name="model">ab_storefront_image_file</field>
+        <field name="arch" type="xml">
+            <form string="Review Image" create="0" delete="0" class="ab-image-batch">
+                <header>
+                    <button name="action_confirm_match" type="object" string="Confirm Product Code" class="btn-primary" invisible="state not in ['needs_match', 'connection_error', 'changed', 'error']"/>
+                    <button name="action_choose_image" type="object" string="Choose This Image" class="btn-primary" invisible="state != 'choose'"/>
+                    <button name="action_retry" type="object" string="Scan This File Again" invisible="state not in ['needs_match', 'choose', 'connection_error', 'invalid', 'changed', 'error']"/>
+                    <field name="state" widget="statusbar" statusbar_visible="uploaded,ready,updated"/>
+                </header>
+                <sheet>
+                    <field name="company_id" invisible="1"/>
+                    <h1><field name="name"/></h1>
+                    <div class="alert alert-info" role="status"><field name="reason" nolabel="1"/></div>
+                    <group>
+                        <group>
+                            <field name="batch_id" options="{'no_open': True}"/>
+                            <field name="match_code" readonly="state in ['queued', 'updated', 'unchanged']"/>
+                            <field name="product_code"/>
+                        </group>
+                        <group>
+                            <field name="product_id" options="{'no_open': True}"/>
+                            <field name="template_id" options="{'no_open': True}"/>
+                            <field name="selected" readonly="state != 'ready'"/>
+                        </group>
+                    </group>
+                    <group class="ab-image-batch-comparison">
+                        <group string="Current Image"><field name="current_image" widget="image" nolabel="1" readonly="1"/></group>
+                        <group string="Proposed Image"><field name="image" widget="image" nolabel="1" readonly="1"/></group>
+                    </group>
+                    <p class="text-muted">The current image stays on the website until the replacement is applied successfully.</p>
+                    <notebook>
+                        <page string="Other Images for This Product" invisible="state != 'choose'">
+                            <field name="candidate_ids" readonly="1" nolabel="1">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="image" widget="image" options="{'size': [96, 96]}"/>
+                                    <field name="name"/>
+                                    <field name="product_code"/>
+                                    <field name="state" widget="badge"/>
+                                    <button name="action_choose_image" type="object" string="Choose This Image" invisible="state != 'choose'"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Attempt History">
+                            <field name="attempt_ids" nolabel="1">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="attempted_at"/>
+                                    <field name="actor_id"/>
+                                    <field name="operation"/>
+                                    <field name="state" widget="badge"/>
+                                    <field name="issue"/>
+                                    <field name="product_code"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <footer invisible="not context.get('ab_image_sync_dialog')">
+                    <button name="action_open_batch" type="object" string="Back to Image Batch" class="btn-secondary"/>
+                    <button string="Close" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="image_batch_search" model="ir.ui.view">
+        <field name="name">ab.storefront.image.batch.search</field>
+        <field name="model">ab_storefront_image_batch</field>
+        <field name="arch" type="xml">
+            <search string="Image Batch History">
+                <field name="name"/>
+                <field name="create_uid" string="Uploaded By"/>
+                <filter name="today" string="Today" domain="[('create_date', '&gt;=', datetime.datetime.combine(context_today(), datetime.time(0, 0, 0)).to_utc()), ('create_date', '&lt;', datetime.datetime.combine(context_today() + relativedelta(days=1), datetime.time(0, 0, 0)).to_utc())]"/>
+                <filter name="mine" string="My Batches" domain="[('create_uid', '=', uid)]"/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="group_user" string="Uploaded By" context="{'group_by': 'create_uid'}"/>
+                    <filter name="group_date" string="Upload Date" context="{'group_by': 'create_date:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="image_batch_list" model="ir.ui.view">
+        <field name="name">ab.storefront.image.batch.list</field>
+        <field name="model">ab_storefront_image_batch</field>
+        <field name="arch" type="xml">
+            <list string="Image Batch History" create="0" delete="0" action="action_open" type="object">
+                <header><button name="%(image_upload_action)d" type="action" string="Upload New Batch" display="always"/></header>
+                <field name="name"/>
+                <field name="create_date" string="Upload Date"/>
+                <field name="create_uid" string="Uploaded By"/>
+                <field name="state" widget="badge"/>
+                <field name="file_count"/>
+                <field name="applied_count"/>
+                <field name="unchanged_count"/>
+                <field name="review_count"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+    <record id="image_batch_form" model="ir.ui.view">
+        <field name="name">ab.storefront.image.batch.form</field>
+        <field name="model">ab_storefront_image_batch</field>
+        <field name="arch" type="xml">
+            <form string="Image Batch" create="0" delete="0" class="ab-image-batch">
+                <header>
+                    <button name="%(image_upload_action)d" type="action" string="Upload New Batch"/>
+                    <button name="action_scan" type="object" string="Scan and Review Files" class="btn-primary" invisible="phase in ['uploading', 'scanning', 'applying'] or not active"/>
+                    <button name="action_apply_selected" type="object" string="Apply and Publish Selected Images" class="btn-primary" invisible="not ready_count or phase in ['uploading', 'scanning', 'applying'] or not active" confirm="Apply the selected images and publish their products? Existing images will be replaced only after validation succeeds."/>
+                    <button name="action_pause" type="object" string="Pause" invisible="phase not in ['scanning', 'applying']"/>
+                    <button name="action_resume" type="object" string="Resume Pending Work" invisible="state not in ['interrupted', 'paused'] or not active"/>
+                    <field name="phase" widget="statusbar" statusbar_visible="uploading,review,applying,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_review_files" type="object" class="oe_stat_button" icon="fa-exclamation-circle"><field name="review_count" widget="statinfo"/></button>
+                    </div>
+                    <field name="active" invisible="1"/>
+                    <field name="state" invisible="1"/>
+                    <field name="progress" invisible="1"/>
+                    <field name="summary" invisible="1"/>
+                    <h1><field name="name"/></h1>
+                    <group>
+                        <group><field name="create_date" string="Upload Date"/><field name="create_uid" string="Uploaded By"/></group>
+                        <group><field name="company_id" groups="base.group_multi_company"/><field name="website_id"/></group>
+                    </group>
+                    <div class="alert alert-warning" role="alert" invisible="phase != 'uploading'">Upload incomplete. These files have not been applied. Upload the folder again to start a complete batch.</div>
+                    <div class="alert alert-warning" role="alert" invisible="state != 'interrupted'">Processing stopped before completion. Saved results are retained. Resume pending work to continue.</div>
+                    <div class="alert alert-warning" role="alert" invisible="state != 'partial'">Some files have not been applied. Review the remaining files; successful files will not be repeated.</div>
+                    <div class="alert alert-info" role="status" invisible="phase != 'review' or applied_count or unchanged_count">Files received — not applied yet. Scan, review the proposed images, then apply your selection.</div>
+                    <widget name="ab_image_batch_progress"/>
+                    <separator string="Activity Log"/>
+                    <field name="event_ids" nolabel="1">
+                        <list create="0" edit="0" delete="0" limit="10">
+                            <field name="occurred_at"/>
+                            <field name="actor_id"/>
+                            <field name="kind"/>
+                            <field name="summary"/>
+                        </list>
+                    </field>
+                    <group class="ab-image-batch-counts" col="6">
+                        <field name="file_count"/><field name="applied_count"/><field name="unchanged_count"/>
+                        <field name="ready_count"/><field name="review_count"/><field name="ignored_count"/>
+                    </group>
+                    <button name="action_review_files" type="object" string="Review Files" class="btn-secondary me-2"/>
+                    <button name="action_download_review_list" type="object" string="Download Review List" class="btn-secondary"/>
+                    <separator string="Files in This Upload"/>
+                    <field name="line_ids" nolabel="1" readonly="phase in ['uploading', 'scanning', 'applying']">
+                        <list editable="bottom" create="0" delete="0" open_form_view="0" limit="40" decoration-success="state in ['updated', 'unchanged']" decoration-warning="state in ['needs_match', 'choose', 'connection_error', 'changed']" decoration-danger="state in ['invalid', 'error']">
+                            <field name="selected" readonly="state != 'ready'"/>
+                            <field name="name"/>
+                            <field name="product_code"/>
+                            <field name="state" widget="badge"/>
+                            <field name="reason"/>
+                            <button name="action_open" type="object" string="Review Image"/>
+                            <button name="action_retry" type="object" string="Retry" invisible="state not in ['needs_match', 'choose', 'connection_error', 'invalid', 'changed', 'error']"/>
+                        </list>
+                    </field>
+                </sheet>
+                <footer invisible="not context.get('ab_image_sync_dialog')">
+                    <button name="%(image_upload_action)d" type="action" string="Upload New Batch" class="btn-secondary"/>
+                    <button name="action_open_image_batches" type="object" string="Image Batch History" class="btn-secondary"/>
+                    <button string="Close" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="image_batch_action" model="ir.actions.act_window">
+        <field name="name">Image Batch History</field>
+        <field name="res_model">ab_storefront_image_batch</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="image_batch_search"/>
+        <field name="context">{'search_default_today': 1}</field>
+    </record>
+    <record id="image_file_retry_action" model="ir.actions.server">
+        <field name="name">Retry Selected Files</field>
+        <field name="model_id" ref="model_ab_storefront_image_file"/>
+        <field name="binding_model_id" ref="model_ab_storefront_image_file"/>
+        <field name="binding_view_types">list</field>
+        <field name="state">code</field>
+        <field name="code">action = records.action_retry_selected()</field>
+        <field name="group_ids" eval="[Command.link(ref('base.group_system'))]"/>
+    </record>
+    <menuitem id="image_batch_menu" name="Image Batch History" parent="menu_abdin_management_products" action="image_batch_action" groups="base.group_system" sequence="55"/>
+</odoo>
