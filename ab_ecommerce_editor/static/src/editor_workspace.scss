@@ -420,6 +420,12 @@
     .ab_editor__rail-layers .ab_editor__layer { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 26px); width: 100%; }
     .ab_editor__native-section { display: block; position: relative; width: 100%; }
     .ab_editor__native-section iframe { width: 100%; height: 360px; border: 0; pointer-events: none; background: white; }
+    .ab_editor__preview-block.is-inline-editing { cursor: text; }
+    .ab_editor__preview-block.is-inline-editing .ab_editor__native-section iframe { pointer-events: auto; }
+    .ab_editor__preview-block:focus-visible { outline: 2px solid var(--ae-blue); outline-offset: 2px; }
+    .ab_editor__canvas-preview-note { flex-wrap: wrap; gap: 3px 8px; }
+    .ab_editor__canvas-preview-note small { flex-basis: 100%; font-size: 11px; }
+    [data-ae-block-field] { cursor: text; }
     .ab_editor__native-status { display: inline-block; padding: 5px 12px; border-radius: 16px; background: #e8f1ff; color: #244e9d; font-size: 12px; margin-block: 8px; }
     .ab_editor__native-note { display: block; font-size: 12px; padding: 8px; }
     .ab_editor__preview-item { transition: opacity 200ms ease; }
@@ -429,6 +435,7 @@
         .ab_editor__preview-item { transition: none; }
     }
 }
+
 
 .ab_editor {
     .ab_editor__layer-select { gap: 6px; padding-inline: 5px; min-height: 58px; }
@@ -529,3 +536,15 @@
     }
     .o-hb-tab.active { color: var(--ab-studio-accent); }
 }
+
+.ab_editor {
+    &__preview-page--parts { display: flex; flex-wrap: wrap; align-items: flex-start; }
+    &__preview-page--parts > &__preview-item { width: 100%; min-width: 0; }
+    &__preview-page--parts > &__native-column--filters { width: 25%; }
+    &__preview-page--parts > &__native-column--products { width: 75%; }
+    &__preview-page--parts .ab_editor__native-section { overflow: hidden; }
+    &__stage--mobile &__preview-page--parts > &__preview-item { width: 100%; }
+}
+
+.ab_editor__component-design { border: 1px solid var(--ae-border); border-radius: 12px; padding: 12px; margin-block: 16px; }
+.ab_editor__component-design legend { float: none; width: auto; font-size: 14px; font-weight: 700; padding-inline: 6px; }

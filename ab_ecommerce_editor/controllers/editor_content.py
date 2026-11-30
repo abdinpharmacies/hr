@@ -124,6 +124,7 @@ class EditorContent(http.Controller):
             query = urlencode({
                 **({'deal': 'discount'} if document.native_path == '/shop/offers' else {}),
                 'ae_preview': document.id, 'section': kwargs.get('section', ''),
+                'ae_source': kwargs.get('ae_source', ''),
                 'lang': kwargs.get('lang', request.env.lang), 'v': kwargs.get('v', ''),
             })
             language = request.env['res.lang'].search(fields.Domain('code', '=', kwargs.get('lang', request.env.lang)), limit=1)

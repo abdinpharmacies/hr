@@ -14,6 +14,8 @@ from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 
 from .website_section import clean_section
+from .native_sections import NATIVE_TYPE, source_family, validate_native_block
+from .component_design import validate_design
 from .homepage_content import homepage_sections, validate_home_content
 
 
@@ -69,7 +71,7 @@ def validate_url(value, image=False):
         raise ValidationError(_('Use an HTTPS link or an allowed site path.'))
 
 
-def validate_blocks(blocks, allow_template=False, allow_homepage=False, allow_native=False):
+def validate_blocks(blocks, allow_template=False, allow_homepage=False, allow_native=False, allow_design=False):
     if not isinstance(blocks, list) or len(blocks) > 80:
         raise ValidationError(_('A page can contain up to 80 blocks.'))
     seen = set()
@@ -86,6 +88,21 @@ def validate_blocks(blocks, allow_template=False, allow_homepage=False, allow_na
             if set(block) != {'id', 'type', 'template_id'} or type(block['template_id']) is not int:
                 raise ValidationError(_('The reusable block reference is invalid.'))
             continue
+        if kind == 'component_design':
+            if not allow_design or set(block) - {'id', 'type', 'design'}:
+                raise ValidationError(_('This component design is not supported.'))
+            validate_design(block.get('design', {}))
+            if len(block.get('design', {})) != 1 or any('template_id' in values for values in block['design'].values()):
+                raise ValidationError(_('This component design is not supported.'))
+            continue
+        if isinstance(kind, str) and NATIVE_TYPE.fullmatch(kind):
+            if not allow_native or kind in native_seen:
+                raise ValidationError(_('This storefront section is invalid.'))
+            native_seen.add(kind)
+            validate_native_block(block)
+            validate_style(block.get('style', {}))
+            validate_design(block.get('design', {}))
+            continue
         if kind == 'storefront_page':
             if not allow_native or kind in native_seen or set(block) - {'id', 'type', 'content', 'style'}:
                 raise ValidationError(_('This storefront section is invalid.'))
@@ -99,9 +116,10 @@ def validate_blocks(blocks, allow_template=False, allow_homepage=False, allow_na
             validate_style(block.get('style', {}))
             continue
         if isinstance(kind, str) and kind in native_types:
-            if not allow_homepage or kind in native_seen or set(block) - {'id', 'type', 'active', 'content', 'style'}:
+            if not allow_homepage or kind in native_seen or set(block) - {'id', 'type', 'active', 'content', 'style', 'design'}:
                 raise ValidationError(_('This homepage section is invalid.'))
             native_seen.add(kind)
+            validate_design(block.get('design', {}))
             validate_home_content(block)
             for key, value in block.get('content', {}).items():
                 if key.startswith('link_'):
@@ -305,6 +323,13 @@ class EditorDocument(models.Model):
                 raise ValidationError(_('Text contrast must be at least 4.5:1 before review.'))
             for blocks in snapshot['blocks'].values():
                 for block in blocks:
+                    card = block.get('design', {}).get('product_card')
+                    if card:
+                        background = luminance(card.get('background', '#ffffff'))
+                        for foreground in (card.get('color', '#173c32'), card.get('accent', '#00845a')):
+                            light, dark = sorted((luminance(foreground), background), reverse=True)
+                            if (light + .05) / (dark + .05) < 4.5:
+                                raise ValidationError(_('Text contrast must be at least 4.5:1 before review.'))
                     if block['type'] == 'website_section':
                         section = html.fragment_fromstring(block['html'], create_parent=True)
                         if any(not img.get('src') or not (img.get('alt') or '').strip() for img in section.iter('img')):
@@ -338,7 +363,9 @@ class EditorDocument(models.Model):
             else:
                 result.append(deepcopy(block))
         validate_blocks(result, allow_homepage=self.kind == 'homepage', allow_native=bool(self.native_path))
-        return result
+        if any(NATIVE_TYPE.fullmatch(block['type']) and block.get('source') != source_family(self.native_path) for block in result):
+            raise ValidationError(_('Choose sections compatible with this page.'))
+        return self._resolve_component_designs(result)
 
     def _snapshot(self):
         self.ensure_one()

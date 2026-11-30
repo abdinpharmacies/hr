@@ -1,4 +1,5 @@
 import hashlib
+import re
 
 from lxml import etree, html
 
@@ -6,6 +7,15 @@ from odoo import fields, models
 from odoo.http import request
 
 from .editor_document import validate_website
+from .component_design import component_attributes
+from .native_sections import NATIVE_TYPE, assemble_native, native_parts, page_root, preview_catalog
+
+
+def normalize_native_path(path, deal=None):
+    match = re.fullmatch(r'(/shop(?:/(?:category|offers))?)/page/[0-9]+', path)
+    if match:
+        path = match.group(1)
+    return '/shop/offers' if path == '/shop/category' and deal == 'discount' else path
 
 
 def editable_headings(wrap):
@@ -27,23 +37,105 @@ def editable_headings(wrap):
         yield 'text_' + hashlib.sha256(identity.encode()).hexdigest(), element
 
 
-def render_site_page(markup, snapshot, language, render_block, preview=False, section_only=False):
+def editable_text_fields(wrap):
+    excluded_tags = {'script', 'style', 'noscript', 'input', 'textarea', 'select', 'option', 'svg', 'canvas', 'i'}
+    excluded_classes = {
+        'oe_product', 'oe_product_cart', 'o_wsale_product_information', 'oe_currency_value',
+        'ab-storefront-product-card', 'ab-storefront-products-grid', 's_website_form_mark',
+        'css_quantity', 'o_not_editable',
+    }
+    def protected(element):
+        return any(
+            node.tag in excluded_tags or node.get('itemtype')
+            or node.get('itemprop') in {'price', 'lowPrice', 'highPrice', 'priceCurrency', 'sku', 'gtin13', 'gtin14'}
+            or node.get('id') in ('products_grid', 'products_grid_before', 'o_wsale_offcanvas')
+            or set((node.get('class') or '').split()) & excluded_classes
+            or node.get('aria-hidden') == 'true' or 'data-oe-readonly' in node.attrib
+            or node.get('data-oe-model') not in (None, 'ir.ui.view')
+            for node in [element, *element.iterancestors()]
+        )
+    headings = [(key, element) for key, element in editable_headings(wrap) if not protected(element)]
+    heading_nodes = {element for _, element in headings}
+    tree = wrap.getroottree()
+    root_path = tree.getpath(wrap)
+    fragments = []
+    for element in list(wrap.iter()):
+        if not isinstance(element.tag, str):
+            continue
+        for slot in ('text', 'tail'):
+            parent = element if slot == 'text' else element.getparent()
+            value = getattr(element, slot)
+            if parent is None or parent is wrap or not value or not value.strip() or len(value.strip()) > 4000:
+                continue
+            ancestors = [parent, *parent.iterancestors()]
+            if protected(parent) or any(node in heading_nodes for node in ancestors):
+                continue
+            identity = tree.getpath(element)[len(root_path):] + ':' + slot + ':' + value.strip()
+            key = 'text_' + hashlib.sha256(identity.encode()).hexdigest()
+            fragments.append((key, element, slot, value))
+    fields = list(headings)
+    for key, element, slot, value in fragments:
+        node = html.Element('span', {'class': 'ab-editor-native-text'})
+        node.text = value.strip()
+        prefix = value[:len(value) - len(value.lstrip())]
+        suffix = value[len(value.rstrip()):]
+        setattr(element, slot, prefix or None)
+        node.tail = suffix or None
+        if slot == 'text':
+            element.insert(0, node)
+        else:
+            element.addnext(node)
+        fields.append((key, node))
+    return fields
+
+
+def render_site_page(markup, snapshot, language, render_block, preview=False, section_only=False, path=None, document_id=None):
     tree = html.document_fromstring(markup)
-    wraps = tree.xpath('//*[@id="wrap"]')
-    if not wraps:
+    wrap = page_root(tree)
+    if wrap is None:
         return markup
-    wrap = wraps[0]
     blocks = snapshot['blocks'][language]
-    native = next(block for block in blocks if block['type'] == 'storefront_page')
-    if not preview and not native.get('content') and not native.get('style') and len(blocks) == 1:
+    native = next((block for block in blocks if block['type'] == 'storefront_page'), None)
+    parts = native_parts(wrap, path) if path else []
+    available = {part['type'] for part in parts}
+    if not preview and native is None and any(block.get('active', True) and NATIVE_TYPE.fullmatch(block['type']) and block['type'] not in available for block in blocks):
         return markup
-    for key, element in editable_headings(wrap):
+    if native and not preview and not native.get('content') and not native.get('style') and len(blocks) == 1:
+        return markup
+    for key, element in editable_text_fields(wrap):
+        element.set('data-ae-field', key)
         if preview:
-            element.set('data-ae-field', key)
             element.set('data-ae-original', element.text or '')
-        if key in native.get('content', {}):
+        if native and key in native.get('content', {}):
             element.text = native['content'][key]
-    if not section_only:
+    if preview and parts:
+        for part in parts:
+            part['element'].set('data-ae-native-type', part['type'])
+        preview_catalog(tree, wrap, parts, document_id)
+    if native is None:
+        wrap.set('class', (wrap.get('class') or '') + ' ab-editor-native-layout')
+        def apply_part(element, block, part):
+            for node in element.iter():
+                key = node.get('data-ae-field')
+                if key and key in block.get('content', {}):
+                    node.text = block['content'][key]
+            attributes = component_attributes(block)
+            if part['column'] == 'products':
+                target = part['container']
+            else:
+                target = element
+            for key, value in attributes.items():
+                if key == 'style':
+                    target.set(key, (target.get(key) or '') + ';' + value)
+                else:
+                    target.set(key, value)
+            from ..controllers.editor_content import block_style
+            element.set('style', (element.get('style') or '') + ';' + block_style(block.get('style', {})))
+            element.set('class', (element.get('class') or '') + ' ae-visibility-' + block.get('style', {}).get('visibility', 'all'))
+        assemble_native(wrap, parts, blocks, render_block, apply_part)
+        from ..controllers.editor_content import block_style
+        wrap.set('style', (wrap.get('style') or '') + ';' + block_style({**snapshot.get('design_tokens', {}), **snapshot.get('platform_overrides', {}).get('web', {})}))
+    elif not section_only:
         original = list(wrap)
         original_text = wrap.text
         for child in original:
@@ -60,7 +152,7 @@ def render_site_page(markup, snapshot, language, render_block, preview=False, se
                 for fragment in html.fragments_fromstring(str(render_block(block))):
                     if isinstance(fragment, etree._Element):
                         wrap.append(fragment)
-    if native.get('style'):
+    if native and native.get('style'):
         from ..controllers.editor_content import block_style
         wrap.set('style', (wrap.get('style') or '') + ';' + block_style(native['style']))
     if preview:
@@ -77,6 +169,11 @@ class EditorSitePageHttp(models.AbstractModel):
     _inherit = 'ir.http'
 
     @classmethod
+    def _get_translation_frontend_modules_name(cls):
+        modules = super()._get_translation_frontend_modules_name()
+        return [*modules, 'ab_ecommerce_editor']
+
+    @classmethod
     def _post_dispatch(cls, response):
         super()._post_dispatch(response)
         if not getattr(request, 'website', None) or request.httprequest.method != 'GET' or response.status_code != 200:
@@ -88,8 +185,7 @@ class EditorSitePageHttp(models.AbstractModel):
         parts = path.split('/', 2)
         if len(parts) > 1 and parts[1] in languages:
             path = '/' + (parts[2] if len(parts) > 2 else '')
-        if path == '/shop/category' and request.httprequest.args.get('deal') == 'discount':
-            path = '/shop/offers'
+        path = normalize_native_path(path, request.httprequest.args.get('deal'))
         preview_id = request.httprequest.args.get('ae_preview')
         model = request.env['ab_ecommerce_editor_document']
         domain = fields.Domain([
@@ -102,7 +198,10 @@ class EditorSitePageHttp(models.AbstractModel):
             document = model.search(domain & fields.Domain('id', '=', int(preview_id) if preview_id.isdigit() else 0), limit=1)
             if not document:
                 return
-            snapshot = document._snapshot()
+            if request.httprequest.args.get('ae_source') == '1':
+                snapshot = {'blocks': {language: [{'id': 'source', 'type': 'storefront_page', 'content': {}}] for language in ('en_US', 'ar_001')}}
+            else:
+                snapshot = document._snapshot()
             response.headers['Cache-Control'] = 'no-store'
             response.headers['X-Robots-Tag'] = 'noindex, nofollow'
         else:
@@ -121,4 +220,5 @@ class EditorSitePageHttp(models.AbstractModel):
         response.set_data(render_site_page(
             response.get_data(as_text=True), snapshot, language, render_block,
             preview=bool(preview_id), section_only=bool(preview_id and request.httprequest.args.get('section')),
+            path=path, document_id=document.id,
         ))

@@ -150,7 +150,12 @@ Files changed:
 - `static/src/site_map.xml`
 - `views/editor_templates.xml`
 
-## Current changes before commit:
+## Recent website builder commit
+
+Commit: f7023ddfe460c23d2607375512a62ab567997f47
+Author: Mohamed Fawzy
+Date: 2026-11-24
+Subject: ab_ecommerce_editor/IMP: design website sections in Studio drafts
 
 - Open Odoo's HTML builder from the Studio workspace for the full page body or a single section. Include the native layout picker, text and style tools, mobile preview, and editable labels and links for linked storefront sections.
 - Apply layouts to the selected language's draft and keep website releases behind Studio review and publisher permissions. Validate static markup on the server, stage uploaded images privately, and render website sections as text for v1 JSON clients.
@@ -174,3 +179,44 @@ Files changed:
 - `static/src/section_builder.js`
 - `static/src/section_builder.xml`
 - `views/editor_templates.xml`
+
+## Current changes before commit:
+
+- Remove the speed monitor controls from Studio previews and fix blank RTL Site map crops. Cache visible Site map snapshots privately for five minutes and load fresh cards one at a time, with refresh, timeout and cleanup handling.
+- Expand imported storefront bodies into independent semantic sections. Keep nested layout regions coherent, preserve live catalog/forms and source IDs, and support removal/reinsertion, editable reusable copies, keyboard/drag movement and undo/redo.
+- Separate product-card designs (Standard, Image focus, Compact), product-list layouts (Grid, List) and carousel designs (Standard, Framed, Minimal). Add per-component colors, spacing, typography/image and navigation settings, plus named website-scoped design presets.
+- Resolve shared designs into immutable published values, validate options and card contrast server-side, retain existing permissions/company rules and v1 API boundaries, and preserve source markup if a published part becomes unavailable.
+- Preserve presentation through catalog partial navigation and full pagination; remove both desktop and mobile filters together. Add scoped carousel rail controls with RTL, reduced-motion, final-page and resize handling.
+- Maintain English/Arabic UI pairs in both catalogs and document the supported component boundaries. Validation evidence and development-only tests live outside the runtime addon.
+- Keep source discovery openable when a saved design is archived, while retaining review validation; include carousel control translations in public website translations.
+- Show the saved component option and preset correctly when the inspector is created, including Arabic and undo.
+- Edit static text directly in the preview, including contact paragraphs, form labels and button copy, homepage fields and ordinary blocks. Preserve required marks, icons, forms and original heading keys; protect dynamic record values, prices and read-only regions.
+- Keep text selection and composition intact while typing, group each session into one undo step, support Escape/Enter and Ctrl+S/Ctrl+Z/Ctrl+Y, and clean up editing when frames, language or documents change.
+
+Files changed:
+
+- `README.md`
+- `__manifest__.py`
+- `changelog.d/current.md`
+- `controllers/editor_content.py`
+- `i18n/ar.po`
+- `i18n/ar_001.po`
+- `models/__init__.py`
+- `models/component_design.py`
+- `models/component_models.py`
+- `models/editor_document.py`
+- `models/editor_template.py`
+- `models/native_sections.py`
+- `models/site_map.py`
+- `models/site_page_render.py`
+- `static/src/component_carousel.js`
+- `static/src/component_design.scss`
+- `static/src/editor_workspace.js`
+- `static/src/editor_workspace.scss`
+- `static/src/editor_workspace.xml`
+- `static/src/native_page_parts.js`
+- `static/src/inline_text.js`
+- `static/src/site_map.js`
+- `static/src/site_map.scss`
+- `static/src/site_map.xml`
+- `views/homepage.xml`

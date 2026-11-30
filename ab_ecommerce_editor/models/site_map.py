@@ -5,6 +5,7 @@ from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 
 from .editor_document import validate_website
+from .native_sections import NATIVE_TYPE, source_family
 
 
 class EditorSiteMap(models.Model):
@@ -21,8 +22,10 @@ class EditorSiteMap(models.Model):
             } or document.native_path == '/':
                 raise ValidationError(_('Choose an existing storefront page.'))
             for blocks in (document.blocks_en, document.blocks_ar):
-                if sum(block['type'] == 'storefront_page' for block in (blocks or [])) != 1:
-                    raise ValidationError(_('Keep the original storefront section in this page.'))
+                legacy = [block for block in (blocks or []) if block['type'] == 'storefront_page']
+                parts = [block for block in (blocks or []) if NATIVE_TYPE.fullmatch(block['type'])]
+                if len(legacy) > 1 or legacy and parts or any(block.get('source') != source_family(document.native_path) for block in parts):
+                    raise ValidationError(_('Choose sections compatible with this page.'))
 
     def write(self, values):
         if 'native_path' in values and any(values['native_path'] != doc.native_path for doc in self):
