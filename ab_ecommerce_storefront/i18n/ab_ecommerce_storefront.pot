@@ -1561,6 +1561,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_sheet__create_uid
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_sheet_line__create_uid
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_draft__create_uid
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_attempt__create_uid
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__create_uid
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__create_uid
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__create_uid
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_collection_product__create_uid
 msgid "Created by"
 msgstr ""
 
@@ -1585,6 +1590,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_sheet__create_date
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_sheet_line__create_date
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_draft__create_date
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_attempt__create_date
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__create_date
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__create_date
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__create_date
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_collection_product__create_date
 msgid "Created on"
 msgstr ""
 
@@ -1805,6 +1815,13 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_sheet_line__display_name
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_draft__display_name
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_overview__display_name
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_product_company__display_name
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_attempt__display_name
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__display_name
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__display_name
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__display_name
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_collection_product__display_name
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_loyalty_rule__display_name
 msgid "Display Name"
 msgstr ""
 
@@ -2568,6 +2585,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_sheet__write_uid
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_sheet_line__write_uid
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_draft__write_uid
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_attempt__write_uid
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__write_uid
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__write_uid
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__write_uid
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_collection_product__write_uid
 msgid "Last Updated by"
 msgstr ""
 
@@ -2594,6 +2616,11 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_sheet__write_date
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_sheet_line__write_date
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_draft__write_date
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_attempt__write_date
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__write_date
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__write_date
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__write_date
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_collection_product__write_date
 msgid "Last Updated on"
 msgstr ""
 
@@ -11483,6 +11510,7 @@ msgstr ""
 msgid "Profile Completion Celebration Seen"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.terms_conditions_page
 msgid "<bdi>19036</bdi>"
@@ -13008,6 +13036,7 @@ msgstr ""
 msgid "Edit"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.view_staff_accounts_list
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.view_staff_accounts_form
@@ -13572,11 +13601,13 @@ msgstr ""
 msgid "Red Sea"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "Red Sea · Hurghada"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13586,6 +13617,7 @@ msgstr ""
 msgid "Beheira"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13593,6 +13625,7 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "Faiyum"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13602,6 +13635,7 @@ msgstr ""
 msgid "Gharbia"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13609,6 +13643,7 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "Ismailia"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13618,6 +13653,7 @@ msgstr ""
 msgid "Monufia"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13625,6 +13661,7 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "Minya"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13634,6 +13671,7 @@ msgstr ""
 msgid "Luxor"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13641,6 +13679,7 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "New Valley"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13650,6 +13689,7 @@ msgstr ""
 msgid "Al Sharqia"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13657,6 +13697,7 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "6th of October"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13666,6 +13707,7 @@ msgstr ""
 msgid "Suez"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13673,6 +13715,7 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "Aswan"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13682,6 +13725,7 @@ msgstr ""
 msgid "Asyut"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13689,6 +13733,7 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "Beni Suef"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13698,6 +13743,7 @@ msgstr ""
 msgid "Port Said"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13705,6 +13751,7 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "Damietta"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13714,6 +13761,7 @@ msgstr ""
 msgid "Helwan"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13721,6 +13769,7 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "South Sinai"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13730,6 +13779,7 @@ msgstr ""
 msgid "Kafr el-Sheikh"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13738,6 +13788,7 @@ msgstr ""
 msgid "Matrouh"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #. odoo-javascript
@@ -13745,6 +13796,7 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/current_location.js:0
 msgid "Qena"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13760,11 +13812,13 @@ msgstr ""
 msgid "An image exceeds the 30 MB file limit."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
 msgid "An uploaded image has an invalid path."
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -13772,11 +13826,13 @@ msgstr ""
 msgid "Choose Folder"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/image_sync_upload.xml:0
 msgid "Choose ZIP File"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13784,21 +13840,25 @@ msgstr ""
 msgid "Choose a ZIP file first."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
 msgid "Choose and upload an image folder or ZIP file first."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_website_sale_add_many_by_codes_wizard__source_mode__folder
 msgid "Folder on this device"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_website_sale_add_many_by_codes_wizard__source_mode
 msgid "Image source"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -13806,17 +13866,20 @@ msgstr ""
 msgid "Image upload failed."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/image_sync_upload.js:0
 msgid "Image upload failed. Check your connection and try again."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/controllers/image_sync_upload.py:0
 msgid "Invalid image upload operation."
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -13826,11 +13889,13 @@ msgstr ""
 msgid "No supported image files were selected."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/image_sync_upload.js:0
 msgid "Save the image source before uploading."
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13838,11 +13903,13 @@ msgstr ""
 msgid "Select the matching image source before uploading."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
 msgid "Start a ZIP upload before adding images."
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13850,11 +13917,13 @@ msgstr ""
 msgid "Start a folder upload before adding images."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
 msgid "The ZIP contains an unsupported image file."
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13862,11 +13931,13 @@ msgstr ""
 msgid "The ZIP file could not be opened."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/controllers/image_sync_upload.py:0
 msgid "The ZIP file exceeds the 512 MB upload limit."
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -13876,11 +13947,13 @@ msgid ""
 "upload to review matches."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/controllers/image_sync_upload.py:0
 msgid "The image synchronization session is no longer available."
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13888,11 +13961,13 @@ msgstr ""
 msgid "The selected image files could not be read."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
 msgid "The uploaded image folder is unavailable."
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -13900,11 +13975,13 @@ msgstr ""
 msgid "This ZIP file exceeds the upload limit."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
 msgid "This image folder exceeds the upload limit."
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -13912,16 +13989,19 @@ msgstr ""
 msgid "Uploading images:"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_wizard.py:0
 msgid "You can only upload images to your own synchronization session."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_website_sale_add_many_by_codes_wizard__source_mode__zip
 msgid "ZIP file on this device"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -13934,30 +14014,36 @@ msgstr ""
 msgid "Preview Source Mode"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_website_sale_add_many_by_codes_wizard__upload_directory
 msgid "Upload Directory"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_website_sale_add_many_by_codes_wizard__upload_file_count
 msgid "Upload File Count"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_website_sale_add_many_by_codes_wizard__upload_name
 msgid "Upload Name"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_website_sale_add_many_by_codes_wizard__upload_ready
 msgid "Upload Ready"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_website_sale_add_many_by_codes_wizard__upload_source_mode
 msgid "Upload Source Mode"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_website_sale_add_many_by_codes_wizard__upload_total_bytes
@@ -13970,6 +14056,7 @@ msgstr ""
 msgid ""
 "Folder selection is unavailable in this browser. Choose a ZIP file instead."
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -13989,11 +14076,13 @@ msgstr ""
 msgid "Abandoned Carts"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/order_overview.js:0
 msgid "Assigned Orders"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14001,11 +14090,13 @@ msgstr ""
 msgid "Could not load the order overview."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/order_overview.js:0
 msgid "Delivered Today"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14013,11 +14104,13 @@ msgstr ""
 msgid "In Processing"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
 msgid "LIVE STATUS"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14025,11 +14118,13 @@ msgstr ""
 msgid "Loading orders..."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
 msgid "Manage every order at a glance."
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14037,11 +14132,13 @@ msgstr ""
 msgid "No recent orders yet."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
 msgid "ORDER WORKSPACE"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14049,11 +14146,13 @@ msgstr ""
 msgid "Open order"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/order_overview.js:0
 msgid "Open order %s"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14063,11 +14162,13 @@ msgstr ""
 msgid "Order Overview"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
 msgid "Orders at a glance"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14075,11 +14176,13 @@ msgstr ""
 msgid "RECENT ACTIVITY"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
 msgid "Refresh overview"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14087,11 +14190,13 @@ msgstr ""
 msgid "Review carts awaiting recovery"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
 msgid "See what needs attention, then open the orders behind each number."
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14099,11 +14204,13 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/order_overview.js:0
 msgid "Unpaid Orders"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14111,11 +14218,13 @@ msgstr ""
 msgid "View carts"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
 msgid "View orders"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
@@ -14123,11 +14232,13 @@ msgstr ""
 msgid "We could not load the order overview."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/order_overview.py:0
 msgid "You cannot access the order overview."
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
@@ -14135,17 +14246,20 @@ msgstr ""
 msgid "You cannot access this order group."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/order_overview.py:0
 msgid "You cannot access this order."
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
 msgid "eCommerce operations"
 msgstr ""
+
 
 #. module: ab_ecommerce_storefront
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
@@ -19588,6 +19702,103 @@ msgid "Value for all offer products"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/website.py:0
+msgid ""
+"%(terms)s Only one offer application per order; the discount applies to the "
+"cheapest eligible units."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
+msgid "<strong>Offer on this product</strong>"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid ""
+"Add %(quantity)s eligible items to your cart and get %(rate)s%% off the "
+"%(discounted)s cheapest eligible units, once per order."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid ""
+"Add %(quantity)s eligible items to your cart and pay EGP %(price)s for each "
+"of the %(discounted)s cheapest eligible units, once per order."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Add selected products to cart"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid ""
+"Add the qualifying products to your cart. The discount applies automatically"
+" to the cheapest eligible units, once per order."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Additional items selected"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/controllers/second_item_offer.py:0
+msgid "Choose eligible offer products and valid quantities."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/controllers/second_item_offer.py:0
+msgid "Choose exactly %(count)s additional eligible items."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
+msgid "Choose products from this offer"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/offer_order_policy.py:0
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+#: model:ir.model.fields,help:ab_ecommerce_storefront.field_ab_storefront_offer__max_applications
+#: model:ir.model.fields,help:ab_ecommerce_storefront.field_ab_storefront_offer__once_per_customer
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid ""
+"Each order can use one offer once. The customer may use an offer again on a "
+"new order."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_price
+msgid "Offer on this product"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid ""
+"Set an independent lifetime unit allocation for each product; No limit keeps"
+" that product available. Add the qualifying products to your cart. The "
+"discount applies automatically to the cheapest eligible units, once per "
+"order."
+msgstr ""
+
+
+#. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__kind
 msgid "Activity"
 msgstr ""
@@ -19595,6 +19806,11 @@ msgstr ""
 #. module: ab_ecommerce_storefront
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
 msgid "Activity Log"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_attempt__actor_id
+msgid "Actor"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
@@ -19718,6 +19934,11 @@ msgid "Confirm product"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__confirmed_code
+msgid "Confirmed Code"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__connection_errors
 msgid "Connection Errors"
 msgstr ""
@@ -19732,6 +19953,11 @@ msgstr ""
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
 msgid "Create image batches by uploading files."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__current_checksum
+msgid "Current Checksum"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
@@ -19767,6 +19993,11 @@ msgstr ""
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
 msgid "Enter a valid product code to confirm."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__eplus_item_id
+msgid "Eplus Item"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
@@ -19812,6 +20043,11 @@ msgstr ""
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
 msgid "Finish uploading or pause processing before scanning."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__generation
+msgid "Generation"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
@@ -19906,9 +20142,31 @@ msgid "Invalid image"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_attempt__issue
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__issue
+msgid "Issue"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__job_state
+msgid "Job State"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__job_uuid
+msgid "Job Uuid"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
 msgid "Keep image files with their batch history."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__line_ids
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_legacy_seo_import__line_ids
+msgid "Line"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
@@ -20022,6 +20280,11 @@ msgid "Open Image Batch"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_attempt__operation
+msgid "Operation"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
 msgid "Other Images for This Product"
 msgstr ""
@@ -20040,6 +20303,16 @@ msgstr ""
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_event__actor_id
 msgid "Performed By"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__phase
+msgid "Phase"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_attempt__previous_checksum
+msgid "Previous Checksum"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
@@ -20126,8 +20399,25 @@ msgid "Received"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid ""
+"Received %(received)s; applied %(applied)s; already applied %(unchanged)s; "
+"need review %(review)s; ready %(ready)s; not chosen %(ignored)s; E-Plus "
+"connection errors %(connection)s."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__file_count
 msgid "Received Files"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid ""
+"Received: %(total)s. Applied: %(applied)s. Already applied: %(unchanged)s. "
+"Need review: %(review)s. Ready: %(ready)s. Not chosen: %(ignored)s."
 msgstr ""
 
 #. module: ab_ecommerce_storefront
@@ -20138,6 +20428,11 @@ msgstr ""
 #. module: ab_ecommerce_storefront
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
 msgid "Resume Pending Work"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__resume_phase
+msgid "Resume Phase"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
@@ -20241,6 +20536,12 @@ msgid ""
 msgstr ""
 
 #. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_attempt__source_checksum
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__source_checksum
+msgid "Source Checksum"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/image_sync_upload.xml:0
 msgid ""
@@ -20260,6 +20561,11 @@ msgstr ""
 msgid ""
 "Step 3 of 3: applying selected images. You can leave this screen and return "
 "later."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__summary
+msgid "Summary"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
@@ -20443,99 +20749,12 @@ msgstr ""
 msgid "files received — not applied yet"
 msgstr ""
 
+
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/image_batch_progress.js:0
 msgid ""
 "Progress could not be refreshed. Reopen this batch to see its saved results."
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
-#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_list
-msgid "Back to Image Batch"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__summary
-msgid "Summary"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.payment_status_abdin_skin
-msgid ""
-"<strong id=\"ab_payment_tracking_reminder_title\">Save your tracking "
-"number</strong>"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.payment_status_abdin_skin
-msgid ""
-"To track your order later, use this number together with the phone number "
-"used at checkout."
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.payment_status_abdin_skin
-msgid "Order total:"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.payment_status_abdin_skin
-msgid ""
-"<span>The order total does not include the delivery service fee.</span>"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-python
-#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
-msgid ""
-"Add %(quantity)s eligible items to your cart and get %(rate)s%% off the "
-"%(discounted)s cheapest eligible units, once per order."
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-python
-#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
-msgid ""
-"Add %(quantity)s eligible items to your cart and pay EGP %(price)s for each "
-"of the %(discounted)s cheapest eligible units, once per order."
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-python
-#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
-#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
-msgid ""
-"Add the qualifying products to your cart. The discount applies automatically"
-" to the cheapest eligible units, once per order."
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-python
-#: code:addons/ab_ecommerce_storefront/models/offer_order_policy.py:0
-#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
-#: model:ir.model.fields,help:ab_ecommerce_storefront.field_ab_storefront_offer__max_applications
-#: model:ir.model.fields,help:ab_ecommerce_storefront.field_ab_storefront_offer__once_per_customer
-#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
-msgid ""
-"Each order can use one offer once. The customer may use an offer again on a "
-"new order."
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
-msgid ""
-"Set an independent lifetime unit allocation for each product; No limit keeps"
-" that product available. Add the qualifying products to your cart. The "
-"discount applies automatically to the cheapest eligible units, once per "
-"order."
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__line_ids
-#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_legacy_seo_import__line_ids
-msgid "Line"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
@@ -20600,7 +20819,118 @@ msgstr ""
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Pick your favorites. Your offer will be applied in the cart."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_price
+msgid "Offer details"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Complete your offer"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Choose %(count)s more"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Ready to go!"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Your offer selection: %(selected)s / %(total)s"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Your gifts: %(selected)s / %(total)s"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Your cart already qualifies for this offer"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
 msgid "Let's add your offer"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Let's add your gifts"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Tap to choose"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Add the same product"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/website.py:0
+msgid "Choose %(quantity)s items · %(discounted)s at EGP %(price)s each"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/website.py:0
+msgid "Choose %(quantity)s items · %(rate)s%% off %(discounted)s"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.payment_status_abdin_skin
+msgid ""
+"<strong id=\"ab_payment_tracking_reminder_title\">Save your tracking "
+"number</strong>"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.payment_status_abdin_skin
+msgid ""
+"To track your order later, use this number together with the phone number "
+"used at checkout."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.payment_status_abdin_skin
+msgid "Order total:"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.payment_status_abdin_skin
+msgid ""
+"<span>The order total does not include the delivery service fee.</span>"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_list
+msgid "Back to Image Batch"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
@@ -20650,119 +20980,6 @@ msgid ""
 "Buy two items from this group and pay EGP %(price)s for the lowest-priced "
 "item. Only one offer is allowed per order. This offer applies only to this "
 "group."
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-python
-#: code:addons/ab_ecommerce_storefront/models/website.py:0
-msgid ""
-"%(terms)s Only one offer application per order; the discount applies to the "
-"cheapest eligible units."
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-javascript
-#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
-msgid "Additional items selected"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-python
-#: code:addons/ab_ecommerce_storefront/controllers/second_item_offer.py:0
-msgid "Choose eligible offer products and valid quantities."
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-python
-#: code:addons/ab_ecommerce_storefront/controllers/second_item_offer.py:0
-msgid "Choose exactly %(count)s additional eligible items."
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-javascript
-#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
-#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
-msgid "Choose products from this offer"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
-#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_price
-msgid "Offer on this product"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-javascript
-#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
-msgid "Pick your favorites. Your offer will be applied in the cart."
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-javascript
-#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
-#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
-#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_price
-msgid "Offer details"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-javascript
-#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
-msgid "Complete your offer"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-javascript
-#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
-msgid "Choose %(count)s more"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-javascript
-#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
-msgid "Ready to go!"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-javascript
-#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
-msgid "Your offer selection: %(selected)s / %(total)s"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-javascript
-#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
-msgid "Your gifts: %(selected)s / %(total)s"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-javascript
-#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
-msgid "Let's add your gifts"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-javascript
-#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
-msgid "Tap to choose"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-javascript
-#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
-msgid "Add the same product"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-python
-#: code:addons/ab_ecommerce_storefront/models/website.py:0
-msgid "Choose %(quantity)s items · %(discounted)s at EGP %(price)s each"
-msgstr ""
-
-#. module: ab_ecommerce_storefront
-#. odoo-python
-#: code:addons/ab_ecommerce_storefront/models/website.py:0
-msgid "Choose %(quantity)s items · %(rate)s%% off %(discounted)s"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
