@@ -5703,6 +5703,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__active
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_ecommerce_staff_account__user_active
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_ecommerce_staff_user_wizard__active
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__active
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_offer_use__offer_state__active
 msgid "Active"
 msgstr ""
 
@@ -12658,6 +12660,7 @@ msgstr ""
 
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__offer_type
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_overview__offer_type
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_search
 msgid "Offer Type"
 msgstr ""
@@ -18809,6 +18812,7 @@ msgid "Offer Sheet Preview Line"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__sheet_key
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_loyalty_program__ab_sheet_key
 msgid "Offer Sheet Reference"
 msgstr ""
@@ -20476,4 +20480,170 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.payment_status_abdin_skin
 msgid ""
 "<span>The order total does not include the delivery service fee.</span>"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid ""
+"Add %(quantity)s eligible items to your cart and get %(rate)s%% off the "
+"%(discounted)s cheapest eligible units, once per order."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid ""
+"Add %(quantity)s eligible items to your cart and pay EGP %(price)s for each "
+"of the %(discounted)s cheapest eligible units, once per order."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid ""
+"Add the qualifying products to your cart. The discount applies automatically"
+" to the cheapest eligible units, once per order."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/offer_order_policy.py:0
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+#: model:ir.model.fields,help:ab_ecommerce_storefront.field_ab_storefront_offer__max_applications
+#: model:ir.model.fields,help:ab_ecommerce_storefront.field_ab_storefront_offer__once_per_customer
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid ""
+"Each order can use one offer once. The customer may use an offer again on a "
+"new order."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid ""
+"Set an independent lifetime unit allocation for each product; No limit keeps"
+" that product available. Add the qualifying products to your cart. The "
+"discount applies automatically to the cheapest eligible units, once per "
+"order."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__line_ids
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_legacy_seo_import__line_ids
+msgid "Line"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_use__offer_name
+msgid "Applied Offer Name"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_loyalty_program__ab_storefront_offer_deleted
+msgid "Storefront Offer Deleted"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/sheet_promotion.py:0
+msgid "This offer was deleted. Create a new storefront offer instead."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.offer_use_search
+msgid "Active Offers"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.actions.act_window,name:ab_ecommerce_storefront.action_applied_offers
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.offer_overview_list
+msgid "Applied Offers"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.offer_use_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.offer_use_list
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.offer_use_search
+msgid "Applied On"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_offer_use__offer_state__deleted
+msgid "Deleted"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.offer_use_search
+msgid "Deleted Offers"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_use__offer_state
+msgid "Offer Status"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_use__order_state
+msgid "Order Status"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.constraint,message:ab_ecommerce_storefront.constraint_ab_storefront_offer_use_offer_customer_unique
+msgid "This offer is already recorded for this order."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Let's add your offer"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__sheet_discount_mode
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_draft__discount_mode
+msgid "Discount Type"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_offer__sheet_discount_mode__percent
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_offer_draft__discount_mode__percent
+msgid "Percentage"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_offer__sheet_discount_mode__fixed
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_offer_draft__discount_mode__fixed
+msgid "Fixed Price"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/offer_draft.py:0
+msgid "Check the quantities and the active discount value."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/wizard/offer_sheet.py:0
+msgid ""
+"Group offers require buying two items and apply the benefit to the cheapest "
+"item."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid ""
+"Buy two items from this group and get %(rate)s%% off the lowest-priced item."
+" Only one offer is allowed per order. This offer applies only to this group."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid ""
+"Buy two items from this group and pay EGP %(price)s for the lowest-priced "
+"item. Only one offer is allowed per order. This offer applies only to this "
+"group."
 msgstr ""

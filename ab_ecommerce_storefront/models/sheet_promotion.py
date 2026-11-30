@@ -1,61 +1,9 @@
 from collections import defaultdict
-from functools import lru_cache
 from math import floor, isfinite
 from uuid import uuid4
 
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, ValidationError
-
-
-def _best_offers(candidates):
-    best_by_lines = {}
-    for index, (lines, saving) in enumerate(candidates):
-        key = frozenset(lines)
-        previous = best_by_lines.get(key)
-        if saving > 0 and (previous is None or saving > candidates[previous][1]):
-            best_by_lines[key] = index
-    singles = {next(iter(lines)): index for lines, index in best_by_lines.items() if len(lines) == 1}
-    gains = {}
-    by_line = defaultdict(set)
-    for lines, index in best_by_lines.items():
-        if len(lines) == 1:
-            continue
-        displaced = sum(candidates[singles[line]][1] for line in lines if line in singles)
-        gain = candidates[index][1] - displaced
-        if gain <= 0:
-            continue
-        gains[index] = gain
-        for line in lines:
-            by_line[line].add(index)
-    conflicts = {
-        index: frozenset().union(*(by_line[line] for line in candidates[index][0])) - {index}
-        for index in gains
-    }
-
-    @lru_cache(None)
-    def choose(remaining):
-        if not remaining:
-            return 0, ()
-        pivot = max(remaining, key=lambda i: len(conflicts[i] & remaining))
-        if not conflicts[pivot] & remaining:
-            return sum(gains[i] for i in remaining), tuple(sorted(remaining))
-        component = {pivot}
-        frontier = {pivot}
-        while frontier:
-            frontier = set().union(*(conflicts[i] for i in frontier)) & remaining - component
-            component.update(frontier)
-        if component != remaining:
-            first, left = choose(frozenset(component))
-            second, right = choose(remaining - component)
-            return first + second, left + right
-        excluded = choose(remaining - {pivot})
-        saved, others = choose(remaining - {pivot} - conflicts[pivot])
-        included = saved + gains[pivot], (pivot,) + others
-        return included if included[0] >= excluded[0] else excluded
-
-    bundles = choose(frozenset(conflicts))[1]
-    covered = set().union(*(candidates[index][0] for index in bundles))
-    return bundles + tuple(index for line, index in singles.items() if line not in covered)
 
 
 class LoyaltyProgram(models.Model):
@@ -179,6 +127,10 @@ class LoyaltyProgram(models.Model):
         return values_list
 
     def write(self, values):
+        if values.get('active') and self.filtered('ab_storefront_offer_deleted') and not (
+            'ab_storefront_offer_deleted' in values and not values['ab_storefront_offer_deleted']
+        ):
+            raise ValidationError(_('This offer was deleted. Create a new storefront offer instead.'))
         if values.get('pos_ok') and (values.get('ab_sheet_key') or self.filtered('ab_sheet_key')):
             raise ValidationError(_('Imported offers apply only to their website.'))
         if values.get('ab_sheet_key') and 'pos_ok' in self._fields:
@@ -295,7 +247,6 @@ class SaleOrder(models.Model):
             statuses.update(super()._program_check_compute_points(missing))
         cart_products = self.order_line.product_id
         proposals = []
-        cutoffs = defaultdict(set)
         is_egp = self.currency_id == self.env.ref('base.EGP')
         for program in programs:
             rules = program.rule_ids.filtered('active')
@@ -311,11 +262,11 @@ class SaleOrder(models.Model):
             products = cart_products.filtered_domain(rules._get_valid_product_domain() & reward._get_discount_product_domain())
             products &= rules.product_ids & reward.discount_product_ids
             eligible = sorted((line for line in rows if line.product_id in products),
-                              key=lambda line: (rows[line][1], line.id))
+                              key=lambda line: (rows[line][1], not bool(line._origin.id), line._origin.id or 0))
             total_qty = sum(rows[line][0] for line in eligible)
             if total_qty < rules.minimum_qty:
                 continue
-            discounted_qty = total_qty // program.ab_sheet_group_qty * program.ab_sheet_discount_qty
+            discounted_qty = program.ab_sheet_discount_qty if total_qty >= program.ab_sheet_group_qty else 0
             amounts = {}
             for line in eligible:
                 units, price, gross, taxes, reward_price = rows[line]
@@ -326,60 +277,24 @@ class SaleOrder(models.Model):
                 fraction = 1.0
                 if program.ab_sheet_fixed_price:
                     fraction = min(1, max(0, price - program.ab_sheet_fixed_price) / gross)
+                    if not fraction:
+                        discounted_qty += take
                 if fraction:
                     amounts[line] = (gross * take * fraction, taxes, reward_price * take * fraction)
             if not amounts:
                 continue
-            if program.ab_sheet_group_qty == 1:
-                for line, values in amounts.items():
-                    units = rows[line][0]
-                    cutoffs[line].add(units)
-                    proposals.append((program, {line: units}, {line: values}, reward.discount))
-            else:
-                used = {}
-                remaining = total_qty - total_qty % program.ab_sheet_group_qty
-                for line in eligible:
-                    quantity = min(rows[line][0], remaining)
-                    if not quantity:
-                        break
-                    used[line] = quantity
-                    cutoffs[line].add(quantity)
-                    remaining -= quantity
-                proposals.append((program, used, amounts, reward.discount))
-
-        levels = defaultdict(list)
-        for program, used, amounts, rate in proposals:
-            level = levels[program.ab_sheet_priority]
-            if program.ab_sheet_group_qty > 1:
-                segments = {(line, end) for line, qty in used.items() for end in cutoffs[line] if end <= qty}
-                level.append((program, segments, amounts, rate))
-                continue
-            line, quantity = next(iter(used.items()))
-            gross, taxes, reward_price = amounts[line]
-            start = 0
-            for end in sorted(cutoffs[line]):
-                fraction = (end - start) / quantity
-                benefit = gross * fraction, taxes, reward_price * fraction
-                level.append((program, {(line, end)}, {line: benefit}, rate))
-                start = end
-
-        reserved = set()
-        plan = {}
-        for priority in sorted(levels, reverse=True):
-            options = [option for option in levels[priority] if not reserved.intersection(option[1])]
-            candidates = [(lines, self.currency_id.round(sum(a[0] for a in amounts.values()) * rate / 100))
-                          for program, lines, amounts, rate in options]
-            for index in _best_offers(candidates):
-                program, lines, amounts, rate = options[index]
-                if candidates[index][1] <= 0:
-                    continue
-                reserved.update(lines)
-                total, per_tax = plan.get(program, (0, defaultdict(float)))
-                for gross, taxes, reward_price in amounts.values():
-                    total += gross
-                    per_tax[taxes] += reward_price
-                plan[program] = total, per_tax
-        return plan
+            saving = self.currency_id.round(sum(value[0] for value in amounts.values()) * reward.discount / 100)
+            if saving > 0:
+                proposals.append((program.ab_sheet_priority, saving, -program.id, program, amounts))
+        if not proposals:
+            return {}
+        _priority, _saving, _id, program, amounts = max(proposals, key=lambda option: option[:3])
+        total = 0
+        per_tax = defaultdict(float)
+        for gross, taxes, reward_price in amounts.values():
+            total += gross
+            per_tax[taxes] += reward_price
+        return {program: (total, per_tax)}
 
     def _discountable_cheapest(self, reward):
         if reward.program_id.ab_sheet_key:

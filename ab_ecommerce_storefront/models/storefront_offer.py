@@ -18,8 +18,8 @@ class StorefrontOffer(models.Model):
     name = fields.Char(required=True, translate=True, tracking=True)
     active = fields.Boolean(default=True, tracking=True)
     once_per_customer = fields.Boolean(
-        string="Once per Customer", tracking=True,
-        help="Allow this offer on only one confirmed order per customer, including their delivery addresses. Cancelling the order does not restore eligibility.",
+        string="Once per Customer", compute="_compute_order_policy", search="_search_once_per_customer",
+        help="Each order can use one offer once. The customer may use an offer again on a new order.",
     )
     sequence = fields.Integer(default=10)
     website_id = fields.Many2one(
@@ -48,11 +48,17 @@ class StorefrontOffer(models.Model):
          ("percent", "Percentage Discount"), ("amount", "Fixed Amount Discount")],
         required=True, default="gift", tracking=True,
     )
-    sheet_group_qty = fields.Integer(string="Qualifying Group Size", default=1, tracking=True)
+    sheet_group_qty = fields.Integer(string="Qualifying Group Size", default=2, tracking=True)
     sheet_discount_qty = fields.Integer(string="Discounted Units per Group", default=1, tracking=True)
     sheet_rate = fields.Float(string="Discount Percentage", default=10, tracking=True)
     sheet_fixed_price = fields.Float(string="Final Unit Price in EGP", tracking=True)
+    sheet_discount_mode = fields.Selection(
+        [("percent", "Percentage"), ("fixed", "Fixed Price")], string="Discount Type",
+        compute="_compute_sheet_discount_mode", store=True, readonly=False, precompute=True, required=True, tracking=True,
+    )
     sheet_priority = fields.Integer(string="Offer Priority", tracking=True)
+    sheet_key = fields.Char(string="Offer Sheet Reference", copy=False, readonly=True, index=True,
+                            groups="sales_team.group_sale_manager,base.group_system")
     second_item_mode = fields.Selection(
         [("same", "Same Product"), ("choice", "Customer Chooses")],
         string="Second Item", default="same", tracking=True,
@@ -90,8 +96,8 @@ class StorefrontOffer(models.Model):
         help="The offer stops after this many paid units of its main product are sold across all customers. No limit keeps it available.",
     )
     max_applications = fields.Integer(
-        string="Maximum Benefit Applications per Order", default=0, tracking=True,
-        help="Limit how many times the benefit applies in one order. A new order starts a new limit. No limit allows every eligible quantity.",
+        string="Maximum Benefit Applications per Order", compute="_compute_order_policy",
+        help="Each order can use one offer once. The customer may use an offer again on a new order.",
     )
     current_price = fields.Monetary(string="Current Price", compute="_compute_current_offer_price")
     discounted_price = fields.Monetary(string="Discounted Price", compute="_compute_current_offer_price")
@@ -123,6 +129,37 @@ class StorefrontOffer(models.Model):
     )
     generated_program_ids = fields.One2many("loyalty.program", "ab_storefront_offer_id", readonly=True)
     price_rule_ids = fields.One2many("product.pricelist.item", "ab_storefront_offer_id", readonly=True)
+
+    _sheet_key_unique = models.Constraint(
+        "UNIQUE(website_id, company_id, sheet_key)",
+        "This offer has already been imported for this website.",
+    )
+
+    @api.depends("sheet_fixed_price")
+    def _compute_sheet_discount_mode(self):
+        for offer in self:
+            offer.sheet_discount_mode = "fixed" if offer.sheet_fixed_price else "percent"
+
+    @api.onchange("sheet_discount_mode")
+    def _onchange_sheet_discount_mode(self):
+        for offer in self:
+            if offer.sheet_discount_mode == "percent":
+                offer.sheet_fixed_price = 0
+
+    def _compute_order_policy(self):
+        for offer in self:
+            offer.once_per_customer = False
+            offer.max_applications = 1
+
+    @api.model
+    def _search_once_per_customer(self, operator, value):
+        if operator in ("=", "!="):
+            matches = (False == value) if operator == "=" else (False != value)
+        elif operator in ("in", "not in"):
+            matches = (False in value) if operator == "in" else (False not in value)
+        else:
+            return NotImplemented
+        return fields.Domain.TRUE if matches else fields.Domain.FALSE
 
     @api.depends("product_id.lst_price", "currency_id", "website_id", "percentage_rate", "amount_discount", "custom_amount_discount", "offer_type")
     def _compute_current_offer_price(self):
@@ -226,6 +263,18 @@ class StorefrontOffer(models.Model):
 
     def _storefront_description(self):
         self.ensure_one()
+        if self.offer_type == "sheet":
+            if self.sheet_group_qty == 2 and self.sheet_discount_qty == 1:
+                if self.sheet_fixed_price:
+                    return _("Buy two items from this group and pay EGP %(price)s for the lowest-priced item. Only one offer is allowed per order. This offer applies only to this group.",
+                             price=f"{self.sheet_fixed_price:g}")
+                return _("Buy two items from this group and get %(rate)s%% off the lowest-priced item. Only one offer is allowed per order. This offer applies only to this group.",
+                         rate=f"{self.sheet_rate:g}")
+            if self.sheet_fixed_price:
+                return _("Add %(quantity)s eligible items to your cart and pay EGP %(price)s for each of the %(discounted)s cheapest eligible units, once per order.",
+                         quantity=self.sheet_group_qty, price=f"{self.sheet_fixed_price:g}", discounted=self.sheet_discount_qty)
+            return _("Add %(quantity)s eligible items to your cart and get %(rate)s%% off the %(discounted)s cheapest eligible units, once per order.",
+                     quantity=self.sheet_group_qty, rate=f"{self.sheet_rate:g}", discounted=self.sheet_discount_qty)
         if self.offer_type == "gift":
             message = _("Buy %(buy)s and get %(free)s free.", buy=self.buy_qty, free=self.gift_qty)
             message += " " + (
@@ -240,7 +289,7 @@ class StorefrontOffer(models.Model):
                 "Buy any %(buy)s items from this collection and get %(discounted)s more at %(rate)s%% off.",
                 buy=self.buy_qty, discounted=self.gift_qty, rate=self.second_discount_rate,
             )
-            message += " " + _("The cheapest other eligible product is added automatically and receives the discount.")
+            message += " " + _("Add the qualifying products to your cart. The discount applies automatically to the cheapest eligible units, once per order.")
         if self.max_applications:
             message += " " + _("Up to %(count)s benefit applications per order.", count=self.max_applications)
         else:
@@ -302,10 +351,10 @@ class StorefrontOffer(models.Model):
         "website_id", "product_id", "offer_type", "buy_qty", "gift_qty", "pricelist_id",
         "price_before", "price_after", "date_from", "date_to", "use_odoo_promotion", "program_id", "active",
         "second_item_mode", "second_product_ids", "percentage_rate", "amount_discount",
-        "second_discount_rate", "max_offer_units", "max_applications", "custom_amount_discount",
+        "second_discount_rate", "max_offer_units", "custom_amount_discount",
         "main_product_max_offer_units", "collection_product_line_ids",
         "carousel_slide_id", "sheet_group_qty", "sheet_discount_qty", "sheet_rate",
-        "sheet_fixed_price", "sheet_priority",
+        "sheet_fixed_price", "sheet_discount_mode", "sheet_priority",
     )
     def _check_offer(self):
         other_offers = self.search([
@@ -327,21 +376,16 @@ class StorefrontOffer(models.Model):
                 raise ValidationError(_("The maximum offer product units must be a positive whole number or no limit."))
             if offer.main_product_max_offer_units < 0:
                 raise ValidationError(_("The main product allocation must be a positive whole number or no limit."))
-            if offer.max_applications < 0:
-                raise ValidationError(_("The maximum benefit applications must be a positive whole number or no limit."))
-            if offer.max_applications and (
-                offer.offer_type not in ("gift", "second_half", "mix_discount")
-                or offer.use_odoo_promotion
-            ):
-                raise ValidationError(_("Benefit application limits are available only for quantity-based offers managed here."))
             if offer.use_odoo_promotion:
                 if offer.offer_type not in ("gift", "price"):
                     raise ValidationError(_("This offer type is managed here, without a linked promotion."))
                 offer._check_linked_program()
             elif offer.offer_type == "sheet":
                 if (not 1 <= offer.sheet_discount_qty <= offer.sheet_group_qty
-                        or not isfinite(offer.sheet_rate) or not 0 < offer.sheet_rate <= 100
+                        or not isfinite(offer.sheet_rate)
+                        or (offer.sheet_discount_mode == "percent" and not 0 < offer.sheet_rate <= 100)
                         or not isfinite(offer.sheet_fixed_price) or offer.sheet_fixed_price < 0
+                        or (offer.sheet_discount_mode == "fixed" and offer.sheet_fixed_price <= 0)
                         or offer.sheet_priority < 0):
                     raise ValidationError(_("Check the website, promotion settings, quantities and price of the imported offer."))
                 products = offer._qualifying_products()
@@ -453,6 +497,8 @@ class StorefrontOffer(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        if any(values.get("once_per_customer") or values.get("max_applications", 1) != 1 for values in vals_list):
+            raise ValidationError(_("Each order can use one offer once. The customer may use an offer again on a new order."))
         if any({"generated_program_ids", "price_rule_ids"} & set(vals) for vals in vals_list):
             raise ValidationError(_("Offer rules are managed automatically."))
         self.check_access("create")
@@ -464,6 +510,10 @@ class StorefrontOffer(models.Model):
         prepared_values = []
         for values in vals_list:
             values = dict(values)
+            if values.get("sheet_discount_mode") == "percent":
+                values["sheet_fixed_price"] = 0
+            values.pop("once_per_customer", None)
+            values.pop("max_applications", None)
             if "discount_percentage" in values:
                 if "price_after" not in values:
                     offer = self.new(values)
@@ -478,6 +528,13 @@ class StorefrontOffer(models.Model):
         return offers
 
     def write(self, vals):
+        if vals.get("sheet_discount_mode") == "percent":
+            vals = dict(vals, sheet_fixed_price=0)
+        if vals.get("once_per_customer") or vals.get("max_applications", 1) != 1:
+            raise ValidationError(_("Each order can use one offer once. The customer may use an offer again on a new order."))
+        if "sheet_key" in vals and any(vals["sheet_key"] != offer.sudo().sheet_key for offer in self):
+            raise ValidationError(_("The website, company and reference of an imported offer are fixed."))
+        vals = {key: value for key, value in vals.items() if key not in {"once_per_customer", "max_applications"}}
         if {"generated_program_ids", "price_rule_ids"} & set(vals):
             raise ValidationError(_("Offer rules are managed automatically."))
         if "price_after" in vals and "discount_percentage" in vals:
@@ -493,7 +550,7 @@ class StorefrontOffer(models.Model):
             "use_odoo_promotion", "program_id", "second_item_mode", "second_product_ids",
             "percentage_rate", "amount_discount", "custom_amount_discount", "second_discount_rate",
             "main_product_max_offer_units", "collection_product_line_ids", "sheet_group_qty",
-            "sheet_discount_qty", "sheet_rate", "sheet_fixed_price", "sheet_priority",
+            "sheet_discount_qty", "sheet_rate", "sheet_fixed_price", "sheet_discount_mode", "sheet_priority",
         }:
             self._sync_offer_rules()
         if vals.get("once_per_customer"):
@@ -516,10 +573,10 @@ class StorefrontOffer(models.Model):
                 ),
             )
             uses = self.env["ab_storefront_offer_use"].sudo()
-            partners = set(uses.search([("offer_id", "=", offer.id)]).partner_id.ids)
+            recorded_orders = set(uses.search([("offer_id", "=", offer.id)]).order_id.ids)
             for order in lines.order_id.sorted(lambda order: (order.date_order, order.id)):
                 partner = order.partner_id.commercial_partner_id
-                if partner.id in partners:
+                if order.id in recorded_orders:
                     continue
                 try:
                     with self.env.cr.savepoint():
@@ -527,20 +584,40 @@ class StorefrontOffer(models.Model):
                 except IntegrityError as error:
                     if error.diag.constraint_name != "ab_storefront_offer_use_offer_customer_unique":
                         raise
-                partners.add(partner.id)
+                recorded_orders.add(order.id)
 
     def unlink(self):
         self.check_access("unlink")
-        if self.env["ab_storefront_offer_use"].sudo().search_count([("offer_id", "in", self.ids)]):
-            raise ValidationError(_("This offer has already been used. Archive it to preserve customer usage history."))
-        if self.env["sale.order.line"].sudo().search_count([
-            ("ab_storefront_price_offer_id", "in", self.ids),
-        ]):
-            raise ValidationError(_("This offer is referenced by an order. Archive it instead."))
-        programs = self.sudo().with_context(active_test=False).generated_program_ids
-        programs.write({"active": False, "ab_storefront_offer_id": False})
+        self.lock_for_update(allow_referencing=True)
+        offers_sudo = self.sudo()
+        programs_sudo = offers_sudo.with_context(active_test=False).generated_program_ids
+        lines_sudo = self.env["sale.order.line"].sudo().search(
+            fields.Domain("company_id", "in", self.company_id.ids) & (
+                fields.Domain("ab_storefront_price_offer_id", "in", self.ids)
+                | fields.Domain("ab_storefront_mix_benefit_offer_id", "in", self.ids)
+                | fields.Domain("reward_id.program_id", "in", programs_sudo.ids)
+            )
+        )
+        orders_sudo = lines_sudo.order_id.sorted("id")
+        orders_sudo.lock_for_update(allow_referencing=True)
+        orders_sudo.invalidate_recordset(["state"])
+        carts_sudo = orders_sudo.filtered(lambda order: order.state in ("draft", "sent"))
+        price_lines_sudo = lines_sudo.filtered(
+            lambda line: line.order_id in carts_sudo and line.ab_storefront_price_offer_id in self
+        )
+        uses_sudo = self.env["ab_storefront_offer_use"].sudo().search([
+            ("offer_id", "in", self.ids), ("company_id", "in", self.company_id.ids),
+        ])
+        for offer_sudo in offers_sudo:
+            uses_sudo.filtered(lambda use: use.offer_id == offer_sudo and not use.offer_name).write({"offer_name": offer_sudo.name})
+        programs_sudo.write({"active": False, "ab_storefront_offer_id": False, "ab_storefront_offer_deleted": True})
         self.sudo().price_rule_ids.unlink()
-        return super().unlink()
+        result = super().unlink()
+        price_lines_sudo.with_context(force_price_recomputation=True)._compute_price_unit()
+        price_lines_sudo._compute_discount()
+        for cart_sudo in carts_sudo:
+            cart_sudo._update_programs_and_rewards()
+        return result
 
     @api.model
     def _unavailable_for_customer(self, website, partner, order=None):
@@ -561,7 +638,7 @@ class StorefrontOffer(models.Model):
         uses = self.env["ab_storefront_offer_use"].sudo().search([
             ("offer_id", "in", customer_limited.ids),
             ("partner_id", "=", partner.commercial_partner_id.id),
-            ("order_id", "!=", order.id if order else False),
+            ("order_id", "!=", order._origin.id if order else False),
         ])
         return sold_out | uses.offer_id
 
@@ -583,12 +660,18 @@ class StorefrontOffer(models.Model):
             if offer.offer_type == "sheet":
                 product_ids = offer._qualifying_products().ids
                 values = self.env["loyalty.program"]._ab_sheet_values(
-                    offer.name, offer.website_id, product_ids, f"storefront-{offer.id}",
+                    offer.name, offer.website_id, product_ids, offer.sheet_key or f"storefront-{offer.id}",
                     offer.sheet_group_qty, offer.sheet_discount_qty,
                     100 if offer.sheet_fixed_price else offer.sheet_rate, offer.sheet_fixed_price,
                     offer.sheet_priority, offer.date_from, offer.date_to,
                 )
-                values.update(active=offer.active, ab_storefront_offer_id=offer.id)
+                values.update(active=offer.active, ab_storefront_offer_id=offer.id, ab_program_slide_id=False,
+                              ab_storefront_offer_deleted=False)
+                if not programs and offer.sheet_key:
+                    programs = self.env["loyalty.program"].with_context(active_test=False).search([
+                        ("ab_sheet_key", "=", offer.sheet_key), ("website_id", "=", offer.website_id.id),
+                        ("company_id", "=", offer.company_id.id), ("ab_storefront_offer_id", "=", False),
+                    ])
                 if programs:
                     rule_values = values.pop("rule_ids")[0][2]
                     reward_values = values.pop("reward_ids")[0][2]
@@ -730,6 +813,7 @@ class LoyaltyProgram(models.Model):
     _inherit = "loyalty.program"
 
     ab_storefront_offer_id = fields.Many2one("ab_storefront_offer", copy=False, ondelete="restrict")
+    ab_storefront_offer_deleted = fields.Boolean(string="Storefront Offer Deleted", copy=False, readonly=True)
 
 
 class LoyaltyReward(models.Model):
@@ -768,16 +852,38 @@ class StorefrontOfferUse(models.Model):
     _name = "ab_storefront_offer_use"
     _description = "Storefront Offer Use"
     _check_company_auto = True
+    _rec_name = "offer_name"
+    _order = "create_date desc, id desc"
 
-    offer_id = fields.Many2one("ab_storefront_offer", required=True, ondelete="restrict", index=True)
+    offer_id = fields.Many2one("ab_storefront_offer", ondelete="set null", index=True, check_company=True)
+    offer_name = fields.Char(string="Applied Offer Name", readonly=True)
+    offer_state = fields.Selection([
+        ("active", "Active"), ("archived", "Archived"), ("deleted", "Deleted"),
+    ], string="Offer Status", compute="_compute_offer_state")
     partner_id = fields.Many2one("res.partner", required=True, ondelete="restrict", index=True)
     order_id = fields.Many2one("sale.order", required=True, ondelete="restrict", check_company=True)
-    company_id = fields.Many2one(related="offer_id.company_id", store=True)
+    order_state = fields.Selection(related="order_id.state", string="Order Status")
+    company_id = fields.Many2one(related="order_id.company_id", store=True)
 
     _offer_customer_unique = models.Constraint(
-        "UNIQUE(offer_id, partner_id)",
-        "This customer has already used this offer.",
+        "UNIQUE(offer_id, partner_id, order_id)",
+        "This offer is already recorded for this order.",
     )
+
+    @api.depends("offer_id", "offer_id.active")
+    def _compute_offer_state(self):
+        for use in self:
+            use.offer_state = "deleted" if not use.offer_id else "active" if use.offer_id.active else "archived"
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        self.check_access("create")
+        offers = self.env["ab_storefront_offer"].browse([values["offer_id"] for values in vals_list if values.get("offer_id")])
+        names = {offer.id: offer.name for offer in offers}
+        return super().create([
+            {**values, "offer_name": names.get(values.get("offer_id"), values.get("offer_name"))}
+            for values in vals_list
+        ])
 
 
 class SaleOrder(models.Model):
@@ -821,14 +927,9 @@ class SaleOrder(models.Model):
             if offer.max_applications:
                 count = min(count, offer.max_applications)
         candidates = lines.filtered(lambda line: line.product_id in offer._benefit_products()).sorted(
-            lambda line: (line.product_uom_id._compute_price(line.price_unit * (1 - line.discount / 100), line.product_id.uom_id), line.id)
+            lambda line: (line.product_uom_id._compute_price(line.price_unit * (1 - line.discount / 100), line.product_id.uom_id),
+                          not bool(line._origin.id), line._origin.id or 0)
         )
-        if offer.offer_type == "mix_discount":
-            marked_candidates = candidates.filtered(
-                lambda line: line.ab_storefront_mix_benefit_offer_id == offer
-            )
-            if marked_candidates:
-                candidates = marked_candidates
         discountable = 0
         amounts = defaultdict(float)
         for line in candidates:
@@ -937,6 +1038,15 @@ class SaleOrder(models.Model):
         for order in self:
             order.check_access("write")
             applied = applied_by_order[order.id]
+            programs = order.order_line.filtered(
+                lambda line: line.is_reward_line and not line.reward_id.program_id.is_payment_program
+            ).reward_id.program_id
+            price_offers = order.order_line.ab_storefront_price_offer_id
+            applications = set(order.order_line.filtered(
+                lambda line: line.is_reward_line and not line.reward_id.program_id.is_payment_program
+            ).mapped("reward_identifier_code"))
+            if order.website_id and (len(programs) + len(price_offers) > 1 or len(applications) > 1):
+                raise ValidationError(_("Each order can use one offer once. The customer may use an offer again on a new order."))
             for offer in applied.filtered("max_offer_units"):
                 if offer.website_id != order.website_id or offer.company_id != order.company_id:
                     raise ValidationError(_("This offer is no longer available for this order."))
@@ -1004,8 +1114,9 @@ class SaleOrder(models.Model):
                 existing = uses.search([
                     ("offer_id", "=", offer.id),
                     ("partner_id", "=", order.partner_id.commercial_partner_id.id),
+                    ("order_id", "=", order.id),
                 ])
-                if existing and (not offer.once_per_customer or existing.order_id == order):
+                if existing:
                     continue
                 try:
                     with self.env.cr.savepoint():
@@ -1091,12 +1202,12 @@ class SaleOrderLine(models.Model):
 
     ab_storefront_mix_benefit_offer_id = fields.Many2one(
         "ab_storefront_offer", string="Applied Mix Offer Benefit", copy=False,
-        ondelete="restrict", check_company=True, index=True,
+        ondelete="set null", check_company=True, index=True,
     )
     ab_storefront_price_offer_id = fields.Many2one(
         "ab_storefront_offer", string="Applied Storefront Price Offer",
         compute="_compute_ab_storefront_price_offer", store=True,
-        copy=False, ondelete="restrict", check_company=True,
+        copy=False, ondelete="set null", check_company=True,
     )
 
     @api.model_create_multi
@@ -1122,7 +1233,7 @@ class SaleOrderLine(models.Model):
                     values.pop(name, None)
         return values_list
 
-    @api.depends("price_unit", "discount", "product_id")
+    @api.depends("price_unit", "discount", "product_id", "pricelist_item_id")
     def _compute_ab_storefront_price_offer(self):
         for line in self:
             line.ab_storefront_price_offer_id = line.pricelist_item_id.sudo().ab_storefront_offer_id
@@ -1133,4 +1244,5 @@ class SaleOrderLine(models.Model):
             "ab_storefront_website_id": self.order_id.website_id.id,
             "ab_storefront_partner": self.order_id.partner_id,
             "ab_storefront_order": self.order_id,
+            "ab_storefront_line": self,
         }

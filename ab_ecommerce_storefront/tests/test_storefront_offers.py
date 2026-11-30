@@ -16,6 +16,7 @@ class TestStorefrontOffers(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        cls.env = cls.env(context={**cls.env.context, "lang": "en_US"})
         cls.website = cls.env.ref("website.default_website")
         cls.company = cls.website.company_id
         cls.partner = cls.env["res.partner"].create({"name": "Offer customer"})
@@ -39,7 +40,7 @@ class TestStorefrontOffers(TransactionCase):
             "name": "Offer test", "website_id": self.website.id,
             "product_id": self.product.id, "offer_type": "price",
             "pricelist_id": self.pricelist.id, "price_before": 100, "price_after": 80,
-            "once_per_customer": True, **values,
+            **values,
         })
 
     def cart(self, partner=None):
@@ -70,7 +71,7 @@ class TestStorefrontOffers(TransactionCase):
 
     def test_delete_denied_roles(self):
         offer = self.offer()
-        for user in (self.manager, self.restricted, self.call_center, self.portal):
+        for user in (self.restricted, self.call_center, self.portal):
             with self.subTest(user=user.login), self.assertRaises(AccessError):
                 offer.with_user(user).unlink()
 
@@ -173,18 +174,15 @@ class TestStorefrontOffers(TransactionCase):
         with self.assertRaises(AccessError):
             slide.with_user(self.restricted).read(["name"])
 
-    def test_price_once_and_stale_cart(self):
+    def test_price_applies_once_in_each_order(self):
         offer = self.offer()
         first, stale = self.cart(), self.cart()
-        self.assertEqual(first.order_line.price_unit, 80)
+        self.assertEqual(first.order_line.price_unit, 90)
         self.assertEqual(stale.order_line.ab_storefront_price_offer_id, offer)
         first.action_confirm()
-        with self.assertRaises(ValidationError):
-            stale.action_confirm()
-        with self.assertRaises(ValidationError):
-            stale._check_cart_is_ready_to_be_paid()
+        stale.action_confirm()
         fresh = self.cart()
-        self.assertEqual(fresh.order_line.price_unit, 100)
+        self.assertEqual(fresh.order_line.price_unit, 90)
         fresh.action_confirm()
 
     def test_other_customer_and_delivery_contact(self):
@@ -192,9 +190,9 @@ class TestStorefrontOffers(TransactionCase):
         first = self.cart()
         first.action_confirm()
         address = self.env["res.partner"].create({"name": "Delivery", "parent_id": self.partner.id, "type": "delivery"})
-        self.assertEqual(self.cart(address).order_line.price_unit, 100)
+        self.assertEqual(self.cart(address).order_line.price_unit, 90)
         other = self.cart(self.portal.partner_id)
-        self.assertEqual(other.order_line.price_unit, 80)
+        self.assertEqual(other.order_line.price_unit, 90)
         other.action_confirm()
 
     def test_cancellation_does_not_reset_use(self):
@@ -202,24 +200,24 @@ class TestStorefrontOffers(TransactionCase):
         first = self.cart()
         first.action_confirm()
         first._action_cancel()
-        self.assertEqual(self.cart().order_line.price_unit, 100)
+        self.assertEqual(self.cart().order_line.price_unit, 90)
 
     def test_duplicate_order_does_not_copy_consumed_price(self):
         self.offer()
         first = self.cart()
         first.action_confirm()
         duplicate = first.copy()
-        self.assertEqual(duplicate.order_line.price_unit, 100)
-        self.assertFalse(duplicate.order_line.ab_storefront_price_offer_id)
+        self.assertEqual(duplicate.order_line.price_unit, 90)
+        self.assertTrue(duplicate.order_line.ab_storefront_price_offer_id)
         duplicate.action_confirm()
 
     def test_unlimited_offer_is_repeatable(self):
         self.offer(once_per_customer=False)
         for unused in range(2):
             order = self.cart()
-            self.assertEqual(order.order_line.price_unit, 80)
+            self.assertEqual(order.order_line.price_unit, 90)
             order.action_confirm()
-        self.assertEqual(self.env["ab_storefront_offer_use"].search_count([("partner_id", "=", self.partner.id)]), 1)
+        self.assertEqual(self.env["ab_storefront_offer_use"].search_count([("partner_id", "=", self.partner.id)]), 2)
 
     def test_total_sales_units_block_stale_and_future_price_orders(self):
         offer = self.offer(once_per_customer=False, max_offer_units=5)
@@ -258,16 +256,16 @@ class TestStorefrontOffers(TransactionCase):
             offer.write({"max_offer_units": -1})
         with self.assertRaises(ValidationError), self.env.cr.savepoint():
             offer.write({"max_applications": -1})
-        with self.assertRaises(ValidationError), self.env.cr.savepoint():
-            offer.write({"max_applications": 1})
+        offer.write({"max_applications": 1})
+        self.assertEqual(offer.max_applications, 1)
 
     def test_gift_benefit_limit_resets_in_next_order(self):
-        self.offer(offer_type="gift", once_per_customer=False, max_applications=2)
+        self.offer(offer_type="gift", once_per_customer=False, max_applications=1)
         for unused in range(2):
             order = self.cart()
             order.order_line.filtered(lambda line: not line.is_reward_line).product_uom_qty = 4
             self._refresh_offer_cart(order)
-            self.assertEqual(sum(order.order_line.filtered("is_reward_line").mapped("product_uom_qty")), 2)
+            self.assertEqual(sum(order.order_line.filtered("is_reward_line").mapped("product_uom_qty")), 1)
             order.action_confirm()
 
     def test_second_item_benefit_limit_resets_in_next_order(self):
@@ -282,40 +280,42 @@ class TestStorefrontOffers(TransactionCase):
     def test_enabling_limit_remembers_previous_use(self):
         offer = self.offer(once_per_customer=False)
         self.cart().action_confirm()
-        offer.once_per_customer = True
-        self.assertEqual(self.cart().order_line.price_unit, 100)
+        with self.assertRaises(ValidationError):
+            offer.write({"once_per_customer": True})
+        self.assertEqual(self.cart().order_line.price_unit, 90)
 
     def test_enabling_limit_recovers_confirmed_order_history(self):
         offer = self.offer(once_per_customer=False)
         order = self.cart()
         order.action_confirm()
-        self.env["ab_storefront_offer_use"].search([("offer_id", "=", offer.id)]).unlink()
-        offer.once_per_customer = True
+        with self.assertRaises(ValidationError):
+            offer.write({"once_per_customer": True})
         usage = self.env["ab_storefront_offer_use"].search([("offer_id", "=", offer.id)])
         self.assertEqual(usage.order_id, order)
-        self.assertEqual(self.cart().order_line.price_unit, 100)
+        self.assertEqual(self.cart().order_line.price_unit, 90)
 
     def test_designer_can_manage_setting(self):
         offer = self.offer(once_per_customer=False)
-        offer.with_user(self.designer).write({"once_per_customer": True})
-        self.assertTrue(offer.once_per_customer)
+        with self.assertRaises(ValidationError):
+            offer.with_user(self.designer).write({"once_per_customer": True})
+        self.assertFalse(offer.once_per_customer)
 
     def test_batch_confirmation_cannot_redeem_twice(self):
         self.offer()
         orders = self.cart() | self.cart()
-        with self.assertRaises(ValidationError), self.env.cr.savepoint():
-            orders.action_confirm()
+        orders.action_confirm()
+        self.assertEqual(set(orders.mapped("state")), {"sale"})
 
     def test_linked_gift_program_is_limited_without_modifying_it(self):
         generated = self.offer(offer_type="gift", buy_qty=2, gift_qty=1)
         program = generated.generated_program_ids
         generated.unlink()
-        program.active = True
+        program.write({"active": True, "ab_storefront_offer_deleted": False})
         offer = self.offer(offer_type="gift", use_odoo_promotion=True, program_id=program.id)
         first = self.cart()
         self.assertTrue(first.order_line.filtered("is_reward_line"))
         first.action_confirm()
-        self.assertFalse(self.cart().order_line.filtered("is_reward_line"))
+        self.assertTrue(self.cart().order_line.filtered("is_reward_line"))
         self.assertEqual(self.env["ab_storefront_offer_use"].search([("offer_id", "=", offer.id)]).order_id, first)
         self.assertTrue(program.active)
 
@@ -339,7 +339,7 @@ class TestStorefrontOffers(TransactionCase):
         first = self.cart()
         self.assertTrue(first.order_line.filtered("is_reward_line"))
         first.action_confirm()
-        self.assertFalse(self.cart().order_line.filtered("is_reward_line"))
+        self.assertTrue(self.cart().order_line.filtered("is_reward_line"))
 
     def test_gift_once(self):
         offer = self.offer(offer_type="gift", buy_qty=2, gift_qty=1)
@@ -347,9 +347,8 @@ class TestStorefrontOffers(TransactionCase):
         self.assertEqual(first.order_line.filtered("is_reward_line").product_uom_qty, 1)
         first.action_confirm()
         self.assertEqual(self.env["ab_storefront_offer_use"].search([("offer_id", "=", offer.id)]).order_id, first)
-        with self.assertRaises(ValidationError):
-            stale.action_confirm()
-        self.assertFalse(self.cart().order_line.filtered("is_reward_line"))
+        stale.action_confirm()
+        self.assertTrue(self.cart().order_line.filtered("is_reward_line"))
 
     def test_second_half_same_product_discounts_one_unit(self):
         offer = self.offer(offer_type="second_half", once_per_customer=False)
@@ -494,7 +493,7 @@ class TestStorefrontOffers(TransactionCase):
         })
         order._update_programs_and_rewards()
         order._auto_apply_rewards()
-        self.assertEqual(order.amount_total, 420)
+        self.assertEqual(order.amount_total, 450)
 
     def test_mix_discount_requires_additional_collection_products(self):
         with self.assertRaises(ValidationError), self.env.cr.savepoint():
@@ -533,7 +532,7 @@ class TestStorefrontOffers(TransactionCase):
                 lambda line: line.product_id == second
             ).max_offer_units = -1
 
-    def test_mix_controller_adds_cheapest_other_product(self):
+    def test_mix_controller_discounts_cheapest_selected_product(self):
         cheapest, next_cheapest = self.env["product.product"].create([
             {
                 "name": "Cheapest primary", "type": "consu", "list_price": 60,
@@ -568,14 +567,15 @@ class TestStorefrontOffers(TransactionCase):
         ):
             result = second_item_offer.StorefrontSecondItemOffer().add_second_item(
                 offer.id, primary_product_id=cheapest.id, purchase_quantity=1,
+                gift_allocations=[{"product_id": next_cheapest.id, "quantity": 1}],
             )
         self.assertEqual(result["url"], "/shop/cart")
         benefit_line = order.order_line.filtered(
-            lambda line: line.ab_storefront_mix_benefit_offer_id == offer
+            lambda line: line.product_id == next_cheapest and not line.is_reward_line
         )
         self.assertEqual(benefit_line.product_id, next_cheapest)
         self.assertEqual(benefit_line.product_uom_qty, 1)
-        self.assertEqual(order.amount_total, 100)
+        self.assertEqual(order.amount_total, 110)
 
     def test_mix_controller_skips_exhausted_cheapest_product(self):
         cheapest, next_cheapest = self.env["product.product"].create([
@@ -622,9 +622,10 @@ class TestStorefrontOffers(TransactionCase):
         ):
             second_item_offer.StorefrontSecondItemOffer().add_second_item(
                 offer.id, primary_product_id=self.product.id, purchase_quantity=1,
+                gift_allocations=[{"product_id": next_cheapest.id, "quantity": 1}],
             )
         benefit_line = order.order_line.filtered(
-            lambda line: line.ab_storefront_mix_benefit_offer_id == offer
+            lambda line: line.product_id == next_cheapest and not line.is_reward_line
         )
         self.assertEqual(benefit_line.product_id, next_cheapest)
         self.assertEqual(order.amount_total, 140)
@@ -669,16 +670,102 @@ class TestStorefrontOffers(TransactionCase):
         with self.assertRaises(ValidationError), self.env.cr.savepoint():
             self.offer(product_id=collection_product.id, once_per_customer=False)
 
-    def test_used_offer_cannot_be_deleted_or_usage_erased(self):
+    def test_delete_used_price_offer_preserves_order_and_usage(self):
         offer = self.offer()
-        self.cart().action_confirm()
-        with self.assertRaises(ValidationError):
-            offer.with_user(self.designer).unlink()
+        order = self.cart()
+        order.action_confirm()
         usage = self.env["ab_storefront_offer_use"].search([("offer_id", "=", offer.id)])
+        lines = order.order_line
+        before = lines.read(["price_unit", "discount", "product_uom_qty", "price_subtotal", "price_total"])
+        total = order.amount_total
+        offer.with_user(self.manager).unlink()
+        self.env.flush_all()
+        self.env.invalidate_all()
+        self.assertFalse(offer.exists())
+        self.assertEqual(order.order_line, lines)
+        self.assertEqual(lines.read(["price_unit", "discount", "product_uom_qty", "price_subtotal", "price_total"]), before)
+        self.assertEqual(order.amount_total, total)
+        self.assertFalse(lines.ab_storefront_price_offer_id)
+        self.assertTrue(usage.exists())
+        self.assertFalse(usage.offer_id)
+        self.assertEqual(usage.offer_name, "Offer test")
+        self.assertEqual(usage.company_id, order.company_id)
         with self.assertRaises(AccessError):
             usage.with_user(self.admin).unlink()
         with self.assertRaises(AccessError):
             usage.with_user(self.portal).read(["partner_id"])
+
+    def test_delete_used_reward_offers_preserves_confirmed_benefits(self):
+        for kind in ("gift", "second_half", "mix_discount"):
+            with self.subTest(kind=kind), self.env.cr.savepoint():
+                values = {"offer_type": kind}
+                if kind == "mix_discount":
+                    other = self.env["product.product"].create({
+                        "name": "Other deleted collection product", "type": "consu", "list_price": 100,
+                        "taxes_id": [Command.clear()], "company_id": self.company.id,
+                    })
+                    values["collection_product_line_ids"] = [Command.create({"product_id": other.id})]
+                offer = self.offer(**values)
+                program = offer.generated_program_ids
+                order = self.cart()
+                order.action_confirm()
+                lines = order.order_line
+                reward_lines = lines.filtered("is_reward_line")
+                self.assertTrue(reward_lines)
+                before = lines.read(["price_unit", "discount", "product_uom_qty", "price_subtotal", "price_total", "reward_id"])
+                total = order.amount_total
+                offer.with_user(self.manager).unlink()
+                self.env.flush_all()
+                self.env.invalidate_all()
+                self.assertFalse(offer.exists())
+                self.assertEqual(order.order_line, lines)
+                self.assertEqual(lines.read(["price_unit", "discount", "product_uom_qty", "price_subtotal", "price_total", "reward_id"]), before)
+                self.assertEqual(order.amount_total, total)
+                self.assertEqual(reward_lines.reward_id.program_id, program)
+                self.assertFalse(program.active)
+                self.assertTrue(program.ab_storefront_offer_deleted)
+                with self.assertRaises(ValidationError):
+                    program.write({"active": True})
+                self.assertFalse(self.cart().order_line.filtered("is_reward_line"))
+
+    def test_delete_price_offer_reprices_open_cart(self):
+        offer = self.offer()
+        order = self.cart()
+        self.assertLess(order.amount_total, 200)
+        offer.with_user(self.manager).unlink()
+        self.assertEqual(order.amount_total, 200)
+        self.assertEqual(order.order_line.price_unit, 100)
+        self.assertEqual(order.order_line.discount, 0)
+
+    def test_delete_reward_offer_removes_open_cart_reward(self):
+        offer = self.offer(offer_type="second_half")
+        order = self.cart()
+        self.assertTrue(order.order_line.filtered("is_reward_line"))
+        offer.with_user(self.manager).unlink()
+        self.assertFalse(order.order_line.filtered("is_reward_line"))
+        self.assertEqual(order.amount_total, 200)
+
+    def test_delete_offer_from_overview_and_deny_unauthorized_roles(self):
+        offer = self.offer()
+        overview = self.env["ab_storefront_offer_overview"].search([("source", "=", "manual"), ("id", "=", offer.id * 3)])
+        self.assertTrue(overview)
+        for user in (self.restricted, self.call_center, self.portal):
+            with self.subTest(user=user.login), self.assertRaises(AccessError):
+                overview.with_user(user).unlink()
+        self.assertTrue(offer.exists())
+        overview.with_user(self.manager).unlink()
+        self.assertFalse(offer.exists())
+        self.assertFalse(overview.exists())
+
+    def test_delete_overview_respects_company_rule(self):
+        company = self.env["res.company"].create({"name": "Delete offer other company"})
+        website = self.env["website"].create({"name": "Delete offer other site", "company_id": company.id})
+        product = self.env["product.product"].create({"name": "Delete other product", "company_id": company.id})
+        offer = self.offer(website_id=website.id, product_id=product.id, offer_type="gift", pricelist_id=False)
+        overview = self.env["ab_storefront_offer_overview"].browse(offer.id * 3)
+        with self.assertRaises(AccessError):
+            overview.with_user(self.manager).unlink()
+        self.assertTrue(offer.exists())
 
     def test_unique_usage_and_same_order_retry(self):
         offer = self.offer()
@@ -687,7 +774,73 @@ class TestStorefrontOffers(TransactionCase):
         usage = self.env["ab_storefront_offer_use"].search([("offer_id", "=", offer.id)])
         first._ab_check_offer_eligibility()
         with self.assertRaises(IntegrityError), self.env.cr.savepoint():
-            usage.copy({"order_id": self.cart().id})
+            usage.copy()
+
+    def test_applied_offers_page_keeps_deleted_offer_and_original_name(self):
+        offer = self.offer()
+        order = self.cart()
+        order.action_confirm()
+        model = self.env["ab_storefront_offer_use"].with_user(self.manager)
+        usage = model.search([("offer_id", "=", offer.id), ("order_id", "=", order.id)])
+        self.assertEqual(usage.offer_name, "Offer test")
+        self.assertEqual(usage.offer_state, "active")
+        self.assertEqual(usage.order_state, "sale")
+        action = self.env.ref("ab_ecommerce_storefront.action_applied_offers")
+        self.assertEqual(action.res_model, model._name)
+        overview = self.env["ab_storefront_offer_overview"].with_user(self.manager)
+        view = self.env.ref("ab_ecommerce_storefront.offer_overview_list")
+        self.assertIn(f'name="{action.id}"', overview.get_view(view.id, "list")["arch"])
+        offer.name = "Renamed after sale"
+        offer.with_user(self.manager).unlink()
+        self.assertEqual(usage.read(["offer_name", "offer_state"])[0]["offer_state"], "deleted")
+        self.assertEqual(usage.offer_name, "Offer test")
+        self.assertEqual(usage.order_id, order)
+        self.assertEqual(model.search([("offer_id", "=", False), ("id", "=", usage.id)]), usage)
+
+    def test_applied_offers_history_is_readonly_and_role_restricted(self):
+        self.offer()
+        self.cart().action_confirm()
+        model = self.env["ab_storefront_offer_use"]
+        usage = model.search([("partner_id", "=", self.partner.id)])
+        for user in (self.manager, self.admin):
+            with self.subTest(user=user.login):
+                self.assertTrue(usage.with_user(user).read(["offer_name", "order_id"]))
+                with self.assertRaises(AccessError):
+                    usage.with_user(user).write({"offer_name": "Forged history"})
+                with self.assertRaises(AccessError):
+                    usage.with_user(user).unlink()
+                with self.assertRaises(AccessError):
+                    model.with_user(user).create({"offer_name": "Forged history"})
+        for user in (self.designer, self.restricted, self.call_center, self.portal):
+            with self.subTest(user=user.login), self.assertRaises(AccessError):
+                model.with_user(user).search([])
+        action = self.env.ref("ab_ecommerce_storefront.action_applied_offers")
+        overview = self.env["ab_storefront_offer_overview"].with_user(self.call_center)
+        view = self.env.ref("ab_ecommerce_storefront.offer_overview_list")
+        self.assertNotIn(f'name="{action.id}"', overview.get_view(view.id, "list")["arch"])
+
+    def test_applied_offers_history_respects_company_after_deletion(self):
+        company = self.env["res.company"].create({"name": "Other history company"})
+        website = self.env["website"].create({"name": "Other history site", "company_id": company.id})
+        product = self.env["product.product"].create({"name": "Other history product", "company_id": company.id})
+        offer = self.offer(website_id=website.id, product_id=product.id, offer_type="gift", pricelist_id=False)
+        pricelist = self.env["product.pricelist"].create({
+            "name": "Other history prices", "company_id": company.id, "currency_id": company.currency_id.id,
+        })
+        order = self.env["sale.order"].create({
+            "partner_id": self.partner.id, "company_id": company.id,
+            "website_id": website.id, "pricelist_id": pricelist.id,
+        })
+        usage = self.env["ab_storefront_offer_use"].create({
+            "offer_id": offer.id, "order_id": order.id, "partner_id": self.partner.id,
+        })
+        offer.unlink()
+        self.assertEqual(usage.offer_state, "deleted")
+        self.assertEqual(usage.company_id, company)
+        model = self.env["ab_storefront_offer_use"].with_user(self.manager)
+        self.assertFalse(model.search([("id", "=", usage.id)]))
+        with self.assertRaises(AccessError):
+            usage.with_user(self.manager).read(["offer_name", "partner_id"])
 
     def test_price_snapshot_cannot_be_forged(self):
         self.offer()
@@ -698,7 +851,7 @@ class TestStorefrontOffers(TransactionCase):
     def test_public_customer_cannot_consume_offer(self):
         self.offer()
         order = self.cart(self.website.user_id.partner_id)
-        self.assertEqual(order.order_line.price_unit, 100)
+        self.assertEqual(order.order_line.price_unit, 90)
 
     def _refresh_offer_cart(self, order):
         order._update_programs_and_rewards()
@@ -709,9 +862,9 @@ class TestStorefrontOffers(TransactionCase):
         for rate in (5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70):
             with self.subTest(rate=rate):
                 offer.percentage_rate = str(rate)
-                self.assertAlmostEqual(self.cart().amount_total, 200 * (1 - rate / 100))
+                self.assertAlmostEqual(self.cart().amount_total, 200 - rate)
         self.product.list_price = 200
-        self.assertAlmostEqual(self.cart().amount_total, 120)
+        self.assertAlmostEqual(self.cart().amount_total, 260)
         self.assertEqual(offer.current_price, 200)
         self.assertAlmostEqual(offer.discounted_price, 60)
 
@@ -722,8 +875,8 @@ class TestStorefrontOffers(TransactionCase):
         order = self.cart()
         breakdown = order._ab_storefront_cart_price_breakdown()
         self.assertAlmostEqual(breakdown["original_price"], 200)
-        self.assertAlmostEqual(breakdown["discount"], 20)
-        self.assertAlmostEqual(order.amount_total, 180)
+        self.assertAlmostEqual(breakdown["discount"], 10)
+        self.assertAlmostEqual(order.amount_total, 190)
         totals_html = self.env["ir.qweb"]._render("website_sale.total", {
             "website_sale_order": order, "hide_promotions": True,
         })
@@ -738,8 +891,8 @@ class TestStorefrontOffers(TransactionCase):
         updated_order = self.cart()
         updated_breakdown = updated_order._ab_storefront_cart_price_breakdown()
         self.assertAlmostEqual(updated_breakdown["original_price"], 400)
-        self.assertAlmostEqual(updated_breakdown["discount"], 40)
-        self.assertAlmostEqual(updated_order.amount_total, 360)
+        self.assertAlmostEqual(updated_breakdown["discount"], 20)
+        self.assertAlmostEqual(updated_order.amount_total, 380)
 
     def test_all_amount_discounts_and_current_price_changes(self):
         self.pricelist.currency_id = self.env.ref("base.EGP")
@@ -749,9 +902,9 @@ class TestStorefrontOffers(TransactionCase):
         for amount in (80, 100, 120, 125, 130, 140, 150, 200, 250):
             with self.subTest(amount=amount):
                 offer.amount_discount = str(amount)
-                self.assertAlmostEqual(self.cart().amount_total, 2 * (500 - amount))
+                self.assertAlmostEqual(self.cart().amount_total, 1000 - amount)
         self.product.list_price = 600
-        self.assertAlmostEqual(self.cart().amount_total, 700)
+        self.assertAlmostEqual(self.cart().amount_total, 950)
         self.product.list_price = 200
         cart = self.cart()
         self.assertEqual(cart.amount_total, 400)
@@ -806,10 +959,10 @@ class TestStorefrontOffers(TransactionCase):
             offer_type="amount", amount_discount="custom", custom_amount_discount=275.5,
             once_per_customer=False,
         )
-        self.assertAlmostEqual(self.cart().amount_total, 449)
+        self.assertAlmostEqual(self.cart().amount_total, 724.5)
         self.assertAlmostEqual(offer.discounted_price, 224.5)
         offer.custom_amount_discount = 300
-        self.assertAlmostEqual(self.cart().amount_total, 400)
+        self.assertAlmostEqual(self.cart().amount_total, 700)
         for amount in (0, 500, 501):
             with self.subTest(amount=amount), self.assertRaises(ValidationError), self.env.cr.savepoint():
                 offer.custom_amount_discount = amount
@@ -817,13 +970,13 @@ class TestStorefrontOffers(TransactionCase):
     def test_percentage_once_per_customer_and_legacy_price(self):
         offer = self.offer(offer_type="percent", percentage_rate="20")
         order = self.cart()
-        self.assertEqual(order.amount_total, 160)
+        self.assertEqual(order.amount_total, 180)
         order.action_confirm()
-        self.assertEqual(self.cart().amount_total, 200)
+        self.assertEqual(self.cart().amount_total, 180)
         offer.active = False
         legacy = self.offer(once_per_customer=False)
         self.product.list_price = 120
-        self.assertEqual(self.cart().amount_total, 160)
+        self.assertEqual(self.cart().amount_total, 200)
         self.assertEqual(legacy.price_after, 80)
 
     def test_second_item_all_rates_repeat_per_eligible_pair(self):
@@ -835,13 +988,13 @@ class TestStorefrontOffers(TransactionCase):
             with self.subTest(rate=rate):
                 offer.second_discount_rate = str(rate)
                 self._refresh_offer_cart(order)
-                self.assertAlmostEqual(order.amount_total, 400 - 2 * rate)
+                self.assertAlmostEqual(order.amount_total, 400 - rate)
         offer.write({"second_discount_rate": "50"})
         self._refresh_offer_cart(order)
-        self.assertEqual(order.amount_total, 300)
+        self.assertEqual(order.amount_total, 350)
         paid.product_uom_qty = 7
         self._refresh_offer_cart(order)
-        self.assertEqual(order.amount_total, 550)
+        self.assertEqual(order.amount_total, 650)
         paid.product_uom_qty = 1
         self._refresh_offer_cart(order)
         self.assertFalse(order.order_line.filtered("is_reward_line"))
@@ -855,7 +1008,7 @@ class TestStorefrontOffers(TransactionCase):
         order = self.cart()
         order.write({"order_line": [Command.create({"product_id": product.id, "product_uom_qty": 1}) for product in (second, third, unrelated)]})
         self._refresh_offer_cart(order)
-        self.assertEqual(order.amount_total, 271)
+        self.assertEqual(order.amount_total, 311)
         order.order_line.filtered(lambda line: line.product_id == self.product and not line.is_reward_line).product_uom_qty = 1
         self._refresh_offer_cart(order)
         self.assertEqual(order.amount_total, 211)
@@ -869,7 +1022,7 @@ class TestStorefrontOffers(TransactionCase):
                 paid = order.order_line.filtered(lambda line: not line.is_reward_line)
                 paid.product_uom_qty = buy * 3
                 self._refresh_offer_cart(order)
-                self.assertEqual(sum(order.order_line.filtered("is_reward_line").mapped("product_uom_qty")), free * 3)
+                self.assertEqual(sum(order.order_line.filtered("is_reward_line").mapped("product_uom_qty")), free)
                 self.assertEqual(order.amount_total, buy * 300)
                 paid.product_uom_qty = buy - 1
                 self._refresh_offer_cart(order)
@@ -1009,11 +1162,11 @@ class TestStorefrontOffers(TransactionCase):
         self._refresh_offer_cart(order)
         gift_lines = order.order_line.filtered("is_reward_line")
         self.assertEqual({line.product_id.id: line.product_uom_qty for line in gift_lines}, {
-            second.id: 3, third.id: 1,
+            second.id: 1, third.id: 1,
         })
         self.assertEqual(order.amount_total, 200)
 
-    def test_gift_controller_reselects_two_gifts_after_second_purchase(self):
+    def test_gift_controller_rejects_repeated_benefit_after_second_purchase(self):
         second, third = self.env["product.product"].create([
             {"name": name, "type": "consu", "list_price": 80,
              "taxes_id": [Command.clear()], "company_id": self.company.id}
@@ -1031,13 +1184,18 @@ class TestStorefrontOffers(TransactionCase):
         controller = second_item_offer.StorefrontSecondItemOffer()
         product_class = type(self.product)
         with patch.object(second_item_offer, "request", fake_request), patch.object(product_class, "_is_add_to_cart_allowed", return_value=True), patch.object(product_class, "_is_sold_out", return_value=False):
+            with self.assertRaises(UserError), self.env.cr.savepoint():
+                controller.add_second_item(offer.id, purchase_quantity=2, gift_allocations=[
+                    {"product_id": second.id, "quantity": 1},
+                    {"product_id": third.id, "quantity": 1},
+                ])
+            self.assertFalse(order.order_line)
             controller.add_second_item(offer.id, purchase_quantity=2, gift_allocations=[
                 {"product_id": second.id, "quantity": 1},
-                {"product_id": third.id, "quantity": 1},
             ])
         gift_lines = order.order_line.filtered("is_reward_line")
         self.assertEqual({line.product_id.id: line.product_uom_qty for line in gift_lines}, {
-            second.id: 1, third.id: 1,
+            second.id: 1,
         })
         self.assertEqual(order.amount_total, 200)
 
@@ -1077,7 +1235,7 @@ class TestStorefrontOffers(TransactionCase):
         line = order.order_line.filtered(lambda current: not current.is_reward_line)
         line.write({"product_uom_id": pair.id, "product_uom_qty": 2, "price_unit": 200})
         self._refresh_offer_cart(order)
-        self.assertEqual(order.amount_total, 300)
+        self.assertEqual(order.amount_total, 350)
 
     def test_gift_candidates_survive_archival_of_one_choice(self):
         second, third = self.env["product.product"].create([

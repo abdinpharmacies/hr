@@ -43,9 +43,9 @@
                         </group>
                         <group>
                             <field name="use_odoo_promotion" invisible="offer_type not in ('gift', 'price')"/>
-                            <field name="once_per_customer"/>
-                            <field name="max_applications" widget="ab_offer_limit" invisible="offer_type not in ('gift', 'second_half', 'mix_discount') or use_odoo_promotion"/>
-                            <div class="text-muted" colspan="2" invisible="offer_type not in ('gift', 'second_half', 'mix_discount') or use_odoo_promotion">Each qualifying benefit counts within the current order. A new order starts a new limit unless Once per Customer is enabled.</div>
+                            <field name="once_per_customer" readonly="1"/>
+                            <field name="max_applications" readonly="1"/>
+                            <div class="text-muted" colspan="2">Each order can use one offer once. The customer may use an offer again on a new order.</div>
                             <field name="max_offer_units" widget="ab_offer_limit" invisible="offer_type == 'mix_discount'"/>
                             <field name="program_id" invisible="not use_odoo_promotion" required="use_odoo_promotion" options="{'no_create': True}"/>
                             <field name="date_from" invisible="use_odoo_promotion"/>
@@ -75,7 +75,7 @@
                                required="offer_type in ('gift', 'second_half') and second_item_mode == 'choice' and not use_odoo_promotion"
                                options="{'no_create': True}"/>
                         <field name="second_discount_rate" invisible="offer_type != 'second_half'" required="offer_type == 'second_half'"/>
-                        <div class="text-muted" colspan="2" invisible="offer_type != 'second_half'">The discount applies to the cheapest eligible units, once for each qualifying pair.</div>
+                        <div class="text-muted" colspan="2" invisible="offer_type != 'second_half'">Add the qualifying products to your cart. The discount applies automatically to the cheapest eligible units, once per order.</div>
                     </group>
                     <group string="Offer Collection" invisible="offer_type != 'mix_discount'">
                         <field name="collection_product_line_ids" nolabel="1" colspan="2">
@@ -88,14 +88,15 @@
                         <field name="buy_qty"/>
                         <field name="gift_qty" string="Discounted Quantity"/>
                         <field name="second_discount_rate" string="Collection Discount Rate" required="offer_type == 'mix_discount'"/>
-                        <div class="text-muted" colspan="2">Set an independent lifetime unit allocation for each product; No limit keeps that product available. The cheapest other eligible product is added automatically and receives the discount.</div>
+                        <div class="text-muted" colspan="2">Set an independent lifetime unit allocation for each product; No limit keeps that product available. Add the qualifying products to your cart. The discount applies automatically to the cheapest eligible units, once per order.</div>
                     </group>
                     <group string="Product Group Promotion" invisible="offer_type != 'sheet'">
                         <field name="second_product_ids" string="Additional Eligible Products" widget="many2many_tags" options="{'no_create': True}"/>
                         <field name="sheet_group_qty"/>
                         <field name="sheet_discount_qty"/>
-                        <field name="sheet_fixed_price"/>
-                        <field name="sheet_rate" invisible="sheet_fixed_price"/>
+                        <field name="sheet_discount_mode" widget="radio" options="{'horizontal': True}"/>
+                        <field name="sheet_fixed_price" readonly="sheet_discount_mode != 'fixed'"/>
+                        <field name="sheet_rate" readonly="sheet_discount_mode != 'percent'"/>
                         <field name="sheet_priority"/>
                     </group>
                     <group string="Product Discount" invisible="offer_type not in ('percent', 'amount')">

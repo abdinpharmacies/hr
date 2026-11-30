@@ -3628,13 +3628,15 @@ msgstr "<span><i class=\"fa fa-cubes\" aria-hidden=\"true\"/> تعاون الم�
 msgid "Action Needed"
 msgstr "إجراء مطلوب"
 
-#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__active
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__active
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_business_partnership__active
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_contact_message__active
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_ecommerce_staff_account__user_active
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_ecommerce_staff_user_wizard__active
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__active
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_offer_use__offer_state__active
 msgid "Active"
 msgstr "نشط"
 
@@ -11799,6 +11801,7 @@ msgstr "تسعير العرض"
 
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__offer_type
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_overview__offer_type
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_search
 msgid "Offer Type"
 msgstr "نوع العرض"
@@ -20457,6 +20460,7 @@ msgid "Offer Sheet Preview Line"
 msgstr "بند معاينة شيت العروض"
 
 #. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__sheet_key
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_loyalty_program__ab_sheet_key
 msgid "Offer Sheet Reference"
 msgstr "مرجع العرض في الشيت"
@@ -22174,3 +22178,185 @@ msgstr "القيمة الإجمالية للطلب:"
 msgid ""
 "<span>The order total does not include the delivery service fee.</span>"
 msgstr "<span>القيمة الإجمالية غير شاملة خدمة التوصيل</span>"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__line_ids
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_legacy_seo_import__line_ids
+msgid "Line"
+msgstr "الملف"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid ""
+"Add %(quantity)s eligible items to your cart and get %(rate)s%% off the "
+"%(discounted)s cheapest eligible units, once per order."
+msgstr ""
+"أضف %(quantity)s قطع من منتجات العرض إلى السلة لتحصل على خصم %(rate)s%% على "
+"أرخص %(discounted)s قطع مؤهلة، مرة واحدة لكل طلب."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid ""
+"Add %(quantity)s eligible items to your cart and pay EGP %(price)s for each "
+"of the %(discounted)s cheapest eligible units, once per order."
+msgstr ""
+"أضف %(quantity)s قطع من منتجات العرض إلى السلة وادفع %(price)s جنيهًا لكل "
+"قطعة من أرخص %(discounted)s قطع مؤهلة، مرة واحدة لكل طلب."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid ""
+"Add the qualifying products to your cart. The discount applies automatically"
+" to the cheapest eligible units, once per order."
+msgstr ""
+"أضف المنتجات المطلوبة إلى السلة، وسيُطبق الخصم تلقائيًا على الوحدات المؤهلة "
+"الأرخص، مرة واحدة لكل طلب."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/offer_order_policy.py:0
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+#: model:ir.model.fields,help:ab_ecommerce_storefront.field_ab_storefront_offer__max_applications
+#: model:ir.model.fields,help:ab_ecommerce_storefront.field_ab_storefront_offer__once_per_customer
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid ""
+"Each order can use one offer once. The customer may use an offer again on a "
+"new order."
+msgstr ""
+"يمكن الاستفادة من عرض واحد مرة واحدة في كل طلب، ويمكن للعميل الاستفادة من "
+"عرض مرة أخرى في طلب جديد."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid ""
+"Set an independent lifetime unit allocation for each product; No limit keeps"
+" that product available. Add the qualifying products to your cart. The "
+"discount applies automatically to the cheapest eligible units, once per "
+"order."
+msgstr ""
+"حدد إجمالي الوحدات المخصصة لكل منتج طوال مدة العرض؛ اختيار بلا قيود يبقي "
+"المنتج متاحًا. أضف المنتجات المطلوبة إلى السلة، وسيُطبق الخصم تلقائيًا على "
+"الوحدات المؤهلة الأرخص، مرة واحدة لكل طلب."
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_use__offer_name
+msgid "Applied Offer Name"
+msgstr "اسم العرض المستفاد منه"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_loyalty_program__ab_storefront_offer_deleted
+msgid "Storefront Offer Deleted"
+msgstr "تم حذف عرض المتجر"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/sheet_promotion.py:0
+msgid "This offer was deleted. Create a new storefront offer instead."
+msgstr "تم حذف هذا العرض. أنشئ عرض متجر جديدًا."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.offer_use_search
+msgid "Active Offers"
+msgstr "العروض النشطة"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.actions.act_window,name:ab_ecommerce_storefront.action_applied_offers
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.offer_overview_list
+msgid "Applied Offers"
+msgstr "العروض المطبّقة"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.offer_use_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.offer_use_list
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.offer_use_search
+msgid "Applied On"
+msgstr "تاريخ التطبيق"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_offer_use__offer_state__deleted
+msgid "Deleted"
+msgstr "محذوف"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.offer_use_search
+msgid "Deleted Offers"
+msgstr "العروض المحذوفة"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_use__offer_state
+msgid "Offer Status"
+msgstr "حالة العرض"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_use__order_state
+msgid "Order Status"
+msgstr "حالة الطلب"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.constraint,message:ab_ecommerce_storefront.constraint_ab_storefront_offer_use_offer_customer_unique
+msgid "This offer is already recorded for this order."
+msgstr "هذا العرض مسجل بالفعل لهذا الطلب."
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Let's add your offer"
+msgstr "يلا نضيف العرض للسلة"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__sheet_discount_mode
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_draft__discount_mode
+msgid "Discount Type"
+msgstr "نوع الخصم"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_offer__sheet_discount_mode__percent
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_offer_draft__discount_mode__percent
+msgid "Percentage"
+msgstr "نسبة مئوية"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_offer__sheet_discount_mode__fixed
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_offer_draft__discount_mode__fixed
+msgid "Fixed Price"
+msgstr "سعر ثابت"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/offer_draft.py:0
+msgid "Check the quantities and the active discount value."
+msgstr "راجع الكميات وقيمة نوع الخصم المختار."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/wizard/offer_sheet.py:0
+msgid ""
+"Group offers require buying two items and apply the benefit to the cheapest "
+"item."
+msgstr ""
+"عروض المجموعة تتطلب شراء قطعتين، وتُطبّق الميزة على القطعة الأقل سعرًا."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid ""
+"Buy two items from this group and get %(rate)s%% off the lowest-priced item."
+" Only one offer is allowed per order. This offer applies only to this group."
+msgstr ""
+"اشترِ قطعتين من المجموعة واحصل على خصم %(rate)s%% على الأوفر سعرًا. يُسمح "
+"بعرض واحد لكل طلب. يطبق العرض علي هذه المجموعة فقط"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid ""
+"Buy two items from this group and pay EGP %(price)s for the lowest-priced "
+"item. Only one offer is allowed per order. This offer applies only to this "
+"group."
+msgstr ""
+"اشترِ قطعتين من المجموعة وادفع %(price)s جنيهًا مقابل القطعة الأوفر سعرًا. "
+"يُسمح بعرض واحد لكل طلب. يطبق العرض علي هذه المجموعة فقط"

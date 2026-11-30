@@ -67,6 +67,7 @@ class OfferSheet(models.TransientModel):
             "dates": _("Missing or invalid dates"), "allocation": _("Branch allocation required"),
             "gift": _("Specific gift product required"), "identity": _("Conflicting product identity"),
             "terms": _("Offer and description disagree"), "scope": _("Eligible items need clarification"),
+            "group_policy": _("Group offers require buying two items and apply the benefit to the cheapest item."),
             "codes": _("No confirmed product codes"),
         }
 
@@ -93,7 +94,7 @@ class OfferSheet(models.TransientModel):
             brands[_normalized(brand.name)].append(brand)
         installed = self.env["loyalty.program"].with_context(active_test=False).search([
             ("website_id", "=", self.website_id.id), ("company_id", "=", self.env.company.id),
-            ("ab_sheet_key", "!=", False)])
+            ("ab_sheet_key", "!=", False), ("ab_storefront_offer_deleted", "=", False)])
         existing = {program.ab_sheet_key: program for program in installed}
         today = fields.Date.context_today(self)
         keys = {row["key"] for row in sheet["offers"]}
@@ -336,6 +337,9 @@ class OfferSheet(models.TransientModel):
                 continue
             if entry["already_imported"]:
                 publication_ids.update(entry["eligible"].ids)
+                if not existing.ab_storefront_offer_id:
+                    self._adopt_program(existing)
+                programs |= existing
             if key in known or entry["already_imported"]:
                 continue
             if line.signature != entry["signature"] or line.priority < 0:
@@ -361,10 +365,9 @@ class OfferSheet(models.TransientModel):
                 continue
             ids = sorted(entry["pending"])
             if existing:
-                existing.rule_ids.write({"product_ids": [Command.link(i) for i in ids]})
-                existing.reward_ids.write({"discount_product_ids": [Command.link(i) for i in ids]})
-                existing.write({"ab_sheet_imported_product_ids": [Command.link(i) for i in ids],
-                                "ab_sheet_priority": line.priority})
+                owner = existing.ab_storefront_offer_id or self._adopt_program(existing)
+                owner.write({"second_product_ids": [Command.link(i) for i in ids if i != owner.product_id.id],
+                             "sheet_priority": line.priority})
                 programs |= existing
             else:
                 programs |= self._create_program(row, ids, line.priority)
@@ -398,13 +401,13 @@ class OfferSheet(models.TransientModel):
                     "domain": [("id", "in", pending_drafts.ids)]}
         if not programs:
             return {"type": "ir.actions.act_window_close"}
-        return {"type": "ir.actions.act_window", "res_model": "loyalty.program", "view_mode": "list,form",
-                "name": _("Imported Offers"), "domain": [("id", "in", programs.ids)]}
+        return {"type": "ir.actions.act_window", "res_model": "ab_storefront_offer", "view_mode": "list,form",
+                "name": _("Imported Offers"), "domain": [("id", "in", programs.ab_storefront_offer_id.ids)]}
 
     def _set_stock_review_program_active(self, program, active):
         program.ensure_one()
         if (not self.env.user.has_group("sales_team.group_sale_manager") or program.company_id != self.env.company
-                or program.website_id != self.website_id or not program.ab_sheet_key or program.ab_storefront_offer_id):
+                or program.website_id != self.website_id or not program.ab_sheet_key):
             raise AccessError(_("Choose a website in your current company."))
         program.check_access("write")
         program.lock_for_update(allow_referencing=True)
@@ -420,20 +423,40 @@ class OfferSheet(models.TransientModel):
                 or (service.company_id and service.company_id != program.company_id)
                 or (service.website_id and service.website_id != program.website_id)):
             raise UserError(_("The existing program needs manual review"))
-        program.sudo().write({"active": active})
+        if program.ab_storefront_offer_id:
+            program.ab_storefront_offer_id.write({"active": active})
+        else:
+            program.sudo().write({"active": active})
 
     def _create_program(self, row, product_ids, priority):
+        self._check_scope()
         name = f"{row['name']} · {self._offer_label(row)}"
-        program_model = self.env["loyalty.program"]
-        values = program_model._ab_sheet_values(
-            name, self.website_id, product_ids, row["key"], row["bundle"], row["units"],
-            row["rate"], row["fixed"], priority, row["start"], row["end"],
-        )
-        program_model.check_access("create")
-        factory = program_model.with_context(
-            {}, lang=self.env.lang, allowed_company_ids=[self.env.company.id],
-        ).sudo()
-        return program_model.browse(factory.create(values).id)
+        offer = self.env["ab_storefront_offer"].with_context({}).create({
+            "name": name, "website_id": self.website_id.id, "offer_type": "sheet",
+            "product_id": product_ids[0], "second_product_ids": [Command.set(product_ids[1:])],
+            "sheet_key": row["key"], "sheet_group_qty": row["bundle"], "sheet_discount_qty": row["units"],
+            "sheet_rate": row["rate"], "sheet_fixed_price": row["fixed"], "sheet_priority": priority,
+            "date_from": row["start"], "date_to": row["end"],
+        })
+        return offer.generated_program_ids
+
+    def _adopt_program(self, program):
+        self._check_scope()
+        if (program.website_id != self.website_id or program.company_id != self.env.company
+                or not program.ab_sheet_key or len(program.rule_ids) != 1 or len(program.reward_ids) != 1):
+            raise UserError(_("The existing program needs manual review"))
+        products = program.rule_ids.product_ids & program.reward_ids.discount_product_ids
+        if not products:
+            raise UserError(_("The existing program needs manual review"))
+        return self.env["ab_storefront_offer"].with_context({}).create({
+            "name": program.name, "active": program.active, "offer_type": "sheet",
+            "website_id": self.website_id.id, "product_id": products[0].id,
+            "second_product_ids": [Command.set(products[1:].ids)], "sheet_key": program.ab_sheet_key,
+            "sheet_group_qty": program.ab_sheet_group_qty, "sheet_discount_qty": program.ab_sheet_discount_qty,
+            "sheet_rate": program.reward_ids.discount, "sheet_fixed_price": program.ab_sheet_fixed_price,
+            "sheet_priority": program.ab_sheet_priority, "date_from": program.date_from, "date_to": program.date_to,
+            "carousel_slide_id": program.ab_program_slide_id.id,
+        })
 
 
 class OfferSheetLine(models.TransientModel):

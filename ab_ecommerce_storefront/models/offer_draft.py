@@ -34,10 +34,14 @@ class OfferDraft(models.Model):
     date_from = fields.Date()
     date_to = fields.Date()
     product_ids = fields.Many2many("product.product", string="Eligible Products", context={"active_test": False})
-    group_qty = fields.Integer(string="Qualifying Group Size", default=1)
+    group_qty = fields.Integer(string="Qualifying Group Size", default=2)
     discount_qty = fields.Integer(string="Discounted Units per Group", default=1)
     rate = fields.Float(string="Discount Percentage")
     fixed_price = fields.Float(string="Final Unit Price in EGP", digits="Product Price")
+    discount_mode = fields.Selection(
+        [("percent", "Percentage"), ("fixed", "Fixed Price")], string="Discount Type",
+        compute="_compute_discount_mode", store=True, readonly=False, precompute=True, required=True,
+    )
     priority = fields.Integer()
     note = fields.Text(string="Review Notes")
     state = fields.Selection([
@@ -47,9 +51,20 @@ class OfferDraft(models.Model):
                                  groups="sales_team.group_sale_manager")
 
     storefront_offer_id = fields.Many2one("ab_storefront_offer", string="Published Storefront Offer",
-                                          readonly=True, ondelete="restrict", copy=False)
+                                          readonly=True, ondelete="set null", copy=False)
 
     _unique_source = models.Constraint("UNIQUE(website_id, sheet_key)", "This sheet row already has a draft.")
+
+    @api.depends("fixed_price")
+    def _compute_discount_mode(self):
+        for draft in self:
+            draft.discount_mode = "fixed" if draft.fixed_price else "percent"
+
+    @api.onchange("discount_mode")
+    def _onchange_discount_mode(self):
+        for draft in self:
+            if draft.discount_mode == "percent":
+                draft.fixed_price = 0
 
     def _reason_messages(self):
         return {
@@ -248,10 +263,12 @@ class OfferDraft(models.Model):
         return super().write(values)
 
     def write(self, values):
+        if values.get("discount_mode") == "percent":
+            values = dict(values, fixed_price=0)
         self.check_access("write")
         self.lock_for_update(allow_referencing=True)
         allowed = {"name", "date_from", "date_to", "product_ids", "group_qty", "discount_qty",
-                   "rate", "fixed_price", "priority", "note"}
+                   "rate", "fixed_price", "discount_mode", "priority", "note"}
         if values.keys() - allowed or any(d.state != "draft" for d in self):
             raise AccessError(_("Only pending draft terms can be edited."))
         if values.keys() - {"note"} and self.filtered("stock_review"):
@@ -301,7 +318,7 @@ class OfferDraft(models.Model):
             raise UserError(_("Only a pending draft can be published."))
         if self.stock_review or self.program_id or self.env["loyalty.program"].with_context(active_test=False).search_count([
             ("ab_sheet_key", "=", self.sheet_key), ("website_id", "=", self.website_id.id),
-            ("company_id", "=", self.company_id.id),
+            ("company_id", "=", self.company_id.id), ("ab_storefront_offer_deleted", "=", False),
         ]):
             raise UserError(_("An offer already exists for this row. Review the existing offer."))
         evidence = self.review_evidence or self._saved_review_evidence()
@@ -323,7 +340,7 @@ class OfferDraft(models.Model):
         for source, tokens in sources:
             for token in tokens:
                 label, group, units, rate, fixed = _benefit(token)
-                if not rate:
+                if not rate or ("group_policy" in evidence["issues"] and (group != 2 or units != 1)):
                     continue
                 key = (group, units, rate, fixed)
                 if key not in choices:
@@ -348,7 +365,9 @@ class OfferDraft(models.Model):
             "default_offer_type": "gift" if gift else "sheet", "default_second_item_mode": "choice" if gift else "same",
             "default_sheet_group_qty": self.group_qty, "default_sheet_discount_qty": self.discount_qty,
             "default_sheet_rate": self.rate, "default_sheet_fixed_price": self.fixed_price,
+            "default_sheet_discount_mode": self.discount_mode,
             "default_sheet_priority": self.priority,
+            "default_sheet_key": self.sheet_key,
         }
         if products and not gift:
             context.update(default_product_id=products[0].id, default_second_product_ids=[Command.set(products[1:].ids)])
@@ -403,7 +422,7 @@ class OfferDraft(models.Model):
         if self.stock_review:
             program = self.program_id.with_context(active_test=False)
             if (not program or program.company_id != self.company_id or program.website_id != self.website_id
-                    or self.sheet_key != f"stock-review:{program.ab_sheet_key}" or program.ab_storefront_offer_id
+                    or self.sheet_key != f"stock-review:{program.ab_sheet_key}"
                     or len(program.rule_ids) != 1 or len(program.reward_ids) != 1):
                 raise UserError(_("This row requires separate offer setup."))
             program.check_access("write")
@@ -425,19 +444,20 @@ class OfferDraft(models.Model):
             self.website_id._ab_publish_offer_products(products)
             wizard = self.env["ab_storefront_offer_sheet"].new({"website_id": self.website_id.id})
             wizard._set_stock_review_program_active(program, True)
-            super().write({"state": "applied"})
+            super().write({"state": "applied", "storefront_offer_id": program.ab_storefront_offer_id.id})
             return
         if not self.date_from or not self.date_to or self.date_from > self.date_to or not self.product_ids:
             raise UserError(_("Set a valid period and select the eligible products."))
         if (not 1 <= self.discount_qty <= self.group_qty or self.priority < 0
-                or not isfinite(self.rate) or not 0 < self.rate <= 100
+                or not isfinite(self.rate)
+                or (self.discount_mode == "percent" and not 0 < self.rate <= 100)
                 or not isfinite(self.fixed_price) or self.fixed_price < 0
-                or (self.fixed_price and self.rate != 100)):
-            raise UserError(_("Check the quantities and percentage. A fixed unit price requires a 100% reward."))
+                or (self.discount_mode == "fixed" and self.fixed_price <= 0)):
+            raise UserError(_("Check the quantities and the active discount value."))
         self._check_products()
         if self.env["loyalty.program"].with_context(active_test=False).search_count([
             ("website_id", "=", self.website_id.id), ("company_id", "=", self.company_id.id),
-            ("ab_sheet_key", "=", self.sheet_key),
+            ("ab_sheet_key", "=", self.sheet_key), ("ab_storefront_offer_deleted", "=", False),
         ]):
             raise UserError(_("An offer already exists for this row. Review the existing offer."))
         quantities = self.website_id._ab_offer_available_quantities(self.product_ids)
@@ -455,4 +475,5 @@ class OfferDraft(models.Model):
                "units": self.discount_qty, "rate": self.rate, "fixed": self.fixed_price}
         wizard = self.env["ab_storefront_offer_sheet"].new({"website_id": self.website_id.id})
         program = wizard._create_program(row, self.product_ids.ids, self.priority)
-        super().write({"state": "applied", "program_id": program.id})
+        super().write({"state": "applied", "program_id": program.id,
+                       "storefront_offer_id": program.ab_storefront_offer_id.id})

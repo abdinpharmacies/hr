@@ -80,7 +80,7 @@ def _benefit(value):
         token = str(float(token[:-1]) / 100)
     if re.fullmatch(r"(?:0?\.\d+|1(?:\.0+)?)", token) and 0 < float(token) <= 1:
         rate = round(float(token) * 100, 6)
-        return _text(float(token)), 1, 1, rate, 0
+        return _text(float(token)), 2, 1, rate, 0
     bundle = re.fullmatch(r"(\d{1,3})\+(\d{1,3})(%)?", token)
     if bundle:
         buy, benefit = map(int, bundle.group(1, 2))
@@ -90,7 +90,7 @@ def _benefit(value):
             return token, buy + free, free, benefit if percent else 100, 0
     price = re.fullmatch(r"(\d+(?:\.\d+)?)(?:EGP|ج)", token)
     if price and float(price.group(1)) > 0:
-        return token, 1, 1, 100, float(price.group(1))
+        return token, 2, 1, 100, float(price.group(1))
     return value, 1, 1, 0, 0
 
 
@@ -257,6 +257,12 @@ def parse_offer_workbook(payload, reference):
         offers[key] = dict(key=key, name=name, offer=offer, start=start, end=end, description=description,
                            bundle=bundle, units=units, rate=rate, fixed=fixed, codes=sorted(codes),
                            source=source, issues=sorted(issues), review=True)
+    for row in offers.values():
+        if row["bundle"] == 1 and row["units"] == 1:
+            row["bundle"] = 2
+        if row["bundle"] != 2 or row["units"] != 1:
+            row.update(bundle=2, units=1, review=True,
+                       issues=sorted(set(row["issues"]) | {"terms", "group_policy"}))
     return {"products": products, "offers": list(offers.values()),
             "conflicting_identities": {code: sorted(values) for code, values in identities.items() if len(values) > 1},
             "code_offers": {code: sorted(values) for code, values in code_offers.items()}}
