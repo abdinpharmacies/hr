@@ -505,22 +505,24 @@ class Website(models.Model):
                             if discount:
                                 details[product.id]["discount_percent"] = discount
         for offer in programs.ab_storefront_offer_id.filtered(
-            lambda current: current.active and current.offer_type in ("gift", "second_half", "mix_discount")
+            lambda current: current.active and current.offer_type in ("gift", "second_half", "mix_discount", "sheet")
         ):
-            if offer.offer_type == "mix_discount":
+            if offer.offer_type in ("mix_discount", "sheet"):
                 available = offer._qualifying_products().exists().filtered(lambda item: (
                     item._is_add_to_cart_allowed() and not item._is_sold_out()
                     and offer._remaining_product_offer_units(item) > 0
                 )).sorted(lambda item: (item.name, item.id))
                 for product in offer._qualifying_products().product_tmpl_id & candidates:
                     primary = product.product_variant_id
-                    if primary not in available or not (available - primary):
+                    if primary not in available:
                         continue
                     collection_products = [
                         {
                             "id": item.id,
                             "name": item.name,
-                            "image": self.image_url(item.product_tmpl_id, "image_128"),
+                            "image": self.image_url(item.product_tmpl_id, "image_128")
+                            if item.product_tmpl_id.image_128 else
+                            "/ab_website_sale_product/static/src/img/placeholders/product_placeholder.jpeg",
                             "url": item.product_tmpl_id._get_product_url(),
                         }
                         for item in available
@@ -530,13 +532,27 @@ class Website(models.Model):
                         "collection_offer": True,
                         "bundle_offer": True,
                         "collection_products": collection_products,
-                        "second_item_mode": "auto_cheapest",
-                        "discount_rate": float(offer.second_discount_rate),
-                        "buy_qty": offer.buy_qty,
-                        "discount_qty": offer.gift_qty,
+                        "second_item_mode": "group",
+                        "offer_type": offer.offer_type,
+                        "group_qty": offer.sheet_group_qty if offer.offer_type == "sheet" else offer.buy_qty + offer.gift_qty,
+                        "discount_rate": offer.sheet_rate if offer.offer_type == "sheet" else float(offer.second_discount_rate),
+                        "buy_qty": 1,
+                        "discount_qty": offer.sheet_discount_qty if offer.offer_type == "sheet" else offer.gift_qty,
                         "free_qty": 0,
                         "max_applications": offer.max_applications,
-                        "description": offer._storefront_description(),
+                        "summary": _(
+                            "Choose %(quantity)s items · %(discounted)s at EGP %(price)s each",
+                            quantity=offer.sheet_group_qty, discounted=offer.sheet_discount_qty,
+                            price=f"{offer.sheet_fixed_price:g}",
+                        ) if offer.offer_type == "sheet" and offer.sheet_fixed_price else _(
+                            "Choose %(quantity)s items · %(rate)s%% off %(discounted)s",
+                            quantity=offer.sheet_group_qty if offer.offer_type == "sheet" else offer.buy_qty + offer.gift_qty,
+                            rate=f"{offer.sheet_rate if offer.offer_type == 'sheet' else offer.second_discount_rate:g}",
+                            discounted=offer.sheet_discount_qty if offer.offer_type == "sheet" else offer.gift_qty,
+                        ),
+                        "description": offer._storefront_description() if offer.offer_type == "sheet" else _(
+                            "%(terms)s Only one offer application per order; the discount applies to the cheapest eligible units.",
+                            terms=offer._storefront_description()),
                         "offer_id": offer.id,
                         "primary_product_id": primary.id,
                     }

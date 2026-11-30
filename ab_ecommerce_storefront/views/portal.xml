@@ -365,7 +365,7 @@
                                 <ul class="ab-order-items-list">
                                     <li t-foreach="product_lines.filtered(lambda line: not line.display_type)" t-as="line" class="ab-order-item">
                                         <img class="ab-order-item-image"
-                                             t-att-src="image_data_uri(line.product_id.image_128) if line.product_id.image_128 else '/web/static/img/placeholder.png'"
+                                             t-att-src="image_data_uri(line.product_id.image_128) if line.product_id.image_128 else '/ab_ecommerce_storefront/static/src/img/offer-placeholder.svg' if line.is_reward_line else '/web/static/img/placeholder.png'"
                                              t-att-alt="line.name"
                                              width="56" height="56" loading="lazy"/>
                                         <div class="ab-order-item-info">

@@ -2,7 +2,76 @@
 
 ## Current changes before commit:
 
-- Show “سطر العرض + الوصف” when the offer row and description specify the same value in the Arabic publication dialog.
+- Restore the gift/sparkle selection animation for group offers, keep the product scroll position and footer stable while savings update, and reuse the shared storefront scrollbar; see [offer picker motion and scroll](2026-11-30-offer-picker-scroll-motion.md).
+- Refresh a viewed product's total stock from authorized sale-enabled Eplus stores, and allow checkout for successfully synchronized cart products while the full inventory job is still running; see [live stock and partial-sync checkout](2026-11-30-live-stock-checkout.md).
+- Show server-calculated savings below each two-item group choice and the selected offer-products total/savings above the add button. Keep the offer rule visible and use brief selection feedback with reduced-motion support; see [offer savings preview](2026-11-30-offer-savings-preview.md).
+- Simplify the two-item group-offer description, state one offer per order and group-only eligibility once, and remove the duplicate appended notice; see [group offer wording](2026-11-30-group-offer-wording.md).
+- Define group offers as buying two eligible items and applying the selected percentage or fixed final price to the cheapest item, once per order, with one offer per order. Add a discount-type selector that disables the inactive value in offer and import-review forms; see [group discount rules and selector](2026-11-30-group-discount-mode.md).
+- Fix eligible product previews collapsing into the icon column on product-page offers; reuse the horizontal collection cards for both offer containers. See [product offer layout correction](2026-11-30-product-offer-layout.md).
+- Show Offer Type after Name in the combined offers list, reusing the form's choices and Arabic labels; see [offer type column](2026-11-30-offer-type-column.md).
+- Keep image upload, review, application, progress and batch history inside the image synchronization dialog, with return navigation; see [image dialog changes](2026-11-29-image-dialog.md).
+- Replace offer-picker sliders with selectable product tiles, contextual actions and a separate footer; keep concise offer values visible and expand full conditions on demand. See [interactive offer selection](2026-11-29-interactive-offer-picker.md).
+- Make single-item offer cards select directly with a green outline and checkmark, allow switching choices in one click, and briefly celebrate selection with gift/sparkle icons. Keep quantity controls only on selected products when several items are required.
+- Add a read-only Applied Offers page, including deleted offers and each newly confirmed order's use; see [applied offer history](2026-11-29-applied-offers.md).
+- Allow authorized users to delete storefront offers while retaining confirmed order benefits and usage history; see [offer deletion changes](2026-11-29-offer-deletion.md).
+- Track image uploads, file review, selected retries and immutable batch activity with company isolation; see [image batch changes and validation](2026-11-29-image-batches.md).
+- Import ready spreadsheet rows and approved corrections as Storefront Offers. Keep source references unique per website/company and retain existing loyalty rule/reward IDs when reimporting a legacy offer.
+- Archive and restore the owning Storefront Offer during stock review. Keep unclear product identities, written terms, gifts and branch allocations in review drafts.
+- Apply one qualifying group once per order, using the cheapest eligible units, including repeated copies of the same product and separate cart lines. Recalculate after quantity changes and allow a new order to use an offer again.
+- Prevent multiple offer programs or price offers from stacking in a website order, including direct reward claims and confirmation. Keep gift-card/eWallet payments separate from promotional benefits.
+- Keep Once per Customer disabled and Maximum Benefit Applications per Order fixed at one, with server validation and readonly controls.
+- Show shared offer terms and the other eligible products on every group product card. Show three product previews and a picker for remaining products; retain ordinary cart addition and quantity selection in the group dialog.
+- Select another group product directly from its thumbnail without leaving the card. Highlight the current selection and let Get this offer add the selected qualifying quantities and open the cart directly; retain the dialog when no thumbnail is selected.
+- Maintain English source terms and both Arabic catalogs, including JavaScript translation markers and browser-loaded picker translations.
+
+Files changed:
+
+- `ab_ecommerce_storefront/__manifest__.py`
+- `ab_ecommerce_storefront/changelog.d/current.md`
+- `ab_ecommerce_storefront/controllers/second_item_offer.py`
+- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
+- `ab_ecommerce_storefront/i18n/ar.po`
+- `ab_ecommerce_storefront/i18n/ar_001.po`
+- `ab_ecommerce_storefront/models/__init__.py`
+- `ab_ecommerce_storefront/models/offer_draft.py`
+- `ab_ecommerce_storefront/models/offer_order_policy.py`
+- `ab_ecommerce_storefront/models/offer_overview.py`
+- `ab_ecommerce_storefront/models/sheet_promotion.py`
+- `ab_ecommerce_storefront/models/storefront_offer.py`
+- `ab_ecommerce_storefront/models/website.py`
+- `ab_ecommerce_storefront/security/ir.model.access.csv`
+- `ab_ecommerce_storefront/static/src/js/second_item_offer.js`
+- `ab_ecommerce_storefront/static/src/scss/storefront.scss`
+- `ab_ecommerce_storefront/tests/test_offer_sheet_import.py`
+- `ab_ecommerce_storefront/tests/test_sheet_promotion.py`
+- `ab_ecommerce_storefront/tests/test_storefront_offers.py`
+- `ab_ecommerce_storefront/views/homepage.xml`
+- `ab_ecommerce_storefront/views/product.xml`
+- `ab_ecommerce_storefront/views/offer_sheet_views.xml`
+- `ab_ecommerce_storefront/views/storefront_offer_views.xml`
+- `ab_ecommerce_storefront/wizard/offer_sheet.py`
+
+Validation:
+
+- Targeted upgrades on neutralized throwaway clone `scratch_storefront_offers_20261126`, HTTP/gevent 5069/5072, workers and cron disabled. The web database filter is explicitly pinned to the clone.
+- 41 import/group ORM tests and 64 manual-offer ORM tests passed with zero failures/errors. Coverage includes legacy adoption, source-key idempotency, cheapest-unit calculation, repeated products, single-application limits, new-order reuse, direct-claim blocking, stock allocations, company boundaries and denied actors.
+- One Chromium mobile test at 390×844 passed: all four product cards show the other three products, offer terms remain visible, the ordinary cart button stays available, the dialog requires the additional quantity, the viewport does not overflow, and the Arabic JavaScript translation is served over HTTP.
+- Card-selection follow-up passed on neutralized clone `scratch_offer_card_selection_20261126`: one mobile browser flow selects/switches thumbnails without navigation, cancels the picker, submits the chosen product, reaches the real cart and verifies two paid units plus the cheapest-unit discount. The existing controller test also passed for rejecting products outside the offer. Logs: `/tmp/ab_offer_card_selection/test2.log` and `/tmp/ab_offer_card_selection/final.log`. No new UI text was introduced; both Arabic catalogs and syntax/hygiene checks still pass.
+- Runtime `en_US`/`ar_001` form and offer-description checks passed. Both PO catalogs pass `msgfmt --check-format`; Python/XML parsing, JavaScript syntax and `git diff --check` passed.
+- Existing warnings concern duplicate contact Company labels, unrelated checkout XPath class selectors and an old testimonial translation occurrence. The two unlisted scripts reported by the trace helper are existing standalone operational tools, not addon imports.
+- The duplicate-key SQL message in the manual suite is expected: `test_unique_usage_and_same_order_retry` asserts the audit uniqueness constraint inside a rolled-back savepoint.
+- An optional existing tax-free suite could not enter setup because its tax fixture omits Odoo 19's required tax group. It was not changed; the changed offer suites include their own fixed-price/tax case.
+- Clean installation passed on `scratch_storefront_offers_clean_20261126`, with two focused business/access tests passing at 5169/5172. The existing `ab_website` dependency requires Arabic to be active, so `ar_001` was loaded before completing the install; no dependency code was changed. The throwaway databases and filestores were removed after retaining validation logs. No running-store upgrade, service restart, external SQL operation or production package was performed.
+- Detailed logs and language checks: `/tmp/ab_offer_20261126_groups_pass.log`, `/tmp/ab_offer_20261126_manual_pass.log`, `/tmp/ab_offer_20261126_browser_final.log`, `/tmp/ab_offer_20261126_languages.log` and `/tmp/ab_offer_20261126_clean_install_ar.log`.
+
+Commit: `600e810b240a1bc524ea218d357a88b67bcf6e2f`
+Author: Mohamed Fawzy
+Date: 2026-11-24
+Original subject: `ab_ecommerce_storefront/FIX: translate the description source on discount choices`
+
+User-facing changes:
+
+- Show the combined offer-row and description source in Arabic when both supply the same discount choice.
 
 Files changed:
 

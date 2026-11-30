@@ -98,7 +98,7 @@
                     <bdi dir="ltr"><t t-out="ab_card_offer['buy_qty']"/> + <t t-out="ab_card_offer['free_qty']"/> <span>free</span></bdi>
                 </span>
                 <span t-elif="ab_card_offer.get('collection_offer')" class="ab-storefront-offer-badge">
-                    <bdi dir="ltr"><t t-out="ab_card_offer['buy_qty']"/> + <t t-out="ab_card_offer['discount_qty']"/> @ <t t-out="int(ab_card_offer['discount_rate'])"/>%</bdi>
+                    Offer on this product
                 </span>
                 <span t-elif="ab_card_offer.get('second_half')" class="ab-storefront-offer-badge">
                     <bdi dir="ltr">1 + <t t-out="int(ab_card_offer['discount_rate'])"/>%</bdi>
@@ -120,6 +120,32 @@
                         <span t-field="product.name"/>
                     </a>
                 </h3>
+                <div t-if="ab_card_offer.get('collection_offer')" class="ab-storefront-card-offer-terms small my-2">
+                    <strong t-out="ab_card_offer['summary']"/>
+                    <details class="ab-storefront-offer-details">
+                        <summary>Offer details</summary>
+                        <p t-out="ab_card_offer['description']"/>
+                    </details>
+                    <div class="ab-storefront-benefit-options" role="group" aria-label="Other eligible products">
+                        <button t-foreach="ab_card_offer['collection_products'][:3]" t-as="ab_member"
+                           type="button" class="ab-storefront-offer-member ab-storefront-benefit-option"
+                           t-att-data-benefit-id="ab_member['id']" t-att-aria-label="ab_member['name']"
+                           t-att-title="ab_member['name']" aria-pressed="false">
+                            <img t-att-src="ab_member['image']" t-att-alt="ab_member['name']"
+                                 width="48" height="48" loading="lazy"/>
+                        </button>
+                        <button t-if="len(ab_card_offer['collection_products']) &gt; 3" type="button"
+                                class="ab-storefront-benefit-more ab-storefront-second-offer-trigger"
+                                t-att-data-offer-id="ab_card_offer['offer_id']" data-offer-mode="group"
+                                data-picker-only="true"
+                                t-att-data-offer-type="ab_card_offer['offer_type']"
+                                t-att-data-primary-product-id="ab_card_offer['primary_product_id']"
+                                data-buy-qty="1" t-att-data-offer-description="ab_card_offer['description']"
+                                aria-label="Choose products from this offer">
+                            +<t t-out="len(ab_card_offer['collection_products']) - 3"/>
+                        </button>
+                    </div>
+                </div>
                 <div t-if="ab_card_offer.get('benefit_products')" class="ab-storefront-benefit-options"
                      role="group" aria-label="Choose your benefit product">
                     <button t-foreach="ab_card_offer['benefit_products']" t-as="ab_benefit"
@@ -205,7 +231,7 @@
                            class="ab-storefront-card-buy-now ab-storefront-second-offer-trigger btn btn-primary"
                            t-att-data-offer-id="ab_card_offer['offer_id']"
                            t-att-data-offer-mode="ab_card_offer['second_item_mode']"
-                           t-att-data-offer-type="'mix_discount' if ab_card_offer.get('collection_offer') else ('gift' if ab_card_offer.get('free_qty') else 'second_half')"
+                           t-att-data-offer-type="ab_card_offer.get('offer_type') or ('gift' if ab_card_offer.get('free_qty') else 'second_half')"
                            t-att-data-primary-product-id="ab_card_offer.get('primary_product_id')"
                            t-att-data-buy-qty="ab_card_offer.get('buy_qty', 1)"
                            t-att-data-offer-description="ab_card_offer['description']">
@@ -216,7 +242,7 @@
                            data-ab-buy-now="true">
                             Buy now
                         </a>
-                        <button t-if="ab_card_offer.get('bundle_offer')" type="button"
+                        <button t-if="ab_card_offer.get('bundle_offer') and not ab_card_offer.get('collection_offer')" type="button"
                                 class="ab-storefront-card-add ab-storefront-second-offer-trigger btn"
                                 t-att-data-offer-id="ab_card_offer['offer_id']"
                                 t-att-data-offer-mode="ab_card_offer['second_item_mode']"

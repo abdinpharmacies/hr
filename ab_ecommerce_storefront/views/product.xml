@@ -140,10 +140,14 @@
                         <t t-out="ab_product_offer['buy_qty']"/> + <t t-out="ab_product_offer['free_qty']"/> <span>free</span>
                     </t>
                     <t t-elif="ab_product_offer.get('collection_offer')">
-                        <t t-out="ab_product_offer['buy_qty']"/> + <t t-out="ab_product_offer['discount_qty']"/> @ <t t-out="int(ab_product_offer['discount_rate'])"/>%
+                        <span dir="auto" t-out="ab_product_offer['summary']"/>
                     </t>
                     <t t-else="">1 + <t t-out="int(ab_product_offer['discount_rate'])"/>%</t>
                 </strong>
+                <details t-if="ab_product_offer.get('collection_offer')" class="ab-storefront-offer-details">
+                    <summary>Offer details</summary>
+                    <p t-out="ab_product_offer['description']"/>
+                </details>
                 <div t-if="ab_product_offer.get('collection_products')"
                      class="ab-storefront-collection-products"
                      role="list" aria-label="Other eligible products">
@@ -181,7 +185,7 @@
                 <button type="button" class="ab-storefront-second-offer-trigger btn btn-primary"
                         t-att-data-offer-id="ab_product_offer['offer_id']"
                         t-att-data-offer-mode="ab_product_offer['second_item_mode']"
-                        t-att-data-offer-type="'mix_discount' if ab_product_offer.get('collection_offer') else ('gift' if ab_product_offer.get('free_qty') else 'second_half')"
+                        t-att-data-offer-type="ab_product_offer.get('offer_type') or ('gift' if ab_product_offer.get('free_qty') else 'second_half')"
                         t-att-data-primary-product-id="ab_product_offer['primary_product_id']"
                         t-att-data-buy-qty="ab_product_offer.get('buy_qty', 1)"
                         t-att-data-offer-description="ab_product_offer['description']">

@@ -7141,11 +7141,15 @@ msgid "Price information"
 msgstr "السعر"
 
 #. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
 msgid "Decrease quantity"
 msgstr "تقليل الكمية"
 
 #. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
 msgid "Increase quantity"
 msgstr "زيادة الكمية"
@@ -22361,3 +22365,202 @@ msgid ""
 msgstr ""
 "اشترِ قطعتين من المجموعة وادفع %(price)s جنيهًا مقابل القطعة الأوفر سعرًا. "
 "يُسمح بعرض واحد لكل طلب. يطبق العرض علي هذه المجموعة فقط"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/website.py:0
+msgid ""
+"%(terms)s Only one offer application per order; the discount applies to the "
+"cheapest eligible units."
+msgstr ""
+"%(terms)s يمكن الاستفادة من عرض واحد فقط لكل طلب، ويُطبق الخصم على الوحدات "
+"المؤهلة الأرخص."
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Additional items selected"
+msgstr "القطع الإضافية المختارة"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/controllers/second_item_offer.py:0
+msgid "Choose eligible offer products and valid quantities."
+msgstr "اختر منتجات مؤهلة للعرض وكميات صحيحة."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/controllers/second_item_offer.py:0
+msgid "Choose exactly %(count)s additional eligible items."
+msgstr "اختر %(count)s قطع إضافية مؤهلة بالضبط."
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
+msgid "Choose products from this offer"
+msgstr "اختر منتجات من هذا العرض"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_price
+msgid "Offer on this product"
+msgstr "هذا المنتج عليه عرض"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Pick your favorites. Your offer will be applied in the cart."
+msgstr "اختار اللي يعجبك، وهنطبّق العرض في السلة."
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_price
+msgid "Offer details"
+msgstr "تفاصيل العرض"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Complete your offer"
+msgstr "كمّل عرضك"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Choose %(count)s more"
+msgstr "اختار %(count)s كمان"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Ready to go!"
+msgstr "كله جاهز!"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Your offer selection: %(selected)s / %(total)s"
+msgstr "اختياراتك للعرض: %(selected)s / %(total)s"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Your gifts: %(selected)s / %(total)s"
+msgstr "هداياك: %(selected)s / %(total)s"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Let's add your gifts"
+msgstr "يلا نضيف هداياك للسلة"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Tap to choose"
+msgstr "اضغط للاختيار"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Add the same product"
+msgstr "زود من نفس المنتج"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/website.py:0
+msgid "Choose %(quantity)s items · %(discounted)s at EGP %(price)s each"
+msgstr "اختار %(quantity)s قطع، وخد %(discounted)s بسعر %(price)s جنيه للقطعة"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/website.py:0
+msgid "Choose %(quantity)s items · %(rate)s%% off %(discounted)s"
+msgstr "اختار %(quantity)s قطع، ووفر %(rate)s%% على %(discounted)s منها"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Offer products total"
+msgstr "إجمالي منتجات العرض"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Offer savings"
+msgstr "توفير العرض"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Save %(amount)s with this choice"
+msgstr "هتوفر %(amount)s مع الاختيار ده"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "No offer savings with this choice"
+msgstr "مفيش توفير من العرض مع الاختيار ده"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Choose the remaining items to see your offer total."
+msgstr "اختار باقي المنتجات علشان تشوف إجمالي العرض."
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Calculating your savings..."
+msgstr "بنحسب التوفير..."
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Could not calculate savings. Please select your items again."
+msgstr "تعذّر حساب التوفير. اختار المنتجات من جديد."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/controllers/second_item_offer.py:0
+msgid "This selection cannot use this offer."
+msgstr "مش ممكن تطبيق العرض مع الاختيار ده."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/controllers/second_item_offer.py:0
+msgid "%(amount)s EGP"
+msgstr "%(amount)s جنيه"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/controllers/second_item_offer.py:0
+msgid "Buy %(quantity)s items · %(rate)s%% off the cheapest"
+msgstr "اشتري %(quantity)s قطع · خصم %(rate)s%% على الأرخص"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/controllers/second_item_offer.py:0
+msgid "Buy %(quantity)s items · the cheapest for %(price)s"
+msgstr "اشتري %(quantity)s قطع · الأرخص بـ%(price)s"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/controllers/second_item_offer.py:0
+msgid "Buy two items · %(rate)s%% off the cheapest"
+msgstr "اشتري قطعتين · خصم %(rate)s%% على الأرخص"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/controllers/second_item_offer.py:0
+msgid "Buy two items · the cheapest for %(price)s"
+msgstr "اشتري قطعتين · الأرخص بـ%(price)s"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+msgid "Your selected quantities complete this offer"
+msgstr "الكميات المختارة بتكمل العرض"
