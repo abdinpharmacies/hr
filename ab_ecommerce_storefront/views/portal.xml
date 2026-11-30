@@ -855,6 +855,94 @@
         </xpath>
     </template>
 
+    <template id="payment_method_illustration" name="Abdin Payment Method Illustration">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 120"
+             t-attf-class="ab-payment-method-art is-#{payment_visual}"
+             fill="none" stroke="currentColor" stroke-width="2.2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <ellipse class="ab-payment-art-backdrop" cx="88" cy="64" rx="72" ry="48" stroke="none"/>
+            <path class="ab-payment-art-ground" d="M18 108h140"/>
+            <g t-if="payment_visual == 'cod'">
+                <g class="ab-payment-art-courier">
+                    <path class="ab-payment-art-blue" d="M24 91V72a15 15 0 0 1 30 0v19z"/>
+                    <path d="M30 91v16m18-16v16m-23 1h10m9 0h10"/>
+                    <rect class="ab-payment-art-skin" x="28" y="29" width="23" height="28" rx="11"/>
+                    <path class="ab-payment-art-blue" d="M25 36v-4a14 14 0 0 1 28 0v4zm0 0h32"/>
+                    <path d="M34 46h.1m12 0h.1m-9 5q3 3 6 0"/>
+                    <path class="ab-payment-art-paper" d="M31 66h11v10H31z"/>
+                    <path class="ab-payment-art-courier-arm" d="m51 68 10 10 12-9"/>
+                </g>
+                <g class="ab-payment-art-customer">
+                    <path class="ab-payment-art-green" d="M118 91V71a16 16 0 0 1 32 0v20z"/>
+                    <path d="M124 91v16m18-16v16m-24 1h11m8 0h11"/>
+                    <rect class="ab-payment-art-skin" x="122" y="28" width="24" height="29" rx="11"/>
+                    <path class="ab-payment-art-ink" d="M121 39v-2a14 14 0 0 1 28 0l-2 5-3-7q-8 7-18 0z"/>
+                    <path d="M128 45h.1m11 0h.1m-9 6q3 3 6 0"/>
+                    <path class="ab-payment-art-customer-arm" d="m119 68-12 4-11-12"/>
+                </g>
+                <g class="ab-payment-art-parcel">
+                    <rect class="ab-payment-art-parcel-fill" x="69" y="78" width="35" height="28" rx="4"/>
+                    <path d="M69 88h35M86 78v10m-5 11h10"/>
+                    <path class="ab-payment-art-paper" d="M82 78h9v13l-4.5-3-4.5 3z"/>
+                </g>
+                <g class="ab-payment-art-cash">
+                    <g transform="rotate(-12 87 62)">
+                        <rect class="ab-payment-art-green" x="72" y="53" width="31" height="18" rx="4"/>
+                        <circle class="ab-payment-art-paper" cx="87.5" cy="62" r="4"/>
+                        <path d="M77 62h1m19 0h1"/>
+                    </g>
+                </g>
+                <path class="ab-payment-art-spark" d="M80 29v7m-8-3 4 4m14-4-4 4"/>
+            </g>
+            <g t-elif="payment_visual == 'card'">
+                <g class="ab-payment-art-terminal">
+                    <rect class="ab-payment-art-blue" x="110" y="21" width="42" height="82" rx="10"/>
+                    <rect class="ab-payment-art-paper" x="116" y="31" width="30" height="39" rx="4"/>
+                    <path d="M119 81h4m9 0h4m-17 9h4m9 0h4"/>
+                </g>
+                <g class="ab-payment-art-card">
+                    <rect class="ab-payment-art-green" x="23" y="41" width="93" height="57" rx="10"/>
+                    <path d="M24 58h91"/>
+                    <rect class="ab-payment-art-gold" x="34" y="68" width="17" height="13" rx="3"/>
+                    <path d="M60 83h17m-43 7h14m9 0h14m9 0h14"/>
+                    <path class="ab-payment-art-signal" d="M96 69q8 6 0 12m-4-9q4 3 0 6"/>
+                </g>
+                <path class="ab-payment-art-spark" d="m71 22 3-5m8 10 5-1M62 22l-3-4"/>
+            </g>
+            <g t-elif="payment_visual == 'bank'">
+                <g class="ab-payment-art-bank">
+                    <path class="ab-payment-art-blue" d="m29 44 47-25 47 25v8H29z"/>
+                    <circle class="ab-payment-art-paper" cx="76" cy="38" r="5"/>
+                    <path class="ab-payment-art-paper" d="M36 52h13v42H36zm33 0h13v42H69zm33 0h13v42h-13z"/>
+                    <path class="ab-payment-art-blue" d="M29 94h94v11H29z"/>
+                </g>
+                <g class="ab-payment-art-transfer">
+                    <circle class="ab-payment-art-green" cx="130" cy="81" r="24"/>
+                    <path d="M116 76h27l-6-6m6 17h-27l6 6"/>
+                </g>
+                <path class="ab-payment-art-spark" d="M139 34v8m-4-4h8"/>
+            </g>
+            <g t-else="">
+                <g class="ab-payment-art-phone">
+                    <rect class="ab-payment-art-blue" x="50" y="15" width="61" height="93" rx="12"/>
+                    <rect class="ab-payment-art-paper" x="57" y="24" width="47" height="70" rx="6"/>
+                    <path d="M73 101h14M73 29h14"/>
+                    <path class="ab-payment-art-signal" d="M70 47q10-10 20 0m-16 5q6-6 12 0m-8 5h4"/>
+                </g>
+                <g class="ab-payment-art-wallet">
+                    <rect class="ab-payment-art-green" x="82" y="65" width="62" height="37" rx="8"/>
+                    <path class="ab-payment-art-paper" d="M125 76h19v15h-19a7.5 7.5 0 0 1 0-15z"/>
+                    <circle cx="130" cy="83.5" r="1"/>
+                </g>
+                <g class="ab-payment-art-coin">
+                    <circle class="ab-payment-art-gold" cx="131" cy="45" r="14"/>
+                    <path d="M131 38v14m-4-11h6a3 3 0 0 1 0 6h-6"/>
+                </g>
+                <path class="ab-payment-art-spark" d="M31 62v8m-4-4h8"/>
+            </g>
+        </svg>
+    </template>
+
     <template id="payment_status_abdin_skin" name="Abdin Payment Status Experience" inherit_id="payment.payment_status" priority="120">
         <xpath expr="//div[hasclass('wrap')]" position="replace">
             <div class="wrap ab-payment-status-page">
@@ -895,7 +983,8 @@
                             <t t-set="is_failed" t-value="tx.state in ('cancel', 'error') or ab_cod_error"/>
                             <t t-set="is_pending" t-value="not is_cod_confirmed and not is_success and not is_failed"/>
                             <t t-set="status_variant" t-value="'danger' if is_failed else 'cod' if is_cod_confirmed else 'success' if is_success else 'pending'"/>
-                            <t t-set="status_icon" t-value="'fa-exclamation-triangle' if is_failed else 'fa-money' if is_cod_confirmed else 'fa-check' if is_success else 'fa-clock-o'"/>
+                            <t t-set="status_icon" t-value="'fa-exclamation-triangle' if is_failed else 'fa-check' if is_cod_confirmed or is_success else 'fa-clock-o'"/>
+                            <t t-set="payment_visual" t-value="'cod' if is_cod else 'bank' if tx.payment_method_code == 'wire_transfer' else 'card' if tx.primary_payment_method_id.code == 'card' else 'digital'"/>
                             <t t-set="status_title">
                                 <t t-if="is_cod and is_failed">Order could not be confirmed</t>
                                 <t t-elif="is_cod_confirmed">Order confirmed, pay on delivery</t>
@@ -931,8 +1020,11 @@
                             </nav>
 
                             <article class="ab-payment-status-card">
-                                <div class="ab-payment-status-icon" aria-hidden="true">
-                                    <i t-attf-class="fa #{status_icon}"/>
+                                <div t-attf-class="ab-payment-status-icon ab-payment-method-scene is-#{payment_visual}" aria-hidden="true">
+                                    <t t-call="ab_ecommerce_storefront.payment_method_illustration"/>
+                                    <span class="ab-payment-scene-state">
+                                        <i t-attf-class="fa #{status_icon}"/>
+                                    </span>
                                 </div>
                                 <span class="ab-payment-status-kicker">Payment status</span>
                                 <h1 t-out="status_title"/>
@@ -945,7 +1037,7 @@
                                     <dl>
                                         <div>
                                             <dt>
-                                                <t t-if="is_cod">Amount due on delivery</t>
+                                                <t t-if="is_cod">Order total:</t>
                                                 <t t-elif="is_success">Paid amount</t>
                                                 <t t-else="">Payment amount</t>
                                             </dt>
@@ -1001,6 +1093,16 @@
                                             </dd>
                                         </div>
                                     </dl>
+                                    <aside t-if="order and order.ab_public_reference and not is_failed"
+                                           class="ab-payment-tracking-reminder"
+                                           aria-labelledby="ab_payment_tracking_reminder_title">
+                                        <strong id="ab_payment_tracking_reminder_title">Save your tracking number</strong>
+                                        <p>To track your order later, use this number together with the phone number used at checkout.</p>
+                                    </aside>
+                                    <p t-if="is_cod" class="ab-payment-delivery-note">
+                                        <i class="fa fa-info-circle" aria-hidden="true" t-translation="off"/>
+                                        <span>The order total does not include the delivery service fee.</span>
+                                    </p>
                                 </section>
 
                                 <div class="ab-payment-status-actions">

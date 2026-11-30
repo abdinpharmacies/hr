@@ -2779,6 +2779,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_sheet_line__name
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_draft__name
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_overview__name
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__name
 msgid "Name"
 msgstr ""
 
@@ -3382,9 +3383,11 @@ msgid "Qalyubia"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/second_item_offer.js:0
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_cart_hold__quantity
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.report_saleorder_document_abdin_storefront
-#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_cart_hold__quantity
 msgid "Quantity"
 msgstr ""
 
@@ -20443,4 +20446,34 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_list
 msgid "Back to Image Batch"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__summary
+msgid "Summary"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.payment_status_abdin_skin
+msgid ""
+"<strong id=\"ab_payment_tracking_reminder_title\">Save your tracking "
+"number</strong>"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.payment_status_abdin_skin
+msgid ""
+"To track your order later, use this number together with the phone number "
+"used at checkout."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.payment_status_abdin_skin
+msgid "Order total:"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.payment_status_abdin_skin
+msgid ""
+"<span>The order total does not include the delivery service fee.</span>"
 msgstr ""

@@ -16538,6 +16538,86 @@ body.ab-storefront .ab-order-lookup-shell .btn-primary {
         linear-gradient(180deg, #f7fbf8 0%, #fff 62%, #f7faf8 100%);
 }
 
+.ab-payment-status-page :is(
+    .ab-payment-status-icon,
+    .ab-payment-copy,
+    .ab-payment-status-actions .btn,
+    .ab-payment-trust-card > div:first-child,
+    .ab-payment-support-link
+) > .fa {
+    --ab-payment-icon-motion: ab-nav-home-arrive;
+    --ab-payment-icon-duration: 560ms;
+    display: inline-block;
+    transform-origin: center;
+
+    &.fa-phone,
+    &.fa-money,
+    &.fa-credit-card,
+    &.fa-shopping-bag,
+    &.fa-exclamation-triangle {
+        --ab-payment-icon-motion: ab-nav-tag-swing;
+        --ab-payment-icon-duration: 640ms;
+    }
+
+    &.fa-map-marker,
+    &.fa-clock-o,
+    &.fa-refresh,
+    &.fa-arrow-circle-right {
+        --ab-payment-icon-motion: ab-nav-search-scan;
+        --ab-payment-icon-duration: 620ms;
+    }
+}
+
+@mixin ab-payment-icon-feedback($state) {
+    .ab-payment-status-page :is(
+        .ab-payment-status-icon,
+        .ab-payment-copy,
+        .ab-payment-status-actions .btn,
+        .ab-payment-trust-card > div:first-child,
+        .ab-payment-support-link
+    )#{$state} > .fa {
+        animation: var(--ab-payment-icon-motion) var(--ab-payment-icon-duration) cubic-bezier(.22, 1, .36, 1) both;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .ab-payment-status-page .ab-payment-method-scene.is-animating {
+        .ab-payment-art-cash {
+            animation: ab-payment-cash-handover 900ms cubic-bezier(.22, 1, .36, 1) both;
+        }
+
+        .ab-payment-art-parcel,
+        .ab-payment-art-courier-arm,
+        .ab-payment-art-customer-arm {
+            animation: ab-payment-parcel-handover 900ms ease-in-out both;
+        }
+
+        .ab-payment-art-card,
+        .ab-payment-art-wallet {
+            animation: ab-payment-card-tap 720ms cubic-bezier(.22, 1, .36, 1) both;
+        }
+
+        .ab-payment-art-transfer {
+            animation: ab-payment-transfer-turn 800ms cubic-bezier(.22, 1, .36, 1) both;
+        }
+
+        .ab-payment-art-coin {
+            animation: ab-payment-coin-drop 800ms cubic-bezier(.22, 1, .36, 1) both;
+        }
+
+        .ab-payment-art-spark,
+        .ab-payment-art-signal {
+            animation: ab-payment-art-glow 800ms ease-in-out both;
+        }
+    }
+
+    @include ab-payment-icon-feedback(":is(:focus-visible, :active)");
+
+    @media (hover: hover) and (pointer: fine) {
+        @include ab-payment-icon-feedback(":hover");
+    }
+}
+
 .ab-payment-status-shell {
     display: grid;
     width: 100%;
@@ -16671,6 +16751,123 @@ body.ab-storefront .ab-order-lookup-shell .btn-primary {
     box-shadow: 0 16px 34px rgba(#a02a2a, .1);
 }
 
+.ab-payment-status-page .ab-payment-method-scene {
+    position: relative;
+    inline-size: 176px;
+    block-size: 128px;
+    max-inline-size: 100%;
+    border-radius: 2rem;
+    background: $ab-green-soft;
+    color: $ab-ink;
+}
+
+.ab-payment-method-art {
+    display: block;
+    inline-size: 164px;
+    block-size: 112px;
+    max-inline-size: 100%;
+    color: $ab-ink;
+    overflow: visible;
+
+    .ab-payment-art-backdrop {
+        fill: rgba($ab-surface, .6);
+    }
+
+    .ab-payment-art-ground {
+        stroke: rgba($ab-green-dark, .18);
+    }
+
+    .ab-payment-art-green {
+        fill: #9cdec1;
+    }
+
+    .ab-payment-art-blue {
+        fill: #a9d8ef;
+    }
+
+    .ab-payment-art-skin {
+        fill: #f8d4b8;
+    }
+
+    .ab-payment-art-ink {
+        fill: $ab-ink;
+    }
+
+    .ab-payment-art-paper {
+        fill: $ab-surface;
+    }
+
+    .ab-payment-art-gold,
+    .ab-payment-art-parcel-fill {
+        fill: #f8d594;
+    }
+
+    .ab-payment-art-spark,
+    .ab-payment-art-signal {
+        stroke: $ab-green;
+    }
+
+    .ab-payment-art-transfer {
+        transform-box: fill-box;
+        transform-origin: center;
+    }
+}
+
+.ab-payment-scene-state {
+    position: absolute;
+    inset-block-end: -.25rem;
+    inset-inline-end: -.25rem;
+    display: inline-flex;
+    inline-size: 30px;
+    block-size: 30px;
+    align-items: center;
+    justify-content: center;
+    border: 3px solid $ab-surface;
+    border-radius: 50%;
+    background: $ab-green;
+    color: $ab-surface;
+    font-size: .85rem;
+}
+
+.ab-payment-status-shell.is-pending .ab-payment-scene-state {
+    background: #b85c08;
+}
+
+.ab-payment-status-shell.is-danger .ab-payment-scene-state {
+    background: #a02a2a;
+}
+
+@keyframes ab-payment-cash-handover {
+    0%, 100% { transform: translate(0, 0) rotate(0); }
+    40%, 60% { transform: translate(-13px, 2px) rotate(-4deg); }
+}
+
+@keyframes ab-payment-parcel-handover {
+    0%, 100% { transform: translate(0, 0); }
+    45%, 65% { transform: translate(4px, -2px); }
+}
+
+@keyframes ab-payment-card-tap {
+    0%, 100% { transform: translate(0, 0); }
+    45%, 65% { transform: translate(6px, -4px); }
+}
+
+@keyframes ab-payment-transfer-turn {
+    0%, 100% { transform: rotate(0); }
+    50% { transform: rotate(16deg); }
+}
+
+@keyframes ab-payment-coin-drop {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(10px); }
+}
+
+@keyframes ab-payment-art-glow {
+    0%, 100% { opacity: 1; }
+    40% { opacity: .25; }
+    65% { opacity: 1; }
+}
+
 .ab-payment-status-kicker {
     display: inline-flex;
     color: $ab-green-dark;
@@ -16750,6 +16947,43 @@ body.ab-storefront .ab-order-lookup-shell .btn-primary {
         background: #fff;
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
         font-size: var(--ab-font-size-088);
+    }
+}
+
+.ab-payment-summary-card .ab-payment-delivery-note {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+    margin: 1rem 0 0;
+    padding: .75rem;
+    border-radius: .65rem;
+    background: $ab-green-soft;
+    color: $ab-green-dark;
+    font-size: var(--ab-font-size-084);
+    line-height: 1.6;
+
+    i {
+        flex-shrink: 0;
+    }
+}
+
+.ab-payment-tracking-reminder {
+    margin-top: 1rem;
+    padding: .85rem 1rem;
+    border-inline-start: 3px solid $ab-green;
+    border-radius: .65rem;
+    background: $ab-green-soft;
+    color: $ab-green-dark;
+    line-height: 1.6;
+
+    strong {
+        display: block;
+        font-size: var(--ab-font-size-094);
+    }
+
+    p {
+        margin: .25rem 0 0;
+        font-size: var(--ab-font-size-094);
     }
 }
 
@@ -16852,6 +17086,15 @@ body.ab-storefront .ab-order-lookup-shell .btn-primary {
         color: $ab-green-dark;
         border-color: rgba($ab-green, .2);
         background: rgba(#fff, .78);
+    }
+}
+
+.ab-payment-status-page .ab-payment-status-actions .btn-primary {
+    &,
+    &:hover,
+    &:focus,
+    &:active {
+        color: $ab-surface;
     }
 }
 
