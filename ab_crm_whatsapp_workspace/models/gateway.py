@@ -37,7 +37,7 @@ class MessagingAPI(models.AbstractModel):
 
     @api.model
     def lease_outgoing(self, account_code, provider_account):
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         if account.provider == 'whatsapp' and (
             not account.whatsapp_migrated or not account.outgoing_enabled
         ):
@@ -49,7 +49,7 @@ class MessagingAPI(models.AbstractModel):
         allowed = super().authorize_send(
             account_code, provider_account, token, attempt, receipt
         )
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         if not allowed or account.provider != 'whatsapp':
             return allowed
         if not account.whatsapp_migrated or not account.outgoing_enabled:

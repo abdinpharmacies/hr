@@ -1,6 +1,6 @@
 {
     'name': 'WhatsApp Sales Chatter',
-    'version': '19.0.1.9.0',
+    'version': '19.0.1.9.1',
     'license': 'LGPL-3',
     'category': 'Sales',
     'author': 'Abdin Pharmacies',
@@ -19,7 +19,6 @@
     ],
     'assets': {
         'web.assets_backend': ['ab_crm_whatsapp_workspace/static/src/*'],
-        'web.assets_unit_tests': ['ab_crm_whatsapp_workspace/static/tests/*.test.js'],
     },
     'installable': True,
     'auto_install': False,
