@@ -24,3 +24,23 @@ z_tools/.~lock*
 
 commit_cherry_pick_report.toml
 commit_cherry_pick_report.txt
+
+/qa/
+/tools/
+/ab_test/
+/ab_test_sync/
+/ab_test_playwright/
+**/tests/
+.pytest_cache/
+/channel_services/deploy/fast*.service
+/channel_services/deploy/fast*.timer
+/docs/channel-phase*.md
+/docs/channel-merged-*.md
+/docs/channel-merged-*.json
+/docs/channel-deploy-inventory-*.md
+/docs/channel-deployment-*.md
+/docs/channel-release-*.md
+/docs/callcenter-history-corrections-*.md
+/docs/callcenter-production-readiness-audit-*.md
+/docs/sales-chatter-timing-*.md
+/docs/crm-oms-current-state-and-roadmap.md
