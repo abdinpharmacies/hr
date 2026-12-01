@@ -245,12 +245,12 @@ class MessagingAPI(models.AbstractModel):
 
     @api.model
     def lease_outgoing(self, account_code, provider_account):
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         if account.provider == 'telegram' and not account.outgoing_enabled:
             return False
         result = super().lease_outgoing(account_code, provider_account)
         if result and result['provider'] == 'telegram':
-            account = self._account(account_code, provider_account)
+            account = self._account(account_code, provider_account, exclusive=False)
             operation = self._operation(account, result['token'], result['attempt'])
             if operation.message_id.telegram_request_contact and not result.get('contact_button'):
                 result['contact_button'] = _('Share contact')
@@ -258,7 +258,7 @@ class MessagingAPI(models.AbstractModel):
 
     @api.model
     def authorize_send(self, account_code, provider_account, token, attempt, receipt):
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         return bool(
             (account.provider != 'telegram' or account.outgoing_enabled)
             and super().authorize_send(
