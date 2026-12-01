@@ -11,6 +11,7 @@ It combines:
 ## Documentation
 
 Detailed engineering documentation is in `docs/`:
+- [Independent channel service installation and operations](channel_services/README.md)
 - `docs/system-overview.md`
 - `docs/architecture.md`
 - `docs/modules.md`
@@ -27,9 +28,9 @@ Detailed engineering documentation is in `docs/`:
 # Steps for FastAPI INstallation and Configration
 
 db_user = crm_messaging_callcenter
-db_password = abdin#dev$team
+db_password = <provision privately; never commit credentials>
 
-## To add the token manually:
+Provision database credentials through protected administration; keep them out of shell history and release materials.
 
 1. Reload your PyCharm Odoo process and refresh the browser.
 2. In Settings, activate developer mode.
