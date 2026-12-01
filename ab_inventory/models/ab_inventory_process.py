@@ -1,10 +1,36 @@
 from odoo import api, fields, models, _
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
 
 
 class InventoryProcess(models.AbstractModel):
     _name = 'ab_inventory_process'
     _description = 'ab_inventory_process'
+
+    @api.model
+    def _check_store(self, store_id):
+        store = self.env['ab_store'].browse(store_id).exists()
+        if len(store) != 1:
+            raise ValidationError(_("Select a valid store."))
+        user = self.env.user
+        if not (self.env.is_system() or user.has_group('ab_inventory.group_inventory_manager')
+                or store in user.inventory_store_ids):
+            raise AccessError(_("You are not allowed to access this store's inventory."))
+        return store
+
+    @api.model
+    def _report_movement_domain(self, store_id, product_id=None):
+        store = self._check_store(store_id)
+        domain = fields.Domain('store_id', '=', store.id) & fields.Domain('status', '=', 'saved')
+        if 'native_ledger_origin' in store._fields and store.sudo().native_ledger_origin:
+            domain &= fields.Domain('native_source_unit_id', '!=', False)
+        if product_id:
+            domain &= fields.Domain('source_id.product_id', '=', product_id)
+        return domain
+
+    @api.model
+    def _lock_stores(self, store_ids):
+        for store_id in sorted(set(store_ids)):
+            self._check_store(store_id).lock_for_update()
 
     def inventory_write(self, rec, qty, store_id, inventory_line=None,
                         status='pending_main',
