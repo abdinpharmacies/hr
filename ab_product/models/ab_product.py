@@ -1,7 +1,5 @@
-import math
 
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError, ValidationError
 import re
 
 
@@ -19,12 +17,12 @@ class AbdinProduct(models.Model):
                                column2='tag_id')
     barcode_ids = fields.Many2many(comodel_name='ab_product_barcode', relation='ab_product_barcode_rel',
                                    column1='product_id', column2='barcode_id')
-    unit_l_id = fields.Many2one('ab_uom', domain=[('unit_size', '=', 'large')], required=True)
-    unit_m_id = fields.Many2one('ab_uom', domain=[('unit_size', '=', 'medium')], required=True)
+    unit_l_id = fields.Many2one('ab_product_uom', compute='_compute_unit_positions')
+    unit_m_id = fields.Many2one('ab_product_uom', compute='_compute_unit_positions')
+    unit_s_id = fields.Many2one('ab_product_uom', compute='_compute_unit_positions')
+    uom_ids = fields.Many2many('ab_product_uom', compute='_compute_uom_ids')
     u_s_num = fields.Integer(default=1)
     u_s_name = fields.Char()
-    unit_s_id = fields.Many2one('ab_uom', domain=[('unit_size', '=', 'small')], required=True)
-    uom_ids = fields.Many2many('ab_uom', compute='_compute_uom_ids')
     uom_category_id = fields.Many2one('ab_product_uom_category', string='UoM Category')
 
     uom_id = fields.Many2one(
@@ -45,66 +43,18 @@ class AbdinProduct(models.Model):
     code = fields.Char(index=True)
     allow_sell_fraction = fields.Boolean(default=False)
 
-    @api.depends('unit_l_id', 'unit_m_id', 'unit_s_id')
+    @api.depends('uom_category_id', 'uom_category_id.uom_ids.active')
     def _compute_uom_ids(self):
-        for rec in self:
-            rec.uom_ids = self.env['ab_uom'].sudo().search([('id', 'in', [
-                rec.unit_l_id.id,
-                rec.unit_m_id.id,
-                rec.unit_s_id.id,
-            ])])
+        for product in self:
+            product.uom_ids = product.uom_category_id.uom_ids.filtered('active')
 
-    def qty_from_small(self, qty, unit_size):
-        """
-         :param unit_size: 'large', 'medium' or 'small'
-         :param qty: absolute final inventory quantity
-         :return: convert from small qty to other units.
-         """
-        if not (self and qty and unit_size):
-            return 0
-
-        self.ensure_one()
-        unit_s_no = self.unit_s_id.unit_no
-        unit_m_no = self.unit_m_id.unit_no
-        if not (qty / unit_m_no).is_integer():
-            raise ValidationError(_("CONVERTING FROM SMALL ERROR: SMALL QTY INCONSISTENT WITH MEDIUM QTY, "
-                                    "Product ID: %d" % self.id))
-
-        if unit_size == 'large':
-            return qty / unit_s_no
-        elif unit_size == 'medium':
-            return qty * unit_m_no / unit_s_no
-        else:  # 'small'
-            return qty
-
-    def qty_to_small(self, qty, unit_size):
-        """
-         :param unit_size: 'large', 'medium' or 'small'
-         :param qty: absolute final inventory quantity
-         :return: convert qty from other units to small.
-         """
-        if not (self and qty and unit_size):
-            return 0
-
-        self.ensure_one()
-        unit_s_no = self.unit_s_id.unit_no
-        unit_m_no = self.unit_m_id.unit_no
-        # Consider Medium Unit
-        if abs(int((qty * unit_m_no)) - qty * unit_m_no) > 0.1:
-            raise ValidationError(_("CONVERTING TO SMALL ERROR: SMALL QTY INCONSISTENT WITH MEDIUM QTY, "
-                                    "Product ID: %d" % self.id))
-
-        if unit_size == 'large':
-            qty_in_small = qty * unit_s_no
-        elif unit_size == 'medium':
-            qty_in_small = (qty * unit_s_no) / unit_m_no
-        else:
-            qty_in_small = qty
-
-        # @todo FIX this
-        qty_in_small = round(qty_in_small)
-
-        return qty_in_small
+    @api.depends('uom_category_id', 'uom_category_id.uom_ids.factor', 'uom_category_id.uom_ids.active')
+    def _compute_unit_positions(self):
+        for product in self:
+            units = product.uom_category_id.uom_ids.filtered('active').sorted('factor', reverse=True)
+            product.unit_l_id = units[:1]
+            product.unit_s_id = units[-1:] if units else False
+            product.unit_m_id = units[1:2] if len(units) > 2 else False
 
     def btn_edit_product_main_data(self):
         self.ensure_one()
@@ -117,53 +67,10 @@ class AbdinProduct(models.Model):
             'views': [[False, 'form']]
         }
 
-    @api.model
-    def validate_product_units(self, unit_s_id, unit_m_id, unit_l_id):
-        """
-        Make this function separated from constrains as we need to use it in other modules (e.g., ab_eplus_replication)
-        """
-
-        if unit_s_id.unit_no == 1 and unit_m_id.unit_no > 1:
-            raise ValidationError(
-                _("Incorrect unit division. "
-                  "Please ensure the unit number of the medium unit is not greater than 1 "
-                  "when the small unit number is 1."))
-
-        division = round(unit_s_id.unit_no /
-                         unit_m_id.unit_no, 5)
-
-        if not division.is_integer():
-            raise ValidationError(
-                _("Incompatible division between medium and small units. "
-                  "Please ensure the division result is an integer."))
-
-        if unit_m_id.type_id.id == unit_l_id.type_id.id and unit_m_id.unit_no > 1:
-            raise ValidationError(
-                _("Medium unit type must be different from large unit type. "
-                  "Please ensure the medium unit number is not greater than 1 "
-                  "when the type IDs of medium and large units are the same."))
-
-    @api.constrains('unit_m_id', 'unit_s_id', 'unit_l_id')
-    def constrains_product(self):
-        if self.env.context.get('eplus_replication'):
-            return
-        for record in self:
-            self.validate_product_units(record.unit_s_id, record.unit_m_id, record.unit_l_id)
-
     @api.depends('product_card_id.name', 'tag_ids.name')
     def _compute_product_name(self):
         for rec in self:
             rec.name = f"{rec.product_card_id.name} {', '.join(tag.name for tag in rec.tag_ids.sorted('priority'))}"
-
-    def _add_unit_tag(self, record):
-        tag_model = self.env['ab_product_tag']
-        if record.unit_s_id.unit_no == 1 or record.unit_s_id.id == record.unit_m_id.id:
-            tag_name = f"{record.unit_s_id.unit_no} {record.unit_s_id.type_id.name}"
-        else:
-            tag_name = f"{record.unit_m_id.unit_no} {record.unit_m_id.type_id.name} {record.unit_s_id.unit_no} {record.unit_s_id.type_id.name}"
-        tag = tag_model.search([('name', '=', tag_name)], limit=1) or tag_model.create(
-            {'name': tag_name, 'tag_type': 'unit'})
-        record.write({'tag_ids': [(4, tag.id)]})
 
     @api.model
     def _name_search(self, name, args=None, operator='ilike', limit=100, name_get_uid=None):
@@ -193,30 +100,31 @@ class AbdinProduct(models.Model):
         ids = self._name_search(value or '', operator=operator, limit=None)
         return [('id', 'in', ids)]
 
+    def _update_unit_tag(self):
+        for category in self.uom_category_id:
+            products = self.filtered(lambda product: product.uom_category_id == category)
+            tag_model = self.env['ab_product_tag']
+            tag = tag_model.search([('name', '=ilike', category.name)], limit=1)
+            if not tag:
+                tag = tag_model.create({'name': category.name, 'tag_type': 'unit'})
+            if tag.tag_type == 'unit':
+                for product in products:
+                    old = product.tag_ids.filtered(lambda item: item.tag_type == 'unit') - tag
+                    product.write({'tag_ids': [fields.Command.unlink(t.id) for t in old] + [fields.Command.link(tag.id)]})
+
     @api.model_create_multi
     def create(self, vals_list):
-        records = self.browse()
-        for values in vals_list:
-            records |= self._create_one_ab_product_abdinproduct(values)
-        return records
-
-    def _create_one_ab_product_abdinproduct(self, vals_list):
-        record = super().create(vals_list)
-        self._add_unit_tag(record)
-        return record
+        products = super().create(vals_list)
+        products._update_unit_tag()
+        return products
 
     def write(self, vals):
-        for rec in self:
-            old_units = (rec.unit_m_id.unit_no, rec.unit_m_id.type_id.id,
-                         rec.unit_s_id.unit_no, rec.unit_s_id.type_id.id)
-            res = super().write(vals)
-            new_units = (rec.unit_m_id.unit_no, rec.unit_m_id.type_id.id,
-                         rec.unit_s_id.unit_no, rec.unit_s_id.type_id.id)
-            if old_units != new_units:
-                rec.write({'tag_ids': [(3, tag.id)
-                                       for tag in rec.tag_ids if not tag.tag_type]})
-                self._add_unit_tag(rec)
-            return res
+        changed = self.browse()
+        if 'uom_category_id' in vals:
+            changed = self.filtered(lambda product: product.uom_category_id.id != vals['uom_category_id'])
+        result = super().write(vals)
+        changed._update_unit_tag()
+        return result
 
     @api.model
     def _ensure_uom_category_and_uoms(self, u_s_num, u_s_name):
@@ -229,65 +137,24 @@ class AbdinProduct(models.Model):
         uom_model = self.env['ab_product_uom'].sudo()
 
         category = category_model.search([('name', '=', category_name)], limit=1)
-        if not category:
-            category = category_model.create({'name': category_name})
+        if category:
+            units = category.uom_ids.filtered('active')
+            boxes = units.filtered(lambda unit: unit.name == 'BOX')
+            reference = units.filtered(lambda unit: unit.uom_type == 'reference')
+            if len(boxes) != 1 or len(reference) != 1:
+                return False, False, False
+            return category, reference, boxes
 
-        box_factor = float(u_s_num)
-        box_uom_type = 'reference' if box_factor == 1.0 else 'bigger'
-        ref_uom = False
-        if box_factor != 1.0:
-            ref_vals = {
-                'name': u_s_name,
-                'category_id': category.id,
-                'uom_type': 'reference',
-                'factor': 1.0,
-                'rounding': 1.0,
-                'active': True,
-            }
-            ref_uom = uom_model.search([('category_id', '=', category.id), ('name', '=', u_s_name)], limit=1)
-            if ref_uom:
-                updates = {}
-                if ref_uom.uom_type != 'reference':
-                    updates['uom_type'] = 'reference'
-                if ref_uom.factor != 1.0:
-                    updates['factor'] = 1.0
-                if ref_uom.rounding != 1.0:
-                    updates['rounding'] = 1.0
-                if not ref_uom.active:
-                    updates['active'] = True
-                if updates:
-                    ref_uom.write(updates)
-            else:
-                ref_uom = uom_model.create(ref_vals)
-        else:
-            extra_uom = uom_model.search([('category_id', '=', category.id), ('name', '=', u_s_name)], limit=1)
-            if extra_uom and extra_uom.name != 'BOX' and extra_uom.active:
-                extra_uom.write({'active': False})
-        box_vals = {
-            'name': 'BOX',
-            'category_id': category.id,
-            'uom_type': box_uom_type,
-            'factor': box_factor,
-            'rounding': 1.0,
-            'active': True,
-        }
-        box_uom = uom_model.search([('category_id', '=', category.id), ('name', '=', 'BOX')], limit=1)
-        if box_uom:
-            updates = {}
-            if box_uom.uom_type != box_uom_type:
-                updates['uom_type'] = box_uom_type
-            if box_uom.factor != box_factor:
-                updates['factor'] = box_factor
-            if box_uom.rounding != 1.0:
-                updates['rounding'] = 1.0
-            if not box_uom.active:
-                updates['active'] = True
-            if updates:
-                box_uom.write(updates)
-        else:
-            box_uom = uom_model.create(box_vals)
-
-        return category, ref_uom, box_uom
+        factor = float(u_s_num)
+        if factor <= 0:
+            return False, False, False
+        category = category_model.create({'name': category_name})
+        box = uom_model.create({'name': 'BOX', 'category_id': category.id, 'factor': factor,
+                                'uom_type': 'reference' if factor == 1 else 'bigger', 'rounding': 1})
+        reference = box if factor == 1 else uom_model.create({
+            'name': u_s_name, 'category_id': category.id, 'factor': 1,
+            'uom_type': 'reference', 'rounding': 1})
+        return category, reference, box
 
     @api.model
     def _cron_sync_uom_category(self):
@@ -302,8 +169,11 @@ class AbdinProduct(models.Model):
             u_s_name = (product.u_s_name or '').strip()
             if not u_s_name:
                 continue
-            category, _ref_uom, _box_uom = self._ensure_uom_category_and_uoms(product.u_s_num, u_s_name)
-            if category and product.uom_category_id != category:
-                product.write({'uom_category_id': category.id})
-            if product.uom_id.id != _box_uom.id:
-                product.write({'uom_id': _box_uom.id})
+            if product.uom_category_id:
+                boxes = product.uom_ids.filtered(lambda unit: unit.name == 'BOX')
+                if not product.uom_id and len(boxes) == 1:
+                    product.uom_id = boxes
+                continue
+            category, _reference, box = self._ensure_uom_category_and_uoms(product.u_s_num, u_s_name)
+            if category:
+                product.write({'uom_category_id': category.id, 'uom_id': box.id})

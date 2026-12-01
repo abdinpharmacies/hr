@@ -44,18 +44,32 @@ Files changed:
 - ab_product/views/ab_usage_causes.xml
 - ab_product/views/ab_usage_manner.xml
 
-Current changes before commit:
+6c127b5a | Hossam Elsheikh | 2026-12-01 | ab_product: Add shared quantity parsing and medicine pricing defaults
 
-- Restore the central product pricing flag used by Sales. New medicines default to priced unless the caller explicitly sets the flag.
-
-- Register the central quantity model used by sales and return lines to enter quantities as expressions.
-- Translate its quantity labels and input help into Arabic.
+- Maintained product quantities and default pricing.
 
 Files changed:
 
-- ab_product/changelog.d
 - ab_product/i18n/ar.po
 - ab_product/i18n/ar_001.po
 - ab_product/models/__init__.py
-- ab_product/models/ab_product_qty.py
-- ab_product/models/ab_product_pricing.py
+
+Current changes before commit:
+
+- Use the product category for the sales, purchase and stock unit choices. Preserve configured packaging when importing catalogue data.
+
+Files changed:
+
+- ab_product/__manifest__.py
+- ab_product/data/uom_type.xml
+- ab_product/i18n/ar.po
+- ab_product/i18n/ar_001.po
+- ab_product/models/__init__.py
+- ab_product/models/ab_product.py
+- ab_product/models/ab_product_card.py
+- ab_product/models/ab_product_template.py
+- ab_product/models/ab_uom.py
+- ab_product/models/eplus_product_inherit.py
+- ab_product/security/ir.model.access.csv
+- ab_product/views/ab_product_card.xml
+- ab_product/views/ab_uom.xml

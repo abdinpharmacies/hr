@@ -41,3 +41,26 @@ msgstr "كمية الصنف"
 #: model:ir.model.fields,field_description:ab_product.field_ab_product__is_priced
 msgid "Is Priced"
 msgstr "صنف مُسعَّر"
+
+#. module: ab_product
+#: model:ir.model.fields,field_description:ab_product.field_ab_product__uom_pur_id
+msgid "Default UoM In Purchase"
+msgstr "وحدة القياس الافتراضية للشراء"
+
+#. module: ab_product
+#: model:ir.model.fields,field_description:ab_product.field_ab_product__uom_id
+msgid "Default UoM In Sales"
+msgstr "وحدة القياس الافتراضية للبيع"
+
+#. module: ab_product
+#. odoo-python
+#: code:addons/ab_product/models/ab_product_template.py:0
+msgid "The unit of measure must be one of the product's units of measure."
+msgstr "يجب اختيار وحدة قياس من وحدات الصنف."
+
+#. module: ab_product
+#: model:ir.model.fields,field_description:ab_product.field_ab_product__uom_category_id
+#: model:ir.model.fields,field_description:ab_product.field_ab_product_template__product_unit_category_id
+#: model_terms:ir.ui.view,arch_db:ab_product.ab_product_uom_category_view_form
+msgid "UoM Category"
+msgstr "فئة وحدات القياس"
