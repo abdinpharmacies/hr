@@ -45,31 +45,31 @@ class AbProductSource(models.Model):
             available_qty_all_s_unit = sum(inv.qty for inv in inventory_all)
             available_qty_s_unit = min(available_qty_pending_s_unit, available_qty_all_s_unit)
 
-            available_qty = rec.product_id.qty_from_small(available_qty_s_unit, rec.uom_id.unit_size)
+            available_qty = rec._from_physical(available_qty_s_unit)
 
             # check if this line was returned before (to define actual rest of bonus)
             rec.available_qty = available_qty
-            rec.total_qty = rec.product_id.qty_from_small(available_qty_all_s_unit, rec.uom_id.unit_size)
+            rec.total_qty = rec._from_physical(available_qty_all_s_unit)
 
     def write(self, vals):
-        inventory_mo = self.env['ab_inventory'].sudo()
-        for rec in self:
-            inventory_line = inventory_mo.search([('source_id', '=', rec.id)])
-            res = super().write(vals)
-            # @todo: review this error later
-            # if len(inventory_line) > 1:
-            #     raise ValidationError(_("Can not Edit Source Line, as Inventory Lines more than one. "
-            #                             " Please Use 'Debit' Or 'Credit' Notices Instead."))
-            if len(inventory_line) == 1:
-                if inventory_line.status != 'pending_main':
-                    raise ValidationError(_("Can not Edit Source Line, as Inventory Lines Must be Pending Main."
-                                            " Please Wait Store to Take Action."
-                                            f"\nLine: {inventory_line.id}"))
-                inventory_dict = {}
-                if inventory_line.qty != rec.qty:
-                    inventory_dict['qty'] = rec.qty
-                if inventory_line.product_id.id != rec.product_id.id:
-                    inventory_dict['product_id'] = rec.product_id.id
-                if inventory_dict:
-                    inventory_line.write(inventory_dict)
-            return res
+        moves = self.env['ab_inventory'].sudo()
+        if {'uom_id', 'product_id'} & vals.keys():
+            changing = self.filtered(lambda source:
+                vals.get('uom_id', source.uom_id.id) != source.uom_id.id or
+                vals.get('product_id', source.product_id.id) != source.product_id.id)
+            if changing and moves.search_count([('source_id', 'in', changing.ids)], limit=1):
+                raise ValidationError(_("The recorded batch conversion cannot be changed."))
+        business_fields = {'qty', 'bonus', 'price', 'purchase_price', 'extra_discount_percentage',
+                           'taxes_ids', 'exp_date', 'no_expiry', 'product_id', 'uom_id'}
+        if business_fields.intersection(vals) and moves.search_count(
+                [('source_id', 'in', self.ids), ('status', '!=', 'pending_main')], limit=1):
+            raise ValidationError(_("A posted batch must be corrected through its source document."))
+        result = super().write(vals)
+        if {'qty', 'bonus'} & vals.keys():
+            for source in self:
+                postings = moves.search([('source_id', '=', source.id)], limit=2)
+                if len(postings) == 1 and postings.model_ref in ('ab_purchase_line', 'ab_purchase_ob_line'):
+                    quantity = source._to_physical(source.qty + source.bonus)
+                    if quantity != postings.qty:
+                        postings.write({'qty': quantity})
+        return result

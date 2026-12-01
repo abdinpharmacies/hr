@@ -68,7 +68,7 @@ class InventoryProcess(models.AbstractModel):
                 'res_id': rec.header_id.id,
             })
 
-        qty_s_unit = rec.product_id.qty_to_small(qty, rec.uom_id.unit_size)
+        qty_s_unit = rec.source_id._to_physical(qty)
 
         inventory_dict = {
             'source_id': rec.source_id.id,

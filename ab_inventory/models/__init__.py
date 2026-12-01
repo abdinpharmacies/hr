@@ -1,4 +1,3 @@
-from . import ab_product_inherit
 from . import ab_product_source_inherit
 from . import res_users
 from . import ab_inventory_process

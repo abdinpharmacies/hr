@@ -14,7 +14,7 @@ class AbProductSourcePending(models.Model):
     bonus = fields.Integer()
     purchase_price = fields.Float()
     price = fields.Float()
-    uom_id = fields.Many2one('ab_uom')
+    uom_id = fields.Many2one('ab_product_uom')
     unit_cost = fields.Float(related='source_id.unit_cost')
     unit_taxes_value = fields.Float(related='source_id.unit_taxes_value')
 
@@ -58,9 +58,7 @@ class AbProductSourcePending(models.Model):
         return [('id', 'in', ids)]
 
     def init(self):
-        self._cr.execute(f"""
-            DROP VIEW IF EXISTS {self._table} CASCADE ;
-            ----------------------------------------------------
+        self.env.cr.execute(f"""
             CREATE OR REPLACE VIEW {self._table} AS
             SELECT distinct on (inv.source_id)
                 inv.source_id as id, 

@@ -349,3 +349,15 @@ msgstr "المتجر"
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_period_report__date_to
 msgid "To Date"
 msgstr "إلى تاريخ"
+
+#. module: ab_inventory
+#. odoo-python
+#: code:addons/ab_inventory/models/ab_product_source_inherit.py:0
+msgid "The recorded batch conversion cannot be changed."
+msgstr "لا يمكن تغيير معامل تحويل الدفعة المسجل."
+
+#. module: ab_inventory
+#. odoo-python
+#: code:addons/ab_inventory/models/ab_product_source_inherit.py:0
+msgid "A posted batch must be corrected through its source document."
+msgstr "يجب تصحيح الدفعة المُرحّلة من خلال مستندها الأصلي."

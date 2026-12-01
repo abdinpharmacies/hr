@@ -45,7 +45,7 @@ class AbdinInventory(models.Model):
 
     def _compute_qty_in_source_unit(self):
         for rec in self:
-            rec.qty_in_source_unit = rec.product_id.qty_from_small(rec.qty, rec.source_uom_id.unit_size)
+            rec.qty_in_source_unit = rec.source_id._from_physical(rec.qty) if rec.source_id else 0
 
     @api.depends('source_id', 'product_id', 'store_id')
     def _compute_source_id_balance(self):
@@ -61,8 +61,6 @@ class AbdinInventory(models.Model):
     def name_get(self):
         res = []
         for rec in self:
-            source_id_balance_L = (
-                    rec.source_id_balance / rec.product_id.unit_s_id.unit_no)
             price_large_unit = self._get_price_large_unit(rec)
             exp_date = "No Exp-Date" if rec.source_id.exp_date == False else rec.source_id.exp_date
             res.append(
@@ -80,12 +78,7 @@ class AbdinInventory(models.Model):
             record.display_name = names.get(record.id, False)
 
     def _get_price_large_unit(self, rec):
-        price_large_unit = 0.0
-        if rec.source_id.uom_id.unit_size == 'large':
-            price_large_unit = rec.source_id.price
-        elif rec.source_id.uom_id.unit_size in ['medium', 'small']:
-            price_large_unit = rec.source_id.price * rec.source_id.uom_id.unit_no
-        return price_large_unit
+        return rec.source_id.convert_price('large') if rec.source_id else 0.0
 
     @api.model_create_multi
     def create(self, vals_list):

@@ -20,33 +20,28 @@ Files changed:
 - ab_inventory/views/ab_product_source_pending.xml
 - ab_inventory/views/menus.xml
 
-Current changes before commit:
+d4ad6749 | Hossam Elsheikh | 2026-12-01 | ab_inventory: Expose store-scoped stock movements and balance reports
 
-- Load the inventory privilege and operator and manager roles needed by native Sales and Central Synchronization.
-- Allow administrators to assign inventory stores and validate store access before locking a store. Historical movement and package calculations use the existing purchase workflow.
-
-- Restore the Movement Schedule, Current Stock Balance and Period Report in the Inventory app. Read saved movements in physical units and retain both pending states in the schedule.
-- Scope inventory operators to assigned stores and keep the existing purchase posting controls.
+- Added store-scoped stock reports.
 
 Files changed:
 
-- ab_inventory/__init__.py
-- ab_inventory/report/__init__.py
-- ab_inventory/report/ab_inventory_balance_report.py
-- ab_inventory/report/ab_inventory_balance_report.xml
-- ab_inventory/report/ab_inventory_period_report.py
-- ab_inventory/report/ab_inventory_period_report.xml
-- ab_inventory/security/ir.model.access.csv
-- ab_inventory/security/record_rules.xml
-- ab_inventory/views/ab_inventory_movements.xml
-- ab_inventory/views/menus.xml
-
-- ab_inventory/__manifest__.py
-- ab_inventory/changelog.d
 - ab_inventory/i18n/ar.po
 - ab_inventory/i18n/ar_001.po
 - ab_inventory/models/__init__.py
 - ab_inventory/models/ab_inventory_process.py
-- ab_inventory/models/res_users.py
-- ab_inventory/security/security_groups.xml
-- ab_inventory/views/res_users_inventory.xml
+
+Current changes before commit:
+
+- Convert stock documents using each batch’s recorded physical unit. Protect posted batch conversions and retain signed, integer movement quantities.
+
+Files changed:
+
+- ab_inventory/i18n/ar.po
+- ab_inventory/i18n/ar_001.po
+- ab_inventory/models/__init__.py
+- ab_inventory/models/ab_inventory.py
+- ab_inventory/models/ab_inventory_process.py
+- ab_inventory/models/ab_product_inherit.py
+- ab_inventory/models/ab_product_source_inherit.py
+- ab_inventory/models/ab_product_source_pending.py
