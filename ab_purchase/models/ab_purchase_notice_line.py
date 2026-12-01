@@ -28,6 +28,7 @@ class PurchaseNoticeLine(models.Model):
     line_taxes_value = fields.Float(compute='_compute_line_taxes_value')
     unit_cost = fields.Float(related='source_id.unit_cost')
     unit_taxes_value = fields.Float(related='source_id.unit_taxes_value')
+    purchase_unit_name = fields.Char(related='source_id.purchase_unit_name')
     uom_id = fields.Many2one(related='source_id.uom_id')
 
     source_id_domain = fields.Char(compute='_compute_source_id_domain')
@@ -91,6 +92,12 @@ class PurchaseNoticeLine(models.Model):
     @api.depends('source_id')
     def _compute_last_inventory_id(self):
         for rec in self:
+            store = rec.header_id.purchase_header_id.store_id
+            if self.env['ab_purchase_header']._uses_store_ledger(store):
+                rec.last_inventory_id = self.env['ab_inventory'].sudo().search([
+                    ('source_id', '=', rec.source_id.id), ('store_id', '=', store.id), ('status', '=', 'saved'),
+                    ('model_ref', '=', 'ab_purchase_line'), ('native_source_unit_id', '!=', False)], limit=1)
+                continue
             last_inventory = self.env['ab_inventory'].search([
                 ('source_id', '=', rec.source_id.id),
                 ('status', '=', 'pending_main'),
@@ -127,9 +134,18 @@ class PurchaseNoticeLine(models.Model):
 
                 rec.available_bonus = rec.invoice_bonus - total_return_bonus
 
-    @api.depends('product_id', 'source_id', 'uom_id')
+    @api.depends('product_id', 'source_id', 'uom_id', 'available_bonus', 'header_id.purchase_header_id.store_id')
     def _compute_invoice_available_qty(self):
         for rec in self:
+            store = rec.header_id.purchase_header_id.store_id
+            if self.env['ab_purchase_header']._uses_store_ledger(store):
+                moves = self.env['ab_inventory'].sudo().search([
+                    ('store_id', '=', store.id), ('source_id', '=', rec.source_id.id),
+                    ('status', '=', 'saved'), ('native_source_unit_id', '!=', False)])
+                physical = sum(moves.mapped('qty'))
+                rec.available_qty = max(0, rec.product_id.qty_from_small(physical, rec.uom_id.unit_size)
+                                        - rec.available_bonus) if rec.product_id and rec.uom_id else 0
+                continue
             inventory_pending = self.env['ab_inventory'].search(
                 [('source_id', '=', rec.source_id.id), ('status', '=', 'pending_main')])
 

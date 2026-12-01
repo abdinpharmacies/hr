@@ -44,7 +44,7 @@ class AbPurchaseReportWizard(models.TransientModel):
         self.write({'html': html})
 
     def get_je_data(self):
-        start = perf_counter()
+        self.browse().check_access('read')
         supplier_account = self.env.ref('ab_accounting_base.ab_accounting_account_guide_suppliers')
         due_supplier_account = self.env['ab_accounting_account_guide'].browse(486)
         supplier_account_id = supplier_account.id
@@ -69,17 +69,17 @@ class AbPurchaseReportWizard(models.TransientModel):
         #     ('claim_id.total_claim', '>', 10),
         # ], order='due_date DESC')
 
-        claim_balanced = self.env['ab_purchase_claim'].sudo().search([
-            ('total_claim', '<', 10), ('total_claim', '>', -10)
-        ])
+        totals = je_mo._read_group(
+            [('claim_id.active', '=', True)], ['claim_id'], ['credit_val:sum', 'debit_val:sum'])
+        balanced_ids = [claim.id for claim, credit, debit in totals if abs(credit - debit) < 10]
         je_lines_no_claim = je_mo.search([
             ('account_id', '=', supplier_account_id),
             ('is_posted', '=', True),
-            ('claim_id', 'not in', claim_balanced.ids),
+            ('claim_id', 'not in', balanced_ids),
             ('costcenter_id', 'in', credit_suppliers_ids),
         ], order='due_date DESC')
 
-        for je in self.web_progress_iter(je_lines_no_claim, 'looping ...'):
+        for je in je_lines_no_claim:
             costcenter_id = je.costcenter_id.id
             je_due_date = je.due_date
             account_name = je.account_id.name
@@ -117,30 +117,28 @@ class AbPurchaseReportWizard(models.TransientModel):
                              termination_date, credit_days, due_date,
                              val])
 
-        cr = self._cr
-        credit_suppliers_str = ','.join(map(str, credit_suppliers_ids))
-        if credit_suppliers_str:
-            cr.execute(f"""
+        if credit_suppliers_ids:
+            self.env.cr.execute("""
             SELECT cc.code,cc.name,sum(net_val),acc.name,CURRENT_DATE
                 FROM ab_accounting_je_line je
                 JOIN ab_accounting_je_header jeh on jeh.id = je.header_id
                 JOIN ab_costcenter cc on je.costcenter_id=cc.id
                 JOIN ab_accounting_account_guide acc on je.account_id=acc.id
-                WHERE je.active=True and jeh.is_posted=True and je.account_id = {supplier_account_id} 
+                WHERE je.active=True and jeh.is_posted=True and je.account_id = %s
                 and je.costcenter_id is not null
-                and je.costcenter_id not in ({credit_suppliers_str})
+                and je.costcenter_id <> ALL(%s)
                 group by cc.code,cc.name,acc.name
             UNION ALL 
             SELECT cc.code,cc.name,sum(net_val),acc.name,max(due_date) 
                 FROM ab_accounting_je_line je
                 JOIN ab_costcenter cc on je.costcenter_id=cc.id
                 JOIN ab_accounting_account_guide acc on je.account_id=acc.id
-                WHERE je.active=True and je.account_id = {due_supplier_account_id} 
+                WHERE je.active=True and je.account_id = %s
                 and je.costcenter_id is not null
                 group by cc.code,cc.name,acc.name
-            """)
+            """, (supplier_account_id, credit_suppliers_ids, due_supplier_account_id))
 
-            data = self._cr.fetchall()
+            data = self.env.cr.fetchall()
             for row in data:
                 cc_code = row[0]
                 cc_name = row[1]

@@ -13,7 +13,7 @@
                     <field name="exp_date" optional="show"/>
                     <field name="qty" optional="show"/>
                     <field name="bonus" optional="show"/>
-                    <field name="uom_id" optional="show"/>
+                    <field name="purchase_unit_name" string="Unit" optional="show"/>
                     <field name="price" optional="show"/>
                     <field name="purchase_price" optional="show"/>
                     <field name="line_purchase_price" optional="show"/>
@@ -44,7 +44,12 @@
                             <field name="exp_date"/>
                             <field name="qty"/>
                             <field name="bonus"/>
-                            <field name="uom_id"/>
+                            <field name="uom_id" invisible="1"/>
+                            <field name="purchase_unit_category_id" invisible="1"/>
+                            <field name="purchase_uom_id" string="Unit" invisible="header_status != 'prepending'"
+                                   domain="[('category_id', '=', purchase_unit_category_id), ('active', '=', True)]"
+                                   options="{'no_create': True}" required="not id"/>
+                            <field name="purchase_unit_name" invisible="header_status == 'prepending' and purchase_uom_id"/>
                             <field name="price"/>
                             <field name="purchase_price"/>
                             <field name="line_purchase_price"/>

@@ -135,3 +135,123 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_account_guide__internal_type
 msgid "Internal Type"
 msgstr "نوع الحساب (دفع - قبض - سيولة - ...)"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__branch_receipt_key
+msgid "Branch Receipt Key"
+msgstr "مرجع استلام الفرع"
+
+#. module: ab_purchase
+#: code:addons/ab_purchase/models/ab_purchase_header.py:0
+msgid "Confirm physical receipt in the branch Purchase Receipts window."
+msgstr "أكّد الاستلام الفعلي من نافذة استلام فواتير الشراء في الفرع."
+
+#. module: ab_purchase
+#: code:addons/ab_purchase/models/ab_purchase_header.py:0
+msgid "Only purchase managers can submit invoices for inventory."
+msgstr "يمكن لمديري المشتريات فقط إرسال الفواتير إلى المخزون."
+
+#. module: ab_purchase
+#: code:addons/ab_purchase/models/ab_purchase_header.py:0
+msgid "Purchase quantities and bonuses cannot be negative."
+msgstr "لا يمكن أن تكون كميات المشتريات أو الكميات المجانية سالبة."
+
+#. module: ab_purchase
+#: model:ir.model.constraint,message:ab_purchase.constraint_ab_purchase_header_branch_receipt_key_unique
+msgid "Receipt reference must be unique."
+msgstr "يجب أن يكون مرجع الاستلام فريدًا."
+
+#. module: ab_purchase
+#: code:addons/ab_purchase/models/ab_purchase_header.py:0
+msgid "This invoice is unavailable for receipt."
+msgstr "هذه الفاتورة غير متاحة للاستلام."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_header.py:0
+msgid ""
+"The submitted purchase is locked. Record a correction with a purchase "
+"notice."
+msgstr "فاتورة الشراء المرسلة مقفلة. سجّل التصحيح بإشعار مشتريات."
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__branch_receipt_confirmation
+msgid "Branch Receipt Confirmation"
+msgstr "تأكيد استلام الفرع"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__has_legacy_purchase_units
+msgid "Has Legacy Purchase Units"
+msgstr "يحتوي على وحدات شراء قديمة"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_line.py:0
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_source__purchase_uom_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__purchase_uom_id
+msgid "Purchase Unit"
+msgstr "وحدة الشراء"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_source__purchase_unit_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__purchase_unit_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__purchase_unit_name
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+msgid "Recorded Unit"
+msgstr "الوحدة المسجلة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__purchase_unit_category_id
+msgid "UoM Category"
+msgstr "فئة وحدة القياس"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_line_view_form
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_line_view_tree
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_line_view_form
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_line_view_search
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_line_view_tree
+msgid "Unit"
+msgstr "الوحدة"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_line.py:0
+msgid "Select a product before choosing a purchase unit."
+msgstr "اختر صنفًا قبل تحديد وحدة الشراء."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/purchase_unit.py:0
+msgid ""
+"Select an active purchase unit from the product's packaging category with "
+"one BOX unit."
+msgstr "اختر وحدة شراء نشطة من فئة تعبئة الصنف التي تحتوي على وحدة BOX واحدة."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/purchase_unit.py:0
+msgid "The selected purchase unit has no exact stock equivalent for %s."
+msgstr "لا يوجد مقابل مطابق لوحدة الشراء المختارة في مخزون الصنف %s."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/purchase_unit.py:0
+msgid "The purchase quantity must represent whole physical stock units."
+msgstr "يجب أن تعادل كمية الشراء عددًا صحيحًا من وحدات المخزون الفعلية."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_line.py:0
+#: code:addons/ab_purchase/models/purchase_unit.py:0
+msgid "The purchase unit and stock unit represent different quantities."
+msgstr "وحدة الشراء ووحدة المخزون تمثلان كميتين مختلفتين."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_line.py:0
+#: code:addons/ab_purchase/models/purchase_unit.py:0
+msgid "The unit of a submitted purchase cannot be changed."
+msgstr "لا يمكن تغيير وحدة فاتورة شراء تم إرسالها."

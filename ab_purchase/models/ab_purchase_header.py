@@ -1,8 +1,10 @@
 from datetime import datetime
+from decimal import Decimal
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools.float_utils import float_compare
 import re
+import uuid
 
 
 class AbdinPurchaseHeader(models.Model):
@@ -36,6 +38,66 @@ class AbdinPurchaseHeader(models.Model):
         compute_sudo=True,
         compute='_compute_net_invoice_eq_total_cost')
 
+    branch_receipt_key = fields.Char(copy=False, readonly=True, index=True)
+    branch_receipt_confirmation = fields.Json(readonly=True, copy=False, groups='base.group_system,ab_purchase.group_ab_purchase_manager')
+    _branch_receipt_key_unique = models.Constraint("UNIQUE(branch_receipt_key)", "Receipt reference must be unique.")
+
+    def _uses_store_ledger(self, store):
+        return bool(store and 'native_ledger_origin' in store._fields and store.sudo().native_ledger_origin)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if any(v.get('branch_receipt_confirmation') or v.get('branch_receipt_key') or (v.get('status', 'prepending') != 'prepending' and
+               self._uses_store_ledger(self.env['ab_store'].browse(v.get('store_id')))) for v in vals_list):
+            raise ValidationError(_("Confirm physical receipt in the branch Purchase Receipts window."))
+        return super().create(vals_list)
+
+    def _check_store_receipt_editable(self):
+        pilot = self.sudo().filtered(lambda doc: self._uses_store_ledger(doc.store_id))
+        if pilot:
+            pilot._lock_submission_rows(pilot)
+            if any(pilot.mapped('branch_receipt_key')):
+                raise ValidationError(_("The submitted purchase is locked. Record a correction with a purchase notice."))
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_branch_receipt(self):
+        self._check_store_receipt_editable()
+
+    def write(self, vals):
+        financial_fields = {'supplier_id', 'doc_code', 'doc_date', 'store_id', 'line_ids', 'invoice_type',
+                            'total_extra_discount', 'total_extra_discount_percentage', 'eplus_total_disc_on_inv',
+                            'net_invoice', 'net_tax', 'je_header_id'}
+        if financial_fields.intersection(vals):
+            self._check_store_receipt_editable()
+        if ('branch_receipt_confirmation' in vals or 'branch_receipt_key' in vals or
+                (('status' in vals or 'store_id' in vals) and any(r.branch_receipt_key for r in self)) or
+                ('status' in vals and any(self._uses_store_ledger(r.store_id) for r in self))):
+            raise ValidationError(_("Confirm physical receipt in the branch Purchase Receipts window."))
+        return super().write(vals)
+
+    def _branch_receipt_details(self):
+        self.ensure_one()
+        process = self.env['ab_inventory_process']
+        details = []
+        for line in self.line_ids.sorted('id'):
+            unit = process._store_source_unit(self.store_id, line.source_id)
+            details.append({'line_ref': line.id, 'batch': line.source_id.id, 'expiry': fields.Date.to_string(line.exp_date) or False,
+                            'product': line.product_id.display_name, 'unit': unit.display_name,
+                            'factor': unit.factor, 'qty': line.qty, 'bonus': line.bonus})
+        return {'key': self.branch_receipt_key, 'invoice': self.doc_code, 'store': self.store_id.code,
+                'supplier': self.supplier_id.display_name, 'lines': details}
+
+    def _post_branch_receipt(self, confirmation=None):
+        self.ensure_one()
+        if not self._uses_store_ledger(self.store_id) or self.status != 'pending' or not self.branch_receipt_key or not self.line_ids:
+            raise ValidationError(_("This invoice is unavailable for receipt."))
+        for line in self.line_ids:
+            self.env['ab_inventory_process'].inventory_write(line, line.qty + line.bonus, self.store_id.id, status='saved')
+        values = {'status': 'saved'}
+        if confirmation:
+            values['branch_receipt_confirmation'] = dict(confirmation, at=fields.Datetime.to_string(fields.Datetime.now()))
+        super(AbdinPurchaseHeader, self).write(values)
+
     status = fields.Selection(
         selection=[
             ("prepending", "PrePending"),
@@ -49,6 +111,14 @@ class AbdinPurchaseHeader(models.Model):
 
     invoice_type = fields.Selection(selection=[("medical", "Medical"), ("cosmetics", "Cosmetics"), ("bonus", "Bonus")],
                                     default="medical", required=True)
+    has_legacy_purchase_units = fields.Boolean(compute='_compute_has_legacy_purchase_units')
+
+    @api.depends('status', 'line_ids.purchase_uom_id', 'line_ids.uom_id')
+    def _compute_has_legacy_purchase_units(self):
+        for header in self:
+            header.has_legacy_purchase_units = header.status == 'prepending' and any(
+                line.uom_id and not line.purchase_uom_id for line in header.line_ids)
+
     line_ids = fields.One2many(comodel_name="ab_purchase_line", inverse_name="header_id", required=True)
 
     # eplus fields
@@ -162,6 +232,7 @@ class AbdinPurchaseHeader(models.Model):
                 raise ValidationError(_("Purchase quantities and bonuses must be nonnegative, with a positive total on every line."))
             if not line.product_id or not line.uom_id or line.uom_id not in line.product_id.uom_ids:
                 raise ValidationError(_("Each purchase line must have a product and one of its units of measure."))
+            line.source_id._check_purchase_stock_quantity(line.qty + line.bonus)
         # Retain the existing 0.5 tolerance, compared at the stored precision.
         if float_compare(abs(self.total_cost - self.net_invoice), 0.5, precision_digits=3) > 0:
             raise UserError(
@@ -198,6 +269,18 @@ class AbdinPurchaseHeader(models.Model):
         if self.status != 'prepending':
             raise UserError(_("Only an unsubmitted purchase invoice can be submitted."))
         self._validate_ven_invoice()
+        if self._uses_store_ledger(self.store_id):
+            if not self.line_ids or not (self.env.is_system() or self.env.user.has_group('ab_purchase.group_ab_purchase_manager')):
+                raise ValidationError(_("Only purchase managers can submit invoices for inventory."))
+            process = self.env['ab_inventory_process']
+            for line in self.line_ids:
+                if line.qty < 0 or line.bonus < 0:
+                    raise ValidationError(_("Purchase quantities and bonuses cannot be negative."))
+                unit = process._store_source_unit(self.store_id, line.source_id)
+                amount = Decimal(str(line.qty + line.bonus)) * line.product_id._stock_unit_factor(unit)
+                process._store_amount(process._store_package(self.store_id, line.product_id), amount)
+            super(AbdinPurchaseHeader, self).write({'status': 'pending', 'branch_receipt_key': str(uuid.uuid4())})
+            return True
 
         try:
 

@@ -127,7 +127,7 @@
                                         <field name="product_id" optional="hide"/>
                                         <field name="qty"/>
                                         <field name="bonus"/>
-                                        <field name="uom_id" context="{'uom_only_type': 1}"/>
+                                        <field name="purchase_unit_name" string="Unit"/>
                                         <field name="available_qty"/>
                                         <field name="available_bonus"/>
                                         <field name="price"/>

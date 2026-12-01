@@ -30,7 +30,7 @@
                     <field name="line_taxes_value" optional="show"/>
                     <field name="line_price" optional="show"/>
                     <field name="related_claim_id" optional="show"/>
-                    <field name="uom_id" optional="hide"/>
+                    <field name="purchase_unit_name" string="Unit" optional="hide"/>
                     <field name="eplus_serial" optional="hide"/>
                     <field name="eplus_serial_g_return" optional="hide"/>
                     <field name="last_update_date" optional="hide"/>
@@ -67,7 +67,7 @@
                             <field name="line_taxes_value"/>
                             <field name="unit_cost"/>
                             <field name="unit_taxes_value"/>
-                            <field name="uom_id"/>
+                            <field name="purchase_unit_name" string="Unit"/>
                             <field name="eplus_serial"/>
                             <field name="eplus_serial_g_return"/>
                             <field name="last_update_date"/>
@@ -103,7 +103,7 @@
                     <field name="line_taxes_value"/>
                     <field name="unit_cost"/>
                     <field name="unit_taxes_value"/>
-                    <field name="uom_id"/>
+                    <field name="purchase_unit_name" string="Unit"/>
                     <field name="eplus_serial"/>
                     <field name="eplus_serial_g_return"/>
                 </search>

@@ -113,7 +113,13 @@ class PurchaseNoticeHeader(models.Model):
     #
     def btn_get_all_line_ids(self):
         purchase_source_ids = self.purchase_header_id.line_ids.mapped('source_id.id')
-        source_ids = self.env['ab_product_source_pending'].search([('id', 'in', purchase_source_ids)]).ids
+        store = self.purchase_header_id.store_id
+        if self.env['ab_purchase_header']._uses_store_ledger(store):
+            source_ids = self.env['ab_inventory'].sudo().search([('store_id', '=', store.id), ('status', '=', 'saved'),
+                ('native_source_unit_id', '!=', False), ('model_ref', '=', 'ab_purchase_line'),
+                ('source_id', 'in', purchase_source_ids)]).source_id.ids
+        else:
+            source_ids = self.env['ab_product_source_pending'].search([('id', 'in', purchase_source_ids)]).ids
 
         current_line_ids = self.line_ids.mapped('source_id.id')
         self.write({'line_ids': [(0, 0, {'source_id': source_id})
@@ -150,6 +156,7 @@ class PurchaseNoticeHeader(models.Model):
                 raise ValidationError(_("Every notice line must have a valid purchase source and unit."))
             if line.qty < 0 or line.bonus < 0 or line.qty + line.bonus <= 0:
                 raise ValidationError(_("Notice quantities and bonuses must be nonnegative, with a positive total on every line."))
+            line.source_id._check_purchase_stock_quantity(line.qty + line.bonus)
             inventory = line.last_inventory_id
             if not inventory or not inventory.store_id:
                 raise ValidationError(_("No pending inventory is available for this notice source."))
@@ -173,6 +180,8 @@ class PurchaseNoticeHeader(models.Model):
                 sum(inventory.filtered(lambda move: move.status == 'pending_main').mapped('qty')),
                 sum(inventory.mapped('qty')),
             )
+            if self.env['ab_purchase_header']._uses_store_ledger(self.purchase_header_id.store_id):
+                available_small = sum(inventory.filtered(lambda m: m.status == 'saved' and m.native_source_unit_id).mapped('qty'))
             total_small = line.product_id.qty_to_small(bucket['qty'] + bucket['bonus'], line.uom_id.unit_size)
             prior_lines = self.env['ab_purchase_notice_line'].sudo().search([
                 ('source_id', '=', source_id), ('header_id.status', '=', 'saved'),
@@ -198,7 +207,8 @@ class PurchaseNoticeHeader(models.Model):
                 raise ValidationError(_("Product is returned before."))
             self.inventory_write(line, line.qty + line.bonus,
                                  line.last_inventory_id.store_id.id,
-                                 sign=sign, status='pending_main')
+                                 sign=sign, status=('saved' if self.env['ab_purchase_header']._uses_store_ledger(
+                                     self.purchase_header_id.store_id) else 'pending_main'))
         self.status = 'saved'
 
     def write(self, vals):
