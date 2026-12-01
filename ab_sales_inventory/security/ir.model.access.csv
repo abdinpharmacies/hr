@@ -16,3 +16,6 @@ access_stock_shortage_report,Sold without stock report,model_ab_sales_stock_shor
 access_stock_shortage_admin,Sold without stock administrator,model_ab_sales_stock_shortage,base.group_system,1,0,0,0
 access_stock_reversal_admin,Sales stock reversal administrator,model_ab_sales_stock_reversal,base.group_system,1,0,0,0
 access_native_cancel_wizard_admin,Native sale cancellation wizard,model_ab_sales_native_cancel_wizard,base.group_system,1,1,1,1
+access_shortage_review_group_ab_sales_manager,Review shortage,model_ab_sales_shortage_review,ab_sales.group_ab_sales_manager,1,1,1,1
+access_shortage_review_group_system,Review shortage,model_ab_sales_shortage_review,base.group_system,1,1,1,1
+access_shortage_alloc_manager,Read stock allocations,model_ab_sales_stock_allocation,ab_sales.group_ab_sales_manager,1,0,0,0

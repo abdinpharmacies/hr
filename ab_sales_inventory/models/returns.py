@@ -1,4 +1,5 @@
 import math
+from decimal import Decimal
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
@@ -95,7 +96,7 @@ class NativeReturn(models.Model):
         for line in self.native_origin_id.line_ids:
             returned = self.env['ab_sales_return_line'].search([
                 ('native_origin_line_id', '=', line.id), ('header_id.native_posted', '=', True)])
-            remaining = line.native_stock_qty - sum(returned.mapped('native_stock_qty'))
+            remaining = round(line._return_stock_limit() - sum(returned.mapped('native_stock_qty')), 8)
             factor = line.native_unit_factor
             if remaining <= 0:
                 continue
@@ -171,7 +172,7 @@ class NativeReturn(models.Model):
                 original = line.native_origin_line_id
                 previous = self.env['ab_sales_return_line'].search([
                     ('native_origin_line_id', '=', original.id), ('header_id.native_posted', '=', True)])
-                remaining = original.native_stock_qty - sum(previous.mapped('native_stock_qty'))
+                remaining = round(original._return_stock_limit() - sum(previous.mapped('native_stock_qty')), 8)
                 super(NativeReturnLine, line.sudo().with_context(self._return_records().env.context)).write({
                     'max_returnable_qty': remaining / (original.native_unit_factor * line.uom_id.factor / original.uom_id.factor),
                     'max_returnable_source': remaining / original.native_unit_factor,
@@ -218,8 +219,11 @@ class NativeReturnLine(models.Model):
     def _native_stock_quantity(self):
         self.ensure_one()
         original = self.native_origin_line_id
-        qty = self.qty * original.native_unit_factor * self.uom_id.factor / original.uom_id.factor
-        return qty if original.header_id.native_totals['line_context'][str(original.id)]['is_service'] else original.product_id._validate_stock_quantity(qty)
+        qty = (Decimal(str(self.qty)) * Decimal(str(original.native_unit_factor))
+               * Decimal(str(self.uom_id.factor)) / Decimal(str(original.uom_id.factor)))
+        if original.header_id.native_totals['line_context'][str(original.id)]['is_service']:
+            return float(qty)
+        return original.product_id._validate_stock_quantity(qty.normalize())
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -236,7 +240,7 @@ class NativeReturnLine(models.Model):
                 if not original or original.header_id != header.native_origin_id:
                     raise ValidationError(_('The original sale line must belong to this return invoice.'))
                 previous = self.search([('native_origin_line_id', '=', original.id), ('header_id.native_posted', '=', True)])
-                remaining = original.native_stock_qty - sum(previous.mapped('native_stock_qty'))
+                remaining = round(original._return_stock_limit() - sum(previous.mapped('native_stock_qty')), 8)
                 vals.update(product_id=original.product_id.id, uom_id=original.uom_id.id,
                     sell_price=original.sell_price, source_uom_factor=original.uom_id.factor,
                     qty_sold=original.qty, qty_sold_source=original.qty,
@@ -292,9 +296,10 @@ class NativeReturnUI(models.TransientModel):
     _inherit = 'ab_sales_return_ui_api'
 
     @api.model
-    def _action_payload(self, return_header_id):
-        result = super()._action_payload(return_header_id)
-        if self.env['ab_sales_return_header'].browse(return_header_id).native_origin_id:
+    def _action_payload(self, return_header_id=False, *, sale=None):
+        result = super()._action_payload(return_header_id, sale=sale)
+        native = sale.native_backend if sale else self.env['ab_sales_return_header'].browse(return_header_id).native_origin_id
+        if native:
             result['tag'] = 'ab_sales_inventory.return_ui'
         return result
 

@@ -1,6 +1,6 @@
 {
     'name': 'Abdin Native Sales Inventory',
-    'version': '19.0.1.1.2',
+    'version': '19.0.1.2.0',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'author': 'Abdin Pharmacies',

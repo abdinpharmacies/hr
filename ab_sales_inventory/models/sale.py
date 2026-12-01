@@ -181,9 +181,12 @@ class NativeSale(models.Model):
             ])
             shortages = Shortage.search([
                 ('sale_line_id', '=', line.id),
-                ('state', '=', 'open'),
+                ('state', 'in', ('open', 'resolved')),
             ])
-            allocated = sum(allocations.mapped('qty_smallest'))
+            resolved = allocations.filtered('shortage_id')
+            if round(sum(resolved.mapped('qty_smallest')) - sum(shortages.mapped('resolved_stock_qty')), 8):
+                raise ValidationError(_('The shortage resolution quantities do not match the posted allocations.'))
+            allocated = sum((allocations - resolved).mapped('qty_smallest'))
             shortage = sum(shortages.mapped('shortage_qty_smallest'))
             if allocated != snapshot.get('deducted_qty') or shortage != snapshot.get('shortage_qty'):
                 raise ValidationError(_('The pending native invoice has incomplete stock allocations.'))
@@ -309,7 +312,7 @@ class NativeSale(models.Model):
         ], order='id')
         shortages = self.env['ab_sales_stock_shortage'].sudo().search([
             ('sale_id', '=', self.id),
-            ('state', '=', 'open'),
+            ('state', 'in', ('open', 'resolved')),
         ])
         payments = self.env['ab_sales_native_payment'].sudo().search_count([
             ('sale_id', '=', self.id),
@@ -380,7 +383,11 @@ class NativeSale(models.Model):
                 'native_origin_id': self.id,
                 'origin_header_id': self.id,
             })
-        header.action_load_lines()
+        if header.line_ids:
+            header.check_access('write')
+            header._validate_invoice_return_window(self.id, self.create_date)
+        else:
+            header.action_load_lines()
         return {
             'type': 'ir.actions.act_window',
             'res_model': 'ab_sales_return_header',
@@ -405,6 +412,13 @@ class NativeSaleLine(models.Model):
     native_unit_factor = fields.Float(string='Posted Unit Factor', readonly=True, copy=False, digits=(18, 8))
     native_operation_key = fields.Char(string='Stock Operation Key', readonly=True, copy=False, index=True)
     native_allocations = fields.Json(string='Posted Stock Allocations', readonly=True, copy=False)
+
+    def _return_stock_limit(self):
+        self.ensure_one()
+        if not self.native_shortage_qty:
+            return self.native_stock_qty
+        shortage = self.env['ab_sales_stock_shortage'].sudo().search([('sale_line_id', '=', self.id)], limit=1)
+        return round(self.native_stock_qty + shortage.resolved_stock_qty, 8)
 
     @api.model_create_multi
     def create(self, vals_list):

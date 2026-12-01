@@ -1,3 +1,43 @@
+bc29e8aa | Hossam Elsheikh | 2026-12-01 | ab_sales_inventory: Require a native ledger for native POS operations
+
+Current changes before commit:
+
+- Preserve the selected quantities when reopening a native return draft and recheck the return window.
+- Identify the missing Submit Sales Returns permission when an employee attempts to submit a return.
+- Open the native return screen from the original bill and retain its Send to Cashier workflow after employee login.
+
+Files changed:
+
+- ab_sales_inventory/i18n/ar.po
+- ab_sales_inventory/i18n/ar_001.po
+- ab_sales_inventory/models/backend.py
+- ab_sales_inventory/models/sale.py
+- ab_sales_inventory/models/returns.py
+
+bc29e8aa | Hossam Elsheikh | 2026-12-01 | ab_sales_inventory: Require a native ledger for native POS operations
+
+- Required a native ledger for native POS operations.
+
+Current changes before commit:
+
+- Share the validated stock issue and immutable movement between central reviews and branch confirmations.
+
+- Let sales managers confirm a physical batch for partial or full shortages and see the original quantity, outstanding units and issue history.
+- Keep original bill prices and quantities, reverse all issues on eligible cancellations and return posted units to their original batches and costs.
+
+Files changed:
+
+- ab_sales_inventory/__manifest__.py
+- ab_sales_inventory/changelog.d
+- ab_sales_inventory/i18n/ar.po
+- ab_sales_inventory/i18n/ar_001.po
+- ab_sales_inventory/models/allocation.py
+- ab_sales_inventory/models/returns.py
+- ab_sales_inventory/models/sale.py
+- ab_sales_inventory/security/ir.model.access.csv
+- ab_sales_inventory/security/security_groups.xml
+- ab_sales_inventory/views/native_sales.xml
+
 0687472d | emadco88 | 2026-11-11 | NEW INIT from dev-central19
 
 - Added the native Sales backend and its operator permissions.

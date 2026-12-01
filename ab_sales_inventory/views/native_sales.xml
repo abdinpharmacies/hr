@@ -107,6 +107,8 @@
                 <field name="sold_qty" sum="Sold"/>
                 <field name="deducted_qty" sum="Deducted"/>
                 <field name="shortage_qty" sum="Shortage"/>
+                <field name="outstanding_qty"/>
+                <button name="action_review_shortage" type="object" string="Review shortage" groups="ab_sales.group_ab_sales_manager,base.group_system"/>
                 <field name="reason"/>
                 <field name="reason_details"/>
                 <field name="state" widget="badge"/>
@@ -134,6 +136,24 @@
                     <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
                 </group>
             </search>
+        </field>
+    </record>
+    <record id="shortage_review_form" model="ir.ui.view">
+        <field name="name">ab_sales_shortage_review.form</field>
+        <field name="model">ab_sales_shortage_review</field>
+        <field name="arch" type="xml">
+            <form string="Review shortage">
+                <group><group><field name="store_id"/><field name="product_id"/><field name="uom_id"/>
+                    <field name="unit_price"/><field name="reason"/><field name="reason_details" invisible="not reason_details"/></group>
+                    <group><field name="outstanding_qty"/><field name="candidate_ids" invisible="1"/>
+                    <field name="source_id" domain="[('id', 'in', candidate_ids)]" options="{'no_create': True}" invisible="not outstanding_qty"/>
+                    <field name="expiry"/><field name="available"/><field name="batch_price"/><field name="batch_cost"/>
+                    <field name="quantity" invisible="not outstanding_qty"/><field name="note" invisible="not outstanding_qty"/></group></group>
+                <field name="resolution_ids" readonly="1"><list><field name="create_date"/><field name="resolved_by_id"/>
+                    <field name="source_id"/><field name="sale_qty"/><field name="resolution_note"/><field name="inventory_movement_id"/></list></field>
+                <footer><button name="action_confirm" type="object" class="btn-primary" string="Confirm stock issue" invisible="not outstanding_qty"/>
+                    <button string="Close" special="cancel"/></footer>
+            </form>
         </field>
     </record>
     <record id="stock_shortage_action" model="ir.actions.act_window">

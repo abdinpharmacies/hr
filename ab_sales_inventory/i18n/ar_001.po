@@ -181,6 +181,7 @@ msgstr "غيّر إعداد نظام التشغيل بدلاً من حذفه."
 
 #. module: ab_sales_inventory
 #: model_terms:ir.ui.view,arch_db:ab_sales_inventory.native_cancel_wizard_form
+#: model_terms:ir.ui.view,arch_db:ab_sales_inventory.shortage_review_form
 msgid "Close"
 msgstr "إغلاق"
 
@@ -210,6 +211,7 @@ msgstr "أكمل المبيعات والمرتجعات المفتوحة قبل �
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_allocation__create_uid
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_reversal__create_uid
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_shortage__create_uid
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__create_uid
 msgid "Created by"
 msgstr "أنشئ بواسطة"
 
@@ -221,6 +223,7 @@ msgstr "أنشئ بواسطة"
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_allocation__create_date
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_reversal__create_date
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_shortage__create_date
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__create_date
 msgid "Created on"
 msgstr "تاريخ الإنشاء"
 
@@ -262,6 +265,7 @@ msgstr "كمية المخزون المخصومة"
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_reversal__display_name
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_shortage__display_name
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_ui_api__display_name
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__display_name
 msgid "Display Name"
 msgstr "اسم العرض"
 
@@ -354,6 +358,7 @@ msgstr "تتطلب المرتجعات التاريخية استيراد المع
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_reversal__id
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_shortage__id
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_ui_api__id
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__id
 msgid "ID"
 msgstr "المعرف"
 
@@ -382,6 +387,7 @@ msgstr "النوع"
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_allocation__write_uid
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_reversal__write_uid
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_shortage__write_uid
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__write_uid
 msgid "Last Updated by"
 msgstr "آخر تحديث بواسطة"
 
@@ -393,6 +399,7 @@ msgstr "آخر تحديث بواسطة"
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_allocation__write_date
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_reversal__write_date
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_shortage__write_date
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__write_date
 msgid "Last Updated on"
 msgstr "تاريخ آخر تحديث"
 
@@ -687,6 +694,7 @@ msgstr "لا يمكن حذف تخصيصات المخزون المرحلة."
 #. module: ab_sales_inventory
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_shortage__product_id
 #: model_terms:ir.ui.view,arch_db:ab_sales_inventory.stock_shortage_search
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__product_id
 msgid "Product"
 msgstr "المنتج"
 
@@ -722,11 +730,13 @@ msgstr "الكمية بأصغر وحدة"
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_native_cancel_wizard__reason
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_shortage__reason
 #: model_terms:ir.ui.view,arch_db:ab_sales_inventory.stock_shortage_search
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__reason
 msgid "Reason"
 msgstr "السبب"
 
 #. module: ab_sales_inventory
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_shortage__reason_details
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__reason_details
 msgid "Reason Details"
 msgstr "تفاصيل السبب"
 
@@ -901,6 +911,8 @@ msgstr "لا يمكن حذف المدفوعات والمبالغ المرتجع�
 
 #. module: ab_sales_inventory
 #: model_terms:ir.ui.view,arch_db:ab_sales_inventory.stock_shortage_list
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__shortage_id
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_allocation__shortage_id
 msgid "Shortage"
 msgstr "النقص"
 
@@ -1050,6 +1062,7 @@ msgstr "خطأ في الجرد"
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_allocation__store_id
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_reversal__store_id
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_shortage__store_id
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__store_id
 msgid "Store"
 msgstr "الفرع"
 
@@ -1262,6 +1275,7 @@ msgstr "معامل الوحدة"
 #. module: ab_sales_inventory
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_allocation__unit_price
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_shortage__unit_price
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__unit_price
 msgid "Unit Price"
 msgstr "سعر الوحدة"
 
@@ -1278,6 +1292,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_allocation__uom_id
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_reversal__uom_id
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_shortage__uom_id
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__uom_id
 msgid "Uom"
 msgstr "وحدة القياس"
 
@@ -1399,3 +1414,148 @@ msgstr "بند المبيعات"
 
 #~ msgid "The stock unit mapping changed after bill submission."
 #~ msgstr "تغير ربط وحدة المخزون بعد تقديم الفاتورة."
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__available
+msgid "Available in sale unit"
+msgstr "المتاح بوحدة البيع"
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__batch_cost
+msgid "Batch cost per sale unit"
+msgstr "تكلفة الدفعة لوحدة البيع"
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__batch_price
+msgid "Batch price per sale unit"
+msgstr "سعر الدفعة لوحدة البيع"
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__candidate_ids
+msgid "Candidate"
+msgstr "الدفعات المتاحة"
+
+#. module: ab_sales_inventory
+#: model_terms:ir.ui.view,arch_db:ab_sales_inventory.shortage_review_form
+msgid "Confirm stock issue"
+msgstr "تأكيد صرف المخزون"
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__expiry
+msgid "Expiry"
+msgstr "تاريخ الصلاحية"
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/allocation.py:0
+msgid "Only sales managers can resolve stock shortages."
+msgstr "تقتصر تسوية العجز على مديري المبيعات."
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__outstanding_qty
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_shortage__outstanding_qty
+msgid "Outstanding"
+msgstr "العجز المتبقي"
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__note
+msgid "Physical verification"
+msgstr "تفاصيل التحقق الفعلي"
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__quantity
+msgid "Quantity to resolve"
+msgstr "الكمية المراد تسويتها"
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/allocation.py:0
+msgid "Record how the physical batch was verified."
+msgstr "سجّل كيفية التحقق من الدفعة المصروفة فعلياً."
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/allocation.py:0
+msgid "Reopen the review to change its shortage."
+msgstr "افتح مراجعة جديدة لتغيير العجز المحدد."
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_allocation__resolution_note
+msgid "Resolution Note"
+msgstr "ملاحظة التسوية"
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__resolution_ids
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_shortage__resolution_ids
+msgid "Resolution history"
+msgstr "سجل التسويات"
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields.selection,name:ab_sales_inventory.selection__ab_sales_stock_shortage__state__resolved
+msgid "Resolved"
+msgstr "تمت التسوية"
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_allocation__resolved_by_id
+msgid "Resolved By"
+msgstr "مسؤول التسوية"
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_stock_shortage__resolved_stock_qty
+msgid "Resolved in stock units"
+msgstr "الكمية المسوّاة بوحدات المخزون"
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/allocation.py:0
+#: model:ir.model,name:ab_sales_inventory.model_ab_sales_shortage_review
+#: model_terms:ir.ui.view,arch_db:ab_sales_inventory.shortage_review_form
+#: model_terms:ir.ui.view,arch_db:ab_sales_inventory.stock_shortage_list
+msgid "Review shortage"
+msgstr "مراجعة العجز"
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__reviewed_qty
+msgid "Reviewed Qty"
+msgstr "الكمية عند المراجعة"
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/allocation.py:0
+msgid ""
+"The quantity exceeds the outstanding shortage or available batch stock."
+msgstr "تتجاوز الكمية العجز المتبقي أو مخزون الدفعة المتاح."
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/allocation.py:0
+msgid "The shortage belongs to another company."
+msgstr "يتبع العجز شركة أخرى."
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/allocation.py:0
+msgid "The shortage changed. Reopen the review."
+msgstr "تغيّر العجز. افتح المراجعة مجدداً."
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/sale.py:0
+msgid ""
+"The shortage resolution quantities do not match the posted allocations."
+msgstr "كميات تسوية العجز لا تطابق كميات الصرف المرحّلة."
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_shortage_review__source_id
+msgid "Verified batch"
+msgstr "الدفعة التي تم التحقق منها"
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/backend.py:0
+msgid ""
+"Your POS role or custom employee permissions must allow Submit Sales "
+"Returns."
+msgstr ""
+"يجب تفعيل صلاحية «إرسال مرتجعات المبيعات» في دور نقطة البيع أو في صلاحيات "
+"الموظف المخصصة."
