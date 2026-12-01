@@ -1,37 +1,36 @@
-from unittest import SkipTest
-
+from odoo.addons.ab_sales.tests import catalog_unit_values
 from odoo.tests.common import TransactionCase
 
 
 class TestAbSalesPromoMarker(TransactionCase):
-    def setUp(self):
-        super().setUp()
-        self.Product = self.env["ab_product"].sudo().with_context(active_test=False)
-        self.Program = self.env["ab_promo_program"].sudo()
-        self.env.cr.execute(
-            """
-                SELECT id, uom_id
-                 FROM ab_product
-                 WHERE eplus_serial IS NOT NULL
-                   AND uom_id IS NOT NULL
-                   AND active IS TRUE
-                 LIMIT 4
-            """
-        )
-        product_rows = self.env.cr.fetchall()
-        if len(product_rows) < 4:
-            raise SkipTest("Need at least four existing products with E-Plus serials and UoM.")
-        product_ids = [row[0] for row in product_rows]
-        self.product_uom_by_id = {row[0]: row[1] for row in product_rows}
-        (
-            self.trigger_product,
-            self.reward_product,
-            self.scope_product,
-            self.unrelated_product,
-        ) = self.Product.browse(product_ids)
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.Program = cls.env["ab_promo_program"]
+        cls.sponsor = cls.env["ab_costcenter"].create({
+            "name": "Marker test sponsor", "code": "1-PROMO-MARKER",
+        })
+        category = cls.env["ab_product_uom_category"].create({"name": "Marker test units"})
+        cls.unit = cls.env["ab_product_uom"].create({
+            "name": "Piece", "category_id": category.id, "factor": 1,
+        })
+        packages = catalog_unit_values(cls.env)
+        products = cls.env["ab_product"].create([
+            {
+                **packages,
+                "product_card_id": cls.env["ab_product_card"].create({"name": name}).id,
+                "code": f"MARKER-{number}",
+                "eplus_serial": 99000000 + number,
+                "uom_category_id": category.id,
+                "uom_id": cls.unit.id,
+            }
+            for number, name in enumerate(("Trigger", "Reward", "Scope", "Unrelated"), start=1)
+        ])
+        cls.trigger_product, cls.reward_product, cls.scope_product, cls.unrelated_product = products
 
     def _create_program(self, **vals):
         base_vals = {
+            "compensation_company_id": self.sponsor.id,
             "name": vals.pop("name", "Promo Marker Program"),
             "apply_disc_on": vals.pop("apply_disc_on", "on_order"),
             "disc_percent": vals.pop("disc_percent", 10.0),
@@ -47,7 +46,7 @@ class TestAbSalesPromoMarker(TransactionCase):
                 "product_id": product.id,
                 "qty_str": "1",
                 "sell_price": 1.0,
-                "uom_id": self.product_uom_by_id[product.id],
+                "uom_id": self.unit.id,
             }))
         header = self.env["ab_sales_header"].new({
             "description": description,

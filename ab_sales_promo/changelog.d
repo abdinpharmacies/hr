@@ -1,3 +1,45 @@
+0687472d | emadco88 | 2026-11-11 | NEW INIT from dev-central19
+
+- Included POS promotions and promotion-aware returns from central.
+
+Files changed:
+
+- ab_sales_promo/__init__.py
+- ab_sales_promo/__manifest__.py
+- ab_sales_promo/changelog.d
+- ab_sales_promo/i18n/ar.po
+- ab_sales_promo/i18n/ar_001.po
+- ab_sales_promo/models/__init__.py
+- ab_sales_promo/models/ab_sales_header_promo_inherit.py
+- ab_sales_promo/models/ab_sales_pos_api_promo.py
+- ab_sales_promo/models/ab_sales_return_promo.py
+- ab_sales_promo/security/ir.model.access.csv
+- ab_sales_promo/static/src/pos/pos_action_promo_inherit.xml
+- ab_sales_promo/static/src/pos/pos_action_promo_net_patch.js
+- ab_sales_promo/static/src/pos/pos_action_promo_patch.js
+- ab_sales_promo/static/src/pos/pos_promo_panel.js
+- ab_sales_promo/static/src/pos/pos_promo_panel.scss
+- ab_sales_promo/static/src/pos/pos_promo_panel.xml
+- ab_sales_promo/tests/__init__.py
+- ab_sales_promo/tests/test_ab_sales_promo_marker.py
+- ab_sales_promo/tests/test_ab_sales_return_promo.py
+- ab_sales_promo/tests/test_ab_sales_specific_promo.py
+- ab_sales_promo/views/ab_sales_header_promo_inherit.xml
+- ab_sales_promo/views/menus.xml
+
+Current changes before commit:
+
+- Provide a promotion sponsor and package units in the sales promotion fixtures.
+- Exercise marker eligibility with four test products and trace returns through the original promoted sale.
+
+Files changed:
+
+- ab_sales_promo/changelog.d
+- ab_sales_promo/tests/test_ab_sales_promo_marker.py
+- ab_sales_promo/tests/test_ab_sales_return_promo.py
+- ab_sales_promo/tests/test_ab_sales_specific_promo.py
+
+
 commit f9ebc42
 Author: hager yasser
 Date:   Sun Aug 16 2026

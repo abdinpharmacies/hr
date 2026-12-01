@@ -1,6 +1,7 @@
 import base64
 
 from odoo.exceptions import ValidationError
+from odoo.addons.ab_sales.tests import catalog_unit_values
 from odoo.tests.common import TransactionCase
 
 
@@ -23,6 +24,7 @@ class TestAbSalesSpecificPromo(TransactionCase):
         trigger_card = self.env["ab_product_card"].sudo().create({"name": "Promo Trigger"})
         discount_card = self.env["ab_product_card"].sudo().create({"name": "Promo Discount"})
         self.trigger_product = self.env["ab_product"].sudo().create({
+            **catalog_unit_values(self.env),
             "product_card_id": trigger_card.id,
             "code": "PROMO-TRG",
             "default_price": 10.0,
@@ -30,13 +32,16 @@ class TestAbSalesSpecificPromo(TransactionCase):
             "uom_id": self.uom.id,
         })
         self.discount_product = self.env["ab_product"].sudo().create({
+            **catalog_unit_values(self.env),
             "product_card_id": discount_card.id,
             "code": "PROMO-DSC",
             "default_price": 2.0,
             "uom_category_id": self.uom_category.id,
             "uom_id": self.uom.id,
         })
+        company = self.env["ab_costcenter"].create({"name": "Promo sponsor", "code": "1-PROMO-TEST"})
         self.program = self.env["ab_promo_program"].sudo().create({
+            "compensation_company_id": company.id,
             "name": "Specific Product Promo",
             "apply_disc_on": "specific_products",
             "rule_min_qty": 2,

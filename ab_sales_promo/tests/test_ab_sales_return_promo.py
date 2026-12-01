@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from odoo.tests.common import TransactionCase
@@ -7,6 +8,11 @@ class TestAbSalesReturnPromo(TransactionCase):
     def setUp(self):
         super().setUp()
         self.return_header = self.env["ab_sales_return_header"].new({})
+        source = SimpleNamespace(_fields={"applied_program_ids": True}, applied_program_ids=True,
+                                 contract_promotion_pricing=False)
+        lookup = patch.object(type(self.return_header), "_return_router_get_source_header", return_value=source)
+        lookup.start()
+        self.addCleanup(lookup.stop)
 
     def test_compute_totals_uses_repriced_refund_value(self):
         with patch.object(
