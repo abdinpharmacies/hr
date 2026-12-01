@@ -72,6 +72,7 @@ class AbdinProductsSource(models.Model):
         ids = self._name_search(value or '', operator=operator, limit=None)
         return [('id', 'in', ids)]
 
+    @api.depends('purchase_price', 'extra_discount_percentage', 'unit_taxes_value')
     def _compute_unit_cost(self):
         for rec in self:
             discount_percent = rec.extra_discount_percentage / 100
