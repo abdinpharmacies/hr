@@ -191,17 +191,13 @@ class AbEcommerceStorefrontShop(WebsiteSale):
                 for variant in variants:
                     first_variants.setdefault(variant.product_tmpl_id.id, variant.id)
                 variants = variants.browse(first_variants.values())
-                quantities_by_variant = variants._compute_quantities_dict(
-                    variants.env.context.get('lot_id'), variants.env.context.get('owner_id'),
-                    variants.env.context.get('package_id'), variants.env.context.get('from_date'),
-                    variants.env.context.get('to_date'),
-                )
+                quantities_by_variant = variants._ab_catalog_free_quantities()
                 held = request.env["ab_storefront_cart_hold"]._quantities(
                     variants, website.company_id, warehouse, exclude_order,
                 )
                 for template in batch:
                     variant_id = first_variants.get(template.id)
-                    free_quantity = quantities_by_variant.get(variant_id, {}).get('free_qty', 0)
+                    free_quantity = quantities_by_variant.get(variant_id, 0)
                     if free_quantity - held.get(variant_id, 0) <= 0:
                         sold_out_ids.add(template.id)
         return products.filtered(lambda product: product.id not in sold_out_ids)

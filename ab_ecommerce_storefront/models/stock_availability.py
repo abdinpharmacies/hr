@@ -1,9 +1,36 @@
-from odoo import _, models
+from odoo import _, fields, models
 from odoo.exceptions import ValidationError
 
 
 class ProductProduct(models.Model):
     _inherit = "product.product"
+
+    def _ab_catalog_free_quantities(self):
+        context = self.env.context
+        if (
+            'bom_ids' in self._fields or 'use_expiration_date' in self._fields
+            or any(key in context for key in (
+                'lot_id', 'owner_id', 'owners', 'package_id', 'from_date', 'to_date',
+                'with_expiration', 'suggest_based_on', 'suggest_days',
+            ))
+        ):
+            return {
+                product_id: quantities['free_qty']
+                for product_id, quantities in self._compute_quantities_dict(
+                    context.get('lot_id'), context.get('owner_id'), context.get('package_id'),
+                    context.get('from_date'), context.get('to_date'),
+                ).items()
+            }
+        domain, _incoming, _outgoing = self._get_domain_locations()
+        domain = fields.Domain(domain) & fields.Domain('product_id', 'in', self.ids)
+        rows = self.env['stock.quant'].with_context(active_test=False)._read_group(
+            domain, ['product_id'], ['quantity:sum', 'reserved_quantity:sum'],
+        )
+        self.fetch(['uom_id'])
+        return {
+            product.id: product.uom_id.round(quantity - reserved)
+            for product, quantity, reserved in rows
+        }
 
     def _get_ab_website_available_qty(self):
         quantity = super()._get_ab_website_available_qty()

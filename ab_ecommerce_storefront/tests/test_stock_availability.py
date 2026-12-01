@@ -411,6 +411,33 @@ class TestStorefrontStockAvailability(TransactionCase):
             )
         self.assertFalse(visible)
 
+    def test_catalog_free_quantity_matches_reserved_native_stock(self):
+        self.order(3.0).action_confirm()
+        product = self.product.with_context(warehouse_id=self.warehouse.id)
+        self.assertEqual(product._ab_catalog_free_quantities()[product.id], 7.0)
+        self.assertEqual(product._ab_catalog_free_quantities()[product.id], product.free_qty)
+        other = self.env['stock.warehouse'].create({
+            'name': 'Catalog isolated warehouse', 'code': 'CIW', 'company_id': self.company.id,
+        })
+        self.assertEqual(product.with_context(warehouse_id=other.id)._ab_catalog_free_quantities().get(product.id, 0), 0)
+
+    def test_catalog_free_quantity_preserves_rounding(self):
+        self.env['stock.quant'].with_context(inventory_mode=True).create({
+            'product_id': self.product.id, 'location_id': self.warehouse.lot_stock_id.id,
+            'inventory_quantity': 0.004,
+        }).action_apply_inventory()
+        product = self.product.with_context(warehouse_id=self.warehouse.id)
+        self.assertEqual(product._ab_catalog_free_quantities().get(product.id, 0), product.free_qty)
+
+    def test_catalog_historical_quantity_uses_native_calculation(self):
+        product = self.product.with_context(warehouse_id=self.warehouse.id, to_date='2000-01-01')
+        self.assertEqual(product._ab_catalog_free_quantities().get(product.id, 0), product.free_qty)
+
+    def test_public_cannot_read_catalog_quantities_directly(self):
+        product = self.product.with_user(self.website.user_id).with_context(warehouse_id=self.warehouse.id)
+        with self.assertRaises(AccessError):
+            product._ab_catalog_free_quantities()
+
     def test_catalog_keeps_native_first_variant_selection(self):
         attribute = self.env['product.attribute'].create({'name': 'Catalog size'})
         values = self.env['product.attribute.value'].create([

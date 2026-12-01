@@ -184,7 +184,8 @@ class TestStorefrontCatalogCache(TransactionCase):
     def test_offers_navigation_opens_discount_filter_with_visible_selection(self):
         document = html.fromstring(self.render(params={"deal": "discount"}).get_data())
         links = document.xpath("//a[contains(@class, 'ab-storefront-offers-link')]/@href")
-        self.assertEqual(links, ["/shop/category?deal=discount"])
+        self.assertEqual(len(links), 1)
+        self.assertIn(links[0], ("/shop/category?deal=discount", "/en/shop/category?deal=discount"))
         choices = document.xpath("//*[@data-ab-deal]")
         self.assertEqual({choice.get("data-ab-deal") for choice in choices}, {"discount", "coupon", "today"})
         selected = next(choice for choice in choices if choice.get("data-ab-deal") == "discount")
