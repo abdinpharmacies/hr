@@ -50,6 +50,7 @@ export async function refreshPosBalances(orm, rows, storeId, productKey, isCurre
             store_id: storeId,
             product_ids: [...new Set(productIds.values())],
             include_sync_metadata: true,
+            ...(onInventory && {context: {pos_line_inventory: true}}),
         });
     } catch {
         // Network/RPC failures have the same display meaning as unavailable SQL.

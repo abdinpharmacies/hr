@@ -1038,7 +1038,6 @@ msgstr "إنشاء"
 msgid "Store"
 msgstr "الفرع"
 
-
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/add_products/product_card.xml:0
@@ -1809,3 +1808,112 @@ msgstr "المخزن %s غير مسموح به للمبيعات."
 msgid "The selected store is not in the replica Allowed Sales Stores."
 msgstr ""
 "المخزن المحدد غير موجود ضمن مخازن المبيعات المسموح بها للنسخة المتماثلة."
+
+#. module: ab_sales
+#~ msgid "Awaiting central confirmation"
+#~ msgstr "بانتظار تأكيد النظام المركزي"
+
+#. module: ab_sales
+#~ msgid "Batch"
+#~ msgstr "الدفعة"
+
+#. module: ab_sales
+#~ msgid "Bonus"
+#~ msgstr "البونص"
+
+#. module: ab_sales
+#. odoo-python
+#~ msgid "Branch synchronization is required to receive purchases."
+#~ msgstr "يجب تفعيل مزامنة الفرع لاستلام المشتريات."
+
+#. module: ab_sales
+#~ msgid "Confirm Receipt"
+#~ msgstr "تأكيد الاستلام"
+
+#. module: ab_sales
+#~ msgid "Confirmed At"
+#~ msgstr "وقت التأكيد"
+
+#. module: ab_sales
+#~ msgid "Confirmed by"
+#~ msgstr "أكّد الاستلام"
+
+#. module: ab_sales
+#~ msgid "Expiry"
+#~ msgstr "تاريخ الصلاحية"
+
+#. module: ab_sales
+#. odoo-javascript
+#~ msgid "Invoice"
+#~ msgstr "الفاتورة"
+
+#. module: ab_sales
+#~ msgid "Line"
+#~ msgstr "البنود"
+
+#. module: ab_sales
+#~ msgid "Line Ref"
+#~ msgstr "مرجع البند"
+
+#. module: ab_sales
+#~ msgid "No longer available"
+#~ msgstr "لم تعد متاحة"
+
+#. module: ab_sales
+#. odoo-javascript
+#~ msgid "Product"
+#~ msgstr "الصنف"
+
+#. module: ab_sales
+#~ msgid "Purchase Receipt"
+#~ msgstr "استلام فاتورة شراء"
+
+#. module: ab_sales
+#~ msgid "Purchase Receipt Line"
+#~ msgstr "بند استلام فاتورة الشراء"
+
+#. module: ab_sales
+#~ msgid "Purchase Receipts"
+#~ msgstr "استلام فواتير الشراء"
+
+#. module: ab_sales
+#: model:res.groups,name:ab_sales.group_purchase_receiver
+msgid "Purchase Receiver"
+msgstr "مسؤول استلام المشتريات"
+
+#. module: ab_sales
+#. odoo-javascript
+#~ msgid "Quantity"
+#~ msgstr "الكمية"
+
+#. module: ab_sales
+#~ msgid "Ready to receive"
+#~ msgstr "جاهزة للاستلام"
+
+#. module: ab_sales
+#~ msgid "Receipt"
+#~ msgstr "استلام"
+
+#. module: ab_sales
+#~ msgid "Receipt Key"
+#~ msgstr "مرجع الاستلام"
+
+#. module: ab_sales
+#~ msgid "Received"
+#~ msgstr "تم الاستلام"
+
+#. module: ab_sales
+#~ msgid "Refresh Receipts"
+#~ msgstr "تحديث فواتير الاستلام"
+
+#. module: ab_sales
+#~ msgid "Supplier"
+#~ msgstr "المورد"
+
+#. module: ab_sales
+#~ msgid "This receipt version already exists."
+#~ msgstr "هذه النسخة من مستند الاستلام موجودة بالفعل."
+
+#. module: ab_sales
+#~ msgid "Unit"
+#~ msgstr "الوحدة"

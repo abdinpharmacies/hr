@@ -3458,11 +3458,12 @@ class AbSalesPosAction extends Component {
                 base_sell_price: defaultPrice,
             };
             bill.lines.push(line);
-            this.loadLineDetails(line);
+            const addedLine = bill.lines.at(-1);
+            this.loadLineDetails(addedLine);
             this._recomputeBill(bill);
             this.schedulePromoRefresh(bill);
             this.scheduleLinePosBalanceRefresh(bill);
-            return line;
+            return addedLine;
         }
     }
 
@@ -4306,7 +4307,8 @@ class AbSalesPosAction extends Component {
                 store_id: storeId,
                 product_id: line.product_id,
             });
-            if (!this.billEditable(bill) || this.currentBill !== bill || !bill.lines.includes(line)) return;
+            if (!this.billEditable(bill) || this.currentBill !== bill ||
+                bill.header.store_id !== storeId || !bill.lines.includes(line)) return;
             line.balance = details.balance || 0;
             const totalBalance = Number.isFinite(details?.total_balance)
                 ? details.total_balance
@@ -4344,7 +4346,8 @@ class AbSalesPosAction extends Component {
             if (line.default_uom_id && line.default_uom_factor > 0) {
                 this._uomFactorCache.set(line.default_uom_id, line.default_uom_factor);
             }
-            const shouldSyncPrice = !line.uom_id || line.uom_id === defaultUomId || !line.base_sell_price;
+            const shouldSyncPrice = (!line.uom_id || line.uom_id === defaultUomId) &&
+                line.sell_price === line.default_sell_price;
             if (shouldSyncPrice && Number.isFinite(details.sell_price)) {
                 line.sell_price = details.sell_price;
                 line.sell_price_str = String(details.sell_price);

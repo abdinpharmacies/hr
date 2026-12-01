@@ -11,6 +11,7 @@
         'data/pos_draft_limit.xml',
         'data/pos_draft_cleanup.xml',
         'security/groups_sales.xml',
+        'security/purchase_receipts.xml',
         'security/rules_sales.xml',
         'security/ir.model.access.csv',
         'views/menus.xml',

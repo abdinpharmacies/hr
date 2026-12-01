@@ -1,0 +1,7 @@
+<odoo>
+    <record id="group_purchase_receiver" model="res.groups">
+        <field name="name">Purchase Receiver</field>
+        <field name="privilege_id" ref="privilege_ab_sales"/>
+        <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+    </record>
+</odoo>
