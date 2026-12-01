@@ -4,6 +4,7 @@
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'author': 'Abdin Pharmacies',
+    'developer': 'Alhassan Hossny',
     'application': True,
     'depends': ['base', 'ab_hr', 'ab_customer', 'ab_contract', 'ab_product', 'ab_store',
                 'abdin_et', 'ab_widgets', 'mail', 'ab_eplus_connect'],

@@ -2,11 +2,9 @@
 
 import ipaddress
 import logging
-import warnings
 from urllib.parse import urlparse
 
 import requests
-from urllib3.exceptions import InsecureRequestWarning
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
@@ -166,13 +164,10 @@ class AbSalesBranchRpcConfig(models.Model):
         if not secret:
             raise UserError(_('Enroll a branch API credential first.'))
         try:
-            with warnings.catch_warnings():
-                warnings.simplefilter('ignore', InsecureRequestWarning)
-                response = requests.post(
-                    '%s/json/2/%s/%s' % (self.rpc_url, model, method), json=values,
-                    headers={'Authorization': 'bearer ' + secret, 'X-Odoo-Database': self.rpc_db},
-                    # Accept branch certificates without CA or hostname verification.
-                    timeout=int(self.connection_timeout), allow_redirects=False, verify=False)
+            response = requests.post(
+                '%s/json/2/%s/%s' % (self.rpc_url, model, method), json=values,
+                headers={'Authorization': 'bearer ' + secret, 'X-Odoo-Database': self.rpc_db},
+                timeout=int(self.connection_timeout), allow_redirects=False, verify=True)
         except requests.RequestException:
             raise UserError(_('The branch connection failed. Check its network address and availability.')) from None
         try:
