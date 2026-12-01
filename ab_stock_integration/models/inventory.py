@@ -1,11 +1,21 @@
 from psycopg2.errors import UniqueViolation
 
 from odoo import api, fields, models, _
-from odoo.exceptions import AccessError, ConcurrencyError
+from odoo.exceptions import AccessError, ConcurrencyError, ValidationError
 
 
 class InventoryProcess(models.AbstractModel):
     _inherit = 'ab_inventory_process'
+
+    @api.model
+    def _supports_native_stock(self, store_id=None):
+        return (self.env['ab_product_source']._fields['uom_id'].comodel_name == 'ab_product_uom'
+                and callable(getattr(self, 'get_source_balances', None)))
+
+    @api.model
+    def _require_native_stock(self, store_id=None):
+        if not self._supports_native_stock(store_id):
+            raise ValidationError(_("Native inventory requires the converted stock ledger and product units."))
 
     @api.model
     def _check_store(self, store_id):

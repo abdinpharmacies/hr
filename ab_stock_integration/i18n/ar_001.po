@@ -260,3 +260,10 @@ msgstr "اختر وحدة نشطة من فئة وحدات المنتج."
 #: code:addons/ab_stock_integration/models/product.py:0
 msgid "The product requires one active reference unit with factor 1."
 msgstr "يتطلب المنتج وحدة مرجعية نشطة واحدة بمعامل 1."
+
+#. module: ab_stock_integration
+#. odoo-python
+#: code:addons/ab_stock_integration/models/inventory.py:0
+msgid ""
+"Native inventory requires the converted stock ledger and product units."
+msgstr "يتطلب المخزون الأصلي ترحيل سجل المخزون ووحدات قياس الأصناف."
