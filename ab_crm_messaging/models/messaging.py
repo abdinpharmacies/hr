@@ -6,7 +6,8 @@ from hashlib import sha256
 from uuid import uuid4
 
 from odoo import api, fields, models, _
-from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tools import SQL
+from odoo.exceptions import AccessError, ConcurrencyError, LockError, UserError, ValidationError
 from odoo.addons.ab_crm_core.models.core import _INTERNAL
 
 _MUTATION = ContextVar('ab_messaging_mutation', default=False)
@@ -100,6 +101,18 @@ class Account(models.Model):
                 _('Account mapping is immutable. Archive the account to replace it.')
             )
         return super().write(values)
+
+    def _lock_eligibility(self):
+        if not self:
+            return
+        self.ensure_one()
+        self.check_access('read')
+        rows = self.env.execute_query(SQL(
+            'SELECT id FROM %s WHERE id = %s FOR SHARE SKIP LOCKED',
+            SQL.identifier(self._table), self.id,
+        ))
+        if not rows:
+            raise LockError(_('The conversation is busy. Please try again.'))
 
     def _queue_eligibility(self, conversation):
         self.ensure_one()
@@ -250,7 +263,7 @@ class Message(models.Model):
                     _('Configure a messaging account before approving replies.')
                 )
             account._authorize('read')
-            account.lock_for_update()
+            account._lock_eligibility()
             deadline = account._eligible_message(message)
             mapped.append((message, account, deadline))
         result = super().action_approve()
@@ -478,7 +491,7 @@ class MessagingAPI(models.AbstractModel):
     _name = 'ab_crm_messaging_api'
     _description = 'Messaging Gateway API'
 
-    def _account(self, account_code, provider_account):
+    def _account(self, account_code, provider_account, *, exclusive=True):
         user = self.env.user
         if (
             not user.has_group('ab_crm_messaging.group_service')
@@ -501,7 +514,13 @@ class MessagingAPI(models.AbstractModel):
             or user not in account.branch_id.sudo().user_ids
         ):
             raise AccessError(_('The messaging account is not authorized.'))
-        account.lock_for_update()
+        try:
+            if exclusive:
+                account.lock_for_update()
+            else:
+                account._lock_eligibility()
+        except LockError:
+            raise ConcurrencyError('Concurrent messaging account operation') from None
         return account
 
     def _operation(self, account, token, attempt):
@@ -708,7 +727,7 @@ class MessagingAPI(models.AbstractModel):
 
     @api.model
     def lease_outgoing(self, account_code, provider_account):
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         if (
             not account.active
             or not account.enabled
@@ -735,6 +754,8 @@ class MessagingAPI(models.AbstractModel):
         )
         if not operation:
             return False
+        if not operation.try_lock_for_update():
+            return False
         operation._change(
             {
                 'state': 'leased',
@@ -758,7 +779,7 @@ class MessagingAPI(models.AbstractModel):
     def acknowledge_receipt(
         self, account_code, provider_account, token, attempt, lease, receipt
     ):
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         operation = self._operation(account, token, attempt)
         if not isinstance(receipt, str) or not 1 <= len(receipt) <= 128:
             raise ValidationError(_('Invalid durable receipt.'))
@@ -777,7 +798,7 @@ class MessagingAPI(models.AbstractModel):
 
     @api.model
     def authorize_send(self, account_code, provider_account, token, attempt, receipt):
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         operation = self._operation(account, token, attempt)
         return bool(
             account.active
@@ -800,7 +821,7 @@ class MessagingAPI(models.AbstractModel):
         reference='',
         error='none',
     ):
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         operation = self._operation(account, token, attempt)
         if (
             not operation.receipt

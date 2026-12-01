@@ -1,6 +1,8 @@
 from datetime import timedelta
 from uuid import uuid4
 
+from psycopg2.errors import UniqueViolation
+
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ConcurrencyError, LockError, ValidationError
 from odoo.addons.ab_crm_core.models.core import _INTERNAL
@@ -58,7 +60,6 @@ class Conversation(models.Model):
                 or account._queue_eligibility(self)[0]
                 or account.branch_id != self.branch_id or account.company_id != self.company_id):
             return
-        self.lock_for_update()
         event = self.env['ab_crm_messaging_event'].search([
             ('account_id', '=', account.id), ('message_id.conversation_id', '=', self.id),
             ('message_id.id', '<=', message.id), ('message_id.direction', '=', 'in'),
@@ -76,11 +77,18 @@ class Conversation(models.Model):
             return
         token = _INTERNAL.set(True)
         try:
-            receipts.create({
-                'account_id': account.id, 'message_id': event.message_id.id,
-                'branch_id': self.branch_id.id, 'company_id': self.company_id.id,
-                'employee_id': employee.id, 'actor_id': self.env.uid,
-            })
+            try:
+                with self.env.cr.savepoint():
+                    receipt = receipts.create({
+                        'account_id': account.id, 'message_id': event.message_id.id,
+                        'branch_id': self.branch_id.id, 'company_id': self.company_id.id,
+                        'employee_id': employee.id, 'actor_id': self.env.uid,
+                    })
+                    receipt.flush_recordset()
+            except UniqueViolation as error:
+                if error.diag.constraint_name != 'ab_crm_read_receipt_message_unique':
+                    raise
+                raise ConcurrencyError('Concurrent read receipt creation') from None
         finally:
             _INTERNAL.reset(token)
 
@@ -90,7 +98,7 @@ class MessagingAPI(models.AbstractModel):
 
     def _read_receipt_account(self, account_code, provider_account):
         try:
-            return self._account(account_code, provider_account)
+            return self._account(account_code, provider_account, exclusive=False)
         except LockError:
             raise ConcurrencyError('Concurrent read receipt lease') from None
 
@@ -108,7 +116,8 @@ class MessagingAPI(models.AbstractModel):
         ], order='id', limit=1)
         if not receipt:
             return False
-        receipt.lock_for_update()
+        if not receipt.try_lock_for_update():
+            return False
         event = self.env['ab_crm_messaging_event'].sudo().search([
             ('account_id', '=', account.id), ('message_id', '=', receipt.message_id.id),
             ('edit_payload', '=', False),

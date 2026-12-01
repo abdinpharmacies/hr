@@ -27,11 +27,29 @@
             <field name="channel_id" readonly="id"/>
             <field name="branch_id" readonly="id"/>
             <field name="company_id" readonly="id"/>
-            <field name="service_user_id"/>
-            <field name="legacy_worker_disabled"/><field name="read_receipts_enabled" groups="base.group_system" invisible="provider != 'whatsapp'"/>
+
+
             <field name="enabled"/><field name="outgoing_enabled"/><field name="contact_automation"/>
             <field name="active"/>
           </group>
+          <group string="Service Connection" groups="base.group_system">
+            <p>Install the channel service, enter its URL and connection key, then test the connection. Reception and sending are enabled separately.</p>
+            <field name="service_url" placeholder="https://channel.example.com"/>
+            <field name="service_connection_key" password="1"/>
+            <field name="service_connection_state"/>
+            <field name="service_checked_at"/>
+            <button name="action_test_connection" type="object" string="Test Connection" class="btn-primary"/>
+            <button name="action_service_key" type="object" string="Service-to-Odoo Key"/>
+          </group>
+          <notebook>
+            <page string="Advanced">
+              <group>
+                <field name="service_user_id"/>
+                <field name="legacy_worker_disabled"/>
+                <field name="read_receipts_enabled" groups="base.group_system" invisible="provider != 'whatsapp'"/>
+              </group>
+            </page>
+          </notebook>
         </sheet>
       </form>
     </field>
@@ -115,4 +133,25 @@
   </record>
   <menuitem id="menu_accounts" name="Messaging Accounts" parent="ab_crm_core.menu_root" action="action_accounts" groups="ab_crm_core.group_manager"/>
   <menuitem id="menu_operations" name="Messaging Delivery" parent="ab_crm_core.menu_root" action="action_operations" groups="ab_crm_core.group_manager,base.group_system"/>
+  <record id="view_service_key_setup" model="ir.ui.view">
+    <field name="name">crm.service.key.setup</field>
+    <field name="model">ab_crm_service_key_setup</field>
+    <field name="arch" type="xml">
+      <form string="Service-to-Odoo Key">
+        <p>This additional key uses the service user's existing company and branch permissions. Existing keys remain valid. Store the new key in the channel installer's protected configuration.</p>
+        <group>
+          <field name="account_id"/>
+          <field name="service_user_id"/>
+          <field name="company_id"/>
+          <field name="branch_id"/>
+          <field name="expires_at" readonly="generated_key" groups="base.group_system"/>
+          <field name="generated_key" password="1" widget="CopyClipboardChar" invisible="not generated_key"/>
+        </group>
+        <footer>
+          <button name="action_generate" type="object" string="Create Additional Key" groups="base.group_system" class="btn-primary" invisible="generated_key"/>
+          <button string="Close" special="cancel"/>
+        </footer>
+      </form>
+    </field>
+  </record>
 </odoo>

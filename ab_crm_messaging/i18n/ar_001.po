@@ -30,6 +30,7 @@ msgstr "يمكن ربط الرسالة بعملية إرسال واحدة فقط
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_event__account_id
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_operation__account_id
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__account_id
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_service_key_setup__account_id
 msgid "Account"
 msgstr "الحساب"
 
@@ -98,10 +99,11 @@ msgstr "المحتوى"
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_event__branch_id
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_ledger__branch_id
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_operation__branch_id
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__branch_id
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_service_key_setup__branch_id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order__branch_id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_saved_reply__branch_id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_workspace_read__branch_id
-#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__branch_id
 msgid "Branch"
 msgstr "الفرع"
 
@@ -144,13 +146,14 @@ msgstr "الرمز"
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_event__company_id
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_ledger__company_id
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_operation__company_id
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__company_id
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_service_key_setup__company_id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order__company_id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order_audit__company_id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order_line__company_id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_chatter_session__company_id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_saved_reply__company_id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_workspace_read__company_id
-#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__company_id
 msgid "Company"
 msgstr "الشركة"
 
@@ -165,6 +168,8 @@ msgstr "أعدّ حساب مراسلة قبل اعتماد الردود."
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_account__create_uid
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_event__create_uid
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_operation__create_uid
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__create_uid
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_service_key_setup__create_uid
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order__create_uid
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order_audit__create_uid
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order_line__create_uid
@@ -172,7 +177,6 @@ msgstr "أعدّ حساب مراسلة قبل اعتماد الردود."
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_chatter_telegram_setup__create_uid
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_saved_reply__create_uid
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_workspace_read__create_uid
-#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__create_uid
 msgid "Created by"
 msgstr "أنشئ بواسطة"
 
@@ -181,6 +185,8 @@ msgstr "أنشئ بواسطة"
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_account__create_date
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_event__create_date
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_operation__create_date
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__create_date
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_service_key_setup__create_date
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order__create_date
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order_audit__create_date
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order_line__create_date
@@ -188,7 +194,6 @@ msgstr "أنشئ بواسطة"
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_chatter_telegram_setup__create_date
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_saved_reply__create_date
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_workspace_read__create_date
-#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__create_date
 msgid "Created on"
 msgstr "تاريخ الإنشاء"
 
@@ -220,6 +225,8 @@ msgstr "أوقف عامل البوابة السابق قبل تفعيل المر
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_event__display_name
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_ledger__display_name
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_operation__display_name
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__display_name
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_service_key_setup__display_name
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_branch__display_name
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order__display_name
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order_audit__display_name
@@ -238,7 +245,6 @@ msgstr "أوقف عامل البوابة السابق قبل تفعيل المر
 #: model:ir.model.fields,field_description:ab_crm_telegram.field_ab_crm_message__display_name
 #: model:ir.model.fields,field_description:ab_crm_telegram.field_ab_crm_messaging_account__display_name
 #: model:ir.model.fields,field_description:ab_crm_telegram.field_ab_crm_messaging_api__display_name
-#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__display_name
 msgid "Display Name"
 msgstr "اسم العرض"
 
@@ -260,6 +266,7 @@ msgstr "معرّف الحدث"
 
 #. module: ab_crm_messaging
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_operation__expires_at
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_service_key_setup__expires_at
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_chatter_session__expires_at
 msgid "Expires At"
 msgstr "وقت انتهاء الصلاحية"
@@ -296,6 +303,8 @@ msgstr "السجل"
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_event__id
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_ledger__id
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_operation__id
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__id
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_service_key_setup__id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_branch__id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order__id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order_audit__id
@@ -314,7 +323,6 @@ msgstr "السجل"
 #: model:ir.model.fields,field_description:ab_crm_telegram.field_ab_crm_message__id
 #: model:ir.model.fields,field_description:ab_crm_telegram.field_ab_crm_messaging_account__id
 #: model:ir.model.fields,field_description:ab_crm_telegram.field_ab_crm_messaging_api__id
-#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__id
 msgid "ID"
 msgstr "المعرّف"
 
@@ -353,6 +361,8 @@ msgstr "وجهة المراسلة غير صالحة."
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_account__write_uid
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_event__write_uid
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_operation__write_uid
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__write_uid
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_service_key_setup__write_uid
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order__write_uid
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order_audit__write_uid
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order_line__write_uid
@@ -360,7 +370,6 @@ msgstr "وجهة المراسلة غير صالحة."
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_chatter_telegram_setup__write_uid
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_saved_reply__write_uid
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_workspace_read__write_uid
-#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__write_uid
 msgid "Last Updated by"
 msgstr "آخر تحديث بواسطة"
 
@@ -369,6 +378,8 @@ msgstr "آخر تحديث بواسطة"
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_account__write_date
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_event__write_date
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_operation__write_date
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__write_date
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_service_key_setup__write_date
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order__write_date
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order_audit__write_date
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order_line__write_date
@@ -376,7 +387,6 @@ msgstr "آخر تحديث بواسطة"
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_chatter_telegram_setup__write_date
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_saved_reply__write_date
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_workspace_read__write_date
-#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_read_receipt__write_date
 msgid "Last Updated on"
 msgstr "تاريخ آخر تحديث"
 
@@ -635,6 +645,7 @@ msgstr "نتيجة الإرسال غير مؤكدة؛ المراجعة مطلو�
 
 #. module: ab_crm_messaging
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_account__service_user_id
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_service_key_setup__service_user_id
 msgid "Service User"
 msgstr "مستخدم الخدمة"
 
@@ -1064,3 +1075,166 @@ msgstr "فيديو"
 #: model:ir.model,name:ab_crm_messaging.model_ab_crm_read_receipt
 msgid "WhatsApp Read Receipt"
 msgstr "إيصال قراءة واتساب"
+
+#. module: ab_crm_messaging
+#. odoo-python
+#: code:addons/ab_crm_messaging/models/messaging.py:0
+msgid "The conversation is busy. Please try again."
+msgstr "المحادثة مشغولة. يرجى المحاولة مرة أخرى."
+
+#. module: ab_crm_messaging
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_account__service_url
+msgid "Service URL"
+msgstr "رابط الخدمة"
+
+#. module: ab_crm_messaging
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_account__service_connection_key
+msgid "Connection Key"
+msgstr "مفتاح الاتصال"
+
+#. module: ab_crm_messaging
+#: model:ir.model.fields.selection,name:ab_crm_messaging.selection__ab_crm_messaging_account__service_connection_state__untested
+msgid "Not Tested"
+msgstr "لم يتم الاختبار"
+
+#. module: ab_crm_messaging
+#: model:ir.model.fields.selection,name:ab_crm_messaging.selection__ab_crm_messaging_account__service_connection_state__ready
+msgid "Connected"
+msgstr "متصل"
+
+#. module: ab_crm_messaging
+#: model:ir.model.fields.selection,name:ab_crm_messaging.selection__ab_crm_messaging_account__service_connection_state__failed
+msgid "Connection Failed"
+msgstr "فشل الاتصال"
+
+#. module: ab_crm_messaging
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_account__service_connection_state
+msgid "Connection Status"
+msgstr "حالة الاتصال"
+
+#. module: ab_crm_messaging
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_account__service_checked_at
+msgid "Last Connection Test"
+msgstr "آخر اختبار للاتصال"
+
+#. module: ab_crm_messaging
+#. odoo-python
+#: code:addons/ab_crm_messaging/models/connection.py:0
+msgid "Use an HTTPS service URL, or HTTP on the same server loopback address."
+msgstr "استخدم رابط خدمة HTTPS، أو HTTP على عنوان الاتصال المحلي للخادم نفسه."
+
+#. module: ab_crm_messaging
+#. odoo-python
+#: code:addons/ab_crm_messaging/models/connection.py:0
+msgid "Only administrators can configure service connections."
+msgstr "يمكن للمسؤولين فقط إعداد اتصالات الخدمات."
+
+#. module: ab_crm_messaging
+#. odoo-python
+#: code:addons/ab_crm_messaging/models/connection.py:0
+msgid "Enter the service URL and connection key first."
+msgstr "أدخل رابط الخدمة ومفتاح الاتصال أولاً."
+
+#. module: ab_crm_messaging
+#. odoo-python
+#: code:addons/ab_crm_messaging/models/connection.py:0
+#: model_terms:ir.ui.view,arch_db:ab_crm_messaging.view_account_form
+msgid "Service Connection"
+msgstr "اتصال الخدمة"
+
+#. module: ab_crm_messaging
+#. odoo-python
+#: code:addons/ab_crm_messaging/models/connection.py:0
+msgid ""
+"Connection verified. Reception and sending remain separately controlled."
+msgstr "تم التحقق من الاتصال. يتم التحكم في الاستقبال والإرسال بشكل منفصل."
+
+#. module: ab_crm_messaging
+#. odoo-python
+#: code:addons/ab_crm_messaging/models/connection.py:0
+msgid ""
+"Connection failed. Check the URL, key, account mapping and service status."
+msgstr "فشل الاتصال. تحقق من الرابط والمفتاح وربط الحساب وحالة الخدمة."
+
+#. module: ab_crm_messaging
+#. odoo-python
+#: code:addons/ab_crm_messaging/models/connection.py:0
+#: model_terms:ir.ui.view,arch_db:ab_crm_messaging.view_account_form
+#: model_terms:ir.ui.view,arch_db:ab_crm_messaging.view_service_key_setup
+msgid "Service-to-Odoo Key"
+msgstr "مفتاح اتصال الخدمة بأودو"
+
+#. module: ab_crm_messaging
+#: model:ir.model,name:ab_crm_messaging.model_ab_crm_service_key_setup
+msgid "Service-to-Odoo Key Setup"
+msgstr "إعداد مفتاح اتصال الخدمة بأودو"
+
+#. module: ab_crm_messaging
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_service_key_setup__generated_key
+msgid "New Service Key"
+msgstr "مفتاح الخدمة الجديد"
+
+#. module: ab_crm_messaging
+#. odoo-python
+#: code:addons/ab_crm_messaging/models/connection.py:0
+msgid ""
+"This key has already been generated. Close this window after copying it."
+msgstr "تم إنشاء هذا المفتاح بالفعل. أغلق هذه النافذة بعد نسخه."
+
+#. module: ab_crm_messaging
+#. odoo-python
+#: code:addons/ab_crm_messaging/models/connection.py:0
+msgid "Choose an expiration within the next 365 days."
+msgstr "اختر تاريخ انتهاء خلال الأيام الـ 365 القادمة."
+
+#. module: ab_crm_messaging
+#. odoo-python
+#: code:addons/ab_crm_messaging/models/connection.py:0
+#, python-format
+msgid "Channel service: %s"
+msgstr "خدمة القناة: %s"
+
+#. module: ab_crm_messaging
+#: model_terms:ir.ui.view,arch_db:ab_crm_messaging.view_account_form
+msgid ""
+"Install the channel service, enter its URL and connection key, then test the"
+" connection. Reception and sending are enabled separately."
+msgstr ""
+"ثبّت خدمة القناة، وأدخل رابطها ومفتاح الاتصال، ثم اختبر الاتصال. يتم تفعيل "
+"الاستقبال والإرسال بشكل منفصل."
+
+#. module: ab_crm_messaging
+#: model_terms:ir.ui.view,arch_db:ab_crm_messaging.view_account_form
+msgid "Test Connection"
+msgstr "اختبار الاتصال"
+
+#. module: ab_crm_messaging
+#: model_terms:ir.ui.view,arch_db:ab_crm_messaging.view_account_form
+msgid "Advanced"
+msgstr "إعدادات متقدمة"
+
+#. module: ab_crm_messaging
+#: model_terms:ir.ui.view,arch_db:ab_crm_messaging.view_service_key_setup
+msgid ""
+"This additional key uses the service user's existing company and branch "
+"permissions. Existing keys remain valid. Store the new key in the channel "
+"installer's protected configuration."
+msgstr ""
+"يستخدم هذا المفتاح الإضافي صلاحيات الشركة والفرع الحالية لمستخدم الخدمة. تظل"
+" المفاتيح الحالية صالحة. احفظ المفتاح الجديد في الإعدادات المحمية لبرنامج "
+"تثبيت القناة."
+
+#. module: ab_crm_messaging
+#: model_terms:ir.ui.view,arch_db:ab_crm_messaging.view_service_key_setup
+msgid "Create Additional Key"
+msgstr "إنشاء مفتاح إضافي"
+
+#. module: ab_crm_messaging
+#: model_terms:ir.ui.view,arch_db:ab_crm_messaging.view_service_key_setup
+msgid "Close"
+msgstr "إغلاق"
+
+#. module: ab_crm_messaging
+#: model_terms:ir.ui.view,arch_db:ab_crm_messaging.view_account_form
+msgid "https://channel.example.com"
+msgstr "https://channel.example.com"
