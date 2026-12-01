@@ -82,6 +82,23 @@ class Return(models.Model):
 class Replay(models.Model):
     _inherit = 'ab_central_sync_operation'
 
+    def action_sale_shortages(self):
+        self.ensure_one()
+        self.check_access('read')
+        if self.direction != 'in' or self.kind != 'sale' or self.state != 'accepted':
+            raise ValidationError(_('Select an accepted incoming sale.'))
+        action = self.env['ir.actions.act_window']._for_xml_id('ab_sales_inventory.stock_shortage_action')
+        action.update(domain=[('sale_id', '=', self.document_id), ('store_id', '=', self.store_id.id)], context={})
+        return action
+
+    def _confirmed_shortage_quantities(self):
+        self.ensure_one()
+        mapping = (self.result or {}).get('lines', {})
+        shortages = self.env['ab_sales_stock_shortage'].search([
+            ('store_id', '=', self.store_id.id), ('sale_id', '=', self.document_id), ('state', '!=', 'cancelled')])
+        quantities = {s.sale_line_id.id: s.resolved_stock_qty for s in shortages if s.resolved_stock_qty}
+        return {key: quantities[line_id] for key, line_id in mapping.items() if line_id in quantities}
+
     def _check_sale_reconciliation(self):
         self.ensure_one()
         if not self.env.user.has_group('base.group_system'):
@@ -345,3 +362,13 @@ class Replay(models.Model):
         else:
             raise ValidationError(_('Unsupported synchronization operation.'))
         return {'model': document._name, 'id': document.id}
+
+
+class Shortage(models.Model):
+    _inherit = 'ab_sales_stock_shortage'
+
+    def action_rejected_sales(self):
+        self.env['ab_central_sync_operation'].check_access('read')
+        action = self.env['ir.actions.act_window']._for_xml_id('ab_central_sync.operation_action')
+        action['domain'] = [('direction', '=', 'in'), ('kind', '=', 'sale'), ('state', '=', 'rejected')]
+        return action

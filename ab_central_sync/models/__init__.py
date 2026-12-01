@@ -8,3 +8,4 @@ from . import product
 
 from . import inventory_units
 from . import store_ledger
+from . import shortage

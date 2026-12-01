@@ -121,17 +121,16 @@ class CentralOperation(models.Model):
                  WHERE store_id = %(store)s AND native_source_unit_id IS NOT NULL
                  GROUP BY source_id
             ), sources AS (
-                SELECT s.id, q.physical, s.product_id, s.uom_id, su.unit_no AS source_unit_no,
+                SELECT s.id, q.physical, s.product_id, s.uom_id, s.basis_box_factor,
+                       s.basis_unit_factor, s.basis_physical_per_box,
                        s.exp_date, s.price, s.purchase_price, s.extra_discount_percentage
                   FROM quantities q JOIN ab_product_source s ON s.id = q.source_id
-                  LEFT JOIN ab_uom su ON su.id = s.uom_id
             ), products AS (
                 SELECT p.id, p.code, p.default_price, p.active, c.is_service, p.uom_id,
-                       p.uom_category_id, p.unit_l_id, small.unit_no AS small_per_box,
+                       p.uom_category_id,
                        pack.large_unit_id, pack.reference_id, pack.large_factor,
                        pack.small_per_box AS verified_small_per_box
                   FROM ab_product p JOIN ab_product_card c ON c.id = p.product_card_id
-                  LEFT JOIN ab_uom small ON small.id = p.unit_s_id
                   LEFT JOIN ab_store_native_package pack ON pack.product_id = p.id AND pack.store_id = %(store)s
                  WHERE p.id IN (SELECT product_id FROM sources)
             ), units AS (
@@ -149,7 +148,7 @@ class CentralOperation(models.Model):
                    (SELECT md5(json_agg(t ORDER BY t.source_id, t.id)::text) FROM taxes t)
         """, {'store': store.id})
         stock_inputs = self.env.cr.fetchone()
-        return digest(['staged-v1', self.env.cr.dbname, origin, store.code,
+        return digest(['staged-v2', self.env.cr.dbname, origin, store.code,
                        str(fields.Date.context_today(self)), revision, watermark, accepted, stock_inputs])
 
     @api.model

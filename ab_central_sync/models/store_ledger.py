@@ -93,34 +93,27 @@ class StoreProcess(models.AbstractModel):
             ('store_id', '=', store.id), ('product_id', '=', product.id)], limit=1)
         if (not package or product.uom_id != package.large_unit_id
                 or product._stock_reference_unit() != package.reference_id
-                or product._stock_unit_factor(product.uom_id) != Decimal(str(package.large_factor))
-                or product.unit_s_id.unit_no != package.small_per_box):
+                or product._stock_unit_factor(product.uom_id) != Decimal(str(package.large_factor))):
             raise ValidationError(_('The product is on hold pending store unit reconciliation.'))
         return package
 
     def _store_source_unit(self, store, source, packages=None):
         product = source.product_id
         package = self._store_package(store, product, packages)
-        if 'purchase_uom_id' in source._fields and source.purchase_uom_id:
-            unit = source.purchase_uom_id
-            if product._stock_unit_factor(unit) * source.uom_id.unit_no != Decimal(str(package.large_factor)):
-                raise ValidationError(_('The product is on hold pending store unit reconciliation.'))
-            return unit
-        if source.uom_id == product.unit_l_id and source.uom_id.unit_no == 1:
-            return package.large_unit_id
-        native = product.uom_category_id.uom_ids.filtered(lambda u: u.active and
-                                                          Decimal(str(u.factor)) * source.uom_id.unit_no == Decimal(str(package.large_factor)))
-        if len(native) != 1:
+        unit = source.uom_id
+        if (unit.category_id != package.reference_id.category_id or
+                source.basis_box_factor != package.large_factor):
             raise ValidationError(_('The product is on hold pending store unit reconciliation.'))
-        return native
+        return unit
 
-    def _store_amount(self, package, value):
-        factor = Decimal(str(package.large_factor))
-        if not value.is_finite() or abs(value) > Decimal(2**31) * factor / package.small_per_box:
+    def _store_amount(self, source, value):
+        factor = Decimal(str(source.basis_box_factor))
+        pieces = Decimal(str(source.basis_physical_per_box))
+        if not value.is_finite() or abs(value) > Decimal(2**31) * factor / pieces:
             raise ValidationError(_('Quantity must represent whole physical units for this store.'))
-        small = value * package.small_per_box / factor
+        small = value * pieces / factor
         physical = int(small.to_integral_value())
-        native = (Decimal(physical) * factor / package.small_per_box).quantize(_PRECISION)
+        native = (Decimal(physical) * factor / pieces).quantize(_PRECISION)
         if not (-(2**31) <= physical < 2**31) or not physical or native != value.quantize(_PRECISION):
             raise ValidationError(_('Quantity must represent whole physical units for this store.'))
         return physical, native
@@ -161,7 +154,7 @@ class StoreProcess(models.AbstractModel):
             if not package:
                 raise ValidationError(_('The product is on hold pending store unit reconciliation.'))
             # Round once per batch. Three physical thirds must add back to a full reference unit.
-            reference = Decimal(physical) * Decimal(str(package.large_factor)) / package.small_per_box
+            reference = Decimal(physical) * Decimal(str(source.basis_box_factor)) / Decimal(str(source.basis_physical_per_box))
             balances[source.id] = float(reference.quantize(_PRECISION))
         return balances
 
@@ -181,7 +174,6 @@ class StoreProcess(models.AbstractModel):
         rec.ensure_one()
         source = rec.source_id
         product = source.product_id
-        package = self._store_package(store, product)
         unit = self._store_source_unit(store, source)
         model = rec._name
         if model == 'ab_sales_stock_allocation':
@@ -197,8 +189,8 @@ class StoreProcess(models.AbstractModel):
             raise AccessError(_('The source document belongs to a different store.'))
         amount = Decimal(str(qty)) * sign
         if model not in ('ab_sales_stock_allocation', 'ab_sales_stock_reversal'):
-            amount *= product._stock_unit_factor(unit)
-        physical, native = self._store_amount(package, amount)
+            amount *= Decimal(str(source.basis_unit_factor))
+        physical, native = self._store_amount(source, amount)
         Move = self.env['ab_inventory'].sudo()
         existing = Move.search([('store_id', '=', store.id), ('model_ref',
                                                               '=', model), ('res_id', '=', rec.id)], limit=1)

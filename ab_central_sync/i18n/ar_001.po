@@ -1478,3 +1478,57 @@ msgid ""
 "Central needs one POS access profile for employee %(employee)s to "
 "synchronize store %(store)s."
 msgstr "تتطلب مزامنة الفرع %(store)s وجود ملف صلاحيات واحد لنقطة البيع للموظف %(employee)s في النظام المركزي."
+
+#. module: ab_central_sync
+#: model_terms:ir.ui.view,arch_db:ab_central_sync.shortage_list_sync
+msgid "Rejected branch sales"
+msgstr "مبيعات الفروع المرفوضة"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/sales.py:0
+msgid "Select an accepted incoming sale."
+msgstr "اختر عملية بيع واردة مقبولة."
+
+#. module: ab_central_sync
+#: model:ir.model,name:ab_central_sync.model_ab_sales_stock_shortage
+#: model_terms:ir.ui.view,arch_db:ab_central_sync.operation_form
+msgid "Sold Without Stock"
+msgstr "بيع بدون رصيد"
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_sales_shortage_review__branch_managed
+msgid "Branch Managed"
+msgstr "تتم تسويته في الفرع"
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_sales_stock_allocation__branch_actor
+msgid "Branch Odoo user"
+msgstr "مستخدم أودو بالفرع"
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_sales_stock_allocation__branch_request_hash
+msgid "Branch Request Hash"
+msgstr "بصمة طلب الفرع"
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_sales_stock_allocation__branch_replica_id
+msgid "Branch replica"
+msgstr "نسخة الفرع"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/shortage.py:0
+msgid "Confirm this shortage from the originating branch POS."
+msgstr "أكّد تسوية هذا العجز من نقطة البيع بالفرع الذي أصدر الفاتورة."
+
+#. module: ab_central_sync
+#: model_terms:ir.ui.view,arch_db:ab_central_sync.shortage_branch_audit
+msgid "Stock issues for this sale are confirmed in the branch POS."
+msgstr "يتم تأكيد صرف المخزون لهذه الفاتورة من نقطة البيع بالفرع."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/shortage.py:0
+msgid "The shortage has no originating branch line."
+msgstr "لا يرتبط هذا العجز بسطر في فاتورة الفرع الأصلية."

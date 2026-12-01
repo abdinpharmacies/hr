@@ -44,7 +44,7 @@ class Replica(models.Model):
         return user
 
     @api.model
-    def _inventory_connection(self, user, serial, origin, *, allow_legacy_ledger=False):
+    def _inventory_connection(self, user, serial, origin, *, allow_legacy_ledger=False, include_details=True):
         replica = self.search(fields.Domain('db_serial', '=', serial) & fields.Domain('active', '=', True), limit=2)
         if len(replica) != 1:
             raise AccessError(_('The branch replica is missing or ambiguous.'))
@@ -58,6 +58,8 @@ class Replica(models.Model):
             stores = native
         elif not allow_legacy_ledger:
             raise AccessError(_('This replica has no active native ledger for its origin.'))
+        if not include_details:
+            return replica, stores, {}
         protocol = 3 if native else 0
         holds = {}
         for store in native.filtered(lambda s: s.sudo().native_ledger_origin):

@@ -10,6 +10,9 @@ from ..models.operation import digest
 from ..models.sales import REPLAY_ORIGIN
 
 
+SHORTAGE_ACTIONS = ('pending_shortage', 'confirm_shortage', 'shortage_confirmation')
+
+
 class CentralSync(http.Controller):
     @http.route('/ab_central_sync/v3/<string:action>', type='http', auth='none', methods=['POST'], csrf=False, save_session=False)
     def transport(self, action):
@@ -22,7 +25,7 @@ class CentralSync(http.Controller):
 
     def _dispatch(self, action):
         database = request.httprequest.headers.get('X-Odoo-Database', '')
-        if action not in ('submit', 'retry', 'status', 'reconcile', 'connection', 'snapshot', 'purchase_receipts', 'pending_purchase_receipt', 'approve_purchase_receipt') or not database or not http.db_filter([database]):
+        if action not in ('submit', 'retry', 'status', 'reconcile', 'connection', 'snapshot', 'purchase_receipts', 'pending_purchase_receipt', 'approve_purchase_receipt', *SHORTAGE_ACTIONS) or not database or not http.db_filter([database]):
             return request.make_json_response({'error': _('Unavailable endpoint')}, status=404)
         if request.httprequest.content_length is None or request.httprequest.content_length > 2_000_000:
             return request.make_json_response({'error': _('Invalid request size')}, status=413)
@@ -39,12 +42,14 @@ class CentralSync(http.Controller):
                 supplied = request.httprequest.headers.get('Authorization', '')
                 user = env['ab_replica_db']._authenticate_inventory_key(supplied)
                 serial = int(request.httprequest.headers.get('X-Branch-Replica', '0'))
+                resolution_status = action == 'status' and payload.get('include_resolutions') is True
                 replica, allowed_stores, info = env['ab_replica_db']._inventory_connection(
-                    user, serial, origin, allow_legacy_ledger=(action == 'connection' and payload.get('allow_legacy_ledger') is True))
+                    user, serial, origin, allow_legacy_ledger=(action == 'connection' and payload.get('allow_legacy_ledger') is True),
+                    include_details=not resolution_status and action not in SHORTAGE_ACTIONS)
                 live_receipt = action in ('pending_purchase_receipt', 'approve_purchase_receipt')
-                if action != 'snapshot' and not live_receipt:
+                if action != 'snapshot' and not live_receipt and not resolution_status and action not in SHORTAGE_ACTIONS:
                     replica.write({'central_last_seen': fields.Datetime.now()})
-                if (live_receipt or action == 'purchase_receipts' or payload.get('kind') == 'purchase_receipt') and replica.central_purchase_user_id != user:
+                if (live_receipt or action in SHORTAGE_ACTIONS or action == 'purchase_receipts' or payload.get('kind') == 'purchase_receipt') and replica.central_purchase_user_id != user:
                     return request.make_json_response({
                         'error': _('The API user is not assigned to purchase receipts for this replica.'),
                         'code': 'receipt_api_user_mismatch',
@@ -57,6 +62,16 @@ class CentralSync(http.Controller):
                 store = allowed_stores.filtered(lambda store: store.code == payload['store'])
                 if len(store) != 1:
                     raise AccessError('Store unavailable')
+                if action in SHORTAGE_ACTIONS:
+                    if store.company_id not in user.company_ids:
+                        raise AccessError('Store unavailable')
+                    shortages = env['ab_sales_stock_shortage'].with_user(user).sudo().with_context(
+                        allowed_company_ids=user.company_ids.ids)
+                    lang = payload.get('lang')
+                    if isinstance(lang, str) and lang in dict(env['res.lang'].get_installed()):
+                        shortages = shortages.with_context(lang=lang)
+                    result = shortages._branch_request(action, store, replica, origin, payload)
+                    return request.make_json_response(dict(result, store=store.code))
                 if action == 'snapshot':
                     # Each page sees one committed ledger and journal in Odoo's repeatable-read transaction.
                     result = Journal._central_stock_snapshot(
@@ -145,6 +160,11 @@ class CentralSync(http.Controller):
                               'payload_hash': operation.payload_hash if operation else False,
                               'result': operation.result if operation else False,
                               'message': operation.error if operation else False}
+                    if resolution_status:
+                        if (operation and operation.kind == 'sale' and operation.state == 'accepted'
+                                and operation.payload_hash == payload.get('payload_hash')):
+                            result['resolved_quantities'] = operation._confirmed_shortage_quantities()
+                        return request.make_json_response(result)
                 failed = Journal.search(fields.Domain(base + [('state', '!=', 'accepted')]), order='serial', limit=1)
                 replica.write({'central_backlog': Journal.search_count(fields.Domain(base + [('state', '!=', 'accepted')])),
                                'central_error': failed.error if failed else False})

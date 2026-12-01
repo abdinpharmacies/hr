@@ -48,7 +48,7 @@ class Allocation(models.Model):
                 continue
             product = by_id[source.product_id.id]
             unit = process._store_source_unit(store, source, packages) if packages is not None else source.uom_id
-            factor = float(product._stock_unit_factor(unit))
+            factor = source.basis_unit_factor if packages is not None else float(product._stock_unit_factor(unit))
             rows[product.id].append({'source_id': source.id, 'source_identity': source.source_identity,
                                      'qty': balances[source.id], 'price': source.price / factor,
                                      'cost': source.unit_cost / factor, 'expiry': source.exp_date})
