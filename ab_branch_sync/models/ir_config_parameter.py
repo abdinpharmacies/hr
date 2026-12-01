@@ -19,6 +19,7 @@ class IrConfigParameter(models.Model):
         params = self.sudo()
         params.set_param('ab_central_branch_connection.authorized', False)
         params.set_param('ab_central_branch_connection.ready', False)
+        params.set_param('ab_central_branch_connection.inventory_protocol', False)
         params.set_param('ab_central_branch_connection.connection_status', 'attention')
 
     @api.model_create_multi

@@ -1,4 +1,5 @@
 """Central balance snapshots and conservative branch reservations; no local ledger."""
+from collections import defaultdict
 import math
 
 from odoo import api, fields, models, _
@@ -18,28 +19,46 @@ class SalesCache(models.Model):
 
     @api.model
     def _central_rows(self, store, product):
+        product.ensure_one()
+        return self._central_rows_by_product(store, product).get(product.id, [])
+
+    @api.model
+    def _central_rows_by_product(self, store, products):
         self.env['ab_sales_backend']._check_store(store.id)
-        cache = self.sudo().search(fields.Domain('store_id', '=', store.id) & fields.Domain('product_id', '=', product.id), limit=1)
-        if not cache or not cache.central_initialized:
-            # A full download establishes zero stock for omitted products,
-            # including products which still have a legacy cache row.
-            if self.env['ab_branch_sync_operation']._param('ready'):
-                return []
+        products.check_access('read')
+        journal = self.env['ab_branch_sync_operation']
+        caches = self.sudo().search_fetch([
+            ('store_id', '=', store.id), ('product_id', 'in', products.ids),
+            ('central_initialized', '=', True),
+        ], ['product_id', 'central_product_uom_basis', 'central_watermark',
+            'central_accepted_serials', 'central_batches'])
+        if (any(not row.central_product_uom_basis for row in caches)
+                or (len(caches) != len(products) and not journal._param('ready'))):
             raise ValidationError(_('Download the central stock snapshot before selling this product.'))
-        if not cache.central_product_uom_basis:
-            raise ValidationError(_('Download the central stock snapshot before selling this product.'))
-        rows = [dict(row) for row in cache.central_batches or []]
+        if not caches:
+            return {}
+        by_code = defaultdict(list)
+        for row in caches:
+            by_code[row.product_id.code].append((row, set(row.central_accepted_serials or [])))
         origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
-        pending = self.env['ab_branch_sync_operation'].sudo().with_context(active_test=False).search(
-            fields.Domain('direction', '=', 'out') & fields.Domain('store_id', '=', store.id)
-            & fields.Domain('origin', '=', origin) & fields.Domain('kind', '=', 'sale') & fields.Domain('serial', '>', cache.central_watermark))
-        reservations = {}
-        for operation in pending.filtered(lambda op: op.serial not in (cache.central_accepted_serials or [])):
+        pending = journal.sudo().with_context(active_test=False).search_fetch([
+            ('direction', '=', 'out'), ('store_id', '=', store.id), ('origin', '=', origin),
+            ('kind', '=', 'sale'), ('serial', '>', min(caches.mapped('central_watermark'))),
+        ], ['serial', 'payload'])
+        reservations = defaultdict(lambda: defaultdict(float))
+        for operation in pending:
             for item in operation.payload.get('cache_reservations', []):
-                if item['product_code'] == product.code:
-                    for allocation in item['batches']:
-                        key = allocation['source_id']
-                        reservations[key] = reservations.get(key, 0) + allocation['qty']
+                for cache, accepted in by_code.get(item['product_code'], ()):
+                    if operation.serial > cache.central_watermark and operation.serial not in accepted:
+                        for allocation in item['batches']:
+                            reservations[cache.id][allocation['source_id']] += allocation['qty']
+        today = fields.Date.context_today(self)
+        return {row.product_id.id: self._available_central_batches(
+            row.central_batches, reservations[row.id], today) for row in caches}
+
+    @staticmethod
+    def _available_central_batches(batches, reservations, today):
+        rows = [dict(row) for row in batches or []]
         remaining = sum(reservations.values())
         for row in rows:
             deducted = min(row['qty'], reservations.get(row['source_id'], 0))
@@ -50,7 +69,6 @@ class SalesCache(models.Model):
             row['qty'] -= deducted
             remaining -= deducted
             row['expiry'] = fields.Date.to_date(row['expiry']) if row.get('expiry') else False
-        today = fields.Date.context_today(self)
         return [row for row in rows if not row['expiry'] or row['expiry'] >= today]
 
     @api.model
@@ -67,10 +85,22 @@ class SalesCache(models.Model):
         accepted = snapshot.get('accepted_serials', [])
         if not isinstance(accepted, list) or any(type(s) is not int or s <= snapshot['watermark'] for s in accepted):
             raise ValidationError(_('Invalid central stock snapshot.'))
-        store._lock_stock_scope()
-        for item in snapshot['products']:
-            if (not isinstance(item, dict) or not isinstance(item.get('batches'), list)
-                    or not isinstance(item.get('code'), str) or not item['code']
+        items = snapshot['products']
+        if any(not isinstance(item, dict) or not isinstance(item.get('code'), str) or not item['code']
+               for item in items):
+            raise ValidationError(_('Invalid central stock snapshot.'))
+        codes = [item['code'] for item in items]
+        if len(set(codes)) != len(codes):
+            raise ValidationError(_('Invalid central stock snapshot.'))
+        products = self.env['ab_product'].with_context(active_test=False).search(
+            fields.Domain('code', 'in', codes))
+        by_code = products.grouped('code')
+        cache_rows = self.search(fields.Domain('store_id', '=', store.id) & fields.Domain('product_id', 'in', products.ids))
+        by_product = {row.product_id.id: row for row in cache_rows}
+        unchanged = []
+        new_rows = []
+        for item in items:
+            if (not isinstance(item.get('batches'), list)
                     or not all(isinstance(item.get(k), (int, float)) and math.isfinite(item[k]) and item[k] >= 0 for k in ('balance', 'default_price'))):
                 raise ValidationError(_('Invalid central stock snapshot.'))
             source_ids = set()
@@ -83,10 +113,10 @@ class SalesCache(models.Model):
                 source_ids.add(batch['source_id'])
                 if batch.get('expiry'):
                     fields.Date.to_date(batch['expiry'])
-            product = self.env['ab_product'].with_context(active_test=False).search(fields.Domain('code', '=', item['code']), limit=2)
-            if len(product) != 1:
+            product = by_code.get(item['code'])
+            if not product or len(product) != 1:
                 raise ValidationError(_('Synchronize the product catalog before stock snapshots.'))
-            cache = self.search(fields.Domain('store_id', '=', store.id) & fields.Domain('product_id', '=', product.id), limit=1)
+            cache = by_product.get(product.id)
             if cache and cache.central_initialized and (cache.central_revision > snapshot['revision'] or cache.central_watermark > snapshot['watermark']):
                 continue
             values = {'store_id': store.id, 'product_id': product.id, 'product_code': product.code,
@@ -95,10 +125,17 @@ class SalesCache(models.Model):
                       'central_revision': snapshot['revision'], 'central_watermark': snapshot['watermark'],
                       'central_accepted_serials': accepted,
                       'central_batches': item['batches'], 'central_initialized': True, 'central_product_uom_basis': True}
-            if cache:
-                cache.write(values)
+            if not cache:
+                new_rows.append(values)
+            elif all(cache[key] == value for key, value in values.items()
+                     if key not in ('store_id', 'product_id', 'last_sync_at')):
+                unchanged.append(cache.id)
             else:
-                self.create(values)
+                cache.write(values)
+        if unchanged:
+            self.browse(unchanged).write({'last_sync_at': snapshot['at']})
+        if new_rows:
+            self.create(new_rows)
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -257,20 +294,22 @@ class POS(models.TransientModel):
     _inherit = 'ab_sales_pos_api'
 
     @api.model
-    def _native_product_balances(self, store, products):
+    def _native_product_batches(self, store, products):
         if not self.env['ab_branch_sync_operation']._uses_central(store, 'branch'):
-            return super()._native_product_balances(store, products)
-        return {p.id: sum(row['qty'] for row in self.env['ab_sales_inventory']._central_rows(store, p))
-                for p in products if not p.is_service}
+            return super()._native_product_batches(store, products)
+        return self.env['ab_sales_inventory']._central_rows_by_product(
+            store, products.filtered(lambda product: not product.is_service))
 
     @api.model
-    def _native_stocked_products(self, store_id):
+    def _native_stock_candidate_domain(self, store_id):
         if not self.env['ab_branch_sync_operation']._uses_central(self.env['ab_store'].browse(store_id), 'branch'):
-            return super()._native_stocked_products(store_id)
-        cache = self.env['ab_sales_inventory'].search(fields.Domain('store_id', '=', store_id)
-                                                     & fields.Domain('central_initialized', '=', True))
-        balances = self._native_product_balances(self.env['ab_store'].browse(store_id), cache.product_id)
-        return cache.product_id.filtered(lambda p: balances.get(p.id, 0) > 0)
+            return super()._native_stock_candidate_domain(store_id)
+        # Use the same cache record rules as the stock listing. Expiry and
+        # pending reservations are checked on the resulting product page.
+        cache = self.env['ab_sales_inventory']
+        query = cache._search([
+            ('store_id', '=', store_id), ('central_initialized', '=', True)])
+        return fields.Domain('id', 'in', query.subselect(cache._field_to_sql(query.table, 'product_id')))
 
 
 class BackendReads(models.Model):

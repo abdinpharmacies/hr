@@ -4,11 +4,25 @@ import json
 import requests
 
 from odoo import api, fields, models, _
-from odoo.exceptions import ValidationError
+from odoo.exceptions import ConcurrencyError, LockError, ValidationError
 
 
 class BranchSyncPOS(models.TransientModel):
     _inherit = 'ab_sales_pos_api'
+
+    @api.model
+    def pos_submit(self, payload=None, **kwargs):
+        try:
+            return super().pos_submit(payload=payload, **kwargs)
+        except LockError as error:
+            # Native checkout is idempotent by client invoice token. Odoo retries
+            # the complete transaction with a fresh snapshot after brief contention.
+            data = payload if payload is not None else kwargs
+            header = data.get('header', {}) if isinstance(data, dict) else {}
+            store = self.env['ab_store'].browse(header.get('store_id'))
+            if not header.get('pos_client_token') or not self.env['ab_branch_sync_operation']._uses_central(store):
+                raise
+            raise ConcurrencyError(str(error)) from error
 
     @api.model
     def pos_central_prepare(self, store_id):
@@ -37,11 +51,12 @@ class BranchSyncPOS(models.TransientModel):
                 replica.lock_for_update(allow_referencing=True)
                 origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
                 info = journal._request('connection', {'origin': origin})
-                if (info.get('inventory_protocol') != 3
-                        or info.get('replica_serial') != replica.db_serial
+                if (info.get('replica_serial') != replica.db_serial
                         or store.code not in info.get('stores', [])):
                     raise ValidationError(_('Central connection details do not match this branch.'))
-                journal._save_connection(info)
+                if not journal._save_connection(info):
+                    return {'state': 'connected_legacy', 'ready': False, 'synced': False,
+                            'message': journal._legacy_connection_message()}
                 # Readiness is installation-wide: initialize the complete
                 # authenticated scope, not just the selected store.
                 journal._refresh_snapshots()
@@ -62,19 +77,20 @@ class BranchSyncPOS(models.TransientModel):
                     else _('Central synchronization is incomplete. The previous stock snapshot is retained.')}
 
     @api.model
-    def pos_central_sync(self, store_id, session_token=False, synchronize=False):
+    def pos_central_sync(self, store_id, session_token=False, synchronize=False, force_refresh=False):
         try:
             interval = int(self.env['ir.config_parameter'].sudo().get_param('ab_central_branch_connection.pos_sync_interval_seconds', '10'))
             if not 1 <= interval <= 86400:
                 interval = 10
         except (ValueError, TypeError):
             interval = 10
-        result = self._pos_central_sync(store_id, session_token, synchronize)
+        result = self._pos_central_sync(store_id, session_token, synchronize, force_refresh)
+        result['receipt_access'] = self._receipt_access(self.env['ab_store'].browse(store_id))
         result['interval_seconds'] = interval
         return result
 
     @api.model
-    def _pos_central_sync(self, store_id, session_token=False, synchronize=False):
+    def _pos_central_sync(self, store_id, session_token=False, synchronize=False, force_refresh=False):
         backend = self.env['ab_sales_backend']
         store = backend._check_branch_store_access(store_id)
         backend._check_employee_session(store, 'allow_pos_screen', token=session_token)
@@ -93,26 +109,39 @@ class BranchSyncPOS(models.TransientModel):
         domain = (fields.Domain('direction', '=', 'out')
                   & fields.Domain('origin', '=', origin)
                   & fields.Domain('store_id', '=', store.id))
+        domain &= journal._post_cutover_domain()
         result = {'state': 'online', 'synced': False,
                   'message': _('Connected to central.')}
         try:
             info = journal._request('connection', {'origin': origin})
             replica = self.env['ab_replica_db'].get_current_from_config()
-            if (info.get('inventory_protocol') != 3 or info.get('origin') != origin
+            if (info.get('origin') != origin
                     or info.get('replica_serial') != replica.db_serial
                     or store.code not in info.get('stores', [])):
                 raise ValidationError(_('Central connection details do not match this branch.'))
+            if info.get('inventory_protocol') != 3:
+                journal._save_connection(info)
+                return {'state': 'connected_legacy', 'ready': False, 'synced': False,
+                        'message': journal._legacy_connection_message()}
             if synchronize:
                 # Bound POS work; the existing retry cron handles the rest.
                 operations = journal.search(domain & fields.Domain('state', 'in',
                     ['queued', 'uncertain', 'retryable']), order='serial,id')
                 for operation in operations.filtered(lambda op: op.payload.get('version') == 3)[:10]:
-                    operation._deliver()
+                    operation._deliver(refresh_stock=False)
                     if operation.state == 'uncertain':
                         return {'state': 'attention', 'synced': False,
                                 'message': _('Central delivery is unconfirmed. Cached stock is retained.')}
-                journal._refresh_snapshots(store_ids=store.ids)
-                result.update(synced=True, message=_('Central stock synchronized.'))
+                published = journal._refresh_snapshots(store_ids=store.ids, skip_busy=True,
+                                                       only_if_changed=not force_refresh)
+                if published:
+                    result.update(synced=published is True, checked=True, message=_('Central stock synchronized.'))
+                    token = self.env['ir.config_parameter'].sudo().get_param('ab_branch_sync.snapshot_token.%s' % store.id)
+                    if token:
+                        # Other tills can reserve stock between central snapshots.
+                        last_sale = journal.with_context(active_test=False).search(
+                            domain & fields.Domain('kind', '=', 'sale'), order='id desc', limit=1)
+                        result['balance_version'] = [token, last_sale.id, str(fields.Date.context_today(self))]
         except requests.HTTPError as error:
             if error.response is not None and error.response.status_code < 500:
                 return {'state': 'attention', 'synced': False,

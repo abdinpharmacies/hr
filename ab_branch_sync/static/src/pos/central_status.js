@@ -5,6 +5,7 @@ import {registry} from "@web/core/registry";
 import {useService} from "@web/core/utils/hooks";
 import {_t} from "@web/core/l10n/translation";
 import "@ab_sales/pos/pos_action";
+import {PurchaseReceiptTag} from "./purchase_receipt_dialog";
 
 const preparations = new Map();
 
@@ -22,6 +23,7 @@ export function prepareCentralStore(orm, storeId) {
 
 export class BranchCentralStatus extends Component {
     static template = "ab_branch_sync.CentralStatus";
+    static components = {PurchaseReceiptTag};
     static props = {
         storeId: Number,
         sessionToken: String,
@@ -40,6 +42,7 @@ export class BranchCentralStatus extends Component {
             this.state.status = "waiting";
             this.state.message = "";
             this.syncIssue = false;
+            this.balanceVersion = null;
             this.check(true, generation);
             clearInterval(this.syncTimer);
             this.syncTimer = null;
@@ -72,6 +75,7 @@ export class BranchCentralStatus extends Component {
                 && ["online", "waiting"].includes(this.state.status)) return _t("Central: sign in");
         return {
             online: _t("Central: online"),
+            connected_legacy: _t("Central connected · stock unavailable"),
             offline: _t("Central: offline"),
             attention: _t("Central: needs attention"),
             not_configured: _t("Central: not connected"),
@@ -82,7 +86,7 @@ export class BranchCentralStatus extends Component {
     get color() {
         if (this.state.busy || this.state.status === "waiting") return "text-bg-secondary";
         if (this.state.status === "online") return "text-bg-success";
-        if (this.state.status === "offline") return "text-bg-warning";
+        if (["offline", "connected_legacy"].includes(this.state.status)) return "text-bg-warning";
         return "text-bg-danger";
     }
 
@@ -90,30 +94,32 @@ export class BranchCentralStatus extends Component {
         return this.state.message || _t("Synchronize with central");
     }
 
-    async check(synchronize = true, generation = this.generation) {
+    async check(synchronize = true, generation = this.generation, forceRefresh = false) {
         if (this.destroyed || generation !== this.generation || this.inFlight === generation
                 || !this.props.storeId) return;
         this.inFlight = generation;
         // Reconnect by installing a fresh snapshot, not merely changing the label.
-        synchronize = synchronize || this.state.status === "offline" || this.syncIssue;
-        if (synchronize) this.state.busy = true;
+        forceRefresh ||= this.state.status === "offline" || (this.state.status === "attention" && this.syncIssue);
+        synchronize ||= forceRefresh || this.syncIssue;
+        if (forceRefresh || this.state.status === "waiting") this.state.busy = true;
         try {
             const storeId = this.props.storeId;
-            const preparation = await prepareCentralStore(this.orm, storeId);
-            if (this.destroyed || generation !== this.generation) return;
             const needsLogin = this.props.requiresLogin && !this.props.sessionToken;
-            const result = !preparation.ready || preparation.synced || needsLogin ? preparation
+            const result = needsLogin ? await prepareCentralStore(this.orm, storeId)
                 : await this.orm.call("ab_sales_pos_api", "pos_central_sync", [], {
                     store_id: storeId,
                     session_token: this.props.sessionToken,
                     synchronize,
+                    force_refresh: forceRefresh,
                 });
             if (this.destroyed || generation !== this.generation) return;
             this.setSyncInterval(result.interval_seconds, generation);
             this.state.status = result.state;
             this.state.message = result.message;
-            if (synchronize) this.syncIssue = !result.synced;
-            if (result.synced) this.props.onSynced();
+            if (synchronize) this.syncIssue = !result.checked && !result.synced;
+            const version = result.balance_version && JSON.stringify(result.balance_version);
+            if (result.synced || (version && version !== this.balanceVersion)) this.props.onSynced();
+            if (version) this.balanceVersion = version;
         } catch (error) {
             if (this.destroyed || generation !== this.generation) return;
             this.state.status = "attention";
@@ -126,7 +132,7 @@ export class BranchCentralStatus extends Component {
     }
 
     synchronize() {
-        return this.check(true);
+        return this.check(true, this.generation, true);
     }
 }
 

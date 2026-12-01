@@ -1,0 +1,95 @@
+"""Read one pending central invoice at a time and acknowledge physical receipt online."""
+import requests
+
+from odoo import api, models, _
+from odoo.exceptions import AccessError, UserError, ValidationError
+
+from .operation import digest
+
+
+class PurchaseReceiptPOS(models.TransientModel):
+    _inherit = 'ab_sales_pos_api'
+
+    def _receipt_access(self, store):
+        user = self.env.user
+        if user.has_group('ab_sales.group_purchase_receiver') and store in user.sudo().inventory_store_ids:
+            return 'receive'
+        if user.has_group('ab_sales.group_ab_sales_manager'):
+            return 'read'
+        return False
+
+    @api.model
+    @api.readonly
+    def pos_purchase_receipt_access(self, store_id):
+        try:
+            store = self.env['ab_sales_backend']._check_branch_store_access(store_id)
+        except AccessError:
+            return False
+        return self._receipt_access(store)
+
+    def _receipt_context(self, store_id, approve=False):
+        store = self.env['ab_sales_backend']._check_branch_store_access(store_id)
+        self.env['ab_branch_sync_operation']._check_enrolled_store(store)
+        access = self._receipt_access(store)
+        if not access or (approve and access != 'receive'):
+            raise AccessError(_('Purchase receiver access for this store is required.'))
+        return store, access
+
+    def _receipt_request(self, store, action, values):
+        journal = self.env['ab_branch_sync_operation']
+        origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
+        try:
+            response = journal._request(action, dict(values, origin=origin, store=store.code))
+        except requests.RequestException as error:
+            if error.response is not None and error.response.status_code == 403:
+                try:
+                    body = error.response.json()
+                except ValueError:
+                    body = None
+                if isinstance(body, dict) and body.get('code') == 'receipt_api_user_mismatch':
+                    raise UserError(_(
+                        'The branch API key belongs to a different account from the Purchase receipt API user '
+                        'assigned to this replica on central. Ask your administrator to match the two accounts.'
+                    )) from error
+            raise UserError(_('Central could not confirm the request. Refresh the pending receipts and try again.')) from error
+        if response.get('store') != store.code:
+            raise ValidationError(_('Invalid purchase receipt response.'))
+        return response
+
+    @api.model
+    @api.readonly
+    def pos_pending_purchase_receipt(self, store_id, session_token=False, cursor=0, direction='next', count_only=False):
+        store, access = self._receipt_context(store_id)
+        page = self._receipt_request(store, 'pending_purchase_receipt', {
+            'cursor': cursor, 'direction': direction, 'count_only': count_only is True,
+        })
+        count = page.get('pending_count')
+        if type(count) is not int or count < 0:
+            raise ValidationError(_('Invalid purchase receipt response.'))
+        if count_only is True:
+            return {'pending_count': count}
+        item = page.get('receipt')
+        if item is not False:
+            if (not isinstance(item, dict) or item.get('store') != store.code or type(item.get('cursor')) is not int
+                    or not isinstance(item.get('lines'), list)
+                    or item.get('revision') != digest({k: v for k, v in item.items() if k not in ('revision', 'cursor')})):
+                raise ValidationError(_('Invalid purchase receipt response.'))
+        return dict(page, can_approve=access == 'receive')
+
+    @api.model
+    def pos_approve_purchase_receipt(self, store_id, receipt_key, revision, session_token=False):
+        store, _access = self._receipt_context(store_id, approve=True)
+        employee = False
+        if session_token and 'ab_employee_access_sales_pos_api' in self.env.registry:
+            # Record the signed-in employee when the session belongs to this Odoo user and store.
+            session = self.env['ab_employee_access_sales_pos_api']._get_session(
+                session_token, states=['active'], required=False)
+            if session and session.service_user_id == self.env.user and session.store_id == store:
+                employee = session.employee_id.display_name
+        response = self._receipt_request(store, 'approve_purchase_receipt', {
+            'receipt_key': receipt_key, 'revision': revision, 'actor': self.env.user.login,
+            'employee': employee,
+        })
+        if response.get('key') != receipt_key or response.get('state') not in ('received', 'already_received', 'changed', 'unavailable'):
+            raise ValidationError(_('Invalid purchase receipt response.'))
+        return response['state']

@@ -1,4 +1,5 @@
 """Capture native lifecycle events; replay through the same business methods."""
+import json
 import math
 import requests
 import uuid
@@ -83,6 +84,9 @@ class Sale(models.Model):
         if len(self) == 1 and not was_submitted and journal._uses_central(self.store_id):
             # Refresh before approval when reachable; only transport outages permit fallback.
             codes = self.line_ids.product_id.mapped('code')
+            held = json.loads(journal._param('held_products', '{}')).get(self.store_id.code, [])
+            if set(codes).intersection(held):
+                raise ValidationError(_('The product is on hold pending store unit reconciliation.'))
             try:
                 info = journal._request('connection', {'origin': self.env['ir.config_parameter'].sudo().get_param('database.uuid')})
                 if info.get('inventory_protocol') != 3:

@@ -23,10 +23,11 @@ class CentralOperation(models.Model):
         notification_type = 'success'
         try:
             info = self._request('connection', {'origin': params.get_param('database.uuid')})
-            self._save_connection(info)
-            self._refresh_snapshots()
-            params.set_param('ab_central_branch_connection.connection_status', 'connected')
-            message = _('Connected. This installation reconnects automatically after restarts.')
+            if self._save_connection(info):
+                self._refresh_snapshots()
+                message = _('Connected. This installation reconnects automatically after restarts.')
+            else:
+                message = self._legacy_connection_message()
         except ValidationError as error:
             params.set_param('ab_central_branch_connection.connection_status', 'attention')
             notification_type = 'warning'
@@ -42,6 +43,8 @@ class CentralOperation(models.Model):
     def action_sync_now(self):
         if not self.env.user.has_group('base.group_system'):
             raise AccessError(_('Only system administrators can manage connections.'))
+        if self._param('inventory_protocol') == '0':
+            return self.action_connect_central()
         if not self._param('authorized'):
             raise ValidationError(_('Connect to central before synchronizing.'))
         notification_type = 'success'

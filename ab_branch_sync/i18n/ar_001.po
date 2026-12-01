@@ -140,6 +140,7 @@ msgstr "تعذر تأكيد التسليم؛ سيتم التحقق من الحا
 msgid "Direction"
 msgstr "الاتجاه"
 
+#: model:ir.model.fields,field_description:ab_branch_sync.field_ab_sales_purchase_receipt__display_name
 #. module: ab_branch_sync
 #: model:ir.model.fields,field_description:ab_branch_sync.field_ab_branch_sync_operation__display_name
 #: model:ir.model.fields,field_description:ab_branch_sync.field_ab_odoo_replication__display_name
@@ -189,6 +190,7 @@ msgstr "الخطأ"
 msgid "History"
 msgstr "السجل"
 
+#: model:ir.model.fields,field_description:ab_branch_sync.field_ab_sales_purchase_receipt__id
 #. module: ab_branch_sync
 #: model:ir.model.fields,field_description:ab_branch_sync.field_ab_branch_sync_operation__id
 #: model:ir.model.fields,field_description:ab_branch_sync.field_ab_odoo_replication__id
@@ -531,7 +533,8 @@ msgid ""
 msgstr "لا يمكن تغيير دور نسخة مرتبطة لها سجل مزامنة."
 
 #. module: ab_branch_sync
-#: model:ir.model.fields.selection,name:ab_branch_sync.selection__res_config_settings__central_role__branch
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
 msgid "Branch"
 msgstr "الفرع"
 
@@ -1511,3 +1514,193 @@ msgstr "صلاحية أمين الصندوق مطلوبة."
 #: code:addons/ab_branch_sync/models/cache.py:0
 msgid "This store is unavailable for native sales."
 msgstr "هذا الفرع غير متاح للمبيعات الأصلية."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/purchase_receipt.py:0
+msgid "Connect this branch before confirming a receipt."
+msgstr "اربط هذا الفرع بالنظام المركزي قبل تأكيد الاستلام."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/purchase_receipt.py:0
+msgid "Invalid purchase receipt response."
+msgstr "استجابة استلام المشتريات غير صالحة."
+
+#. module: ab_branch_sync
+#: model:ir.model,name:ab_branch_sync.model_ab_sales_purchase_receipt
+#: model:ir.model.fields.selection,name:ab_branch_sync.selection__ab_branch_sync_operation__kind__purchase_receipt
+msgid "Purchase Receipt"
+msgstr "استلام فاتورة شراء"
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/purchase_receipt.py:0
+msgid "Purchase receiver access for this store is required."
+msgstr "تحتاج إلى صلاحية استلام المشتريات لهذا المخزن."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/operation.py:0
+msgid ""
+"Connected to central. Stock synchronization is unavailable while central "
+"uses the legacy ledger."
+msgstr ""
+"تم الاتصال بالمركزي. مزامنة المخزون غير متاحة ما دام المركزي يستخدم سجل "
+"المخزون القديم."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/central_status.js:0
+msgid "Central connected · stock unavailable"
+msgstr "المركزي متصل · مزامنة المخزون غير متاحة"
+
+#. module: ab_branch_sync
+#: code:addons/ab_branch_sync/models/sales.py:0
+msgid "The product is on hold pending store unit reconciliation."
+msgstr "الصنف معلّق لحين مطابقة وحدات القياس مع الفرع."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.js:0
+msgid "Approval could not be confirmed. Refresh before trying again."
+msgstr "تعذّر التأكد من الاستلام. حدّث القائمة قبل المحاولة مجددًا."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Batch"
+msgstr "التشغيلة"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Bonus"
+msgstr "البونص"
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/purchase_receipt.py:0
+msgid ""
+"Central could not confirm the request. Refresh the pending receipts and try "
+"again."
+msgstr ""
+"تعذّر تأكيد الطلب من المركزي. حدّث قائمة الاستلامات المعلّقة ثم حاول مجددًا."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Confirm receipt"
+msgstr "تأكيد الاستلام"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Contacting central…"
+msgstr "جارٍ الاتصال بالمركزي…"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.js:0
+msgid "Could not fetch pending receipts. Try refreshing."
+msgstr "تعذّر جلب الاستلامات المعلّقة. حاول تحديث القائمة."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Expiry"
+msgstr "تاريخ الصلاحية"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Invoice"
+msgstr "الفاتورة"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Next receipt"
+msgstr "الاستلام التالي"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "No pending receipts for this branch."
+msgstr "لا توجد استلامات معلّقة لهذا الفرع."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Previous receipt"
+msgstr "الاستلام السابق"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Product"
+msgstr "الصنف"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/central_status.xml:0
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.js:0
+msgid "Purchase receipts"
+msgstr "استلام المشتريات"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Quantity"
+msgstr "الكمية"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.js:0
+msgid "Receipt approved."
+msgstr "تم تأكيد الاستلام."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Refresh"
+msgstr "تحديث"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Supplier"
+msgstr "المورد"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.js:0
+msgid "The invoice changed. Review the updated lines before approving."
+msgstr "تغيّرت الفاتورة. راجع البنود المحدّثة قبل تأكيد الاستلام."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.js:0
+msgid "This receipt has already been approved."
+msgstr "سبق تأكيد هذا الاستلام."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.js:0
+msgid "This receipt is no longer pending."
+msgstr "لم يعد هذا الاستلام معلّقًا."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Unit"
+msgstr "الوحدة"
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/purchase_receipt.py:0
+msgid ""
+"The branch API key belongs to a different account from the Purchase receipt "
+"API user assigned to this replica on central. Ask your administrator to "
+"match the two accounts."
+msgstr "مفتاح واجهة البرمجة في الفرع يخص حسابًا مختلفًا عن حساب استلام المشتريات المعين لهذا الفرع في النظام المركزي. اطلب من مسؤول النظام مطابقة الحسابين."

@@ -8,7 +8,7 @@ from datetime import timedelta
 
 import requests
 from odoo import api, fields, models, _, SUPERUSER_ID
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, ConcurrencyError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
@@ -30,7 +30,7 @@ class CentralOperation(models.Model):
     store_id = fields.Many2one('ab_store', required=True, readonly=True, ondelete='restrict')
     serial = fields.Integer(required=True, readonly=True)
     kind = fields.Selection([(x, x.replace('_', ' ').title()) for x in
-                             ('sale', 'sale_settle', 'return', 'return_settle', 'sale_cancel')], required=True, readonly=True)
+                             ('sale', 'sale_settle', 'return', 'return_settle', 'sale_cancel', 'purchase_receipt')], required=True, readonly=True)
     state = fields.Selection([(x, x.title()) for x in
                               ('queued', 'processing', 'accepted', 'retryable', 'uncertain', 'rejected')], default='queued', readonly=True)
     payload = fields.Json(required=True, readonly=True)
@@ -112,7 +112,7 @@ class CentralOperation(models.Model):
             sequence = Sequence.create({'name': code, 'code': code, 'implementation': 'no_gap', 'company_id': False})
         serial = int(sequence.next_by_id())
         token = str(uuid.uuid4())
-        if kind != 'sale_cancel' and 'ab_employee_access_sales_pos_api' in self.env.registry:
+        if kind not in ('sale_cancel', 'purchase_receipt') and 'ab_employee_access_sales_pos_api' in self.env.registry:
             session_token = next((self.env.context.get(key) for key in ('native_pos_hr_token', 'ab_return_session_token', 'native_cashier_session_token') if self.env.context.get(key)), False)
             session = self.env['ab_employee_access_sales_pos_api']._get_session(session_token, states=['active'])
             from .sales import reference
@@ -136,7 +136,14 @@ class CentralOperation(models.Model):
         self.env.cr.postcommit.add(deliver)
         return operation
 
+    def _legacy_connection_message(self):
+        return _('Connected to central. Stock synchronization is unavailable while central uses the legacy ledger.')
+
     def _request(self, action, body, credential=None):
+        if action == 'connection':
+            body = dict(body, allow_legacy_ledger=True)
+        elif self._param('inventory_protocol') == '0':
+            raise ValidationError(self._legacy_connection_message())
         url = str(self._param('url', '')).rstrip('/')
         key, database = credential or self._param('api_key'), self._param('database')
         endpoint = urlsplit(url)
@@ -156,9 +163,12 @@ class CentralOperation(models.Model):
             raise ValidationError(_('Central rejected the synchronization request.'))
         return result
 
-    def _deliver(self, force_retry=False):
+    def _deliver(self, force_retry=False, refresh_stock=True):
         self.ensure_one()
-        if self.payload.get('version') != 3:
+        floors = json.loads(self._param('cutover_serials', '{}'))
+        if self.origin == self._param('origin') and self.serial <= floors.get(self.store_id.code, 0):
+            return
+        if self.payload.get('version') != 3 or self._param('inventory_protocol') == '0':
             return
         if self._param('role') != 'branch' or self.direction != 'out' or self.state == 'accepted' or (self.state == 'rejected' and not force_retry):
             return
@@ -190,19 +200,33 @@ class CentralOperation(models.Model):
         values.update(attempts=self.attempts + 1, next_retry=now + timedelta(minutes=1),
                       history=((self.history or []) + [{'at': str(now), 'state': values['state']}])[-50:])
         self.sudo().write(values)
+        if refresh_stock and self.kind == 'purchase_receipt' and values['state'] == 'accepted':
+            # A receipt queued by an older branch can still finish delivery.
+            codes = (result.get('result') or {}).get('product_codes', [])
+            for start in range(0, len(codes), 200):
+                self._try_refresh_snapshots(store_ids=self.store_id.ids, product_codes=codes[start:start + 200])
         if values['state'] == 'uncertain':
             self.env['ir.config_parameter'].sudo().set_param('ab_central_branch_connection.connection_status', 'attention')
-        if values['state'] == 'accepted' and self.kind in ('sale', 'return', 'sale_cancel'):
+        if refresh_stock and values['state'] == 'accepted' and self.kind in ('sale', 'return', 'sale_cancel'):
             document = self.env[self.document_model].sudo().browse(self.document_id).exists()
             codes = document.line_ids.product_id.mapped('code') if document else []
             if codes:
                 self._try_refresh_snapshots(store_ids=self.store_id.ids, product_codes=codes)
 
     @api.model
+    def _post_cutover_domain(self):
+        domain = fields.Domain.TRUE
+        origin = self._param('origin')
+        for code, floor in json.loads(self._param('cutover_serials', '{}')).items():
+            domain &= ~(fields.Domain('origin', '=', origin) & fields.Domain('store_id.code', '=', code)
+                        & fields.Domain('serial', '<=', floor))
+        return domain
+
+    @api.model
     def _cron_retry(self):
-        if self._param('role') != 'branch':
+        if self._param('role') != 'branch' or self._param('inventory_protocol') == '0':
             return
-        operations = self.sudo().search(fields.Domain([('direction', '=', 'out'), ('state', 'in', ['queued', 'uncertain', 'retryable']),
+        operations = self.sudo().search(self._post_cutover_domain() & fields.Domain([('direction', '=', 'out'), ('state', 'in', ['queued', 'uncertain', 'retryable']),
             '|', ('next_retry', '=', False), ('next_retry', '<=', fields.Datetime.now())]), order='serial,id')
         for operation in operations.filtered(lambda op: op.payload.get('version') == 3)[:100]:
             operation._deliver()
@@ -239,6 +263,8 @@ class CentralOperation(models.Model):
 
     @api.model
     def _check_enrolled_store(self, store):
+        if self._param('inventory_protocol') == '0':
+            raise ValidationError(self._legacy_connection_message())
         codes = json.loads(self._param('stores', '[]'))
         origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
         if not self._param('authorized') or not self._param('ready') or self._param('origin') != origin or store.code not in codes:
@@ -291,63 +317,132 @@ class CentralOperation(models.Model):
             raise ValidationError(_('Central connection details do not match this branch.'))
         if not replica or not set(stores.ids).issubset(set(replica._sync_stores().ids)):
             raise ValidationError(_('Replicate the branch identity and store assignments before connecting.'))
+        protocol = info.get('inventory_protocol')
+        if type(protocol) is not int or protocol not in (0, 3):
+            raise ValidationError(_('Invalid central connection response.'))
         previous_codes = json.loads(self._param('stores', '[]')) if self._param('authorized') else []
         new_stores = stores.filtered(lambda store: store.code not in previous_codes)
-        new_stores.lock_for_update(allow_referencing=True)
-        self._check_enrollment_integrity(new_stores)
+        if protocol == 3:
+            new_stores.lock_for_update(allow_referencing=True)
+            self._check_enrollment_integrity(new_stores)
         params = self.env['ir.config_parameter'].sudo()
-        if not self._param('authorized') or new_stores:
+        if protocol == 0 or not self._param('authorized') or new_stores:
             params.set_param('ab_central_branch_connection.ready', False)
         params.set_param('ab_central_branch_connection.stores', json.dumps(codes))
+        floors = info.get('cutover_serials', {})
+        if not isinstance(floors, dict) or any(code not in codes or type(n) is not int or n < 0 for code, n in floors.items()):
+            raise ValidationError(_('Invalid central connection response.'))
+        holds = info.get('held_products', {})
+        if not isinstance(holds, dict) or any(code not in codes or not isinstance(items, list) or
+                any(not isinstance(item, str) for item in items) for code, items in holds.items()):
+            raise ValidationError(_('Invalid central connection response.'))
+        params.set_param('ab_central_branch_connection.held_products', json.dumps(holds))
+        params.set_param('ab_central_branch_connection.cutover_serials', json.dumps(floors))
         params.set_param('ab_central_branch_connection.origin', info['origin'])
-        params.set_param('ab_central_branch_connection.authorized', True)
+        params.set_param('ab_central_branch_connection.inventory_protocol', str(protocol))
+        params.set_param('ab_central_branch_connection.authorized', protocol == 3)
+        if protocol == 0:
+            params.set_param('ab_central_branch_connection.connection_status', 'connected_legacy')
+        return protocol == 3
 
     @api.model
-    def _refresh_snapshots(self, store_ids=None, product_codes=None):
+    def _refresh_snapshots(self, store_ids=None, product_codes=None, skip_busy=False, only_if_changed=False):
         if not self._param('authorized'):
-            return
+            return False
+        # Coalesce full downloads. A cashier can still fetch the items on the bill
+        # from central while a background publisher is waiting for another page.
+        if product_codes is None:
+            replica = self.env['ab_replica_db'].sudo().get_current_from_config()
+            if not replica:
+                raise ValidationError(_('Central connection details do not match this branch.'))
+            if not replica.try_lock_for_update(allow_referencing=True):
+                if skip_busy:
+                    return False
+                raise ConcurrencyError(_('Central synchronization is incomplete. The previous stock snapshot is retained.'))
         origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
         stores = self.env['ab_store'].sudo().search(fields.Domain('code', 'in', json.loads(self._param('stores', '[]'))))
         if store_ids is not None:
             stores = stores.filtered(lambda store: store.id in store_ids)
+        params = self.env['ir.config_parameter'].sudo()
         with self.env.cr.savepoint():
+            downloads = {}
             for store in stores:
-                store._lock_stock_scope()
-                after, revision, seen = 0, None, set()
+                after, page_state = 0, None
+                pages = []
+                key = 'ab_branch_sync.snapshot_token.%s' % store.id
+                previous = False
+                if only_if_changed and len(stores) == 1 and product_codes is None and self._param('ready'):
+                    # Read the marker in the same database snapshot as the local cache.
+                    previous = params.search([('key', '=', key)], limit=1).value
                 while True:
-                    snapshot = self._request('snapshot', {'origin': origin, 'store': store.code, 'after': after, 'codes': product_codes})
-                    if revision is not None and snapshot.get('revision') != revision:
-                        raise ValidationError(_('Invalid snapshot continuation.'))
+                    body = {'origin': origin, 'store': store.code, 'after': after, 'codes': product_codes}
+                    if product_codes is None:
+                        body.update(conditional=True, previous=previous if after == 0 else False)
+                    snapshot = self._request('snapshot', body)
+                    token = snapshot.get('snapshot_token')
+                    if token is not None and (not isinstance(token, str) or len(token) != 64
+                                              or any(c not in '0123456789abcdef' for c in token)):
+                        raise ValidationError(_('Invalid central stock snapshot.'))
+                    if snapshot.get('unchanged'):
+                        if not previous or after or token != previous or snapshot.get('origin') != origin or snapshot.get('store') != store.code:
+                            raise ValidationError(_('Invalid central stock snapshot.'))
+                        return 'unchanged'
                     revision = snapshot.get('revision')
-                    self.env['ab_sales_inventory'].sudo()._accept_central_snapshot(store, snapshot)
-                    seen.update(item['code'] for item in snapshot['products'])
+                    state = (revision, snapshot.get('watermark'), snapshot.get('accepted_serials', []), token)
+                    if page_state is not None and state != page_state:
+                        raise ValidationError(_('Invalid snapshot continuation.'))
+                    page_state = state
+                    pages.append(snapshot)
                     next_after = snapshot.get('next')
                     if next_after is None:
                         break
                     if type(next_after) is not int or next_after <= after:
                         raise ValidationError(_('Invalid snapshot continuation.'))
                     after = next_after
+                downloads[store] = pages
+            # Cashiers and cache writers share this lock only during publication.
+            if len(stores.try_lock_for_update(allow_referencing=True)) != len(stores):
+                if skip_busy:
+                    return False
+                raise ConcurrencyError(_('Central synchronization is incomplete. The previous stock snapshot is retained.'))
+            for store, pages in downloads.items():
+                snapshot = pages[-1]
+                revision = snapshot['revision']
+                cache = self.env['ab_sales_inventory'].sudo()
                 domain = fields.Domain('store_id', '=', store.id) & fields.Domain('central_initialized', '=', True)
+                if snapshot.get('snapshot_token') and cache.search_count(domain & (
+                        fields.Domain('central_revision', '>', revision)
+                        | fields.Domain('central_watermark', '>', snapshot['watermark'])), limit=1):
+                    # A restored central database must not certify a branch cache ahead of it.
+                    raise ValidationError(_('Invalid snapshot continuation.'))
+                seen = set()
+                for page in pages:
+                    cache._accept_central_snapshot(store, page)
+                    seen.update(item['code'] for item in page['products'])
                 if product_codes is not None:
                     domain &= fields.Domain('product_code', 'in', product_codes)
                 absent = self.env['ab_sales_inventory'].sudo().search(domain).filtered(lambda row: row.product_code not in seen and row.central_revision <= revision and row.central_watermark <= snapshot['watermark'])
                 absent.write({'balance': 0, 'central_batches': [], 'central_revision': revision,
                               'central_watermark': snapshot['watermark'],
                               'central_accepted_serials': snapshot.get('accepted_serials', []), 'last_sync_at': snapshot['at']})
+                # A partial publication cannot certify the rest of the store.
+                params.set_param('ab_branch_sync.snapshot_token.%s' % store.id,
+                                 snapshot.get('snapshot_token') if product_codes is None else False)
             if product_codes is None and store_ids is None:
                 self.env['ir.config_parameter'].sudo().set_param('ab_central_branch_connection.ready', True)
                 self.env['ir.config_parameter'].sudo().set_param('ab_central_branch_connection.connection_status', 'connected')
+        return True
 
     @api.model
     def _try_refresh_snapshots(self, **kwargs):
         try:
             with self.env.cr.savepoint():
-                self._refresh_snapshots(**kwargs)
+                self._refresh_snapshots(skip_busy=True, **kwargs)
         except (requests.RequestException, ValueError, ValidationError):
             self.env['ir.config_parameter'].sudo().set_param('ab_central_branch_connection.connection_status', 'stock_error')
 
     @api.model
     def _sync_now(self):
-        operations = self.sudo().search(fields.Domain('direction', '=', 'out') & fields.Domain('state', 'in', ['queued', 'uncertain', 'retryable']), order='serial,id', limit=100)
+        operations = self.sudo().search(self._post_cutover_domain() & fields.Domain('direction', '=', 'out') & fields.Domain('state', 'in', ['queued', 'uncertain', 'retryable']), order='serial,id', limit=100)
         for operation in operations.filtered(lambda op: op.payload.get('version') == 3)[:100]:
-            operation._deliver()
+            operation._deliver(refresh_stock=False)

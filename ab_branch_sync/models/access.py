@@ -7,6 +7,12 @@ from odoo import api, models
 class Users(models.Model):
     _inherit = 'res.users'
 
+    def write(self, vals):
+        result = super().write(vals)
+        if 'inventory_store_ids' in vals:
+            self.env.registry.clear_cache()
+        return result
+
     def _branch_sync_inventory_store_ids(self):
         self.ensure_one()
         stores = self.inventory_store_ids

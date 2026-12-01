@@ -1,0 +1,189 @@
+/** @odoo-module **/
+
+import {Component, onMounted, onWillDestroy, useState} from "@odoo/owl";
+import {Dialog} from "@web/core/dialog/dialog";
+import {_t} from "@web/core/l10n/translation";
+import {useService} from "@web/core/utils/hooks";
+
+const RECEIPT_REFRESH_MS = 10 * 60 * 1000;
+
+export class PurchaseReceiptTag extends Component {
+    static template = "ab_branch_sync.PurchaseReceiptTag";
+    static props = {storeId: Number, sessionToken: String, onReceived: Function};
+
+    setup() {
+        this.orm = useService("orm");
+        this.dialog = useService("dialog");
+        this.state = useState({access: false, count: null});
+        onMounted(() => {
+            this.poll();
+            this.timer = setInterval(() => this.poll(), RECEIPT_REFRESH_MS);
+        });
+        onWillDestroy(() => {
+            clearInterval(this.timer);
+            this.countRequest = null;
+            this.closeReceipt?.();
+        });
+    }
+
+    async poll() {
+        if (this.pollDialog?.() || this.countRequest) return;
+        const request = {};
+        this.countRequest = request;
+        try {
+            const access = await this.orm.call("ab_sales_pos_api", "pos_purchase_receipt_access", [], {
+                store_id: this.props.storeId,
+            });
+            if (this.countRequest !== request) return;
+            this.state.access = access;
+            if (!access) {
+                this.state.count = null;
+                return;
+            }
+            const result = await this.orm.call("ab_sales_pos_api", "pos_pending_purchase_receipt", [], {
+                store_id: this.props.storeId, count_only: true,
+            });
+            if (this.countRequest === request) this.state.count = result.pending_count;
+        } catch {
+            if (this.countRequest === request) this.state.count = null;
+        } finally {
+            if (this.countRequest === request) this.countRequest = null;
+        }
+    }
+
+    openReceipts() {
+        if (this.closeReceipt) return;
+        this.countRequest = null;
+        const close = this.dialog.add(PurchaseReceiptDialog, {
+            storeId: this.props.storeId, getSessionToken: () => this.props.sessionToken,
+            onReceived: this.props.onReceived,
+            isCurrent: () => this.closeReceipt === close,
+            onReady: (poll) => { this.pollDialog = poll; },
+            onCount: (count) => {
+                this.countRequest = null;
+                this.state.count = count;
+            },
+        }, {onClose: () => {
+            this.closeReceipt = null;
+            this.pollDialog = null;
+        }});
+        this.closeReceipt = close;
+    }
+}
+
+export class PurchaseReceiptDialog extends Component {
+    static template = "ab_branch_sync.PurchaseReceiptDialog";
+    static components = {Dialog};
+    static props = {
+        storeId: Number, getSessionToken: Function, isCurrent: Function, onReceived: Function,
+        onReady: Function, onCount: Function, close: Function,
+    };
+
+    setup() {
+        this.orm = useService("orm");
+        this.notification = useService("notification");
+        this.state = useState({page: null, busy: true, error: ""});
+        this.requestVersion = 0;
+        onMounted(() => {
+            this.props.onReady(() => {
+                if (document.hidden || this.state.error) return false;
+                this.checkPending();
+                return true;
+            });
+            this.load("next", 0);
+        });
+        onWillDestroy(() => { this.requestVersion++; });
+    }
+
+    get title() {
+        return _t("Purchase receipts");
+    }
+
+    get receipt() {
+        return this.state.page?.receipt;
+    }
+
+    fetchPage(direction, cursor) {
+        return this.orm.call("ab_sales_pos_api", "pos_pending_purchase_receipt", [], {
+            store_id: this.props.storeId, cursor, direction,
+        });
+    }
+
+    async checkPending() {
+        if (document.hidden || this.state.busy || this.checking || this.state.error || !this.props.isCurrent()) return;
+        this.checking = true;
+        const version = this.requestVersion;
+        const current = this.receipt;
+        try {
+            const page = await this.fetchPage("refresh", current?.cursor || 0);
+            if (version !== this.requestVersion || !this.props.isCurrent()) return;
+            this.props.onCount(page.pending_count);
+            // Never replace the invoice under the receiver's pointer with a different one.
+            if (current && current.key !== page.receipt?.key) {
+                this.state.error = _t("This receipt is no longer pending.");
+            } else if (current && current.revision !== page.receipt?.revision) {
+                this.state.error = _t("The invoice changed. Review the updated lines before approving.");
+            } else {
+                this.state.page = page;
+            }
+        } catch (error) {
+            if (version === this.requestVersion && this.props.isCurrent()) {
+                this.props.onCount(null);
+                this.state.error = error.data?.message || _t("Could not fetch pending receipts. Try refreshing.");
+            }
+        } finally {
+            this.checking = false;
+        }
+    }
+
+    async load(direction, cursor) {
+        if (!this.props.isCurrent()) return;
+        this.requestVersion++;
+        this.state.busy = true;
+        this.state.error = "";
+        try {
+            const page = await this.fetchPage(direction, cursor);
+            if (!this.props.isCurrent()) return;
+            this.props.onCount(page.pending_count);
+            this.state.page = page;
+        } catch (error) {
+            if (!this.props.isCurrent()) return;
+            this.props.onCount(null);
+            this.state.error = error.data?.message || _t("Could not fetch pending receipts. Try refreshing.");
+        } finally {
+            this.state.busy = false;
+        }
+    }
+
+    navigate(direction) {
+        if (!this.state.busy) return this.load(direction, this.receipt?.cursor || 0);
+    }
+
+    async approve() {
+        const receipt = this.receipt;
+        if (!receipt || !this.state.page.can_approve || this.state.busy || this.state.error || !this.props.isCurrent()) return;
+        this.requestVersion++;
+        this.state.busy = true;
+        try {
+            const state = await this.orm.call("ab_sales_pos_api", "pos_approve_purchase_receipt", [], {
+                store_id: this.props.storeId, session_token: this.props.getSessionToken(),
+                receipt_key: receipt.key, revision: receipt.revision,
+            });
+            if (!this.props.isCurrent()) return;
+            const received = state === "received" || state === "already_received";
+            const message = {
+                received: _t("Receipt approved."),
+                already_received: _t("This receipt has already been approved."),
+                changed: _t("The invoice changed. Review the updated lines before approving."),
+                unavailable: _t("This receipt is no longer pending."),
+            }[state];
+            this.notification.add(message, {type: received ? "success" : "warning"});
+            if (received) this.props.onReceived();
+            await this.load(state === "changed" ? "refresh" : "next", receipt.cursor);
+        } catch (error) {
+            this.state.error = error.data?.message || _t("Approval could not be confirmed. Refresh before trying again.");
+        } finally {
+            this.state.busy = false;
+        }
+    }
+}

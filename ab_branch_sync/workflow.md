@@ -186,22 +186,22 @@ request, and stale responses cannot switch a bill or refresh another branch.
 
 After an active employee session is available, ordinary periodic synchronization
 continues: verify central identity/protocol, deliver up to ten queued protocol-3
-inventory events for that store, then atomically replace that store's full stock
-snapshot. Existing retry/hourly jobs handle the remaining work. Legacy protocol-2
+inventory events for that store, then check its stock snapshot. Existing retry/hourly jobs handle the remaining work. Legacy protocol-2
 events are not replayed. POS requests cannot operate outside the current replica,
 authorized stores, user access, or employee authorization.
 
-The tag reports syncing, online, offline, or needs attention. A connection check and full store resync run through setInterval every 10 seconds
-while the POS is open. The system parameter
-`ab_central_branch_connection.pos_sync_interval_seconds` controls the interval in seconds
-(default 10; values outside 1–86400 or invalid values fall back to 10). Active requests do not
-overlap. The response updates the timer if the parameter changes. Recovery from an
-offline/failed sync installs a fresh snapshot; clicking the tag retries manually.
-Successful downloads refresh displayed product and line availability without
-changing draft quantities or selected prices. Timeouts/central server errors keep
-the previous cache; authorization and invalid snapshots are reported separately.
-Store/session changes trigger a new scoped sync and discard stale UI responses.
-Timers are removed when the screen closes. Payment and cashier flows are unchanged.
+The tag checks the selected store every 10 seconds while the POS is open.
+The branch parameter `ab_central_branch_connection.pos_sync_interval_seconds`
+sets the interval (1–86400 seconds). A tab waits for its current request to finish.
+For a store with a staged native ledger, central compares the branch's last
+published snapshot token with current stock and acknowledgments. A match confirms
+the cache with an empty product response. A change triggers a full download.
+Older servers and other native ledgers continue to serve full snapshots.
+
+Clicking the tag or recovering from a connection failure requests a full refresh.
+A partial checkout refresh invalidates the full-store token. The next timer
+checks the whole store. Tills refresh visible balances when the snapshot,
+local sale reservations, or the business date changes. Closing a tab stops its timer.
 
 ## Immediate stock display after sale approval
 
@@ -264,10 +264,9 @@ in the journal for reconciliation and are never replayed as the new branch.
 
 ## Snapshot replacement
 
-Download all pages inside one transaction/savepoint. Hold the local stock-scope
-lock and require a consistent central stock revision. A partial or changing
-snapshot rolls back, preserving the previous cache. Complete replacements zero
-cached products/batches omitted from the new snapshot, without deleting records.
+Central reads each stock page from a consistent database snapshot. On a full download the branch checks the stock revision, accepted watermark, sparse accepted serials and, when supplied, the snapshot token on every page. The staged ledger token covers the store’s batch quantities and valuation, product prices and units, taxes, expiry date cutoff and journal acknowledgments. Concurrent full downloads share the replica lock. Checkout can fetch the products on its bill while a full download is in progress.
+
+The branch takes the store lock when publishing the completed cache. A busy store defers an automatic refresh. A partial download or a changed revision rolls back, preserving the previous cache. A complete replacement sets the cached balance of omitted products to zero. Checkout retains its client invoice token when Odoo retries a brief publication lock conflict.
 
 Availability is the latest snapshot less local sale deductions not represented
 in that snapshot. A contiguous acknowledgment watermark plus sparse accepted
@@ -296,3 +295,23 @@ before branch. No production migration hook is shipped.
 
 Update this workflow whenever ownership, transport, snapshots, recovery, or
 integration behavior changes. Keep both worktrees' role documentation aligned.
+
+## Branch purchase invoice receipt
+
+Open **Purchase receipts** beside the central connection tag in the branch POS. The arrows and Refresh request one pending invoice for the selected store directly from central. A Sales Manager may review it. The Odoo user signed in to the branch can confirm physical delivery when they have the Purchase Receiver role and the selected store is assigned to them. The receipt tag works before employee PIN login. Central records the Odoo login as the approver and includes the employee name when an active session belongs to that user and store. The branch keeps receipt details in the open dialog only. The POS reads the active branch’s pending receipt count on opening and every 10 minutes. The tag displays the confirmed count in red, including zero. Opening, navigating or approving in the dialog updates the count from the same central response as the invoice details. The open dialog uses the same 10-minute timer. If another operator receives or changes the displayed invoice, refresh before reviewing the next one. Approvals require a connection. If the response is lost, refresh to see the current pending invoices.
+
+## Central installation with a legacy purchase ledger
+
+On dev-migrate19, upgrade Inventory when installing Central Synchronization so the Sales operator and Inventory Writer can resolve their inventory roles and store assignments. The Operations and Branches screens are available for administration. Stores continue to use their configured sales backend. New purchase invoices select an active unit from the same product category as sales. The invoice defaults to the product’s purchase unit, falling back to its sales unit. Central records the selection and validates its exact physical equivalent for legacy stock and returns. Receivers see the recorded purchase unit. Historical documents retain their original units.
+
+Connect to Central authenticates the API user and verifies the replica and store codes on both databases. A branch that supports legacy ledgers reports a successful connection with stock unavailable. It keeps queued transactions and cached stock, suspends delivery, and leaves native sales and purchase receipt approvals unavailable. Older branches require native inventory to enroll.
+
+After conversion, use Connect to Central again. The branch checks existing native documents and downloads a complete stock snapshot before enabling native stock operations.
+
+## Native inventory for one enrolled store
+
+A store can switch to native inventory while the same central database continues to serve legacy stores. The external cutover maps the legacy package to the product’s native reference unit. Every posted movement retains its physical smallest-unit count, store, source and document line. Products with unverified packages cannot be received or sold. For opening batches on hold, the branch has no sellable quantity.
+
+The branch downloads the opening with a revision newer than its existing cache. The enrollment also identifies the last historical outbound serial. Delivery resumes after that serial. Older operations remain available in the journal for review. A full connection refresh obtains quantities, source identities, prices, costs and expiries from central.
+
+Submitting the purchase posts supplier accounting and makes the invoice available in the branch POS receipt dialog. Central checks the replica, designated purchase API user, store and reviewed revision. Approval locks the invoice and posts its stock and receiver confirmation in one transaction. Duplicate requests observe its saved state. The credit notice continues to reverse the received batch through the existing purchase and accounting workflow.
