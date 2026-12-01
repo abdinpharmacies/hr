@@ -1,4 +1,4 @@
-from odoo.addons.ab_crm_sales_workspace.models.request_cache import cached_scope
+from odoo.addons.ab_crm_sales_workspace.models.request_cache import cached_scope, request_cache
 import json
 from contextvars import ContextVar
 from uuid import UUID
@@ -143,7 +143,6 @@ class Conversation(models.Model):
                   ('employee_id', '=', actor.employee_id.id), ('kind', '=', kind), ('target_uuid', '=', target_uuid)]
         preference = preferences.search(domain, limit=1)
         if not preference and create:
-            self._website_lock_account()
             preference = preferences.search(domain, limit=1)
             if not preference:
                 streams = self._website_timeline_streams()
@@ -232,12 +231,15 @@ class Conversation(models.Model):
             raise AccessError(_('Invalid read position.'))
         if type(combine) is not bool:
             raise ValidationError(_('Invalid conversation search.'))
-        self._website_lock_account()
         preference = self._website_preference(kind, record, create=True)
         if message.id > preference.last_message_id:
+            if not preference.try_lock_for_update(allow_referencing=True):
+                raise ConcurrencyError('Concurrent website read acknowledgement')
+            preference.invalidate_recordset(['last_message_id'])
             flag = _PREFERENCE.set(True)
             try:
-                preference.write({'last_message_id': message.id})
+                if message.id > preference.last_message_id:
+                    preference.write({'last_message_id': message.id})
             finally:
                 _PREFERENCE.reset(flag)
         return True
@@ -353,11 +355,64 @@ class Conversation(models.Model):
                     candidate['activity_cursor'] = max(candidate['activity_cursor'], activity)
         return result + list(targets.values())
 
+    def _workspace_candidate_rows(self, session, candidates):
+        result = super()._workspace_candidate_rows(session, candidates)
+        records = {record.id: record for record in self}
+        selected = []
+        for candidate in candidates:
+            conversation = records[candidate['id']]
+            if conversation.channel_id.provider != 'website' or candidate.get('website_target', {}).get('kind') != 'livechat':
+                continue
+            kind, record = conversation._website_target(candidate['website_target'])
+            domain = (fields.Domain('conversation_id', 'in', conversation._website_timeline_streams().ids)
+                      & conversation._website_target_domain(kind, record)
+                      & fields.Domain('website_closure_notice', '=', False))
+            selected.append((candidate, conversation, record, domain))
+        if not selected:
+            return result
+        preferences = self.env['ab_crm_website_target_preference'].sudo().search_fetch([
+            ('account_id', 'in', list({item[1].messaging_account_id.id for item in selected})),
+            ('user_id', '=', self.env.uid), ('employee_id', '=', session.employee_id.id),
+            ('company_id', '=', session.company_id.id), ('kind', '=', 'livechat'),
+            ('target_uuid', 'in', [item[2].session_uuid for item in selected])],
+            ['account_id', 'target_uuid', 'last_message_id'])
+        positions = {(item.account_id.id, item.target_uuid): item for item in preferences}
+        selected = [(candidate, conversation, record,
+                     positions.get((conversation.messaging_account_id.id, record.session_uuid))
+                     or conversation._website_preference('livechat', record, create=True), domain)
+                    for candidate, conversation, record, domain in selected]
+        messages = self.env['ab_crm_message']
+        domain = fields.Domain.OR([item[4] for item in selected])
+        unread_domain = fields.Domain.OR([
+            item[4] & fields.Domain('direction', '=', 'in') & fields.Domain('historical', '=', False)
+            & fields.Domain('id', '>', item[3].last_message_id) for item in selected if item[3]])
+        counts = {record.id: count for record, count in messages._read_group(
+            unread_domain, ['website_session_id'], ['__count'])}
+        timestamps = messages._read_group(domain, ['website_session_id'], ['timeline_at:max'])
+        latest = fields.Domain.OR([fields.Domain('website_session_id', '=', record.id)
+                                   & fields.Domain('timeline_at', '=', at) for record, at in timestamps])
+        last = messages._read_group(domain & latest, ['website_session_id'], ['id:max']) if timestamps else []
+        previews = {message.website_session_id.id: message.body or '' for message in messages.browse([mid for record, mid in last])}
+        for candidate, conversation, record, preference, target_domain in selected:
+            label = _('Support') + ' · ' + record.session_uuid[:8]
+            item = {'id': conversation.id, 'customer_id': conversation.customer_id.id,
+                    'destination': conversation.external_key, 'display_destination': conversation._display_destination(),
+                    'name': conversation._customer_display_name(), 'provider': 'website', 'channels': ['website'],
+                    'website_target': dict(candidate['website_target']), 'website_target_label': label,
+                    'website_target_closed': record.ended, 'unread': counts.get(record.id, 0),
+                    'preview': previews.get(record.id, ''), 'group_key': candidate['group_key'],
+                    'activity_cursor': list(candidate['activity_cursor'])}
+            item['streams'] = [dict(item, account_id=conversation.messaging_account_id.id, label=label)]
+            result[candidate['group_key']] = item
+        return result
+
     def _workspace_serialize_candidate(self, session, candidate):
         if self.channel_id.provider != 'website':
             return super()._workspace_serialize_candidate(session, candidate)
         target = candidate['website_target']
         self._website_target(target)
+        if candidate.get('_target_row') is not None:
+            return candidate['_target_row']
         row = {'id': self.id, 'customer_id': self.customer_id.id, 'destination': self.external_key,
                'display_destination': self._display_destination(), 'name': self._customer_display_name(),
                'provider': 'website', 'channels': ['website']}
@@ -427,6 +482,15 @@ class Conversation(models.Model):
             return super(Conversation, self.with_context(ab_website_target=target) if target else self).website_action_reply(body, website_order_id, attachments, reply_id,
                 website_session_id, submission_uuid)
 
+    @request_cache
+    def workspace_send_website_reply(self, body, attachments=None, reply_id=False,
+                                     submission_uuid=False, target=None):
+        queued = self.website_action_reply(body, attachments=attachments, reply_id=reply_id,
+            submission_uuid=submission_uuid, target=target)
+        message_ids = queued if isinstance(queued, list) else [queued]
+        return {'message_ids': message_ids,
+                'detail': self.workspace_detail(message_ids=message_ids, target=target)}
+
     def _workspace_updates_scope(self, target):
         if self.channel_id.provider != 'website':
             return super()._workspace_updates_scope(target)
@@ -443,6 +507,7 @@ class Conversation(models.Model):
         return (fields.Domain('conversation_id', 'in', self._website_timeline_streams().ids)
                 & fields.Domain(self._workspace_visible_domain()))
 
+    @request_cache
     def workspace_detail(self, *args, target=None, combine=False, **kwargs):
         if self.channel_id.provider != 'website':
             return super().workspace_detail(*args, **kwargs)

@@ -4,10 +4,12 @@ import json
 
 from uuid import UUID
 
+from psycopg2.errors import UniqueViolation
+
 from odoo import api, models, _
 from ..protocol import fingerprint
 from odoo.addons.ab_crm_messaging.models.messaging import _MUTATION
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, ConcurrencyError, ValidationError
 from odoo.addons.ab_crm_core.models.core import _INTERNAL
 from ..media_protocol import validate_attachments, check_bytes
 
@@ -36,7 +38,7 @@ class Conversation(models.Model):
         except (ValueError, TypeError, AttributeError):
             raise ValidationError(_('Invalid website reply.')) from None
         account = self.messaging_account_id
-        account.lock_for_update()
+        account._lock_website_eligibility()
         evidence = {'conversation': self.id, 'actor': self.env.uid, 'body': body,
             'employee': self._workspace_actor().employee_id.id,
             'attachments': [self._website_validate_upload(item) for item in attachments],
@@ -53,12 +55,19 @@ class Conversation(models.Model):
     def _website_submission_store(self, submission, result, order, session):
         mutation = _MUTATION.set(True)
         try:
-            self.env['ab_crm_website_chat_event'].sudo().create({
-                'account_id': self.messaging_account_id.id, 'event_uuid': 'out:' + submission['token'],
-                'fingerprint': submission['fingerprint'], 'branch_id': self.branch_id.id, 'company_id': self.company_id.id,
-                'envelope': {'result': result, 'destination': {'kind': 'order' if order else 'livechat',
-                    'uuid': order.order_uuid if order else session.session_uuid}},
-            })
+            try:
+                with self.env.cr.savepoint():
+                    event = self.env['ab_crm_website_chat_event'].sudo().create({
+                        'account_id': self.messaging_account_id.id, 'event_uuid': 'out:' + submission['token'],
+                        'fingerprint': submission['fingerprint'], 'branch_id': self.branch_id.id, 'company_id': self.company_id.id,
+                        'envelope': {'result': result, 'destination': {'kind': 'order' if order else 'livechat',
+                            'uuid': order.order_uuid if order else session.session_uuid}},
+                    })
+                    event.flush_recordset()
+            except UniqueViolation as error:
+                if error.diag.constraint_name != 'ab_crm_website_chat_event_unique_event':
+                    raise
+                raise ConcurrencyError(_('The conversation is busy. Please try again.')) from None
         finally:
             _MUTATION.reset(mutation)
 

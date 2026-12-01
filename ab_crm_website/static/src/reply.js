@@ -30,7 +30,7 @@ patch(SalesWorkspace.prototype, {
         });
     },
     get replyMethod() {
-        return this.state.detail?.provider === "website" ? "website_action_reply" : super.replyMethod;
+        return this.state.detail?.provider === "website" ? "workspace_send_website_reply" : super.replyMethod;
     },
     get sendDisabledReason() {
         const reason = super.sendDisabledReason;
@@ -76,6 +76,7 @@ patch(SalesWorkspace.prototype, {
         if (this.state.detail?.provider !== "website") return super.send();
         if (this.sendDisabledReason) return;
         await this.run(async () => {
+            const selection = this.replySelection();
             const id = this.state.detail.id;
             const attachments = this.state.attachments.map(({url, ...item}) => item);
             const content = JSON.stringify({ body: this.state.reply, attachments, reply: this.state.replyTo?.id || false });
@@ -91,12 +92,13 @@ patch(SalesWorkspace.prototype, {
             }
             pending.uploads ||= [];
             for (let index = pending.uploads.length; index < attachments.length; index++) {
+                if (!this.replySelectionMatches(selection)) return;
                 const {data, ...metadata} = attachments[index];
                 const raw = Uint8Array.from(atob(data), character => character.charCodeAt(0));
                 const form = new FormData();
                 form.set("csrf_token", odoo.csrf_token);
                 form.set("conversation_id", id);
-                form.set("token", this.state.token);
+                form.set("token", selection.token);
                 form.set("target", JSON.stringify(pending.target));
                 form.set("submission_uuid", pending.uuid);
                 form.set("position", index);
@@ -111,15 +113,18 @@ patch(SalesWorkspace.prototype, {
                     pending.uploads.push(await response.json());
                 } finally { clearTimeout(timeout); }
             }
-            await this.call("ab_crm_conversation", "website_action_reply", [[id], this.state.reply], {
+            if (!this.replySelectionMatches(selection)) return;
+            const queuedId = await this.call("ab_crm_conversation", "workspace_send_website_reply", [[id], this.state.reply], {
                 attachments: pending.uploads, reply_id: pending.reply, submission_uuid: pending.uuid, target: pending.target,
             });
+            if (!this.replySelectionMatches(selection)) return;
             delete draft.websiteSubmission;
             this.clearAttachments();
             this.state.replyTo = null;
             this.state.reply = "";
             this.rememberDraft();
-            await this.refresh();
+            await this.refreshCommittedReply(queuedId, selection);
+            this.refreshReplyInBackground(selection);
         });
     },
     rememberDraft() {

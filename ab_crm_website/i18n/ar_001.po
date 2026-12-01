@@ -1083,3 +1083,10 @@ msgstr "عرض حالة الطلب في أودو الموقع"
 #: code:addons/ab_crm_website/static/src/order.xml:0
 msgid "View Order Status"
 msgstr "عرض حالة الطلب"
+
+#. module: ab_crm_website
+#. odoo-python
+#: code:addons/ab_crm_website/models/adapter.py:0
+#: code:addons/ab_crm_website/models/media.py:0
+msgid "The conversation is busy. Please try again."
+msgstr "المحادثة مشغولة. يرجى المحاولة مرة أخرى."

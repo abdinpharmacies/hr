@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from lxml import html
-from odoo.tools import html2plaintext
+from odoo.tools import SQL, html2plaintext
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError, UserError, LockError, ConcurrencyError
@@ -20,6 +20,13 @@ from odoo.addons.ab_crm_sales_workspace.models.workspace import (
 from ..protocol import validate, validate_chat, validate_lifecycle
 
 
+def _lock_website_target(records):
+    try:
+        records.lock_for_update()
+    except LockError:
+        raise ConcurrencyError(records.env._('The conversation is busy. Please try again.')) from None
+
+
 class Account(models.Model):
     _inherit = 'ab_crm_messaging_account'
 
@@ -27,6 +34,18 @@ class Account(models.Model):
         selection_add=[('website', 'Website')],
         ondelete={'website': lambda records: records._prevent_provider_removal()},
     )
+
+    def _lock_website_eligibility(self):
+        if not self:
+            return
+        self.ensure_one()
+        self._authorize('read')
+        rows = self.env.execute_query(SQL(
+            'SELECT id FROM %s WHERE id = %s FOR SHARE SKIP LOCKED',
+            SQL.identifier(self._table), self.id,
+        ))
+        if not rows:
+            raise LockError('Concurrent website account eligibility update')
 
     def _valid_incoming_identity(self, value):
         if self.provider != 'website':
@@ -285,6 +304,12 @@ class Mapping(models.Model):
 class Gateway(models.AbstractModel):
     _inherit = 'ab_crm_messaging_api'
 
+    def _lock_website_intake_branch(self, account):
+        try:
+            account.branch_id.lock_for_update(allow_referencing=True)
+        except LockError:
+            raise ConcurrencyError('Website intake is busy') from None
+
     @api.model
     def website_capabilities(self, account_code, provider_account):
         account = self._account(account_code, provider_account)
@@ -303,7 +328,7 @@ class Gateway(models.AbstractModel):
             raise ValidationError(_('Invalid website event.')) from None
         if event['source'] != provider_account:
             raise AccessError(_('Invalid website source.'))
-        account.branch_id.lock_for_update()
+        self._lock_website_intake_branch(account)
         ledger = self.env['ab_crm_website_chat_event'].sudo()
         existing = ledger.search([('account_id', '=', account.id), ('event_uuid', '=', event['event_uuid'])], limit=1)
         if existing:
@@ -419,7 +444,7 @@ class Gateway(models.AbstractModel):
 
     @api.model
     def lease_outgoing(self, account_code, provider_account):
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         if account.provider != 'website':
             return super().lease_outgoing(account_code, provider_account)
         if not account.outgoing_enabled:
@@ -429,6 +454,8 @@ class Gateway(models.AbstractModel):
         ], order='id', limit=100)
         for operation in operations:
             if not self._website_operation_allowed(account, operation):
+                if not operation.try_lock_for_update():
+                    continue
                 operation._change({'state': 'review',
                     'error_code': 'rejected' if (operation.message_id.website_session_id.ended or operation.message_id.website_order_id.chat_closed) else 'ambiguous',
                     'review_note': operation.message_id._website_closed_reason() or False})
@@ -444,7 +471,7 @@ class Gateway(models.AbstractModel):
 
     @api.model
     def authorize_send(self, account_code, provider_account, token, attempt, receipt):
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         if account.provider == 'website':
             operation = self._operation(account, token, attempt)
             if (operation.message_id.website_session_id.ended or operation.message_id.website_order_id.chat_closed):
@@ -466,7 +493,7 @@ class Gateway(models.AbstractModel):
             raise ValidationError(_('Invalid website event.')) from None
         if event['source'] != provider_account:
             raise AccessError(_('Invalid website source.'))
-        account.branch_id.lock_for_update()
+        self._lock_website_intake_branch(account)
         account.branch_id.sudo().write({})
         scope = {'branch_id': account.branch_id.id, 'company_id': account.company_id.id}
         ledger = self.env['ab_crm_website_chat_event'].sudo().with_context(
@@ -586,10 +613,7 @@ class Gateway(models.AbstractModel):
             raise ValidationError(_('Invalid website event.')) from None
         if event['source'] != provider_account:
             raise AccessError(_('Invalid website source.'))
-        try:
-            account.branch_id.lock_for_update()
-        except LockError:
-            raise ConcurrencyError('Website intake is busy') from None
+        self._lock_website_intake_branch(account)
         account.branch_id.sudo().write({})
         scope = {'branch_id': account.branch_id.id, 'company_id': account.company_id.id}
         context = {'allowed_company_ids': account.company_id.ids}
@@ -761,7 +785,7 @@ class Message(models.Model):
                 or conversation.company_id != account.company_id
                 or (self.website_order_id and not self.website_order_id.chat_ready)):
             raise AccessError(_('Invalid website order.'))
-        target.lock_for_update()
+        _lock_website_target(target)
         target.invalidate_recordset()
         reason = self._website_closed_reason()
         if reason:
@@ -789,7 +813,7 @@ class Message(models.Model):
             message.conversation_id._owned()
             account = message.conversation_id.messaging_account_id
             account._authorize('read')
-            account.lock_for_update()
+            account._lock_website_eligibility()
             account._eligible_message(message)
             message._website_destination(account)
         result = super().action_approve()
@@ -812,6 +836,19 @@ class Message(models.Model):
 
 class Conversation(models.Model):
     _inherit = 'ab_crm_conversation'
+
+    def _owned(self):
+        self.ensure_one()
+        if self.channel_id.provider != 'website':
+            return super()._owned()
+        self._authorize()
+        session, stores = self._workspace_scope()
+        try:
+            self.messaging_account_id._lock_website_eligibility()
+            self.lock_for_update()
+        except LockError:
+            raise ConcurrencyError(_('The conversation is busy. Please try again.')) from None
+        return session, stores
 
     website_account_identity = fields.Char(readonly=True, index=True, copy=False)
     website_phone = fields.Char(readonly=True, index=True, copy=False)
@@ -993,6 +1030,7 @@ class Conversation(models.Model):
             return self._provider_display_name()
         return super()._display_destination()
 
+    @cached_scope
     def _provider_display_name(self):
         if self.channel_id.provider == 'website':
             if self.website_account_identity and self.website_customer_name:
@@ -1032,7 +1070,7 @@ class Conversation(models.Model):
             if not session:
                 raise AccessError(_('Invalid website order.'))
             if for_update:
-                session.lock_for_update()
+                _lock_website_target(session)
                 session.invalidate_recordset(['ended'])
             if session.ended:
                 raise AccessError(_('The guest has left the conversation.') if session.identity_kind == 'visitor' and not session.account_identity else _('This website chat has ended.'))
@@ -1049,7 +1087,7 @@ class Conversation(models.Model):
             if not order:
                 raise AccessError(_('Invalid website order.'))
             if for_update:
-                order.lock_for_update()
+                _lock_website_target(order)
                 order.invalidate_recordset(['chat_closed'])
             if order.chat_closed:
                 raise UserError(_('This chat has ended. Your order has been sent for delivery.'))
