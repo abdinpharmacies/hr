@@ -31,9 +31,6 @@
             ),
             'muk_web_refresh/static/src/search/control_panel.scss',
         ],
-        'web.assets_unit_tests': [
-            'muk_web_refresh/static/tests/**/*',
-        ],
     },
     'images': [
         'static/description/banner.png',
