@@ -1,6 +1,6 @@
 {'name': 'Branch Synchronization',
  'description': 'Durable central synchronization for native sales, returns and reversals.',
- 'version': '19.0.5.1.2',
+ 'version': '19.0.5.2.0',
  'license': 'LGPL-3',
  'author': 'Abdin Pharmacies',
  'developer': 'hossam elsheikh',
@@ -14,6 +14,8 @@
  'assets': {'web.assets_backend': [
      'ab_branch_sync/static/src/pos/purchase_receipt_dialog.js',
      'ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml',
+     'ab_branch_sync/static/src/pos/shortage_dialog.js',
+     'ab_branch_sync/static/src/pos/shortage_dialog.xml',
      'ab_branch_sync/static/src/pos/central_status.js',
      'ab_branch_sync/static/src/pos/submission_balance.js',
      'ab_branch_sync/static/src/pos/central_status.xml',

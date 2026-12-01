@@ -154,9 +154,10 @@ class CentralOperation(models.Model):
         replica = self.env['ab_replica_db'].get_current_from_config()
         if not replica:
             raise ValidationError(_('Configure this branch replica before connecting.'))
+        timeout = (2, 3) if action == 'status' and body.get('include_resolutions') is True else (5, 20)
         response = requests.post(url + '/ab_central_sync/v3/' + action,
             headers={'Authorization': 'Bearer ' + key, 'X-Odoo-Database': database, 'X-Branch-Replica': str(replica.db_serial)},
-            json=body, timeout=(5, 20), allow_redirects=False, verify=False)
+            json=body, timeout=timeout, allow_redirects=False, verify=False)
         response.raise_for_status()
         result = response.json()
         if not isinstance(result, dict) or result.get('error'):

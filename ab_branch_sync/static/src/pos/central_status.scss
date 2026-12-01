@@ -14,4 +14,19 @@
 .ab_pos_window_header .ab_branch_sync_purchase_receipts {
     position: relative;
     z-index: 31;
+
+    &.ab_branch_sync_receipts_pending {
+        background-color: #fff3cd;
+        color: #664d03;
+
+        @media (prefers-reduced-motion: no-preference) {
+            animation: ab_branch_sync_receipt_pulse 10s ease-in-out infinite;
+        }
+    }
+}
+
+// Two half-second pulses followed by nine seconds at rest.
+@keyframes ab_branch_sync_receipt_pulse {
+    0%, 5%, 10%, 100% { transform: scale(1); }
+    2.5%, 7.5% { transform: scale(1.06); }
 }

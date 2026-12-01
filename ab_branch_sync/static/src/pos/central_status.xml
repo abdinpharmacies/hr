@@ -11,12 +11,15 @@
         <PurchaseReceiptTag t-if="props.storeId"
             t-key="props.storeId" storeId="props.storeId" sessionToken="props.sessionToken"
             onReceived="() => this.check(true)"/>
+        <ShortageTag t-if="props.storeId" t-key="'shortages-' + props.storeId" storeId="props.storeId" sessionToken="props.sessionToken" onReceived="() => this.check(true)"/>
     </t>
     <t t-name="ab_branch_sync.PurchaseReceiptTag">
-        <button t-if="state.access" type="button" class="ab_branch_sync_status ab_branch_sync_purchase_receipts badge rounded-pill border border-primary text-primary bg-white"
+        <button t-if="state.access" t-ref="receiptButton" type="button" class="ab_branch_sync_status ab_branch_sync_purchase_receipts badge rounded-pill border"
+                t-att-class="state.count > 0 ? 'ab_branch_sync_receipts_pending border-warning' : 'border-primary text-primary bg-white'"
                 t-on-click.stop="openReceipts" t-on-pointerdown.stop="() => {}">
             <i class="fa fa-inbox me-1" aria-hidden="true"/>Purchase receipts
-            <span t-if="state.count != null" class="ms-1 text-danger fw-bold" aria-live="polite" t-esc="state.count"/>
+            <span t-if="state.count != null" class="ms-1 fw-bold" t-att-class="state.count > 0 ? 'text-danger' : 'text-muted'"
+                  aria-live="polite" t-esc="state.count"/>
         </button>
     </t>
     <t t-name="ab_branch_sync.PosCentralStatus" t-inherit="ab_sales.PosAction" t-inherit-mode="extension">

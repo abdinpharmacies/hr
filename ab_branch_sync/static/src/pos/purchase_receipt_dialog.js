@@ -1,14 +1,15 @@
 /** @odoo-module **/
 
-import {Component, onMounted, onWillDestroy, useState} from "@odoo/owl";
+import {Component, onMounted, onWillDestroy, useEffect, useRef, useState} from "@odoo/owl";
+import {browser} from "@web/core/browser/browser";
 import {Dialog} from "@web/core/dialog/dialog";
 import {_t} from "@web/core/l10n/translation";
 import {useService} from "@web/core/utils/hooks";
 
 const RECEIPT_REFRESH_MS = 10 * 60 * 1000;
+const RECEIPT_SOUND_KEY = "ab_branch_sync.purchase_receipt_sound";
 
-export class PurchaseReceiptTag extends Component {
-    static template = "ab_branch_sync.PurchaseReceiptTag";
+export class PendingCountTag extends Component {
     static props = {storeId: Number, sessionToken: String, onReceived: Function};
 
     setup() {
@@ -22,7 +23,7 @@ export class PurchaseReceiptTag extends Component {
         onWillDestroy(() => {
             clearInterval(this.timer);
             this.countRequest = null;
-            this.closeReceipt?.();
+            this.closeDialog?.();
         });
     }
 
@@ -40,7 +41,7 @@ export class PurchaseReceiptTag extends Component {
                 this.state.count = null;
                 return;
             }
-            const result = await this.orm.call("ab_sales_pos_api", "pos_pending_purchase_receipt", [], {
+            const result = await this.orm.call("ab_sales_pos_api", this.constructor.pendingMethod, [], {
                 store_id: this.props.storeId, count_only: true,
             });
             if (this.countRequest === request) this.state.count = result.pending_count;
@@ -50,24 +51,55 @@ export class PurchaseReceiptTag extends Component {
             if (this.countRequest === request) this.countRequest = null;
         }
     }
+}
+
+export class PurchaseReceiptTag extends PendingCountTag {
+    static template = "ab_branch_sync.PurchaseReceiptTag";
+    static pendingMethod = "pos_pending_purchase_receipt";
+
+    setup() {
+        super.setup();
+        const button = useRef("receiptButton");
+        const sound = useService("mail.sound_effects");
+        let lastCount = null;
+        useEffect((element, count) => {
+            if (!element) {
+                lastCount = null;
+                return;
+            }
+            // Compare with the last successful count, including after a connection error.
+            if (count == null) return;
+            const previous = lastCount;
+            lastCount = count;
+            if (count <= (previous ?? 0)) return;
+            if (previous !== null && !document.hidden && browser.localStorage.getItem(RECEIPT_SOUND_KEY) === "on") {
+                sound.play("new-message", {volume: 0.15});
+            }
+            if (previous > 0) {
+                // Start the next pair immediately when more receipts arrive during the rest period.
+                const pulse = element.getAnimations().find(animation => animation.animationName === "ab_branch_sync_receipt_pulse");
+                if (pulse) pulse.currentTime = 0;
+            }
+        }, () => [button.el, this.state.count]);
+    }
 
     openReceipts() {
-        if (this.closeReceipt) return;
+        if (this.closeDialog) return;
         this.countRequest = null;
         const close = this.dialog.add(PurchaseReceiptDialog, {
             storeId: this.props.storeId, getSessionToken: () => this.props.sessionToken,
             onReceived: this.props.onReceived,
-            isCurrent: () => this.closeReceipt === close,
+            isCurrent: () => this.closeDialog === close,
             onReady: (poll) => { this.pollDialog = poll; },
             onCount: (count) => {
                 this.countRequest = null;
                 this.state.count = count;
             },
         }, {onClose: () => {
-            this.closeReceipt = null;
+            this.closeDialog = null;
             this.pollDialog = null;
         }});
-        this.closeReceipt = close;
+        this.closeDialog = close;
     }
 }
 
@@ -97,6 +129,14 @@ export class PurchaseReceiptDialog extends Component {
 
     get title() {
         return _t("Purchase receipts");
+    }
+
+    get soundEnabled() {
+        return browser.localStorage.getItem(RECEIPT_SOUND_KEY) === "on";
+    }
+
+    toggleSound(event) {
+        browser.localStorage.setItem(RECEIPT_SOUND_KEY, event.target.checked ? "on" : "off");
     }
 
     get receipt() {

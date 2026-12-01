@@ -188,3 +188,68 @@ class POSInventoryStatus(models.TransientModel):
                           inventory_sync_message=header.inventory_sync_message or '')
             result.update(self._branch_stock_feedback(header))
         return result
+
+
+class SaleLine(models.Model):
+    _inherit = 'ab_sales_line'
+
+    def _return_stock_limit(self):
+        base = super()._return_stock_limit()
+        if not self.native_shortage_qty:
+            return base
+        operation = self.env['ab_branch_sync_operation']._accepted_sale_operation(self.header_id)
+        return round(base + (operation.resolved_quantities or {}).get(str(self.id), 0), 8)
+
+
+class ShortageReturn(models.Model):
+    _inherit = 'ab_sales_return_header'
+
+    def action_load_lines(self):
+        self.ensure_one()
+        sale = self.native_origin_id
+        if sale and any(sale.line_ids.mapped('native_shortage_qty')):
+            self.check_access('write')
+            backend = self.env['ab_sales_backend']
+            store = backend._check_store(self.store_id.id)
+            backend._check_employee_session(store, 'allow_return_screen')
+            operation = self.env['ab_branch_sync_operation']._accepted_sale_operation(sale)
+            if operation:
+                operation._refresh_resolved_quantities(sale)
+        return super().action_load_lines()
+
+
+class ResolutionStatus(models.Model):
+    _inherit = 'ab_branch_sync_operation'
+
+    resolved_quantities = fields.Json(readonly=True, copy=False)
+
+    def _accepted_sale_operation(self, sale):
+        return self.sudo().with_context(active_test=False).search([
+            ('origin', '=', self.env['ir.config_parameter'].sudo().get_param('database.uuid')),
+            ('direction', '=', 'out'), ('kind', '=', 'sale'), ('state', '=', 'accepted'),
+            ('store_id', '=', sale.store_id.id), ('document_model', '=', sale._name),
+            ('document_id', '=', sale.id)], limit=1)
+
+    def _refresh_resolved_quantities(self, sale):
+        self.ensure_one()
+        if not self._uses_central(sale.store_id):
+            return
+        try:
+            response = self._request('status', dict(origin=self.origin, token=self.token,
+                store=sale.store_id.code, payload_hash=self.payload_hash, include_resolutions=True))
+        except requests.HTTPError as error:
+            if error.response is not None and error.response.status_code >= 500:
+                return
+            raise ValidationError(_('Central rejected the synchronization request.')) from None
+        except requests.RequestException:
+            # Confirmed issues are immutable; an offline return can use the last acknowledged quantity.
+            return
+        limits = {str(line.id): line.native_shortage_qty for line in sale.line_ids}
+        quantities = response.get('resolved_quantities', self.resolved_quantities or {})
+        if (response.get('token') != self.token or response.get('payload_hash') != self.payload_hash
+                or response.get('state') != 'accepted' or not isinstance(quantities, dict)
+                or any(key not in limits or type(qty) not in (int, float) or not 0 <= qty <= limits[key]
+                       for key, qty in quantities.items())):
+            raise ValidationError(_('Invalid central acknowledgment.'))
+        if quantities != (self.resolved_quantities or {}):
+            self.write({'resolved_quantities': quantities})

@@ -32,6 +32,10 @@
                         <i class="oi oi-chevron-right" aria-hidden="true"/>
                     </button>
                     <button class="btn btn-link" type="button" t-att-disabled="state.busy" t-on-click="() => this.navigate('refresh')">Refresh</button>
+                    <label class="d-inline-flex align-items-center gap-1 mb-0">
+                        <input type="checkbox" class="form-check-input m-0" t-att-checked="soundEnabled" t-on-change="toggleSound"/>
+                        Sound for new receipts
+                    </label>
                     <button t-if="receipt and state.page.can_approve" class="btn btn-primary ms-auto" type="button"
                             t-att-disabled="state.busy || state.error" t-on-click="approve">Confirm receipt</button>
                 </div>

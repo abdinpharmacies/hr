@@ -7,6 +7,8 @@ import {_t} from "@web/core/l10n/translation";
 import "@ab_sales/pos/pos_action";
 import {PurchaseReceiptTag} from "./purchase_receipt_dialog";
 
+import {ShortageTag} from "./shortage_dialog";
+
 const preparations = new Map();
 
 export function prepareCentralStore(orm, storeId) {
@@ -23,7 +25,7 @@ export function prepareCentralStore(orm, storeId) {
 
 export class BranchCentralStatus extends Component {
     static template = "ab_branch_sync.CentralStatus";
-    static components = {PurchaseReceiptTag};
+    static components = {PurchaseReceiptTag, ShortageTag};
     static props = {
         storeId: Number,
         sessionToken: String,

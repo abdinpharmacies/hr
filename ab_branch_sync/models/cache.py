@@ -256,7 +256,7 @@ class Allocation(models.Model):
         previous = self.env['ab_sales_return_line'].search(
             fields.Domain('native_origin_line_id', '=', line.native_origin_line_id.id)
             & fields.Domain('header_id.native_posted', '=', True))
-        if qty <= 0 or qty + sum(previous.mapped('native_stock_qty')) > line.native_origin_line_id.native_stock_qty:
+        if qty <= 0 or round(qty + sum(previous.mapped('native_stock_qty')), 8) > line.native_origin_line_id._return_stock_limit():
             raise ValidationError(_('The return exceeds the original sold quantity.'))
         return self.browse()
 

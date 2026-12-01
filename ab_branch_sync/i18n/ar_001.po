@@ -1569,6 +1569,7 @@ msgstr "تعذّر التأكد من الاستلام. حدّث القائمة �
 #. module: ab_branch_sync
 #. odoo-javascript
 #: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
 msgid "Batch"
 msgstr "التشغيلة"
 
@@ -1596,6 +1597,7 @@ msgstr "تأكيد الاستلام"
 #. module: ab_branch_sync
 #. odoo-javascript
 #: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
 msgid "Contacting central…"
 msgstr "جارٍ الاتصال بالمركزي…"
 
@@ -1608,6 +1610,7 @@ msgstr "تعذّر جلب الاستلامات المعلّقة. حاول تحد
 #. module: ab_branch_sync
 #. odoo-javascript
 #: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
 msgid "Expiry"
 msgstr "تاريخ الصلاحية"
 
@@ -1638,6 +1641,7 @@ msgstr "الاستلام السابق"
 #. module: ab_branch_sync
 #. odoo-javascript
 #: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
 msgid "Product"
 msgstr "الصنف"
 
@@ -1663,6 +1667,7 @@ msgstr "تم تأكيد الاستلام."
 #. module: ab_branch_sync
 #. odoo-javascript
 #: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
 msgid "Refresh"
 msgstr "تحديث"
 
@@ -1704,3 +1709,150 @@ msgid ""
 "API user assigned to this replica on central. Ask your administrator to "
 "match the two accounts."
 msgstr "مفتاح واجهة البرمجة في الفرع يخص حسابًا مختلفًا عن حساب استلام المشتريات المعين لهذا الفرع في النظام المركزي. اطلب من مسؤول النظام مطابقة الحسابين."
+
+#. module: ab_branch_sync
+#: model:ir.model.fields,field_description:ab_branch_sync.field_ab_branch_sync_operation__resolved_quantities
+msgid "Resolved Quantities"
+msgstr "الكميات المسوّاة"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
+msgid "Available"
+msgstr "المتاح"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
+msgid "Branch bill / line"
+msgstr "فاتورة الفرع / السطر"
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/purchase_receipt.py:0
+msgid ""
+"Central could not confirm the shortage request. Check its status and try "
+"again."
+msgstr ""
+"تعذّر التحقق من طلب تسوية العجز على المركزي. تحقّق من حالته ثم أعد المحاولة."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
+msgid "Check confirmation and retry"
+msgstr "التحقق من التأكيد وإعادة المحاولة"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.js:0
+msgid "Check confirmation before retrying."
+msgstr "تحقّق من حالة التأكيد قبل إعادة المحاولة."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
+msgid "Confirm stock issue"
+msgstr "تأكيد صرف المخزون"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.js:0
+msgid "Could not load shortages."
+msgstr "تعذّر تحميل حالات العجز."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/purchase_receipt.py:0
+msgid "Invalid shortage response."
+msgstr "استجابة تسوية العجز غير صالحة."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
+msgid "Next shortage"
+msgstr "حالة العجز التالية"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
+msgid "No eligible stock at this branch."
+msgstr "لا يوجد مخزون مؤهل للصرف في هذا الفرع."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
+msgid "No outstanding shortages for this branch."
+msgstr "لا توجد حالات عجز معلقة لهذا الفرع."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
+msgid "Outstanding"
+msgstr "العجز المتبقي"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
+msgid "Physical verification"
+msgstr "تفاصيل التحقق الفعلي"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
+msgid "Previous shortage"
+msgstr "حالة العجز السابقة"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
+msgid "Quantity to issue ("
+msgstr "الكمية المراد صرفها ("
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
+msgid "Reason"
+msgstr "السبب"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
+msgid "Sale price"
+msgstr "سعر البيع"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
+msgid "Select a batch"
+msgstr "اختر دفعة"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.js:0
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
+msgid "Sold Without Stock"
+msgstr "بيع بدون رصيد"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.js:0
+msgid "Stock issue confirmed."
+msgstr "تم تأكيد صرف المخزون."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.js:0
+msgid "The shortage changed. Review it again."
+msgstr "تغيّر العجز. راجعه مجدداً."
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/shortage_dialog.xml:0
+msgid "Verified batch"
+msgstr "الدفعة التي تم التحقق منها"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Sound for new receipts"
+msgstr "تنبيه صوتي عند وصول فواتير شراء جديدة"
