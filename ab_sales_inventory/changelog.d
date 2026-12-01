@@ -1,3 +1,40 @@
+0687472d | emadco88 | 2026-11-11 | NEW INIT from dev-central19
+
+- Added the native Sales backend and its operator permissions.
+
+Files changed:
+
+- ab_sales_inventory/README.md
+- ab_sales_inventory/__init__.py
+- ab_sales_inventory/__manifest__.py
+- ab_sales_inventory/changelog.d
+- ab_sales_inventory/i18n/ar.po
+- ab_sales_inventory/i18n/ar_001.po
+- ab_sales_inventory/models/__init__.py
+- ab_sales_inventory/models/allocation.py
+- ab_sales_inventory/models/backend.py
+- ab_sales_inventory/models/cancel_wizard.py
+- ab_sales_inventory/models/pos.py
+- ab_sales_inventory/models/returns.py
+- ab_sales_inventory/models/sale.py
+- ab_sales_inventory/security/ir.model.access.csv
+- ab_sales_inventory/security/record_rules.xml
+- ab_sales_inventory/security/security_groups.xml
+- ab_sales_inventory/static/src/returns/native_return.js
+- ab_sales_inventory/static/src/returns/native_return.xml
+- ab_sales_inventory/views/native_cancel_wizard.xml
+- ab_sales_inventory/views/native_sales.xml
+
+Current changes before commit:
+
+- Keep the existing sales backend in use on legacy-ledger installations. Check native stock support when configuring the backend, reading native stock or starting a native sales transaction.
+
+Files changed:
+
+- ab_sales_inventory/changelog.d
+- ab_sales_inventory/models/backend.py
+
+
 Current changes before commit:
 
 - Allocate sales and returns in fractional reference units with canonical unit pricing.
@@ -160,4 +197,17 @@ Files changed:
 - ab_sales_inventory/__manifest__.py
 - ab_sales_inventory/models/allocation.py
 - ab_sales_inventory/models/sale.py
+- ab_sales_inventory/changelog.d
+
+0687472d | emadco88 | 2026-11-11 | NEW INIT from dev-central19
+
+- Introduced native sales inventory and its store backend.
+
+Current changes before commit:
+
+- Check native inventory capability for the selected store when using its sales backend.
+
+Files changed:
+
+- ab_sales_inventory/models/backend.py
 - ab_sales_inventory/changelog.d

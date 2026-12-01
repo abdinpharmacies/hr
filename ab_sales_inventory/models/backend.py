@@ -21,6 +21,7 @@ class NativeSalesInventoryProcess(models.AbstractModel):
 
     @api.model
     def get_balance(self, store_id, product_id=None, source_id=None, before=None):
+        self._require_native_stock(store_id)
         if self._native_manager_scope():
             elevated = self.with_user(SUPERUSER_ID)
             return super(NativeSalesInventoryProcess, elevated).get_balance(
@@ -30,6 +31,7 @@ class NativeSalesInventoryProcess(models.AbstractModel):
     @api.model
     def _source_balances(self, store_id, product_id=None, before=None,
                          source_ids=None, include_zero=True, include_pending_outgoing=False):
+        self._require_native_stock(store_id)
         if self._native_manager_scope():
             elevated = self.with_user(SUPERUSER_ID)
             return super(NativeSalesInventoryProcess, elevated)._source_balances(
@@ -67,6 +69,7 @@ class NativeSalesBackend(models.Model):
                 or is_sales_manager
                 or user.has_group('ab_sales_inventory.group_native_sales_user')):
             raise AccessError(_('Native sales access is required.'))
+        self.env['ab_inventory_process']._require_native_stock(store_id)
         if cashier and not (is_system
                             or is_sales_manager
                             or user.has_group('ab_sales.group_ab_sales_cashier')):
@@ -96,6 +99,11 @@ class NativeSalesBackend(models.Model):
             if permissions.get('require_manager_for_return') and not permissions.get('allow_manager_approval'):
                 raise AccessError(_('This return requires an employee authorized to approve returns.'))
         return session
+
+    @api.constrains('backend')
+    def _check_native_ledger(self):
+        for record in self.filtered(lambda item: item.backend == 'native'):
+            self.env['ab_inventory_process']._require_native_stock(record.store_id.id)
 
     def _check_configuration(self, store_ids, activating_native=False):
         if not self.env.user.has_group('base.group_system'):
