@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 
@@ -43,7 +45,7 @@ class Source(models.Model):
         self.ensure_one()
         reference = self.product_id._stock_reference_unit()
         return {'reference_unit_id': reference.id, 'reference_unit': reference.display_name,
-                'source_factor': self.product_id._stock_unit_factor(self.uom_id)}
+                'source_factor': Decimal(str(self.basis_unit_factor))}
 
     def _get_posting_snapshot(self):
         self.ensure_one()

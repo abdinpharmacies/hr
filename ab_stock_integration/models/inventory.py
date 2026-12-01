@@ -9,7 +9,7 @@ class InventoryProcess(models.AbstractModel):
 
     @api.model
     def _supports_native_stock(self, store_id=None):
-        return (self.env['ab_product_source']._fields['uom_id'].comodel_name == 'ab_product_uom'
+        return (self.env['ab_inventory']._fields['qty'].type == 'float'
                 and callable(getattr(self, 'get_source_balances', None)))
 
     @api.model
