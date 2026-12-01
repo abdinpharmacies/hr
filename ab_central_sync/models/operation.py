@@ -29,7 +29,7 @@ class CentralOperation(models.Model):
     store_id = fields.Many2one('ab_store', required=True, readonly=True, ondelete='restrict')
     serial = fields.Integer(required=True, readonly=True)
     kind = fields.Selection([(x, x.replace('_', ' ').title()) for x in
-                             ('sale', 'sale_settle', 'return', 'return_settle', 'sale_cancel')], required=True, readonly=True)
+                             ('sale', 'sale_settle', 'return', 'return_settle', 'sale_cancel', 'purchase_receipt')], required=True, readonly=True)
     state = fields.Selection([(x, x.title()) for x in
                               ('queued', 'processing', 'accepted', 'retryable', 'uncertain', 'rejected')], default='queued', readonly=True)
     payload = fields.Json(required=True, readonly=True)
@@ -112,37 +112,100 @@ class CentralOperation(models.Model):
         return True
 
 
+    def _staged_snapshot_token(self, store, origin, revision, watermark, accepted):
+        """Fingerprint the inputs to staged batch valuation in this same transaction."""
+        self.env.cr.execute("""
+            WITH quantities AS (
+                SELECT source_id, sum(qty) FILTER (WHERE status = 'saved') AS physical
+                  FROM ab_inventory
+                 WHERE store_id = %(store)s AND native_source_unit_id IS NOT NULL
+                 GROUP BY source_id
+            ), sources AS (
+                SELECT s.id, q.physical, s.product_id, s.uom_id, su.unit_no AS source_unit_no,
+                       s.exp_date, s.price, s.purchase_price, s.extra_discount_percentage
+                  FROM quantities q JOIN ab_product_source s ON s.id = q.source_id
+                  LEFT JOIN ab_uom su ON su.id = s.uom_id
+            ), products AS (
+                SELECT p.id, p.code, p.default_price, p.active, c.is_service, p.uom_id,
+                       p.uom_category_id, p.unit_l_id, small.unit_no AS small_per_box,
+                       pack.large_unit_id, pack.reference_id, pack.large_factor,
+                       pack.small_per_box AS verified_small_per_box
+                  FROM ab_product p JOIN ab_product_card c ON c.id = p.product_card_id
+                  LEFT JOIN ab_uom small ON small.id = p.unit_s_id
+                  LEFT JOIN ab_store_native_package pack ON pack.product_id = p.id AND pack.store_id = %(store)s
+                 WHERE p.id IN (SELECT product_id FROM sources)
+            ), units AS (
+                SELECT id, category_id, active, factor, uom_type FROM ab_product_uom
+                 WHERE category_id IN (SELECT uom_category_id FROM products)
+                    OR id IN (SELECT uom_id FROM products)
+            ), taxes AS (
+                SELECT r.source_id, t.id, t.active, t.percentage, t.apply_on_total
+                  FROM ab_product_source_tax_rel r JOIN ab_taxes t ON t.id = r.tax_id
+                 WHERE r.source_id IN (SELECT id FROM sources)
+            )
+            SELECT (SELECT md5(json_agg(s ORDER BY s.id)::text) FROM sources s),
+                   (SELECT md5(json_agg(p ORDER BY p.id)::text) FROM products p),
+                   (SELECT md5(json_agg(u ORDER BY u.id)::text) FROM units u),
+                   (SELECT md5(json_agg(t ORDER BY t.source_id, t.id)::text) FROM taxes t)
+        """, {'store': store.id})
+        stock_inputs = self.env.cr.fetchone()
+        return digest(['staged-v1', self.env.cr.dbname, origin, store.code,
+                       str(fields.Date.context_today(self)), revision, watermark, accepted, stock_inputs])
+
     @api.model
-    def _central_stock_snapshot(self, store, origin, after, codes=None):
+    def _central_stock_snapshot(self, store, origin, after, codes=None, *, conditional=False, previous=None):
         if not self.env.su or self._param('role') != 'central' or type(after) is not int or after < 0:
             raise AccessError(_('Invalid stock snapshot request.'))
-        # Caller holds the same store lock as posting. Balance and accepted watermark
-        # therefore describe a single ledger state, even if acknowledgment was lost.
+        # The ledger and journal share the same repeatable-read database snapshot.
         lock = self.env['ab_stock_integration_lock'].search(fields.Domain('store_id', '=', store.id), limit=1)
         operations = self.with_context(active_test=False).search(fields.Domain('direction', '=', 'in')
             & fields.Domain('origin', '=', origin) & fields.Domain('store_id', '=', store.id)
             & fields.Domain('state', '=', 'accepted'), order='serial')
-        watermark = 0
+        staged = bool(store.sudo().native_ledger_origin)
+        # Global ledgers previously advanced their counter on each snapshot read.
+        # Reserve revision one for their initial empty state, before the first posting.
+        revision = lock.revision if staged else (lock.revision or 0) + 1
+        watermark = store.sudo().native_ledger_start_serial if staged else 0
         accepted_serials = operations.mapped('serial')
         for serial in accepted_serials:
+            if serial <= watermark:
+                continue
             if serial != watermark + 1:
                 break
             watermark = serial
-        stocked = self.env['ab_inventory']._read_group(
-            fields.Domain('store_id', '=', store.id), ['product_id'], [])
-        domain = fields.Domain('id', '>', after) & fields.Domain('id', 'in', [product.id for product, in stocked if product])
+        sparse = [serial for serial in accepted_serials if serial > watermark]
+        token = None
+        if staged and conditional and codes is None:
+            token = self._staged_snapshot_token(store, origin, revision, watermark, sparse)
+            if after == 0 and token == previous:
+                return {'unchanged': True, 'snapshot_token': token, 'origin': origin, 'store': store.code}
+        if staged:
+            self.env.cr.execute('''SELECT DISTINCT s.product_id FROM ab_inventory i JOIN ab_product_source s
+                               ON s.id=i.source_id WHERE i.store_id=%s AND i.native_source_unit_id IS NOT NULL''', (store.id,))
+            product_ids = [r[0] for r in self.env.cr.fetchall()]
+        else:
+            product_ids = self._global_native_stocked_ids(store)
+        domain = fields.Domain('id', '>', after) & fields.Domain('id', 'in', product_ids)
         if codes is not None:
             if not isinstance(codes, list) or len(codes) > 200 or any(not isinstance(code, str) for code in codes):
                 raise ValidationError(_('Invalid product snapshot request.'))
             domain &= fields.Domain('code', 'in', codes)
         products = self.env['ab_product'].with_context(active_test=False).search(domain, order='id', limit=501)
         rows = []
-        for product in products[:500]:
-            batches = self.env['ab_sales_stock_allocation']._source_rows(store, product) if not product.is_service and product.active else []
+        page = products[:500]
+        stock_products = page.filtered(lambda product: product.active and not product.is_service)
+        batches_by_product = self.env['ab_sales_stock_allocation']._source_rows_by_product(store, stock_products)
+        for product in page:
+            batches = batches_by_product.get(product.id, [])
             for batch in batches:
                 batch['expiry'] = fields.Date.to_string(batch['expiry']) if batch['expiry'] else False
             rows.append({'code': product.code, 'balance': sum(row['qty'] for row in batches) / (float(product._stock_unit_factor(product.uom_id)) if batches else 1),
                          'default_price': product.default_price, 'batches': batches})
-        return {'version': 2, 'stock_basis': 'product_uom_reference', 'origin': origin, 'store': store.code, 'revision': lock.revision,
-                'watermark': watermark, 'accepted_serials': [s for s in accepted_serials if s > watermark], 'at': fields.Datetime.to_string(fields.Datetime.now()),
+        return {'version': 2, 'stock_basis': 'product_uom_reference', 'origin': origin, 'store': store.code, 'revision': revision,
+                'watermark': watermark, 'accepted_serials': sparse, 'snapshot_token': token, 'at': fields.Datetime.to_string(fields.Datetime.now()),
                 'products': rows, 'next': products[499].id if len(products) > 500 else None}
+
+
+    def _global_native_stocked_ids(self, store):
+        stocked = self.env['ab_inventory']._read_group(fields.Domain('store_id', '=', store.id), ['product_id'], [])
+        return [product.id for product, in stocked if product]

@@ -21,6 +21,8 @@ class InventoryWriter(models.Model):
 class Replica(models.Model):
     _inherit = 'ab_replica_db'
 
+    central_purchase_user_id = fields.Many2one('res.users', string='Purchase receipt API user',
+                                               groups='base.group_system', copy=False)
     central_last_seen = fields.Datetime(readonly=True, copy=False)
     central_backlog = fields.Integer(readonly=True, copy=False)
     central_error = fields.Char(readonly=True, copy=False)
@@ -42,14 +44,29 @@ class Replica(models.Model):
         return user
 
     @api.model
-    def _inventory_connection(self, user, serial, origin):
+    def _inventory_connection(self, user, serial, origin, *, allow_legacy_ledger=False):
         replica = self.search(fields.Domain('db_serial', '=', serial) & fields.Domain('active', '=', True), limit=2)
         if len(replica) != 1:
             raise AccessError(_('The branch replica is missing or ambiguous.'))
         stores = replica._sync_stores() & user._central_inventory_stores()
         if not stores or any(not store.code for store in stores):
             raise AccessError(_('The API user has no inventory access to this branch.'))
+        stock = self.env['ab_inventory_process']
+        native = stores.filtered(lambda item: stock._supports_native_stock(item.id)
+                                 and (not item.sudo().native_ledger_origin or item.sudo().native_ledger_origin == origin))
+        if native:
+            stores = native
+        elif not allow_legacy_ledger:
+            raise AccessError(_('This replica has no active native ledger for its origin.'))
+        protocol = 3 if native else 0
+        holds = {}
+        for store in native.filtered(lambda s: s.sudo().native_ledger_origin):
+            self.env.cr.execute('''SELECT DISTINCT p.code FROM ab_inventory i JOIN ab_product_source s ON s.id=i.source_id
+                JOIN ab_product p ON p.id=s.product_id WHERE i.store_id=%s AND i.native_source_unit_id IS NULL ORDER BY p.code''',
+                                (store.id,))
+            holds[store.code] = [r[0] for r in self.env.cr.fetchall()]
         default = replica.default_sales_store_id & stores or stores[:1]
-        return replica, stores, {'version': 2, 'inventory_protocol': 3, 'authentication': 'user_api_key',
+        return replica, stores, {'version': 2, 'inventory_protocol': protocol, 'authentication': 'user_api_key',
             'origin': origin, 'replica_serial': replica.db_serial,
+            'held_products': holds, 'cutover_serials': {s.code: s.sudo().native_ledger_start_serial for s in native if s.sudo().native_ledger_origin},
             'stores': stores.mapped('code'), 'default_store': default.code}

@@ -19,17 +19,46 @@ class Allocation(models.Model):
 
     @api.model
     def _source_rows(self, store, product):
+        product.ensure_one()
+        return self._source_rows_by_product(store, product)[product.id]
+
+    def _source_rows_by_product(self, store, products):
         self.env['ab_sales_backend']._check_store(store.id)
-        product.check_access('read')
-        balances = self.env['ab_inventory_process'].with_context(ab_sales_branch_scope=True).get_source_balances(store.id, product_id=product.id)
+        products.check_access('read')
+        process = self.env['ab_inventory_process'].with_context(ab_sales_branch_scope=True)
+        rows = {product.id: [] for product in products}
+        packages = None
+        if store.sudo().native_ledger_origin:
+            process._check_staged_read(store.id)
+            records = self.env['ab_store_native_package'].sudo().search([
+                ('store_id', '=', store.id), ('product_id', 'in', products.ids)])
+            packages = {record.product_id.id: record for record in records}
+            balances = process._store_source_balances(store.id, products.ids, packages=packages)
+        else:
+            balances = {}
+            for product in products:
+                balances.update(process.get_source_balances(store.id, product_id=product.id))
         sources = self.env['ab_product_source'].sudo().browse([sid for sid, qty in balances.items() if qty > 0])
-        if any(not math.isfinite(source.price) or not math.isfinite(source.unit_cost) for source in sources):
-            raise ValidationError(_('The stock source has invalid unit or price values.'))
         today = fields.Date.context_today(self)
-        return [{'source_id': source.id, 'source_identity': source.source_identity,
-                 'qty': balances[source.id], 'price': source.price / float(product._stock_unit_factor(source.uom_id)),
-                 'cost': source.unit_cost / float(product._stock_unit_factor(source.uom_id)), 'expiry': source.exp_date}
-                for source in sources if source.product_id == product and (not source.exp_date or source.exp_date >= today)]
+        by_id = {product.id: product for product in products}
+        for source in sources:
+            if not math.isfinite(source.price) or not math.isfinite(source.unit_cost):
+                raise ValidationError(_('The stock source has invalid unit or price values.'))
+            if source.exp_date and source.exp_date < today:
+                continue
+            product = by_id[source.product_id.id]
+            unit = process._store_source_unit(store, source, packages) if packages is not None else source.uom_id
+            factor = float(product._stock_unit_factor(unit))
+            rows[product.id].append({'source_id': source.id, 'source_identity': source.source_identity,
+                                     'qty': balances[source.id], 'price': source.price / factor,
+                                     'cost': source.unit_cost / factor, 'expiry': source.exp_date})
+        return rows
+
+    def _build_sale_plan(self, sale):
+        if sale.store_id.sudo().native_ledger_origin:
+            for product in sale.line_ids.product_id.filtered(lambda p: not p.is_service):
+                self.env['ab_inventory_process']._store_package(sale.store_id, product)
+        return super()._build_sale_plan(sale)
 
 
 class InventoryProcess(models.AbstractModel):

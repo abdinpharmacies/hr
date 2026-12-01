@@ -1297,3 +1297,184 @@ msgstr "تحتوي دفعة المخزون على قيم وحدات أو أسع�
 #: code:addons/ab_central_sync/models/product.py:0
 msgid "Unit conversion factors must be positive and finite."
 msgstr "يجب أن تكون معاملات تحويل الوحدات موجبة ومحدودة."
+
+#. module: ab_central_sync
+#: model:ir.model.constraint,message:ab_central_sync.constraint_ab_store_native_package_store_product
+msgid "Duplicate store product unit."
+msgstr "وحدة الصنف مكررة لهذا الفرع."
+
+#. module: ab_central_sync
+#: code:addons/ab_central_sync/models/store_ledger.py:0
+msgid "Insufficient stock for the selected batch."
+msgstr "رصيد التشغيلة المحددة غير كافٍ."
+
+#. module: ab_central_sync
+#: code:addons/ab_central_sync/controllers/main.py:0
+msgid "Invalid purchase receipt."
+msgstr "مستند استلام المشتريات غير صالح."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_store_native_package__large_factor
+msgid "Large Factor"
+msgstr "معامل الوحدة الكبرى"
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_store_native_package__large_unit_id
+msgid "Large Unit"
+msgstr "الوحدة الكبرى"
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_store__native_ledger_origin
+msgid "Native Ledger Origin"
+msgstr "معرّف مصدر سجل المخزون المحلي"
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_store__native_ledger_start_serial
+msgid "Native Ledger Start Serial"
+msgstr "رقم بدء سجل المخزون المحلي"
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory__native_reference_qty
+msgid "Native Reference Qty"
+msgstr "الكمية بوحدة المخزون المرجعية"
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory__native_source_unit_id
+msgid "Native Source Unit"
+msgstr "وحدة مصدر المخزون المحلي"
+
+#. module: ab_central_sync
+#: code:addons/ab_central_sync/models/store_ledger.py:0
+msgid "Post inventory through its source document."
+msgstr "رحّل المخزون من المستند الأصلي."
+
+#. module: ab_central_sync
+#: code:addons/ab_central_sync/models/store_ledger.py:0
+msgid "Posted store movements are immutable."
+msgstr "لا يمكن تعديل حركات الفرع المرحّلة."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_store_native_package__product_id
+msgid "Product"
+msgstr "الصنف"
+
+#. module: ab_central_sync
+#: model:ir.model,name:ab_central_sync.model_ab_product_source
+msgid "Products Source For Purchasing And Opening Balance"
+msgstr "مصدر الأصناف للمشتريات والرصيد الافتتاحي"
+
+#. module: ab_central_sync
+#: model:ir.model.fields.selection,name:ab_central_sync.selection__ab_central_sync_operation__kind__purchase_receipt
+msgid "Purchase Receipt"
+msgstr "استلام المشتريات"
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_replica_db__central_purchase_user_id
+msgid "Purchase receipt API user"
+msgstr "مستخدم واجهة استلام المشتريات"
+
+#. module: ab_central_sync
+#: code:addons/ab_central_sync/controllers/main.py:0
+msgid "Purchase receipts are unavailable."
+msgstr "استلام فواتير الشراء غير متاح."
+
+#. module: ab_central_sync
+#: code:addons/ab_central_sync/models/store_ledger.py:0
+msgid "Quantity must represent whole physical units for this store."
+msgstr "يجب أن تمثل الكمية عدداً صحيحاً من الوحدات الصغرى لهذا الفرع."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_store_native_package__reference_id
+msgid "Reference"
+msgstr "المرجع"
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_store_native_package__small_per_box
+msgid "Small Per Box"
+msgstr "عدد الوحدات الصغرى في العبوة"
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_store_native_ledger__start_serial
+msgid "Start Serial"
+msgstr "رقم بدء التسلسل"
+
+#. module: ab_central_sync
+#: model:ir.model,name:ab_central_sync.model_ab_store_native_ledger
+msgid "Store native ledger activation"
+msgstr "تفعيل سجل المخزون المحلي للفرع"
+
+#. module: ab_central_sync
+#: code:addons/ab_central_sync/controllers/main.py:0
+msgid "The API user is not assigned to purchase receipts for this replica."
+msgstr "مستخدم واجهة الربط غير مكلّف باستلام مشتريات هذه النسخة."
+
+#. module: ab_central_sync
+#: code:addons/ab_central_sync/models/store_ledger.py:0
+msgid "The product is on hold pending store unit reconciliation."
+msgstr "الصنف معلّق لحين مطابقة وحدات القياس مع الفرع."
+
+#. module: ab_central_sync
+#: code:addons/ab_central_sync/controllers/main.py:0
+msgid "The purchase receipt changed. Refresh the branch window."
+msgstr "تغيّرت بيانات الاستلام. حدّث نافذة الفرع."
+
+#. module: ab_central_sync
+#: code:addons/ab_central_sync/models/store_ledger.py:0
+msgid "The source document belongs to a different store."
+msgstr "المستند الأصلي تابع لفرع آخر."
+
+#. module: ab_central_sync
+#: model:ir.model.constraint,message:ab_central_sync.constraint_ab_store_native_ledger_store_unique
+msgid "The store already has a native ledger."
+msgstr "للفرع سجل مخزون محلي بالفعل."
+
+#. module: ab_central_sync
+#: code:addons/ab_central_sync/models/store_ledger.py:0
+msgid "The submitted movement differs from the purchase line."
+msgstr "تختلف الحركة المرسلة عن سطر المشتريات."
+
+#. module: ab_central_sync
+#: code:addons/ab_central_sync/controllers/main.py:0
+msgid "This invoice is unavailable for receipt."
+msgstr "هذه الفاتورة غير متاحة للاستلام."
+
+#. module: ab_central_sync
+#: code:addons/ab_central_sync/controllers/main.py:0
+msgid "This operation predates the store cutover."
+msgstr "تسبق هذه العملية تحويل سجل مخزون الفرع."
+
+#. module: ab_central_sync
+#: code:addons/ab_central_sync/models/enrollment.py:0
+msgid "This replica has no active native ledger for its origin."
+msgstr "لا يوجد سجل مخزون محلي مفعّل لمصدر هذه النسخة."
+
+#. module: ab_central_sync
+#: model:ir.model,name:ab_central_sync.model_ab_store_native_package
+msgid "Verified store stock unit"
+msgstr "وحدة مخزون الفرع المعتمدة"
+
+#. module: ab_central_sync
+#: model:ir.model,name:ab_central_sync.model_ab_inventory
+msgid "ab_inventory"
+msgstr "المخزون"
+
+#. module: ab_central_sync
+#: model:ir.model,name:ab_central_sync.model_ab_inventory_process
+msgid "ab_inventory_process"
+msgstr "عمليات المخزون"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/sales.py:0
+#, python-format
+msgid "Central cannot receive the bill field %(field)s."
+msgstr "يتعذر على النظام المركزي استلام حقل الفاتورة %(field)s."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/controllers/main.py:0
+#, python-format
+msgid ""
+"Central needs one POS access profile for employee %(employee)s to "
+"synchronize store %(store)s."
+msgstr "تتطلب مزامنة الفرع %(store)s وجود ملف صلاحيات واحد لنقطة البيع للموظف %(employee)s في النظام المركزي."

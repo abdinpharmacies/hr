@@ -227,13 +227,17 @@ class Replay(models.Model):
             raise ValidationError(_('Unsupported synchronized fields.'))
         result = {}
         for name, value in source.items():
-            field = self.env[model]._fields[name]
+            field = self.env[model]._fields.get(name)
+            if field is None:
+                if model == 'ab_sales_header' and name == 'doctor_id' and value is False:
+                    continue
+                raise ValidationError(_('Central cannot receive the bill field %(field)s.', field=name))
             result[name] = self._resolve(field.comodel_name, value) if field.type == 'many2one' else value
         return result
 
     def _dependency_pending(self):
         self.ensure_one()
-        if self.kind == 'sale':
+        if self.kind in ('sale', 'purchase_receipt'):
             return False
         kind = 'return' if self.kind == 'return_settle' else 'sale'
         source = self.payload.get('source_sale') if self.kind == 'return' else self.payload.get('source_document')

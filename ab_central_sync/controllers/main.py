@@ -22,7 +22,7 @@ class CentralSync(http.Controller):
 
     def _dispatch(self, action):
         database = request.httprequest.headers.get('X-Odoo-Database', '')
-        if action not in ('submit', 'retry', 'status', 'reconcile', 'connection', 'snapshot') or not database or not http.db_filter([database]):
+        if action not in ('submit', 'retry', 'status', 'reconcile', 'connection', 'snapshot', 'purchase_receipts', 'pending_purchase_receipt', 'approve_purchase_receipt') or not database or not http.db_filter([database]):
             return request.make_json_response({'error': _('Unavailable endpoint')}, status=404)
         if request.httprequest.content_length is None or request.httprequest.content_length > 2_000_000:
             return request.make_json_response({'error': _('Invalid request size')}, status=413)
@@ -39,8 +39,16 @@ class CentralSync(http.Controller):
                 supplied = request.httprequest.headers.get('Authorization', '')
                 user = env['ab_replica_db']._authenticate_inventory_key(supplied)
                 serial = int(request.httprequest.headers.get('X-Branch-Replica', '0'))
-                replica, allowed_stores, info = env['ab_replica_db']._inventory_connection(user, serial, origin)
-                replica.write({'central_last_seen': fields.Datetime.now()})
+                replica, allowed_stores, info = env['ab_replica_db']._inventory_connection(
+                    user, serial, origin, allow_legacy_ledger=(action == 'connection' and payload.get('allow_legacy_ledger') is True))
+                live_receipt = action in ('pending_purchase_receipt', 'approve_purchase_receipt')
+                if action != 'snapshot' and not live_receipt:
+                    replica.write({'central_last_seen': fields.Datetime.now()})
+                if (live_receipt or action == 'purchase_receipts' or payload.get('kind') == 'purchase_receipt') and replica.central_purchase_user_id != user:
+                    return request.make_json_response({
+                        'error': _('The API user is not assigned to purchase receipts for this replica.'),
+                        'code': 'receipt_api_user_mismatch',
+                    }, status=403)
                 if action == 'connection':
                     cr.commit()
                     return request.make_json_response(info)
@@ -49,10 +57,43 @@ class CentralSync(http.Controller):
                 store = allowed_stores.filtered(lambda store: store.code == payload['store'])
                 if len(store) != 1:
                     raise AccessError('Store unavailable')
-                env['ab_inventory_process']._lock_stores([store.id])
-                base = [('direction', '=', 'in'), ('origin', '=', origin), ('store_id', '=', store.id)]
                 if action == 'snapshot':
-                    result = Journal._central_stock_snapshot(store, origin, payload.get('after', 0), payload.get('codes'))
+                    # Each page sees one committed ledger and journal in Odoo's repeatable-read transaction.
+                    result = Journal._central_stock_snapshot(
+                        store, origin, payload.get('after', 0), payload.get('codes'),
+                        conditional=payload.get('conditional') is True, previous=payload.get('previous'))
+                    return request.make_json_response(result)
+                if live_receipt:
+                    if 'ab_purchase_header' not in env.registry or not store.sudo().native_ledger_origin:
+                        raise AccessError(_('Purchase receipts are unavailable.'))
+                    if action == 'pending_purchase_receipt':
+                        result = self._pending_receipt(env, store, payload)
+                    else:
+                        actor_env = api.Environment(cr, user.id, {'allowed_company_ids': user.company_ids.ids})
+                        _invoice, state = self._receive_purchase(actor_env, store, replica, payload)
+                        result = {'store': store.code, 'key': payload['receipt_key'], 'state': state}
+                        cr.commit()
+                    return request.make_json_response(result)
+                if store.sudo().native_ledger_origin:
+                    store.lock_for_update()
+                else:
+                    env['ab_inventory_process']._lock_stores([store.id])
+                base = [('direction', '=', 'in'), ('origin', '=', origin), ('store_id', '=', store.id)]
+                if action in ('submit', 'retry') and store.sudo().native_ledger_origin:
+                    if type(payload.get('serial')) is not int or payload['serial'] <= store.native_ledger_start_serial:
+                        raise ValidationError(_('This operation predates the store cutover.'))
+                if action == 'purchase_receipts':
+                    after = payload.get('after', 0)
+                    if type(after) is not int or after < 0 or 'ab_purchase_header' not in env.registry:
+                        raise ValidationError(_('Purchase receipts are unavailable.'))
+                    invoices = env['ab_purchase_header'].search([
+                        ('id', '>', after), ('store_id', '=', store.id),
+                        ('status', '=', 'pending'), ('branch_receipt_key', '!=', False),
+                    ], order='id', limit=51)
+                    items = [invoice.with_context(lang='en_US')._branch_receipt_details() for invoice in invoices[:50]]
+                    result = {'store': store.code, 'receipts': [
+                        dict(item, revision=digest(item)) for item in items],
+                        'next': invoices[49].id if len(invoices) == 51 else False}
                 elif action == 'reconcile':
                     after = payload.get('after', 0)
                     high = payload.get('high_water', 0)
@@ -66,6 +107,8 @@ class CentralSync(http.Controller):
                 else:
                     token = str(UUID(payload['token']))
                     operation = Journal.search(fields.Domain(base + [('token', '=', token)]), limit=1)
+                    if operation and operation.kind == 'purchase_receipt' and replica.central_purchase_user_id != user:
+                        raise AccessError(_('The API user is not assigned to purchase receipts for this replica.'))
                     if action in ('submit', 'retry'):
                         if not isinstance(payload.get('source_document'), str) or not payload['source_document']:
                             raise ValueError()
@@ -112,6 +155,53 @@ class CentralSync(http.Controller):
         except (AccessError, ValidationError, UserError, ValueError, KeyError, TypeError):
             return request.make_json_response({'error': _('Invalid or unauthorized synchronization request')}, status=403)
 
+    def _pending_receipt(self, env, store, payload):
+        anchor = payload.get('cursor', 0)
+        direction = payload.get('direction', 'next')
+        if type(anchor) is not int or anchor < 0 or direction not in ('next', 'previous', 'refresh'):
+            raise ValidationError(_('Invalid purchase receipt.'))
+        invoices = env['ab_purchase_header'].with_context(lang='en_US')
+        pending = [('store_id', '=', store.id), ('status', '=', 'pending'), ('branch_receipt_key', '!=', False)]
+        result = {'store': store.code, 'pending_count': invoices.search_count(pending)}
+        if payload.get('count_only') is True:
+            return result
+        operator, order = {'previous': ('<', 'id desc'), 'next': ('>', 'id'), 'refresh': ('>=', 'id')}[direction]
+        invoice = invoices.search(pending + [('id', operator, anchor)], order=order, limit=1)
+        if not invoice and anchor:
+            # Another till may have received the last invoice on this side of the cursor.
+            operator, order = ('>=', 'id') if direction == 'previous' else ('<=', 'id desc')
+            invoice = invoices.search(pending + [('id', operator, anchor)], order=order, limit=1)
+        result.update(receipt=False, previous=False, next=False)
+        if invoice:
+            item = invoice._branch_receipt_details()
+            result.update(receipt=dict(item, revision=digest(item), cursor=invoice.id),
+                          previous=bool(invoices.search_count(pending + [('id', '<', invoice.id)], limit=1)),
+                          next=bool(invoices.search_count(pending + [('id', '>', invoice.id)], limit=1)))
+        return result
+
+    def _receive_purchase(self, env, store, replica, payload):
+        key = str(UUID(payload['receipt_key']))
+        revision = payload.get('revision')
+        actor = payload.get('actor')
+        if (not isinstance(revision, str) or len(revision) != 64
+                or not isinstance(actor, str) or not actor.strip()):
+            raise ValidationError(_('Invalid purchase receipt.'))
+        invoice = env['ab_purchase_header'].sudo().with_context(lang='en_US').search([
+            ('store_id', '=', store.id), ('branch_receipt_key', '=', key)], limit=1)
+        if not invoice:
+            return invoice, 'unavailable'
+        if invoice.status == 'saved':
+            return invoice, 'already_received'
+        if invoice.status != 'pending':
+            return invoice, 'unavailable'
+        store.lock_for_update(allow_referencing=True)
+        invoice._lock_submission_rows(invoice)
+        if digest(invoice._branch_receipt_details()) != revision:
+            return invoice, 'changed'
+        invoice._post_branch_receipt({'revision': revision, 'actor': actor, 'replica': replica.db_serial,
+                                      'api_user_id': env.uid, 'employee': payload.get('employee') or False})
+        return invoice, 'received'
+
     @http.route(['/ab_central_sync/v1/<string:action>', '/ab_central_sync/v2/<string:action>'], type='http', auth='none', methods=['POST'], csrf=False, save_session=False)
     def obsolete(self, action):
         return request.make_json_response({'error': _('Upgrade this branch to inventory protocol 3.')}, status=426)
@@ -122,17 +212,35 @@ class CentralSync(http.Controller):
         actor_env = api.Environment(env.cr, user.id, {'allowed_company_ids': user.company_ids.ids})
         # This server-only ContextVar cannot be supplied through an ORM RPC context.
         origin_token = REPLAY_ORIGIN.set(dict(payload, replica_serial=replica.db_serial,
-            inventory_writer_id=user.id, inventory_store_id=store.id))
+            inventory_writer_id=user.id, inventory_store_id=store.id, inventory_replica_id=replica.id))
         replay_session = False
         try:
+            if payload['kind'] == 'purchase_receipt':
+                key = str(UUID(payload['receipt_key']))
+                if ('ab_purchase_header' not in env.registry or not payload.get('actor')
+                        or payload['source_document'] != key + '/' + payload['revision']):
+                    raise ValidationError(_('Invalid purchase receipt.'))
+                invoice, state = self._receive_purchase(actor_env, store, replica, payload)
+                if state == 'changed':
+                    raise ValidationError(_('The purchase receipt changed. Refresh the branch window.'))
+                if state == 'unavailable':
+                    raise ValidationError(_('This invoice is unavailable for receipt.'))
+                return {'model': invoice._name, 'id': invoice.id, 'receipt_key': key,
+                        'product_codes': sorted(set(invoice.line_ids.product_id.mapped('code')))}
             if payload['kind'] != 'sale_cancel' and 'ab_employee_access_sales_pos_session' in env.registry:
                 employee_ref = payload.get('actor_employee') or payload.get('header', {}).get('employee_id')
                 employee_id = operation.with_env(actor_env)._resolve('ab_hr_employee', employee_ref)
-                profile = env['ab_employee_access'].search(fields.Domain('employee_id', '=', employee_id), limit=2)
-                if not employee_id or len(profile) != 1:
+                if not employee_id:
                     raise ValidationError(_('Replicate the bill employee and profile before synchronization.'))
-                # Preserve the branch employee on the mirrored bill. API-user scope,
-                # not the employee PIN/profile permissions, authorizes this transport.
+                profile = env['ab_employee_access'].search(fields.Domain('employee_id', '=', employee_id), limit=2)
+                if len(profile) != 1:
+                    employee = actor_env['ab_hr_employee'].browse(employee_id)
+                    raise ValidationError(_(
+                        'Central needs one POS access profile for employee %(employee)s to synchronize store %(store)s.',
+                        employee=employee.accid or employee.display_name, store=store.code,
+                    ))
+                # Preserve the branch employee on the mirrored bill. The authenticated
+                # replica sales scope authorizes this transport.
                 replay_session = env['ab_employee_access_sales_pos_session'].create({
                     'employee_id': employee_id, 'profile_id': profile.id,
                     'role_id': profile.pos_role_id.id, 'service_user_id': user.id,
@@ -145,6 +253,8 @@ class CentralSync(http.Controller):
             actor_env['ab_sales_backend']._check_store(store.id)
             return operation._apply(actor_env['ab_sales_header'])
         finally:
-            if replay_session:
-                replay_session.close_session()
-            REPLAY_ORIGIN.reset(origin_token)
+            try:
+                if replay_session:
+                    replay_session.close_session()
+            finally:
+                REPLAY_ORIGIN.reset(origin_token)

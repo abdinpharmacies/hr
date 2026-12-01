@@ -6,6 +6,7 @@
         <field name="arch" type="xml">
             <xpath expr="//sheet" position="inside">
                 <group string="Central Synchronization" groups="base.group_system">
+                    <field name="central_purchase_user_id"/>
                     <field name="central_last_seen"/>
                     <field name="central_backlog"/>
                     <field name="central_error"/>
