@@ -143,7 +143,7 @@ class PurchaseNoticeLine(models.Model):
                     ('store_id', '=', store.id), ('source_id', '=', rec.source_id.id),
                     ('status', '=', 'saved'), ('native_source_unit_id', '!=', False)])
                 physical = sum(moves.mapped('qty'))
-                rec.available_qty = max(0, rec.product_id.qty_from_small(physical, rec.uom_id.unit_size)
+                rec.available_qty = max(0, rec.source_id._from_physical(physical)
                                         - rec.available_bonus) if rec.product_id and rec.uom_id else 0
                 continue
             inventory_pending = self.env['ab_inventory'].search(
@@ -157,7 +157,7 @@ class PurchaseNoticeLine(models.Model):
             available_qty_all_s_unit = sum(inv.qty for inv in inventory_all)
             available_qty_s_unit = min(available_qty_pending_s_unit, available_qty_all_s_unit)
 
-            available_qty_with_bonus = rec.product_id.qty_from_small(available_qty_s_unit, rec.uom_id.unit_size)
+            available_qty_with_bonus = rec.source_id._from_physical(available_qty_s_unit)
 
             # check if this line was returned before (to define actual rest of bonus)
             rec.available_qty = available_qty_with_bonus - rec.available_bonus

@@ -182,7 +182,7 @@ class PurchaseNoticeHeader(models.Model):
             )
             if self.env['ab_purchase_header']._uses_store_ledger(self.purchase_header_id.store_id):
                 available_small = sum(inventory.filtered(lambda m: m.status == 'saved' and m.native_source_unit_id).mapped('qty'))
-            total_small = line.product_id.qty_to_small(bucket['qty'] + bucket['bonus'], line.uom_id.unit_size)
+            total_small = line.source_id._to_physical(bucket['qty'] + bucket['bonus'])
             prior_lines = self.env['ab_purchase_notice_line'].sudo().search([
                 ('source_id', '=', source_id), ('header_id.status', '=', 'saved'),
                 ('header_id', '!=', self.id),

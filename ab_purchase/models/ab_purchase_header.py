@@ -83,7 +83,7 @@ class AbdinPurchaseHeader(models.Model):
             unit = process._store_source_unit(self.store_id, line.source_id)
             details.append({'line_ref': line.id, 'batch': line.source_id.id, 'expiry': fields.Date.to_string(line.exp_date) or False,
                             'product': line.product_id.display_name, 'unit': unit.display_name,
-                            'factor': unit.factor, 'qty': line.qty, 'bonus': line.bonus})
+                            'factor': line.basis_unit_factor, 'qty': line.qty, 'bonus': line.bonus})
         return {'key': self.branch_receipt_key, 'invoice': self.doc_code, 'store': self.store_id.code,
                 'supplier': self.supplier_id.display_name, 'lines': details}
 
@@ -111,14 +111,6 @@ class AbdinPurchaseHeader(models.Model):
 
     invoice_type = fields.Selection(selection=[("medical", "Medical"), ("cosmetics", "Cosmetics"), ("bonus", "Bonus")],
                                     default="medical", required=True)
-    has_legacy_purchase_units = fields.Boolean(compute='_compute_has_legacy_purchase_units')
-
-    @api.depends('status', 'line_ids.purchase_uom_id', 'line_ids.uom_id')
-    def _compute_has_legacy_purchase_units(self):
-        for header in self:
-            header.has_legacy_purchase_units = header.status == 'prepending' and any(
-                line.uom_id and not line.purchase_uom_id for line in header.line_ids)
-
     line_ids = fields.One2many(comodel_name="ab_purchase_line", inverse_name="header_id", required=True)
 
     # eplus fields
@@ -276,9 +268,9 @@ class AbdinPurchaseHeader(models.Model):
             for line in self.line_ids:
                 if line.qty < 0 or line.bonus < 0:
                     raise ValidationError(_("Purchase quantities and bonuses cannot be negative."))
-                unit = process._store_source_unit(self.store_id, line.source_id)
-                amount = Decimal(str(line.qty + line.bonus)) * line.product_id._stock_unit_factor(unit)
-                process._store_amount(process._store_package(self.store_id, line.product_id), amount)
+                process._store_source_unit(self.store_id, line.source_id)
+                amount = Decimal(str(line.qty + line.bonus)) * Decimal(str(line.basis_unit_factor))
+                process._store_amount(line.source_id, amount)
             super(AbdinPurchaseHeader, self).write({'status': 'pending', 'branch_receipt_key': str(uuid.uuid4())})
             return True
 

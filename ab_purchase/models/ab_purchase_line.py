@@ -58,8 +58,8 @@ class AbdinPurchaseDetails(models.Model):
                 self.uom_id = stock
                 self._on_change_product_id()
                 return
-            if self.uom_id.unit_no != stock.unit_no:
-                ratio = self.uom_id.unit_no / stock.unit_no
+            if self.uom_id != stock:
+                ratio = stock.factor / self.uom_id.factor
                 self.price *= ratio
                 self.purchase_price *= ratio
             self.uom_id = stock
@@ -140,7 +140,8 @@ class AbdinPurchaseDetails(models.Model):
                 domain = [("product_id", "=", self.product_id.id)]
                 product_last_purchase = self.search(domain, order="create_date desc", limit=1)
             if product_last_purchase:
-                ratio = product_last_purchase.uom_id.unit_no / self.uom_id.unit_no
+                ratio = (self.uom_id.factor / self.env['ab_product_source']._batch_box_unit(self.product_id).factor
+                         * product_last_purchase.basis_box_factor / product_last_purchase.basis_unit_factor)
                 self.update(
                     {
                         "price": product_last_purchase.price * ratio,
@@ -157,17 +158,12 @@ class AbdinPurchaseDetails(models.Model):
         product = self.env['ab_product'].browse(values['product_id']) if 'product_id' in values else source.product_id
         if not product:
             raise ValidationError(_("Select a product before choosing a purchase unit."))
-        legacy = self.env['ab_uom'].browse(values.get('uom_id'))
-        if 'purchase_uom_id' in values:
-            unit = self.env['ab_product_uom'].browse(values['purchase_uom_id'])
-        elif legacy:
-            unit = product._purchase_unit_from_stock(legacy)
-        else:
-            unit = product.uom_pur_id or product.uom_id
-        stock = product._purchase_stock_unit(unit)
-        if legacy and (legacy not in product.uom_ids or legacy.unit_no != stock.unit_no):
+        if 'purchase_uom_id' in values and 'uom_id' in values and values['purchase_uom_id'] != values['uom_id']:
             raise ValidationError(_("The purchase unit and stock unit represent different quantities."))
-        return dict(values, purchase_uom_id=unit.id, uom_id=(legacy or stock).id)
+        unit_id = values.get('purchase_uom_id', values.get('uom_id'))
+        unit = self.env['ab_product_uom'].browse(unit_id) if unit_id else product.uom_pur_id or product.uom_id
+        product._purchase_stock_unit(unit)
+        return dict(values, purchase_uom_id=unit.id, uom_id=unit.id)
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -184,12 +180,6 @@ class AbdinPurchaseDetails(models.Model):
                     prepared.append(vals)
                     continue
                 vals = dict(vals, uom_id=source.uom_id.id)
-            if self.env.su and self.env.context.get('eplus_replication') and vals.get('eplus_serial') and vals.get('uom_id'):
-                # Imported historical documents can precede product packaging setup.
-                product = self.env['ab_product'].browse(vals.get('product_id'))
-                if product and not product._purchase_unit_from_stock(self.env['ab_uom'].browse(vals['uom_id'])):
-                    prepared.append(vals)
-                    continue
             prepared.append(self.browse()._purchase_unit_values(vals))
         return super().create(prepared)
 
@@ -227,7 +217,9 @@ class AbdinPurchaseDetails(models.Model):
                 unit_vals = line._purchase_unit_values(vals)
                 if (unit_vals['uom_id'] != line.uom_id.id and
                         vals.get('product_id', line.product_id.id) == line.product_id.id):
-                    ratio = line.uom_id.unit_no / self.env['ab_uom'].browse(unit_vals['uom_id']).unit_no
+                    new_unit = self.env['ab_product_uom'].browse(unit_vals['uom_id'])
+                    box = line.source_id._batch_box_unit(line.product_id)
+                    ratio = new_unit.factor / box.factor * line.basis_box_factor / line.basis_unit_factor
                     unit_vals.setdefault('price', line.price * ratio)
                     unit_vals.setdefault('purchase_price', line.purchase_price * ratio)
                 # Delegated field inverses run one at a time. The stock unit and

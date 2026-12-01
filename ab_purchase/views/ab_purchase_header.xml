@@ -112,7 +112,6 @@
                         </group>
                         <notebook>
                             <page string="Purchase Detail">
-                                <field name="has_legacy_purchase_units" invisible="1"/>
                                 <field name="line_ids"
 
                                        readonly="(not (status == 'prepending'))" invisible="((((net_invoice == 0 and invoice_type != 'bonus') or store_id == False) or supplier_id == False) or doc_code in ['', False])">
@@ -124,8 +123,7 @@
                                                optional="hide"/>
                                         <field name="qty" string="Quantity" width="75px"/>
                                         <field name="bonus" width="65px"/>
-                                        <field name="uom_id" string="Recorded Unit" readonly="1"
-                                               column_invisible="not parent.has_legacy_purchase_units" invisible="purchase_uom_id"/>
+                                        <field name="uom_id" column_invisible="True"/>
                                         <field name="purchase_unit_category_id" invisible="1"/>
                                         <field name="purchase_uom_id" string="Unit" width="65px"
                                                domain="[('category_id', '=', purchase_unit_category_id), ('active', '=', True)]"

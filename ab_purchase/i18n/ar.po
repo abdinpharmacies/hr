@@ -255,3 +255,34 @@ msgstr "وحدة الشراء ووحدة المخزون تمثلان كميتي�
 #: code:addons/ab_purchase/models/purchase_unit.py:0
 msgid "The unit of a submitted purchase cannot be changed."
 msgstr "لا يمكن تغيير وحدة فاتورة شراء تم إرسالها."
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__basis_box_factor
+msgid "Basis Box Factor"
+msgstr "معامل العبوة المسجل"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__basis_medium_per_box
+msgid "Basis Medium Per Box"
+msgstr "عدد الوحدات المتوسطة المسجل لكل عبوة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__basis_physical_per_box
+msgid "Basis Physical Per Box"
+msgstr "عدد وحدات المخزون الفعلية المسجل لكل عبوة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__basis_unit_factor
+msgid "Basis Unit Factor"
+msgstr "معامل وحدة المستند المسجل"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__recorded_unit_name
+msgid "Recorded Unit Name"
+msgstr "اسم الوحدة المسجلة"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/purchase_unit.py:0
+msgid "Select an active unit from the product unit category."
+msgstr "اختر وحدة نشطة من فئة وحدات قياس الصنف."
