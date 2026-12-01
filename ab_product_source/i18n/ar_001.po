@@ -1,0 +1,60 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Language: ar_001\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. module: ab_product_source
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__basis_box_factor
+msgid "Basis Box Factor"
+msgstr "معامل العبوة المسجل"
+
+#. module: ab_product_source
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__basis_medium_per_box
+msgid "Basis Medium Per Box"
+msgstr "عدد الوحدات المتوسطة المسجل لكل عبوة"
+
+#. module: ab_product_source
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__basis_physical_per_box
+msgid "Basis Physical Per Box"
+msgstr "عدد وحدات المخزون الفعلية المسجل لكل عبوة"
+
+#. module: ab_product_source
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__basis_unit_factor
+msgid "Basis Unit Factor"
+msgstr "معامل وحدة المستند المسجل"
+
+#. module: ab_product_source
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__recorded_unit_name
+msgid "Recorded Unit Name"
+msgstr "اسم الوحدة المسجلة"
+
+#. module: ab_product_source
+#. odoo-python
+#: code:addons/ab_product_source/models/ab_product_source.py:0
+msgid "The purchase quantity must represent whole physical stock units."
+msgstr "يجب أن تمثل كمية الشراء عددًا صحيحًا من وحدات المخزون الفعلية."
+
+#. module: ab_product_source
+#. odoo-python
+#: code:addons/ab_product_source/models/ab_product_source.py:0
+msgid "The recorded batch conversion cannot be changed."
+msgstr "لا يمكن تغيير معامل تحويل الدفعة المسجل."
+
+#. module: ab_product_source
+#. odoo-python
+#: code:addons/ab_product_source/models/ab_product_source.py:0
+msgid "The unit of measure must be one of the product's units of measure."
+msgstr "يجب اختيار وحدة قياس من وحدات الصنف."
+
+#. module: ab_product_source
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__product_unit_category_id
+msgid "UoM Category"
+msgstr "فئة وحدات القياس"
+
+#. module: ab_product_source
+#: model_terms:ir.ui.view,arch_db:ab_product_source.ab_product_source_view_form
+msgid "Physical Units per Pack"
+msgstr "عدد وحدات المخزون الفعلية لكل عبوة"

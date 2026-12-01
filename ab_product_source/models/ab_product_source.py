@@ -1,3 +1,4 @@
+from decimal import Decimal
 import re
 
 from odoo import api, fields, models, _
@@ -106,22 +107,93 @@ class AbdinProductsSource(models.Model):
 
             rec.unit_taxes_value = taxes_on_purchase + taxes_on_total
 
-    def convert_price(self, unit_size):
-        unit_no = {'large': self.product_id.unit_l_id.unit_no,
-                   'medium': self.product_id.unit_m_id.unit_no,
-                   'small': self.product_id.unit_s_id.unit_no}
-        large_unit_price = self.price * unit_no.get(self.uom_id.unit_size, 1)
-        if unit_no.get(unit_size, 1):
-            return large_unit_price / unit_no.get(unit_size, 1)
-        else:
+    # These ratios describe this batch for its whole lifetime, including later returns.
+    basis_box_factor = fields.Float(readonly=True, copy=False, digits=(24, 12))
+    basis_unit_factor = fields.Float(readonly=True, copy=False, digits=(24, 12))
+    basis_physical_per_box = fields.Float(readonly=True, copy=False, digits=(24, 12))
+    basis_medium_per_box = fields.Float(readonly=True, copy=False, digits=(24, 12))
+    recorded_unit_name = fields.Char(readonly=True, copy=False)
+
+    _basis_fields = frozenset({'basis_box_factor', 'basis_unit_factor', 'basis_physical_per_box',
+                               'basis_medium_per_box', 'recorded_unit_name'})
+
+    @api.model
+    def _batch_box_unit(self, product):
+        units = product.uom_category_id.uom_ids.filtered('active')
+        box = units.filtered(lambda unit: unit.name == 'BOX') or units.sorted('factor', reverse=True)[:1]
+        if len(box) != 1:
+            raise ValidationError(_("The unit of measure must be one of the product's units of measure."))
+        return box
+
+    @api.model
+    def _unit_basis(self, product, unit):
+        box = self._batch_box_unit(product)
+        if unit not in product.uom_ids:
+            raise ValidationError(_("The unit of measure must be one of the product's units of measure."))
+        return {
+            'basis_box_factor': box.factor,
+            'basis_unit_factor': unit.factor,
+            'basis_physical_per_box': box.factor / product.unit_s_id.factor,
+            'basis_medium_per_box': box.factor / (product.unit_m_id or product.unit_s_id).factor,
+            'recorded_unit_name': unit.display_name,
+        }
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        defaults = self.default_get(['product_id', 'uom_id'])
+        prepared = []
+        for vals in vals_list:
+            product = self.env['ab_product'].browse(vals.get('product_id', defaults.get('product_id')))
+            unit = self.env['ab_product_uom'].browse(vals.get('uom_id', defaults.get('uom_id')))
+            prepared.append(dict(vals, **self._unit_basis(product, unit)))
+        return super().create(prepared)
+
+    def write(self, vals):
+        if self._basis_fields.intersection(vals):
+            raise ValidationError(_("The recorded batch conversion cannot be changed."))
+        if not {'uom_id', 'product_id'}.intersection(vals):
+            return super().write(vals)
+        for source in self:
+            product = self.env['ab_product'].browse(vals.get('product_id', source.product_id.id))
+            unit = self.env['ab_product_uom'].browse(vals.get('uom_id', source.uom_id.id))
+            updates = vals
+            if product != source.product_id:
+                updates = dict(vals, **self._unit_basis(product, unit))
+            elif unit != source.uom_id:
+                # A draft may change its document unit. Its physical pieces per box stay fixed.
+                basis = self._unit_basis(product, unit)
+                factor = basis['basis_unit_factor'] * source.basis_box_factor / basis['basis_box_factor']
+                updates = dict(vals, basis_unit_factor=factor, recorded_unit_name=basis['recorded_unit_name'])
+            super(AbdinProductsSource, source).write(updates)
+        return True
+
+    @api.depends('qty', 'basis_box_factor', 'basis_unit_factor')
+    def _compute_qty_large(self):
+        for source in self:
+            source.qty_large = (source.qty * source.basis_unit_factor / source.basis_box_factor
+                                if source.basis_box_factor else 0.0)
+
+    def _from_physical(self, quantity):
+        self.ensure_one()
+        if not quantity:
             return 0.0
+        return quantity * self.basis_box_factor / (self.basis_physical_per_box * self.basis_unit_factor)
+
+    def _to_physical(self, quantity):
+        self.ensure_one()
+        physical = (Decimal(str(quantity)) * Decimal(str(self.basis_unit_factor))
+                    * Decimal(str(self.basis_physical_per_box)) / Decimal(str(self.basis_box_factor)))
+        if not physical.is_finite() or abs(physical - physical.to_integral_value()) > Decimal('0.00000001'):
+            raise ValidationError(_("The purchase quantity must represent whole physical stock units."))
+        return int(physical.to_integral_value())
+
+    def _value_in_size(self, value, size):
+        self.ensure_one()
+        division = {'large': 1, 'medium': self.basis_medium_per_box, 'small': self.basis_physical_per_box}[size]
+        return value * self.basis_box_factor / (self.basis_unit_factor * division)
+
+    def convert_price(self, unit_size):
+        return self._value_in_size(self.price, unit_size)
 
     def convert_cost(self, unit_size):
-        unit_no = {'large': 1,
-                   'medium': self.product_id.unit_m_id.unit_no,
-                   'small': self.product_id.unit_s_id.unit_no}
-        large_unit_cost = self.unit_cost * unit_no.get(self.uom_id.unit_size, 1)
-        if unit_no.get(unit_size, 1):
-            return large_unit_cost / unit_no.get(unit_size, 1)
-        else:
-            return 0.0
+        return self._value_in_size(self.unit_cost, unit_size)

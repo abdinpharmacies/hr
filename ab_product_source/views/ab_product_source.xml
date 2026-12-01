@@ -31,7 +31,10 @@
                         <group col="4">
                             <field name="product_code"/>
                             <field name="product_id"/>
-                            <field name="uom_id"/>
+                            <field name="product_unit_category_id" invisible="1"/>
+                            <field name="uom_id" domain="[('category_id', '=', product_unit_category_id)]"/>
+                            <field name="recorded_unit_name" readonly="1"/>
+                            <field name="basis_physical_per_box" string="Physical Units per Pack" readonly="1"/>
                             <field name="qty"/>
                             <field name="purchase_price"/>
                             <field name="taxes_ids"/>
