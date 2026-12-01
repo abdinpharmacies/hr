@@ -53,11 +53,13 @@ class NativeSalesBackend(models.Model):
         if session.service_user_id != self.env.user or not profile or not profile._is_store_allowed_for_pos(store):
             raise AccessError(_('The employee session must belong to this service user and store.'))
         permissions = profile._effective_pos_permissions()
-        if not permissions.get(permission) or (permission == 'allow_pos_screen' and permissions.get('allow_sale') is False):
-            raise AccessError(_('The employee profile does not permit this native operation.'))
         if permission == 'allow_return':
+            if not permissions.get('allow_return'):
+                raise AccessError(_('Your POS role or custom employee permissions must allow Submit Sales Returns.'))
             if permissions.get('require_manager_for_return') and not permissions.get('allow_manager_approval'):
                 raise AccessError(_('This return requires an employee authorized to approve returns.'))
+        elif not permissions.get(permission) or (permission == 'allow_pos_screen' and permissions.get('allow_sale') is False):
+            raise AccessError(_('The employee profile does not permit this native operation.'))
         return session
 
     def _check_configuration(self, store_ids, activating_native=False):

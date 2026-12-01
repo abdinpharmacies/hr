@@ -1,3 +1,33 @@
+6059a23a | Hossam Elsheikh | 2026-12-01 | ab_sales_inventory: Page POS product searches and load prices from stock batches
+
+Current changes before commit:
+
+- Preserve the selected quantities when reopening a native return draft and recheck the return window.
+- Identify the missing Submit Sales Returns permission when an employee attempts to submit a return.
+- Open the native return screen from the original bill and retain its Send to Cashier workflow after employee login.
+
+Files changed:
+
+- ab_sales_inventory/i18n/ar.po
+- ab_sales_inventory/i18n/ar_001.po
+- ab_sales_inventory/models/backend.py
+- ab_sales_inventory/models/sale.py
+- ab_sales_inventory/models/returns.py
+
+6059a23a | Hossam Elsheikh | 2026-12-01 | ab_sales_inventory: Page POS product searches and load prices from stock batches
+
+- Paged POS product searches and read prices from available stock batches.
+
+Current changes before commit:
+
+- Use the posted stock limit when loading native return lines and submitting returns, with unit conversion at stock precision.
+
+Files changed:
+
+- ab_sales_inventory/changelog.d
+- ab_sales_inventory/models/returns.py
+- ab_sales_inventory/models/sale.py
+
 Current changes before commit:
 
 - Page the native POS product search in name order and calculate availability for the candidates needed to fill the result list. Match barcodes independently of the name and code scan. Preserve price rounding, services and stock filters.

@@ -377,7 +377,11 @@ class NativeSale(models.Model):
                 'native_origin_id': self.id,
                 'origin_header_id': self.id,
             })
-        header.action_load_lines()
+        if header.line_ids:
+            header.check_access('write')
+            header._validate_invoice_return_window(self.id, self.create_date)
+        else:
+            header.action_load_lines()
         return {
             'type': 'ir.actions.act_window',
             'res_model': 'ab_sales_return_header',
@@ -402,6 +406,10 @@ class NativeSaleLine(models.Model):
     native_unit_factor = fields.Float(string='Posted Unit Factor', readonly=True, copy=False, digits=(18, 8))
     native_operation_key = fields.Char(string='Stock Operation Key', readonly=True, copy=False, index=True)
     native_allocations = fields.Json(string='Posted Stock Allocations', readonly=True, copy=False)
+
+    def _return_stock_limit(self):
+        self.ensure_one()
+        return self.native_stock_qty
 
     @api.model_create_multi
     def create(self, vals_list):

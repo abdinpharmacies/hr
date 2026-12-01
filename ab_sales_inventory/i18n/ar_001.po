@@ -1462,3 +1462,13 @@ msgstr "المستخدم"
 #: code:addons/ab_sales_inventory/models/stock_support.py:0
 msgid "Only administrators can assign a store company."
 msgstr "يمكن لمسؤولي النظام فقط تعيين شركة المخزن."
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/backend.py:0
+msgid ""
+"Your POS role or custom employee permissions must allow Submit Sales "
+"Returns."
+msgstr ""
+"يجب تفعيل صلاحية «إرسال مرتجعات المبيعات» في دور نقطة البيع أو في صلاحيات "
+"الموظف المخصصة."
