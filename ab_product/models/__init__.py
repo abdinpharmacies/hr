@@ -12,3 +12,5 @@ from . import ab_product_template
 from . import ab_usage_manner
 from . import eplus_product_inherit
 from . import ab_product_uom
+from . import ab_product_qty
+from . import ab_product_pricing
