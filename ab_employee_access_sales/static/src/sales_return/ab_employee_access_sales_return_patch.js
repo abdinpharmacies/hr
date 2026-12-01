@@ -4,6 +4,7 @@ import {onWillDestroy, onWillStart} from "@odoo/owl";
 import {registry} from "@web/core/registry";
 import {patch} from "@web/core/utils/patch";
 import {session} from "@web/session";
+import {_t} from "@web/core/l10n/translation";
 import {AbEmployeeAccessLoginPanel} from "@ab_employee_access/login/employee_login";
 
 const ReturnAction = registry.category("actions").get("ab_sales.return_ui");
@@ -43,6 +44,11 @@ if (ReturnAction) {
         setup() {
             super.setup(...arguments);
 
+            this._abReturnSaleId = this.props.action.params?.sale_header_id;
+            this._abReturnStoreId = this.props.action.params?.store_id;
+            if (this._abReturnSaleId) {
+                this.returnHeaderId = null;
+            }
             this._abReturnDeviceUid = makeDeviceUid();
             this._abReturnDeviceName = makeDeviceName();
             this._abReturnLogoutStarted = false;
@@ -66,8 +72,6 @@ if (ReturnAction) {
             this._abReturnClearSessionState = this._abReturnClearSessionState.bind(this);
             this._abReturnBootstrap = this._abReturnBootstrap.bind(this);
             this._abReturnLogout = this._abReturnLogout.bind(this);
-            this._abReturnLogoutOnDestroy = this._abReturnLogoutOnDestroy.bind(this);
-            this._abReturnMaybeAbandonTemporaryReturn = this._abReturnMaybeAbandonTemporaryReturn.bind(this);
             this._abReturnDestroyCleanup = this._abReturnDestroyCleanup.bind(this);
             this.returnLoginPanelSubtitle = this.returnLoginPanelSubtitle.bind(this);
             this.returnLoginPanelEmployeeValue = this.returnLoginPanelEmployeeValue.bind(this);
@@ -81,15 +85,27 @@ if (ReturnAction) {
             if (!this._abReturnOrmWrapped) {
                 const rawCall = this.orm.call.bind(this.orm);
                 this.orm.call = async (model, method, args = [], kwargs = {}) => {
-                    if (model === "ab_sales_return_ui_api" && kwargs && typeof kwargs === "object") {
-                        if (method !== "abandon_return" && !("session_token" in kwargs)) {
-                            kwargs = {
-                                ...kwargs,
-                                session_token: this._abReturnSessionToken(),
-                            };
-                        }
+                    if (model !== "ab_sales_return_ui_api" || method === "abandon_return") {
+                        return rawCall(model, method, args, kwargs);
                     }
-                    return rawCall(model, method, args, kwargs);
+                    const token = this._abReturnSessionToken();
+                    try {
+                        return await rawCall(model, method, args, {session_token: token, ...kwargs});
+                    } catch (error) {
+                        // A locked or expired session must return the employee to PIN login.
+                        if (token && !this._abReturnDestroyCleanupStarted) {
+                            const check = await rawCall("ab_employee_access_sales_pos_api", "pos_bootstrap", [], {
+                                session_token: token, store_id: this._abReturnStoreId || false,
+                            }).catch(() => null);
+                            if (check && check.session?.state !== "active" && this._abReturnSessionToken() === token) {
+                                this._abReturnClearCachedSession();
+                                this._abReturnClearSessionState();
+                                this.state.record = null;
+                                this.state.checking = false;
+                            }
+                        }
+                        throw error;
+                    }
                 };
                 this._abReturnOrmWrapped = true;
             }
@@ -171,8 +187,10 @@ if (ReturnAction) {
                 });
                 this._abReturnDeviceUid = payload?.device_uid || this._abReturnDeviceUid;
                 this._abReturnDeviceName = payload?.device_name || this._abReturnDeviceName;
+                if (this._abReturnDestroyCleanupStarted) return;
                 const sessionPayload = payload?.session || false;
-                if (sessionPayload?.permissions?.allow_return_screen) {
+                if (sessionPayload?.state === "active" && sessionPayload.permissions?.allow_return_screen &&
+                    (!this._abReturnStoreId || sessionPayload.store?.id === this._abReturnStoreId)) {
                     this._abReturnApplySession(sessionPayload);
                     const loaded = await this.load({reportError: false});
                     if (!loaded) {
@@ -203,9 +221,18 @@ if (ReturnAction) {
             this.state.loading = true;
             this._abReturnLastLoadError = "";
             try {
+                if (!this.returnHeaderId && this._abReturnSaleId) {
+                    // Focus and PIN submission can request the same draft concurrently.
+                    this._abReturnOpening ??= this.orm.call("ab_sales_return_ui_api", "open_employee_bill_return", [], {
+                        sale_header_id: this._abReturnSaleId,
+                    }).finally(() => { this._abReturnOpening = null; });
+                    this.returnHeaderId = await this._abReturnOpening;
+                    if (this._abReturnDestroyCleanupStarted) return false;
+                }
                 const record = await this.orm.call("ab_sales_return_ui_api", "get_state", [], {
                     return_header_id: this.returnHeaderId,
                 });
+                if (this._abReturnDestroyCleanupStarted) return false;
                 this._applyRecord(record);
                 return true;
             } catch (error) {
@@ -271,19 +298,24 @@ if (ReturnAction) {
             this.state.abReturnAccess.loginLoading = true;
             this.state.abReturnAccess.error = "";
             try {
-                const sessionPayload = await this.orm.call("ab_employee_access_sales_pos_api", "employee_login", [], {
+                // Login may finish after the dialog closes. Keep the token available for logout in that case.
+                const authOrm = this.env.services.orm;
+                const sessionPayload = await authOrm.call("ab_employee_access_sales_pos_api", "employee_login", [], {
+                    store_id: this._abReturnStoreId || false,
                     employee_access_id: employeeAccessId,
                     pin,
                     device_uid: this._abReturnDeviceUid,
                     device_name: this._abReturnDeviceName,
                 });
-                if (!sessionPayload?.permissions?.allow_return_screen) {
+                if (this._abReturnDestroyCleanupStarted || !sessionPayload?.permissions?.allow_return_screen) {
                     if (sessionPayload?.token) {
-                        await this.orm.call("ab_employee_access_sales_pos_api", "logout_session", [], {
+                        await authOrm.call("ab_employee_access_sales_pos_api", "logout_session", [], {
                             session_token: sessionPayload.token,
                         });
                     }
-                    this.state.abReturnAccess.error = "Employee role does not allow sales return screen access.";
+                    if (!this._abReturnDestroyCleanupStarted) {
+                        this.state.abReturnAccess.error = _t("Employee role does not allow sales return screen access.");
+                    }
                     return false;
                 }
                 this._abReturnApplySession(sessionPayload);
@@ -308,9 +340,13 @@ if (ReturnAction) {
             }
             const token = this._abReturnSessionToken();
             this._abReturnLogoutStarted = true;
+            this._abReturnClearCachedSession();
+            const previousError = preserveError ? this.state.abReturnAccess.error : "";
+            this._abReturnClearSessionState();
+            this.state.abReturnAccess.error = previousError;
             try {
                 if (token) {
-                    await this.orm.call("ab_employee_access_sales_pos_api", "logout_session", [], {
+                    await this.env.services.orm.call("ab_employee_access_sales_pos_api", "logout_session", [], {
                         session_token: token,
                     });
                 }
@@ -321,59 +357,19 @@ if (ReturnAction) {
                     });
                 }
             } finally {
-                const preservedError = preserveError ? this.state.abReturnAccess.error : "";
-                this._abReturnClearCachedSession();
-                this._abReturnClearSessionState();
-                this.state.abReturnAccess.error = preservedError;
                 this._abReturnLogoutStarted = false;
             }
         },
 
-        _abReturnLogoutOnDestroy() {
-            const token = this._abReturnSessionToken();
-            if (!token || this._abReturnLogoutStarted) {
-                return;
-            }
-            this._abReturnLogoutStarted = true;
-            this._abReturnClearCachedSession();
-            Promise.resolve(
-                this.orm.call("ab_employee_access_sales_pos_api", "logout_session", [], {
-                    session_token: token,
-                })
-            ).catch(() => {});
-        },
-
-        async _abReturnMaybeAbandonTemporaryReturn() {
-            if (!this.returnHeaderId) {
-                return;
-            }
-            try {
-                await this.orm.call("ab_sales_return_ui_api", "abandon_return", [], {
-                    return_header_id: this.returnHeaderId,
-                });
-            } catch {
-                // Ignore abandon failures during close.
-            }
-        },
-
         _abReturnDestroyCleanup() {
-            if (this._abReturnDestroyCleanupStarted) {
-                return;
-            }
+            if (this._abReturnDestroyCleanupStarted) return;
             this._abReturnDestroyCleanupStarted = true;
-            this._abReturnLogoutOnDestroy();
-            if (this.returnHeaderId) {
-                Promise.resolve(
-                    this.orm.call("ab_sales_return_ui_api", "abandon_return", [], {
-                        return_header_id: this.returnHeaderId,
-                    })
-                ).catch(() => {});
-            }
+            void this._abReturnLogout({silent: true});
         },
 
         async close() {
-            await this._abReturnLogout({silent: true});
-            await this._abReturnMaybeAbandonTemporaryReturn();
+            this._abReturnDestroyCleanup();
+            // The base action owns cleanup for its editable temporary return.
             return await super.close(...arguments);
         },
     });

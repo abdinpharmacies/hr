@@ -119,3 +119,34 @@ msgstr "دور المبيعات"
 #: model:ir.actions.server,name:ab_employee_access_sales.cron_sync_employee_sales_roles_ir_actions_server
 msgid "Synchronize Employee Sales Access"
 msgstr "مزامنة صلاحيات مبيعات الموظفين"
+
+#. module: ab_employee_access_sales
+#. odoo-python
+#: code:addons/ab_employee_access_sales/models/ab_employee_access_sales_pos_api.py:0
+#: code:addons/ab_employee_access_sales/models/ab_sales_return_ui_api_inherit.py:0
+msgid "Employee POS session is missing or expired."
+msgstr "جلسة الموظف في نقطة البيع غير موجودة أو انتهت صلاحيتها."
+
+#. module: ab_employee_access_sales
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_employee_access_sales/models/ab_sales_return_ui_api_inherit.py:0
+#: code:addons/ab_employee_access_sales/static/src/sales_return/ab_employee_access_sales_return_patch.js:0
+msgid "Employee role does not allow sales return screen access."
+msgstr "لا تسمح صلاحيات الموظف بفتح شاشة مرتجعات المبيعات."
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_role__allow_return
+#: model_terms:ir.ui.view,arch_db:ab_employee_access_sales.pos_employee_return_permissions_form
+msgid "Submit Sales Returns"
+msgstr "إرسال مرتجعات المبيعات"
+
+#. module: ab_employee_access_sales
+#: model_terms:ir.ui.view,arch_db:ab_employee_access_sales.pos_employee_return_permissions_form
+msgid "Require Manager Approval for Returns"
+msgstr "اشتراط موافقة المدير على المرتجعات"
+
+#. module: ab_employee_access_sales
+#: model_terms:ir.ui.view,arch_db:ab_employee_access_sales.pos_employee_return_permissions_form
+msgid "Allow Manager Approval"
+msgstr "السماح باعتماد المدير"

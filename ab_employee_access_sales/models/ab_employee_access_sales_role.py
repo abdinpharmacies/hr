@@ -7,6 +7,8 @@ class AbSalesHrRole(models.Model):
     _inherit = 'ab_employee_access_sales_role'
     _order = "sequence, name, id"
 
+    allow_return = fields.Boolean(string="Submit Sales Returns")
+
     @api.constrains(
         "pin_rotation_days",
     )
@@ -21,5 +23,6 @@ class AbSalesHrRole(models.Model):
             "allow_pos_screen": bool(self.allow_pos_screen),
             "allow_cashier_screen": bool(self.allow_cashier_screen),
             "allow_return_screen": bool(self.allow_return_screen),
+            "allow_return": bool(self.allow_return_screen and self.allow_return),
             "pin_rotation_days": int(self.pin_rotation_days or 90),
         }

@@ -1,3 +1,20 @@
+fde76884 | hager yasser | 2026-11-04 | ab_employee_access_sales/fix: preserve audit data on native POS retries
+
+Current changes before commit:
+
+- Configure return submission on POS roles and expose the existing return and manager-approval controls on custom employee profiles.
+- Show employee PIN login for the selected bill and store. Open or resume the draft after authorization and prompt again if the active return session expires.
+
+Files changed:
+
+- ab_employee_access_sales/__manifest__.py
+- ab_employee_access_sales/i18n/ar.po
+- ab_employee_access_sales/i18n/ar_001.po
+- ab_employee_access_sales/models/ab_employee_access_sales_role.py
+- ab_employee_access_sales/views/pos_return_permissions.xml
+- ab_employee_access_sales/models/ab_sales_return_ui_api_inherit.py
+- ab_employee_access_sales/static/src/sales_return/ab_employee_access_sales_return_patch.js
+
 Current changes before commit:
 
 - Preserve the original employee/session audit fields when retrying an already submitted native POS invoice.
