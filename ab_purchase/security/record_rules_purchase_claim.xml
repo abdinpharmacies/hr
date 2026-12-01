@@ -38,6 +38,17 @@
             <field name="perm_unlink" eval="1"/>
         </record>
 
+        <record id="rule_ab_purchase_claim_accounting_any_read_all" model="ir.rule">
+            <field name="name">rule_ab_purchase_claim_accounting_any_read_all</field>
+            <field name="model_id" ref="model_ab_purchase_claim"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('group_ab_purchase_accounting'))]"/>
+            <field name="perm_read" eval="1"/>
+            <field name="perm_write" eval="0"/>
+            <field name="perm_create" eval="0"/>
+            <field name="perm_unlink" eval="0"/>
+        </record>
+
         <record id="rule_ab_purchase_claim_all" model="ir.rule">
             <field name="name">rule_ab_purchase_claim_any_own_crud</field>
             <field name="model_id" ref="model_ab_purchase_claim"/>
