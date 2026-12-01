@@ -1,0 +1,615 @@
+{
+  "priority-shared": {
+    "k6_exit": 99,
+    "mode": "priority-shared",
+    "smoke_checks": {
+      "fails": 0,
+      "passes": 39,
+      "rate": 1
+    },
+    "smoke_requests": 24,
+    "steady_available_mb_min": 17089,
+    "steady_blocked_peak": 0,
+    "steady_connections_peak": 7,
+    "steady_counts": {
+      "active cart reaches the checkout address form": 19,
+      "buyer retains the same active hold": 18,
+      "buyer retains their own cart across pools": 19,
+      "cart handled by expected worker pool": 19,
+      "cart_hold handled by expected worker pool": 37,
+      "category handled by expected worker pool": 263,
+      "category renders expected language and product grid": 131,
+      "category renders the expected discount filter": 131,
+      "checkout handled by expected worker pool": 56,
+      "checks_1": 1545,
+      "discounts handled by expected worker pool": 262,
+      "discounts renders expected language and product grid": 128,
+      "discounts renders the expected discount filter": 128,
+      "http_req_failed_0": 837,
+      "iterations_catalog": 129,
+      "iterations_purchase": 19,
+      "product detail renders": 134,
+      "product handled by expected worker pool": 200
+    },
+    "steady_cpu_avg": 99.85,
+    "steady_odoo_cpu_pct_avg": 167.04,
+    "steady_odoo_route_timings": {
+      "category": {
+        "median": {
+          "handler_ms": 1750.0,
+          "queries": 409,
+          "remaining_ms": 607.0,
+          "sql_ms": 1166.0
+        },
+        "p95": {
+          "handler_ms": 2492.5,
+          "queries": 409.0,
+          "remaining_ms": 820.5,
+          "sql_ms": 1703.5
+        },
+        "samples": 131
+      },
+      "discounts": {
+        "median": {
+          "handler_ms": 673.5,
+          "queries": 201.0,
+          "remaining_ms": 334.0,
+          "sql_ms": 318.5
+        },
+        "p95": {
+          "handler_ms": 1042.25,
+          "queries": 201.0,
+          "remaining_ms": 511.85,
+          "sql_ms": 599.6
+        },
+        "samples": 128
+      }
+    },
+    "steady_p95_ms": {
+      "all": {
+        "p95": 5608.42,
+        "samples": 837
+      },
+      "cart_hold_http": {
+        "p95": 4528.28,
+        "samples": 37
+      },
+      "cart_http": {
+        "p95": 4174.06,
+        "samples": 19
+      },
+      "catalog": {
+        "p95": 5667.05,
+        "samples": 725
+      },
+      "category_http": {
+        "p95": 6222.1,
+        "samples": 263
+      },
+      "category_navigation": {
+        "p95": 9135.0,
+        "samples": 131
+      },
+      "category_navigation_ar": {
+        "p95": 8987.45,
+        "samples": 64
+      },
+      "category_navigation_en": {
+        "p95": 9493.1,
+        "samples": 67
+      },
+      "checkout_http": {
+        "p95": 4766.0,
+        "samples": 56
+      },
+      "discounts_http": {
+        "p95": 5176.72,
+        "samples": 262
+      },
+      "discounts_navigation": {
+        "p95": 8077.4,
+        "samples": 128
+      },
+      "discounts_navigation_ar": {
+        "p95": 8176.85,
+        "samples": 60
+      },
+      "discounts_navigation_en": {
+        "p95": 8002.65,
+        "samples": 68
+      },
+      "journey_repeat": {
+        "p95": 20886.1,
+        "samples": 19
+      },
+      "product_http": {
+        "p95": 5208.01,
+        "samples": 200
+      },
+      "purchase": {
+        "p95": 4696.45,
+        "samples": 112
+      }
+    },
+    "steady_postgres_cpu_pct_avg": 174.56,
+    "steady_reported_vus": {
+      "50": 90
+    },
+    "steady_request_rate": 9.3,
+    "steady_samples": 44,
+    "steady_seconds": 90.0,
+    "steady_start": "2026-12-01T14:40:58.761509+02:00",
+    "whole_checks": {
+      "fails": 0,
+      "passes": 2479,
+      "rate": 1
+    },
+    "whole_http_count": 1349,
+    "whole_http_failed": {
+      "fails": 1349,
+      "passes": 0,
+      "rate": 0
+    },
+    "whole_p95_ms": {
+      "http_req_duration": 5340.9579613999995,
+      "http_req_duration{flow:catalog}": 5473.322003,
+      "http_req_duration{flow:purchase}": 4407.169426999999
+    }
+  },
+  "priority-split": {
+    "k6_exit": 99,
+    "mode": "priority-split",
+    "smoke_checks": {
+      "fails": 0,
+      "passes": 38,
+      "rate": 1
+    },
+    "smoke_requests": 23,
+    "steady_available_mb_min": 16867,
+    "steady_blocked_peak": 0,
+    "steady_connections_peak": 7,
+    "steady_counts": {
+      "active cart reaches the checkout address form": 97,
+      "buyer retains the same active hold": 97,
+      "buyer retains their own cart across pools": 97,
+      "cart handled by expected worker pool": 97,
+      "cart_hold handled by expected worker pool": 194,
+      "category handled by expected worker pool": 249,
+      "category renders expected language and product grid": 124,
+      "category renders the expected discount filter": 124,
+      "checkout handled by expected worker pool": 291,
+      "checks_1": 2214,
+      "discounts handled by expected worker pool": 258,
+      "discounts renders expected language and product grid": 130,
+      "discounts renders the expected discount filter": 130,
+      "http_req_failed_0": 1284,
+      "iterations_catalog": 125,
+      "iterations_purchase": 97,
+      "product detail renders": 131,
+      "product handled by expected worker pool": 195
+    },
+    "steady_cpu_avg": 99.53,
+    "steady_odoo_cpu_pct_avg": 173.79,
+    "steady_odoo_route_timings": {
+      "category": {
+        "median": {
+          "handler_ms": 1439.5,
+          "queries": 409.0,
+          "remaining_ms": 528.0,
+          "sql_ms": 919.0
+        },
+        "p95": {
+          "handler_ms": 2009.8,
+          "queries": 409.0,
+          "remaining_ms": 707.7,
+          "sql_ms": 1323.95
+        },
+        "samples": 124
+      },
+      "discounts": {
+        "median": {
+          "handler_ms": 561.0,
+          "queries": 201.0,
+          "remaining_ms": 294.0,
+          "sql_ms": 256.5
+        },
+        "p95": {
+          "handler_ms": 861.75,
+          "queries": 201.0,
+          "remaining_ms": 434.65,
+          "sql_ms": 445.55
+        },
+        "samples": 130
+      }
+    },
+    "steady_p95_ms": {
+      "all": {
+        "p95": 5346.1,
+        "samples": 1284
+      },
+      "cart_hold_http": {
+        "p95": 190.86,
+        "samples": 194
+      },
+      "cart_http": {
+        "p95": 405.82,
+        "samples": 97
+      },
+      "catalog": {
+        "p95": 5772.63,
+        "samples": 702
+      },
+      "category_http": {
+        "p95": 6183.25,
+        "samples": 249
+      },
+      "category_navigation": {
+        "p95": 10254.2,
+        "samples": 124
+      },
+      "category_navigation_ar": {
+        "p95": 9639.0,
+        "samples": 61
+      },
+      "category_navigation_en": {
+        "p95": 10262.8,
+        "samples": 63
+      },
+      "checkout_http": {
+        "p95": 266.21,
+        "samples": 291
+      },
+      "discounts_http": {
+        "p95": 5306.58,
+        "samples": 258
+      },
+      "discounts_navigation": {
+        "p95": 9226.6,
+        "samples": 130
+      },
+      "discounts_navigation_ar": {
+        "p95": 9323.2,
+        "samples": 62
+      },
+      "discounts_navigation_en": {
+        "p95": 9060.0,
+        "samples": 68
+      },
+      "journey_repeat": {
+        "p95": 1043.8,
+        "samples": 97
+      },
+      "product_http": {
+        "p95": 5519.35,
+        "samples": 195
+      },
+      "purchase": {
+        "p95": 297.88,
+        "samples": 582
+      }
+    },
+    "steady_postgres_cpu_pct_avg": 166.88,
+    "steady_reported_vus": {
+      "50": 90
+    },
+    "steady_request_rate": 14.27,
+    "steady_samples": 44,
+    "steady_seconds": 90.0,
+    "steady_start": "2026-12-01T14:43:51.534727+02:00",
+    "whole_checks": {
+      "fails": 0,
+      "passes": 3267,
+      "rate": 1
+    },
+    "whole_http_count": 1885,
+    "whole_http_failed": {
+      "fails": 1885,
+      "passes": 0,
+      "rate": 0
+    },
+    "whole_p95_ms": {
+      "http_req_duration": 5108.4616694,
+      "http_req_duration{flow:catalog}": 5437.587987399999,
+      "http_req_duration{flow:purchase}": 322.354359
+    }
+  },
+  "shared": {
+    "k6_exit": 99,
+    "mode": "shared",
+    "smoke_checks": {
+      "fails": 0,
+      "passes": 32,
+      "rate": 1
+    },
+    "smoke_requests": 21,
+    "steady_available_mb_min": 16957,
+    "steady_blocked_peak": 0,
+    "steady_connections_peak": 7,
+    "steady_counts": {
+      "active cart reaches the checkout address form": 16,
+      "buyer retains the same active hold": 19,
+      "buyer retains their own cart across pools": 19,
+      "cart handled by expected worker pool": 19,
+      "cart_hold handled by expected worker pool": 36,
+      "catalog handled by expected worker pool": 200,
+      "catalog renders expected language and product grid": 138,
+      "checkout handled by expected worker pool": 50,
+      "checks_1": 1176,
+      "http_req_failed_0": 707,
+      "iterations_catalog": 136,
+      "iterations_purchase": 15,
+      "product detail renders": 135,
+      "product handled by expected worker pool": 196,
+      "search handled by expected worker pool": 206,
+      "search renders expected language and product grid": 142
+    },
+    "steady_cpu_avg": 99.85,
+    "steady_odoo_cpu_pct_avg": 161.6,
+    "steady_p95_ms": {
+      "all": {
+        "p95": 6057.26,
+        "samples": 707
+      },
+      "cart_hold_http": {
+        "p95": 5029.34,
+        "samples": 36
+      },
+      "cart_http": {
+        "p95": 5351.34,
+        "samples": 19
+      },
+      "catalog": {
+        "p95": 6139.74,
+        "samples": 602
+      },
+      "catalog_http": {
+        "p95": 6532.03,
+        "samples": 200
+      },
+      "checkout_http": {
+        "p95": 4864.13,
+        "samples": 50
+      },
+      "journey_repeat": {
+        "p95": 23668.25,
+        "samples": 16
+      },
+      "product_http": {
+        "p95": 5792.85,
+        "samples": 196
+      },
+      "purchase": {
+        "p95": 5126.44,
+        "samples": 105
+      },
+      "search_http": {
+        "p95": 5588.23,
+        "samples": 206
+      }
+    },
+    "steady_postgres_cpu_pct_avg": 181.22,
+    "steady_reported_vus": {
+      "50": 90
+    },
+    "steady_request_rate": 7.86,
+    "steady_samples": 44,
+    "steady_seconds": 90.0,
+    "steady_start": "2026-12-01T14:30:14.087238+02:00",
+    "whole_checks": {
+      "fails": 0,
+      "passes": 1915,
+      "rate": 1
+    },
+    "whole_http_count": 1162,
+    "whole_http_failed": {
+      "fails": 1162,
+      "passes": 0,
+      "rate": 0
+    },
+    "whole_p95_ms": {
+      "http_req_duration": 5809.90959815,
+      "http_req_duration{flow:catalog}": 5951.5296419999995,
+      "http_req_duration{flow:purchase}": 4881.405051799996
+    }
+  },
+  "split": {
+    "k6_exit": 99,
+    "mode": "split",
+    "smoke_checks": {
+      "fails": 0,
+      "passes": 35,
+      "rate": 1
+    },
+    "smoke_requests": 24,
+    "steady_available_mb_min": 16718,
+    "steady_blocked_peak": 0,
+    "steady_connections_peak": 8,
+    "steady_counts": {
+      "active cart reaches the checkout address form": 104,
+      "buyer retains the same active hold": 103,
+      "buyer retains their own cart across pools": 104,
+      "cart handled by expected worker pool": 104,
+      "cart_hold handled by expected worker pool": 206,
+      "catalog handled by expected worker pool": 140,
+      "catalog renders expected language and product grid": 105,
+      "checkout handled by expected worker pool": 312,
+      "checks_0": 4,
+      "checks_1": 1702,
+      "http_req_failed_0": 1068,
+      "http_req_failed_1": 2,
+      "iterations_catalog": 107,
+      "iterations_purchase": 103,
+      "product detail renders": 109,
+      "product handled by expected worker pool": 153,
+      "search handled by expected worker pool": 153,
+      "search renders expected language and product grid": 109
+    },
+    "steady_cpu_avg": 89.15,
+    "steady_odoo_cpu_pct_avg": 145.18,
+    "steady_p95_ms": {
+      "all": {
+        "p95": 8411.74,
+        "samples": 1070
+      },
+      "cart_hold_http": {
+        "p95": 34.99,
+        "samples": 206
+      },
+      "cart_http": {
+        "p95": 380.16,
+        "samples": 104
+      },
+      "catalog": {
+        "p95": 9923.88,
+        "samples": 448
+      },
+      "catalog_http": {
+        "p95": 10939.26,
+        "samples": 141
+      },
+      "checkout_http": {
+        "p95": 154.65,
+        "samples": 312
+      },
+      "journey_repeat": {
+        "p95": 594.7,
+        "samples": 104
+      },
+      "product_http": {
+        "p95": 10056.34,
+        "samples": 153
+      },
+      "purchase": {
+        "p95": 210.44,
+        "samples": 622
+      },
+      "search_http": {
+        "p95": 9670.37,
+        "samples": 154
+      }
+    },
+    "steady_postgres_cpu_pct_avg": 144.84,
+    "steady_reported_vus": {
+      "50": 90
+    },
+    "steady_request_rate": 11.89,
+    "steady_samples": 44,
+    "steady_seconds": 90.0,
+    "steady_start": "2026-12-01T14:33:12.743900+02:00",
+    "whole_checks": {
+      "fails": 8,
+      "passes": 2488,
+      "rate": 0.9967948717948718
+    },
+    "whole_http_count": 1566,
+    "whole_http_failed": {
+      "fails": 1562,
+      "passes": 4,
+      "rate": 0.002554278416347382
+    },
+    "whole_p95_ms": {
+      "http_req_duration": 8561.4774265,
+      "http_req_duration{flow:catalog}": 9890.808742800002,
+      "http_req_duration{flow:purchase}": 226.453467
+    }
+  },
+  "split-four-one": {
+    "k6_exit": 99,
+    "mode": "split-four-one",
+    "smoke_checks": {
+      "fails": 0,
+      "passes": 32,
+      "rate": 1
+    },
+    "smoke_requests": 21,
+    "steady_available_mb_min": 16904,
+    "steady_blocked_peak": 0,
+    "steady_connections_peak": 7,
+    "steady_counts": {
+      "active cart reaches the checkout address form": 94,
+      "buyer retains the same active hold": 94,
+      "buyer retains their own cart across pools": 94,
+      "cart handled by expected worker pool": 94,
+      "cart_hold handled by expected worker pool": 188,
+      "catalog handled by expected worker pool": 182,
+      "catalog renders expected language and product grid": 129,
+      "checkout handled by expected worker pool": 282,
+      "checks_1": 1783,
+      "http_req_failed_0": 1115,
+      "iterations_catalog": 123,
+      "iterations_purchase": 94,
+      "product detail renders": 126,
+      "product handled by expected worker pool": 179,
+      "search handled by expected worker pool": 190,
+      "search renders expected language and product grid": 131
+    },
+    "steady_cpu_avg": 99.7,
+    "steady_odoo_cpu_pct_avg": 168.1,
+    "steady_p95_ms": {
+      "all": {
+        "p95": 6495.52,
+        "samples": 1115
+      },
+      "cart_hold_http": {
+        "p95": 265.16,
+        "samples": 188
+      },
+      "cart_http": {
+        "p95": 462.07,
+        "samples": 94
+      },
+      "catalog": {
+        "p95": 6891.51,
+        "samples": 551
+      },
+      "catalog_http": {
+        "p95": 7553.07,
+        "samples": 182
+      },
+      "checkout_http": {
+        "p95": 455.4,
+        "samples": 282
+      },
+      "journey_repeat": {
+        "p95": 1460.5,
+        "samples": 94
+      },
+      "product_http": {
+        "p95": 6429.51,
+        "samples": 179
+      },
+      "purchase": {
+        "p95": 429.84,
+        "samples": 564
+      },
+      "search_http": {
+        "p95": 6603.2,
+        "samples": 190
+      }
+    },
+    "steady_postgres_cpu_pct_avg": 174.64,
+    "steady_reported_vus": {
+      "50": 90
+    },
+    "steady_request_rate": 12.39,
+    "steady_samples": 44,
+    "steady_seconds": 90.0,
+    "steady_start": "2026-12-01T14:36:12.263020+02:00",
+    "whole_checks": {
+      "fails": 0,
+      "passes": 2629,
+      "rate": 1
+    },
+    "whole_http_count": 1643,
+    "whole_http_failed": {
+      "fails": 1643,
+      "passes": 0,
+      "rate": 0
+    },
+    "whole_p95_ms": {
+      "http_req_duration": 6282.196583199999,
+      "http_req_duration{flow:catalog}": 6611.0245281,
+      "http_req_duration{flow:purchase}": 406.9741921999999
+    }
+  }
+}

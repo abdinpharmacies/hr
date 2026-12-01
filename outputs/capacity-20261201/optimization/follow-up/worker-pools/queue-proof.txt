@@ -1,0 +1,4 @@
+Public queue dispatcher: HTTP 404
+Localized public queue dispatcher: HTTP 404
+Public background refresh: HTTP 404
+Native job completed in the isolated background pool.
