@@ -1,0 +1,11 @@
+[Unit]
+Description=%i backup schedule
+
+[Timer]
+OnCalendar=*-*-* *:00/15:00
+Persistent=true
+RandomizedDelaySec=15
+Unit=crm-channel-backup@%i.service
+
+[Install]
+WantedBy=timers.target

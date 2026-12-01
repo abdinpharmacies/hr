@@ -1,0 +1,11 @@
+[Unit]
+Description=%i monitor schedule
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+RandomizedDelaySec=15
+Unit=crm-channel-monitor@%i.service
+
+[Install]
+WantedBy=timers.target

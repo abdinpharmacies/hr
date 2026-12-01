@@ -1,0 +1,23 @@
+{
+  "service": "fastwhatsapp",
+  "database_url": "sqlite:///var/lib/fastwhatsapp/queue.db",
+  "encrypted_storage_confirmed": false,
+  "odoo_url": "https://callcenter.example.invalid",
+  "odoo_database": "REPLACE_WITH_VERIFIED_DATABASE",
+  "odoo_key": "REPLACE_WITH_DEDICATED_SERVICE_KEY",
+  "diagnostics_token": "REPLACE_WITH_AT_LEAST_32_RANDOM_BYTES",
+  "sending_enabled": false,
+  "accounts": {
+    "REPLACE_WITH_EXISTING_ACCOUNT_CODE": {
+      "provider": "whatsapp",
+      "provider_account": "123456789",
+      "enabled": false,
+      "sending_enabled": false,
+      "token": "REPLACE_IN_PROTECTED_CONFIGURATION",
+      "reception": "disabled",
+      "odoo_key": "REPLACE_WITH_DEDICATED_ACCOUNT_KEY",
+      "webhook_secret": "REPLACE_WITH_RANDOM_WEBHOOK_SECRET",
+      "verify_token": "REPLACE_WITH_RANDOM_VERIFY_TOKEN"
+    }
+  }
+}
