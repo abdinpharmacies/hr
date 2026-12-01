@@ -54,3 +54,15 @@ Files changed:
 - ab_sales_promo/security/ir.model.access.csv
 - ab_sales_promo/tests/test_ab_sales_specific_promo.py
 - ab_sales_promo/views/menus.xml
+
+Previous module commit: b8da0ef7 | emadco88 | 2026-10-28 | ab_sales_promo/ REMOVE wizard
+
+Current changes before commit:
+
+- Prepare this module for runtime-only delivery; retain its production behavior and the reviewed updates.
+
+Files changed:
+- `ab_sales_promo/tests/__init__.py`
+- `ab_sales_promo/tests/test_ab_sales_promo_marker.py`
+- `ab_sales_promo/tests/test_ab_sales_return_promo.py`
+- `ab_sales_promo/tests/test_ab_sales_specific_promo.py`
