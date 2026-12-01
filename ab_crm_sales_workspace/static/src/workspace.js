@@ -163,7 +163,14 @@ export class SalesWorkspace extends Component {
                 if (!this.state.loggedIn && this.chatterSession.current && !this.loginClose && !this.state.busy) {
                     this.run(() => this.restoreSession());
                 } else if (this.state.loggedIn && !this.state.busy && !this.refreshing) {
-                    this.refresh().catch(error => { this.state.error = feedbackError(this, error); });
+                    const refresh = this.chatterSession.liveUpdates
+                        ? SalesWorkspace.prototype.refreshActive.call(this) : this.refresh();
+                    refresh.catch(error => {
+                        this.state.error = feedbackError(this, error);
+                        if (this.chatterSession.liveUpdates && error.data?.name === 'odoo.exceptions.AccessError') {
+                            this.refresh().catch(failure => { this.state.error = feedbackError(this, failure); });
+                        }
+                    });
                 }
             }, 5000);
         });
@@ -244,11 +251,25 @@ export class SalesWorkspace extends Component {
     }
     async refresh(invalidation = null) {
         if (this.destroyed || this.state.navigating) return;
-        const active = SalesWorkspace.prototype.refreshActive.call(this);
-        const inbox = SalesWorkspace.prototype.refreshResource.call(this, 'inbox', async valid => {
+        const ids = invalidation?.conversation_ids;
+        const statusOnly = invalidation?.categories?.length && invalidation.categories.every(category => category === 'status');
+        const active = !Array.isArray(ids) || ids.includes(this.state.detail?.id)
+            ? SalesWorkspace.prototype.refreshActive.call(this) : Promise.resolve();
+        if (!statusOnly) SalesWorkspace.prototype.queueInboxRefresh.call(this, invalidation);
+        const inbox = statusOnly ? Promise.resolve() : SalesWorkspace.prototype.refreshResource.call(this, 'inbox', async valid => {
+            if (!valid() || !this.inboxRefreshScope) return;
+            if (!this.inboxRefreshScope.full && Number.isFinite(this.inboxRefreshCompletedAt)) {
+                const delay = Math.max(0, 1000 - (performance.now() - this.inboxRefreshCompletedAt));
+                if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+            }
+            if (!valid() || !this.inboxRefreshScope) return;
             const navigationVersion = this.navigationVersion;
-            const inbox = await this.loadCustomerInbox();
+            const scope = this.inboxRefreshScope;
+            this.inboxRefreshScope = null;
+            const inbox = await SalesWorkspace.prototype.loadInvalidatedInbox.call(this,
+                scope && !scope.full ? [...scope.ids] : null);
             if (!valid() || navigationVersion !== this.navigationVersion) return;
+            this.inboxRefreshCompletedAt = performance.now();
             this.state.inbox = inbox.items;
             this.state.inboxHasMore = inbox.has_more;
             const restoreContact = this.props?.action?.context?.chatter_contact_id || this.initialSelection?.contactId;
@@ -286,7 +307,9 @@ export class SalesWorkspace extends Component {
     }
     refreshResource(resource, action) {
         this.refreshResources ||= new Map();
-        const resourceKey = `${resource}:${this.state.token}:${user.activeCompany.id}:${this.navigationVersion}`;
+        const context = () => resource === 'inbox' ? JSON.stringify([this.state.inboxQuery, this.inboxPages || 1]) : '';
+        const requestContext = context();
+        const resourceKey = `${resource}:${this.state.token}:${user.activeCompany.id}:${this.navigationVersion}:${requestContext}`;
         const existing = this.refreshResources.get(resourceKey);
         if (existing) { existing.pending = true; return existing.promise; }
         const request = {pending: false};
@@ -294,15 +317,20 @@ export class SalesWorkspace extends Component {
         const company = user.activeCompany.id;
         const version = this.navigationVersion;
         const valid = () => !this.destroyed && token === this.state.token
-            && company === user.activeCompany.id && version === this.navigationVersion;
+            && company === user.activeCompany.id && version === this.navigationVersion && requestContext === context();
         request.promise = (async () => {
             try {
-                do {
-                    request.pending = false;
-                    await action(valid);
-                } while (request.pending && valid());
+                await action(valid);
             } finally {
                 this.refreshResources.delete(resourceKey);
+                if (request.pending && valid()) {
+                    queueMicrotask(() => {
+                        if (!valid()) return;
+                        SalesWorkspace.prototype.refreshResource.call(this, resource, action).catch(error => {
+                            if (valid()) this.state.error = feedbackError(this, error);
+                        });
+                    });
+                }
             }
         })();
         this.refreshResources.set(resourceKey, request);
@@ -327,7 +355,8 @@ export class SalesWorkspace extends Component {
             const same = () => valid() && this.state.detail?.id === id
                 && JSON.stringify(this.state.detail.website_target || null) === target;
             const readVersion = this.readVersion || 0;
-            let cursor = current.message_cursor || Math.max(0, ...current.messages.map(message => message.id));
+            let cursor = current.message_cursor === false ? 0
+                : current.message_cursor ?? Math.max(0, ...current.messages.map(message => message.id));
             let more;
             this.refreshing = true;
             try {
@@ -494,6 +523,40 @@ export class SalesWorkspace extends Component {
         event.preventDefault(); buttons[index]?.focus();
     }
     selectCustomer(item) { return this.select(this.preferredStream(item)); }
+    queueInboxRefresh(invalidation) {
+        const key = JSON.stringify([this.state.token, user.activeCompany.id, this.navigationVersion,
+            this.state.inboxQuery, this.inboxPages || 1]);
+        if (this.inboxRefreshScope?.key !== key) this.inboxRefreshScope = {key, ids: new Set(), full: false};
+        const scope = this.inboxRefreshScope;
+        const ids = invalidation?.conversation_ids;
+        if (!Array.isArray(ids) || !ids.length || invalidation?.overflow || invalidation?.categories?.includes('contacts')) scope.full = true;
+        else for (const id of ids) scope.ids.add(id);
+        if (scope.ids.size > 50) scope.full = true;
+    }
+    async loadInvalidatedInbox(conversationIds) {
+        const previous = this.state.inbox;
+        if (!Array.isArray(conversationIds) || !conversationIds.length || this.state.inboxQuery
+            || (this.inboxPages || 1) !== 1
+            || conversationIds.some(id => !previous.some(item => item.id === id))) return this.loadCustomerInbox();
+        const selected = new Set(conversationIds);
+        const expected = previous.filter(item => selected.has(item.id));
+        const result = await this.call('ab_crm_conversation', 'workspace_customer_inbox', [], {conversation_ids: conversationIds});
+        const changed = new Map(result.items.map(item => [item.group_key, item]));
+        const compare = (left, right) => {
+            for (let index = 0; index < 3; index++) {
+                if (left[index] !== right[index]) return left[index] > right[index] ? 1 : -1;
+            }
+            return 0;
+        };
+        if (result.has_more || changed.size !== result.items.length || changed.size !== expected.length
+            || expected.some(item => !changed.has(item.group_key)
+                || compare(changed.get(item.group_key).activity_cursor, item.activity_cursor) < 0)) {
+            return this.loadCustomerInbox();
+        }
+        const items = previous.map(item => changed.get(item.group_key) || item);
+        items.sort((left, right) => compare(right.activity_cursor, left.activity_cursor));
+        return {items, has_more: this.state.inboxHasMore};
+    }
     async loadCustomerInbox(pages = this.inboxPages || 1) {
         const items = [];
         let result;
@@ -661,10 +724,51 @@ export class SalesWorkspace extends Component {
     }
     requestContact() { return this.conversationAction("action_request_contact"); }
     get replyDestinationKwargs() { return {}; }
-    get replyMethod() { return "action_reply"; }
+    get replyMethod() { return "workspace_send_reply"; }
+    replySelection() {
+        return {token: this.state.token, company: user.activeCompany.id, version: this.navigationVersion,
+            conversation: this.state.detail?.id, target: JSON.stringify(this.state.detail?.website_target || null)};
+    }
+    replySelectionMatches(selection) {
+        return !this.destroyed && selection.token === this.state.token && selection.company === user.activeCompany.id
+            && selection.version === this.navigationVersion && selection.conversation === this.state.detail?.id
+            && selection.target === JSON.stringify(this.state.detail?.website_target || null);
+    }
+    async refreshCommittedReply(messageIds, selection, correlation = null) {
+        if (!this.replySelectionMatches(selection)) return false;
+        const supplied = messageIds?.detail ? messageIds : null;
+        const queuedIds = supplied ? supplied.message_ids : messageIds;
+        const ids = (Array.isArray(queuedIds) ? queuedIds : [queuedIds]).filter(id => Number.isInteger(id) && id > 0);
+        if (!ids.length) {
+            await this.refreshActive();
+            return this.replySelectionMatches(selection);
+        }
+        const detail = supplied?.detail || await this.call('ab_crm_conversation', 'workspace_detail', [[selection.conversation]], {
+            message_ids: ids, ...(selection.target !== 'null' ? {target: JSON.parse(selection.target)} : {}),
+        });
+        if (!this.replySelectionMatches(selection) || detail.id !== selection.conversation
+            || JSON.stringify(detail.website_target || null) !== selection.target) return false;
+        const confirmed = detail.messages.filter(message => ids.includes(message.id));
+        if (new Set(confirmed.map(message => message.id)).size !== new Set(ids).size) return false;
+        const cursor = this.state.detail.message_cursor ?? Math.max(0, ...this.state.detail.messages.map(message => message.id));
+        const messages = new Map(this.state.detail.messages.map(message => [message.id, message]));
+        for (const message of confirmed) if (!messages.has(message.id)) messages.set(message.id, message);
+        if (correlation) this.pendingQueueAcknowledgement = correlation;
+        this.state.detail = {...this.state.detail, message_cursor: cursor, messages: [...messages.values()].sort((a, b) =>
+            (a.timestamp || '').localeCompare(b.timestamp || '')
+            || Number(a.item_type === 'information') - Number(b.item_type === 'information') || a.id - b.id)};
+        return true;
+    }
+    refreshReplyInBackground(selection) {
+        if (!this.replySelectionMatches(selection)) return;
+        this.refresh({conversation_ids: [selection.conversation], categories: ['messages']}).catch(error => {
+            if (this.replySelectionMatches(selection)) this.state.error = feedbackError(this, error);
+        });
+    }
     async send() {
         if (this.sendDisabledReason) return;
         await this.run(async () => {
+            const selection = this.replySelection();
             const token = this.state.token;
             const company = user.activeCompany.id;
             const version = this.navigationVersion;
@@ -683,15 +787,15 @@ export class SalesWorkspace extends Component {
             if (this.destroyed || company !== user.activeCompany.id || token !== this.state.token
                 || version !== this.navigationVersion || conversation !== this.state.detail?.id
                 || target !== JSON.stringify(this.state.detail?.website_target || null)) return;
-            await this.call("ab_crm_conversation", this.replyMethod, [[this.state.detail.id], this.state.reply], {...this.replyDestinationKwargs, attachments: this.state.attachments.map(({url, ...attachment}) => attachment), reply_id: this.state.replyTo?.id || false});
+            const queuedIds = await this.call("ab_crm_conversation", this.replyMethod, [[this.state.detail.id], this.state.reply], {...this.replyDestinationKwargs, attachments: this.state.attachments.map(({url, ...attachment}) => attachment), reply_id: this.state.replyTo?.id || false});
             if (this.destroyed || company !== user.activeCompany.id || token !== this.state.token || version !== this.navigationVersion
                 || conversation !== this.state.detail?.id || target !== JSON.stringify(this.state.detail?.website_target || null)) return;
-            this.pendingQueueAcknowledgement = correlation;
             traceTiming('queued_acknowledgement', [correlation]);
             this.clearAttachments();
             this.state.replyTo = null;
             this.state.reply = "";
-            await this.refresh();
+            await this.refreshCommittedReply(queuedIds, selection, correlation);
+            this.refreshReplyInBackground(selection);
         });
     }
     get sendDisabledReason() {

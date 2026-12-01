@@ -3,6 +3,7 @@ from .request_cache import cached_scope, request_cache
 from contextvars import ContextVar
 
 import phonenumbers
+from psycopg2.errors import UniqueViolation
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ConcurrencyError, LockError, UserError, ValidationError
@@ -117,8 +118,8 @@ class MessagingAPI(models.AbstractModel):
             message.conversation_id._resolve_ingested_contact(account, message)
         return result
 
-    def _account(self, account_code, provider_account):
-        account = super()._account(account_code, provider_account)
+    def _account(self, account_code, provider_account, *, exclusive=True):
+        account = super()._account(account_code, provider_account, exclusive=exclusive)
         account._check_workspace_mapping()
         return account
 
@@ -448,12 +449,10 @@ class Conversation(models.Model):
         self._authorize()
         session, stores = self._workspace_scope()
         try:
-            self.messaging_account_id.lock_for_update()
+            self.messaging_account_id._lock_eligibility()
             self.lock_for_update()
         except LockError:
-            if self.channel_id.provider == 'website':
-                raise ConcurrencyError('Concurrent website reply') from None
-            raise
+            raise ConcurrencyError(_('The conversation is busy. Please try again.')) from None
         return session, stores
 
     def action_claim(self):
@@ -613,6 +612,12 @@ class Conversation(models.Model):
                 message.action_approve()
                 ids.append(message.id)
         return ids[0] if len(ids) == 1 else ids
+
+    @request_cache
+    def workspace_send_reply(self, body, attachments=None, reply_id=False):
+        queued = self.action_reply(body, attachments=attachments, reply_id=reply_id)
+        message_ids = queued if isinstance(queued, list) else [queued]
+        return {'message_ids': message_ids, 'detail': self.workspace_detail(message_ids=message_ids)}
 
     def action_request_contact(self):
         self._owned()
@@ -892,21 +897,30 @@ class Conversation(models.Model):
         ], limit=1)
         if not message:
             raise AccessError(_('Invalid read position.'))
-        if not self.try_lock_for_update():
-            raise ConcurrencyError('Concurrent read acknowledgement')
-        self.write({})
+        self._authorize()
         positions = self.env['ab_crm_workspace_read'].sudo()
         position = positions.search([
             ('conversation_id', '=', self.id), ('user_id', '=', self.env.uid),
             ('employee_id', '=', session.employee_id.id),
         ], limit=1)
         if not position:
-            positions.create({
-                'conversation_id': self.id, 'user_id': self.env.uid,
-                'employee_id': session.employee_id.id, 'last_message_id': message.id,
-            })
+            try:
+                with self.env.cr.savepoint():
+                    position = positions.create({
+                        'conversation_id': self.id, 'user_id': self.env.uid,
+                        'employee_id': session.employee_id.id, 'last_message_id': message.id,
+                    })
+                    position.flush_recordset()
+            except UniqueViolation as error:
+                if error.diag.constraint_name != 'ab_crm_workspace_read_reader_unique':
+                    raise
+                raise ConcurrencyError('Concurrent read position creation') from None
         elif message.id > position.last_message_id.id:
-            position.write({'last_message_id': message.id})
+            if not position.try_lock_for_update(allow_referencing=True):
+                raise ConcurrencyError('Concurrent read acknowledgement')
+            position.invalidate_recordset(['last_message_id'])
+            if message.id > position.last_message_id.id:
+                position.write({'last_message_id': message.id})
         self._queue_read_receipt(message, session.employee_id)
         return True
 
@@ -1092,6 +1106,7 @@ class Conversation(models.Model):
         result['has_more_updates'] = len(new) == 50
         return result
 
+    @request_cache
     def workspace_detail(
         self, before_id=False, after_id=False, query='', mark_read=False, message_ids=None, through_id=False
     ):

@@ -33,6 +33,10 @@ registry.category("services").add("ab_chatter_session", {
         let invalidatedFull = false;
         const snapshot = new Map();
         let invalidationTimer;
+        let notificationTimer;
+        let notificationIds = new Set();
+        let notificationFull = false;
+        let lastNotificationPoll = -Infinity;
         let company = user.activeCompany.id;
         const alerts = new Map();
         const dismissed = new Map();
@@ -48,6 +52,7 @@ registry.category("services").add("ab_chatter_session", {
         };
         const service = {
             get current() { return session; },
+            get liveUpdates() { return busService?.workerState === 'CONNECTED' && !feedback.disconnected; },
             workspaceDrafts: new Map(),
             focusHandler: null,
             set(value) {
@@ -55,6 +60,11 @@ registry.category("services").add("ab_chatter_session", {
                 generation++;
                 clearTimeout(invalidationTimer);
                 invalidationTimer = null;
+                clearTimeout(notificationTimer);
+                notificationTimer = null;
+                notificationIds.clear();
+                notificationFull = false;
+                lastNotificationPoll = -Infinity;
                 invalidatedIds.clear();
                 invalidatedCategories.clear();
                 invalidatedFull = false;
@@ -176,6 +186,23 @@ registry.category("services").add("ab_chatter_session", {
         if (channel) channel.onmessage = ({data}) => {
             if (session?.employee_id === data.employee && user.activeCompany.id === data.company) { service.unreadChanged(false, data.conversation_ids || null); }
         };
+        const scheduleNotificationPoll = ids => {
+            if (ids === null) notificationFull = true;
+            else for (const id of ids) notificationIds.add(id);
+            if (notificationIds.size > 50) notificationFull = true;
+            if (notificationTimer) return;
+            const poll = () => {
+                notificationTimer = null;
+                const pending = notificationFull ? null : [...notificationIds];
+                notificationIds = new Set();
+                notificationFull = false;
+                lastNotificationPoll = Date.now();
+                service.poll(pending);
+            };
+            const delay = Math.max(0, 1000 - (Date.now() - lastNotificationPoll));
+            if (delay) notificationTimer = setTimeout(poll, delay);
+            else poll();
+        };
         const invalidate = (payload = null) => {
             if (!payload || payload.overflow || !Array.isArray(payload.conversation_ids)) invalidatedFull = true;
             else for (const id of payload.conversation_ids) if (Number.isInteger(id) && id > 0) invalidatedIds.add(id);
@@ -189,7 +216,7 @@ registry.category("services").add("ab_chatter_session", {
                 invalidatedIds = new Set(); invalidatedCategories = new Set(); invalidatedFull = false;
                 if (session) {
                     env.bus.trigger('AB_CHATTER_UNREAD', {conversation_ids: ids, categories});
-                    service.poll(ids);
+                    if (!categories.length || categories.some(category => category !== 'status')) scheduleNotificationPoll(ids);
                 }
             }, 75);
         };
@@ -203,7 +230,7 @@ registry.category("services").add("ab_chatter_session", {
         busService?.addEventListener('BUS:RECONNECT', () => invalidate());
         busService?.addEventListener('BUS:CONNECT', () => invalidate());
         busService?.start?.();
-        setInterval(() => service.poll(), 5000);
+        setInterval(() => { if (!polling) service.poll(service.liveUpdates && service.focusHandler ? [] : null); }, 5000);
         service.poll();
         return service;
     },

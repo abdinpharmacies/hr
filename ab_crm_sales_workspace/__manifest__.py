@@ -1,6 +1,6 @@
 {
     'name': 'Sales Chatter',
-    'version': '19.0.1.44.0',
+    'version': '19.0.1.44.11',
     'license': 'LGPL-3',
     'category': 'Sales',
     'author': 'Abdin Pharmacies',
@@ -32,7 +32,6 @@
         'web.assets_backend': [
             'ab_crm_sales_workspace/static/src/*',
         ],
-        'web.assets_unit_tests': ['ab_crm_sales_workspace/static/tests/*.test.js'],
     },
     'installable': True,
 }

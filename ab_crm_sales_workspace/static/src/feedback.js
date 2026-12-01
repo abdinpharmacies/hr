@@ -10,7 +10,8 @@ export function isConnectionFailure(error) {
 }
 
 const readMethods = new Set(["bootstrap", "notifications", "notifications_v2", "contact_search", "contact_accounts", "whatsapp_templates", "search_products", "preview_branch"]);
-const isRead = method => readMethods.has(method) || method.startsWith("workspace_") && method !== "workspace_acknowledge" || method.startsWith("action_preview_");
+const workspaceWrites = new Set(["workspace_acknowledge", "workspace_send_reply", "workspace_send_website_reply"]);
+const isRead = method => readMethods.has(method) || method.startsWith("workspace_") && !workspaceWrites.has(method) || method.startsWith("action_preview_");
 
 export const chatterFeedbackService = {
     dependencies: ["notification", "localization"],
@@ -20,6 +21,7 @@ export const chatterFeedbackService = {
         let disconnected = false;
         let closeConnection;
         const service = {
+            get disconnected() { return disconnected; },
             notify(message, options = {}) {
                 if (!message) return;
                 const key = options.key || `${options.type || "info"}:${String(message)}`;

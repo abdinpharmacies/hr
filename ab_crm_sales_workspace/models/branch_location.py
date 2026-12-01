@@ -723,7 +723,7 @@ class MessagingAPI(models.AbstractModel):
         )
         if not allowed:
             return allowed
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         operation = self._operation(account, token, attempt)
         return bool(
             not (operation.content or {}).get('location')

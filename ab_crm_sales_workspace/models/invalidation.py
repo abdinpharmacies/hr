@@ -105,7 +105,8 @@ class Message(models.Model):
         result = super().write(values)
         if values:
             self._trace_workspace()
-            self.conversation_id._invalidate_workspace()
+            category = 'status' if set(values) <= {'delivery_state', 'provider_reference'} else 'messages'
+            self.conversation_id._invalidate_workspace(category)
         return result
 
 

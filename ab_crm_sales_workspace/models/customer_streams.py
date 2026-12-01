@@ -331,27 +331,34 @@ class Conversation(models.Model):
 
     @api.model
     @request_cache
-    def workspace_customer_inbox(self, query='', offset=0, limit=50, cursor=None):
+    def workspace_customer_inbox(self, query='', offset=0, limit=50, cursor=None, conversation_ids=None):
         session = self._workspace_actor()
         if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 50:
             raise ValidationError(_('Invalid conversation search.'))
         if cursor is not None and (not isinstance(cursor, list) or len(cursor) != 3
                 or not isinstance(cursor[0], str) or type(cursor[1]) is not int or not isinstance(cursor[2], str)):
             raise ValidationError(_('Invalid conversation search.'))
+        if conversation_ids is not None and (not isinstance(conversation_ids, list) or len(conversation_ids) > 50
+                or any(type(value) is not int or value <= 0 for value in conversation_ids)):
+            raise ValidationError(_('Invalid conversation search.'))
         accounts = self.env['ab_crm_messaging_account'].search([
             ('company_id', '=', session.company_id.id),
             ('branch_id', 'in', self.env['ab_crm_chatter_api']._directory_branches(session).ids),
         ])
-        conversations = self.search(self._workspace_inbox_domain(query) + [
-            ('channel_id.active', '=', True), ('channel_id', 'in', accounts.channel_id.ids)])
+        domain = self._workspace_inbox_domain(query) + [
+            ('channel_id.active', '=', True), ('channel_id', 'in', accounts.channel_id.ids)]
+        if conversation_ids is not None:
+            domain.append(('id', 'in', conversation_ids))
+        conversations = self.search(domain)
         candidates = conversations._workspace_chat_candidates(session)
         candidates.sort(key=lambda item: tuple(item['activity_cursor']), reverse=True)
         candidates = [item for item in candidates
                       if cursor is None or tuple(item['activity_cursor']) < tuple(cursor)]
+        candidate_records = {record.id: record for record in self.browse([item['id'] for item in candidates])}
         selected = []
         skipped = 0
         for candidate in candidates:
-            conversation = self.browse(candidate['id'])
+            conversation = candidate_records[candidate['id']]
             try:
                 conversation._workspace_scope()
             except (AccessError, UserError):
@@ -363,16 +370,21 @@ class Conversation(models.Model):
             if len(selected) > limit:
                 break
         page_records = self.browse([candidate['id'] for candidate in selected[:limit]])
+        prepared = page_records._workspace_candidate_rows(session, selected[:limit])
         ordinary = page_records.filtered(lambda record: record.channel_id.provider != 'website')
         rows = {row['id']: row for row in ordinary._workspace_inbox_rows(session)} if ordinary else {}
+        records = {record.id: record for record in page_records}
         page = []
         for candidate in selected[:limit]:
-            candidate = dict(candidate, _row=rows.get(candidate['id']))
-            conversation = self.browse(candidate['id'])
+            candidate = dict(candidate, _row=rows.get(candidate['id']), _target_row=prepared.get(candidate['group_key']))
+            conversation = records[candidate['id']]
             page.append(conversation._workspace_serialize_candidate(session, candidate))
         return {'items': page, 'has_more': len(selected) > limit,
                 'next_offset': offset + limit,
                 'next_cursor': page[-1]['activity_cursor'] if page else None}
+
+    def _workspace_candidate_rows(self, session, candidates):
+        return {}
 
     def _workspace_chat_candidates(self, session):
         groups = self.env['ab_crm_message']._read_group([
