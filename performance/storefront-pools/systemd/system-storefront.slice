@@ -1,0 +1,5 @@
+[Unit]
+Description=Storefront Odoo workloads
+
+[Slice]
+CPUWeight=300

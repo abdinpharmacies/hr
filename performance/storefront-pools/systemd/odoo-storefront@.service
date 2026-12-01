@@ -1,0 +1,16 @@
+[Unit]
+Description=Storefront Odoo %i worker pool
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=odoo19
+Slice=system-storefront.slice
+CPUWeight=100
+EnvironmentFile=/etc/odoo/storefront/%i.env
+EnvironmentFile=-/etc/odoo/storefront/%i.monitor.env
+ExecStart=/opt/odoo19/venv19/bin/python3 /opt/odoo19/server/odoo-bin --config=/etc/odoo/storefront/odoo.conf --http-interface=127.0.0.1 --http-port=${HTTP_PORT} --gevent-port=${GEVENT_PORT} --workers=${HTTP_WORKERS} --max-cron-threads=${CRON_WORKERS} --proxy-mode
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
