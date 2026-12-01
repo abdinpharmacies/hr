@@ -476,3 +476,8 @@ msgstr ""
 "يتطلب السماح بالعروض أن تكون الخصومات الافتراضية ومبلغ مساهمة العميل الثابت "
 "صفرًا، وأن تكون نسبة مساهمة العميل 0% أو 100%. عطّل السماح بالعروض قبل تغيير"
 " هذه الشروط."
+
+#. module: ab_sales_contract
+#: model:ir.model.constraint,message:ab_sales_contract.constraint_ab_contract_product_origin_contract_card_uniq
+msgid "This product card already has a rule for this contract."
+msgstr "توجد قاعدة لهذا العقد وبطاقة الصنف بالفعل."

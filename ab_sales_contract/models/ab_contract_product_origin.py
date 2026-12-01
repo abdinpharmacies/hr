@@ -20,12 +20,7 @@ class ContractProductOrigin(models.Model):
             (previous_contracts | self.mapped('contract_id'))._check_allow_promotions()
         return result
 
-    _sql_constraints = [
-        (
-            'ab_contract_product_origin_contract_card_uniq',
-            'unique(contract_id, product_card_id)',
-            'This product card already has a rule for this contract.',
-        )
-    ]
-
-
+    _contract_card_uniq = models.Constraint(
+        'UNIQUE(contract_id, product_card_id)',
+        'This product card already has a rule for this contract.',
+    )
