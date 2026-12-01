@@ -16,6 +16,7 @@ class Worker:
     def __init__(self, config, store, odoo, client, accounts=None):
         self.config, self.store, self.odoo, self.client = config, store, odoo, client
         self._schedule_position = 0
+        self._idle_operations = 0
         self._receipt_position = 0
         self._report_position = 0
         self.accounts = list(config.accounts) if accounts is None else list(accounts)
@@ -252,13 +253,12 @@ class Worker:
         return operations
 
     def tick(self):
-        started = time.monotonic()
         self.store.recover_sending(self.accounts)
+        started = time.monotonic()
         operations = self._cycle_operations()
         completed = 0
-        idle = 0
-        for _ in range(25):
-            if time.monotonic() - started >= 0.250:
+        for position in range(25):
+            if position and time.monotonic() - started >= 0.250:
                 break
             operation = operations[self._schedule_position % len(operations)]
             self._schedule_position = (self._schedule_position + 1) % len(operations)
@@ -268,10 +268,11 @@ class Worker:
                 logging.warning('Messaging operation deferred')
                 progress = False
             completed += int(progress)
-            idle = 0 if progress else idle + 1
-            if idle >= len(operations):
-                break
-        return completed
+            self._idle_operations = 0 if progress else self._idle_operations + 1
+            if self._idle_operations >= len(operations):
+                self._idle_operations = 0
+                return completed
+        return max(completed, 1)
 
 
 def main(provider=None):

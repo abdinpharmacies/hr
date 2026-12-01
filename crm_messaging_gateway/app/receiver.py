@@ -3,6 +3,7 @@ import argparse
 from datetime import datetime, timezone
 import logging
 import time
+import threading
 
 import httpx
 
@@ -86,11 +87,13 @@ class Receiver:
             )
         return len(updates)
 
-    def run(self):
+    def run(self, stop=None, heartbeat=None):
+        interruptible = stop is not None
+        stop = stop or threading.Event()
         with self.store.receiver(self.account.provider_account) as conn:
             verified = False
             failures = 0
-            while True:
+            while not stop.is_set():
                 try:
                     if not verified:
                         identity = configure(self.client, self.account)
@@ -98,6 +101,8 @@ class Receiver:
                             raise ReceiverStopped('active_webhook')
                         verified = True
                     self.tick(conn)
+                    if heartbeat:
+                        heartbeat()
                     failures = 0
                 except (ReceiverStopped, Conflict):
                     raise
@@ -117,7 +122,10 @@ class Receiver:
                     if failures >= 8:
                         raise ReceiverRetryable(category) from None
                     logging.warning('Polling deferred category=%s attempt=%s/8', category, failures)
-                    time.sleep(min(60, 2**failures))
+                    if interruptible:
+                        stop.wait(min(60, 2**failures))
+                    else:
+                        time.sleep(min(60, 2**failures))
 
 
 def main():

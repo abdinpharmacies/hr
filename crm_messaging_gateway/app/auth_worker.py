@@ -72,6 +72,9 @@ class AuthWorker:
                               'parameters': [{'type': 'text', 'text': job['code']}]},
                          ]},
         }
+        self.send_authorized(source_id, source, lease, account, operation)
+
+    def send_authorized(self, source_id, source, lease, account, operation):
         result = send(AuthSendClient(self.client, f"ab-auth:{source_id}:{lease['delivery']}"), account, operation)
         state = ('accepted' if result['status'] == 'accepted' else
                  'unknown' if result['status'] == 'review' else

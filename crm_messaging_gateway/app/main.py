@@ -1,5 +1,8 @@
 from .timing import trace
 import json
+import hmac
+import shutil
+import time
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import PlainTextResponse
@@ -11,10 +14,10 @@ from .providers import ContactCardsError, normalize, verify_signature
 from .storage import Conflict, Store
 
 
-def create_app(config=None, store=None):
+def create_app(config=None, store=None, lifespan=None, loop_health=None):
     config = config or settings(load_provider_tokens=False)
     store = store or Store(config.database_url.get_secret_value())
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
     @app.middleware('http')
     async def measure_request(request, call_next):
@@ -34,14 +37,44 @@ def create_app(config=None, store=None):
     @app.get('/ready')
     def ready():
         try:
-            with store.connect() as conn:
+            with store.connect(transaction=False) if hasattr(store, 'path') else store.connect() as conn:
                 if not conn.execute(
                     'SELECT version FROM messaging_schema WHERE version=1'
                 ).fetchone():
                     raise RuntimeError('Queue schema unavailable')
         except Exception:
             raise HTTPException(503, 'Durable queue unavailable') from None
+        if loop_health is not None:
+            loops = loop_health()
+            if not loops or not all(value['healthy'] for value in loops.values()):
+                raise HTTPException(503, 'Required channel loop unavailable')
         return {'status': 'ok'}
+
+    @app.get('/diagnostics')
+    def diagnostics(request: Request):
+        token = config.diagnostics_token
+        if not token or not hmac.compare_digest(
+            request.headers.get('authorization', '').encode(),
+            ('Bearer ' + token.get_secret_value()).encode(),
+        ):
+            raise HTTPException(403, 'Diagnostics authentication required')
+        ready()
+        try:
+            with store.connect(transaction=False) if hasattr(store, 'path') else store.connect() as conn:
+                pending = conn.execute("SELECT count(*) AS count,MIN(created_at) AS oldest FROM incoming_event WHERE state NOT IN ('done','ignored')").fetchone()
+                review = conn.execute("SELECT count(*) AS count FROM outgoing_operation WHERE outcome->>'status'='review'").fetchone()['count']
+                from .health import age_seconds, reception_health
+                polling = conn.execute('SELECT provider_account,updated_at FROM telegram_polling').fetchall()
+                backlog = conn.execute("SELECT account,MIN(created_at) AS oldest FROM incoming_event WHERE state NOT IN ('done','ignored') GROUP BY account").fetchall()
+            return {'service': config.service,
+                    'accounts': {code: {'provider': account.provider, 'provider_account': account.provider_account}
+                                 for code, account in config.accounts.items()}, 'loops': loop_health() if loop_health else {}, 'pending': pending['count'],
+                    'oldest_pending_seconds': age_seconds(pending['oldest'], time.time()),
+                    'outgoing_review': review,
+                    'disk_free_bytes': shutil.disk_usage(store.path.parent).free if hasattr(store, 'path') else None,
+                    'reception': reception_health(config, polling, backlog)}
+        except Exception:
+            raise HTTPException(503, 'Diagnostics unavailable') from None
 
     @app.get('/webhooks/whatsapp/{code}', response_class=PlainTextResponse)
     async def verify(code: str, request: Request):

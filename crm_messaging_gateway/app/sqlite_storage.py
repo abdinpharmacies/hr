@@ -4,6 +4,8 @@ import json
 import logging
 import os
 import time
+import threading
+import weakref
 from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -12,6 +14,20 @@ from uuid import uuid4
 import apsw
 
 from .storage import Conflict
+
+
+_write_locks = weakref.WeakValueDictionary()
+_write_locks_guard = threading.Lock()
+
+
+def writer_lock(path):
+    with _write_locks_guard:
+        key = str(path.resolve())
+        lock = _write_locks.get(key)
+        if lock is None:
+            lock = threading.RLock()
+            _write_locks[key] = lock
+        return lock
 
 
 def encode(value):
@@ -43,11 +59,12 @@ class Connection:
         self.closed = False
         self.broken = False
         self.automatic_transaction = transaction
+        self.write_locked = False
         self.raw = apsw.Connection(str(store.path))
         try:
             self.raw.set_busy_timeout(store.busy_timeout)
             self.raw.create_scalar_function('now', time.time, 0)
-            if self.raw.execute('PRAGMA journal_mode=WAL').fetchone()[0] != 'wal':
+            if self.raw.execute('PRAGMA journal_mode').fetchone()[0] != 'wal':
                 raise RuntimeError('WAL mode is required')
             self.raw.execute('PRAGMA foreign_keys=ON')
             self.raw.execute('PRAGMA synchronous=FULL')
@@ -61,23 +78,40 @@ class Connection:
         return Result(list(self.raw.execute(sql, parameters)))
 
     def begin(self):
-        for attempt in range(self.store.retries + 1):
-            try:
-                self.execute('BEGIN IMMEDIATE')
-                return
-            except apsw.BusyError:
-                logging.warning('SQLite writer contention attempt=%s', attempt + 1)
-                if attempt == self.store.retries:
-                    raise
-                time.sleep(min(0.25, 0.01 * 2**attempt))
+        if self.write_locked:
+            raise RuntimeError('A write transaction is already active')
+        self.store.write_lock.acquire()
+        self.write_locked = True
+        try:
+            for attempt in range(self.store.retries + 1):
+                try:
+                    self.execute('BEGIN IMMEDIATE')
+                    return
+                except apsw.BusyError:
+                    logging.warning('SQLite writer contention attempt=%s', attempt + 1)
+                    if attempt == self.store.retries:
+                        raise
+                    time.sleep(min(0.25, 0.01 * 2**attempt))
+        except BaseException:
+            self.release_writer()
+            raise
+
+    def release_writer(self):
+        if self.write_locked:
+            self.write_locked = False
+            self.store.write_lock.release()
 
     def commit(self):
         if not self.raw.get_autocommit():
             self.execute('COMMIT')
+        self.release_writer()
 
     def rollback(self):
-        if not self.raw.get_autocommit():
-            self.execute('ROLLBACK')
+        try:
+            if not self.raw.get_autocommit():
+                self.execute('ROLLBACK')
+        finally:
+            self.release_writer()
 
     @contextmanager
     def transaction(self):
@@ -108,8 +142,11 @@ class Connection:
             self.close()
 
     def close(self):
-        self.raw.close()
-        self.closed = True
+        try:
+            self.raw.close()
+        finally:
+            self.closed = True
+            self.release_writer()
 
 
 class SQLiteStore:
@@ -128,7 +165,8 @@ class SQLiteStore:
             raise ValueError('A local absolute SQLite file path is required')
         if options.keys() - {'busy_timeout_ms', 'contention_retries'}:
             raise ValueError('Unsupported SQLite options')
-        self.busy_timeout = int(options.get('busy_timeout_ms', ['1000'])[0])
+        self.busy_timeout = int(options.get('busy_timeout_ms', ['5000'])[0])
+        self.write_lock = writer_lock(self.path)
         self.retries = int(options.get('contention_retries', ['3'])[0])
         if not 1 <= self.busy_timeout <= 10000 or not 0 <= self.retries <= 8:
             raise ValueError('Invalid SQLite contention limits')
@@ -146,16 +184,25 @@ class SQLiteStore:
         os.close(descriptor)
         return Connection(self, transaction)
 
+    def initialize_wal(self):
+        with self.write_lock:
+            descriptor = os.open(self.path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+            os.close(descriptor)
+            raw = apsw.Connection(str(self.path))
+            try:
+                raw.set_busy_timeout(self.busy_timeout)
+                if raw.execute('PRAGMA journal_mode=WAL').fetchone()[0] != 'wal':
+                    raise RuntimeError('WAL mode is required')
+            finally:
+                raw.close()
+
     def migrate(self):
+        self.initialize_wal()
         with self.connect(transaction=False) as conn:
-            mode = conn.execute('PRAGMA journal_mode=WAL').fetchone()
-            if next(iter(mode.values())) != 'wal':
-                raise RuntimeError('WAL mode is required')
             with conn.transaction():
                 conn.execute(
-                    Path(__file__)
-                    .parents[1]
-                    .joinpath('migrations/sqlite.sql')
+                    (Path(__file__).parent if Path(__file__).parent.joinpath('migrations').is_dir()
+                     else Path(__file__).parents[1]).joinpath('migrations/sqlite.sql')
                     .read_text()
                 )
 

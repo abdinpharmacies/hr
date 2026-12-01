@@ -97,6 +97,8 @@ class Settings(BaseModel):
     odoo_database: str
     odoo_key: SecretStr
     accounts: dict[str, Account]
+    service: Literal['fastwhatsapp', 'fastelegram', 'fastecommerce'] | None = None
+    diagnostics_token: SecretStr | None = None
     encrypted_storage_confirmed: bool = False
     sending_enabled: bool = False
     worker_idle_seconds: float = Field(default=0.25, ge=0.1, le=2.0, allow_inf_nan=False)
@@ -126,10 +128,6 @@ class Settings(BaseModel):
             raise ValueError('An HTTPS Odoo origin is required')
         db = urlsplit(self.database_url.get_secret_value())
         if db.scheme == 'sqlite':
-            if not self.encrypted_storage_confirmed:
-                raise ValueError(
-                    'Encrypted deployment storage must be confirmed for SQLite'
-                )
             if (
                 db.netloc
                 or not db.path.startswith('/')
@@ -144,6 +142,19 @@ class Settings(BaseModel):
             or {'dbname', 'service'} & parse_qs(db.query).keys()
         ):
             raise ValueError('A separate PostgreSQL gateway database is required')
+        expected = os.environ.get('CRM_CHANNEL_SERVICE')
+        if expected and self.service != expected:
+            raise ValueError('Channel service configuration mismatch')
+        if self.service:
+            provider = {'fastwhatsapp': 'whatsapp', 'fastelegram': 'telegram',
+                        'fastecommerce': 'website'}[self.service]
+            if db.scheme != 'sqlite' or not self.accounts:
+                raise ValueError('Independent services require a local SQLite queue and accounts')
+            if not self.diagnostics_token or len(self.diagnostics_token.get_secret_value()) < 32:
+                raise ValueError('Independent services require a protected diagnostics token')
+            if any(account.provider != provider or account.token_source != 'config'
+                   for account in self.accounts.values()):
+                raise ValueError('Independent services require matching locally configured provider credentials')
         identities = [
             (account.provider, account.provider_account)
             for account in self.accounts.values()

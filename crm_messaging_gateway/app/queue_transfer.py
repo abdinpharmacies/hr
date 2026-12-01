@@ -130,7 +130,7 @@ def read_export(source):
         return summary
 
 
-def import_queue(store, source):
+def import_queue(store, source, *, accounts=None):
     if not store.database_url.startswith('sqlite:'):
         raise ValueError('Import destination must be a fresh SQLite queue')
     store.migrate()
@@ -176,6 +176,9 @@ def import_queue(store, source):
         }
         if expected != actual or digest_records(snapshot(conn)) != expected:
             raise ValueError('Queue counts or record digests do not match')
+        if accounts is not None:
+            from .channel_registry import check_queue
+            check_queue(conn, accounts)
         if conn.execute('PRAGMA foreign_key_check').fetchall():
             raise ValueError('Queue references are invalid')
         return actual

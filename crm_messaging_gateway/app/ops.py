@@ -2,6 +2,7 @@ import argparse
 import getpass
 import hashlib
 import json
+from contextlib import nullcontext
 
 from .config import settings
 from .storage import Store
@@ -33,7 +34,14 @@ def main():
             parser.error('--account is only supported for status')
         if args.account not in config.accounts:
             parser.error('Unknown account')
+    from .queue_owner import QueueOwner
     store = Store(config.database_url.get_secret_value())
+    owner = QueueOwner(store.path) if config.service and args.command not in ('status', 'backup') else nullcontext()
+    with owner:
+        execute(args, config, parser, store)
+
+
+def execute(args, config, parser, store):
     sqlite = store.database_url.startswith('sqlite:')
     if args.command in ('export', 'import', 'backup'):
         from .queue_transfer import export_queue, import_queue, backup_queue
@@ -43,7 +51,12 @@ def main():
         if args.command == 'export':
             result = export_queue(store, args.file, quiesced=args.quiesced)
         elif args.command == 'import':
-            result = import_queue(store, args.file)
+            accounts = None
+            if config.service:
+                from .channel_registry import bindings
+                from .auth_config import auth_settings
+                accounts = bindings(config, auth_settings() if config.service == 'fastwhatsapp' else None)
+            result = import_queue(store, args.file, accounts=accounts)
         else:
             if sqlite:
                 result = backup_queue(store, args.file)
@@ -54,7 +67,7 @@ def main():
     elif args.command == 'migrate':
         store.migrate()
     elif args.command == 'status':
-        with store.connect() as conn:
+        with store.connect(transaction=False) if sqlite else store.connect() as conn:
             placeholder = '?' if sqlite else '%s'
             scope = f' AND account={placeholder}' if args.account is not None else ''
             parameters = (args.account,) if args.account is not None else ()

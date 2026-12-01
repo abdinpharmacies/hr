@@ -41,10 +41,11 @@ class AuthRoutingStore:
             self.store.ingest(account, normal)
 
 
-def create_app(config=None, auth=None, store=None):
+def create_app(config=None, auth=None, store=None, lifespan=None, loop_health=None):
     config = config or settings(load_provider_tokens=False)
     auth = auth or auth_settings()
-    app = base_app(config, AuthRoutingStore(store or Store(config.database_url.get_secret_value())))
+    app = base_app(config, AuthRoutingStore(store or Store(config.database_url.get_secret_value())),
+                   lifespan=lifespan, loop_health=loop_health)
 
     @app.middleware('http')
     async def correlate(request, call_next):

@@ -1,6 +1,8 @@
+> Independent SQLite channel service releases and staged cutover tooling are now available in [channel_services](../channel_services/README.md). These are deployment preparations; existing installations retain their current ownership until cutover.
+
 > Gateway 1.5.0 WhatsApp reception, contact cards and media: see [the reception rollout and validation record](../docs/whatsapp-reception-rollout.md). Earlier capability descriptions below describe previous releases.
 
-> For the callcenter PostgreSQL deployment, use [the current dual-channel runbook](../docs/omnichannel-callcenter-runbook.md). SQLite instructions below describe an optional deployment, not a migration requirement. Per-account sending and dedicated WhatsApp Odoo credentials are described in that runbook.
+> Current independent channel installations use separate SQLite queues; see [installation and operations](../channel_services/README.md). Odoo continues to use PostgreSQL. The [dual-channel runbook](../docs/omnichannel-callcenter-runbook.md) describes the legacy transport topology.
 
 # CRM messaging integration
 
@@ -251,4 +253,4 @@ until its HTTP timeout. Idle tuning does not interrupt network calls.
 For isolated diagnostics, `CRM_MESSAGING_TRACE=1` emits timestamps and hashed
 correlation IDs for reception, durable enqueue, claim, Odoo response and provider
 request/result. It does not log message bodies or credentials. See
-[the timing validation report](../docs/sales-chatter-timing-2026-11-26.md).
+the separately retained timing validation report.
