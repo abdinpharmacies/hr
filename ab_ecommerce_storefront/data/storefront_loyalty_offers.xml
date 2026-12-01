@@ -131,42 +131,19 @@
 
     </data>
 
-    <record id="loyalty_program_ewallet_topup" model="loyalty.program">
-        <field name="name">Website eWallet Top-up</field>
-        <field name="program_type">ewallet</field>
-        <field name="applies_on">future</field>
-        <field name="trigger">auto</field>
-        <field name="portal_visible">True</field>
-        <field name="portal_point_name">LE</field>
-        <field name="sale_ok">True</field>
-        <field name="ecommerce_ok">True</field>
-        <field name="website_id" ref="website.default_website"/>
-    </record>
-    <record id="loyalty_rule_ewallet_topup" model="loyalty.rule">
-        <field name="program_id" ref="loyalty_program_ewallet_topup"/>
-        <field name="mode">auto</field>
-        <field name="minimum_qty">1</field>
-        <field name="minimum_amount">0</field>
-        <field name="reward_point_mode">money</field>
-        <field name="reward_point_amount">1</field>
-        <field name="reward_point_split">False</field>
-        <field name="product_ids" eval="[Command.link(ref('loyalty.ewallet_product_50'))]"/>
-    </record>
-    <record id="loyalty_reward_ewallet_topup" model="loyalty.reward">
-        <field name="program_id" ref="loyalty_program_ewallet_topup"/>
-        <field name="reward_type">discount</field>
-        <field name="discount_mode">per_point</field>
-        <field name="discount">1</field>
-        <field name="discount_applicability">order</field>
-        <field name="required_points">1</field>
-    </record>
-
-    <function model="product.template" name="write">
-        <value model="product.template" search="[('id', '=', ref('loyalty.gift_card_product_50_product_template'))]"/>
-        <value eval="{'is_published': True, 'website_sequence': 160}"/>
-    </function>
-    <function model="product.template" name="write">
-        <value model="product.template" search="[('id', '=', ref('loyalty.ewallet_product_50_product_template'))]"/>
-        <value eval="{'is_published': True, 'website_sequence': 170}"/>
-    </function>
+    <function model="loyalty.program" name="write"
+              eval="[[program_id for program_id in [
+            ref('loyalty.gift_card_program', False),
+            ref('ab_ecommerce_storefront.loyalty_program_ewallet_topup', False),
+        ] if program_id], {'active': False}]"/>
+    <function model="loyalty.program" name="unlink"
+              eval="[[program_id for program_id in [
+            ref('loyalty.gift_card_program', False),
+            ref('ab_ecommerce_storefront.loyalty_program_ewallet_topup', False),
+        ] if program_id]]"/>
+    <function model="product.template" name="write"
+              eval="[[
+            ref('loyalty.gift_card_product_50_product_template'),
+            ref('loyalty.ewallet_product_50_product_template'),
+        ], {'is_published': False, 'sale_ok': False}]"/>
 </odoo>
