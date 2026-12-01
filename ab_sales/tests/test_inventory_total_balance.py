@@ -1,3 +1,5 @@
+from odoo import fields
+from . import catalog_unit_values
 from odoo.tests.common import TransactionCase
 
 
@@ -20,6 +22,7 @@ class TestInventoryTotalBalance(TransactionCase):
     def _create_product(self, code, eplus_serial):
         card = self.env["ab_product_card"].sudo().create({"name": code})
         return self.env["ab_product"].sudo().create({
+            **catalog_unit_values(self.env),
             "product_card_id": card.id,
             "code": code,
             "eplus_serial": eplus_serial,
@@ -158,6 +161,7 @@ class TestInventoryTotalBalance(TransactionCase):
             self.store_a,
             1001,
             [(self.product.eplus_serial, 1001, 4.0)],
+            sync_at=fields.Datetime.now(),
         )
 
         self.assertEqual(stats["product_count"], 1)

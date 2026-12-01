@@ -1,3 +1,4 @@
+from . import catalog_unit_values
 from odoo.tests.common import TransactionCase
 
 
@@ -28,6 +29,7 @@ class TestUnavailableReasonRequired(TransactionCase):
             "name": "Test Product",
         })
         self.product = self.env["ab_product"].sudo().create({
+            **catalog_unit_values(self.env),
             "product_card_id": self.product_card.id,
             "code": "P-001",
             "uom_category_id": self.uom_category.id,

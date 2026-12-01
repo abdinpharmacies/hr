@@ -1,3 +1,4 @@
+from . import catalog_unit_values
 from odoo.tests.common import TransactionCase, tagged
 
 
@@ -17,6 +18,7 @@ class TestBillWizardProductFilter(TransactionCase):
     def _create_product(self, code, name):
         card = self.env["ab_product_card"].sudo().create({"name": name})
         return self.env["ab_product"].sudo().create({
+            **catalog_unit_values(self.env),
             "product_card_id": card.id,
             "code": code,
         })
@@ -24,13 +26,13 @@ class TestBillWizardProductFilter(TransactionCase):
     def _create_bill(self, product):
         header = self.env["ab_sales_header"].sudo().create({
             "store_id": self.store.id,
-            "status": "pending",
         })
         self.env["ab_sales_line"].sudo().create({
             "header_id": header.id,
             "product_id": product.id,
             "qty_str": "1",
         })
+        header._write_submission_state({"status": "pending"})
         return header
 
     def test_product_widget_name_search_uses_exact_code_first(self):

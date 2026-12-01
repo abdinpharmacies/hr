@@ -1,6 +1,7 @@
 from psycopg2 import IntegrityError
 
 from odoo.exceptions import UserError, ValidationError
+from . import catalog_unit_values
 from odoo.tests.common import TransactionCase
 from odoo.tools import mute_logger
 
@@ -12,6 +13,7 @@ class TestPosPriceBadges(TransactionCase):
             "is_medicine": is_medicine,
         })
         product = self.env["ab_product"].sudo().create({
+            **catalog_unit_values(self.env),
             "product_card_id": card.id,
             "code": code,
             "default_price": default_price,
@@ -34,12 +36,11 @@ class TestPosPriceBadges(TransactionCase):
     def _create_header(self):
         suffix = self.env["ab_store"].sudo().search_count([]) + 1
         store = self.env["ab_store"].sudo().create({
-            "name": "POS Price Badge Store",
+            "name": f"POS Price Badge Store {suffix}",
             "code": f"POSPB{suffix}",
         })
         return self.env["ab_sales_header"].sudo().create({
             "store_id": store.id,
-            "status": "pending",
         })
 
     def _create_uom_pair(self):

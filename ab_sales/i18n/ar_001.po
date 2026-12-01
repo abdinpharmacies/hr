@@ -4643,7 +4643,6 @@ msgstr "لم تعد هذه المسودة متاحة. حدّث قائمة الم
 msgid "This draft has an unresolved submission and cannot be restored."
 msgstr "لم يتم التأكد من نتيجة إرسال هذه المسودة ولا يمكن استعادتها."
 
-
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/add_products/product_card.xml:0
@@ -5169,3 +5168,8 @@ msgstr "موصل المبيعات الخارجي"
 msgid "The selected store is not in the replica Allowed Sales Stores."
 msgstr ""
 "المخزن المحدد غير موجود ضمن مخازن المبيعات المسموح بها للنسخة المتماثلة."
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.ab_product_metadata_menu
+msgid "Product Pricing Flags"
+msgstr "علامات تسعير الأصناف"

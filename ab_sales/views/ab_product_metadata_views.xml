@@ -69,9 +69,9 @@
         </record>
 
         <menuitem id="ab_product_metadata_menu"
-                  name="Product Access Management"
+                  name="Product Pricing Flags"
                   parent="config_sub_menu"
-                  action="ab_product.ab_product_management_field_rule_action"
+                  action="ab_product_metadata_action"
                   sequence="310"
                   groups="base.group_system"/>
     </data>

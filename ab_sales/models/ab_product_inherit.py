@@ -147,6 +147,14 @@ class Product(models.Model):
     _pos_active_default_price_idx = models.Index("(default_price) WHERE active = TRUE")
 
     @api.model
+    def name_search(self, name='', domain=None, operator='ilike', limit=100):
+        if not self.env.context.get("ab_bill_wizard_product_search"):
+            return super().name_search(name, domain, operator, limit)
+        matches = fields.Domain(domain or []) & fields.Domain('display_name', operator, name)
+        records = self.search_fetch(matches, ['display_name'], limit=limit)
+        return [(record.id, record.display_name) for record in records]
+
+    @api.model
     def _search_display_name(self, operator, value):
         if not self.env.context.get("ab_bill_wizard_product_search"):
             return super()._search_display_name(operator, value)

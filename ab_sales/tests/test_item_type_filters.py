@@ -1,3 +1,4 @@
+from . import catalog_unit_values
 from odoo.tests.common import TransactionCase
 
 
@@ -13,6 +14,7 @@ class TestItemTypeFilters(TransactionCase):
         cls.store = cls.setup_env["ab_store"].create({
             "name": "Item Type Filter Store",
             "code": "ITFSTORE",
+            "eplus_serial": 70002,
             "allow_sale": True,
         })
         cls.medicine_product = cls._create_product("ITF-MED", "0000 ITF Medicine Product", True, 940001)
@@ -25,6 +27,7 @@ class TestItemTypeFilters(TransactionCase):
             "is_medicine": is_medicine,
         })
         return cls.setup_env["ab_product"].create({
+            **catalog_unit_values(cls.setup_env),
             "product_card_id": card.id,
             "name": name,
             "code": code,
@@ -34,7 +37,7 @@ class TestItemTypeFilters(TransactionCase):
         })
 
     def _create_sale(self, products, status="pending", **header_vals):
-        vals = {"store_id": self.store.id, "status": status}
+        vals = {"store_id": self.store.id}
         vals.update(header_vals)
         header = self.setup_env["ab_sales_header"].create(vals)
         for product in products:
@@ -44,10 +47,11 @@ class TestItemTypeFilters(TransactionCase):
                 "qty_str": "1",
                 "sell_price": 10.0,
             })
+        header._write_submission_state({"status": status})
         return header
 
     def _create_return(self, products, status="pending", **header_vals):
-        vals = {"store_id": self.store.id, "status": status}
+        vals = {"store_id": self.store.id}
         vals.update(header_vals)
         header = self.setup_env["ab_sales_return_header"].create(vals)
         for product in products:
@@ -58,6 +62,7 @@ class TestItemTypeFilters(TransactionCase):
                 "sell_price": 10.0,
                 "max_returnable_qty": 1.0,
             })
+        header._write_return_state({"status": status})
         return header
 
     def test_bill_wizard_item_type_filters_sales_returns_and_mixed_records(self):

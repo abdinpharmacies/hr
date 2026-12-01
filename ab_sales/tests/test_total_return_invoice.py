@@ -7,6 +7,7 @@ class TestTotalReturnInvoice(TransactionCase):
         self.store = self.env["ab_store"].sudo().create({
             "name": "Test Store",
             "code": "TST",
+            "eplus_serial": 70001,
         })
 
     def test_full_return_uses_invoice_net_total(self):
