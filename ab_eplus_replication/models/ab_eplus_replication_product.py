@@ -22,32 +22,6 @@ def _get_product_card_name(itm_name):
     return name
 
 
-def _get_unit_from_name(name):
-    try:
-        pattern = r"(\d+\s*)(supp|amp|tab|cap|vial)"
-        units = re.findall(pattern, name, re.IGNORECASE)
-        return list(flatten_iterable(units))
-    except Exception as ex:  # noqa
-        return []
-
-
-def flatten_iterable(target_iter):
-    for item in target_iter:
-        if is_iterable(item):
-            yield from flatten_iterable(item)
-        else:
-            yield item
-
-
-def is_iterable(item):
-    try:
-        iter(item)
-    except Exception:  # noqa
-        return False
-    else:
-        return not isinstance(item, str)
-
-
 def _remove_sub_unit_from_product_name(name):
     pattern = r"(\d+\s*)(supp|amp|tab|cap|vial)"
     match = re.search(pattern, name, flags=re.IGNORECASE)
@@ -181,25 +155,12 @@ class ReplicationProduct(models.AbstractModel):
             if not product_card:
                 continue
 
-            # internal function to get uom_small if replication needs that
-            def _get_or_create_uom_small():
-                u_small_list = _get_unit_from_name(item['name'])
-                if u_small_list:
-                    u_s_no, u_s_name = u_small_list[:2]
-                else:
-                    u_s_no, u_s_name = [item['u_s_num'], item['u_s_name']]
-                return self._get_or_create_uom(u_name=u_s_name, u_num=u_s_no, u_size="small")
-
             product_dict = {
                 "code": item['code'],
                 "default_price": item['default_price'],
                 "default_cost": item['default_cost'],
                 "u_s_num": item['u_s_num'],
                 "u_s_name": item['u_s_name'],
-                "unit_l_id": self._get_or_create_uom(u_name=item['u_l_name'], u_num=1, u_size="large").id,
-                "unit_m_id": self._get_or_create_uom(u_name=item['u_m_name'], u_num=item['u_m_num'],
-                                                     u_size="medium").id,
-                "unit_s_id": _get_or_create_uom_small().id,
                 "allow_sale": item['allow_sale'] == 0,
                 "allow_sell_fraction": item['allow_sell_fraction'] == 0,
                 "allow_purchase": item['allow_purchase'] == 0,
@@ -212,31 +173,17 @@ class ReplicationProduct(models.AbstractModel):
                 product_dict = {field: product_dict.get(field) for field in update_target
                                 if field in product_dict}
 
+            # The product catalogue owns packaging once it has been configured.
+            if not update_target:
+                existing = self.env['ab_product'].sudo().with_context(active_test=False).search(
+                    [('eplus_serial', '=', item['eplus_serial'])], limit=1)
+                if not existing.uom_category_id:
+                    category, _reference, box = self.env['ab_product']._ensure_uom_category_and_uoms(
+                        item['u_s_num'], item['u_s_name'])
+                    if category:
+                        product_dict.update(uom_category_id=category.id, uom_id=box.id)
+
             # add eplus_serial , last_update_date to dict
             product_dict.update(always_included_fields)
 
             self._get_or_create_record(product_dict, model_name='ab_product', **kw)
-
-    def _get_or_create_uom(self, u_name, u_num, u_size):
-        unit_name = u_name.upper()
-        uom_type_model = self.env['ab_uom_type'].sudo()
-        uom_type = uom_type_model.search([('name', '=', unit_name)], limit=1)
-
-        if not uom_type:
-            uom_type = uom_type_model.create({
-                'name': unit_name
-            })
-
-        uom_model = self.env['ab_uom'].sudo()
-        uom = uom_model.search(
-            [('unit_no', '=', u_num),
-             ('unit_size', '=', u_size),
-             ('type_id', '=', uom_type.id)])
-
-        if not uom:
-            uom = uom_model.create({
-                'unit_no': u_num,
-                'unit_size': u_size,
-                'type_id': uom_type.id
-            })
-        return uom
