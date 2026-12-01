@@ -111,7 +111,12 @@ class AbSalesReturnUiApi(models.TransientModel):
         }
 
     @api.model
-    def _action_payload(self, return_header_id):
+    def _open_from_bill_wizard(self, sale):
+        return self.open_from_sale_header(sale.id)
+
+    @api.model
+    def _action_payload(self, return_header_id=False, *, sale=None):
+        record_ids = [int(return_header_id)] if return_header_id else []
         return {
             "type": "ir.actions.client",
             "tag": "ab_sales.return_ui",
@@ -119,13 +124,12 @@ class AbSalesReturnUiApi(models.TransientModel):
             "target": "new",
             "context": {
                 **self.env.context,
-                "active_id": int(return_header_id),
-                "active_ids": [int(return_header_id)],
+                "active_id": record_ids[0] if record_ids else False,
+                "active_ids": record_ids,
                 "dialog_size": "large",
             },
-            "params": {
-                "return_header_id": int(return_header_id),
-            },
+            "params": ({"sale_header_id": sale.id, "store_id": sale.store_id.id} if sale
+                       else {"return_header_id": int(return_header_id)}),
         }
 
     @api.model
