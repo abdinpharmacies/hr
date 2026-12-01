@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <function model="res.lang" name="write"
+              eval="[[ref('base.lang_ar')], {'active': True}]"/>
+    <function model="website" name="write"
+              eval="[[ref('website.default_website')], {'language_ids': [(4, ref('base.lang_ar'))], 'default_lang_id': ref('base.lang_ar')}]"/>
+</odoo>

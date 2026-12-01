@@ -35,6 +35,7 @@
         "security/storefront_pricing.xml",
         "data/auth_queue.xml",
         "data/image_sync_queue.xml",
+        "data/storefront_language.xml",
         "data/storefront_catalog.xml",
         "data/storefront_catalog_cleanup.xml",
         "data/storefront_loyalty_offers.xml",
