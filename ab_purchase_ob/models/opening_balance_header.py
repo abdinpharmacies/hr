@@ -30,7 +30,10 @@ class OpeningBalanceHeader(models.Model):
             )
             if len(inventory_line) == 0:
                 store_id = self.store_id.id
-                self.inventory_write(line, line.qty, store_id)
+                if 'native_ledger_origin' in self.store_id._fields and self.store_id.sudo().native_ledger_origin:
+                    self.env['ab_inventory_process'].inventory_write(line, line.qty, store_id, status='saved')
+                else:
+                    self.inventory_write(line, line.qty, store_id)
         self.status = 'saved'
 
     @api.depends('line_ids', 'line_ids.qty', 'line_ids.price', 'line_ids.taxes_ids', 'line_ids.unit_cost')
