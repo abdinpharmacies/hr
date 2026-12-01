@@ -6,13 +6,33 @@ class AbSalesReturnUiApi(models.TransientModel):
     _inherit = "ab_sales_return_ui_api"
 
     @api.model
+    def _open_from_bill_wizard(self, sale):
+        sale.check_access("read")
+        return self._action_payload(sale=sale)
+
+    @api.model
+    def open_employee_bill_return(self, sale_header_id, session_token):
+        sale = self._get_sale_header(sale_header_id)
+        sale.check_access("read")
+        session = self._validate_return_session_for_store(sale.store_id, session_token, same_store=True)
+        action = self.with_context(ab_return_session_token=session.session_token).open_from_sale_header(sale.id)
+        return action["params"]["return_header_id"]
+
+    @api.model
     def _validate_return_employee_session(self, return_header_id, session_token, states=None):
+        header = self._get_return_header(return_header_id)
+        return self._validate_return_session_for_store(header.store_id, session_token, states=states)
+
+    @api.model
+    def _validate_return_session_for_store(self, target_store, session_token, states=None, *, same_store=False):
         token = str(session_token or self.env.context.get("ab_return_session_token") or "").strip()
         if not token:
             raise UserError(_("Employee login is required."))
 
         session_api = self.env["ab_employee_access_sales_pos_api"]
         session = session_api._get_session(token, states=states or ["active"])
+        if session.service_user_id != self.env.user or (same_store and session.store_id != target_store):
+            raise UserError(_("Employee POS session is missing or expired."))
         profile = session._get_pos_profile()
         if not profile:
             raise UserError(_("Employee POS profile is missing."))
@@ -21,8 +41,6 @@ class AbSalesReturnUiApi(models.TransientModel):
         if not permissions.get("allow_return_screen"):
             raise UserError(_("Employee role does not allow sales return screen access."))
 
-        header = self._get_return_header(return_header_id)
-        target_store = header.store_id
         if not target_store:
             raise UserError(_("Sales return store is missing."))
 
@@ -38,8 +56,8 @@ class AbSalesReturnUiApi(models.TransientModel):
 
     @api.model
     def get_state(self, return_header_id, session_token=False):
-        self._validate_return_employee_session(return_header_id, session_token, states=["active"])
-        return super().get_state(return_header_id)
+        session = self._validate_return_employee_session(return_header_id, session_token, states=["active"])
+        return super(AbSalesReturnUiApi, self.with_context(ab_return_session_token=session.session_token)).get_state(return_header_id)
 
     @api.model
     def save_notes(self, return_header_id, notes="", session_token=False):

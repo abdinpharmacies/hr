@@ -1,6 +1,6 @@
 {
     "name": "Ab Sales HR",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.2",
     "license": "LGPL-3",
     "category": "AbdinSupplyChain",
     "summary": "Branch service-user POS with employee PIN, roles, shifts, and audit logs.",
@@ -16,6 +16,7 @@
         "security/ir.model.access.csv",
         "security/record_rules.xml",
         "views/ab_employee_access_sales_job_role_mapping_views.xml",
+        "views/pos_return_permissions.xml",
         "views/menus.xml",
         "data/employee_sales_access_cron.xml",
         "views/ab_employee_access_sales_shift_views.xml",
