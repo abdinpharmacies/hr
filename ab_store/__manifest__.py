@@ -17,7 +17,7 @@
     # Check https://github.com/odoo/odoo/blob/15.0/odoo/addons/base/data/ir_module_category_data.xml
     # for the full list
     'category': 'AbdinSupplyChain',
-    'version': '19.0.0.1',
+    'version': '19.0.1.0.0',
 
     # any module necessary for this one to work correctly
     'depends': ['base'],
@@ -26,7 +26,9 @@
     'data': [
         'security/security_group.xml',
         'security/ir.model.access.csv',
+        'data/ab_replica_db_sequence.xml',
         'views/store.xml',
+        'views/ab_replica_db.xml',
         'views/ab_store_ip.xml',
         # 'views/city_inherit.xml',
 
@@ -35,4 +37,5 @@
     'demo': [
         'demo/demo.xml',
     ],
+    'installable': True,
 }
