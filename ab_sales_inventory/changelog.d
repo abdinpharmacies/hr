@@ -1,5 +1,19 @@
 Current changes before commit:
 
+- Page the native POS product search in name order and calculate availability for the candidates needed to fill the result list. Match barcodes independently of the name and code scan. Preserve price rounding, services and stock filters.
+
+- Build native POS line price badges and balances from the same batch read. Product search continues to request balances only.
+
+Files changed:
+
+- ab_sales_inventory/models/pos.py
+- ab_sales_inventory/changelog.d
+
+Commit: 03593cc5724b3d448e9e0d154df1963079e78209
+Author: Hossam Elsheikh
+Date: 2026-11-17
+Original subject: ab_sales_inventory/UI: hide Inventory Stores field without changing permissions
+
 - Hide the Inventory Stores section on the user form by deactivating its inherited view.
 - Retain the underlying field, saved store assignments and all existing permission logic. No cashier or cash-shift files are changed.
 - Bump the branch module to 19.0.1.1.3 and document this UI-only change.

@@ -89,6 +89,10 @@ class NativeSalesPOS(models.TransientModel):
         if not product or product.is_service:
             return []
         stock = self.env['ab_sales_stock_allocation']._source_rows(store, product)
+        return self._native_display_rows(store, product, stock)
+
+    @api.model
+    def _native_display_rows(self, store, product, stock):
         if not stock:
             return []
         factor = float(product._stock_unit_factor(product.uom_id))
@@ -160,24 +164,31 @@ class NativeSalesPOS(models.TransientModel):
         products = self.env['ab_product'].browse([int(pid) for pid in (product_ids or [])]).exists()
         products.check_access('read')
         store = self.env['ab_store'].browse(int(store_id))
-        balances = self._native_product_balances(store, products)
-        result = {product.id: balances.get(product.id, 0) / (1.0 if product.is_service or not balances.get(product.id) else float(product._stock_unit_factor(product.uom_id)))
-                  for product in products}
-        if include_sync_metadata:
-            refreshed_at = fields.Datetime.to_string(fields.Datetime.now())
-            return {product_id: {'balance': balance, 'last_sync_at': refreshed_at, 'refresh_success': True}
-                    for product_id, balance in result.items()}
+        batches = self._native_product_batches(store, products)
+        refreshed_at = fields.Datetime.to_string(fields.Datetime.now()) if include_sync_metadata else False
+        result = {}
+        for product in products:
+            stock = batches.get(product.id, [])
+            qty = sum(row['qty'] for row in stock)
+            balance = qty / float(product._stock_unit_factor(product.uom_id)) if qty else 0.0
+            if not include_sync_metadata:
+                result[product.id] = balance
+                continue
+            metadata = {'balance': balance, 'last_sync_at': refreshed_at, 'refresh_success': True}
+            if self.env.context.get('pos_line_inventory'):
+                inventory = {'data': self._native_display_rows(store, product, stock)}
+                metadata.update(inventory_json=inventory, is_priced=bool(product.is_priced),
+                                available_prices=self._available_prices_from_inventory(product, inventory))
+            result[product.id] = metadata
         return result
 
     @api.model
-    def _native_product_balances(self, store, products):
+    def _native_product_batches(self, store, products):
         raise AccessError(_('This store is unavailable for native sales.'))
 
     @api.model
-    def _native_stocked_products(self, store_id):
-        products = self.env['ab_product'].search(fields.Domain('active', '=', True))
-        balances = self._native_product_balances(self.env['ab_store'].browse(store_id), products)
-        return products.filtered(lambda product: balances.get(product.id, 0) > 0)
+    def _native_stock_candidate_domain(self, store_id):
+        return fields.Domain.TRUE
 
     @api.model
     def pos_customer_lookup(self, phone=None, store_id=None):
@@ -257,25 +268,41 @@ class NativeSalesUI(models.TransientModel):
         limit = max(1, min(120, int(limit)))
         domain = fields.Domain('active', '=', True) & self._product_price_domain(price_bounds)
         if has_balance or has_pos_balance:
-            stocked = self.env['ab_sales_pos_api']._native_stocked_products(sid)
-            stock_domain = fields.Domain('id', 'in', stocked.ids)
+            stock_domain = self.env['ab_sales_pos_api']._native_stock_candidate_domain(sid)
             if query:
                 stock_domain |= fields.Domain('is_service', '=', True)
             domain &= stock_domain
         if item_type in ('medicine', 'non_medicine'):
             domain &= fields.Domain('is_medicine', '=', item_type == 'medicine')
+        product_model = self.env['ab_product']
         if query.strip():
             term = query.strip().replace('*', '%')
-            domain &= fields.Domain('name', 'ilike', term) | fields.Domain('code', 'ilike', term) | fields.Domain('barcode_ids.name', 'ilike', term)
-        candidates = self.env['ab_product'].search(domain, order='name')
-        if price_bounds is not None:
-            candidates = candidates.filtered(
-                lambda product: self._product_price_matches(
-                    {'default_price': product.default_price}, price_bounds))
-        balances = self.env['ab_sales_pos_api'].pos_refresh_pos_balances(sid, candidates.ids)
-        if has_balance or has_pos_balance:
-            candidates = candidates.filtered(lambda p: balances.get(p.id, 0) > 0 or (query and p.is_service))
-        products = candidates[:limit]
+            # Keep barcode matching independent of the outer name/code scan.
+            barcode_products = product_model._search(fields.Domain('barcode_ids.name', 'ilike', term))
+            domain &= (fields.Domain('name', 'ilike', term) | fields.Domain('code', 'ilike', term)
+                       | fields.Domain('id', 'in', barcode_products))
+        product_ids = []
+        balances = {}
+        offset = 0
+        stock_only = has_balance or has_pos_balance
+        page_size = max(48, limit) if stock_only or price_bounds else limit
+        while len(product_ids) < limit:
+            page = product_model.search(domain, order='name, id', limit=page_size, offset=offset)
+            if not page:
+                break
+            candidates = page
+            if price_bounds:
+                candidates = page.filtered(lambda p: self._product_price_matches(
+                    {'default_price': p.default_price}, price_bounds))
+            page_balances = self.env['ab_sales_pos_api'].pos_refresh_pos_balances(sid, candidates.ids)
+            balances.update(page_balances)
+            if stock_only:
+                candidates = candidates.filtered(lambda p: page_balances.get(p.id, 0) > 0 or (query and p.is_service))
+            product_ids.extend(candidates.ids[:limit - len(product_ids)])
+            if len(page) < page_size:
+                break
+            offset += page_size
+        products = product_model.browse(product_ids)
         rows = products.read(self._safe_fields('ab_product', ['name', 'product_card_name', 'code', 'is_service',
             'default_price', 'is_priced', 'is_medicine', 'allow_sell_fraction', 'eplus_serial',
             'uom_id', 'uom_category_id', 'only_default_sales_uom']))
