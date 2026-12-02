@@ -23,7 +23,12 @@ class CentralOperation(models.Model):
         notification_type = 'success'
         try:
             info = self._request('connection', {'origin': params.get_param('database.uuid')})
-            if self._save_connection(info):
+            if any(row.get('fresh_seed') and row['state'] != 'ready' for row in info.get('rollouts', {}).values()):
+                states = self._poll_rollouts(fresh_connection=info)
+                message = (_('Connected. This installation reconnects automatically after restarts.')
+                           if all(row['state'] == 'ready' for row in states.values())
+                           else _('Awaiting verified branch opening stock.'))
+            elif self._save_connection(info):
                 self._refresh_snapshots()
                 if any(row['state'] != 'ready' for row in info.get('rollouts', {}).values()):
                     message = _('Awaiting verified branch opening stock.')

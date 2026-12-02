@@ -1929,3 +1929,21 @@ msgstr "يحتوي سجل الفرع على معاملات تابعة لقاعد
 #: code:addons/ab_branch_sync/models/operation.py:0
 msgid "This branch database lacks its verified opening snapshot."
 msgstr "لقطة الرصيد الافتتاحي المعتمدة غير موجودة في قاعدة بيانات هذا الفرع."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/rollout.py:0
+msgid "Store %(store)s has existing activity in %(model)s."
+msgstr "للفرع %(store)s نشاط سابق في %(model)s."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/rollout.py:0
+msgid "Store %s already has a stock cache."
+msgstr "الفرع %s لديه نسخة محلية سابقة من المخزون."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/cache.py:0
+msgid "Synchronize the product catalog entry for %s before downloading stock."
+msgstr "زامن بيانات الصنف %s قبل تحميل المخزون."

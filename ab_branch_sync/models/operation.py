@@ -179,6 +179,9 @@ class CentralOperation(models.Model):
         # a previous branch's operations using the new replica credentials.
         if not self._uses_central(self.store_id, 'branch'):
             return
+        rollout = self._rollout_states().get(self.store_id.code, {})
+        if rollout.get('fresh_seed') and rollout['state'] != 'ready':
+            return
         if not self.try_lock_for_update(allow_referencing=True):
             return
         self.invalidate_recordset()
@@ -430,6 +433,15 @@ class CentralOperation(models.Model):
                 domain = fields.Domain('store_id', '=', store.id) & fields.Domain('central_initialized', '=', True)
                 rollout = self._rollout_states().get(store.code, {})
                 initial = rollout.get('state') == 'snapshot' and product_codes is None
+                if rollout.get('fresh_seed') and rollout['state'] == 'snapshot':
+                    if not initial:
+                        raise ValidationError(_('Awaiting verified branch opening stock.'))
+                    proof = json.loads(self._param('rollout_proof.' + str(store.id), '{}'))
+                    if proof.get('ticket') == rollout['ticket']:
+                        continue
+                    issue = self._fresh_store_issue(store)
+                    if issue:
+                        raise ValidationError(issue)
                 if initial:
                     # Replace earlier cache generations atomically inside the publication savepoint.
                     domain = fields.Domain('store_id', '=', store.id)
@@ -456,7 +468,8 @@ class CentralOperation(models.Model):
                 # A partial publication cannot certify the rest of the store.
                 params.set_param('ab_branch_sync.snapshot_token.%s' % store.id,
                                  snapshot.get('snapshot_token') if product_codes is None else False)
-            if product_codes is None and store_ids is None:
+            if (product_codes is None and store_ids is None
+                    and all(not row.get('fresh_seed') or row['state'] == 'ready' for row in self._rollout_states().values())):
                 self.env['ir.config_parameter'].sudo().set_param('ab_central_branch_connection.ready', True)
                 self.env['ir.config_parameter'].sudo().set_param('ab_central_branch_connection.connection_status', 'connected')
         return True

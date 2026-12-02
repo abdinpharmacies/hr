@@ -42,12 +42,30 @@ class Rollout(models.Model):
                 'watermark': cache.search(domain, order='central_watermark desc', limit=1).central_watermark or 0}
 
     @api.model
-    def _poll_rollouts(self):
+    def _fresh_store_issue(self, store, *, allow_snapshot=False):
+        domain = [('store_id', '=', store.id)]
+        if not allow_snapshot and self.env['ab_sales_inventory'].sudo().with_context(active_test=False).search_count(domain, limit=1):
+            return _('Store %s already has a stock cache.', store.code)
+        checks = [
+            ('ab_branch_sync_operation', [('direction', '=', 'out')]),
+            ('ab_sales_stock_allocation', []), ('ab_sales_native_payment', []),
+            ('ab_sales_header', ['|', '|', ('native_submitted', '=', True), ('native_posted', '=', True),
+                                 ('status', 'in', ['pending', 'saved', 'unknown'])]),
+            ('ab_sales_return_header', ['|', ('native_posted', '=', True),
+                                        ('status', 'in', ['pending', 'saved', 'unknown'])]),
+        ]
+        for model, criteria in checks:
+            if self.env[model].sudo().with_context(active_test=False).search_count(domain + criteria, limit=1):
+                return _('Store %(store)s has existing activity in %(model)s.', store=store.code, model=model)
+        return False
+
+    @api.model
+    def _poll_rollouts(self, fresh_connection=None):
         if not all(self._param(key) for key in ('url','database','api_key')):
             return
         origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
         body = {'origin':origin}
-        info = self._request('rollout', body)
+        info = fresh_connection or self._request('rollout', body)
         local = self.env['ab_replica_db'].get_current_from_config()._sync_stores()
         states = info['rollouts']
         if not states:
@@ -61,8 +79,30 @@ class Rollout(models.Model):
             try:
                 with self.env.cr.savepoint():
                     proof = json.loads(self._param('rollout_proof.' + str(store.id), '{}'))
-                    entry = {'report': self._rollout_report(store, origin), 'proof': proof}
-                    info = self._request('rollout', dict(body, rollout_reports={store.code: entry}))
+                    state = states[store.code]
+                    if state.get('fresh_seed'):
+                        store.lock_for_update(allow_referencing=True)
+                        has_snapshot = bool(state['ticket'] and proof.get('ticket') == state['ticket'])
+                        issue = self._fresh_store_issue(store, allow_snapshot=has_snapshot)
+                        if issue:
+                            raise ValidationError(issue)
+                        if has_snapshot:
+                            # An RPC or cron can poll twice in the same transaction.
+                            if store.id in self.env.cr.postcommit.data.get('ab_branch_sync.opening_proofs', set()):
+                                continue
+                            info = self._request('rollout', dict(body, fresh_proofs={store.code: proof}))
+                        elif state['state'] == 'waiting':
+                            info = self._request('rollout', dict(body, start_fresh=[store.code]))
+                            if info['rollouts'][store.code]['state'] == 'waiting':
+                                raise ValidationError(info['rollouts'][store.code]['issue'] or _('Awaiting verified branch opening stock.'))
+                    elif fresh_connection or (
+                            'fresh_seed' in state and state['state'] == 'waiting'
+                            and not self._fresh_store_issue(store)):
+                        # Leave a pristine branch eligible even if its cron runs before the seed finishes.
+                        continue
+                    else:
+                        entry = {'report': self._rollout_report(store, origin), 'proof': proof}
+                        info = self._request('rollout', dict(body, rollout_reports={store.code: entry}))
                     states = info['rollouts']
                     if states[store.code]['state'] == 'snapshot':
                         connection = self._request('connection', body)
@@ -73,6 +113,8 @@ class Rollout(models.Model):
                 _logger.warning('Inventory rollout pending for store %s (%s)', store.code, type(exc).__name__)
                 message = str(exc) if isinstance(exc, (AccessError, ValidationError)) else _('Central connection failed.')
                 self._request('rollout', dict(body, rollout_errors={store.code:message[:1000]}))
+                if fresh_connection:
+                    raise
         # Also recover a lost acknowledgment reply. Only central can mark a row ready.
         if (any(s['state'] == 'ready' for s in states.values())
                 and (states != self._rollout_states() or not self._param('ready'))):
@@ -87,6 +129,7 @@ class Rollout(models.Model):
                     self._check_enrolled_store(store)
                 params.set_param('ab_central_branch_connection.ready', True)
                 params.set_param('ab_central_branch_connection.connection_status', 'connected')
+        return states
 
     @api.model
     def _cron_retry(self):
@@ -130,3 +173,4 @@ class Rollout(models.Model):
         proof = json.dumps({'ticket': ticket, 'digest': digest(sorted(actual))})
         self.env['ir.config_parameter'].sudo().set_param(
             'ab_central_branch_connection.rollout_proof.' + str(store.id), proof)
+        self.env.cr.postcommit.data.setdefault('ab_branch_sync.opening_proofs', set()).add(store.id)

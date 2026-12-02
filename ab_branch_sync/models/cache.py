@@ -115,7 +115,7 @@ class SalesCache(models.Model):
                     fields.Date.to_date(batch['expiry'])
             product = by_code.get(item['code'])
             if not product or len(product) != 1:
-                raise ValidationError(_('Synchronize the product catalog before stock snapshots.'))
+                raise ValidationError(_('Synchronize the product catalog entry for %s before downloading stock.', item['code']))
             cache = by_product.get(product.id)
             if cache and cache.central_initialized and (cache.central_revision > snapshot['revision'] or cache.central_watermark > snapshot['watermark']):
                 continue
