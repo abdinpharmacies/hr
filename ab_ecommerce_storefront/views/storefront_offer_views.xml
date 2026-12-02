@@ -201,6 +201,7 @@
             </head>
             <body class="ab-storefront" t-att-dir="'rtl' if request.env.lang.startswith('ar') else 'ltr'">
                 <div class="ab-offer-preview-canvas">
+                    <t t-set="ab_card_skip_stock_check" t-value="False"/>
                     <t t-if="product" t-call="ab_ecommerce_storefront.product_card"/>
                     <article t-else="" class="oe_product_cart ab-storefront-product-card d-flex flex-column ab-storefront-product-card-available ab-offer-preview-placeholder">
                         <div class="ab-storefront-product-media">

@@ -32,6 +32,7 @@
         <t t-set="ab_card_wishlist_product_ids" t-value="ab_catalog['wishlist_product_ids']"/>
         <t t-set="ab_card_is_wishlisted_override" t-value="ab_card_variants.get(product.id) and ab_card_variants[product.id].id in ab_card_wishlist_product_ids"/>
         <t t-set="ab_card_history_actions" t-value="False"/>
+        <t t-set="ab_card_skip_stock_check" t-value="False"/>
         <t t-call="ab_ecommerce_storefront.product_card"/>
     </template>
 
@@ -41,7 +42,7 @@
         <t t-set="ab_card_variant" t-value="ab_card_variants.get(product.id)"/>
         <t t-set="ab_card_price" t-value="ab_card_prices.get(product.id, {})"/>
         <t t-set="ab_card_is_wishlisted" t-value="ab_card_is_wishlisted_override"/>
-        <t t-set="ab_card_is_sold_out" t-value="ab_card_variant and ab_card_variant._is_sold_out()"/>
+        <t t-set="ab_card_is_sold_out" t-value="ab_card_variant and not ab_card_skip_stock_check and ab_card_variant._is_sold_out()"/>
         <t t-set="ab_card_data" t-value="product._ab_storefront_card_data(ab_card_price)"/>
         <t t-set="ab_card_options" t-value="ab_card_data['purchase_options']"/>
         <t t-set="ab_card_default_option" t-value="ab_card_options[0]"/>
@@ -52,7 +53,7 @@
         <t t-set="ab_card_requires_configuration"
            t-value="product.type == 'combo' or product.has_configurable_attributes or product.product_variant_count &gt; 1 or product.optional_product_ids"/>
         <t t-set="ab_card_can_quick_add"
-           t-value="ab_card_variant and not ab_card_requires_configuration and not ab_card_is_sold_out and not website.prevent_zero_price_sale and product._website_show_quick_add()"/>
+           t-value="ab_card_variant and not ab_card_requires_configuration and not ab_card_is_sold_out and not website.prevent_zero_price_sale and (ab_card_skip_stock_check or product._website_show_quick_add())"/>
         <t t-set="ab_card_image_field" t-value="product._ab_storefront_has_real_image() and (product.image_512 and 'image_512' or product.image_1920 and 'image_1920') or False"/>
         <form t-attf-class="oe_product_cart ab-storefront-product-card d-flex flex-column #{ab_card_can_quick_add and 'ab-storefront-product-card-available' or ''} #{ab_card_is_sold_out and 'ab-storefront-product-card-unavailable' or ''} #{ab_card_requires_configuration and 'ab-storefront-product-card-configurable' or ''}"
               role="article"

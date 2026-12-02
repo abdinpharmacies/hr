@@ -197,6 +197,14 @@ class TestStorefrontCatalogCache(TransactionCase):
                 if page == 5:
                     self.assertEqual(current.qcontext["pager"]["pages"][-1]["num"], "9+")
 
+    def test_bounded_shop_does_not_filter_stock(self):
+        with patch.object(
+            AbEcommerceStorefrontShop, "_ab_storefront_available_products",
+            side_effect=AssertionError("shop filtered stock"),
+        ):
+            response = self.render()
+        self.assertTrue(response.qcontext["products"])
+
     def test_default_shop_reuses_price_range(self):
         self.env.ref("website_sale.filter_products_price").active = True
         with patch.object(
@@ -341,7 +349,7 @@ class TestStorefrontCatalogCache(TransactionCase):
             "date_from": yesterday, "date_to": tomorrow,
         })
         response = self.render(params={
-            "deal": "today", "include_oos": "1", "search": "Today filter",
+            "deal": "today", "search": "Today filter",
         }, pricelist_id=pricelist.id)
         shown = response.qcontext["products"]
         self.assertIn(products[0], shown)
@@ -350,7 +358,7 @@ class TestStorefrontCatalogCache(TransactionCase):
         self.assertIn(products[3], shown)
         self.assertIn(products[4], shown)
 
-    def test_live_prices_and_availability_are_not_cached(self):
+    def test_live_prices_are_not_cached_and_shop_cards_skip_stock(self):
         product = self.env["product.template"].create({
             "name": "Catalog freshness fixture", "sale_ok": True, "is_published": True,
             "website_id": self.website.id, "list_price": 17,
@@ -363,29 +371,27 @@ class TestStorefrontCatalogCache(TransactionCase):
             "X-Ab-Catalog-Known": ','.join(initial.xpath("//*[@data-ab-catalog-key]/@data-ab-catalog-key")),
         }
         product.list_price = 29
-        with patch.object(type(self.env["product.product"]), "_is_sold_out", return_value=True):
+        with patch.object(type(self.env["product.product"]), "_is_sold_out", side_effect=AssertionError("shop checked stock")):
             refreshed = html.fromstring(self.render(params=params, headers=headers).get_json()["grid"])
         price_path = "//*[contains(@class,'ab-storefront-sale-price')]//text()"
         self.assertNotEqual(initial.xpath(price_path), refreshed.xpath(price_path))
-        self.assertTrue(refreshed.xpath("//*[contains(@class,'ab-storefront-product-card-unavailable')]"))
-        self.assertFalse(refreshed.xpath("//input[@name='add_qty']"))
+        self.assertFalse(refreshed.xpath("//*[contains(@class,'ab-storefront-product-card-unavailable')]"))
+        self.assertTrue(refreshed.xpath("//input[@name='add_qty']"))
 
-    def test_search_keeps_matching_sold_out_product_and_full_category_navigation(self):
+    def test_search_keeps_matching_product_and_full_category_navigation(self):
         product = self.env["product.template"].create({
             "name": "NOW ULTRA OMEGA-3 CAP", "sale_ok": True, "is_published": True,
             "website_id": self.website.id, "list_price": 2100,
         })
-        with patch.object(AbEcommerceStorefrontShop, "_ab_storefront_available_products", return_value=product.browse()):
+        with patch.object(AbEcommerceStorefrontShop, "_ab_storefront_available_products", side_effect=AssertionError("shop filtered stock")):
             response = self.render(params={"search": product.name})
             self.assertIn(product.id, response.qcontext["products"].ids)
-            self.assertTrue(response.qcontext["ab_storefront_include_oos"])
             self.assertEqual(
                 response.qcontext["categories"].ids,
                 self.public._ab_storefront_categories(limit=None).ids,
             )
             filtered = self.render(params={"search": product.name, "include_oos": "0"})
-            self.assertNotIn(product.id, filtered.qcontext["products"].ids)
-            self.assertFalse(filtered.qcontext["ab_storefront_include_oos"])
+            self.assertIn(product.id, filtered.qcontext["products"].ids)
 
 
 @tagged("post_install", "-at_install")

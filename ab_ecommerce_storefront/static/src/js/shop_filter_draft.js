@@ -33,8 +33,6 @@
             const selectedDeals = new Set((url.searchParams.get("deal") || "").split(","));
             const selectedBrand = url.searchParams.get("brand") || "";
             const selectedNeed = url.searchParams.get("need") || "";
-            const selection = url.searchParams.get("include_oos");
-            const includeOutOfStock = selection === "1" || (url.searchParams.has("search") && selection !== "0");
             const hasFilters = FILTER_PARAMS.some((name) => url.searchParams.has(name));
 
             for (const link of dialog.querySelectorAll("[data-ab-deal]")) {
@@ -59,10 +57,6 @@
                 } else {
                     link.removeAttribute("aria-current");
                 }
-            }
-            for (const link of dialog.querySelectorAll("[data-ab-include-oos]")) {
-                link.classList.toggle("active", includeOutOfStock);
-                link.setAttribute("aria-pressed", String(includeOutOfStock));
             }
             for (const link of dialog.querySelectorAll(".ab-storefront-side-category-link[href]")) {
                 const active = new URL(link.href).pathname === url.pathname;
@@ -193,12 +187,6 @@
                     params.set("brand", link.dataset.abBrand);
                 } else {
                     params.delete("brand");
-                }
-            } else if (link.hasAttribute("data-ab-include-oos")) {
-                if (params.get("include_oos") === "1" || (params.has("search") && params.get("include_oos") !== "0")) {
-                    params.set("include_oos", "0");
-                } else {
-                    params.set("include_oos", "1");
                 }
             } else if (link.matches(".ab-storefront-filter-clear, .ab-storefront-filter-dialog-actions a")) {
                 FILTER_PARAMS.forEach((name) => params.delete(name));

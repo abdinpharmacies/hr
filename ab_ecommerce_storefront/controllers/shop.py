@@ -65,10 +65,6 @@ class AbEcommerceStorefrontShop(WebsiteSale):
         products = values['products']
         products.fetch(['public_categ_ids'])
         products.public_categ_ids.fetch(['name'])
-        variants_sudo = request.env["product.product"].sudo().browse([
-            variant.id for variant in values["product_variants"].values() if variant
-        ])
-        request.website._ab_prefetch_catalog_card_stock(variants_sudo)
         cached_price = bool(request.httprequest.environ.get("ab_storefront_cached_price"))
         result["ab_lazy_price_filter"] = False
         result.update(self._ab_storefront_price_range_values(values, cached=cached_price))
@@ -88,12 +84,7 @@ class AbEcommerceStorefrontShop(WebsiteSale):
                           if deal in (selected_deals ^ {key})) or None
             for key in ('discount', 'coupon', 'today')
         }
-        result['ab_storefront_include_oos'] = self._ab_storefront_include_oos(values.get('search'))
         return result
-
-    def _ab_storefront_include_oos(self, search):
-        selection = request.params.get('include_oos')
-        return selection == '1' or (bool(search) and selection != '0')
 
     def _get_search_options(self, *args, **kwargs):
         options = super()._get_search_options(*args, **kwargs)
@@ -116,35 +107,19 @@ class AbEcommerceStorefrontShop(WebsiteSale):
                 current_page = int(path.rsplit("/page/", 1)[-1]) if "/page/" in path else 1
                 visible_page_count = current_page + 3
                 target_count = page_size * visible_page_count + 1
-                available_ids = []
-                offset = 0
-                exhausted = False
-                while offset < 4096 and len(available_ids) < target_count:
-                    limit = min(128, target_count - len(available_ids), 4096 - offset)
-                    candidates = products_model.search(
-                        domain, offset=offset, limit=limit, order=detail.get("order", order),
-                    )
-                    if not candidates:
-                        exhausted = True
-                        break
-                    offset += len(candidates)
-                    available_ids.extend(self._ab_storefront_available_products(candidates, website).ids)
-                    if len(candidates) < limit:
-                        exhausted = True
-                        break
-                if len(available_ids) >= target_count or exhausted:
-                    more_pages = len(available_ids) >= target_count
-                    request.httprequest.environ["ab_storefront_bounded_more"] = more_pages
-                    selected_ids = available_ids[:page_size * visible_page_count]
-                    products = products_model.browse(selected_ids)
-                    return False, len(selected_ids) + int(more_pages), products
+                products = products_model.search(
+                    domain, limit=target_count, order=detail.get("order", order),
+                )
+                more_pages = len(products) >= target_count
+                request.httprequest.environ["ab_storefront_bounded_more"] = more_pages
+                selected_products = products[:page_size * visible_page_count]
+                return False, len(selected_products) + int(more_pages), selected_products
         deals = self._ab_storefront_deals()
         if 'discount' in deals or 'today' in deals:
             request.env.cr.execute("SET LOCAL jit = off")
         fuzzy_search_term, _product_count, products = super()._shop_lookup_products(
             options, post, search, website
         )
-        include_oos = self._ab_storefront_include_oos(search)
         if deals:
             matching_ids = set()
             if 'coupon' in deals:
@@ -179,8 +154,6 @@ class AbEcommerceStorefrontShop(WebsiteSale):
             ))
         if deals:
             products = products.filtered(lambda product: product.id in matching_ids)
-        if not include_oos:
-            products = self._ab_storefront_available_products(products, website)
         return fuzzy_search_term, len(products), products
 
     def _ab_storefront_available_products(self, products, website):
@@ -284,7 +257,6 @@ class AbEcommerceStorefrontShop(WebsiteSale):
         values['need'] = request.params.get('need') or None
         values['brand'] = self._ab_storefront_brand_id() or None
         values['deal'] = ','.join(self._ab_storefront_deals()) or None
-        values['include_oos'] = request.params.get('include_oos') or None
         return values
 
     def _ab_storefront_brand_id(self):

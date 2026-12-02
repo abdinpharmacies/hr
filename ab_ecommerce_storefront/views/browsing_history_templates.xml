@@ -12,6 +12,7 @@
                 <t t-set="ab_card_is_wishlisted_override"
                    t-value="ab_card_variants.get(product.id) and ab_card_variants[product.id].id in ab_card_wishlist_product_ids"/>
                 <t t-set="ab_card_history_actions" t-value="True"/>
+                <t t-set="ab_card_skip_stock_check" t-value="False"/>
                 <t t-call="ab_ecommerce_storefront.product_card"/>
             </div>
         </t>

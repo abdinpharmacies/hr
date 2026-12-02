@@ -131,17 +131,7 @@
                     </a>
                 </div>
             </section>
-            <section class="ab-storefront-extra-filter-section" aria-label="Availability">
-                <h2>Availability</h2>
-                <a t-att-href="keep(include_oos='0' if ab_storefront_include_oos and search else None if ab_storefront_include_oos else '1')"
-                   data-ab-include-oos=""
-                   t-attf-class="ab-storefront-filter-choice ab-storefront-filter-toggle #{'active' if ab_storefront_include_oos else ''}"
-                   t-att-aria-pressed="'true' if ab_storefront_include_oos else 'false'">
-                    <span class="ab-storefront-filter-checkbox" aria-hidden="true"/>
-                    <span>Include Out of Stock</span>
-                </a>
-            </section>
-            <a t-if="ab_storefront_brand_id or ab_storefront_deals or ab_storefront_include_oos or ab_shop_need"
+            <a t-if="ab_storefront_brand_id or ab_storefront_deals or ab_shop_need"
                t-att-href="keep(attribute_values=0, tags=0, min_price=0, max_price=0, brand=None, deal=None, include_oos=None, need=None)"
                class="ab-storefront-filter-clear">Clear all filters</a>
         </div>
@@ -214,7 +204,7 @@
             <t t-set="isOffcanvas" t-value="False"/>
         </xpath>
         <xpath expr="//aside[@id='products_grid_before']//div[contains(@t-if, 'attrib_values or tags')]" position="attributes">
-            <attribute name="t-if">attrib_values or tags or (show_price_filter and isFilteringByPrice) or ab_storefront_brand_id or ab_storefront_deals or ab_storefront_include_oos or ab_shop_need</attribute>
+            <attribute name="t-if">attrib_values or tags or (show_price_filter and isFilteringByPrice) or ab_storefront_brand_id or ab_storefront_deals or ab_shop_need</attribute>
         </xpath>
         <xpath expr="//aside[@id='products_grid_before']//a[contains(@t-att-href, 'attribute_values=0')]" position="attributes">
             <attribute name="t-att-href">keep(attribute_values=0, tags=0, min_price=0, max_price=0, brand=None, deal=None, include_oos=None, need=None)</attribute>
@@ -280,8 +270,8 @@
         </xpath>
         <xpath expr="//div[hasclass('offcanvas-body') and hasclass('border-top')]/a[contains(@t-att-href, 'attribute_values=0')]" position="attributes">
             <attribute name="t-att-href">keep(attribute_values=0, tags=0, min_price=0, max_price=0, brand=None, deal=None, include_oos=None, need=None)</attribute>
-            <attribute name="t-attf-class">btn btn-{{navClass}} d-flex py-1 mb-2 {{(not attrib_values and not isFilteringByPrice and not tags and not ab_storefront_brand_id and not ab_storefront_deals and not ab_storefront_include_oos and not ab_shop_need) and 'disabled' }}</attribute>
-            <attribute name="t-att-aria-disabled">(not attrib_values and not isFilteringByPrice and not tags and not ab_storefront_brand_id and not ab_storefront_deals and not ab_storefront_include_oos and not ab_shop_need) and 'true' or 'false'</attribute>
+            <attribute name="t-attf-class">btn btn-{{navClass}} d-flex py-1 mb-2 {{(not attrib_values and not isFilteringByPrice and not tags and not ab_storefront_brand_id and not ab_storefront_deals and not ab_shop_need) and 'disabled' }}</attribute>
+            <attribute name="t-att-aria-disabled">(not attrib_values and not isFilteringByPrice and not tags and not ab_storefront_brand_id and not ab_storefront_deals and not ab_shop_need) and 'true' or 'false'</attribute>
         </xpath>
     </template>
 
@@ -297,6 +287,7 @@
             <t t-set="ab_card_is_wishlisted_override"
                t-value="ab_shop_variant and ab_shop_variant.id in ab_card_wishlist_product_ids"/>
             <t t-set="ab_card_history_actions" t-value="False"/>
+            <t t-set="ab_card_skip_stock_check" t-value="True"/>
             <t t-call="ab_ecommerce_storefront.product_card"/>
         </xpath>
     </template>
