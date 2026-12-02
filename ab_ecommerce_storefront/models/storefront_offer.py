@@ -335,7 +335,7 @@ class StorefrontOffer(models.Model):
         return _(
             "Choose %(quantity)s items · %(rate)s%% off %(discounted)s",
             quantity=self.sheet_group_qty if self.offer_type == "sheet" else self.buy_qty + self.gift_qty,
-            rate=f"{self.sheet_rate if self.offer_type == 'sheet' else self.second_discount_rate:g}",
+            rate=f"{self.sheet_rate:g}" if self.offer_type == "sheet" else self.second_discount_rate,
             discounted=self.sheet_discount_qty if self.offer_type == "sheet" else self.gift_qty,
         )
 
