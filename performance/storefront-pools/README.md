@@ -42,3 +42,7 @@ location = /.well-known/ab-worker-pool-lab {
 في التشغيل المشترك غيّر وجهة كل قراءات الكتالوج في `map` إلى `storefront_purchase` وشغّل هذا المستمع بخمسة عمال HTTP. في التشغيل المقسّم استخدم `map` الأصلي ومستمعي الكتالوج والشراء. نفّذ `PROFILE=smoke` قبل الحمل، ثم شغّل `k6 run --no-usage-report --out json=/tmp/storefront-pools-raw.json performance/storefront-pools/checkout-under-catalog.js` بمتغيرات التجربة. اختر مسارات نتائج مختلفة لكل تشغيل.
 
 استخدم `WORKLOAD=priority` لقياس `/shop/category` و`/shop/category?deal=discount` بشكل مستقل باللغتين والتحقق من حالة فلتر الخصومات. مجموعة الكتالوج تستقبل المسارين، وNginx يمرر الاستعلام إلى Odoo. الوضع الافتراضي `WORKLOAD=browse` يقيس الكتالوج والبحث وصفحة المنتج.
+
+مع `WORKLOAD=priority`، استخدم `NAVIGATION=links` لقياس الجلسات التي اختارت لغتها. في نسخة الاختبار تستخدم العربية `/shop/category` والإنجليزية `/en/shop/category`، وفحص التوجيه يتأكد إن استجابة الصفحتين خرجت من الرابط النهائي. `NAVIGATION=entry` هو الافتراضي ويشمل تحويلات الدخول المستخدمة في القياسات السابقة.
+
+يستخدم الحمل `USERS=50` افتراضيًا، منهم 45 للتصفح و5 للسلة وإتمام الشراء. شغّل `USERS=100` بعد اجتياز الـ50 حدود زمن صفحتَي الأولوية وفحوص السلة والحجز، مع توزيع 90 للتصفح و10 للشراء.
