@@ -286,3 +286,28 @@ msgstr "اسم الوحدة المسجلة"
 #: code:addons/ab_purchase/models/purchase_unit.py:0
 msgid "Select an active unit from the product unit category."
 msgstr "اختر وحدة نشطة من فئة وحدات قياس الصنف."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_line.py:0
+msgid ""
+"Purchase line %(line)s for %(product)s has no valid recorded unit "
+"conversion."
+msgstr ""
+"لا يوجد معامل تحويل وحدة صالح مسجّل في سطر الشراء %(line)s للصنف "
+"%(product)s."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_line.py:0
+msgid ""
+"%(reason)s Enter the selling and purchase prices for the selected unit."
+msgstr "%(reason)s أدخل سعر البيع وسعر الشراء للوحدة المحددة."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/purchase_unit.py:0
+msgid ""
+"Set a positive conversion factor for %(unit)s on %(product)s before "
+"purchasing."
+msgstr "حدّد معامل تحويل موجبًا للوحدة %(unit)s للصنف %(product)s قبل الشراء."

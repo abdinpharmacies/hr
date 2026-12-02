@@ -1,3 +1,5 @@
+from math import isfinite
+
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 
@@ -10,6 +12,12 @@ class PurchaseProduct(models.Model):
         units = self.uom_category_id.uom_ids.filtered('active')
         if len(unit) != 1 or unit not in units:
             raise ValidationError(_("Select an active unit from the product unit category."))
+        box = self.env['ab_product_source']._batch_box_unit(self)
+        for basis_unit in unit | box | self.unit_s_id | self.unit_m_id:
+            if not isfinite(basis_unit.factor) or basis_unit.factor <= 0:
+                raise ValidationError(_(
+                    "Set a positive conversion factor for %(unit)s on %(product)s before purchasing.",
+                    unit=basis_unit.display_name, product=self.display_name))
         return unit
 
 

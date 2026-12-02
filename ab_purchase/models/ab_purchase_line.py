@@ -1,3 +1,5 @@
+from math import isfinite
+
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 
@@ -48,16 +50,15 @@ class AbdinPurchaseDetails(models.Model):
                 self.purchase_uom_id = False
                 self.price = self.purchase_price = 0.0
                 return {'warning': {'title': _('Purchase Unit'), 'message': str(error)}}
-            self._on_change_product_id()
+            return self._on_change_product_id()
 
     @api.onchange('purchase_uom_id')
     def _onchange_purchase_unit(self):
         if self.product_id and self.purchase_uom_id:
             stock = self.product_id._purchase_stock_unit(self.purchase_uom_id)
-            if not self.uom_id:
+            if not self.uom_id or not isfinite(self.uom_id.factor) or self.uom_id.factor <= 0:
                 self.uom_id = stock
-                self._on_change_product_id()
-                return
+                return self._on_change_product_id()
             if self.uom_id != stock:
                 ratio = stock.factor / self.uom_id.factor
                 self.price *= ratio
@@ -127,6 +128,16 @@ class AbdinPurchaseDetails(models.Model):
             rec.notice_qty = 0.0  # f"{rounded_notice_qty} {notice_type}"
             rec.net_qty = 0.0  # purchase_qty + total_notice_qty
 
+    def _price_ratio_to_purchase_unit(self, unit):
+        self.ensure_one()
+        if not all(isfinite(factor) and factor > 0 for factor in
+                   (self.basis_box_factor, self.basis_unit_factor)):
+            raise ValidationError(_(
+                "Purchase line %(line)s for %(product)s has no valid recorded unit conversion.",
+                line=self.id, product=self.product_id.display_name))
+        box = self.source_id._batch_box_unit(self.product_id)
+        return (unit.factor / box.factor) * (self.basis_box_factor / self.basis_unit_factor)
+
     @api.onchange("supplier_id")
     def _on_change_product_id(self):
         if self.product_id and self.purchase_uom_id:
@@ -140,18 +151,16 @@ class AbdinPurchaseDetails(models.Model):
                 domain = [("product_id", "=", self.product_id.id)]
                 product_last_purchase = self.search(domain, order="create_date desc", limit=1)
             if product_last_purchase:
-                ratio = (self.uom_id.factor / self.env['ab_product_source']._batch_box_unit(self.product_id).factor
-                         * product_last_purchase.basis_box_factor / product_last_purchase.basis_unit_factor)
-                self.update(
-                    {
-                        "price": product_last_purchase.price * ratio,
-                        "purchase_price": product_last_purchase.purchase_price * ratio,
-                        "taxes_ids": (
-                                product_last_purchase.taxes_ids
-                                or self.env.ref("ab_taxes.ab_tax_exempt")
-                        ),
-                    }
-                )
+                self.taxes_ids = product_last_purchase.taxes_ids or self.env.ref("ab_taxes.ab_tax_exempt")
+                try:
+                    ratio = product_last_purchase._price_ratio_to_purchase_unit(self.uom_id)
+                except ValidationError as error:
+                    self.price = self.purchase_price = 0.0
+                    return {'warning': {'title': _('Purchase Unit'), 'message': _(
+                        "%(reason)s Enter the selling and purchase prices for the selected unit.",
+                        reason=str(error))}}
+                self.price = product_last_purchase.price * ratio
+                self.purchase_price = product_last_purchase.purchase_price * ratio
 
     def _purchase_unit_values(self, values):
         source = self.env['ab_product_source'].browse(values.get('source_id')) if values.get('source_id') else self.source_id
@@ -218,8 +227,7 @@ class AbdinPurchaseDetails(models.Model):
                 if (unit_vals['uom_id'] != line.uom_id.id and
                         vals.get('product_id', line.product_id.id) == line.product_id.id):
                     new_unit = self.env['ab_product_uom'].browse(unit_vals['uom_id'])
-                    box = line.source_id._batch_box_unit(line.product_id)
-                    ratio = new_unit.factor / box.factor * line.basis_box_factor / line.basis_unit_factor
+                    ratio = line._price_ratio_to_purchase_unit(new_unit)
                     unit_vals.setdefault('price', line.price * ratio)
                     unit_vals.setdefault('purchase_price', line.purchase_price * ratio)
                 # Delegated field inverses run one at a time. The stock unit and
