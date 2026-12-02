@@ -3,16 +3,7 @@ from odoo.exceptions import ValidationError
 from odoo.tools.translate import _
 
 
-_APPLY_CAPABLE_MODES = {"mirror_sync", "business_model"}
 _SOURCE_AUDIT_FIELDS = {"create_uid", "create_date", "write_uid", "write_date"}
-_AUTO_FEEDER_PROFILE_FIELDS = {
-    "active",
-    "allow_placeholder_creation",
-    "apply_mode",
-    "auto_apply",
-    "source_model_name",
-    "target_model_name",
-}
 _TARGET_META_FIELDS = {
     "id",
     "db_serial",
@@ -63,10 +54,10 @@ class AbOdooSyncApplyProfile(models.Model):
         copy=True,
     )
     auto_apply = fields.Boolean(
-        string="Automatically Queue Apply",
+        string="Apply on Receipt",
         default=False,
-        help="Store all valid uploads directly. Automatically create apply jobs only while enabled. "
-             "Reapply Mapping runs immediately even when this switch is disabled.",
+        help="Apply new uploads and updates immediately when enabled. "
+             "Previously received uploads can only be reapplied manually.",
     )
     auto_generated = fields.Boolean(
         string="Automatically Generated",
@@ -223,29 +214,6 @@ class AbOdooSyncApplyProfile(models.Model):
         )
         return any(set(row[0] or []) == {"db_serial", "rec_id"} for row in self.env.cr.fetchall())
 
-    def _queue_auto_upload_apply_feeders(self):
-        if self.env.context.get("skip_sync_apply_feeders"):
-            return 0
-        self = self.filtered(lambda profile: profile.active and profile.auto_apply)
-        service = self.env["ab_odoo_sync_service"].sudo()
-        partial_uploads = self.env["ab_odoo_sync_upload_record"].sudo().search(
-            [
-                ("apply_profile_id", "in", self.ids),
-                ("status", "=", "partially_applied"),
-                ("active", "=", True),
-            ]
-        )
-        partial_uploads.write(
-            {
-                "status": "pending",
-                "error_message": False,
-            }
-        )
-        queued = 0
-        for profile in self.sudo():
-            queued += service.queue_upload_apply_feeder(profile)
-        return queued
-
     @api.model_create_multi
     def create(self, vals_list):
         profile_ids = []
@@ -268,17 +236,11 @@ class AbOdooSyncApplyProfile(models.Model):
                 profile_ids.append(existing.id)
             else:
                 profile_ids.extend(super().create([vals]).ids)
-        profiles = self.browse(profile_ids)
-        profiles._queue_auto_upload_apply_feeders()
-        return profiles
+        return self.browse(profile_ids)
 
     def write(self, vals):
-        should_queue = bool(_AUTO_FEEDER_PROFILE_FIELDS.intersection(vals))
         if "target_model_name" in vals:
-            result = super().write(vals)
-            if should_queue:
-                self._queue_auto_upload_apply_feeders()
-            return result
+            return super().write(vals)
 
         for profile in self:
             source_model_name = vals.get("source_model_name", profile.source_model_name)
@@ -290,8 +252,6 @@ class AbOdooSyncApplyProfile(models.Model):
                     apply_mode,
                 )
             super(AbOdooSyncApplyProfile, profile).write(write_vals)
-        if should_queue:
-            self._queue_auto_upload_apply_feeders()
         return True
 
     @api.model
@@ -516,21 +476,6 @@ class AbOdooSyncApplyProfile(models.Model):
             "success" if created else "warning",
         )
 
-    def action_queue_pending_uploads(self):
-        queued = 0
-        service = self.env["ab_odoo_sync_service"].sudo()
-        for profile in self.sorted("sequence"):
-            queued += service.queue_upload_apply_feeder(profile, manual=True)
-        return self._notification(
-            _("Odoo Sync Mapping"),
-            _("Queued pending upload feeder(s) for %(count)s profile(s).")
-            % {"count": queued},
-            "success" if queued else "warning",
-        )
-
-    def action_apply_pending(self):
-        return self.action_queue_pending_uploads()
-
     @api.model
     def _notification(self, title, message, notification_type):
         return {
@@ -645,15 +590,6 @@ class AbOdooSyncFieldMapping(models.Model):
                 self.sudo().create(vals)
         return True
 
-    def _queue_auto_upload_apply_feeders_for_profiles(self, profiles):
-        profiles.filtered(
-            lambda profile: (
-                profile.active
-                and profile.auto_apply
-                and profile.apply_mode in _APPLY_CAPABLE_MODES
-            )
-        )._queue_auto_upload_apply_feeders()
-
     @api.model_create_multi
     def create(self, vals_list):
         mapping_ids = []
@@ -672,22 +608,7 @@ class AbOdooSyncFieldMapping(models.Model):
                 mapping_ids.append(existing.id)
             else:
                 mapping_ids.extend(super().create([vals]).ids)
-        mappings = self.browse(mapping_ids)
-        self._queue_auto_upload_apply_feeders_for_profiles(mappings.mapped("profile_id"))
-        return mappings
-
-    def write(self, vals):
-        profiles = self.mapped("profile_id")
-        result = super().write(vals)
-        profiles |= self.mapped("profile_id")
-        self._queue_auto_upload_apply_feeders_for_profiles(profiles)
-        return result
-
-    def unlink(self):
-        profiles = self.mapped("profile_id")
-        result = super().unlink()
-        self._queue_auto_upload_apply_feeders_for_profiles(profiles)
-        return result
+        return self.browse(mapping_ids)
 
     @api.constrains(
         "source_field_name",

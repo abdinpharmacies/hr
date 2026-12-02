@@ -1,40 +1,43 @@
 # Direct branch uploads
 
-Authenticated `/ab_odoo_sync/upload` requests store valid rows directly in
-`ab_odoo_sync_upload_record` before acknowledging delivery. Each branch, source
-model, and source record ID has one row containing its highest received revision.
-Newer revisions replace the payload and invalidate older queued application
-generations. Identical retries and older revisions do not reset application state.
+Authenticated `/ab_odoo_sync/upload` requests store valid rows in
+`ab_odoo_sync_upload_record`, then apply eligible rows in the same request before
+acknowledging delivery. Each branch, source model, and source record ID has one
+row containing its highest received revision. Newer revisions replace the
+payload. Identical retries and older revisions do not trigger mapping or reset
+application state.
 Conflicting content for the same revision or detectable reuse of a current event
 UUID is rejected. Historical event IDs are not retained after replacement.
 
-Missing target models or mapping profiles do not block delivery: uploads remain
-Pending Mapping. Inactive profiles behave as missing profiles. Valid uploads for
-disabled profiles remain Pending; Raw Only and Ignore retain existing handling.
+Without an active profile, uploads remain Pending Mapping. With an active
+mapping profile but **Apply on Receipt** disabled, uploads remain Pending.
+Raw Only and Ignore retain existing handling.
 Malformed rows, protected models, and mismatched branch identities are rejected
 individually so the sender retains them for correction and retry.
 
-The response shape is unchanged. `accepted` includes stored rows and unchanged
-retries/older revisions; `ignored` counts unchanged rows. `failed` and indexed
-`errors` describe rejected delivery rows, not mapping failures. `queued` now
-counts apply jobs. Storage or commit failures return HTTP 503 without an
-acknowledgement; invalid envelopes return HTTP 400. Concurrent storage conflicts
-retry delivery rather than acknowledging unstored data. Normal branch senders
-need no protocol changes.
+The response shape is unchanged. `accepted` includes stored rows even if mapping
+fails, as well as unchanged retries and older revisions; `ignored` counts
+unchanged rows. `failed` and indexed `errors` describe rejected delivery rows,
+not mapping failures. The legacy `queued` counter is always `0`. Storage or
+commit failures return HTTP 503 without an acknowledgement; invalid envelopes
+return HTTP 400. No branch sender changes are required.
 
-**Automatically Queue Apply** controls automatic application jobs only. Valid
-uploads are always stored. Only active Mirror Sync Model or Business Model
-profiles with this switch enabled create apply jobs. A non-database scheduling
-failure leaves the stored upload pending with a retry message; a database failure
-rolls back delivery. Existing apply feeders and Queue Apply/Replay Failed can
-retry stored uploads. No profile is automatically created while accepting rows.
+**Apply on Receipt** controls immediate mapping for active Mirror Sync Model or
+Business Model profiles and keeps the existing profile settings. Each mapping
+attempt has its own savepoint. If it fails, the target changes from that attempt
+are rolled back and **Received Uploads** shows **Failed** and the error message.
+The raw payload and successful mappings of other rows are retained. There is no
+report apply cron, background job, or automatic retry. Saving a profile or field
+mapping does not reprocess older uploads. Create missing profiles explicitly.
 
-**Reapply Mapping** runs immediately without jobs, even with automatic queuing
-disabled. It uses the current active apply-capable profile, mappings, and per-upload
+**Reapply Mapping** runs immediately, even with **Apply on Receipt** disabled.
+It uses the current active apply-capable profile, mappings, and per-upload
 overrides. Successful selected records are retained when another fails; the
 notification reports applied, partial, failed, and busy/skipped totals. Busy records
 can be retried. Large selections take longer, and request-level failures can roll
-back the request. No per-record commits or background fallback are used.
+back the request. No per-record commits or background fallback are used. For
+large or relationship-heavy uploads, check batch timings against the branch HTTP
+timeout (60 seconds by default) and reduce the branch batch size if needed.
 
 On passive reporting targets with Odoo access logging disabled, source
 `create_uid`, `create_date`, `write_uid`, and `write_date` can be mapped as stored
@@ -72,7 +75,11 @@ any receipt data. Finish any manual preservation before upgrading. Other upload
 records, mapping settings, identities, and business tables are retained. No
 automatic vacuum, retention task, or historical replay is added.
 
-Deployment: prepare a database backup, stop intake and job workers, and upgrade
-only `ab_odoo_sync_mapping`. Preserve the runner's previous stopped state when
-restarting Odoo. Verify direct delivery, model/table removal, and queue policy.
-Do not run `-u base` or bulk replay the backlog as part of deployment.
+Deployment: prepare a report database backup, pause intake and any report job
+workers, and upgrade only `ab_odoo_sync_mapping`. The upgrade removes the old
+mapping cron, cancels outstanding jobs for the two retired mapping methods if
+the queue addon is installed, and moves **Queued** uploads to **Pending**
+without applying them. Use **Reapply Mapping** for the records you choose to
+replay. Do not uninstall `queue_job` if other addons use it, and do not enable
+the retired report cron through older setup instructions. Branch-side delivery
+is unchanged. Do not run `-u base` or bulk replay as part of deployment.

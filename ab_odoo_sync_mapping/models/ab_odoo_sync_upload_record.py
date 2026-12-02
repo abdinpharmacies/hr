@@ -5,7 +5,6 @@ import uuid
 
 from odoo import api, fields, models
 from psycopg2 import OperationalError
-from odoo.addons.queue_job.exception import RetryableJobError
 from odoo.exceptions import UserError
 from odoo.tools.translate import _
 
@@ -67,7 +66,6 @@ class AbOdooSyncUploadRecord(models.Model):
         selection=[
             ("pending_mapping", "Pending Mapping"),
             ("pending", "Pending"),
-            ("queued", "Queued"),
             ("applied", "Applied"),
             ("partially_applied", "Partially Applied"),
             ("failed", "Failed"),
@@ -82,16 +80,8 @@ class AbOdooSyncUploadRecord(models.Model):
     skipped_fields_json = fields.Json(string="Skipped Fields", default=list, readonly=True)
     error_message = fields.Text(string="Error Message", readonly=True)
     received_at = fields.Datetime(string="Received At", default=fields.Datetime.now, readonly=True)
-    queued_at = fields.Datetime(string="Queued At", readonly=True)
     applied_at = fields.Datetime(string="Applied At", readonly=True)
     attempt_count = fields.Integer(string="Attempt Count", default=0, readonly=True)
-    apply_generation = fields.Integer(
-        string="Apply Generation",
-        default=0,
-        readonly=True,
-        index=True,
-        help="Prevents an obsolete queued job from overwriting a newer manual reapplication.",
-    )
     override_mapping_ids = fields.One2many(
         "ab_odoo_sync_upload_field_override",
         "upload_record_id",
@@ -203,9 +193,10 @@ class AbOdooSyncUploadRecord(models.Model):
             "apply_profile_id": profile.id if profile else False,
             "status": status,
             "skipped_fields_json": [],
-            "error_message": False,
+            "error_message": False if profile else _(
+                "No active apply profile exists for source model %(model)s."
+            ) % {"model": model_name},
             "received_at": fields.Datetime.now(),
-            "queued_at": False,
             "applied_at": False,
             "active": True,
         }
@@ -239,7 +230,7 @@ class AbOdooSyncUploadRecord(models.Model):
                 return record, False
             if source_revision < record.source_revision:
                 return record, False
-            vals.update({"apply_generation": record.apply_generation + 1, "attempt_count": 0})
+            vals["attempt_count"] = 0
             record.write(vals)
             return record, True
 
@@ -252,118 +243,12 @@ class AbOdooSyncUploadRecord(models.Model):
         )
         return self.sudo().create(vals), True
 
-    def _set_profile_handling(self, profile):
-        self.ensure_one()
-        vals = {
-            "apply_profile_id": profile.id,
-            "target_model_name": profile.target_model_name or self.target_model_from_source(self.model_name),
-            "error_message": False,
-        }
-        if profile.apply_mode == "raw_only":
-            vals.update({"status": "raw_only", "applied_at": fields.Datetime.now()})
-        elif profile.apply_mode == "ignore":
-            vals.update({"status": "not_sync", "applied_at": fields.Datetime.now()})
-        elif self.status in {"pending_mapping", "raw_only", "not_sync"}:
-            vals["status"] = "pending"
-        self.sudo().write(vals)
-
-    def _queue_identity_key(self, apply_generation):
-        self.ensure_one()
-        return f"ab_odoo_sync_upload_record_apply:{self.id}:{apply_generation}"
-
     @api.model
     def _sync_apply_user(self):
         admin = self.env.ref("base.user_admin", raise_if_not_found=False)
         if admin and admin.active:
             return admin
         return self.env.user
-
-    def _queue_apply_records(self, force=False):
-        queued_count = 0
-        now = fields.Datetime.now()
-        for record in self.sudo().exists():
-            if not self.env["ab_odoo_sync_service"].sudo()._can_queue_upload_model(record.model_name):
-                continue
-            profile = record.apply_profile_id
-            if not profile:
-                profile, pending_error = (
-                    self.env["ab_odoo_sync_service"]
-                    .sudo()
-                    ._ensure_same_name_passive_profile(
-                        record.model_name,
-                        payload=record.payload_json,
-                    )
-                )
-                if profile:
-                    record._set_profile_handling(profile)
-                else:
-                    record.write(
-                        {
-                            "status": "pending_mapping",
-                            "error_message": pending_error or False,
-                        }
-                    )
-                    continue
-            profile = record.apply_profile_id
-            if not profile:
-                record.write(
-                    {
-                        "status": "pending_mapping",
-                        "error_message": False,
-                    }
-                )
-                continue
-            if profile.apply_mode in {"raw_only", "ignore"}:
-                if force:
-                    raise UserError(
-                        _(
-                            "Change apply profile %(profile)s to Mirror Sync Model or Business Model before reapplying."
-                        )
-                        % {"profile": profile.display_name}
-                    )
-                record._set_profile_handling(profile)
-                continue
-            if not force and record.status in {
-                "applied",
-                "partially_applied",
-                "queued",
-                "not_sync",
-                "raw_only",
-            }:
-                continue
-            apply_generation = record.apply_generation + 1
-            record.write(
-                {
-                    "status": "queued",
-                    "queued_at": now,
-                    "error_message": False,
-                    "apply_generation": apply_generation,
-                }
-            )
-            record.with_user(record._sync_apply_user()).with_delay(
-                identity_key=record._queue_identity_key(apply_generation),
-                description=_("Apply uploaded sync record %(record_id)s") % {"record_id": record.id},
-                max_retries=0,
-            ).job_apply_to_target(apply_generation)
-            queued_count += 1
-        return queued_count
-
-    def action_queue_apply(self):
-        queued_count = self._queue_apply_records()
-        return self._notification(
-            _("Odoo Sync Upload"),
-            _("Queued %(count)s upload record(s) for apply.") % {"count": queued_count},
-            "success" if queued_count else "warning",
-        )
-
-    def action_replay_failed(self):
-        records = self.filtered(lambda rec: rec.status == "failed")
-        queued_count = records._queue_apply_records()
-        return self._notification(
-            _("Odoo Sync Upload"),
-            _("Queued %(count)s failed upload record(s) for replay.") % {"count": queued_count},
-            "success" if queued_count else "warning",
-        )
 
     def action_reapply_with_current_mapping(self):
         self.check_access("write")
@@ -395,7 +280,6 @@ class AbOdooSyncUploadRecord(models.Model):
             in {
                 "pending_mapping",
                 "pending",
-                "queued",
                 "failed",
                 "raw_only",
                 "partially_applied",
@@ -887,31 +771,18 @@ class AbOdooSyncUploadRecord(models.Model):
         identity_model.mark_resolved(self, target_model._name, target_res_id)
         return existing
 
-    def job_apply_to_target(self, apply_generation=False):
-        for record in self.sudo().exists():
-            record._apply_to_target(apply_generation=apply_generation)
-
-    def _apply_to_target(self, apply_generation=False, manual=False):
+    def _apply_to_target(self, manual=False):
         self.ensure_one()
-        locked = self.try_lock_for_update(allow_referencing=True, limit=1)
-        if not locked:
-            return "skipped"
-        self = locked
-        self.invalidate_recordset(["apply_generation", "status"])
-        if apply_generation and self.apply_generation != apply_generation:
-            return
-        if not manual and self.status == "not_sync":
-            return
-        if not manual and not self.env["ab_odoo_sync_service"].sudo()._can_queue_upload_model(self.model_name):
-            if self.status == "queued":
-                self.write({"status": "pending", "queued_at": False})
-            return
         if manual:
-            # Invalidate older queued jobs before attempting the manual application.
-            self.write({"apply_generation": self.apply_generation + 1, "queued_at": False})
+            # Intake already holds the row lock from upsert; manual calls must acquire it.
+            locked = self.try_lock_for_update(allow_referencing=True, limit=1)
+            if not locked:
+                return "skipped"
+            self = locked
+            self.invalidate_recordset()
         sync_user = self._sync_apply_user()
         if sync_user and self.env.uid != sync_user.id:
-            self = self.with_user(sync_user)
+            self = self.with_user(sync_user).sudo()
 
         try:
             with self.env.cr.savepoint():
@@ -925,19 +796,24 @@ class AbOdooSyncUploadRecord(models.Model):
                             _("Change apply profile %(profile)s to Mirror Sync Model or Business Model before reapplying.")
                             % {"profile": profile.display_name}
                         )
-                    self._set_profile_handling(profile)
-                if not profile:
-                    self.write({"status": "pending_mapping", "error_message": False})
-                    return
-                if profile.apply_mode in {"raw_only", "ignore"}:
-                    self._set_profile_handling(profile)
-                    return
+                    self.write({
+                        "apply_profile_id": profile.id,
+                        "target_model_name": profile.target_model_name,
+                    })
                 target_model = self._get_target_model()
                 vals, skipped_fields = self._prepare_target_vals(target_model)
                 if profile.apply_mode == "business_model":
                     self._apply_to_business_model(target_model, vals)
                 else:
                     self._apply_to_mirror_model(target_model, vals)
+                status = "partially_applied" if skipped_fields else "applied"
+                self.write({
+                    "status": status,
+                    "attempt_count": self.attempt_count + 1,
+                    "skipped_fields_json": skipped_fields,
+                    "error_message": False,
+                    "applied_at": fields.Datetime.now(),
+                })
         except Exception as ex:
             _logger.exception(
                 "ab_odoo_sync upload apply failed for %s db_serial=%s rec_id=%s",
@@ -953,20 +829,9 @@ class AbOdooSyncUploadRecord(models.Model):
                     "applied_at": fields.Datetime.now(),
                 }
             )
-            if not manual and self.env.context.get("job_uuid"):
-                raise RetryableJobError(str(ex)) from ex
             return "failed"
 
-        self.write(
-            {
-                "status": "partially_applied" if skipped_fields else "applied",
-                "attempt_count": self.attempt_count + 1,
-                "skipped_fields_json": skipped_fields,
-                "error_message": False,
-                "applied_at": fields.Datetime.now(),
-            }
-        )
-        return self.status
+        return status
 
     def unlink(self):
         raise UserError(_("Sync upload records are audit records and cannot be deleted."))

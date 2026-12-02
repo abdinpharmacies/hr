@@ -143,10 +143,8 @@ msgstr "عدد المحاولات"
 msgid "Automatically Generated"
 msgstr "تم إنشاؤه تلقائياً"
 
-#. module: ab_odoo_sync_mapping
-#: model:ir.model.fields,field_description:ab_odoo_sync_mapping.field_ab_odoo_sync_apply_profile__auto_apply
-msgid "Automatically Queue Apply"
-msgstr "إضافة التطبيق إلى قائمة الانتظار"
+#~ msgid "Automatically Queue Apply"
+#~ msgstr "إضافة التطبيق إلى قائمة الانتظار"
 
 #. module: ab_odoo_sync_mapping
 #: model:ir.model.fields.selection,name:ab_odoo_sync_mapping.selection__ab_odoo_sync_apply_profile__apply_mode__business_model
@@ -451,6 +449,7 @@ msgstr "الاسم"
 #. module: ab_odoo_sync_mapping
 #. odoo-python
 #: code:addons/ab_odoo_sync_mapping/models/ab_odoo_sync_upload_record.py:0
+#, python-format
 msgid "No active apply profile exists for source model %(model)s."
 msgstr "لا يوجد ملف تعريف تطبيق نشط لنموذج المصدر %(model)s."
 
@@ -1749,13 +1748,31 @@ msgstr "أعيد استخدام معرف الحدث بمحتوى أو هوية �
 msgid "Source revision was reused with different content."
 msgstr "أعيد استخدام مراجعة المصدر بمحتوى مختلف."
 
-#. module: ab_odoo_sync_mapping
-#: model:ir.model.fields,help:ab_odoo_sync_mapping.field_ab_odoo_sync_apply_profile__auto_apply
-msgid "Store all valid uploads directly. Automatically create apply jobs only while enabled. Reapply Mapping runs immediately even when this switch is disabled."
-msgstr "حفظ جميع البيانات المرفوعة الصالحة مباشرة. يتم إنشاء مهام التطبيق تلقائياً عند التفعيل فقط. تعمل إعادة تطبيق التعيينات فوراً حتى عند تعطيل هذا الخيار."
+#~ msgid "Store all valid uploads directly. Automatically create apply jobs only while enabled. Reapply Mapping runs immediately even when this switch is disabled."
+#~ msgstr "حفظ جميع البيانات المرفوعة الصالحة مباشرة. يتم إنشاء مهام التطبيق تلقائياً عند التفعيل فقط. تعمل إعادة تطبيق التعيينات فوراً حتى عند تعطيل هذا الخيار."
 
 #. module: ab_odoo_sync_mapping
 #: model:ir.model.fields,help:ab_odoo_sync_mapping.field_ab_odoo_sync_field_mapping__sync_enabled
 #: model:ir.model.fields,help:ab_odoo_sync_mapping.field_ab_odoo_sync_upload_field_override__sync_enabled
 msgid "Turn off to ignore this field without partial status. Turn on to select a compatible mapping type automatically."
 msgstr "عطّل الخيار لتجاهل الحقل دون اعتبار التطبيق جزئياً. فعّله لاختيار نوع تعيين متوافق تلقائياً."
+
+#. module: ab_odoo_sync_mapping
+#: model:ir.model.fields,field_description:ab_odoo_sync_mapping.field_ab_odoo_sync_apply_profile__auto_apply
+msgid "Apply on Receipt"
+msgstr "التطبيق عند الاستلام"
+
+#. module: ab_odoo_sync_mapping
+#: model:ir.model.fields,help:ab_odoo_sync_mapping.field_ab_odoo_sync_apply_profile__auto_apply
+msgid "Apply new uploads and updates immediately when enabled. Previously received uploads can only be reapplied manually."
+msgstr "عند التفعيل، تُطبّق السجلات الجديدة والتحديثات فور استلامها. ولا يمكن إعادة تطبيق السجلات المستلمة سابقاً إلا يدوياً."
+
+#. module: ab_odoo_sync_mapping
+#: model_terms:ir.ui.view,arch_db:ab_odoo_sync_mapping.view_ab_odoo_sync_upload_record_list
+msgid "Apply current mappings to the selected uploads. Large selections take longer."
+msgstr "تطبيق التعيينات الحالية على السجلات المحددة. يستغرق تحديد عدد كبير من السجلات وقتاً أطول."
+
+#. module: ab_odoo_sync_mapping
+#: model_terms:ir.ui.view,arch_db:ab_odoo_sync_mapping.view_ab_odoo_sync_upload_record_form
+msgid "Apply current mappings to this upload."
+msgstr "تطبيق التعيينات الحالية على هذا السجل المستلَم."

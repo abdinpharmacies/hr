@@ -153,7 +153,7 @@ class AbOdooSyncMappingController(http.Controller):
                 .sudo()
                 .receive_upload_batch(payload, branch)
             )
-            # Complete durable storage before constructing a delivery acknowledgement.
+            # Commit the raw uploads and their mapping outcomes before acknowledging delivery.
             request.env.cr.commit()
         except ValueError as ex:
             request.env.cr.rollback()
