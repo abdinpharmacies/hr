@@ -15,7 +15,7 @@ class Replication(models.AbstractModel):
 
     def _replicate_model(self, model_name, limit, commit, extra_fields,
                          replicate_all, extra_domain, *args, **kwargs):
-        if model_name in ('ab_central_sync_operation', 'ab_store_native_ledger', 'ab_store_native_package'):
+        if model_name in ('ab_central_sync_operation', 'ab_store_native_ledger', 'ab_store_native_package', 'ab_inventory_rollout'):
             return
         if model_name == 'ab_replica_db':
             extra_fields = {key: value for key, value in (extra_fields or {}).items() if not key.startswith('central_')}

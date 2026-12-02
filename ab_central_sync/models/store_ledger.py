@@ -12,6 +12,7 @@ class Store(models.Model):
     _inherit = 'ab_store'
 
     native_ledger_origin = fields.Char(compute='_compute_native_ledger', groups='base.group_system')
+    rollout_id = fields.Many2one('ab_inventory_rollout', compute='_compute_native_ledger', groups='base.group_system')
     native_ledger_start_serial = fields.Integer(compute='_compute_native_ledger', groups='base.group_system')
 
     def _compute_native_ledger(self):
@@ -19,6 +20,7 @@ class Store(models.Model):
         by_store = {config.store_id.id: config for config in configs}
         for store in self:
             config = by_store.get(store.id)
+            store.rollout_id = config.rollout_id if config else False
             store.native_ledger_origin = config.origin if config else False
             store.native_ledger_start_serial = config.start_serial if config else 0
 
@@ -28,6 +30,7 @@ class StoreLedger(models.Model):
     _description = 'Store native ledger activation'
 
     store_id = fields.Many2one('ab_store', required=True, ondelete='restrict')
+    rollout_id = fields.Many2one('ab_inventory_rollout', readonly=True, ondelete='restrict')
     origin = fields.Char(required=True)
     start_serial = fields.Integer(required=True)
     _store_unique = models.Constraint('UNIQUE(store_id)', 'The store already has a native ledger.')
@@ -89,6 +92,12 @@ class StoreProcess(models.AbstractModel):
         return bool(self._staged_store(store_id)) or super()._supports_native_stock(store_id)
 
     def _store_package(self, store, product, packages=None):
+        if store.sudo().rollout_id:
+            # Current catalog supplies selling units; the immutable source supplies physical conversion.
+            unit = product.uom_id
+            factor = product._stock_unit_factor(unit)
+            return self.env['ab_store_native_package'].new({'store_id':store.id, 'product_id':product.id,
+                'large_unit_id':unit.id, 'reference_id':product._stock_reference_unit().id, 'large_factor':float(factor)})
         package = packages.get(product.id) if packages is not None else self.env['ab_store_native_package'].sudo().search([
             ('store_id', '=', store.id), ('product_id', '=', product.id)], limit=1)
         if (not package or product.uom_id != package.large_unit_id
@@ -102,7 +111,7 @@ class StoreProcess(models.AbstractModel):
         package = self._store_package(store, product, packages)
         unit = source.uom_id
         if (unit.category_id != package.reference_id.category_id or
-                source.basis_box_factor != package.large_factor):
+                (not store.sudo().rollout_id and source.basis_box_factor != package.large_factor)):
             raise ValidationError(_('The product is on hold pending store unit reconciliation.'))
         return unit
 
@@ -151,7 +160,7 @@ class StoreProcess(models.AbstractModel):
             if not physical and not include_zero:
                 continue
             package = packages.get(source.product_id.id)
-            if not package:
+            if not package and not self.env['ab_store'].browse(store_id).sudo().rollout_id:
                 raise ValidationError(_('The product is on hold pending store unit reconciliation.'))
             # Round once per batch. Three physical thirds must add back to a full reference unit.
             reference = Decimal(physical) * Decimal(str(source.basis_box_factor)) / Decimal(str(source.basis_physical_per_box))
@@ -190,6 +199,13 @@ class StoreProcess(models.AbstractModel):
         amount = Decimal(str(qty)) * sign
         if model not in ('ab_sales_stock_allocation', 'ab_sales_stock_reversal'):
             amount *= Decimal(str(source.basis_unit_factor))
+        return self._post_staged_movement(rec, store, header, unit, amount)
+
+    def _post_staged_movement(self, rec, store, header, unit, amount):
+        """Post a validated document under the store stock lock, in reference units."""
+        source, model = rec.source_id, rec._name
+        if store.sudo().rollout_id and store.sudo().rollout_id.state != 'ready':
+            raise ValidationError(_('Awaiting verified branch opening stock.'))
         physical, native = self._store_amount(source, amount)
         Move = self.env['ab_inventory'].sudo()
         existing = Move.search([('store_id', '=', store.id), ('model_ref',

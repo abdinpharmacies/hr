@@ -3,3 +3,4 @@ access_operation_manager,Central operation manager,model_ab_central_sync_operati
 access_sale_reconciliation_admin,Central sale reconciliation administrator,model_ab_central_sync_sale_reconciliation,base.group_system,1,1,1,1
 access_store_native_package_admin,Verified store stock unit,model_ab_store_native_package,base.group_system,1,0,0,0
 access_store_native_ledger_admin,Store native ledger activation,model_ab_store_native_ledger,base.group_system,1,0,0,0
+access_inventory_rollout_admin,Inventory rollout administrator,model_ab_inventory_rollout,base.group_system,1,1,1,0

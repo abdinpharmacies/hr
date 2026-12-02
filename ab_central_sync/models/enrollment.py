@@ -44,15 +44,18 @@ class Replica(models.Model):
         return user
 
     @api.model
-    def _inventory_connection(self, user, serial, origin, *, allow_legacy_ledger=False, include_details=True):
+    def _inventory_connection(self, user, serial, origin, *, allow_legacy_ledger=False, include_details=True, allow_activating=False):
         replica = self.search(fields.Domain('db_serial', '=', serial) & fields.Domain('active', '=', True), limit=2)
         if len(replica) != 1:
             raise AccessError(_('The branch replica is missing or ambiguous.'))
         stores = replica._sync_stores() & user._central_inventory_stores()
+        stores = stores.filtered(lambda s: not s.sudo().rollout_id or (
+            s.sudo().rollout_id.replica_id == replica and s.sudo().rollout_id.writer_id == user))
         if not stores or any(not store.code for store in stores):
             raise AccessError(_('The API user has no inventory access to this branch.'))
         stock = self.env['ab_inventory_process']
-        native = stores.filtered(lambda item: stock._supports_native_stock(item.id)
+        native = stores.filtered(lambda item: (allow_activating or not item.sudo().rollout_id or item.sudo().rollout_id.state == 'ready')
+                                 and stock._supports_native_stock(item.id)
                                  and (not item.sudo().native_ledger_origin or item.sudo().native_ledger_origin == origin))
         if native:
             stores = native

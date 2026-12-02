@@ -52,6 +52,9 @@ class Allocation(models.Model):
             rows[product.id].append({'source_id': source.id, 'source_identity': source.source_identity,
                                      'qty': balances[source.id], 'price': source.price / factor,
                                      'cost': source.unit_cost / factor, 'expiry': source.exp_date})
+            if store.sudo().rollout_id:
+                rows[product.id][-1].update(box_factor=source.basis_box_factor,
+                                             physical_per_box=source.basis_physical_per_box)
         return rows
 
     def _build_sale_plan(self, sale):

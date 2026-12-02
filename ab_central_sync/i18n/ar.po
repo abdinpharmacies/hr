@@ -117,12 +117,14 @@ msgstr "فحص الأرقام التسلسلية المفقودة"
 msgid "Configure the central HTTPS URL, database, and API key."
 msgstr "اضبط عنوان HTTPS المركزي وقاعدة البيانات ومفتاح واجهة البرمجة."
 
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__create_uid
 #. module: ab_central_sync
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_operation__create_uid
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_sale_reconciliation__create_uid
 msgid "Created by"
 msgstr "أنشأه"
 
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__create_date
 #. module: ab_central_sync
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_operation__create_date
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_sale_reconciliation__create_date
@@ -140,6 +142,7 @@ msgstr "تعذر تأكيد التسليم؛ سيتم التحقق من الحا
 msgid "Direction"
 msgstr "الاتجاه"
 
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__display_name
 #. module: ab_central_sync
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_operation__display_name
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_sale_reconciliation__display_name
@@ -189,6 +192,7 @@ msgstr "الخطأ"
 msgid "History"
 msgstr "السجل"
 
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__id
 #. module: ab_central_sync
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_operation__id
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_sale_reconciliation__id
@@ -239,12 +243,14 @@ msgstr "حجم الطلب غير صالح"
 msgid "Kind"
 msgstr "نوع العملية"
 
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__write_uid
 #. module: ab_central_sync
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_operation__write_uid
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_sale_reconciliation__write_uid
 msgid "Last Updated by"
 msgstr "آخر تحديث بواسطة"
 
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__write_date
 #. module: ab_central_sync
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_operation__write_date
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_sale_reconciliation__write_date
@@ -284,6 +290,7 @@ msgstr "لا يمكن تغيير محتوى العمليات أو هوياتها
 msgid "Operations"
 msgstr "العمليات"
 
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__origin
 #. module: ab_central_sync
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_operation__origin
 msgid "Origin"
@@ -394,11 +401,13 @@ msgstr "الرقم التسلسلي"
 msgid "Source Document"
 msgstr "المستند الأصلي"
 
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__state
 #. module: ab_central_sync
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_operation__state
 msgid "State"
 msgstr "الحالة"
 
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__store_id
 #. module: ab_central_sync
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_operation__store_id
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_sale_reconciliation__store_id
@@ -1210,6 +1219,7 @@ msgstr "تتطلب العمليات القديمة التسوية قبل إعا�
 msgid "Replicate the bill employee and profile before synchronization."
 msgstr "قم بمزامنة موظف الفاتورة وملفه قبل مزامنة الفاتورة."
 
+#: code:addons/ab_central_sync/models/rollout.py:0
 #. module: ab_central_sync
 #. odoo-python
 #: code:addons/ab_central_sync/models/product.py:0
@@ -1532,3 +1542,301 @@ msgstr "يتم تأكيد صرف المخزون لهذه الفاتورة من �
 #: code:addons/ab_central_sync/models/shortage.py:0
 msgid "The shortage has no originating branch line."
 msgstr "لا يرتبط هذا العجز بسطر في فاتورة الفرع الأصلية."
+
+#. module: ab_central_sync
+#: model_terms:ir.ui.view,arch_db:ab_central_sync.rollout_form
+#: model_terms:ir.ui.view,arch_db:ab_central_sync.rollout_list
+msgid "Activate branches"
+msgstr "تفعيل الفروع"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "An opening batch appears on multiple lines."
+msgstr "تظهر دفعة افتتاحية في أكثر من سطر."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__approval
+msgid "Approval"
+msgstr "الاعتماد"
+
+#. module: ab_central_sync
+#: model:ir.model.fields.selection,name:ab_central_sync.selection__ab_inventory_rollout__state__waiting
+msgid "Awaiting check-in"
+msgstr "بانتظار اتصال الفرع"
+
+#. module: ab_central_sync
+#: model:ir.model.fields.selection,name:ab_central_sync.selection__ab_inventory_rollout__state__snapshot
+msgid "Awaiting snapshot"
+msgstr "بانتظار لقطة المخزون"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/controllers/main.py:0
+#: code:addons/ab_central_sync/models/store_ledger.py:0
+msgid "Awaiting verified branch opening stock."
+msgstr "بانتظار التحقق من رصيد الفرع الافتتاحي."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__writer_id
+msgid "Branch API user"
+msgstr "مستخدم واجهة الفرع"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Branch transactions changed after the approved cutoff."
+msgstr "تغيرت معاملات الفرع بعد نقطة التوقف المعتمدة."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid ""
+"Check the unique active replica, store and Inventory Writer assignment."
+msgstr ""
+"تحقق من أن المتجر مرتبط بنسخة نشطة واحدة ومن تعيين مستخدم كتابة المخزون له."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__empty_opening
+msgid "Confirmed zero opening"
+msgstr "تأكيد رصيد افتتاحي صفري"
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__disposition
+msgid "Cutoff reconciliation evidence"
+msgstr "مستند تسوية معاملات ما قبل التوقف"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid ""
+"Document the disposition of pre-cutoff stock and outstanding business "
+"events."
+msgstr "وثّق تسوية المخزون السابق للتوقف والمعاملات المعلقة."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__expected
+msgid "Expected"
+msgstr "المتوقع"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Invalid branch cutoff report."
+msgstr "تقرير الفرع عند التوقف غير صالح."
+
+#. module: ab_central_sync
+#: model:ir.actions.act_window,name:ab_central_sync.rollout_action
+#: model:ir.model,name:ab_central_sync.model_ab_inventory_rollout
+#: model:ir.ui.menu,name:ab_central_sync.menu_rollout
+msgid "Inventory rollout"
+msgstr "تفعيل مخزون الفروع"
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__issue
+msgid "Issue"
+msgstr "المشكلة"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Only system administrators can activate inventory."
+msgstr "يمكن لمسؤولي النظام فقط تفعيل المخزون."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__opening_physical
+msgid "Opening Physical"
+msgstr "الكميات الافتتاحية بالوحدة الصغرى"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Opening movement %s cannot round-trip to physical units."
+msgstr ""
+"لا يمكن تحويل الحركة الافتتاحية %s والعودة إلى عدد الوحدات الفعلية نفسه."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Opening product codes must be unique across both catalogs."
+msgstr "يجب أن تكون أكواد الأصناف الافتتاحية فريدة في دليلي الأصناف."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__opening_ids
+msgid "Posted openings"
+msgstr "مستندات الرصيد الافتتاحي المرحّلة"
+
+#. module: ab_central_sync
+#: model:ir.actions.server,name:ab_central_sync.prepare_rollout_action
+msgid "Prepare inventory rollout"
+msgstr "إعداد تفعيل مخزون الفروع"
+
+#. module: ab_central_sync
+#: model:ir.model.fields.selection,name:ab_central_sync.selection__ab_inventory_rollout__state__ready
+msgid "Ready"
+msgstr "جاهز"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid ""
+"Reconcile pending purchase invoices without a branch receipt reference."
+msgstr "سوِّ فواتير الشراء المعلقة التي لا تحمل مرجع استلام الفرع."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid ""
+"Record a disposition as serial = resolution for every outstanding operation."
+msgstr "أدخل تسوية كل عملية معلقة بالصيغة الرقم التسلسلي = التسوية."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__replica_id
+msgid "Replica"
+msgstr "النسخة المرتبطة"
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__report
+msgid "Report"
+msgstr "التقرير"
+
+#. module: ab_central_sync
+#: model:ir.model.fields.selection,name:ab_central_sync.selection__ab_inventory_rollout__state__review
+msgid "Review"
+msgstr "للمراجعة"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid ""
+"Review opening movement %s and its product, batch, quantity, cost and "
+"expiry."
+msgstr ""
+"راجع الحركة الافتتاحية %s والصنف والدفعة والكمية والتكلفة وتاريخ الصلاحية."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_store__rollout_id
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_store_native_ledger__rollout_id
+msgid "Rollout"
+msgstr "التفعيل"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Rollout status is maintained by synchronization."
+msgstr "تحدّث المزامنة حالة التفعيل."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Select posted openings for this store or confirm a zero opening."
+msgstr "حدد مستندات افتتاحية مرحّلة لهذا المتجر أو أكّد الرصيد الصفري."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "The branch database identity differs from the checked-in branch."
+msgstr "هوية قاعدة بيانات الفرع تختلف عن الهوية المسجلة عند الاتصال."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "The branch snapshot differs from the approved opening."
+msgstr "تختلف لقطة مخزون الفرع عن الرصيد الافتتاحي المعتمد."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "The central journal differs from the frozen branch cutoff."
+msgstr "يختلف سجل المركزي عن سجل الفرع عند التوقف."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "The store movements differ from the selected opening lines."
+msgstr "تختلف حركات المتجر عن سطور المستندات الافتتاحية المحددة."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "This branch identity is already enrolled on another replica."
+msgstr "هوية هذا الفرع مسجلة على نسخة أخرى."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "This store already has a native ledger."
+msgstr "للمتجر دفتر مخزون مفعّل بالفعل."
+
+#. module: ab_central_sync
+#: model:ir.model.constraint,message:ab_central_sync.constraint_ab_inventory_rollout_unique_store
+msgid "This store already has a rollout."
+msgstr "يوجد إعداد تفعيل لهذا المتجر بالفعل."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__ticket
+msgid "Ticket"
+msgstr "مرجع التفعيل"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/controllers/main.py:0
+msgid "Upgrade branch synchronization before activating this store."
+msgstr "رقِّ وحدة مزامنة الفرع قبل تفعيل هذا المتجر."
+
+#. module: ab_central_sync
+#: model_terms:ir.ui.view,arch_db:ab_central_sync.rollout_form
+#: model_terms:ir.ui.view,arch_db:ab_central_sync.rollout_list
+msgid "Validate openings"
+msgstr "التحقق من الأرصدة الافتتاحية"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Validate the current opening and cutoff before activation."
+msgstr "تحقق من الرصيد الافتتاحي الحالي ونقطة التوقف قبل التفعيل."
+
+#. module: ab_central_sync
+#: model:ir.model.fields.selection,name:ab_central_sync.selection__ab_inventory_rollout__state__validated
+msgid "Validated"
+msgstr "تم التحقق"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Waiting for the authenticated branch cutoff report."
+msgstr "بانتظار تقرير التوقف الموثّق من الفرع."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__conflicting_origin
+msgid "Conflicting Origin"
+msgstr "هوية قاعدة البيانات المتعارضة"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/controllers/main.py:0
+msgid "Conflicting branch database identity."
+msgstr "تعارض في هوية قاعدة بيانات الفرع."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Only unactivated stores can reset their branch check-in."
+msgstr "يمكن إعادة تسجيل اتصال الفرع فقط للمتاجر التي لم تُفعّل بعد."
+
+#. module: ab_central_sync
+#: model_terms:ir.ui.view,arch_db:ab_central_sync.rollout_form
+msgid "Reset check-in"
+msgstr "إعادة تسجيل اتصال الفرع"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Resolve the conflicting branch identity before activation."
+msgstr "عالج تعارض هوية الفرع قبل التفعيل."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Retry busy stores: %s"
+msgstr "أعد المحاولة للمتاجر المشغولة: %s"

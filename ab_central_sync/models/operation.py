@@ -194,12 +194,17 @@ class CentralOperation(models.Model):
         page = products[:500]
         stock_products = page.filtered(lambda product: product.active and not product.is_service)
         batches_by_product = self.env['ab_sales_stock_allocation']._source_rows_by_product(store, stock_products)
+        rollout = store.sudo().rollout_id
+        opening = (rollout.opening_physical or {}) if rollout and rollout.state == 'snapshot' else None
         for product in page:
             batches = batches_by_product.get(product.id, [])
             for batch in batches:
                 batch['expiry'] = fields.Date.to_string(batch['expiry']) if batch['expiry'] else False
             rows.append({'code': product.code, 'balance': sum(row['qty'] for row in batches) / (float(product._stock_unit_factor(product.uom_id)) if batches else 1),
                          'default_price': product.default_price, 'batches': batches})
+            if opening is not None:
+                rows[-1]['opening_physical'] = opening.get(product.code, {})
+                rows[-1]['selling_units'] = product._rollout_unit_signature()
         return {'version': 2, 'stock_basis': 'product_uom_reference', 'origin': origin, 'store': store.code, 'revision': revision,
                 'watermark': watermark, 'accepted_serials': sparse, 'snapshot_token': token, 'at': fields.Datetime.to_string(fields.Datetime.now()),
                 'products': rows, 'next': products[499].id if len(products) > 500 else None}

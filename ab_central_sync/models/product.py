@@ -28,3 +28,9 @@ class Product(models.Model):
         if not factor.is_finite() or factor <= 0:
             raise ValidationError(_('Unit conversion factors must be positive and finite.'))
         return factor
+
+    def _rollout_unit_signature(self):
+        self.ensure_one()
+        product = self.with_context(lang='en_US')
+        return [product.uom_id.name, product._stock_reference_unit().name,
+                sorted([[u.name, str(product._stock_unit_factor(u))] for u in product.uom_ids])]

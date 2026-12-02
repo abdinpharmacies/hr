@@ -25,7 +25,7 @@ class CentralSync(http.Controller):
 
     def _dispatch(self, action):
         database = request.httprequest.headers.get('X-Odoo-Database', '')
-        if action not in ('submit', 'retry', 'status', 'reconcile', 'connection', 'snapshot', 'purchase_receipts', 'pending_purchase_receipt', 'approve_purchase_receipt', *SHORTAGE_ACTIONS) or not database or not http.db_filter([database]):
+        if action not in ('submit', 'retry', 'status', 'reconcile', 'connection', 'rollout', 'snapshot', 'purchase_receipts', 'pending_purchase_receipt', 'approve_purchase_receipt', *SHORTAGE_ACTIONS) or not database or not http.db_filter([database]):
             return request.make_json_response({'error': _('Unavailable endpoint')}, status=404)
         if request.httprequest.content_length is None or request.httprequest.content_length > 2_000_000:
             return request.make_json_response({'error': _('Invalid request size')}, status=413)
@@ -44,17 +44,49 @@ class CentralSync(http.Controller):
                 serial = int(request.httprequest.headers.get('X-Branch-Replica', '0'))
                 resolution_status = action == 'status' and payload.get('include_resolutions') is True
                 replica, allowed_stores, info = env['ab_replica_db']._inventory_connection(
-                    user, serial, origin, allow_legacy_ledger=(action == 'connection' and payload.get('allow_legacy_ledger') is True),
-                    include_details=not resolution_status and action not in SHORTAGE_ACTIONS)
+                    user, serial, origin, allow_legacy_ledger=action == 'rollout' or (action == 'connection' and payload.get('allow_legacy_ledger') is True),
+                    include_details=not resolution_status and action not in (*SHORTAGE_ACTIONS, 'rollout'),
+                    allow_activating=action in ('connection', 'snapshot', 'rollout'))
                 live_receipt = action in ('pending_purchase_receipt', 'approve_purchase_receipt')
-                if action != 'snapshot' and not live_receipt and not resolution_status and action not in SHORTAGE_ACTIONS:
+                if action not in ('rollout', 'snapshot') and not live_receipt and not resolution_status and action not in SHORTAGE_ACTIONS:
                     replica.write({'central_last_seen': fields.Datetime.now()})
                 if (live_receipt or action in SHORTAGE_ACTIONS or action == 'purchase_receipts' or payload.get('kind') == 'purchase_receipt') and replica.central_purchase_user_id != user:
                     return request.make_json_response({
                         'error': _('The API user is not assigned to purchase receipts for this replica.'),
                         'code': 'receipt_api_user_mismatch',
                     }, status=403)
-                if action == 'connection':
+                if action in ('connection', 'rollout'):
+                    # Legacy responses can narrow the visible stores to native ones.
+                    # Discovery also needs the still-pending stores for this authenticated replica.
+                    scope = replica._sync_stores() & user._central_inventory_stores()
+                    rows = env['ab_inventory_rollout'].search([('replica_id','=',replica.id),
+                        ('writer_id','=',user.id), ('store_id','in',scope.ids)])
+                    reports = payload.get('rollout_reports', {})
+                    info['rollouts'] = {}
+                    errors = payload.get('rollout_errors', {})
+                    if (not isinstance(reports, dict) or not isinstance(errors, dict)
+                            or (reports.keys() | errors.keys()) - set(rows.store_id.mapped('code'))):
+                        raise AccessError('Store unavailable')
+                    for row in rows:
+                        code = row.store_id.code
+                        if row.origin and row.origin != origin:
+                            if action != 'rollout':
+                                raise AccessError('Branch identity mismatch')
+                            if row.conflicting_origin != origin:
+                                row._update_status(conflicting_origin=origin, issue=_('Conflicting branch database identity.'))
+                            continue
+                        if row.ticket and action == 'connection' and payload.get('rollout_version') != 1:
+                            raise ValidationError(_('Upgrade branch synchronization before activating this store.'))
+                        if code in errors and row.state != 'ready':
+                            if not isinstance(errors[code], str):
+                                raise ValueError()
+                            row._update_status(issue=errors[code][:1000])
+                        if code in reports:
+                            entry = reports[code]
+                            row._checkin(origin, entry['report'], entry.get('proof'))
+                        info['rollouts'][code] = {'state':row.state, 'ticket':row.ticket,
+                                                  'origin':row.origin,
+                                                  'verified_digest':row.expected if row.state == 'ready' else False}
                     cr.commit()
                     return request.make_json_response(info)
                 if not isinstance(payload.get('store'), str):
@@ -62,6 +94,8 @@ class CentralSync(http.Controller):
                 store = allowed_stores.filtered(lambda store: store.code == payload['store'])
                 if len(store) != 1:
                     raise AccessError('Store unavailable')
+                if store.rollout_id and store.rollout_id.state != 'ready' and action != 'snapshot':
+                    raise ValidationError(_('Awaiting verified branch opening stock.'))
                 if action in SHORTAGE_ACTIONS:
                     if store.company_id not in user.company_ids:
                         raise AccessError('Store unavailable')
