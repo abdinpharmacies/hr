@@ -97,6 +97,12 @@ msgstr "الخصم"
 #: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_website_order__display_name
 #: model:ir.model.fields,field_description:ab_crm_website.field_ir_http__display_name
 #: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_website_customer__display_name
+#: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_messaging_operation__display_name
+#: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_website_chat_event__display_name
+#: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_website_session__display_name
+#: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_website_target_preference__display_name
+#: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_workspace_summary__display_name
+#: model:ir.model.fields,field_description:ab_crm_website.field_ir_attachment__display_name
 msgid "Display Name"
 msgstr "اسم العرض"
 
@@ -131,6 +137,12 @@ msgstr "التحويل إلى نقطة البيع"
 #: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_website_order__id
 #: model:ir.model.fields,field_description:ab_crm_website.field_ir_http__id
 #: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_website_customer__id
+#: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_messaging_operation__id
+#: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_website_chat_event__id
+#: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_website_session__id
+#: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_website_target_preference__id
+#: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_workspace_summary__id
+#: model:ir.model.fields,field_description:ab_crm_website.field_ir_attachment__id
 msgid "ID"
 msgstr "المعرف"
 
@@ -358,6 +370,7 @@ msgstr "حدث الموقع"
 #. module: ab_crm_website
 #: model:ir.model,name:ab_crm_website.model_ab_crm_website_order
 #: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_message__website_order_id
+#: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_workspace_summary__website_order_id
 msgid "Website Order"
 msgstr "طلب الموقع"
 
@@ -470,6 +483,7 @@ msgstr "إنشاء طلب"
 #. module: ab_crm_website
 #. odoo-python
 #: code:addons/ab_crm_website/models/adapter.py:0
+#: code:addons/ab_crm_website/models/read_index.py:0
 msgid "Website Order: %s"
 msgstr "طلب الموقع: %s"
 
@@ -687,6 +701,7 @@ msgstr "جلسة المحادثة المباشرة للموقع"
 
 #. module: ab_crm_website
 #: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_message__website_session_id
+#: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_workspace_summary__website_session_id
 msgid "Website Session"
 msgstr "جلسة الموقع"
 
@@ -727,6 +742,8 @@ msgstr "منتهية"
 #. module: ab_crm_website
 #. odoo-python
 #: code:addons/ab_crm_website/models/adapter.py:0
+#: code:addons/ab_crm_website/models/read_index.py:0
+#: code:addons/ab_crm_website/static/src/order.xml:0
 msgid "Floating chat"
 msgstr "المحادثة العائمة"
 
@@ -747,6 +764,7 @@ msgstr "يمكن إعادة محاولة رسائل الموقع غير المؤ
 #: code:addons/ab_crm_website/models/adapter.py:0
 #. odoo-javascript
 #: code:addons/ab_crm_website/static/src/order.xml:0
+#: code:addons/ab_crm_website/models/read_index.py:0
 msgid "Order chat"
 msgstr "محادثة الطلب"
 
@@ -783,6 +801,8 @@ msgstr "الردود المحفوظة"
 #. odoo-python
 #: code:addons/ab_crm_website/models/adapter.py:0
 #: code:addons/ab_crm_website/static/src/order.xml:0
+#: code:addons/ab_crm_website/models/read_index.py:0
+#: code:addons/ab_crm_website/models/targets.py:0
 msgid "This website chat has ended."
 msgstr "انتهت محادثة الموقع هذه."
 
@@ -999,6 +1019,7 @@ msgstr "اختر جلسة دعم أو طلباً."
 #: code:addons/ab_crm_sales_workspace/static/src/chat_controls.xml:0
 #: code:addons/ab_crm_website/models/targets.py:0
 #: model:ir.model.fields.selection,name:ab_crm_website.selection__ab_crm_website_target_preference__kind__livechat
+#: code:addons/ab_crm_website/models/read_index.py:0
 msgid "Support"
 msgstr "الدعم"
 
@@ -1090,3 +1111,8 @@ msgstr "عرض حالة الطلب"
 #: code:addons/ab_crm_website/models/media.py:0
 msgid "The conversation is busy. Please try again."
 msgstr "المحادثة مشغولة. يرجى المحاولة مرة أخرى."
+
+#. module: ab_crm_website
+#: model:ir.model,name:ab_crm_website.model_ab_crm_workspace_summary
+msgid "Chatter Read Summary"
+msgstr "ملخص قراءة المحادثة"

@@ -178,6 +178,7 @@ class Conversation(models.Model):
             domain &= fields.Domain('id', '=', message_id)
         return self.env['ab_crm_message'].search(domain, order='id')
 
+    @cached_scope
     def _website_target_data(self, kind, record):
         preference = self._website_preference(kind, record, create=True)
         domain = (fields.Domain('conversation_id', 'in', self._website_timeline_streams().ids)
@@ -293,6 +294,17 @@ class Conversation(models.Model):
             row['unread'] = sum(item['unread'] for item in row['website_targets'])
         return rows
 
+    def _workspace_stream_unread(self, session):
+        ordinary = self.filtered(lambda conversation: conversation.channel_id.provider != 'website')
+        result = super(Conversation, ordinary)._workspace_stream_unread(session)
+        websites = (self - ordinary).with_context(ab_website_target=None, ab_website_channel_targets=None)
+        for conversation in websites:
+            orders, sessions = conversation._website_targets()
+            result[conversation.id] = sum(
+                conversation._website_target_data(kind, record)['unread']
+                for kind, records in [('order', orders), ('livechat', sessions)] for record in records)
+        return result
+
     def _workspace_chat_candidates(self, session):
         ordinary = self.filtered(lambda conversation: conversation.channel_id.provider != 'website')
         result = super(Conversation, ordinary)._workspace_chat_candidates(session)
@@ -368,6 +380,25 @@ class Conversation(models.Model):
                       & conversation._website_target_domain(kind, record)
                       & fields.Domain('website_closure_notice', '=', False))
             selected.append((candidate, conversation, record, domain))
+        for candidate in candidates:
+            conversation = records[candidate['id']]
+            if conversation.channel_id.provider != 'website' or candidate.get('website_target', {}).get('kind') != 'order':
+                continue
+            kind, record = conversation._website_target(candidate['website_target'])
+            data = conversation._website_target_data(kind, record)
+            domain = (fields.Domain('conversation_id', 'in', conversation._website_timeline_streams().ids)
+                      & conversation._website_target_domain(kind, record)
+                      & fields.Domain('website_closure_notice', '=', False))
+            preview = self.env['ab_crm_message'].search(domain, order='timeline_at desc, id desc', limit=1)
+            item = {'id': conversation.id, 'customer_id': conversation.customer_id.id,
+                    'destination': conversation.external_key, 'display_destination': conversation._display_destination(),
+                    'name': conversation._customer_display_name(), 'provider': 'website', 'channels': ['website'],
+                    'website_target': dict(candidate['website_target']), 'website_target_label': data['label'],
+                    'website_target_closed': data['closed'], 'unread': data['unread'],
+                    'preview': preview.body or '', 'group_key': candidate['group_key'],
+                    'activity_cursor': list(candidate['activity_cursor'])}
+            item['streams'] = [dict(item, account_id=conversation.messaging_account_id.id, label=data['label'])]
+            result[candidate['group_key']] = item
         if not selected:
             return result
         preferences = self.env['ab_crm_website_target_preference'].sudo().search_fetch([
