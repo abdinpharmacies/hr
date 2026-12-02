@@ -1947,3 +1947,36 @@ msgstr "الفرع %s لديه نسخة محلية سابقة من المخزو�
 #: code:addons/ab_branch_sync/models/cache.py:0
 msgid "Synchronize the product catalog entry for %s before downloading stock."
 msgstr "زامن بيانات الصنف %s قبل تحميل المخزون."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/operation.py:0
+msgid ""
+"Awaiting check-in. For a fresh branch, finalize the opening seed on central."
+msgstr ""
+"بانتظار تسجيل اتصال الفرع. إذا كان الفرع جديدًا، فأكمل تهيئة الرصيد "
+"الافتتاحي على المركزي."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/operation.py:0
+msgid "Central is waiting for the branch to acknowledge its opening snapshot."
+msgstr "ينتظر المركزي تأكيد الفرع لاستلام نسخة الرصيد الافتتاحي."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/operation.py:0
+msgid "Review the cutoff and validate the opening on central."
+msgstr "راجع تقرير الترحيل واعتمد الرصيد الافتتاحي على المركزي."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/operation.py:0
+msgid "The opening is validated. Activate the branch on central."
+msgstr "تم اعتماد الرصيد الافتتاحي. فعّل الفرع على المركزي."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/operation.py:0
+msgid "Store %(code)s: %(reason)s"
+msgstr "الفرع %(code)s: %(reason)s"

@@ -51,12 +51,28 @@ class BranchSyncPOS(models.TransientModel):
                 replica.lock_for_update(allow_referencing=True)
                 origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
                 info = journal._request('connection', {'origin': origin})
-                if (info.get('replica_serial') != replica.db_serial
-                        or store.code not in info.get('stores', [])):
+                row = info.get('rollouts', {}).get(store.code, {})
+                if (info.get('origin') != origin or info.get('replica_serial') != replica.db_serial
+                        or store not in replica._sync_stores()
+                        or (store.code not in info.get('stores', []) and not row)):
                     raise ValidationError(_('Central connection details do not match this branch.'))
+                if row.get('fresh_seed'):
+                    states = journal._poll_rollouts(fresh_connection=info, selected_store=store)
+                    pending = journal._opening_status_message({store.code: states[store.code]})
+                    if pending:
+                        # Return normally so the cache and its proof can commit before acknowledgment.
+                        return {'state': 'waiting', 'ready': False, 'synced': False, 'message': pending}
+                    journal._check_enrolled_store(store)
+                    return {'state': 'online', 'ready': True, 'synced': True,
+                            'message': _('Central stock synchronized.')}
+                if row and row['state'] != 'ready':
+                    if journal._save_connection(info) and row['state'] == 'snapshot':
+                        journal._refresh_snapshots(store_ids=store.ids)
+                    return {'state': 'waiting', 'ready': False, 'synced': False,
+                            'message': journal._opening_status_message({store.code: row})}
                 if not journal._save_connection(info):
                     return {'state': 'connected_legacy', 'ready': False, 'synced': False,
-                            'message': journal._legacy_connection_message()}
+                            'message': journal._legacy_connection_message(store.code)}
                 # Readiness is installation-wide: initialize the complete
                 # authenticated scope, not just the selected store.
                 journal._refresh_snapshots()
@@ -122,7 +138,7 @@ class BranchSyncPOS(models.TransientModel):
             if info.get('inventory_protocol') != 3:
                 journal._save_connection(info)
                 return {'state': 'connected_legacy', 'ready': False, 'synced': False,
-                        'message': journal._legacy_connection_message()}
+                        'message': journal._legacy_connection_message(store.code)}
             if synchronize:
                 # Bound POS work; the existing retry cron handles the rest.
                 operations = journal.search(domain & fields.Domain('state', 'in',

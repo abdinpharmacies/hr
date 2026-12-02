@@ -60,7 +60,7 @@ class Rollout(models.Model):
         return False
 
     @api.model
-    def _poll_rollouts(self, fresh_connection=None):
+    def _poll_rollouts(self, fresh_connection=None, selected_store=None):
         if not all(self._param(key) for key in ('url','database','api_key')):
             return
         origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
@@ -71,11 +71,13 @@ class Rollout(models.Model):
         if not states:
             return
         missing = states.keys() - set(local.mapped('code'))
-        if missing:
-            self._request('rollout', dict(body, rollout_errors={
+        if missing and selected_store is None:
+            info = self._request('rollout', dict(body, rollout_errors={
                 code: _('Replicate the branch identity and store assignments before connecting.')
                 for code in missing}))
-        for store in local.filtered(lambda s: s.code in states and states[s.code]['state'] != 'ready'):
+            states = info['rollouts']
+        candidates = local & selected_store if selected_store is not None else local
+        for store in candidates.filtered(lambda s: s.code in states and states[s.code]['state'] != 'ready'):
             try:
                 with self.env.cr.savepoint():
                     proof = json.loads(self._param('rollout_proof.' + str(store.id), '{}'))
@@ -108,6 +110,7 @@ class Rollout(models.Model):
                         connection = self._request('connection', body)
                         self._save_connection(connection)
                         self._refresh_snapshots(store_ids=store.ids)
+                        states[store.code] = dict(states[store.code], issue=False)
             except (ValidationError, AccessError, ConcurrencyError, LockError, requests.RequestException) as exc:
                 # Persist an actionable error against this store where transport is available.
                 _logger.warning('Inventory rollout pending for store %s (%s)', store.code, type(exc).__name__)

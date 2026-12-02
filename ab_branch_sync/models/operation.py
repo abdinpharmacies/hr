@@ -136,8 +136,31 @@ class CentralOperation(models.Model):
         self.env.cr.postcommit.add(deliver)
         return operation
 
-    def _legacy_connection_message(self):
-        if self._rollout_states():
+    def _opening_status_message(self, states):
+        messages = []
+        for code, row in states.items():
+            if row['state'] == 'ready':
+                continue
+            reason = row.get('issue')
+            if not reason:
+                if row['state'] == 'waiting' and not row.get('fresh_seed'):
+                    reason = _('Awaiting check-in. For a fresh branch, finalize the opening seed on central.')
+                elif row['state'] == 'snapshot':
+                    reason = _('Central is waiting for the branch to acknowledge its opening snapshot.')
+                elif row['state'] == 'review':
+                    reason = _('Review the cutoff and validate the opening on central.')
+                elif row['state'] == 'validated':
+                    reason = _('The opening is validated. Activate the branch on central.')
+                else:
+                    reason = _('Awaiting verified branch opening stock.')
+            messages.append(_('Store %(code)s: %(reason)s', code=code, reason=reason))
+        return '\n'.join(messages)
+
+    def _legacy_connection_message(self, store_code=None):
+        states = self._rollout_states()
+        if store_code in states and states[store_code]['state'] != 'ready':
+            return self._opening_status_message({store_code: states[store_code]})
+        if not store_code and any(row['state'] != 'ready' for row in states.values()):
             return _('Awaiting verified branch opening stock.')
         return _('Connected to central. Stock synchronization is unavailable while central uses the legacy ledger.')
 
@@ -145,7 +168,7 @@ class CentralOperation(models.Model):
         if action == 'connection':
             body = dict(body, allow_legacy_ledger=True, rollout_version=1)
         elif action != 'rollout' and self._param('inventory_protocol') == '0':
-            raise ValidationError(self._legacy_connection_message())
+            raise ValidationError(self._legacy_connection_message(body.get('store')))
         url = str(self._param('url', '')).rstrip('/')
         key, database = credential or self._param('api_key'), self._param('database')
         endpoint = urlsplit(url)
@@ -270,7 +293,7 @@ class CentralOperation(models.Model):
     @api.model
     def _check_enrolled_store(self, store):
         if self._param('inventory_protocol') == '0':
-            raise ValidationError(self._legacy_connection_message())
+            raise ValidationError(self._legacy_connection_message(store.code))
         codes = json.loads(self._param('stores', '[]'))
         origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
         rollout = self._rollout_states().get(store.code)
@@ -279,7 +302,7 @@ class CentralOperation(models.Model):
             if proof.get('ticket') != rollout['ticket'] or proof.get('digest') != rollout.get('verified_digest'):
                 raise ValidationError(_('This branch database lacks its verified opening snapshot.'))
         if rollout and rollout['state'] != 'ready':
-            raise ValidationError(_('Awaiting verified branch opening stock.'))
+            raise ValidationError(self._opening_status_message({store.code: rollout}))
         if (not self._param('authorized') or (not rollout and not self._param('ready'))
                 or self._param('origin') != origin or store.code not in codes):
             raise ValidationError(_('Connect this branch and download its stock snapshot before selling.'))

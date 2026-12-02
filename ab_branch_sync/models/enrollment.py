@@ -25,17 +25,12 @@ class CentralOperation(models.Model):
             info = self._request('connection', {'origin': params.get_param('database.uuid')})
             if any(row.get('fresh_seed') and row['state'] != 'ready' for row in info.get('rollouts', {}).values()):
                 states = self._poll_rollouts(fresh_connection=info)
-                message = (_('Connected. This installation reconnects automatically after restarts.')
-                           if all(row['state'] == 'ready' for row in states.values())
-                           else _('Awaiting verified branch opening stock.'))
+                message = self._opening_status_message(states) or _('Connected. This installation reconnects automatically after restarts.')
             elif self._save_connection(info):
                 self._refresh_snapshots()
-                if any(row['state'] != 'ready' for row in info.get('rollouts', {}).values()):
-                    message = _('Awaiting verified branch opening stock.')
-                else:
-                    message = _('Connected. This installation reconnects automatically after restarts.')
+                message = self._opening_status_message(info.get('rollouts', {})) or _('Connected. This installation reconnects automatically after restarts.')
             else:
-                message = self._legacy_connection_message()
+                message = self._opening_status_message(info.get('rollouts', {})) or self._legacy_connection_message()
         except ValidationError as error:
             params.set_param('ab_central_branch_connection.connection_status', 'attention')
             notification_type = 'warning'
