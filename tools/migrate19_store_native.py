@@ -133,7 +133,7 @@ def apply(a):
             [('db_serial', '=', a.replica_serial), ('active', '=', True)], limit=2)
         user = env['res.users'].search([('login', '=', a.writer)], limit=1)
         require(len(replica) == 1 and user and store in replica._sync_stores()
-                and store in user._central_inventory_stores(), 'Wrong receiver or enrollment.')
+                and store in user._central_inventory_stores(replica), 'Wrong receiver or enrollment.')
         with database(a.branch_config, 'abdin_pos') as branch, branch.cursor() as cursor:
             require(identity(cursor) == m['branch'], 'Wrong branch instance.')
             cursor.execute(
