@@ -152,8 +152,16 @@ class Conversation(models.Model):
             result['reactions'] = ['👍', '❤', '👎'] if allowed else []
         return result
 
-    def workspace_detail(self, **kwargs):
-        result = super().workspace_detail(**kwargs)
+    def _read_index_visible_permissions(self, summary, visible_ids, dynamic):
+        if self.channel_id.provider != 'whatsapp':
+            return super()._read_index_visible_permissions(summary, visible_ids, dynamic)
+        messages = self.env['ab_crm_message'].search(
+            fields.Domain(summary.message_domain) & fields.Domain('id', 'in', visible_ids))
+        return [{'id': message.id, 'actions': self._workspace_actions(message, dynamic['send_reason']),
+                 'can_reply': bool(message.provider_reference) and dynamic['can_send']} for message in messages]
+
+    def _workspace_header(self, session, stores, send_code, send_reason):
+        result = super()._workspace_header(session, stores, send_code, send_reason)
         if self.channel_id.provider == 'whatsapp':
             account = self.messaging_account_id
             enabled = bool(account.whatsapp_migrated)
@@ -164,12 +172,15 @@ class Conversation(models.Model):
                 customer_delivered=account.whatsapp_webhook_enabled,
             )
             result['whatsapp_templates'] = bool(enabled and account.outgoing_enabled)
-            history = self.env['ab.whatsapp.message'].search(
-                [('crm_message_id', 'in', [row['id'] for row in result['messages']])]
-            )
-            timestamps = {r.crm_message_id.id: r.crm_timestamp for r in history}
-            projected = {message.id: message for message in self.env['ab_crm_message'].browse([row['id'] for row in result['messages']])}
-            for row in result['messages']:
+        return result
+
+    def _workspace_serialize_messages(self, messages, send_code, send_reason):
+        result = super()._workspace_serialize_messages(messages, send_code, send_reason)
+        if self.channel_id.provider == 'whatsapp':
+            history = self.env['ab.whatsapp.message'].search([('crm_message_id', 'in', messages.ids)])
+            timestamps = {record.crm_message_id.id: record.crm_timestamp for record in history}
+            projected = {message.id: message for message in messages}
+            for row in result:
                 row['contact_cards'] = (projected[row['id']].whatsapp_payload or {}).get('cards', [])
                 if timestamps.get(row['id']):
                     row['timestamp'] = fields.Datetime.to_string(timestamps[row['id']])

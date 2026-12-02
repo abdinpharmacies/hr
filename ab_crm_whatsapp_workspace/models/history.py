@@ -45,7 +45,9 @@ class WhatsAppMessage(models.Model):
                 raise AccessError(
                     _('Use the durable gateway for this WhatsApp account.')
                 )
-        return super().create(values_list)
+        records = super().create(values_list)
+        records.crm_message_id._queue_message_read_index()
+        return records
 
     def write(self, values):
         if not _BRIDGE.get() and (
@@ -53,7 +55,12 @@ class WhatsAppMessage(models.Model):
             or set(values) & {'crm_account_id', 'crm_message_id', 'crm_timestamp', 'crm_location_snapshot'}
         ):
             raise AccessError(_('Integrated WhatsApp history is immutable.'))
-        return super().write(values)
+        status_only = bool(values) and set(values) <= {'status'}
+        self.crm_message_id._queue_message_read_index(status_only=status_only)
+        result = super().write(values)
+        self.crm_message_id._queue_message_read_index(status_only=status_only)
+        self.crm_message_id.conversation_id._invalidate_workspace('status')
+        return result
 
     def unlink(self):
         if any(self.mapped('crm_account_id')):
