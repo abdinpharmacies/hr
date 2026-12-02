@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-name="ab_ecommerce_storefront.OfferCardPreview">
+        <section class="ab-offer-card-preview" t-att-aria-busy="state.loading">
+            <h3 class="ab-offer-card-preview-title" t-esc="labels.title"/>
+            <div t-if="state.error" class="ab-offer-card-preview-empty" t-esc="labels.error"/>
+            <div t-else="" class="ab-offer-card-preview-frame-wrap">
+                <iframe t-if="state.html" t-att-srcdoc="state.html" t-on-load="onFrameLoad" sandbox="allow-same-origin"
+                        class="ab-offer-card-preview-frame" t-att-title="labels.title"/>
+                <div t-else="" class="ab-offer-card-preview-empty"/>
+            </div>
+            <p class="ab-offer-card-preview-note" t-esc="labels.note"/>
+        </section>
+    </t>
+</templates>

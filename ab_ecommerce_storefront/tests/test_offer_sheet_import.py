@@ -181,6 +181,18 @@ class TestOfferSheetImport(TransactionCase):
             }).action_apply_inventory()
         return product
 
+    def test_stock_warning_lists_unavailable_products_separately(self):
+        first = self.product(self.code, quantity=0)
+        second = self.product(self.row["codes"][1], quantity=0)
+        issue = self.website.with_context(lang="en_US")._ab_offer_stock_issue(
+            first | second, {first.id: 0, second.id: 0}, 2,
+        )
+        self.assertEqual(issue, (
+            "This offer cannot be published yet.\n\n"
+            f"No available stock for: \n• {first.display_name}\n• {second.display_name}\n\n"
+            "Add stock for these products, then try again."
+        ))
+
     def test_stock_and_publication_on_import_and_retry(self):
         first, second = self.product(self.code), self.product(self.row["codes"][1], quantity=0)
         first.product_tmpl_id.website_id = False
@@ -191,8 +203,9 @@ class TestOfferSheetImport(TransactionCase):
             self.assertIn(second.default_code, line.details)
             result = wizard.action_apply()
             draft = self.env[result["res_model"]].with_user(self.manager).search(result["domain"])
-            with self.assertRaises(UserError):
+            with self.assertRaises(UserError) as error:
                 draft.action_apply()
+            self.assertIn(f"\n• {second.display_name}\n\nAdd stock for these products, then try again.", str(error.exception))
             self.assertFalse(first.is_published)
             self.assertFalse(second.is_published)
             draft.product_ids = first

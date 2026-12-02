@@ -1279,6 +1279,7 @@ msgstr ""
 
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/offer_card_preview.js:0
 #: code:addons/ab_ecommerce_storefront/static/src/js/product_card.js:0
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
 msgid "Buy now"
@@ -2912,6 +2913,8 @@ msgid "Number of messages with delivery error"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/offer_card_preview.js:0
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.homepage
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer_use__offer_id
@@ -14400,6 +14403,8 @@ msgid "Fixed Amount Discount"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/offer_card_preview.js:0
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_price
 msgid "Get this offer"
@@ -19788,6 +19793,8 @@ msgid ""
 msgstr ""
 
 #. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/offer_card_preview.js:0
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_price
 msgid "Offer on this product"
@@ -21072,6 +21079,30 @@ msgid "Your selected quantities complete this offer"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/offer_card_preview.js:0
+msgid "Storefront card preview"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/offer_card_preview.js:0
+msgid "Select a product to preview its card."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/offer_card_preview.js:0
+msgid "Preview only. Final price and availability are calculated on the website."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/offer_card_preview.js:0
+msgid "free"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__card_badge_text
 msgid "Card Badge Text"
 msgstr ""
@@ -21089,6 +21120,68 @@ msgstr ""
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__card_summary_text
 msgid "Card Offer Summary"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/controllers/offer_card_preview.py:0
+msgid "Enter valid offer values to preview the card."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/offer_card_preview.js:0
+msgid "The card preview could not be loaded."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/offer_card_preview.js:0
+msgid "This is the customer card. Save the offer to publish text changes."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/controllers/offer_card_preview.py:0
+msgid "This offer card is unavailable."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid "Use the automatic offer badge"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid "Use the automatic offer description"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid "Use the automatic offer summary"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid "Use the standard button text"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/offer_card_preview.js:0
+msgid "Click offer text on the card to edit it. Save the offer to publish changes."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/stock_availability.py:0
+msgid "Add stock for these products, then try again."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/stock_availability.py:0
+msgid "This offer cannot be published yet."
 msgstr ""
 
 #. module: ab_ecommerce_storefront

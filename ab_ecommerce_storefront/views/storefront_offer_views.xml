@@ -50,6 +50,11 @@
                             <field name="program_id" invisible="not use_odoo_promotion" required="use_odoo_promotion" options="{'no_create': True}"/>
                             <field name="date_from" invisible="use_odoo_promotion"/>
                             <field name="date_to" invisible="use_odoo_promotion"/>
+                            <field name="card_badge_text" placeholder="Use the automatic offer badge"/>
+                            <field name="card_summary_text" placeholder="Use the automatic offer summary" invisible="offer_type not in ('mix_discount', 'sheet')"/>
+                            <field name="card_description" placeholder="Use the automatic offer description" invisible="offer_type not in ('gift', 'second_half', 'mix_discount', 'sheet')"/>
+                            <field name="card_button_text" placeholder="Use the standard button text"/>
+                            <widget name="ab_storefront_offer_card_preview" colspan="2"/>
                         </group>
                     </group>
                     <group string="Carousel Banner">
@@ -91,7 +96,12 @@
                         <div class="text-muted" colspan="2">Set an independent lifetime unit allocation for each product; No limit keeps that product available. Add the qualifying products to your cart. The discount applies automatically to the cheapest eligible units, once per order.</div>
                     </group>
                     <group string="Product Group Promotion" invisible="offer_type != 'sheet'">
-                        <field name="second_product_ids" string="Additional Eligible Products" widget="many2many_tags" options="{'no_create': True}"/>
+                        <field name="second_product_ids" string="Additional Eligible Products" nolabel="1" colspan="2" options="{'no_create': True}">
+                            <list create="0" edit="0">
+                                <field name="default_code"/>
+                                <field name="name"/>
+                            </list>
+                        </field>
                         <field name="sheet_group_qty"/>
                         <field name="sheet_discount_qty"/>
                         <field name="sheet_discount_mode" widget="radio" options="{'horizontal': True}"/>
@@ -173,4 +183,53 @@
     <menuitem id="menu_storefront_offers" name="Storefront Offers"
               parent="menu_abdin_management_offers" action="storefront_offer_action" sequence="10"
               groups="sales_team.group_sale_manager,website.group_website_designer,base.group_system,ab_ecommerce_storefront.group_call_center"/>
+    <template id="offer_card_preview_page" name="Storefront Offer Card Preview Page">
+        <html>
+            <head>
+                <meta charset="utf-8"/>
+                <t t-call-assets="web.assets_frontend" t-js="false"/>
+                <style>
+                    body.ab-storefront { margin: 0; background: #fff; }
+                    .ab-offer-preview-canvas { width: 300px; max-width: 100%; margin: 0 auto; padding: 8px; }
+                    .ab-offer-preview-canvas .ab-storefront-product-card { pointer-events: none; }
+                    .ab-offer-preview-canvas [data-ab-offer-preview-editable] { pointer-events: auto; cursor: text; }
+                    .ab-offer-preview-canvas [data-ab-offer-preview-editable]:focus { outline: 2px solid #00875a; outline-offset: 2px; }
+                    .ab-offer-preview-canvas .ab-storefront-offer-details summary { pointer-events: auto; cursor: pointer; }
+                    .ab-offer-preview-placeholder .ab-offer-preview-placeholder-line { display: block; width: 70%; height: 18px; border-radius: 6px; background: #e8efec; }
+                    .ab-offer-preview-placeholder .ab-offer-preview-price-line { width: 35%; height: 24px; }
+                </style>
+            </head>
+            <body class="ab-storefront" t-att-dir="'rtl' if request.env.lang.startswith('ar') else 'ltr'">
+                <div class="ab-offer-preview-canvas">
+                    <t t-if="product" t-call="ab_ecommerce_storefront.product_card"/>
+                    <article t-else="" class="oe_product_cart ab-storefront-product-card d-flex flex-column ab-storefront-product-card-available ab-offer-preview-placeholder">
+                        <div class="ab-storefront-product-media">
+                            <span class="ab-storefront-product-image-fallback">
+                                <img src="/ab_website_sale_product/static/src/img/placeholders/product_placeholder.jpeg" alt="" width="420" height="420"/>
+                            </span>
+                            <span class="ab-storefront-offer-badge" t-out="ab_preview_badge"/>
+                        </div>
+                        <div class="ab-storefront-product-body d-flex flex-column flex-grow-1">
+                            <h3 class="ab-storefront-product-name"><span class="ab-offer-preview-placeholder-line"/></h3>
+                            <div t-if="ab_preview_summary" class="ab-storefront-card-offer-terms small my-2">
+                                <strong t-out="ab_preview_summary"/>
+                                <details class="ab-storefront-offer-details">
+                                    <summary>Offer details</summary>
+                                    <p t-out="ab_preview_description"/>
+                                </details>
+                            </div>
+                            <div class="ab-storefront-product-purchase mt-auto">
+                                <div class="ab-storefront-product-price"><span class="ab-offer-preview-placeholder-line ab-offer-preview-price-line"/></div>
+                            </div>
+                            <div class="ab-storefront-product-actions mt-3">
+                                <div class="ab-storefront-card-purchase-buttons">
+                                    <button type="button" class="ab-storefront-card-buy-now btn btn-primary" t-out="ab_preview_button"/>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            </body>
+        </html>
+    </template>
 </odoo>

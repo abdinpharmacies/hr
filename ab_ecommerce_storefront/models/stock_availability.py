@@ -252,7 +252,12 @@ class Website(models.Model):
     def _ab_offer_stock_issue(self, products, quantities, group_qty):
         unavailable = products.filtered(lambda p: quantities.get(p.id, 0) < 1)
         if unavailable:
-            return _("No available stock for: %s", ", ".join(unavailable.mapped("display_name")))
+            product_list = "\n".join(f"• {name}" for name in unavailable.mapped("display_name"))
+            return "\n\n".join((
+                _("This offer cannot be published yet."),
+                _("No available stock for: %s", f"\n{product_list}"),
+                _("Add stock for these products, then try again."),
+            ))
         if sum(int(quantities.get(p.id, 0)) for p in products) < group_qty:
             return _("Available stock is below the qualifying group size of %s.", group_qty)
         return ""
