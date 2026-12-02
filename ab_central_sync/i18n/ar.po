@@ -1890,3 +1890,45 @@ msgstr "للفرع سجل سابق لربط المخزون."
 #: code:addons/ab_central_sync/models/rollout.py:0
 msgid "Waiting for the fresh branch to download central stock."
 msgstr "بانتظار تحميل الفرع الجديد للمخزون من المركزي."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/enrollment.py:0
+msgid "Invalid central connection response."
+msgstr "استجابة الاتصال بالمركزي غير صالحة."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/enrollment.py:0
+msgid "Branch identity mismatch"
+msgstr "هوية الفرع غير متطابقة"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/store_ledger.py:0
+msgid ""
+"Connect the branch to central before entering a purchase for this store."
+msgstr "اربط الفرع بالمركزي قبل إدخال فاتورة شراء لهذا الفرع."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_store__live_replica_id
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_store_native_ledger__live_replica_id
+msgid "Live Replica"
+msgstr "نسخة الفرع المتصلة مباشرة"
+
+#. module: ab_central_sync
+#: model:ir.model,name:ab_central_sync.model_ab_purchase_header
+msgid "Abdin Purchase Header"
+msgstr "فاتورة مشتريات عابدين"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/controllers/main.py:0
+msgid "The employee session must belong to this service user and store."
+msgstr "يجب أن تتبع جلسة الموظف مستخدم الخدمة والفرع الحاليين."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/enrollment.py:0
+msgid "The replica has no active sales stores in the API user companies."
+msgstr "لا توجد فروع بيع نشطة لهذه النسخة ضمن شركات مستخدم واجهة البرمجة."

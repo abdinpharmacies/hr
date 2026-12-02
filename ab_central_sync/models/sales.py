@@ -47,10 +47,9 @@ class Sale(models.Model):
 
     @api.model
     def _get_allowed_store_ids(self):
-        replay = REPLAY_ORIGIN.get()
-        if replay and replay['inventory_writer_id'] == self.env.uid:
-            # The controller authenticated this store against the writer and originating replica.
-            return [replay['inventory_store_id']]
+        store = self.env.user._central_replay_store()
+        if store:
+            return store.ids
         return super()._get_allowed_store_ids()
 
     def _promotion_eligibility_replica(self, program):
@@ -233,6 +232,10 @@ class Replay(models.Model):
             raise ValidationError(_('Invalid master reference.'))
         key, identifier = next(iter(value.items()))
         Model = self.env[model]
+        if model == 'ab_hr_employee' and self.env.user._central_replay_store():
+            employee = self.env.context.get('ab_central_sync_employee')
+            if employee and value == employee[0]:
+                return employee[1]
         if key == 'xmlid':
             module, name = identifier.split('.', 1)
             records = self.env['ir.model.data'].sudo().search(fields.Domain([('module', '=', module), ('name', '=', name), ('model', '=', model)]), limit=2)

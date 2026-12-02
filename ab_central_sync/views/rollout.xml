@@ -31,7 +31,6 @@
     <record id="rollout_action" model="ir.actions.act_window">
         <field name="name">Inventory rollout</field><field name="res_model">ab_inventory_rollout</field><field name="view_mode">list,form</field>
     </record>
-    <menuitem id="menu_rollout" parent="menu_root" name="Inventory rollout" action="rollout_action" groups="base.group_system"/>
     <record id="prepare_rollout_action" model="ir.actions.server">
         <field name="name">Prepare inventory rollout</field>
         <field name="model_id" ref="ab_store.model_ab_replica_db"/>

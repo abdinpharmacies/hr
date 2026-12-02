@@ -11,6 +11,7 @@ _PRECISION = Decimal('0.00000001')
 class Store(models.Model):
     _inherit = 'ab_store'
 
+    live_replica_id = fields.Many2one('ab_replica_db', compute='_compute_native_ledger', groups='base.group_system')
     native_ledger_origin = fields.Char(compute='_compute_native_ledger', groups='base.group_system')
     rollout_id = fields.Many2one('ab_inventory_rollout', compute='_compute_native_ledger', groups='base.group_system')
     native_ledger_start_serial = fields.Integer(compute='_compute_native_ledger', groups='base.group_system')
@@ -20,6 +21,7 @@ class Store(models.Model):
         by_store = {config.store_id.id: config for config in configs}
         for store in self:
             config = by_store.get(store.id)
+            store.live_replica_id = config.live_replica_id if config else False
             store.rollout_id = config.rollout_id if config else False
             store.native_ledger_origin = config.origin if config else False
             store.native_ledger_start_serial = config.start_serial if config else 0
@@ -31,6 +33,7 @@ class StoreLedger(models.Model):
 
     store_id = fields.Many2one('ab_store', required=True, ondelete='restrict')
     rollout_id = fields.Many2one('ab_inventory_rollout', readonly=True, ondelete='restrict')
+    live_replica_id = fields.Many2one('ab_replica_db', readonly=True, ondelete='restrict')
     origin = fields.Char(required=True)
     start_serial = fields.Integer(required=True)
     _store_unique = models.Constraint('UNIQUE(store_id)', 'The store already has a native ledger.')
@@ -92,7 +95,7 @@ class StoreProcess(models.AbstractModel):
         return bool(self._staged_store(store_id)) or super()._supports_native_stock(store_id)
 
     def _store_package(self, store, product, packages=None):
-        if store.sudo().rollout_id:
+        if store.sudo().rollout_id or store.sudo().live_replica_id:
             # Current catalog supplies selling units; the immutable source supplies physical conversion.
             unit = product.uom_id
             factor = product._stock_unit_factor(unit)
@@ -111,7 +114,7 @@ class StoreProcess(models.AbstractModel):
         package = self._store_package(store, product, packages)
         unit = source.uom_id
         if (unit.category_id != package.reference_id.category_id or
-                (not store.sudo().rollout_id and source.basis_box_factor != package.large_factor)):
+                (not (store.sudo().rollout_id or store.sudo().live_replica_id) and source.basis_box_factor != package.large_factor)):
             raise ValidationError(_('The product is on hold pending store unit reconciliation.'))
         return unit
 
@@ -142,7 +145,10 @@ class StoreProcess(models.AbstractModel):
         return self._store_source_balances(store_id, [product_id] if product_id else None, before, None, include_zero)
 
     def _store_source_balances(self, store_id, product_ids=None, before=None, source_ids=None, include_zero=True, packages=None):
-        domain = [('store_id', '=', store_id), ('native_source_unit_id', '!=', False), ('status', '=', 'saved')]
+        store = self.env['ab_store'].sudo().browse(store_id)
+        domain = [('store_id', '=', store_id), ('status', '=', 'saved')]
+        if not store.live_replica_id:
+            domain.append(('native_source_unit_id', '!=', False))
         if product_ids is not None:
             domain.append(('source_id.product_id', 'in', product_ids))
         if source_ids is not None:
@@ -160,7 +166,8 @@ class StoreProcess(models.AbstractModel):
             if not physical and not include_zero:
                 continue
             package = packages.get(source.product_id.id)
-            if not package and not self.env['ab_store'].browse(store_id).sudo().rollout_id:
+            if not (package or store.rollout_id or store.live_replica_id) or min(
+                    source.basis_physical_per_box, source.basis_box_factor, source.basis_unit_factor) <= 0:
                 raise ValidationError(_('The product is on hold pending store unit reconciliation.'))
             # Round once per batch. Three physical thirds must add back to a full reference unit.
             reference = Decimal(physical) * Decimal(str(source.basis_box_factor)) / Decimal(str(source.basis_physical_per_box))
@@ -239,6 +246,38 @@ class Source(models.Model):
             invoices = self.env['ab_purchase_line'].sudo().search([('source_id', 'in', self.ids)]).header_id
             invoices._check_store_receipt_editable()
         if immutable.intersection(vals) and self.env['ab_inventory'].sudo().search_count(
-                [('source_id', 'in', self.ids), ('native_source_unit_id', '!=', False)], limit=1):
+                [('source_id', 'in', self.ids), '|', ('native_source_unit_id', '!=', False),
+                 '&', ('status', '=', 'saved'), ('store_id', 'in', self.env['ab_store_native_ledger'].sudo().search(
+                     [('live_replica_id', '!=', False)]).store_id.ids)], limit=1):
             raise AccessError(_('Posted store movements are immutable.'))
         return super().write(vals)
+
+
+class Purchase(models.Model):
+    _inherit = 'ab_purchase_header'
+
+    @api.model
+    def _require_branch_connection(self, stores):
+        waiting = stores.sudo().filtered(lambda store: store.active and store.allow_sale
+            and not store.native_ledger_origin and not self.env['ab_inventory_process']._supports_native_stock(store.id))
+        if waiting and self.env['ab_replica_db'].sudo().search_count([
+                ('active', '=', True), ('allowed_sales_store_ids', 'in', waiting.ids)], limit=1):
+            raise ValidationError(_('Connect the branch to central before entering a purchase for this store.'))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        default = self.default_get(['store_id']).get('store_id') if any('store_id' not in v for v in vals_list) else False
+        self._require_branch_connection(self.env['ab_store'].browse(
+            list({v.get('store_id', default) for v in vals_list if v.get('store_id', default)})))
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if vals.get('store_id'):
+            self._require_branch_connection(self.env['ab_store'].browse(vals['store_id']))
+        if vals.get('status') in ('pending', 'saved'):
+            self._require_branch_connection(self.store_id)
+        return super().write(vals)
+
+    def btn_submit_inventory(self):
+        self._require_branch_connection(self.store_id)
+        return super().btn_submit_inventory()

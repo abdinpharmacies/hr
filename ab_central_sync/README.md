@@ -1,5 +1,5 @@
 # ab_central_sync
 
-Version 19.0.5.1.0. Central inventory receiver authenticated by Inventory Writer user API keys.
+Central receives authenticated branch sales and returns and posts their inventory movements against the store assigned to the replica.
 
-See [workflow.md](workflow.md) for setup, unit mapping, inventory ownership, POS behavior and recovery.
+Follow the [branch connection guide](guide.md) to start selling. The [workflow](workflow.md) covers stock ownership, receipts and recovery.

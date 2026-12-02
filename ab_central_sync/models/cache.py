@@ -1,8 +1,7 @@
 """Central balance snapshots and conservative branch reservations; no local ledger."""
-import math
+from odoo import api, models, _
+from odoo.exceptions import AccessError
 
-from odoo import api, fields, models, _
-from odoo.exceptions import AccessError, ValidationError
 from .sales import REPLAY_ORIGIN
 
 
@@ -17,11 +16,34 @@ class Backend(models.Model):
         return super()._is_native(store_id)
 
     @api.model
+    def _check_store(self, store_id, cashier=False):
+        store = self.env.user._central_replay_store()
+        if store and store.id != int(store_id or 0):
+            raise AccessError(_('The API user has no inventory access to this branch.'))
+        if store and cashier and REPLAY_ORIGIN.get()['kind'] == 'return':
+            # This call restores the original allocation. Refund settlement belongs to the branch.
+            super()._check_employee_session(store, 'allow_return')
+            cashier = False
+        return super()._check_store(store_id, cashier=cashier)
+
+    @api.model
     def _check_employee_session(self, store, permission, token=False):
-        origin = REPLAY_ORIGIN.get()
-        if (origin and origin.get('inventory_writer_id') == self.env.uid
-                and origin.get('inventory_store_id') == store.id):
-            if store not in self.env.user._central_inventory_stores():
+        replay_store = self.env.user._central_replay_store()
+        if replay_store:
+            if store != replay_store:
                 raise AccessError(_('The API user has no inventory access to this branch.'))
             return False
         return super()._check_employee_session(store, permission, token=token)
+
+
+class InventoryProcess(models.AbstractModel):
+    _inherit = 'ab_inventory_process'
+
+    @api.model
+    def _check_store(self, store_id):
+        store = self.env.user._central_replay_store()
+        if store:
+            if store.id != int(store_id or 0):
+                raise AccessError(_('The API user has no inventory access to this branch.'))
+            return store
+        return super()._check_store(store_id)

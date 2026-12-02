@@ -65,7 +65,7 @@ class InventoryRollout(models.Model):
         s = self.store_id
         replicas = self.env['ab_replica_db'].sudo().search([('allowed_sales_store_ids', 'in', s.ids)])
         if (not self.writer_id or replicas != self.replica_id or not s.active or not s.allow_sale or not s.code
-                or s not in self.writer_id._central_inventory_stores()):
+                or s not in self.writer_id._central_inventory_stores(self.replica_id)):
             raise ValidationError(_('Check the unique active replica, store and Inventory Writer assignment.'))
 
     @api.model
@@ -317,6 +317,8 @@ class InventoryRollout(models.Model):
     def _process(self, activate):
         store = self.store_id
         store.lock_for_update()
+        if store.sudo().live_replica_id:
+            return
         approval, checksum, annotations, expected = self._opening()
         if not activate:
             self._update_status(approval=approval, state='validated', issue=False)
@@ -370,4 +372,6 @@ class RolloutReplica(models.Model):
                 rollout.create({'store_id':store.id, 'replica_id':replica.id,
                                 'writer_id':replica.central_purchase_user_id.id,
                                 'opening_ids':[fields.Command.set(docs.ids)]})
-        return self.env['ir.actions.actions']._for_xml_id('ab_central_sync.rollout_action')
+        action = self.env['ir.actions.actions']._for_xml_id('ab_central_sync.rollout_action')
+        action['domain'] = [('replica_id', 'in', self.ids)]
+        return action

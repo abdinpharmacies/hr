@@ -1,14 +1,16 @@
-# Central inventory setup and testing
+# Connect a branch to central inventory
 
-Current version: 19.0.5.1.0. Install ab_central_sync on central and ab_branch_sync on branches.
+Install `ab_central_sync` on central and `ab_branch_sync` on the branch.
 
-1. On central, open Settings → Users & Companies → Users. Choose the user, grant Inventory Writer in access rights, and assign the branch under Inventory Stores. Save.
-2. As that user, generate a standard Odoo API key under Preferences / Account Security. Keep the key private.
-3. On branch, open Settings → Branch Synchronization. Enter the Central URL, Central Database, and Inventory Writer API Key. Click Connect to Central. It downloads the initial stock snapshot.
-4. Open branch POS. Verify the connection tag and product balance. Submit a bill; its local bill and outgoing journal are retained while central posts its inventory deduction.
-5. In Branch Synchronization, open the outgoing operation. Retry immediately checks central and resends when necessary. Repeated retries must show the same central bill without another deduction.
-6. With central unreachable after the initial snapshot, submit another bill. The branch POS balance must decrease immediately. Restore central and retry/synchronize; the new snapshot must include the bill exactly once.
+1. Match the active replica on both databases. The branch Odoo configuration's `db_serial` selects the replica. Its serial and **Allowed Sales Stores** must agree with central by store code. Give the central API account **Inventory Writer** and access to the store's company.
+2. In the branch's **Settings → Technical → System Parameters**, set `ab_central_branch_connection.url`, `ab_central_branch_connection.database` and `ab_central_branch_connection.api_key`. Use the central address, central Odoo database name and the writer's API key.
+3. Open the branch POS or submit through the normal branch sales API. The first stock request or checkout connects the store and enables new central purchases for it. The branch immediately reads its posted central stock, including a zero balance for an empty store.
 
-Cashier payments stay on the branch. No pairing code or certificate setup is needed. Existing replica identity/store routing must match replicated business data. Unit matching uses ab_product_uom; legacy packaging counts retain their physical-stock meaning.
+4. Sign in with a sales employee, look up an item and submit a bill. After central accepts the bill, settle it at the cashier. Check the store balance before and after the sale in the same selling unit.
+5. A fresh live store needs central connectivity for sales and returns. If the acknowledgement is lost, retry the original operation. Central returns the same bill and posts the movement once.
 
-See [workflow.md](workflow.md) for authentication, scope, snapshots, idempotency, and legacy-operation restrictions.
+Central authenticates an active **Inventory Writer** using an Odoo API key. The replica's **Allowed Sales Stores** and the writer's allowed companies determine which stores can be used. Keep the existing POS employee profiles on both sides.
+
+An ordinary key works when the writer has one eligible replica in its companies or is already the designated API user for purchases or transfers on exactly one replica. Existing explicit Inventory Stores assignments continue to authorize those stores. If the writer serves several replicas, issue a separate key for each in Odoo's **Preferences → Account Security**. Enter `replica:<db_serial>` as the key description, for example `replica:29` for replica serial 29. Use the replica serial even when its store code differs. Issue the key as a central Inventory Writer with Settings access or existing authority for the replica's full sales-store list. The generated key authenticates only that replica's inventory endpoints. Revoking it or removing Inventory Writer access stops synchronization.
+
+The [workflow](workflow.md) covers purchase receipts, retries and previously activated snapshot stores.

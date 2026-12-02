@@ -25,7 +25,7 @@ class CentralSync(http.Controller):
 
     def _dispatch(self, action):
         database = request.httprequest.headers.get('X-Odoo-Database', '')
-        if action not in ('submit', 'retry', 'status', 'reconcile', 'connection', 'rollout', 'snapshot', 'purchase_receipts', 'pending_purchase_receipt', 'approve_purchase_receipt', *SHORTAGE_ACTIONS) or not database or not http.db_filter([database]):
+        if action not in ('submit', 'retry', 'status', 'reconcile', 'connection', 'rollout', 'snapshot', 'live_stock', 'stock_codes', 'purchase_receipts', 'pending_purchase_receipt', 'approve_purchase_receipt', *SHORTAGE_ACTIONS) or not database or not http.db_filter([database]):
             return request.make_json_response({'error': _('Unavailable endpoint')}, status=404)
         if request.httprequest.content_length is None or request.httprequest.content_length > 2_000_000:
             return request.make_json_response({'error': _('Invalid request size')}, status=413)
@@ -40,15 +40,21 @@ class CentralSync(http.Controller):
                 if Journal._param('role') != 'central':
                     raise AccessError('Disabled')
                 supplied = request.httprequest.headers.get('Authorization', '')
-                user = env['ab_replica_db']._authenticate_inventory_key(supplied)
                 serial = int(request.httprequest.headers.get('X-Branch-Replica', '0'))
+                replica, user, scope_stores = env['ab_replica_db']._authenticate_inventory_key(supplied, serial)
+                if action == 'connection' and 'replica_stores' in payload:
+                    local = payload['replica_stores']
+                    central = replica._sync_stores().filtered(lambda s: s.active and s.allow_sale).mapped('code')
+                    if not isinstance(local, list) or any(not isinstance(c, str) for c in local) or sorted(local) != sorted(central):
+                        return request.make_json_response({'code': 'replica_stores_mismatch'}, status=409)
                 resolution_status = action == 'status' and payload.get('include_resolutions') is True
-                replica, allowed_stores, info = env['ab_replica_db']._inventory_connection(
+                replica, allowed_stores, info = replica._inventory_connection(
                     user, serial, origin, allow_legacy_ledger=action == 'rollout' or (action == 'connection' and payload.get('allow_legacy_ledger') is True),
-                    include_details=not resolution_status and action not in (*SHORTAGE_ACTIONS, 'rollout'),
-                    allow_activating=action in ('connection', 'snapshot', 'rollout'))
+                    include_details=action == 'connection', authorized_stores=scope_stores,
+                    allow_activating=action in ('connection', 'snapshot', 'rollout'),
+                    connect_live=payload.get('connect_live') if action == 'connection' else None)
                 live_receipt = action in ('pending_purchase_receipt', 'approve_purchase_receipt')
-                if action not in ('rollout', 'snapshot') and not live_receipt and not resolution_status and action not in SHORTAGE_ACTIONS:
+                if action not in ('rollout', 'snapshot', 'live_stock', 'stock_codes') and not live_receipt and not resolution_status and action not in SHORTAGE_ACTIONS:
                     replica.write({'central_last_seen': fields.Datetime.now()})
                 if (live_receipt or action in SHORTAGE_ACTIONS or action == 'purchase_receipts' or payload.get('kind') == 'purchase_receipt') and replica.central_purchase_user_id != user:
                     return request.make_json_response({
@@ -58,7 +64,8 @@ class CentralSync(http.Controller):
                 if action in ('connection', 'rollout'):
                     # Legacy responses can narrow the visible stores to native ones.
                     # Discovery also needs the still-pending stores for this authenticated replica.
-                    scope = replica._sync_stores() & user._central_inventory_stores()
+                    scope = scope_stores.filtered(
+                        lambda store: not store.sudo().live_replica_id)
                     rows = env['ab_inventory_rollout'].search([('replica_id','=',replica.id),
                         ('store_id','in',scope.ids), '|', ('writer_id','=',user.id),
                         '&', ('writer_id','=',False), ('seed_digest','!=',False)])
@@ -74,6 +81,10 @@ class CentralSync(http.Controller):
                     if (not isinstance(reports, dict) or not isinstance(errors, dict)
                             or (reports.keys() | errors.keys()) - set(rows.store_id.mapped('code'))):
                         raise AccessError('Store unavailable')
+                    if action == 'connection' and 'replica_stores' in payload:
+                        # Opening reviews are handled by the rollout endpoint. A sibling's
+                        # unfinished review must not block the selected store from selling.
+                        rows = rows.filtered(lambda row: row.state == 'ready' and row.store_id in allowed_stores)
                     for row in rows:
                         code = row.store_id.code
                         if row.origin and row.origin != origin:
@@ -123,7 +134,32 @@ class CentralSync(http.Controller):
                         shortages = shortages.with_context(lang=lang)
                     result = shortages._branch_request(action, store, replica, origin, payload)
                     return request.make_json_response(dict(result, store=store.code))
+                if action in ('live_stock', 'stock_codes'):
+                    if store.sudo().live_replica_id != replica or store.sudo().native_ledger_origin != origin:
+                        raise AccessError('Store unavailable')
+                    if action == 'stock_codes':
+                        groups = env['ab_inventory']._read_group(
+                            [('store_id', '=', store.id), ('status', '=', 'saved')], ['source_id'], ['qty:sum'],
+                            having=[('qty:sum', '>', 0)])
+                        sources = env['ab_product_source'].browse([source.id for source, _qty in groups])
+                        result = {'codes': sources.product_id.mapped('code')}
+                    else:
+                        codes = payload.get('codes')
+                        if not isinstance(codes, list) or len(codes) > 200 or any(not isinstance(c, str) for c in codes):
+                            raise ValueError()
+                        products = env['ab_product'].search([('code', 'in', codes), ('is_service', '=', False)])
+                        batches = env['ab_sales_stock_allocation']._source_rows_by_product(store, products) if products else {}
+                        result = {'products': {p.code: {
+                            'units': p._rollout_unit_signature(),
+                            'batches': [dict(row, expiry=fields.Date.to_string(row['expiry']) if row['expiry'] else False)
+                                        for row in batches[p.id]]} for p in products}}
+                        if not codes:
+                            lock = env['ab_stock_integration_lock'].search([('store_id', '=', store.id)], limit=1)
+                            result['balance_version'] = [lock.revision, str(fields.Date.context_today(store))]
+                    return request.make_json_response(dict(result, store=store.code, origin=origin))
                 if action == 'snapshot':
+                    if store.sudo().live_replica_id:
+                        raise AccessError('Live stock requires an upgraded branch')
                     # Each page sees one committed ledger and journal in Odoo's repeatable-read transaction.
                     result = Journal._central_stock_snapshot(
                         store, origin, payload.get('after', 0), payload.get('codes'),
@@ -278,7 +314,7 @@ class CentralSync(http.Controller):
         return request.make_json_response({'error': _('Upgrade this branch to inventory protocol 3.')}, status=426)
 
     def _apply_as_inventory_writer(self, env, operation, user, replica, payload, store, token):
-        if store not in user._central_inventory_stores():
+        if store not in user._central_inventory_stores(replica):
             raise AccessError(_('The API user has no inventory access to this branch.'))
         actor_env = api.Environment(env.cr, user.id, {'allowed_company_ids': user.company_ids.ids})
         # This server-only ContextVar cannot be supplied through an ORM RPC context.
@@ -300,16 +336,18 @@ class CentralSync(http.Controller):
                         'product_codes': sorted(set(invoice.line_ids.product_id.mapped('code')))}
             if payload['kind'] != 'sale_cancel' and 'ab_employee_access_sales_pos_session' in env.registry:
                 employee_ref = payload.get('actor_employee') or payload.get('header', {}).get('employee_id')
-                employee_id = operation.with_env(actor_env)._resolve('ab_hr_employee', employee_ref)
+                employee_id = operation._resolve('ab_hr_employee', employee_ref)
                 if not employee_id:
                     raise ValidationError(_('Replicate the bill employee and profile before synchronization.'))
                 profile = env['ab_employee_access'].search(fields.Domain('employee_id', '=', employee_id), limit=2)
                 if len(profile) != 1:
-                    employee = actor_env['ab_hr_employee'].browse(employee_id)
+                    employee = env['ab_hr_employee'].browse(employee_id)
                     raise ValidationError(_(
                         'Central needs one POS access profile for employee %(employee)s to synchronize store %(store)s.',
                         employee=employee.accid or employee.display_name, store=store.code,
                     ))
+                if not profile._is_store_allowed_for_pos(store):
+                    raise AccessError(_('The employee session must belong to this service user and store.'))
                 # Preserve the branch employee on the mirrored bill. The authenticated
                 # replica sales scope authorizes this transport.
                 replay_session = env['ab_employee_access_sales_pos_session'].create({
@@ -319,7 +357,7 @@ class CentralSync(http.Controller):
                     'device_name': _('Central Synchronization'),
                 })
                 actor_env = api.Environment(env.cr, user.id, dict(actor_env.context,
-                    **{name: replay_session.session_token for name in ('native_pos_hr_token',
+                    ab_central_sync_employee=(employee_ref, employee_id), **{name: replay_session.session_token for name in ('native_pos_hr_token',
                         'ab_return_session_token', 'native_cashier_session_token')}))
             actor_env['ab_sales_backend']._check_store(store.id)
             return operation._apply(actor_env['ab_sales_header'])

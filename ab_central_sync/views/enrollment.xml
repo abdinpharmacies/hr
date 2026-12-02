@@ -22,5 +22,4 @@
             <field name="central_last_seen" optional="show"/><field name="central_backlog" optional="show"/><field name="central_error" optional="show"/>
         </xpath></field>
     </record>
-    <menuitem id="menu_branches" name="Branches" parent="menu_root" action="ab_store.ab_replica_db_action" groups="base.group_system"/>
-    </odoo>
+</odoo>
