@@ -407,6 +407,20 @@ class TestStorefrontReservations(TransactionCase):
     def test_cash_on_delivery_post_processing_confirms_and_reserves_once(self):
         self._check_cash_on_delivery_confirmation()
 
+    def test_website_confirmation_defers_email_with_native_setting(self):
+        cron = self.env.ref("sale.send_pending_emails_cron")
+        cron.active = True
+        self.env["ir.config_parameter"].set_param("sale.async_emails", "True")
+        cart = self.cart()
+        cart._cart_add(self.product.id, 1)
+        template = cart._get_confirmation_template()
+        self.assertTrue(template)
+        cart.with_context(send_email=True).action_confirm()
+        self.assertEqual(cart.state, "sale")
+        self.assertEqual(self.product.with_context(warehouse_id=self.warehouse.id).free_qty, 1)
+        self.assertEqual(cart.pending_email_template_id, template)
+        self.assertTrue(self.env["ir.cron.trigger"].search_count([("cron_id", "=", cron.id)]))
+
     def test_cash_on_delivery_accepts_synchronized_products_while_full_sync_runs(self):
         self.link_eplus_stock()
         self.completed_eplus_sync(state="running")
