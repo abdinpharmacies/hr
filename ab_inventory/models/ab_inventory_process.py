@@ -21,7 +21,7 @@ class InventoryProcess(models.AbstractModel):
     def _report_movement_domain(self, store_id, product_id=None):
         store = self._check_store(store_id)
         domain = fields.Domain('store_id', '=', store.id) & fields.Domain('status', '=', 'saved')
-        if 'native_ledger_origin' in store._fields and store.sudo().native_ledger_origin:
+        if 'native_ledger_origin' in store._fields and store.sudo().native_ledger_origin and not store.sudo().live_replica_id:
             domain &= fields.Domain('native_source_unit_id', '!=', False)
         if product_id:
             domain &= fields.Domain('source_id.product_id', '=', product_id)

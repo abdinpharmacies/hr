@@ -31,12 +31,15 @@ Files changed:
 - ab_inventory/models/__init__.py
 - ab_inventory/models/ab_inventory_process.py
 
-Current changes before commit:
+# ab_inventory
 
-- Convert stock documents using each batch’s recorded physical unit. Protect posted batch conversions and retain signed, integer movement quantities.
+b3b2d879 | hossam elsheikh | 2026-12-01 | ab_inventory: Use recorded batch conversions for stock movements
+
+- Used recorded batch conversions when posting stock.
 
 Files changed:
 
+- ab_inventory/changelog.d
 - ab_inventory/i18n/ar.po
 - ab_inventory/i18n/ar_001.po
 - ab_inventory/models/__init__.py
@@ -45,3 +48,12 @@ Files changed:
 - ab_inventory/models/ab_product_inherit.py
 - ab_inventory/models/ab_product_source_inherit.py
 - ab_inventory/models/ab_product_source_pending.py
+
+Current changes before commit:
+
+- Include all saved movements in the live store’s physical balance report.
+
+Files changed:
+
+- ab_inventory/changelog.d
+- ab_inventory/models/ab_inventory_process.py
