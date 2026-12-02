@@ -3,6 +3,7 @@ import json
 import re
 import difflib
 import logging
+from collections import defaultdict
 
 from odoo import models, fields, api, _  # noqa
 from odoo.exceptions import ValidationError, UserError
@@ -79,7 +80,7 @@ class SupplierClaim(models.Model):
     total_supplier_credit = fields.Float(compute='_compute_totals')
     total_claim = fields.Float(compute='_compute_totals')
 
-    total_taxes = fields.Float(compute='_compute_totals')
+    total_taxes = fields.Float(compute='_compute_total_taxes')
 
     doc_date_start = fields.Date()
     doc_date_end = fields.Date()
@@ -163,30 +164,87 @@ class SupplierClaim(models.Model):
     def btn_search_available_invoices(self):
         pass
 
-    @api.depends('je_line_ids', 'je_line_ids.debit_val', 'je_line_ids.credit_val')
+    @api.depends(
+        'je_line_ids.active',
+        'je_line_ids.debit_val',
+        'je_line_ids.credit_val',
+        'je_line_ids.header_id.res_header_ref',
+    )
+    @api.depends_context('uid', 'company')
     def _compute_totals(self):
-        vat_account_id = self.env.ref('ab_accounting_base.ab_accounting_account_guide_vat').id
-        inventory_account_id = self.env.ref('ab_accounting_base.ab_accounting_account_guide_inventory').id
-
-        for rec in self:
-            rec.total_supplier_je_debit = sum(line.debit_val for line in rec.je_line_ids
-                                              if
-                                              line.header_id.res_header_ref and 'purchase_claim' in line.header_id.res_header_ref)
-
-            total_supplier_debit = sum(line.debit_val for line in rec.je_line_ids)
-            rec.total_supplier_inv_debit = total_supplier_debit - rec.total_supplier_je_debit
-
-            rec.total_supplier_credit = sum(line.credit_val for line in rec.je_line_ids)
-            rec.total_claim = rec.total_supplier_credit - (rec.total_supplier_je_debit + rec.total_supplier_inv_debit)
-            je_headers = rec.je_line_ids.mapped('header_id')
-
-            rec.total_taxes = sum(
-                je_headers.line_ids.filtered(lambda l: l.account_id.id == vat_account_id).mapped('net_val')
+        totals = defaultdict(lambda: (0.0, 0.0, 0.0))
+        saved_claims = self.filtered('id')
+        if saved_claims:
+            groups = self.env['ab_accounting_je_line']._read_group(
+                fields.Domain('claim_id', 'in', saved_claims.ids),
+                ['claim_id', 'header_id.res_header_ref'],
+                ['debit_val:sum', 'credit_val:sum'],
             )
+            for claim, header_ref, debit, credit in groups:
+                total_debit, total_credit, deduction_debit = totals[claim.id]
+                totals[claim.id] = (
+                    total_debit + debit,
+                    total_credit + credit,
+                    deduction_debit + (debit if header_ref and 'purchase_claim' in header_ref else 0.0),
+                )
 
-            # rec.total_inventory = sum(
-            #     je_headers.line_ids.filtered(lambda l: l.account_id.id == inventory_account_id).mapped('net_val')
-            # )
+        for claim in self:
+            if claim.id:
+                total_debit, total_credit, deduction_debit = totals[claim.id]
+            else:
+                # An unsaved form can have in-memory links that SQL cannot see.
+                lines = claim.je_line_ids
+                total_debit = sum(line.debit_val for line in lines)
+                total_credit = sum(line.credit_val for line in lines)
+                deduction_debit = sum(
+                    line.debit_val for line in lines if 'purchase_claim' in (line.header_id.res_header_ref or '')
+                )
+            claim.total_supplier_je_debit = deduction_debit
+            claim.total_supplier_inv_debit = total_debit - deduction_debit
+            claim.total_supplier_credit = total_credit
+            claim.total_claim = total_credit - total_debit
+
+    @api.depends(
+        'je_line_ids.active',
+        'je_line_ids.header_id.line_ids.active',
+        'je_line_ids.header_id.line_ids.account_id',
+        'je_line_ids.header_id.line_ids.net_val',
+    )
+    @api.depends_context('uid', 'company')
+    def _compute_total_taxes(self):
+        vat_account = self.env.ref('ab_accounting_base.ab_accounting_account_guide_vat')
+        saved_claims = self.filtered('id')
+        headers_by_claim = {}
+        vat_by_header = {}
+        if saved_claims:
+            je_lines = self.env['ab_accounting_je_line']
+            # Several linked lines can point to the same journal entry.
+            headers_by_claim = {
+                claim.id: header_ids
+                for claim, header_ids in je_lines._read_group(
+                    fields.Domain('claim_id', 'in', saved_claims.ids),
+                    ['claim_id'],
+                    ['header_id:array_agg_distinct'],
+                )
+            }
+            header_ids = {header_id for ids in headers_by_claim.values() for header_id in ids}
+            if header_ids:
+                domain = fields.Domain('account_id', '=', vat_account.id) & fields.Domain(
+                    'header_id', 'any', fields.Domain('id', 'in', header_ids)
+                )
+                vat_by_header = {
+                    header.id: total for header, total in je_lines._read_group(domain, ['header_id'], ['net_val:sum'])
+                }
+
+        for claim in self:
+            if claim.id:
+                claim.total_taxes = sum(
+                    vat_by_header.get(header_id, 0.0) for header_id in headers_by_claim.get(claim.id, ())
+                )
+            else:
+                claim.total_taxes = sum(
+                    line.net_val for line in claim.je_line_ids.header_id.line_ids if line.account_id == vat_account
+                )
 
     @api.depends('distribution_line_ids', 'total_claim')
     def _compute_distribution_calc(self):
