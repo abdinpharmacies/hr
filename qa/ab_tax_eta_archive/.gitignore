@@ -3,4 +3,5 @@
 *.conf
 *_snapshot.json
 runtime/
+runtime_clean/
 __pycache__/

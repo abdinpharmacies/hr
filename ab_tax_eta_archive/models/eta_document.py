@@ -6,6 +6,22 @@ from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 
 
+def update_eta_document(record, values):
+    """Invalidate normalized details only when the upstream summary changed."""
+    if (record.raw_json == values['raw_json'] and record.report_date == values['report_date'] and
+            ('detail_json' not in values or record.detail_json == values['detail_json'])):
+        return
+    old_day = record.report_date
+    values = dict(values)
+    if 'detail_json' not in values:
+        values.update(detail_json=False, detail_error=False, detail_attempt_at=False)
+    record.write(values)
+    exports = record.env['ab_tax_eta_archive_export']
+    kind = 'invoice' if record._name.endswith('invoice') else 'receipt'
+    for day in {old_day, record.report_date}:
+        exports._queue_generation(record.config_id, day, kind, record.direction)
+
+
 def eta_datetime(value):
     if not value:
         return False
@@ -66,11 +82,12 @@ class EtaInvoice(models.Model):
     currency = fields.Char(readonly=True)
     raw_json = fields.Text(readonly=True, groups='ab_tax_eta_archive.group_eta_manager')
     detail_json = fields.Text(readonly=True, groups='ab_tax_eta_archive.group_eta_manager')
+    detail_raw_json = fields.Text(readonly=True, groups='ab_tax_eta_archive.group_eta_manager')
     detail_error = fields.Char(readonly=True)
     detail_attempt_at = fields.Datetime(string='UUID Detail Last Attempt', readonly=True)
     detail_state = fields.Selection(
         [('pending', 'Pending'), ('ready', 'Ready'), ('error', 'Error')],
-        string='UUID Detail', compute='_compute_detail_state', compute_sudo=True)
+        string='UUID Detail', compute='_compute_detail_state', compute_sudo=True, store=True)
     vat_amount = fields.Float(string='VAT (T1)', digits=(16, 3),
                               compute='_compute_vat_amount', compute_sudo=True, store=True)
     detail_total = fields.Float(string='Document Amount', digits=(16, 3),
@@ -141,11 +158,12 @@ class EtaReceipt(models.Model):
     currency = fields.Char(readonly=True)
     raw_json = fields.Text(readonly=True, groups='ab_tax_eta_archive.group_eta_manager')
     detail_json = fields.Text(readonly=True, groups='ab_tax_eta_archive.group_eta_manager')
+    detail_raw_json = fields.Text(readonly=True, groups='ab_tax_eta_archive.group_eta_manager')
     detail_error = fields.Char(readonly=True)
     detail_attempt_at = fields.Datetime(string='UUID Detail Last Attempt', readonly=True)
     detail_state = fields.Selection(
         [('pending', 'Pending'), ('ready', 'Ready'), ('error', 'Error')],
-        string='UUID Detail', compute='_compute_detail_state', compute_sudo=True)
+        string='UUID Detail', compute='_compute_detail_state', compute_sudo=True, store=True)
     vat_amount = fields.Float(string='VAT (T1)', digits=(16, 3),
                               compute='_compute_vat_amount', compute_sudo=True, store=True)
     detail_total = fields.Float(string='Document Amount', digits=(16, 3),

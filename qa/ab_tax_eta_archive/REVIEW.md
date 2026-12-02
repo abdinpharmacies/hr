@@ -1,4 +1,135 @@
-# ETA archive review — 25 November 2026
+# ETA archive review — 2 December 2026
+
+Current implementation: **19.0.1.1.3**. The earlier review below describes prior
+versions; this section supersedes its scheduling and completeness claims.
+
+## Confirmed paths and fixes
+
+| Stage | Eligibility / selection / completion | Blocking and recovery |
+|---|---|---|
+| Authentication | Active connection, configured ERP or POS credentials; cached token until expiry; one 401 refresh | Safe HTTP codes/errors retained; persistent 401 is an error, never empty results. No credentials used in QA. |
+| Retrieval | Daily tasks from configured start; globally oldest last-attempt first; one page per task per turn | Previously ID-first configurations/newest-first dates and a per-task while loop could consume the whole slice. Deferred tasks are excluded until due; failed tasks retry after five minutes. Recent completed submission days reconcile daily; older invoice days become eligible after 30 days. |
+| Persistence | API page and continuation checkpoint share one savepoint; native commit follows the savepoint | Interrupted pages roll back together. Unique constraints retain idempotency. Advisory locks and row locks protect cron/manual overlaps. Retry time is rechecked after acquiring the row lock. |
+| Historical packages | One lifecycle/import step per task; preparing waits five minutes; available downloads and imports in batches of 200 | Progress comparison now includes status-check timestamps, imported flags, renewal history and retry dates. Confirmed expiry can renew twice; failed/missing packages remain visible. ZIP size/decompression limits remain; streaming also checks the slice deadline. New downloads deduplicate identical UUIDs, reject conflicts; final retrieval counts stored unique rows rather than import offsets. |
+| Details | Separate invoice/receipt locks; connection/date rotation; least-attempted rows first within each scope | Newest rows could repeatedly win when an 80-row selection outlived the slice. Errors stay pending with five-minute retries; no file can become complete with missing details. Summary changes invalidate normalized details and queue both affected dates. Original new detail responses are retained separately; supplied mismatched UUIDs and invalid/nonfinite numbers are rejected. |
+| Generation | Each of the four categories evaluated independently; requested dates plus one historical scan day per connection | Requested work previously could consume the scan budget, and the first configuration could scan indefinitely. Part of the slice is reserved for scanning. Queuing invalidates the timestamp shortcut so same-second/same-count changes reach the existing content fingerprint. Waiting files identify their first unresolved submission day and retry. |
+| Delivery | Latest revision only, nonempty/current file, configured delivery start, issue date at least four days old; global oldest-updated work first | Stale source detection now queues generation explicitly instead of only waking a job whose candidate domain excluded that file. Failure writes a retry date; Telegram 429 retains long retry_after. Other categories can deliver while one fails. |
+| Dashboard | Issue-date financial amounts retain currency separation; latest category revision counters | Obsolete sent revisions previously inflated current delivery counts. Partial retrievals with errors now contribute to the error indicator. Reader requests previously failed by filtering manager-only detail_json; the existing detail state is now stored and used instead. Raw fields retain their access groups. No day-level delivered flag is inferred from one file. |
+
+## Daily contract and coverage
+
+The categories are received invoices, sent invoices, sent receipts and received
+receipts. Generate/send one file per **nonempty, complete** category. A confirmed
+empty category remains an explicit No records entry without an empty upload.
+Retrieval Pending/Partial/Error, next_attempt_at, generation state/error/retry,
+detail pending/error counts, and Telegram success/error/retry identify the stage
+and next action without another monitoring model.
+
+Issue date and submission date differ. Before delivery, coverage must include the
+issue day through day+3, limited to currently fully eligible submission days. If
+known rows arrived later, coverage extends through their submission day so a
+partial late import cannot be sent as a complete correction. `checked_through`
+records that boundary, including empty/reused files. A day D is eligible for
+automatic delivery on Cairo date D+4, subject to the unchanged safety cutoff,
+configured starts and actual completion; it is not a guaranteed delivery hour.
+
+This is a bounded coverage snapshot. It cannot prove permanent issue-date
+completeness. Newly discovered late submissions queue their original issue date
+and produce corrections. The existing recent reconciliation window is 14 days;
+older invoice days are revisited after 30 days. Already imported historical
+receipt packages are retained snapshots, not live status queries: old receipt
+status changes outside the recent window are not guaranteed to be rediscovered.
+The package SDK describes UTC date ranges without explicitly documenting their
+issue/submission basis; retained received-timestamp validation deliberately fails
+on incompatible results rather than accepting unproven coverage.
+
+## Upgrade and existing data
+
+No destructive repair or checkpoint reset is needed. Upgrade adds the original
+detail-response columns and Telegram retry column. Existing archives, package
+IDs/payloads/offsets, sent revisions and starts are retained. Original responses
+cannot be reconstructed retrospectively without refetching; old populated
+details whose staleness predates this version are not blindly cleared en masse.
+Pending/error retrievals and details resume automatically, generation scans older
+dates, and eligible missing deliveries catch up. Disabled cron jobs, rejected
+credentials, failed/missing remote packages and renewal-limit errors still need
+their reported cause resolved. Dates before the configured delivery start remain
+outside automatic delivery, as before.
+
+The existing computed `detail_state` becomes stored, so Odoo backfills it on
+upgrade. This is local computation, with no ETA refetch, but upgrade duration
+depends on the existing archive volume.
+
+The six existing cron code expressions remain valid. `noupdate="1"` schedules and
+operator intervals are intentionally preserved; no cron XML change or migration
+is required. The preservation fixture includes a seven-minute interval.
+
+Stop/restart the appropriate workers around deployment and run only a targeted
+upgrade. The discovered Windows development invocation is:
+
+```powershell
+python qa/ab_tax_eta_archive/odoo_runner.py D:/programing/Odoo_projects/Versions/19.0 server `
+  -c D:/programing/Odoo_projects/Versions/19.0/debian/odoo.conf `
+  -d <target_database> -u ab_tax_eta_archive --stop-after-init --no-http --max-cron-threads=0
+```
+
+Use a normal working Odoo Python environment and the deployment's own config on
+the server. No production upgrade or live ETA/Telegram request was performed.
+
+## Operational limits
+
+- Telegram has no supported idempotency key for sendDocument. A timeout or a DB
+  failure after remote acceptance can cause a duplicate on retry. Success fields
+  and message ID prevent ordinary repeats, not this ambiguity. Delivery provides
+  retryable at-least-once attempts, not exactly-once delivery.
+- Package POSTs use one attempt per step to avoid immediate duplicate creation
+  after an ambiguous outcome. If ETA accepts a request but its response is lost,
+  a later retry can still create another remote package; local UUID constraints
+  prevent duplicate archive rows. Automatic remote request reconciliation is not
+  implemented, and no undocumented idempotency header is sent.
+- ZIP limits are 50 MiB compressed/200 MiB expanded. JSON is still materialized;
+  Python object/serialization overhead exceeds those byte limits. A large-scale
+  memory/throughput soak and distributed multi-worker stress were not executed.
+- No live ETA contract/permission/throughput check was performed. Official SDK
+  pages checked: [invoice search](https://sdk.invoicing.eta.gov.eg/einvoicingapi/16-search-documents/),
+  [receipt search](https://sdk.invoicing.eta.gov.eg/ereceiptapi/07-search-receipts/),
+  [package request](https://sdk.invoicing.eta.gov.eg/ereceiptapi/11-request-receipt-package/),
+  [package status](https://sdk.preprod.invoicing.eta.gov.eg/ereceiptapi/12-get-package-requests/),
+  [raw receipt](https://sdk.invoicing.eta.gov.eg/ereceiptapi/04-get-receipt/), and
+  [callback](https://sdk.invoicing.eta.gov.eg/ereceiptapi/14-receive-download-package-notifications/).
+- GNU msgfmt is unavailable locally. Both PO files use Odoo-exported references
+  and pass Babel format checks; GNU `msgfmt --check-format` still needs execution
+  in the deployment toolchain.
+
+## Validation — final code
+
+- `eta_review_20261125`: **66/66 passed**, including Arabic runtime labels,
+  Reader dashboard access and denied secret reads/manual writes. web_progress
+  is installed here, proving coexistence.
+- `eta_review_clean_20261202`: **65 passed, one skipped** (Arabic language is not
+  installed). web_progress is absent, asserted by the suite. A dedicated addon
+  path exposes only this module and standard Odoo addons; using the full custom
+  addon path instead would auto-install web_progress because its own manifest
+  has `auto_install=True`. No shared addon was edited or uninstalled.
+- Fresh install and targeted upgrade succeeded. Upgrade snapshot preserved IDs,
+  raw/normalized data, checkpoint, diagnostics, sent file and custom schedule.
+- Real `method_direct_trigger()` transaction checks passed: page-one data is
+  visible from a second transaction after page-two failure, then resumes; the
+  receipt-detail cron bypasses newer invoices, produces a nonempty workbook,
+  avoids completed-detail refetches and schedules a future 429 retry.
+- Cases include four deliveries; three plus explicit empty; temporary category
+  failure and catch-up; two connections/two dates/both directions under an
+  unfinished backlog; repeated detail failures; invoice/receipt pagination,
+  duplicate pages/tokens, interruption/restart; cutoff/Cairo DST/splits; late
+  issue dates and changed details; 401/persistent 401/429/HTTP-date/timeout;
+  preparing/expired/corrupt/duplicate packages; manual/cron exclusion; unchanged
+  row count with new revision; long Telegram cooldown and independent delivery;
+  financial NaN/invalid-value rejection and formula escaping.
+- Python AST/XML parsing, Babel PO format checks and `git diff --check` passed.
+  Tests remain outside the runtime addon; HTTP is mocked and unmocked outbound
+  requests fail tests. Logs/POT/filestores/junctions are ignored QA artifacts.
+
+## Prior review — 25 November 2026
 
 Implemented version: **19.0.1.1.2**. Local source and running validation registry: **Odoo 19.0**.
 Only the dedicated `eta_review_20261125` database was installed/upgraded. No live ETA,

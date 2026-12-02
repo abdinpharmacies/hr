@@ -7,6 +7,16 @@ from babel.messages.pofile import read_po
 root = Path(__file__).resolve().parents[2] / 'ab_tax_eta_archive/i18n'
 pot = polib.pofile(str(Path(__file__).with_name('ab_tax_eta_archive.pot')))
 translations = {
+    'Detail Raw Json': 'بيانات التفاصيل الأصلية بصيغة JSON',
+    'Telegram Retry At': 'موعد إعادة محاولة الإرسال إلى تيليجرام',
+    'ETA financial amount is missing or invalid.': 'القيمة المالية الواردة من الضرائب مفقودة أو غير صالحة.',
+    'ETA financial amount is not finite.': 'القيمة المالية الواردة من الضرائب ليست رقمًا محدودًا.',
+    'ETA detail UUID does not match the requested document.':
+        'معرّف تفاصيل الضرائب لا يطابق المستند المطلوب.',
+    'Retrieval not started for %(date)s; awaiting the retrieval job.':
+        'لم يبدأ الاسترجاع ليوم %(date)s؛ بانتظار مهمة الاسترجاع.',
+    'Retrieval %(date)s: %(state)s. Next retry: %(retry)s. %(error)s':
+        'استرجاع %(date)s: %(state)s. المحاولة التالية: %(retry)s. %(error)s',
     'Checkpoint': 'نقطة الاستئناف', 'Completed At': 'اكتمل في',
     'Created by': 'أنشئ بواسطة', 'Created on': 'تاريخ الإنشاء',
     'Detail Json': 'تفاصيل JSON', 'Details incomplete': 'التفاصيل غير مكتملة',

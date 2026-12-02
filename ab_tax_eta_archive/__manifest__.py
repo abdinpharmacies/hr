@@ -1,12 +1,13 @@
 {
     'name': 'ETA Tax Archive',
-    'version': '19.0.1.1.2',
+    'version': '19.0.1.1.3',
     'license': 'LGPL-3',
     'category': 'Accounting',
     'author': 'Abdin Pharmacies',
     'developer': 'yahyazakaria22',
     'application': True,
     'depends': ['base', 'web'],
+    'external_dependencies': {'python': ['requests', 'openpyxl', 'pytz', 'cryptography']},
     'data': [
         'security/security_groups.xml',
         'security/ir.model.access.csv',

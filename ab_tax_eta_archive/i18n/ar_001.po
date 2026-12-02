@@ -1206,6 +1206,7 @@ msgstr "تفاصيل JSON"
 
 #. module: ab_tax_eta_archive
 #: model:ir.model.fields.selection,name:ab_tax_eta_archive.selection__ab_tax_eta_archive_export__generation_state__details
+#: code:addons/ab_tax_eta_archive/models/eta_export.py:0
 msgid "Details incomplete"
 msgstr "التفاصيل غير مكتملة"
 
@@ -1600,3 +1601,44 @@ msgstr "آخر تشغيل مجدول للتفاصيل"
 #: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_export__detail_job_nextcall
 msgid "Next Detail Run"
 msgstr "التشغيل القادم لجلب التفاصيل"
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_invoice__detail_raw_json
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_receipt__detail_raw_json
+msgid "Detail Raw Json"
+msgstr "بيانات التفاصيل الأصلية بصيغة JSON"
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_export.py:0
+msgid "Retrieval %(date)s: %(state)s. Next retry: %(retry)s. %(error)s"
+msgstr "استرجاع %(date)s: %(state)s. المحاولة التالية: %(retry)s. %(error)s"
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_export.py:0
+msgid "Retrieval not started for %(date)s; awaiting the retrieval job."
+msgstr "لم يبدأ الاسترجاع ليوم %(date)s؛ بانتظار مهمة الاسترجاع."
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_export__telegram_retry_at
+msgid "Telegram Retry At"
+msgstr "موعد إعادة محاولة الإرسال إلى تيليجرام"
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_export.py:0
+msgid "ETA detail UUID does not match the requested document."
+msgstr "معرّف تفاصيل الضرائب لا يطابق المستند المطلوب."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_export.py:0
+msgid "ETA financial amount is missing or invalid."
+msgstr "القيمة المالية الواردة من الضرائب مفقودة أو غير صالحة."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_export.py:0
+msgid "ETA financial amount is not finite."
+msgstr "القيمة المالية الواردة من الضرائب ليست رقمًا محدودًا."

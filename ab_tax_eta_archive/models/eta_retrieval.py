@@ -11,6 +11,7 @@ from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 
 from .eta_policy import CAIRO, TICK, api_stamp, api_inclusive_end, day_bounds, split_interval
+from .eta_document import update_eta_document
 from .eta_sync import (EtaRequestDeferred, EtaSearchLimit, EtaSearchNoResult,
                        ETA_MAX_RECEIPTS_PER_SEARCH, ETA_RECEIPT_SEARCH_DAYS, eta_task_lock)
 
@@ -39,36 +40,40 @@ class EtaRetrieval(models.Model):
             today = datetime.now(CAIRO).date()
             deadline = min(time.monotonic() + 25,
                            self.env.context.get('cron_end_time', float('inf')) - 2)
-            for config in self.env['ab_tax_eta_archive_config'].search(fields.Domain('active', '=', True)):
+            configs = self.env['ab_tax_eta_archive_config'].search(fields.Domain('active', '=', True))
+            for config in configs:
                 latest = min(today - timedelta(days=1),
                              config._retrieval_cutoff().astimezone(CAIRO).date())
                 if config.start_date > latest:
                     continue
                 if not self._ensure_run_days(config, latest, kind=kind):
                     return
-                retry_before = fields.Datetime.now() - timedelta(minutes=5)
-                runs = self.search(fields.Domain([
-                    ('config_id', '=', config.id), ('kind', '=', kind),
-                    ('report_date', '>=', config.start_date), ('report_date', '<=', latest),
-                    '|', ('error_message', '=', False), '|', ('last_run_at', '=', False),
-                    ('last_run_at', '<=', retry_before),
-                    '|', ('state', '!=', 'done'), '&',
-                    ('report_date', '>=', today - timedelta(days=14)),
-                    ('last_run_at', '<', day_bounds(today)[0].replace(tzinfo=None)),
-                ]), order='report_date desc, kind, direction')
-                with requests.Session() as session:
-                    for run in runs:
-                        while time.monotonic() + 2 < deadline:
-                            runner = run.with_context(eta_request_session=session,
-                                                      eta_retrieval_deadline=deadline)
-                            if runner._attempt() is False:
-                                break
-                            if self.env.context.get('cron_id'):
-                                if not self.env['ir.cron']._commit_progress(1, remaining=1):
-                                    return
-                            if run.state in ('done', 'error') or run.error_message:
-                                break
-                        if time.monotonic() + 2 >= deadline:
+            # One page per turn, globally least-recently attempted. A large day,
+            # preparing package, or first connection cannot monopolize the slice.
+            now = fields.Datetime.now()
+            scopes = [fields.Domain('config_id', '=', config.id) &
+                      fields.Domain('report_date', '>=', config.start_date) for config in configs]
+            if not scopes:
+                return
+            runs = self.search(
+                fields.Domain.OR(scopes) & fields.Domain('kind', '=', kind) &
+                fields.Domain('report_date', '<', today) &
+                (fields.Domain('next_attempt_at', '=', False) | fields.Domain('next_attempt_at', '<=', now)) &
+                (fields.Domain('error_message', '=', False) | fields.Domain('last_run_at', '=', False) |
+                 fields.Domain('last_run_at', '<=', now - timedelta(minutes=5))) &
+                (fields.Domain('state', '!=', 'done') | fields.Domain('last_run_at', '=', False) |
+                 (fields.Domain('report_date', '>=', today - timedelta(days=14)) &
+                  fields.Domain('last_run_at', '<', day_bounds(today)[0].replace(tzinfo=None))) |
+                 fields.Domain('last_run_at', '<', now - timedelta(days=30))),
+                order='last_run_at asc NULLS FIRST, report_date, config_id, direction', limit=200)
+            with requests.Session() as session:
+                for run in runs:
+                    if time.monotonic() + 2 >= deadline:
+                        return
+                    run.with_context(eta_request_session=session,
+                                     eta_retrieval_deadline=deadline)._attempt()
+                    if self.env.context.get('cron_id'):
+                        if not self.env['ir.cron']._commit_progress(1, remaining=1):
                             return
             if self.env.context.get('cron_id'):
                 # The regular interval resumes partial work, without a tight loop.
@@ -81,6 +86,7 @@ class EtaRetrieval(models.Model):
         return result is not False, result is not False
 
     def action_retry(self):
+        self.check_access('write')
         for run in self:
             self._cron_attempt(run)
 
@@ -98,21 +104,16 @@ class EtaRetrieval(models.Model):
                     if not self.try_lock_for_update():
                         return False
                     self.invalidate_recordset()
-                    before = (self.checkpoint, self.item_count,
-                              [(p.id, p.state, p.package_id, p.import_offset, bool(p.payload_json),
-                                p.status_page, p.remote_status)
-                               for p in self.package_ids])
+                    if self.next_attempt_at and self.next_attempt_at > fields.Datetime.now():
+                        return False
+                    before = self._retrieval_progress()
                     result = self._retrieve()
                     if result is None:
                         self.write({'state': 'partial' if self.checkpoint or self.item_count
                                     or self.package_ids else 'pending',
                                     'last_run_at': fields.Datetime.now(), 'error_message': False,
                                     'completed_at': False})
-                        after = (self.checkpoint, self.item_count,
-                                 [(p.id, p.state, p.package_id, p.import_offset, bool(p.payload_json),
-                                   p.status_page, p.remote_status)
-                                  for p in self.package_ids])
-                        if before == after:
+                        if before == self._retrieval_progress():
                             return False
                     else:
                         count, _dates = result
@@ -126,6 +127,7 @@ class EtaRetrieval(models.Model):
                     exc.config._defer_detail_requests(exc.endpoint, exc.delay)
                 if exc.delay:
                     self.next_attempt_at = fields.Datetime.now() + timedelta(seconds=exc.delay)
+                self.last_run_at = fields.Datetime.now()
                 return False
             except (requests.RequestException, UserError, ValueError, KeyError, TypeError) as exc:
                 # Page writes and its checkpoint roll back together. Earlier pages
@@ -150,6 +152,13 @@ class EtaRetrieval(models.Model):
                 self.env['ab_tax_eta_archive_export']._queue_generation(
                     self.config_id, issue_day, self.kind, self.direction)
         return True
+
+    def _retrieval_progress(self):
+        # Include lifecycle timestamps and renewal state, not just page offsets.
+        return (copy.deepcopy(self.checkpoint), self.item_count, self.next_attempt_at,
+                self.package_ids.read(['state', 'package_id', 'import_offset', 'imported',
+                                      'status_page', 'remote_status',
+                                      'status_checked_at', 'request_history', 'remote_error']))
 
     def _checkpoint_label(self):
         queue = (self.checkpoint or {}).get('windows') or []
@@ -272,8 +281,7 @@ class EtaRetrieval(models.Model):
         for uuid, values in values_by_uuid.items():
             row = by_uuid.get(uuid)
             if row:
-                if row.raw_json != values['raw_json'] or row.report_date != values['report_date']:
-                    row.write(values)
+                update_eta_document(row, values)
             else:
                 creates.append(values)
         if creates:

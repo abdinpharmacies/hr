@@ -1,5 +1,36 @@
 Current changes before commit:
 
+- Rotate retrieval globally by last attempt, processing one page per task per turn; rotate detail rows by last attempt and reserve generation time for historical scanning across connections.
+- Require submission-day coverage through the four-day holding period and any known later submission day before a category is complete. Keep empty categories explicit and show the first blocked day/retry.
+- Invalidate changed summaries' normalized details and queue both old/new issue dates. Force content checks for queued changes even when count/write_date are unchanged; queue stale delivery sources and select only latest revisions.
+- Remove both optional progress iterators and unused detail-progress message/argument plumbing. Keep native cron commits, counters and bounded iteration.
+- Preserve original detail responses, validate returned UUIDs and finite financial amounts, deduplicate package UUIDs, bound streaming by the slice deadline, and disable automatic within-request retries for package POSTs.
+- Persist Telegram retry times including long cooldowns; include Partial retrieval failures and latest file revisions in dashboard counters. Enforce write access before manual retrieval.
+- Make the existing UUID-detail state stored and use it for dashboard readiness counts, fixing Reader access without exposing manager-only raw JSON.
+- Add required Python dependencies, English/Arabic pairs and version 19.0.1.1.3. No archive deletion, checkpoint reset, start-date change, hooks or global dependency changes.
+
+Files changed:
+
+- ab_tax_eta_archive/__manifest__.py
+- ab_tax_eta_archive/changelog.d
+- ab_tax_eta_archive/i18n/ar.po
+- ab_tax_eta_archive/i18n/ar_001.po
+- ab_tax_eta_archive/models/eta_dashboard.py
+- ab_tax_eta_archive/models/eta_document.py
+- ab_tax_eta_archive/models/eta_export.py
+- ab_tax_eta_archive/models/eta_package.py
+- ab_tax_eta_archive/models/eta_retrieval.py
+- ab_tax_eta_archive/models/eta_sync.py
+- ab_tax_eta_archive/views/eta_views.xml
+
+Validation (2026-12-02):
+
+- 66 regression tests passed with the optional progress addon installed; 65 passed and the unavailable Arabic-runtime check skipped in a clean isolated installation without it. Arabic runtime passed in the upgraded database.
+- Clean installation, targeted upgrade, preserved archive/schedule fixtures, real cron commit/restart checks, XML/Python parsing and Babel translation checks passed. Live services, production data, distributed load and GNU msgfmt were not exercised.
+
+8ba029d2 - yahyazakaria22 - 2026-11-25
+fix: unblock receipt detail queues and expose fetch progress
+
 - Prevent newer invoice detail work from blocking receipts. Use independent invoice/receipt queue locks, rotate issue dates and connections, and retain a single receipt worker across manual and scheduled runs.
 - Add Fetch Missing Details for a specific file/date/stream with a bounded request slice, provider cooldown protection and safe file generation when all details become ready.
 - Wake the configured scheduled jobs from manual work too. Schedule deferred requests at the provider cooldown and prevent a currently consumed cron trigger from suppressing its own future retry.

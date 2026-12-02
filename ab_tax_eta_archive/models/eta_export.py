@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import logging
+import math
 import time
 import zipfile
 from xml.etree import ElementTree
@@ -35,6 +36,7 @@ CATEGORIES = (
 EXPORT_FORMAT_VERSION = 2
 ETA_DETAIL_BATCH_SIZE = 80
 ETA_DETAIL_ORDER = 'report_date desc, issued_at desc NULLS LAST, id desc'
+ETA_DETAIL_ROW_ORDER = 'detail_attempt_at asc NULLS FIRST, id'
 
 
 def xlsx_data_rows(content, uuid_column):
@@ -88,9 +90,29 @@ def _address(value):
 
 def _taxes(value):
     totals = value if isinstance(value, list) else []
-    return {code: sum(float(item.get('amount') or 0) for item in totals
+    return {code: sum(_financial_number(item.get('amount')) for item in totals
                       if isinstance(item, dict) and item.get('taxType') == code)
             for code in ('T1', 'T2', 'T4', 'T12')}
+
+
+def _financial_number(value):
+    if value is None or isinstance(value, bool):
+        raise ValueError(_('ETA financial amount is missing or invalid.'))
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(_('ETA financial amount is missing or invalid.')) from exc
+    if not math.isfinite(number):
+        raise ValueError(_('ETA financial amount is not finite.'))
+    return number
+
+
+def _validated_detail(values):
+    for name in ('sales', 'net', 'total', 'discount', 'extra_discount',
+                 'commercial_discount', 'items_discount', 'exchange_rate'):
+        if values.get(name) is not None:
+            values[name] = _financial_number(values[name])
+    return values
 
 
 def _tax_rates(lines):
@@ -124,7 +146,7 @@ def _signature_name(signatures, fallback):
     return fallback
 
 
-def _detail_values(payload, kind):
+def _detail_values(payload, kind, expected_uuid=None):
     key = 'document' if kind == 'invoice' else 'receipt'
     body = payload.get(key)
     if not body and isinstance(payload.get('result'), dict):
@@ -143,6 +165,9 @@ def _detail_values(payload, kind):
         raise ValueError(
             f'ETA {kind}: {key} object missing; body_type={type(body).__name__}; '
             f'response_keys={",".join(sorted(str(name) for name in payload)[:20])}')
+    returned_uuid = payload.get('uuid') or body.get('uuid')
+    if expected_uuid and returned_uuid and str(returned_uuid) != expected_uuid:
+        raise ValueError(_('ETA detail UUID does not match the requested document.'))
     missing_fields = [marker for marker in markers if marker not in body]
     if missing_fields:
         raise ValueError(
@@ -158,7 +183,7 @@ def _detail_values(payload, kind):
                            if isinstance(line, dict) and isinstance(line.get('unitValue'), dict)), {})
         signatures = body.get('signatures') or []
         signature = _signature_name(signatures, payload.get('issuerName') or issuer.get('name'))
-        return {
+        return _validated_detail({
             'version': payload.get('typeVersionName') or body.get('documentTypeVersion'),
             'currency': first_unit.get('currencySold') or 'EGP',
             'sales': body.get('totalSalesAmount', payload.get('totalSales')),
@@ -178,10 +203,10 @@ def _detail_values(payload, kind):
             'long_id': payload.get('longId'),
             'delivery': (body.get('delivery') or {}).get('approach')
                         if isinstance(body.get('delivery'), dict) else None,
-        }
+        })
     document_type = body.get('documentType') or {}
     seller_address = issuer.get('branchAddress') or {}
-    return {
+    return _validated_detail({
         'type': document_type.get('receiptTypeNameAr') or document_type.get('receiptTypeName')
                 if isinstance(document_type, dict) else None,
         'type_code': document_type.get('receiptType') if isinstance(document_type, dict) else None,
@@ -202,7 +227,7 @@ def _detail_values(payload, kind):
         'buyer_id': receiver.get('buyerId'),
         'buyer_number': receiver.get('mobileNumber'),
         'long_id': body.get('longId') or payload.get('longId'),
-    }
+    })
 
 
 def _excel_cell(value):
@@ -231,6 +256,7 @@ class EtaExport(models.Model):
     telegram_sent_at = fields.Datetime(readonly=True)
     telegram_message_id = fields.Char(readonly=True)
     telegram_error = fields.Char(readonly=True)
+    telegram_retry_at = fields.Datetime(readonly=True, index=True, copy=False)
     telegram_send_requested = fields.Boolean(string='Telegram Delivery Queued', readonly=True)
     generation_state = fields.Selection([
         ('waiting', 'Retrieval incomplete'), ('details', 'Details incomplete'),
@@ -356,7 +382,10 @@ class EtaExport(models.Model):
             export = self.create({'config_id': config.id, 'report_date': report_date,
                                   'category': category,
                                   'filename': f'{category}_{report_date}_r1.xlsx'})
-        export.write({'generation_requested': True, 'generation_retry_at': False})
+        # write_date has second precision. A change with the same row count in
+        # the same second must still reach _prepare's content fingerprint.
+        export.write({'generation_requested': True, 'generation_retry_at': False,
+                      'source_updated_at': False})
         self._wake_cron('cron_eta_prepare_files')
 
     def action_generate_files(self):
@@ -503,7 +532,7 @@ class EtaExport(models.Model):
         model = self.env['ab_tax_eta_archive_' + kind]
         selected_batch = model.search(
             domain & fields.Domain('report_date', '=', work_day) & fields.Domain('config_id', '=', config_id),
-            order=ETA_DETAIL_ORDER, limit=ETA_DETAIL_BATCH_SIZE)
+            order=ETA_DETAIL_ROW_ORDER, limit=ETA_DETAIL_BATCH_SIZE)
         progress_offset = 0
         if selected_batch:
             # Group only consecutive rows; grouping every row by direction would
@@ -517,18 +546,14 @@ class EtaExport(models.Model):
             auth_cache = {}
             # One connection pool and authentication per connection for the whole slice.
             with requests.Session() as session:
-                progress_message = self._detail_progress_message(
-                    kind, selected_batch[0].direction, selected_batch[0].report_date)
                 try:
                     for (config_id, report_date, direction), record_ids in groups:
                         if time.monotonic() >= deadline:
                             break
-                        progress_message = self._detail_progress_message(kind, direction, report_date)
                         processed = self._enrich_details(
                             self.env['ab_tax_eta_archive_config'].browse(config_id),
                             kind, report_date, direction, deadline=deadline,
                             batch_size=len(record_ids), record_ids=record_ids,
-                            progress_offset=progress_offset, progress_total=len(selected_batch),
                             session=session, auth_cache=auth_cache)
                         progress_offset += processed
                         if not processed:
@@ -567,11 +592,12 @@ class EtaExport(models.Model):
             fields.Domain('report_date', '<', today) &
             (fields.Domain('generation_retry_at', '=', False) |
              fields.Domain('generation_retry_at', '<=', fields.Datetime.now())),
-            order='report_date desc, category', limit=200)
+            order='write_date, report_date, config_id, category', limit=200)
         handled = set()
+        scan_reserve = time.monotonic() + max(0, (deadline - time.monotonic()) / 2)
         for export in requested:
-            if time.monotonic() >= deadline:
-                return
+            if time.monotonic() >= scan_reserve:
+                break
             key = export.config_id.id, export.report_date
             if key in handled:
                 continue
@@ -579,10 +605,10 @@ class EtaExport(models.Model):
             handled.add(key)
         for config in self.env['ab_tax_eta_archive_config'].search([
             ('active', '=', True), ('start_date', '<', today),
-        ]):
+        ], order='write_date, id'):
             scan_date = config.file_scan_date
             day = scan_date if scan_date and config.start_date <= scan_date <= cutoff else cutoff
-            while day >= config.start_date:
+            if day >= config.start_date:
                 if time.monotonic() >= deadline:
                     return
                 config.file_scan_date = day
@@ -595,7 +621,6 @@ class EtaExport(models.Model):
                 if self.env.context.get('cron_id') and not self.env['ir.cron']._commit_progress(
                         1, remaining=(day - config.start_date).days):
                     return
-                day -= timedelta(days=1)
 
     @api.model
     def _cron_export_and_send(self):
@@ -609,6 +634,7 @@ class EtaExport(models.Model):
         cutoff = today - timedelta(days=4)
         deadline = min(time.monotonic() + 25,
                        self.env.context.get('cron_end_time', float('inf')) - 2)
+        domains = []
         for config in self.env['ab_tax_eta_archive_config'].search([('active', '=', True)]):
             delivery_start = max(config.start_date, config.telegram_start_date or config.start_date)
             domain = (fields.Domain('config_id', '=', config.id) &
@@ -616,23 +642,26 @@ class EtaExport(models.Model):
                       ((fields.Domain('report_date', '>=', delivery_start) &
                         fields.Domain('report_date', '<=', cutoff)) |
                        fields.Domain('telegram_send_requested', '=', True)))
-            seen = set()
-            for export in self.search(domain, order='report_date desc, category, revision desc'):
-                key = (export.report_date, export.category)
-                if key in seen:
-                    continue
-                seen.add(key)
-                if export.telegram_sent_at or not export.file_data:
-                    continue
-                if time.monotonic() >= deadline:
-                    return
-                if not export._file_source_ready():
-                    self._wake_cron('cron_eta_prepare_files')
-                    continue
-                export._send_telegram(checked_through=export.report_date)
-                if (self.env.context.get('cron_id') and
-                        not self.env['ir.cron']._commit_progress(1, remaining=1)):
-                    return
+            domains.append(domain)
+        if not domains:
+            return
+        domain = (fields.Domain.OR(domains) & fields.Domain('telegram_sent_at', '=', False) &
+                  fields.Domain('file_data', '!=', False) &
+                  (fields.Domain('telegram_retry_at', '=', False) |
+                   fields.Domain('telegram_retry_at', '<=', fields.Datetime.now())))
+        for export in self.search(domain, order='write_date, report_date, config_id, category, revision desc'):
+            if time.monotonic() >= deadline:
+                return
+            if self._latest_day_files(export.config_id, export.report_date).get(export.category) != export:
+                continue
+            if not export._file_source_ready():
+                _category, _label, kind, direction = next(row for row in CATEGORIES if row[0] == export.category)
+                self._queue_generation(export.config_id, export.report_date, kind, direction)
+                continue
+            export._send_telegram(checked_through=export.checked_through)
+            if (self.env.context.get('cron_id') and
+                    not self.env['ir.cron']._commit_progress(1, remaining=1)):
+                return
 
     def _file_source_ready(self):
         self.ensure_one()
@@ -644,11 +673,16 @@ class EtaExport(models.Model):
                   fields.Domain('report_date', '=', self.report_date) &
                   fields.Domain('direction', '=', direction))
         [(count, updated_at)] = model._read_group(domain, [], ['__count', 'write_date:max'])
-        return (count > 0 and count == self.record_count and
+        ready = (count > 0 and count == self.record_count and
                 self.source_updated_at == updated_at and
                 self.export_format_version == EXPORT_FORMAT_VERSION and
                 self._valid_file_content(count) and not model.search_count(domain & (
                     fields.Domain('detail_json', '=', False) | fields.Domain('detail_json', '=', ''))))
+        if ready:
+            checked_through = self._coverage_end(self.config_id, self.report_date, kind, direction)
+            if self.checked_through != checked_through:
+                self.checked_through = checked_through
+        return ready
 
     @api.model
     def _latest_day_files(self, config, day):
@@ -667,7 +701,6 @@ class EtaExport(models.Model):
             return self._ensure_category_files(config, report_date, deadline=deadline)
 
     def _ensure_category_files(self, config, report_date, deadline=None):
-        checked_through = report_date
         latest = self._latest_day_files(config, report_date)
         targets = []
         prepared = set()
@@ -679,6 +712,7 @@ class EtaExport(models.Model):
                                       'filename': f'{category}_{report_date}_r1.xlsx'})
             if not self._day_complete(config, report_date, kind=kind, direction=direction):
                 export.write({'generation_state': 'waiting', 'generation_requested': False,
+                              'generation_error': self._retrieval_reason(config, report_date, kind, direction),
                               'generation_retry_at': fields.Datetime.now() + timedelta(hours=1)})
                 _logger.info('ETA file waiting for retrieval: connection=%s day=%s category=%s',
                              config.id, report_date, category)
@@ -691,6 +725,7 @@ class EtaExport(models.Model):
             ], [], ['__count', 'write_date:max'])
             if not count:
                 export.write({'generation_state': 'empty', 'generation_error': False,
+                              'checked_through': self._coverage_end(config, report_date, kind, direction),
                               'generation_requested': False, 'generation_retry_at': False})
                 prepared.add(category)
                 continue
@@ -699,11 +734,13 @@ class EtaExport(models.Model):
                     export.export_format_version == EXPORT_FORMAT_VERSION and
                     export._valid_file_content(count)):
                 export.write({'generation_state': 'ready', 'generation_error': False,
+                              'checked_through': self._coverage_end(config, report_date, kind, direction),
                               'generation_requested': False, 'generation_retry_at': False})
                 prepared.add(category)
                 continue
             targets.append((category, kind, direction, export))
         for category, kind, direction, export in targets:
+            checked_through = self._coverage_end(config, report_date, kind, direction)
             if (self.env.context.get('eta_generation_scheduled') and export.generation_retry_at
                     and export.generation_retry_at > fields.Datetime.now()):
                 continue
@@ -715,6 +752,7 @@ class EtaExport(models.Model):
                     '|', ('detail_json', '=', False), ('detail_json', '=', '')])
             if pending_details:
                 export.write({'generation_state': 'details', 'generation_requested': False,
+                              'generation_error': export.last_detail_error or _('Details incomplete'),
                               'generation_retry_at': fields.Datetime.now() + timedelta(hours=1)})
                 _logger.info('ETA file waiting for UUID details: connection=%s day=%s '
                              'category=%s pending=%s', config.id, report_date,
@@ -747,6 +785,46 @@ class EtaExport(models.Model):
         return prepared
 
     @api.model
+    def _retrieval_reason(self, config, day, kind, direction):
+        end = self._coverage_end(config, day, kind, direction)
+        runs = self.env['ab_tax_eta_archive_sync'].search([
+            ('config_id', '=', config.id), ('kind', '=', kind), ('direction', '=', direction),
+            ('report_date', '>=', day), ('report_date', '<=', end)])
+        by_day = {run.report_date: run for run in runs}
+        labels = dict(runs._fields['state']._description_selection(self.env))
+        while day <= end:
+            run = by_day.get(day)
+            if not run:
+                return _('Retrieval not started for %(date)s; awaiting the retrieval job.', date=day)
+            if run.state != 'done':
+                return _('Retrieval %(date)s: %(state)s. Next retry: %(retry)s. %(error)s',
+                         date=day, state=labels[run.state],
+                         retry=run.next_attempt_at or run.last_run_at and
+                         run.last_run_at + timedelta(minutes=5) or _('Pending'),
+                         error=run.error_message or '')
+            day += timedelta(days=1)
+        return _('The ETA retrieval for this file must finish before sending.')
+
+    @api.model
+    def _coverage_end(self, config, report_date, kind=None, direction=None):
+        from .eta_policy import CAIRO, day_bounds
+        # Coverage at delivery includes the four-day holding period. This is a
+        # bounded snapshot, never a guarantee against future late submissions.
+        latest = config._retrieval_cutoff().astimezone(CAIRO).date()
+        if day_bounds(latest)[1] > config._retrieval_cutoff():
+            latest -= timedelta(days=1)
+        end = min(report_date + timedelta(days=3), latest)
+        if kind:
+            [(received,)] = self.env['ab_tax_eta_archive_' + kind]._read_group(
+                [('config_id', '=', config.id), ('report_date', '=', report_date),
+                 ('direction', '=', direction)], [], ['received_at:max'])
+            if received:
+                # A late row from a partially imported submission day must not
+                # turn an otherwise complete old file into a partial correction.
+                end = max(end, pytz.utc.localize(received).astimezone(CAIRO).date())
+        return end
+
+    @api.model
     def _day_complete(self, config, report_date, kind=None, direction=None):
         today = datetime.now(pytz.timezone('Africa/Cairo')).date()
         if report_date < config.start_date or report_date >= today:
@@ -754,9 +832,11 @@ class EtaExport(models.Model):
         from .eta_policy import day_bounds
         if day_bounds(report_date)[1] > config._retrieval_cutoff():
             return False
+        checked_through = self._coverage_end(config, report_date, kind, direction)
         domain = [
             ('config_id', '=', config.id),
-            ('report_date', '=', report_date),
+            ('report_date', '>=', report_date),
+            ('report_date', '<=', checked_through),
             ('state', '=', 'done'),
         ]
         if kind:
@@ -764,7 +844,8 @@ class EtaExport(models.Model):
         if direction:
             domain.append(('direction', '=', direction))
         return self.env['ab_tax_eta_archive_sync'].search_count(domain) == (
-            (1 if kind else 2) * (1 if direction else 2))
+            (1 if kind else 2) * (1 if direction else 2) *
+            ((checked_through - report_date).days + 1))
 
     def action_send_telegram(self):
         self.check_access('write')
@@ -791,7 +872,8 @@ class EtaExport(models.Model):
             ], order='revision desc', limit=1)
             if latest != export:
                 continue
-            export.write({'telegram_send_requested': True, 'telegram_error': False})
+            export.write({'telegram_send_requested': True, 'telegram_error': False,
+                          'telegram_retry_at': False})
         return {'type': 'ir.actions.client', 'tag': 'reload'}
 
     @api.model
@@ -799,26 +881,13 @@ class EtaExport(models.Model):
         return config._eta_auth_headers(kind, session=session)
 
     @api.model
-    def _detail_progress_message(self, kind, direction, report_date):
-        day = fields.Date.to_string(report_date)
-        if kind == 'invoice':
-            return (_('Retrieving ETA sent invoice details for %(date)s', date=day)
-                    if direction == 'sent' else
-                    _('Retrieving ETA received invoice details for %(date)s', date=day))
-        return (_('Retrieving ETA sent receipt details for %(date)s', date=day)
-                if direction == 'sent' else
-                _('Retrieving ETA received receipt details for %(date)s', date=day))
-
-    @api.model
     def _enrich_details(self, config, kind, report_date, direction, deadline=None,
-                        batch_size=80, record_ids=None, progress_offset=0,
-                        progress_total=None, session=None, auth_cache=None):
+                        batch_size=80, record_ids=None, session=None, auth_cache=None):
         if session is None:
             with requests.Session() as owned_session:
                 return self._enrich_details(
                     config, kind, report_date, direction, deadline=deadline,
                     batch_size=batch_size, record_ids=record_ids,
-                    progress_offset=progress_offset, progress_total=progress_total,
                     session=owned_session, auth_cache=auth_cache)
         auth_cache = auth_cache if auth_cache is not None else {}
         model = self.env['ab_tax_eta_archive_invoice' if kind == 'invoice' else 'ab_tax_eta_archive_receipt']
@@ -843,7 +912,7 @@ class EtaExport(models.Model):
             missing_domain.append(('id', 'in', record_ids))
         missing = model.search_fetch(
             missing_domain, ['uuid', 'detail_json', 'total', 'currency'],
-            order='issued_at desc NULLS LAST, id desc', limit=batch_size)
+            order=ETA_DETAIL_ROW_ORDER, limit=batch_size)
         if not missing:
             return 0
         if deadline is not None and time.monotonic() >= deadline:
@@ -881,9 +950,7 @@ class EtaExport(models.Model):
         processed = 0
         ready = 0
         shape_logged = False
-        # Background slices are queue work, not a single interactive operation.
-        # Their real counts/timing live on the daily file; do not leave duplicate
-        # web_progress cards running or label unfinished queues as Done.
+        # Batch counts and timing are recorded on the daily file.
         for record_id in missing.ids:
             # Keep each request's field prefetch bounded after progress commits.
             record = model.browse(record_id)
@@ -899,9 +966,10 @@ class EtaExport(models.Model):
                 payload = request('GET', detail_url, headers=headers)
                 if not isinstance(payload, dict):
                     raise ValueError('ETA detail response is not an object')
-                values = _detail_values(payload, kind)
+                values = _detail_values(payload, kind, expected_uuid=record.uuid)
                 record.write({'detail_json': json.dumps(values, ensure_ascii=False,
                                                         sort_keys=True), 'detail_error': False,
+                              'detail_raw_json': json.dumps(payload, ensure_ascii=False),
                               'detail_attempt_at': fields.Datetime.now()})
                 ready += 1
             except EtaRequestDeferred:
@@ -922,7 +990,8 @@ class EtaExport(models.Model):
                                     type(payload.get('document' if kind == 'invoice'
                                                      else 'receipt')).__name__)
                     shape_logged = True
-                _logger.warning('ETA export detail failed for %s: %s', record.uuid, exc)
+                _logger.warning('ETA detail failed config=%s kind=%s record=%s error_type=%s',
+                                config.id, kind, record.id, type(exc).__name__)
             processed += 1
             if (self.env.context.get('cron_id') and
                     not self.env['ir.cron']._commit_progress(1, remaining=1)):
@@ -952,12 +1021,6 @@ class EtaExport(models.Model):
                       'detail_fetched_rows': ready, 'detail_fetch_seconds': max(elapsed, 0)})
         export.invalidate_recordset(['archived_count', 'details_ready', 'details_pending',
                                      'details_failed', 'last_detail_error'])
-
-    def _progress_iter(self, data, message, total=None):
-        progress_iter = getattr(self, 'web_progress_iter', None)
-        if progress_iter:
-            return progress_iter(data, msg=message, total=total, cancellable=False)
-        return data
 
     @api.model
     def _prepare(self, config, report_date, category, kind, direction, export=None):
@@ -1126,6 +1189,9 @@ class EtaExport(models.Model):
         if not locked:
             return
         self = locked
+        # Every failure leaves a persisted retry time. A rejected destination
+        # cannot consume every slice ahead of other ready categories.
+        self.telegram_retry_at = fields.Datetime.now() + timedelta(minutes=5)
         config = self.config_id
         if not (config.telegram_bot_token or '').strip() or not (config.telegram_chat_id or '').strip():
             self.telegram_error = _('Configure the Telegram bot token and group chat ID.')
@@ -1172,6 +1238,7 @@ class EtaExport(models.Model):
                     payload = response.json()
                 except ValueError:
                     payload = {}
+                response.close()
                 if response.ok and isinstance(payload, dict) and payload.get('ok'):
                     break
                 detail = payload.get('description') if isinstance(payload, dict) else None
@@ -1179,12 +1246,13 @@ class EtaExport(models.Model):
                 detail = detail.replace(config.telegram_bot_token.strip(), '***')
                 parameters = payload.get('parameters') if isinstance(payload, dict) else None
                 retry_after = parameters.get('retry_after') if isinstance(parameters, dict) else None
-                if response.status_code == 429 and attempt < 2:
+                if response.status_code == 429:
                     try:
                         delay = int(retry_after)
                     except (TypeError, ValueError):
                         delay = 2 ** attempt
-                    if delay <= 5:
+                    self.telegram_retry_at = fields.Datetime.now() + timedelta(seconds=max(delay, 1))
+                    if delay <= 5 and attempt < 2:
                         time.sleep(max(delay, 1))
                         continue
                 self.telegram_error = _(
@@ -1205,7 +1273,8 @@ class EtaExport(models.Model):
             return
         values = {'telegram_sent_at': fields.Datetime.now(),
                   'telegram_message_id': str(payload.get('result', {}).get('message_id', '')),
-                  'telegram_error': False, 'telegram_send_requested': False}
+                  'telegram_error': False, 'telegram_send_requested': False,
+                  'telegram_retry_at': False}
         if checked_through:
             values['checked_through'] = checked_through
         self.write(values)

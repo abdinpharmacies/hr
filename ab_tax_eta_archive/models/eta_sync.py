@@ -161,13 +161,6 @@ class EtaSync(models.Model):
         for run in self:
             run.issue_day_uuid_pending = run.issue_day_rows - run.issue_day_uuid_ready
 
-    def _progress_iter(self, data, message, total=None):
-        progress_iter = getattr(self, 'web_progress_iter', None)
-        if progress_iter:
-            return progress_iter(data, msg=message, total=total, cancellable=False)
-        return data
-
-
     def _ensure_run_days(self, config, today, kind=None):
         existing = self.search([
             ('config_id', '=', config.id),
@@ -407,6 +400,7 @@ class EtaSync(models.Model):
                     error_message = f'{error_message}: {detail}'
                 response.close()
                 raise EtaHttpError(error_message, response.status_code) from exc
+            response.close()
             if not isinstance(payload, dict):
                 raise ValidationError(_('ETA returned an invalid JSON response.'))
             return payload

@@ -27,12 +27,14 @@ try:
          patch.object(type(sync), '_request', side_effect=page), \
          patch('requests.sessions.Session.request', side_effect=AssertionError('Live HTTP prohibited')):
         env.ref('ab_tax_eta_archive.cron_eta_sync').method_direct_trigger()
+        env.ref('ab_tax_eta_archive.cron_eta_sync').method_direct_trigger()
     # The callback uses its own transaction; refresh this shell's RR snapshot.
     env.cr.commit()
     env.invalidate_all()
     run = sync.search([('config_id', '=', config.id), ('direction', '=', 'received')], limit=1)
     assert run.state == 'partial' and run.item_count == 1
     assert run.checkpoint['windows'][0]['token'] == 'next'
+    assert 'Forced page-two failure' in run.error_message
     # A separate transaction sees the committed first page and its checkpoint.
     with env.registry.cursor() as cr:
         from odoo import api

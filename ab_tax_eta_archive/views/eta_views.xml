@@ -170,6 +170,7 @@
                 <field name="file_data" filename="filename" widget="binary"/>
                 <field name="telegram_sent_at"/>
                 <field name="telegram_error"/>
+                <field name="telegram_retry_at" optional="show"/>
                 <field name="telegram_send_requested" optional="show"/>
                 <button name="action_send_telegram" type="object" string="Send to Telegram"
                         groups="ab_tax_eta_archive.group_eta_manager"
@@ -213,6 +214,7 @@
                         <field name="telegram_sent_at"/>
                         <field name="telegram_message_id"/>
                         <field name="telegram_error"/>
+                        <field name="telegram_retry_at"/>
                         <field name="telegram_send_requested"/>
                     </group>
                     <group string="Detail Retrieval">
@@ -263,6 +265,7 @@
                 <field name="issue_day_uuid_pending"/>
                 <field name="next_receipt_window_at" optional="show"/>
                 <field name="last_run_at"/>
+                <field name="next_attempt_at" optional="show"/>
                 <field name="error_message"/>
                 <button name="action_retry" type="object" string="Retry" groups="ab_tax_eta_archive.group_eta_manager"/>
             </list>

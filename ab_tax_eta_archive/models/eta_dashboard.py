@@ -55,7 +55,7 @@ class EtaDashboard(models.Model):
             ('receipt', 'ab_tax_eta_archive_receipt'),
         ):
             model = self.env[model_name]
-            ready_domain = issue_domain + [('detail_json', '!=', False), ('detail_json', '!=', '')]
+            ready_domain = issue_domain + [('detail_state', '=', 'ready')]
             ready = {(direction, currency): count for direction, currency, count in model._read_group(
                 ready_domain, ['direction', 'detail_currency'], ['__count'])}
             for direction, currency, count, total, vat in model._read_group(
@@ -105,16 +105,22 @@ class EtaDashboard(models.Model):
 
         export_model = self.env['ab_tax_eta_archive_export']
         export_domain = issue_domain
+        # A sent obsolete revision must not make its pending replacement appear
+        # delivered, nor inflate the current category/file counters.
+        latest = {}
+        for export in export_model.search(export_domain, order='revision desc, id desc'):
+            latest.setdefault((export.config_id.id, export.report_date, export.category), export)
         files = {
-            'generated': export_model.search_count(export_domain + [('file_data', '!=', False)]),
-            'sent': export_model.search_count(export_domain + [('telegram_sent_at', '!=', False)]),
-            'corrections': export_model.search_count(export_domain + [('revision', '>', 1)]),
+            'generated': sum(row.generation_state == 'ready' for row in latest.values()),
+            'sent': sum(bool(row.telegram_sent_at) for row in latest.values()),
+            'corrections': sum(row.revision > 1 for row in latest.values()),
         }
         error_domain = retrieval_domain + [('error_message', '!=', False)]
         if not ETA_HISTORICAL_RECEIPT_PACKAGES_ENABLED:
             error_domain += ['|', ('kind', '!=', 'receipt'),
                              ('report_date', '>=', today - timedelta(days=ETA_RECEIPT_SEARCH_DAYS))]
         recent_errors = self.search(error_domain, order='last_run_at desc, id desc', limit=5)
+        retrievals['error'] = self.search_count(error_domain)
         latest_done = self.search(retrieval_domain + [('state', '=', 'done')],
                                   order='last_run_at desc, id desc', limit=1)
         return {

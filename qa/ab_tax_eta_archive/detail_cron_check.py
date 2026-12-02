@@ -15,7 +15,8 @@ config = env['ab_tax_eta_archive_config'].create({
 exports = env['ab_tax_eta_archive_export']
 try:
     env['ab_tax_eta_archive_sync'].create([
-        {'config_id': config.id, 'report_date': day, 'kind': kind, 'direction': direction, 'state': 'done'}
+        {'config_id': config.id, 'report_date': covered, 'kind': kind, 'direction': direction, 'state': 'done'}
+        for covered in (day, day + timedelta(days=1), day + timedelta(days=2))
         for kind in ('invoice', 'receipt') for direction in ('sent', 'received')])
     documents = {}
     for kind, age in (('invoice', 1), ('receipt', 3)):

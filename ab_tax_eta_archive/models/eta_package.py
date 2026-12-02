@@ -1,6 +1,7 @@
 import io
 import json
 import logging
+import time
 import zipfile
 from datetime import datetime, time as day_time, timedelta, timezone
 from urllib.parse import quote
@@ -13,6 +14,8 @@ from odoo.exceptions import ValidationError
 from .eta_export import _detail_values
 from .eta_sync import EtaHttpError, EtaSearchLimit, EtaSearchNoResult
 from .eta_policy import TICK, api_inclusive_end, split_interval
+from .eta_document import update_eta_document
+from .eta_sync import EtaRequestDeferred
 
 _logger = logging.getLogger(__name__)
 
@@ -42,7 +45,18 @@ def package_items(content):
             items.extend(page)
         if not found:
             raise ValueError('Package contains no JSON files')
-        return items
+        # ETA can repeat a UUID between JSON members. Count/import unique records,
+        # while rejecting conflicting copies instead of silently picking one.
+        unique = {}
+        for item in items:
+            summary = receipt_package_summary(item)
+            uuid = summary.get('uuid')
+            if not uuid:
+                raise ValueError('Package receipt has no UUID')
+            if uuid in unique and unique[uuid] != item:
+                raise ValueError('Package contains conflicting copies of a receipt')
+            unique[uuid] = item
+        return list(unique.values())
 
 
 def receipt_package_summary(item):
@@ -141,7 +155,13 @@ class EtaPackageSync(models.Model):
         part = parts.filtered(lambda row: row.state != 'split' and not row.imported).sorted(
             'start_at', reverse=True)[:1]
         if not part:
-            return sum(parts.filtered('imported').mapped('item_count')), set()
+            # Old saved payloads may contain repeated UUIDs; offsets are API
+            # items consumed, whereas the retrieval count is unique stored rows.
+            count = self.env['ab_tax_eta_archive_receipt'].search_count([
+                ('config_id', '=', self.config_id.id), ('direction', '=', self.direction),
+                ('received_at', '>=', start.replace(tzinfo=None)),
+                ('received_at', '<', (end + TICK).replace(tzinfo=None))])
+            return count, set()
         if part.payload_json:
             items = json.loads(part.payload_json)
             if not isinstance(items, list):
@@ -158,10 +178,11 @@ class EtaPackageSync(models.Model):
                     raise ValidationError(_('ETA returned a document outside the requested Cairo date.'))
                 if part.full_details:
                     try:
-                        detail = _detail_values(item, 'receipt')
+                        detail = _detail_values(item, 'receipt', expected_uuid=values['uuid'])
                     except ValueError as exc:
                         raise ValidationError(_('ETA receipt package download is invalid or incomplete.')) from exc
                     values.update(detail_json=json.dumps(detail, ensure_ascii=False),
+                                  detail_raw_json=json.dumps(item, ensure_ascii=False),
                                   detail_error=False, detail_attempt_at=fields.Datetime.now())
                 values_by_uuid[values['uuid']] = values
             existing = model.search([
@@ -172,7 +193,7 @@ class EtaPackageSync(models.Model):
             creates = []
             for uuid, values in values_by_uuid.items():
                 if uuid in by_uuid:
-                    by_uuid[uuid].write(values)
+                    update_eta_document(by_uuid[uuid], values)
                 else:
                     creates.append(values)
             if creates:
@@ -199,7 +220,7 @@ class EtaPackageSync(models.Model):
                 payload = self._request('POST', f'{api_url}/api/v1.0/receiptpackages/requests',
                                         headers=headers,
                                         json={'type': 'Full', 'format': 'JSON', 'queryParameters': query},
-                                        allow_no_result=True, allow_search_limit=True,
+                        allow_no_result=True, allow_search_limit=True, request_attempts=1,
                                         refresh_auth=lambda: self.config_id._eta_auth_headers(
                                             'invoice', session=self.env.context.get('eta_request_session'),
                                             force_refresh=True)[1])
@@ -267,6 +288,9 @@ class EtaPackageSync(models.Model):
             response.raise_for_status()
             content = bytearray()
             for chunk in response.iter_content(65536):
+                deadline = self.env.context.get('eta_retrieval_deadline')
+                if deadline is not None and time.monotonic() >= deadline:
+                    raise EtaRequestDeferred()
                 content.extend(chunk)
                 if len(content) > 50 * 1024 * 1024:
                     raise ValidationError(_('ETA receipt package download is invalid or incomplete.'))
