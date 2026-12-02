@@ -3,7 +3,7 @@ from math import ceil, floor
 from markupsafe import Markup
 from werkzeug.urls import url_encode
 
-from odoo import Command, _, _lt, fields, models
+from odoo import Command, _, _lt, api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.fields import Domain
 from odoo.http import request
@@ -109,6 +109,16 @@ _HEADER_NEED_MENU = (
 class Website(models.Model):
     _inherit = "website"
 
+    @api.model
+    def is_view_active(self, key):
+        if (
+            key == "website_sale.filter_products_price"
+            and request
+            and request.httprequest.environ.get("ab_storefront_cached_price")
+        ):
+            return False
+        return super().is_view_active(key)
+
     def _get_and_cache_current_cart(self):
         cart = super()._get_and_cache_current_cart()
         if cart and not request.env.cr.readonly:
@@ -154,9 +164,24 @@ class Website(models.Model):
 
     def _ab_storefront_categories(self, limit=8):
         self.ensure_one()
+        categories = self.env["product.public.category"].with_context(bin_size=True)
+        if (
+            self.env.context.get("website_id") == self.id
+            and self.env.context.get("active_test", True)
+            and not self.env.su
+            and self.env.user == self.user_id
+            and categories._order == "sequence, name, id"
+            and (limit is None or limit >= 0)
+        ):
+            root_ids = [
+                category_id for category_id, parent_id, published, *_details
+                in self._ab_storefront_category_rows()
+                if not parent_id and published
+            ]
+            return categories.browse(root_ids[:limit or None])
         domain = self.website_domain() & fields.Domain("parent_id", "=", False)
         domain &= fields.Domain("has_published_products", "=", True)
-        return self.env["product.public.category"].with_context(bin_size=True).search(
+        return categories.search(
             domain,
             order="sequence, name, id",
             limit=limit,
@@ -496,7 +521,9 @@ class Website(models.Model):
                 reward = rewards
                 if program.ab_sheet_key:
                     for product in (eligible & reward.discount_product_ids).filtered_domain(reward._get_discount_product_domain()).product_tmpl_id:
-                        sheet_offers.setdefault(product.id, []).append(program.name)
+                        sheet_offers.setdefault(product.id, []).append(
+                            program.ab_storefront_offer_id.card_badge_text or program.name
+                        )
                     continue
                 if reward.reward_type == "product":
                     if (

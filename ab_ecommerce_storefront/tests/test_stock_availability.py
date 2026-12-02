@@ -379,12 +379,16 @@ class TestStorefrontStockAvailability(TransactionCase):
     def test_catalog_preserves_native_quantities_and_caller_order(self):
         service = self.env['product.template'].create({
             'name': 'Catalog service', 'type': 'service', 'sale_ok': True,
+            'is_published': True,
         })
         empty = self.env['product.template'].create({
             'name': 'Catalog empty stock', 'type': 'consu', 'is_storable': True,
-            'allow_out_of_stock_order': False,
+            'allow_out_of_stock_order': False, 'is_published': True,
         })
-        templates = empty | service | self.product.product_tmpl_id
+        unpublished = self.env['product.template'].create({
+            'name': 'Unpublished catalog service', 'type': 'service', 'sale_ok': True,
+        })
+        templates = empty | service | unpublished | self.product.product_tmpl_id
         native_quantities = templates.product_variant_id.with_context(
             warehouse_id=self.warehouse.id, allowed_company_ids=self.company.ids,
         )

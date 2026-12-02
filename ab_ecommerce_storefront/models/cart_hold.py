@@ -26,18 +26,26 @@ class StorefrontCartHold(models.Model):
     _quantity_positive = models.Constraint("CHECK(quantity >= 0)", "Held quantity cannot be negative.")
 
     @api.model
-    def _quantities(self, products, company, warehouse, exclude_order=None):
-        if not products or not warehouse or warehouse.company_id != company:
-            return {}
+    def _ab_active_hold_domain(self, company, warehouse, exclude_order=None):
+        if not warehouse or warehouse.company_id != company:
+            return fields.Domain.FALSE
         domain = (
-            fields.Domain("product_id", "in", products.ids)
-            & fields.Domain("company_id", "=", company.id)
+            fields.Domain("company_id", "=", company.id)
             & fields.Domain("warehouse_id", "=", warehouse.id)
             & fields.Domain("expires_at", ">", fields.Datetime.now())
             & fields.Domain("order_id.state", "in", ("draft", "sent"))
         )
         if exclude_order:
             domain &= fields.Domain("order_id", "!=", exclude_order.id)
+        return domain
+
+    @api.model
+    def _quantities(self, products, company, warehouse, exclude_order=None):
+        if not products or not warehouse or warehouse.company_id != company:
+            return {}
+        domain = fields.Domain("product_id", "in", products.ids) & self._ab_active_hold_domain(
+            company, warehouse, exclude_order,
+        )
         return {
             product.id: quantity
             for product, quantity in self.sudo()._read_group(domain, ["product_id"], ["quantity:sum"])

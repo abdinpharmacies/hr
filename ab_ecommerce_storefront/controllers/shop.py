@@ -1,8 +1,16 @@
+from threading import Lock
+from time import monotonic
+
 from odoo import fields, http
 from odoo.http import request
 from odoo.tools import SQL, float_round
 
 from odoo.addons.website_sale.controllers.main import WebsiteSale
+
+
+_PRICE_RANGE_CACHE = {}
+_PRICE_RANGE_CACHE_LOCK = Lock()
+_PRICE_RANGE_CACHE_TTL = 3600
 
 
 class AbEcommerceStorefrontShop(WebsiteSale):
@@ -54,7 +62,16 @@ class AbEcommerceStorefrontShop(WebsiteSale):
 
     def _get_additional_shop_values(self, values, **kwargs):
         result = super()._get_additional_shop_values(values, **kwargs)
-        result.update(self._ab_storefront_price_range_values(values))
+        products = values['products']
+        products.fetch(['public_categ_ids'])
+        products.public_categ_ids.fetch(['name'])
+        variants_sudo = request.env["product.product"].sudo().browse([
+            variant.id for variant in values["product_variants"].values() if variant
+        ])
+        request.website._ab_prefetch_catalog_card_stock(variants_sudo)
+        cached_price = bool(request.httprequest.environ.get("ab_storefront_cached_price"))
+        result["ab_lazy_price_filter"] = False
+        result.update(self._ab_storefront_price_range_values(values, cached=cached_price))
         if values.get('search'):
             result['categories'] = request.website._ab_storefront_categories(limit=None)
         need_key = request.params.get('need')
@@ -86,6 +103,41 @@ class AbEcommerceStorefrontShop(WebsiteSale):
         return options
 
     def _shop_lookup_products(self, options, post, search, website):
+        if request.httprequest.environ.get("ab_storefront_bounded_catalog"):
+            products_model = request.env["product.template"].with_context(bin_size=True)
+            order = self._get_search_order(post)
+            detail = products_model._search_get_detail(website, order, options)
+            if not detail.get("requires_sudo"):
+                domain = products_model._search_build_domain(
+                    detail["base_domain"], "", detail["search_fields"], detail.get("search_extra")
+                )
+                page_size = website.shop_ppg or 21
+                path = request.httprequest.path
+                current_page = int(path.rsplit("/page/", 1)[-1]) if "/page/" in path else 1
+                visible_page_count = current_page + 3
+                target_count = page_size * visible_page_count + 1
+                available_ids = []
+                offset = 0
+                exhausted = False
+                while offset < 4096 and len(available_ids) < target_count:
+                    limit = min(128, target_count - len(available_ids), 4096 - offset)
+                    candidates = products_model.search(
+                        domain, offset=offset, limit=limit, order=detail.get("order", order),
+                    )
+                    if not candidates:
+                        exhausted = True
+                        break
+                    offset += len(candidates)
+                    available_ids.extend(self._ab_storefront_available_products(candidates, website).ids)
+                    if len(candidates) < limit:
+                        exhausted = True
+                        break
+                if len(available_ids) >= target_count or exhausted:
+                    more_pages = len(available_ids) >= target_count
+                    request.httprequest.environ["ab_storefront_bounded_more"] = more_pages
+                    selected_ids = available_ids[:page_size * visible_page_count]
+                    products = products_model.browse(selected_ids)
+                    return False, len(selected_ids) + int(more_pages), products
         deals = self._ab_storefront_deals()
         if 'discount' in deals or 'today' in deals:
             request.env.cr.execute("SET LOCAL jit = off")
@@ -132,12 +184,21 @@ class AbEcommerceStorefrontShop(WebsiteSale):
         return fuzzy_search_term, len(products), products
 
     def _ab_storefront_available_products(self, products, website):
+        warehouse_id = website._ab_storefront_stock_warehouse_id()
+        warehouse = request.env["stock.warehouse"].sudo().browse(warehouse_id).exists()
+        cart = request.cart
+        exclude_order = cart if cart and cart.website_id == website else None
+        available_ids = products._ab_catalog_available_ids(website.company_id, warehouse, exclude_order)
+        if available_ids is not None:
+            return products.browse(available_ids)
+
         templates = products.sudo().with_context(active_test=False)
         eplus_templates = templates.search_fetch(
             fields.Domain("id", "in", templates.ids)
             & fields.Domain("ab_product_id", "!=", False)
             & fields.Domain("ab_product_id.is_service", "=", False),
             ["ab_product_id", "eplus_stock_shown_qty_value"],
+            order="id",
         )
         sold_out_ids = set()
         source_ids = eplus_templates.mapped('ab_product_id').ids
@@ -163,29 +224,32 @@ class AbEcommerceStorefrontShop(WebsiteSale):
         stock_limited = templates.search(
             fields.Domain("id", "in", (templates - eplus_templates).ids)
             & fields.Domain("is_storable", "=", True)
-            & fields.Domain("allow_out_of_stock_order", "=", False)
+            & fields.Domain("allow_out_of_stock_order", "=", False),
+            order="id",
         )
         scoped_templates = (eplus_templates | stock_limited).filtered(
             lambda template: template.id not in sold_out_ids
         )
-        warehouse_id = website._ab_storefront_stock_warehouse_id()
-        warehouse = request.env["stock.warehouse"].sudo().browse(warehouse_id).exists()
-        cart = request.cart
-        exclude_order = cart if cart and cart.website_id == website else None
         if not warehouse:
             sold_out_ids.update(scoped_templates.ids)
         else:
-            scoped_templates.fetch(['type', 'uom_id'])
+            scoped_templates.fetch(['type'])
             services = scoped_templates.filtered(lambda template: template.type == 'service')
             sold_out_ids.update(services.ids)
             scoped_templates -= services
+            variants_model = request.env['product.product'].sudo().with_context(
+                active_test=False,
+                warehouse_id=warehouse.id, allowed_company_ids=website.company_id.ids,
+            )
+            name_field = variants_model._fields['name']
+            variant_order = variants_model._order
+            if variant_order == 'default_code, name, id' and name_field.related == 'product_tmpl_id.name':
+                variant_order = 'default_code, id'
             for start in range(0, len(scoped_templates), 5000):
                 batch = scoped_templates[start:start + 5000]
-                variants = request.env['product.product'].sudo().with_context(
-                    active_test=False,
-                    warehouse_id=warehouse.id, allowed_company_ids=website.company_id.ids,
-                ).search_fetch(
+                variants = variants_model.search_fetch(
                     fields.Domain('product_tmpl_id', 'in', batch.ids), ['product_tmpl_id'],
+                    order=variant_order,
                 )
                 first_variants = {}
                 for variant in variants:
@@ -195,12 +259,11 @@ class AbEcommerceStorefrontShop(WebsiteSale):
                 held = request.env["ab_storefront_cart_hold"]._quantities(
                     variants, website.company_id, warehouse, exclude_order,
                 )
-                for template in batch:
-                    variant_id = first_variants.get(template.id)
-                    free_quantity = quantities_by_variant.get(variant_id, 0)
-                    if free_quantity - held.get(variant_id, 0) <= 0:
-                        sold_out_ids.add(template.id)
-        return products.filtered(lambda product: product.id not in sold_out_ids)
+                for template_id in batch.ids:
+                    variant_id = first_variants.get(template_id)
+                    if quantities_by_variant.get(variant_id, 0) - held.get(variant_id, 0) <= 0:
+                        sold_out_ids.add(template_id)
+        return products.browse(product_id for product_id in products.ids if product_id not in sold_out_ids)
 
     def _get_shop_domain(self, search, category, attribute_value_dict, search_in_description=True):
         domain = super()._get_shop_domain(search, category, attribute_value_dict, search_in_description)
@@ -253,12 +316,15 @@ class AbEcommerceStorefrontShop(WebsiteSale):
         brands = request.env['ab_product_company'].sudo().browse(brand_ids).sorted('name')
         return [{'id': brand.id, 'name': brand.name} for brand in brands]
 
-    def _ab_storefront_price_range_values(self, values):
+    def _ab_storefront_price_range_values(self, values, cached=False):
         website = request.website
-        if not website.is_view_active("website_sale.filter_products_price"):
+        if not cached and not website.is_view_active("website_sale.filter_products_price"):
             return {}
 
-        available_min_price, available_max_price, price_histogram = self._ab_storefront_available_price_range(values)
+        if cached:
+            available_min_price, available_max_price, price_histogram = self._ab_storefront_cached_price_range()
+        else:
+            available_min_price, available_max_price, price_histogram = self._ab_storefront_available_price_range(values)
         current_min_price = values.get("min_price") or available_min_price
         current_max_price = values.get("max_price") or available_max_price
 
@@ -276,6 +342,25 @@ class AbEcommerceStorefrontShop(WebsiteSale):
             "max_price": current_max_price,
             "ab_price_histogram": price_histogram,
         }
+
+    def _ab_storefront_cached_price_range(self):
+        website = request.website
+        internal_user_id = request.env.uid if request.env.user._is_internal() else 0
+        key = (
+            request.env.cr.dbname, website.id, website.company_id.id,
+            website.warehouse_id.id, website.currency_id.id,
+            internal_user_id, tuple(sorted(request.env.companies.ids)),
+            fields.Date.today(),
+        )
+        with _PRICE_RANGE_CACHE_LOCK:
+            entry = _PRICE_RANGE_CACHE.get(key)
+            if entry and entry[0] > monotonic():
+                return entry[1]
+            result = self._ab_storefront_available_price_range({})
+            if len(_PRICE_RANGE_CACHE) >= 128:
+                _PRICE_RANGE_CACHE.clear()
+            _PRICE_RANGE_CACHE[key] = (monotonic() + _PRICE_RANGE_CACHE_TTL, result)
+            return result
 
     def _ab_storefront_available_price_range(self, values):
         website = request.website

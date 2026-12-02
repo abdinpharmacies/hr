@@ -210,6 +210,9 @@
             </t>
             <t t-call="ab_ecommerce_storefront.shop_extra_filters"/>
         </xpath>
+        <xpath expr="//aside[@id='products_grid_before']//t[@t-call='website_sale.filter_products_price']" position="inside">
+            <t t-set="isOffcanvas" t-value="False"/>
+        </xpath>
         <xpath expr="//aside[@id='products_grid_before']//div[contains(@t-if, 'attrib_values or tags')]" position="attributes">
             <attribute name="t-if">attrib_values or tags or (show_price_filter and isFilteringByPrice) or ab_storefront_brand_id or ab_storefront_deals or ab_storefront_include_oos or ab_shop_need</attribute>
         </xpath>
@@ -314,6 +317,20 @@
     </template>
 
     <template id="price_range_histogram" name="Abdin Price Range Histogram" inherit_id="website_sale.filter_products_price" priority="95">
+        <xpath expr="//div[@id='o_wsale_price_range_option']" position="before">
+            <div t-if="ab_lazy_price_filter"
+                 id="o_wsale_price_range_option"
+                 class="ab-storefront-price-range-lazy accordion accordion-flush"
+                 t-att-data-ab-price-range-url="request.httprequest.path.split('/shop')[0] + '/ab/storefront/catalog/price-range?mode=' + ('mobile' if isOffcanvas else 'desktop') + '&amp;source=' + request.httprequest.path"
+                 data-ab-price-range-lazy="">
+                <a t-att-href="request.httprequest.path + '?show_price_filter=1'"
+                   class="accordion-button bg-transparent shadow-none"
+                   data-ab-price-range-open="">Price Range</a>
+            </div>
+        </xpath>
+        <xpath expr="//div[@id='o_wsale_price_range_option' and @t-attf-class]" position="attributes">
+            <attribute name="t-if">not ab_lazy_price_filter</attribute>
+        </xpath>
         <xpath expr="//input[@type='range']" position="before">
             <div t-if="ab_price_histogram" class="ab-storefront-price-meter" aria-hidden="true">
                 <span t-foreach="ab_price_histogram"

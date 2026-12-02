@@ -12,7 +12,7 @@ from odoo.tests.common import HttpCase, TransactionCase
 from odoo.addons.website_sale.tests.common import MockRequest
 
 from ..controllers.catalog import AbStorefrontCatalog
-from ..controllers.shop import AbEcommerceStorefrontShop
+from ..controllers.shop import AbEcommerceStorefrontShop, _PRICE_RANGE_CACHE
 
 
 @tagged("post_install", "-at_install")
@@ -23,6 +23,7 @@ class TestStorefrontCatalogCache(TransactionCase):
         self.public = self.website.with_user(self.website.user_id).with_context(
             website_id=self.website.id, lang="en_US", allowed_company_ids=self.website.company_id.ids,
         )
+        _PRICE_RANGE_CACHE.clear()
         self.env.registry.clear_cache()
 
     def test_category_cache_reused_without_queries(self):
@@ -30,6 +31,19 @@ class TestStorefrontCatalogCache(TransactionCase):
         before = self.cr.sql_log_count
         self.public._ab_storefront_category_rows()
         self.assertEqual(self.cr.sql_log_count, before)
+
+    def test_public_category_roots_reuse_scoped_rows(self):
+        categories = self.public.env["product.public.category"]
+        domain = self.public.website_domain() & fields.Domain("parent_id", "=", False)
+        domain &= fields.Domain("has_published_products", "=", True)
+        expected = categories.search(domain, order="sequence, name, id")
+        self.public._ab_storefront_category_rows()
+        before = self.cr.sql_log_count
+        actual = self.public._ab_storefront_categories(limit=None)
+        self.assertEqual(self.public._ab_storefront_categories(limit=3), expected[:3])
+        self.assertEqual(self.cr.sql_log_count, before)
+        self.assertEqual(actual, expected)
+        self.assertFalse(actual.env.su)
 
     def test_category_name_and_order_invalidated(self):
         before = self.public._ab_storefront_category_rows()
@@ -118,15 +132,21 @@ class TestStorefrontCatalogCache(TransactionCase):
             raise ValueError("rollback")
         self.assertEqual(before, self.public._ab_storefront_category_rows())
 
-    def render(self, page=0, headers=None, params=None, pricelist_id=None):
+    def render(self, page=0, headers=None, params=None, pricelist_id=None, path=None, price_range_mode=None, lang="en_US", query_string=None, price_range_source="/shop/category"):
         params = params or {}
-        path = "/shop" if not page else f"/shop/page/{page}"
-        env = self.public.env
+        path = path or (
+            "/ab/storefront/catalog/price-range" if price_range_mode else
+            "/shop" if not page else f"/shop/page/{page}"
+        )
+        website = self.public.with_context(lang=lang)
+        env = website.env
         with MockRequest(
-            env, website=self.public, path=path, context=env.context, routing=False,
+            env, website=website, path=path, context=env.context, routing=False,
             website_sale_current_pl=pricelist_id,
         ) as req:
-            req.httprequest = EnvironBuilder(path=path, base_url="http://localhost", headers=headers).get_request()
+            req.httprequest = EnvironBuilder(
+                path=path, base_url="http://localhost", headers=headers, query_string=query_string,
+            ).get_request()
             req.httprequest.app = root
             req.params = params.copy()
             req.session["force_website_id"] = False
@@ -140,7 +160,94 @@ class TestStorefrontCatalogCache(TransactionCase):
             req.make_json_response = lambda *args, **kwargs: Request.make_json_response(req, *args, **kwargs)
             env["ir.http"].routing_map()
             root.get_db_router.return_value.bind.return_value.build.return_value = path
+            if price_range_mode:
+                response = AbStorefrontCatalog.ab_storefront_catalog_price_range.__wrapped__(
+                    AbStorefrontCatalog(), mode=price_range_mode, source=price_range_source,
+                )
+                response.flatten()
+                return response
             return AbStorefrontCatalog.shop.__wrapped__(AbStorefrontCatalog(), page=page, **params)
+
+    def test_bounded_category_pages_match_native_order(self):
+        page_size = self.website.shop_ppg or 21
+        self.env["product.template"].create([
+            {
+                "name": f"Bounded catalog fixture {index:03d}",
+                "type": "service", "sale_ok": True, "is_published": True,
+                "website_id": self.website.id,
+            }
+            for index in range(page_size * 8 + 2)
+        ])
+        for base_path in ("/shop", "/shop/category"):
+            first = self.render(path=base_path)
+            native_first = self.render(path=base_path, query_string={"full_count": "1"})
+            self.assertEqual(first.qcontext["products"].ids, native_first.qcontext["products"].ids)
+            self.assertEqual(len(first.qcontext["products"]), page_size)
+            self.assertEqual(len(first.qcontext["search_product"]), page_size * 4)
+            self.assertEqual(first.qcontext["pager"]["pages"][-1]["num"], "5+")
+            for page in (2, 3, 4, 5):
+                current = self.render(page=page, path=f"{base_path}/page/{page}")
+                native = self.render(
+                    page=page, path=f"{base_path}/page/{page}", query_string={"full_count": "1"},
+                )
+                self.assertEqual(current.qcontext["products"].ids, native.qcontext["products"].ids)
+                if page == 4:
+                    self.assertEqual(len(current.qcontext["search_product"]), page_size * 7)
+                    self.assertEqual(current.qcontext["pager"]["pages"][-1]["num"], "8+")
+                if page == 5:
+                    self.assertEqual(current.qcontext["pager"]["pages"][-1]["num"], "9+")
+
+    def test_default_shop_reuses_price_range(self):
+        self.env.ref("website_sale.filter_products_price").active = True
+        with patch.object(
+            AbEcommerceStorefrontShop, "_ab_storefront_available_price_range",
+            return_value=(1.0, 100.0, [12] * 16),
+        ) as calculate:
+            response = self.render(path="/shop/category")
+            shop_response = self.render(path="/shop")
+            calculate.assert_called_once_with({})
+        self.assertFalse(response.qcontext["ab_lazy_price_filter"])
+        self.assertTrue(html.fromstring(response.get_data()).xpath("//*[@id='o_wsale_price_range_option']//input[@type='range']"))
+        self.assertFalse(shop_response.qcontext["ab_lazy_price_filter"])
+        self.assertTrue(html.fromstring(shop_response.get_data()).xpath("//*[@id='o_wsale_price_range_option']//input[@type='range']"))
+        arabic = self.render(path="/shop/category", lang="ar_001")
+        self.assertIn("نطاق السعر", arabic.get_data(as_text=True))
+        fallback = self.render(path="/shop/category", params={"show_price_filter": "1"})
+        self.assertFalse(fallback.qcontext["ab_lazy_price_filter"])
+
+    def test_price_range_cache_expires(self):
+        self.env.ref("website_sale.filter_products_price").active = True
+        with patch("odoo.addons.ab_ecommerce_storefront.controllers.shop.monotonic", return_value=1000) as clock, patch.object(
+            AbEcommerceStorefrontShop, "_ab_storefront_available_price_range",
+            side_effect=[(1.0, 100.0, [12] * 16), (1.0, 200.0, [12] * 16)],
+        ) as calculate:
+            first = self.render(path="/shop")
+            second = self.render(path="/shop")
+            self.assertEqual(calculate.call_count, 1)
+            self.assertEqual(first.qcontext["available_max_price"], second.qcontext["available_max_price"])
+            clock.return_value = 4599
+            self.render(path="/shop")
+            self.assertEqual(calculate.call_count, 1)
+            clock.return_value = 4601
+            refreshed = self.render(path="/shop")
+            self.assertEqual(calculate.call_count, 2)
+            self.assertEqual(refreshed.qcontext["available_max_price"], 200.0)
+
+    def test_price_range_endpoint_reuses_cached_values(self):
+        self.env.ref("website_sale.filter_products_price").active = True
+        with patch.object(
+            AbEcommerceStorefrontShop, "_ab_storefront_available_price_range",
+            return_value=(1.0, 100.0, [12] * 16),
+        ) as calculate:
+            response = self.render(price_range_mode="desktop")
+            shop_response = self.render(price_range_mode="desktop", price_range_source="/shop")
+            calculate.assert_called_once_with({})
+        document = html.fromstring(response.get_data())
+        self.assertTrue(document.xpath("//*[@id='o_wsale_price_range_option']//input[@type='range']"))
+        shop_document = html.fromstring(shop_response.get_data())
+        self.assertTrue(shop_document.xpath("//*[@id='o_wsale_price_range_option']//input[@type='range']"))
+        self.assertIn("/shop", shop_document.xpath("//*[@id='o_wsale_price_range_option']//input/@data-url")[0])
+        self.assertIn("no-store", response.headers["Cache-Control"])
 
     def test_ssr_and_live_batch_are_equivalent(self):
         response = self.render()
@@ -171,6 +278,14 @@ class TestStorefrontCatalogCache(TransactionCase):
         self.assertEqual(invalid.status_code, 400)
 
     def test_pagination_and_offers_stay_live(self):
+        self.env["product.template"].create([
+            {
+                "name": f"Pagination fixture {index:03d}",
+                "type": "service", "sale_ok": True, "is_published": True,
+                "website_id": self.website.id,
+            }
+            for index in range((self.website.shop_ppg or 21) + 1)
+        ])
         first = html.fromstring(self.render().get_data())
         second = html.fromstring(self.render(page=2).get_data())
         expression = "//*[@id='products_grid']//input[@name='product_template_id']/@value"

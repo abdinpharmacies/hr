@@ -101,6 +101,10 @@ class ProductPublicCategory(models.Model):
             _invalidate_catalog(self.env)
         return result
 
+    @api.ondelete(at_uninstall=False)
+    def _unlink_invalidate_storefront_catalog(self):
+        _invalidate_catalog(self.env)
+
     def _update_field_translations(self, field_name, translations, digest=None, source_lang=''):
         result = super()._update_field_translations(field_name, translations, digest, source_lang)
         if field_name == "name" and result:
@@ -125,3 +129,7 @@ class ProductTemplate(models.Model):
         }.intersection(vals):
             _invalidate_catalog(self.env)
         return result
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_invalidate_storefront_catalog(self):
+        _invalidate_catalog(self.env)

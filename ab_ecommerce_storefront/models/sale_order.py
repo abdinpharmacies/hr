@@ -801,7 +801,9 @@ class SaleOrder(models.Model):
     def _cart_add(self, product_id, quantity=1.0, *, uom_id=None, **kwargs):
         result = super()._cart_add(product_id, quantity=quantity, uom_id=uom_id, **kwargs)
         if quantity > 0 and self.partner_id and not self.env.user._is_public():
-            self.partner_id.sudo().write({"ab_storefront_has_cart_history": True})
+            partner = self.partner_id.sudo()
+            if not partner.ab_storefront_has_cart_history:
+                partner.ab_storefront_has_cart_history = True
         return result
 
     def _ab_storefront_latest_prescription(self):

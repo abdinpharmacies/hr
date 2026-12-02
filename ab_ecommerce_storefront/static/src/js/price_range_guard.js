@@ -145,6 +145,7 @@
         applyRangeDirection(priceRangeOption);
         document.addEventListener("input", onRangeInput, true);
         document.addEventListener("newRangeValue", onNewRangeValue, true);
+        document.addEventListener("ab-storefront:price-range-loaded", () => applyRangeDirection());
 
         const observer = new MutationObserver(() => applyRangeDirection(priceRangeOption));
         observer.observe(priceRangeOption, {

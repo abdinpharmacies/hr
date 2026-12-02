@@ -52,7 +52,7 @@
         <t t-set="ab_card_requires_configuration"
            t-value="product.type == 'combo' or product.has_configurable_attributes or product.product_variant_count &gt; 1 or product.optional_product_ids"/>
         <t t-set="ab_card_can_quick_add"
-           t-value="ab_card_variant and product._website_show_quick_add() and not ab_card_requires_configuration and not ab_card_is_sold_out and not website.prevent_zero_price_sale"/>
+           t-value="ab_card_variant and not ab_card_requires_configuration and not ab_card_is_sold_out and not website.prevent_zero_price_sale and product._website_show_quick_add()"/>
         <t t-set="ab_card_image_field" t-value="product._ab_storefront_has_real_image() and (product.image_512 and 'image_512' or product.image_1920 and 'image_1920') or False"/>
         <form t-attf-class="oe_product_cart ab-storefront-product-card d-flex flex-column #{ab_card_can_quick_add and 'ab-storefront-product-card-available' or ''} #{ab_card_is_sold_out and 'ab-storefront-product-card-unavailable' or ''} #{ab_card_requires_configuration and 'ab-storefront-product-card-configurable' or ''}"
               role="article"
