@@ -1060,6 +1060,114 @@ class TestStorefrontOffers(TransactionCase):
         self.assertEqual(self.cart().amount_total, 200)
         self.assertEqual(legacy.price_after, 80)
 
+    def test_grouped_fixed_price_applies_to_each_product_without_picker(self):
+        second = self.env["product.product"].create({
+            "name": "Second fixed-price product", "type": "consu", "list_price": 150,
+            "taxes_id": [Command.clear()], "company_id": self.company.id,
+        })
+        offer = self.offer(second_product_ids=[Command.link(second.id)])
+        self.assertEqual(set(offer.price_rule_ids.product_id.ids), {self.product.id, second.id})
+        order = self.cart()
+        order.write({"order_line": [Command.create({
+            "product_id": second.id, "product_uom_qty": 2,
+        })]})
+        order._update_programs_and_rewards()
+        priced_lines = order.order_line.filtered(lambda line: line.product_id in self.product | second)
+        self.assertEqual(set(priced_lines.mapped("price_unit")), {80})
+        self.assertEqual(priced_lines.ab_storefront_price_offer_id, offer)
+        self.assertAlmostEqual(order.amount_total, 320)
+        offer.second_product_ids = False
+        self.assertEqual(offer.price_rule_ids.product_id, self.product)
+        self.assertAlmostEqual(order.amount_total, 480)
+
+    def test_grouped_fixed_price_never_raises_a_product_below_offer_price(self):
+        second = self.env["product.product"].create({
+            "name": "Product with later price decrease", "type": "consu", "list_price": 150,
+            "taxes_id": [Command.clear()], "company_id": self.company.id,
+        })
+        offer = self.offer(second_product_ids=[Command.link(second.id)])
+        second.list_price = 70
+        order = self.cart()
+        order.write({"order_line": [Command.create({
+            "product_id": second.id, "product_uom_qty": 1,
+        })]})
+        order._update_programs_and_rewards()
+        second_line = order.order_line.filtered(lambda line: line.product_id == second)
+        self.assertEqual(second_line.price_unit, 70)
+        self.assertEqual(offer.price_rule_ids.filtered(lambda rule: rule.product_id == second).fixed_price, 80)
+
+    def test_grouped_fixed_price_does_not_fill_the_final_price_automatically(self):
+        self.product.list_price = 149
+        second = self.env["product.product"].create({
+            "name": "Higher priced offer product", "type": "consu", "list_price": 260,
+            "company_id": self.company.id,
+        })
+        form = Form(self.env["ab_storefront_offer"], view=self.env.ref("ab_ecommerce_storefront.storefront_offer_form"))
+        form.name = "Shared fixed price"
+        form.website_id = self.website
+        form.product_id = self.product
+        form.offer_type = "price"
+        form.pricelist_id = self.pricelist
+        form.second_product_ids.add(second)
+        self.assertEqual(form.price_after, 0)
+        with self.assertRaisesRegex(ValidationError, r"Offer test product: 149.00"), self.env.cr.savepoint():
+            self.offer(
+                price_before=149, price_after=150,
+                second_product_ids=[Command.link(second.id)],
+            )
+
+    def test_grouped_percentage_uses_each_product_current_price(self):
+        second = self.env["product.product"].create({
+            "name": "Second percentage product", "type": "consu", "list_price": 200,
+            "taxes_id": [Command.clear()], "company_id": self.company.id,
+        })
+        offer = self.offer(
+            second_product_ids=[Command.link(second.id)],
+            price_discount_mode="percent", price_rate=25,
+        )
+        self.assertEqual(set(offer.price_rule_ids.mapped("compute_price")), {"percentage"})
+        self.assertEqual(set(offer.price_rule_ids.mapped("percent_price")), {25})
+        order = self.cart()
+        order.write({"order_line": [Command.create({
+            "product_id": second.id, "product_uom_qty": 2,
+        })]})
+        order._update_programs_and_rewards()
+        prices = {line.product_id.id: line.price_unit for line in order.order_line if line.product_id}
+        self.assertEqual(prices[self.product.id], 75)
+        self.assertEqual(prices[second.id], 150)
+        self.assertAlmostEqual(order.amount_total, 450)
+        offer.price_rate = 30
+        self.assertAlmostEqual(order.amount_total, 420)
+        self.product.list_price = 120
+        self.assertEqual(self.cart().order_line.price_unit, 84)
+
+    def test_grouped_price_rejects_invalid_products_and_direct_unauthorized_edit(self):
+        offer = self.offer()
+        cheaper = self.env["product.product"].create({
+            "name": "Product below fixed offer price", "type": "consu",
+            "list_price": 70, "company_id": self.company.id,
+        })
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            offer.write({"second_product_ids": [Command.link(cheaper.id)]})
+        other_website = self.env["website"].create({
+            "name": "Other price offer website", "company_id": self.company.id,
+        })
+        other_product = self.env["product.product"].create({
+            "name": "Other website product", "type": "consu",
+            "list_price": 120, "website_id": other_website.id,
+        })
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            offer.write({"second_product_ids": [Command.link(other_product.id)]})
+        overlapping_product = self.env["product.product"].create({
+            "name": "Overlapping price product", "type": "consu",
+            "list_price": 120, "company_id": self.company.id,
+        })
+        self.offer(product_id=overlapping_product.id, price_before=120, price_after=90)
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            offer.write({"second_product_ids": [Command.link(overlapping_product.id)]})
+        with self.assertRaises(AccessError), self.env.cr.savepoint():
+            offer.with_user(self.restricted).write({"price_after": 70})
+
     def test_second_item_all_rates_repeat_per_eligible_pair(self):
         offer = self.offer(offer_type="second_half", once_per_customer=False)
         order = self.cart()

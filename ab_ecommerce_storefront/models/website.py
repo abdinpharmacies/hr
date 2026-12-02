@@ -554,7 +554,7 @@ class Website(models.Model):
         direct_offers = self._ab_direct_sheet_offers()
         for direct_offer in direct_offers:
             for product in direct_offer._qualifying_products().product_tmpl_id & candidates:
-                sheet_offers.setdefault(product.id, []).append(direct_offer.name)
+                sheet_offers.setdefault(product.id, []).append(direct_offer.card_badge_text or direct_offer.name)
         for offer in (programs.ab_storefront_offer_id | direct_offers).filtered(
             lambda current: current.active and current.offer_type in ("gift", "second_half", "mix_discount", "sheet")
         ):
@@ -591,19 +591,10 @@ class Website(models.Model):
                         "discount_qty": offer.sheet_discount_qty if offer.offer_type == "sheet" else offer.gift_qty,
                         "free_qty": 0,
                         "max_applications": offer.max_applications,
-                        "summary": _(
-                            "Choose %(quantity)s items · %(discounted)s at EGP %(price)s each",
-                            quantity=offer.sheet_group_qty, discounted=offer.sheet_discount_qty,
-                            price=f"{offer.sheet_fixed_price:g}",
-                        ) if offer.offer_type == "sheet" and offer.sheet_fixed_price else _(
-                            "Choose %(quantity)s items · %(rate)s%% off %(discounted)s",
-                            quantity=offer.sheet_group_qty if offer.offer_type == "sheet" else offer.buy_qty + offer.gift_qty,
-                            rate=f"{offer.sheet_rate if offer.offer_type == 'sheet' else offer.second_discount_rate:g}",
-                            discounted=offer.sheet_discount_qty if offer.offer_type == "sheet" else offer.gift_qty,
-                        ),
-                        "description": offer._storefront_description() if offer.offer_type == "sheet" else _(
-                            "%(terms)s Only one offer application per order; the discount applies to the cheapest eligible units.",
-                            terms=offer._storefront_description()),
+                        "summary": offer._storefront_card_summary(),
+                        "description": offer._storefront_card_description(),
+                        "badge_text": offer.card_badge_text,
+                        "button_text": offer.card_button_text,
                         "offer_id": offer.id,
                         "primary_product_id": primary.id,
                     }
@@ -635,7 +626,9 @@ class Website(models.Model):
                     "buy_qty": offer.buy_qty if offer.offer_type == "gift" else 1,
                     "free_qty": offer.gift_qty if offer.offer_type == "gift" else 0,
                     "max_applications": offer.max_applications,
-                    "description": offer._storefront_description(),
+                    "description": offer._storefront_card_description(),
+                    "badge_text": offer.card_badge_text,
+                    "button_text": offer.card_button_text,
                     "offer_id": offer.id,
                     "primary_product_id": offer.product_id.id,
                     "benefit_products": benefit_products,
@@ -643,6 +636,62 @@ class Website(models.Model):
                 }
         for product_id, labels in sheet_offers.items():
             details.setdefault(product_id, {})["sheet_offers"] = labels
+        try:
+            pricelist = request.pricelist
+        except RuntimeError:
+            pricelist = False
+        if pricelist:
+            today = fields.Date.context_today(self)
+            custom_price_offers = self.env["ab_storefront_offer"].sudo().search(
+                Domain("website_id", "=", self.id)
+                & Domain("company_id", "=", self.company_id.id)
+                & (
+                    Domain("product_id", "in", candidate_variants.ids)
+                    | (
+                        Domain("offer_type", "=", "price")
+                        & Domain("second_product_ids", "in", candidate_variants.ids)
+                    )
+                )
+                & Domain("offer_type", "in", ("price", "percent", "amount"))
+                & Domain("active", "=", True)
+                & (
+                    Domain("card_badge_text", "!=", False)
+                    | Domain("card_button_text", "!=", False)
+                    | (Domain("offer_type", "=", "price") & Domain("second_product_ids", "!=", False))
+                ),
+                order="sequence, id",
+            )
+            for offer in custom_price_offers:
+                if not (
+                    offer.use_odoo_promotion and offer.program_id in programs
+                    or not offer.use_odoo_promotion and offer.pricelist_id == pricelist and offer.price_rule_ids
+                    and (not offer.date_from or offer.date_from <= today)
+                    and (not offer.date_to or offer.date_to >= today)
+                ):
+                    continue
+                eligible = offer._qualifying_products()
+                for product in eligible.product_tmpl_id & candidates:
+                    if details.get(product.id, {}).get("bundle_offer"):
+                        continue
+                    card_details = details.setdefault(product.id, {})
+                    card_details.update({
+                        "badge_text": offer.card_badge_text,
+                        "button_text": offer.card_button_text,
+                    })
+                    if offer.offer_type == "price" and offer.second_product_ids:
+                        related = (eligible - product.product_variant_id).filtered(lambda item: (
+                            item.active and item.sale_ok and item.product_tmpl_id.website_published
+                            and (not item.company_id or item.company_id == self.company_id)
+                            and (not item.website_id or item.website_id == self)
+                        )).sorted(lambda item: (item.name, item.id))
+                        card_details["related_price_products"] = [{
+                            "name": item.name,
+                            "image": self.image_url(item.product_tmpl_id, "image_128")
+                            if item.product_tmpl_id.image_128 else
+                            "/ab_website_sale_product/static/src/img/placeholders/product_placeholder.jpeg",
+                            "url": item.product_tmpl_id._get_product_url(),
+                        } for item in related[:3]]
+                        card_details["related_price_count"] = len(related)
         return details
 
     def _ab_storefront_offer_program_domain(self):

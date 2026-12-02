@@ -22,21 +22,31 @@ class SaleOrder(models.Model):
             ) >= 1
         )
         today = fields.Date.context_today(self)
-        offers_sudo = empty.sudo().search([
-            ("website_id", "=", self.website_id.id), ("company_id", "=", self.company_id.id),
-            ("pricelist_id", "=", self.pricelist_id.id), ("product_id", "in", lines.product_id.ids),
-            ("offer_type", "in", ["price", "percent", "amount"]), ("use_odoo_promotion", "=", False),
-            "|", ("date_from", "=", False), ("date_from", "<=", today),
-            "|", ("date_to", "=", False), ("date_to", ">=", today),
-        ])
-        offer_sudo = offers_sudo[:1]
-        return offer_sudo, lines.filtered(lambda line: line.product_id == offer_sudo.product_id)[:1]
+        product_domain = fields.Domain("product_id", "in", lines.product_id.ids) | (
+            fields.Domain("offer_type", "=", "price")
+            & fields.Domain("second_product_ids", "in", lines.product_id.ids)
+        )
+        offer_sudo = empty.sudo().search(
+            fields.Domain("website_id", "=", self.website_id.id)
+            & fields.Domain("company_id", "=", self.company_id.id)
+            & fields.Domain("pricelist_id", "=", self.pricelist_id.id)
+            & fields.Domain("offer_type", "in", ["price", "percent", "amount"])
+            & fields.Domain("use_odoo_promotion", "=", False)
+            & product_domain
+            & (fields.Domain("date_from", "=", False) | fields.Domain("date_from", "<=", today))
+            & (fields.Domain("date_to", "=", False) | fields.Domain("date_to", ">=", today)),
+            limit=1,
+        )
+        selected_lines = lines.filtered(
+            lambda line: line.product_id in offer_sudo._qualifying_products()
+        ) if offer_sudo else lines.browse()
+        return offer_sudo, selected_lines
 
     def _update_programs_and_rewards(self):
         for order in self.filtered(lambda current: current.website_id and current.state == "draft"):
             previous = order.order_line.filtered("ab_storefront_price_offer_id")
-            offer_sudo, _line = order._ab_price_offer_candidate()
-            affected = previous | order.order_line.filtered(lambda line: line.product_id == offer_sudo.product_id)
+            offer_sudo, selected_lines = order._ab_price_offer_candidate()
+            affected = previous | selected_lines
             if affected:
                 affected._compute_pricelist_item_id()
                 for line in affected:
@@ -92,9 +102,9 @@ class ProductPricelist(models.Model):
         domain = fields.Domain(super()._get_applicable_rules_domain(products, date, **kwargs))
         order = kwargs.get("ab_storefront_order")
         if order and order.website_id:
-            offer_sudo, selected_line = order._ab_price_offer_candidate()
+            offer_sudo, selected_lines = order._ab_price_offer_candidate()
             line = kwargs.get("ab_storefront_line")
-            allowed_ids = offer_sudo.ids if not line or line == selected_line else []
+            allowed_ids = offer_sudo.ids if not line or line in selected_lines else []
             domain &= (fields.Domain("ab_storefront_offer_id", "=", False)
                        | fields.Domain("ab_storefront_offer_id", "in", allowed_ids))
         return domain
@@ -105,7 +115,10 @@ class ProductPricelistItem(models.Model):
 
     def _compute_price(self, product, quantity, uom, date, currency=None, **kwargs):
         price = super()._compute_price(product, quantity, uom, date, currency=currency, **kwargs)
-        if self.sudo().ab_storefront_offer_id and kwargs.get("ab_storefront_order"):
+        offer_sudo = self.sudo().ab_storefront_offer_id
+        if offer_sudo and kwargs.get("ab_storefront_order") and not (
+            offer_sudo.offer_type == "price" and offer_sudo.second_product_ids
+        ):
             uom = uom or product.uom_id
             units = uom._compute_quantity(quantity, product.uom_id, round=False)
             base_price = product.uom_id._compute_price(product.lst_price, uom)

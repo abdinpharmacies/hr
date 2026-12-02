@@ -22830,3 +22830,100 @@ msgstr "الكميات المختارة بتكمل العرض"
 #: model:product.template,name:ab_ecommerce_storefront.product_sheet_offer_discount_product_template
 msgid "Storefront Group Offer Discount"
 msgstr "خصم عرض مجموعة منتجات المتجر"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__card_badge_text
+msgid "Card Badge Text"
+msgstr "نص شارة العرض على البطاقة"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__card_button_text
+msgid "Card Button Text"
+msgstr "نص زر العرض على البطاقة"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__card_description
+msgid "Card Offer Description"
+msgstr "وصف العرض على البطاقة"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__card_summary_text
+msgid "Card Offer Summary"
+msgstr "ملخص العرض على البطاقة"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid "Additional Price Products"
+msgstr "أصناف إضافية في عرض السعر"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid "Additional price products require this offer's own pricing rules."
+msgstr "تتطلب الأصناف الإضافية قواعد التسعير الخاصة بهذا العرض."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid "Each product appears separately in the store. Products in one offer share the same discount percentage or final price."
+msgstr "يظهر كل صنف منفصلًا في المتجر. تشترك أصناف العرض الواحد في نسبة الخصم أو السعر النهائي نفسه."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid "Enter a discount percentage between 0 and 100."
+msgstr "أدخل نسبة خصم أكبر من 0 وأقل من 100."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_price
+msgid "More products in this offer"
+msgstr "أصناف أخرى في هذا العرض"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_card
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_price
+msgid "Other products in this offer"
+msgstr "الأصناف الأخرى في هذا العرض"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid "Select distinct, active sale products for this website."
+msgstr "اختر أصناف بيع نشطة وغير مكررة ومتاحة لهذا الموقع."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid "The fixed offer price must be below the current price of every selected product."
+msgstr "يجب أن يكون السعر النهائي الثابت للعرض أقل من السعر الحالي لكل صنف محدد."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid "The selected percentage or fixed final price applies to every selected product."
+msgstr "تُطبَّق نسبة الخصم أو قيمة السعر النهائي الثابت على كل صنف محدد."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid "Current Primary Price"
+msgstr "السعر الحالي للصنف الأساسي"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid "Enter a positive fixed offer price."
+msgstr "أدخل سعر عرض ثابتًا أكبر من صفر."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid ""
+"The offer price must be lower than the current price of each product. These products are already at or below the offer price:\n"
+"%(products)s"
+msgstr ""
+"يجب أن يكون سعر العرض أقل من السعر الحالي لكل صنف. الأصناف التالية سعرها الحالي أقل من سعر العرض أو يساويه:\n"
+"%(products)s"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid "The selected percentage or fixed final price applies to every selected product. Enter a fixed price below every product's current price."
+msgstr "تُطبَّق نسبة الخصم أو السعر النهائي الثابت على كل صنف محدد. أدخل سعرًا ثابتًا أقل من السعر الحالي لكل صنف."

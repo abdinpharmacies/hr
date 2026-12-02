@@ -112,14 +112,23 @@
                     </group>
                     <group string="Offer Pricing" invisible="offer_type != 'price' or use_odoo_promotion">
                         <field name="pricelist_id" required="offer_type == 'price' and not use_odoo_promotion" options="{'no_create': True}"/>
-                        <field name="price_before"/>
-                        <field name="discount_percentage" digits="[16, 2]"/>
-                        <field name="price_after"/>
-                        <div class="text-muted" colspan="2">The discounted product price stays fixed even if its original price rises.</div>
+                        <field name="second_product_ids" string="Additional Price Products" nolabel="1" colspan="2" options="{'no_create': True}">
+                            <list create="0" edit="0">
+                                <field name="default_code"/>
+                                <field name="name"/>
+                            </list>
+                        </field>
+                        <field name="price_discount_mode" widget="radio" options="{'horizontal': True}"/>
+                        <field name="price_rate" invisible="price_discount_mode != 'percent'" required="offer_type == 'price' and price_discount_mode == 'percent'"/>
+                        <field name="current_price" string="Current Primary Price" invisible="price_discount_mode != 'fixed' or not second_product_ids"/>
+                        <field name="price_before" invisible="price_discount_mode != 'fixed' or second_product_ids"/>
+                        <field name="discount_percentage" digits="[16, 2]" invisible="price_discount_mode != 'fixed' or second_product_ids"/>
+                        <field name="price_after" invisible="price_discount_mode != 'fixed'" required="offer_type == 'price' and price_discount_mode == 'fixed'"/>
+                        <div class="text-muted" colspan="2">The selected percentage or fixed final price applies to every selected product. Enter a fixed price below every product's current price.</div>
                         <div class="text-muted" colspan="2">Prices use the selected pricelist currency and the product's tax settings. The reduced price applies in the cart for this pricelist.</div>
                     </group>
                     <div class="alert alert-info" role="status" invisible="offer_type != 'price' or use_odoo_promotion">
-                        Existing before/after offers keep their fixed sale price. For new offers, choose Percentage Discount or Fixed Amount Discount.
+                        Each product appears separately in the store. Products in one offer share the same discount percentage or final price.
                     </div>
                     <div class="alert alert-info" role="status" invisible="not use_odoo_promotion">
                         The linked Odoo promotion controls quantities, discounts, dates and checkout eligibility. Manage or archive it in Odoo Promotions.

@@ -129,14 +129,30 @@
         </xpath>
         <xpath expr="//div[@name='product_price_container']" position="after">
             <t t-set="ab_product_offer" t-value="website._ab_storefront_offer_details(product).get(product.id, {})"/>
+            <div t-if="ab_product_offer.get('related_price_products')"
+                 class="ab-storefront-benefit-options ab-storefront-price-related my-3"
+                 role="list" aria-label="Other products in this offer">
+                <a t-foreach="ab_product_offer['related_price_products']" t-as="ab_related"
+                   t-att-href="ab_related['url']" class="ab-storefront-benefit-option"
+                   role="listitem" t-att-title="ab_related['name']" t-att-aria-label="ab_related['name']">
+                    <img t-att-src="ab_related['image']" t-att-alt="ab_related['name']"
+                         width="48" height="48" loading="lazy"/>
+                </a>
+                <span t-if="ab_product_offer['related_price_count'] &gt; 3"
+                      class="ab-storefront-benefit-more" role="listitem"
+                      aria-label="More products in this offer">
+                    +<t t-out="ab_product_offer['related_price_count'] - 3"/>
+                </span>
+            </div>
             <div t-foreach="ab_product_offer.get('sheet_offers', [])" t-as="sheet_offer" class="ab-storefront-product-bundle-offer my-3">
                 <i class="fa fa-tags" aria-hidden="true"/> <span t-out="sheet_offer"/>
             </div>
             <div t-if="ab_product_offer.get('bundle_offer')" class="ab-storefront-product-bundle-offer ab-storefront-product-second-offer my-3"
                  t-att-data-primary-product-id="ab_product_offer['primary_product_id']">
                 <i class="fa fa-tags ab-storefront-product-offer-icon" aria-hidden="true"/>
-                <strong class="ab-storefront-product-offer-equation" dir="ltr">
-                    <t t-if="ab_product_offer.get('free_qty')">
+                <strong class="ab-storefront-product-offer-equation" t-att-dir="'auto' if ab_product_offer.get('badge_text') else 'ltr'">
+                    <bdi t-if="ab_product_offer.get('badge_text')" dir="auto" t-out="ab_product_offer['badge_text']"/>
+                    <t t-elif="ab_product_offer.get('free_qty')">
                         <t t-out="ab_product_offer['buy_qty']"/> + <t t-out="ab_product_offer['free_qty']"/> <span>free</span>
                     </t>
                     <t t-elif="ab_product_offer.get('collection_offer')">
@@ -189,7 +205,8 @@
                         t-att-data-primary-product-id="ab_product_offer['primary_product_id']"
                         t-att-data-buy-qty="ab_product_offer.get('buy_qty', 1)"
                         t-att-data-offer-description="ab_product_offer['description']">
-                    Get this offer
+                    <t t-if="ab_product_offer.get('button_text')" t-out="ab_product_offer['button_text']"/>
+                    <t t-else="">Get this offer</t>
                 </button>
             </div>
             <section t-elif="ab_product_offer.get('collection_offer')"

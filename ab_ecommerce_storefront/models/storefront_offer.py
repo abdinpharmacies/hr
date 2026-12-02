@@ -16,6 +16,10 @@ class StorefrontOffer(models.Model):
     _order = "sequence, id"
 
     name = fields.Char(required=True, translate=True, tracking=True)
+    card_badge_text = fields.Char(string="Card Badge Text", translate=True, tracking=True)
+    card_summary_text = fields.Char(string="Card Offer Summary", translate=True, tracking=True)
+    card_description = fields.Text(string="Card Offer Description", translate=True, tracking=True)
+    card_button_text = fields.Char(string="Card Button Text", translate=True, tracking=True)
     active = fields.Boolean(default=True, tracking=True)
     once_per_customer = fields.Boolean(
         string="Once per Customer", compute="_compute_order_policy", search="_search_once_per_customer",
@@ -115,6 +119,11 @@ class StorefrontOffer(models.Model):
         precompute=True, readonly=False, tracking=True,
     )
     price_after = fields.Monetary(string="Price After", tracking=True)
+    price_discount_mode = fields.Selection(
+        [("percent", "Percentage"), ("fixed", "Fixed Price")],
+        string="Discount Type", default="fixed", required=True, tracking=True,
+    )
+    price_rate = fields.Float(string="Discount Percentage", tracking=True)
     discount_percentage = fields.Float(
         string="Discount (%)", compute="_compute_discount_percentage",
         inverse="_inverse_discount_percentage", readonly=False,
@@ -197,6 +206,8 @@ class StorefrontOffer(models.Model):
             return self.product_id | self.second_product_ids
         if self.offer_type == "mix_discount":
             return self.product_id | self._collection_products()
+        if self.offer_type == "price" and not self.use_odoo_promotion:
+            return self.product_id | self.second_product_ids
         return self.product_id
 
     def _collection_products(self):
@@ -298,6 +309,36 @@ class StorefrontOffer(models.Model):
             message += " " + _("Repeats for every qualifying purchase quantity.")
         return message
 
+    def _storefront_card_description(self):
+        self.ensure_one()
+        if self.card_description:
+            return self.card_description
+        terms = self._storefront_description()
+        if self.offer_type == "mix_discount":
+            return _(
+                "%(terms)s Only one offer application per order; the discount applies to the cheapest eligible units.",
+                terms=terms,
+            )
+        return terms
+
+    def _storefront_card_summary(self):
+        self.ensure_one()
+        if self.card_summary_text:
+            return self.card_summary_text
+        if self.offer_type == "sheet" and self.sheet_fixed_price:
+            return _(
+                "Choose %(quantity)s items · %(discounted)s at EGP %(price)s each",
+                quantity=self.sheet_group_qty,
+                discounted=self.sheet_discount_qty,
+                price=f"{self.sheet_fixed_price:g}",
+            )
+        return _(
+            "Choose %(quantity)s items · %(rate)s%% off %(discounted)s",
+            quantity=self.sheet_group_qty if self.offer_type == "sheet" else self.buy_qty + self.gift_qty,
+            rate=f"{self.sheet_rate if self.offer_type == 'sheet' else self.second_discount_rate:g}",
+            discounted=self.sheet_discount_qty if self.offer_type == "sheet" else self.gift_qty,
+        )
+
     @api.model
     def _default_offer_website(self):
         websites = self.env["website"].search([("company_id", "=", self.env.company.id)], limit=2)
@@ -336,6 +377,8 @@ class StorefrontOffer(models.Model):
     @api.onchange("discount_percentage")
     def _inverse_discount_percentage(self):
         for offer in self:
+            if offer.offer_type == "price" and offer.second_product_ids:
+                continue
             price = offer.price_before * (1 - offer.discount_percentage / 100)
             offer.price_after = offer.currency_id.round(price) if offer.currency_id and isfinite(price) else price
 
@@ -345,9 +388,11 @@ class StorefrontOffer(models.Model):
             self.use_odoo_promotion = False
             self.program_id = False
 
-    @api.onchange("product_id", "pricelist_id", "website_id")
+    @api.onchange("product_id", "pricelist_id", "website_id", "second_product_ids")
     def _onchange_original_price(self):
-        self.price_after = self.price_before
+        for offer in self:
+            if offer.offer_type == "price" and offer.price_discount_mode == "fixed":
+                offer.price_after = 0
 
     @api.constrains(
         "website_id", "product_id", "offer_type", "buy_qty", "gift_qty", "pricelist_id",
@@ -357,6 +402,7 @@ class StorefrontOffer(models.Model):
         "main_product_max_offer_units", "collection_product_line_ids",
         "carousel_slide_id", "sheet_group_qty", "sheet_discount_qty", "sheet_rate",
         "sheet_fixed_price", "sheet_discount_mode", "sheet_priority",
+        "price_discount_mode", "price_rate",
     )
     def _check_offer(self):
         other_offers = self.search([
@@ -381,6 +427,8 @@ class StorefrontOffer(models.Model):
             if offer.use_odoo_promotion:
                 if offer.offer_type not in ("gift", "price"):
                     raise ValidationError(_("This offer type is managed here, without a linked promotion."))
+                if offer.offer_type == "price" and offer.second_product_ids:
+                    raise ValidationError(_("Additional price products require this offer's own pricing rules."))
                 offer._check_linked_program()
             elif offer.offer_type == "sheet":
                 if (not 1 <= offer.sheet_discount_qty <= offer.sheet_group_qty
@@ -428,11 +476,44 @@ class StorefrontOffer(models.Model):
             else:
                 if not offer.pricelist_id or offer.pricelist_id.website_id != offer.website_id:
                     raise ValidationError(_("Select a pricelist for this website."))
-                if offer.offer_type == "price" and (
-                    not isfinite(offer.price_before) or not isfinite(offer.price_after)
-                    or offer.price_after <= 0 or offer.price_before <= offer.price_after
-                ):
-                    raise ValidationError(_("Select a pricelist for this website and set a positive reduced price below the original price."))
+                if offer.offer_type == "price":
+                    products = offer._qualifying_products()
+                    if offer.second_product_ids and any(
+                        not candidate.active or not candidate.sale_ok
+                        or candidate.product_tmpl_id.product_variant_count != 1
+                        or candidate.type == "combo"
+                        or candidate == offer.product_id
+                        or (candidate.website_id and candidate.website_id != offer.website_id)
+                        for candidate in offer.second_product_ids
+                    ):
+                        raise ValidationError(_("Select distinct, active sale products for this website."))
+                    if offer.price_discount_mode == "percent":
+                        if not isfinite(offer.price_rate) or not 0 < offer.price_rate < 100:
+                            raise ValidationError(_("Enter a discount percentage between 0 and 100."))
+                    elif not isfinite(offer.price_after) or offer.price_after <= 0:
+                        raise ValidationError(_("Enter a positive fixed offer price."))
+                    elif offer.second_product_ids:
+                        invalid_products = []
+                        for candidate in products:
+                            candidate = candidate.with_company(offer.company_id)
+                            price = candidate.currency_id._convert(
+                                candidate.lst_price, offer.currency_id, offer.company_id,
+                                fields.Date.context_today(offer),
+                            )
+                            if not isfinite(price) or price <= offer.price_after:
+                                invalid_products.append(
+                                    f"{candidate.display_name}: {price:.2f} {offer.currency_id.name}"
+                                )
+                        if invalid_products:
+                            raise ValidationError(_(
+                                "The offer price must be lower than the current price of each product. "
+                                "These products are already at or below the offer price:\n%(products)s",
+                                products="\n".join(invalid_products),
+                            ))
+                    elif not isfinite(offer.price_before) or offer.price_before <= offer.price_after:
+                        raise ValidationError(_(
+                            "Select a pricelist for this website and set a positive reduced price below the original price."
+                        ))
                 if offer.offer_type == "percent" and not offer.percentage_rate:
                     raise ValidationError(_("Select a percentage discount rate."))
                 if offer.offer_type == "amount" and offer.active:
@@ -541,20 +622,68 @@ class StorefrontOffer(models.Model):
             raise ValidationError(_("Offer rules are managed automatically."))
         if "price_after" in vals and "discount_percentage" in vals:
             vals = {key: value for key, value in vals.items() if key != "discount_percentage"}
-        if any(offer.offer_type == "sheet" and (
-            vals.get("offer_type", "sheet") != "sheet" or vals.get("website_id", offer.website_id.id) != offer.website_id.id
-        ) or offer.offer_type != "sheet" and vals.get("offer_type") == "sheet" for offer in self):
+        if any(offer.offer_type != "sheet" and vals.get("offer_type") == "sheet" for offer in self):
             raise ValidationError(_("Create a new product group promotion to change its type or website."))
+        repriced_offers = self.filtered(lambda offer: (
+            offer.offer_type == "price"
+            and (offer.second_product_ids or "second_product_ids" in vals)
+            and set(vals) & {
+                "active", "website_id", "product_id", "second_product_ids",
+                "offer_type", "pricelist_id", "price_after", "price_discount_mode",
+                "price_rate", "date_from", "date_to",
+            }
+        ))
+        if repriced_offers:
+            repriced_offers.check_access("write")
+        old_price_websites = repriced_offers.website_id
+        old_price_companies = repriced_offers.company_id
+        old_price_products = self.env["product.product"]
+        for offer in repriced_offers:
+            old_price_products |= offer._qualifying_products()
+        changed_sheet_offers = self.filtered(lambda offer: offer.offer_type == "sheet" and (
+            vals.get("offer_type", "sheet") != "sheet"
+            or vals.get("website_id", offer.website_id.id) != offer.website_id.id
+        ))
+        carts_sudo = self.env["sale.order"].sudo()
+        if changed_sheet_offers:
+            changed_sheet_offers.check_access("write")
+            changed_sheet_offers.lock_for_update(allow_referencing=True)
+            if any(offer.sheet_key or offer._orders_using_offer() for offer in changed_sheet_offers):
+                raise ValidationError(_("Create a new product group promotion to change its type or website."))
+            lines_sudo = self.env["sale.order.line"].sudo().search(
+                fields.Domain("ab_storefront_mix_benefit_offer_id", "in", changed_sheet_offers.ids)
+                & fields.Domain("order_id.state", "in", ("draft", "sent"))
+                & fields.Domain("order_id.website_id", "in", changed_sheet_offers.website_id.ids)
+                & fields.Domain("company_id", "in", changed_sheet_offers.company_id.ids)
+            )
+            carts_sudo = lines_sudo.order_id
+            carts_sudo.lock_for_update(allow_referencing=True)
         result = super().write(vals)
+        if repriced_offers:
+            price_products = old_price_products
+            for offer in repriced_offers:
+                price_products |= offer._qualifying_products()
+            lines_sudo = self.env["sale.order.line"].sudo().search(
+                fields.Domain("product_id", "in", price_products.ids)
+                & fields.Domain("order_id.state", "in", ("draft", "sent"))
+                & fields.Domain("order_id.website_id", "in", (old_price_websites | repriced_offers.website_id).ids)
+                & fields.Domain("company_id", "in", (old_price_companies | repriced_offers.company_id).ids)
+            )
+            price_carts_sudo = lines_sudo.order_id
+            price_carts_sudo.lock_for_update(allow_referencing=True)
+            carts_sudo |= price_carts_sudo
         if set(vals) & {
             "name", "active", "website_id", "product_id", "offer_type", "buy_qty", "gift_qty",
             "pricelist_id", "price_before", "price_after", "date_from", "date_to",
+            "price_discount_mode", "price_rate",
             "use_odoo_promotion", "program_id", "second_item_mode", "second_product_ids",
             "percentage_rate", "amount_discount", "custom_amount_discount", "second_discount_rate",
             "main_product_max_offer_units", "collection_product_line_ids", "sheet_group_qty",
             "sheet_discount_qty", "sheet_rate", "sheet_fixed_price", "sheet_discount_mode", "sheet_priority",
         }:
             self._sync_offer_rules()
+        for cart_sudo in carts_sudo:
+            cart_sudo.with_company(cart_sudo.company_id)._update_programs_and_rewards()
         if vals.get("once_per_customer"):
             self._remember_confirmed_offer_uses()
         return result
@@ -711,22 +840,29 @@ class StorefrontOffer(models.Model):
                 })
                 self.env["loyalty.program"].create(values)
         for offer in self.filtered(lambda rec: rec.offer_type in ("price", "percent", "amount") and not rec.use_odoo_promotion):
-            values = {
-                "pricelist_id": offer.pricelist_id.id, "product_id": offer.product_id.id,
-                "applied_on": "0_product_variant", "min_quantity": 0,
-                "compute_price": "fixed", "base": "list_price", "fixed_price": offer.price_after,
-                "date_start": offer.date_from,
-                "date_end": fields.Datetime.to_datetime(offer.date_to).replace(hour=23, minute=59, second=59) if offer.date_to else False,
-                "ab_storefront_offer_id": offer.id,
-            }
-            if offer.offer_type == "percent":
-                values.update(compute_price="percentage", percent_price=float(offer.percentage_rate))
-            elif offer.offer_type == "amount":
-                values.update(compute_price="formula", price_discount=0, price_surcharge=-offer._fixed_discount_amount())
-            if offer.price_rule_ids:
-                offer.price_rule_ids.write(values)
-            else:
-                self.env["product.pricelist.item"].create(values)
+            products = offer._qualifying_products()
+            existing_rules = offer.price_rule_ids
+            for product in products:
+                values = {
+                    "pricelist_id": offer.pricelist_id.id, "product_id": product.id,
+                    "applied_on": "0_product_variant", "min_quantity": 0,
+                    "compute_price": "fixed", "base": "list_price", "fixed_price": offer.price_after,
+                    "date_start": offer.date_from,
+                    "date_end": fields.Datetime.to_datetime(offer.date_to).replace(hour=23, minute=59, second=59) if offer.date_to else False,
+                    "ab_storefront_offer_id": offer.id,
+                }
+                if offer.offer_type == "percent":
+                    values.update(compute_price="percentage", percent_price=float(offer.percentage_rate))
+                elif offer.offer_type == "amount":
+                    values.update(compute_price="formula", price_discount=0, price_surcharge=-offer._fixed_discount_amount())
+                elif offer.price_discount_mode == "percent":
+                    values.update(compute_price="percentage", percent_price=offer.price_rate)
+                rule = existing_rules.filtered(lambda current: current.product_id == product)[:1]
+                if rule:
+                    rule.write(values)
+                else:
+                    self.env["product.pricelist.item"].create(values)
+            (existing_rules - existing_rules.filtered(lambda rule: rule.product_id in products)).unlink()
 
 
 class StorefrontOfferCollectionProduct(models.Model):
@@ -1168,14 +1304,24 @@ class ProductPricelistItem(models.Model):
     def _compute_base_price(self, product, quantity, uom, date, currency, **kwargs):
         price = super()._compute_base_price(product, quantity, uom, date, currency, **kwargs)
         offer = self.sudo().ab_storefront_offer_id
-        if offer.offer_type == "price":
+        if (
+            offer.offer_type == "price" and offer.price_discount_mode == "fixed"
+            and not offer.second_product_ids and product == offer.product_id
+        ):
             price = product.uom_id._compute_price(offer.price_before, uom)
             price = offer.currency_id._convert(price, currency, offer.company_id, date, round=False)
         return price
 
     def _compute_price(self, product, quantity, uom, date, currency=None, **kwargs):
         price = super()._compute_price(product, quantity, uom, date, currency, **kwargs)
-        if self.sudo().ab_storefront_offer_id.offer_type == "amount":
+        offer = self.sudo().ab_storefront_offer_id
+        if offer.offer_type == "price" and offer.price_discount_mode == "fixed" and offer.second_product_ids:
+            base_price = product.uom_id._compute_price(product.lst_price, uom or product.uom_id)
+            base_price = product.currency_id._convert(
+                base_price, currency or self.currency_id, self.company_id, date, round=False,
+            )
+            return min(price, base_price)
+        if offer.offer_type == "amount":
             return max(0, price)
         return price
 
