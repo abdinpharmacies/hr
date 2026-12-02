@@ -27,6 +27,21 @@ class SalesCache(models.Model):
         self.env['ab_sales_backend']._check_store(store.id)
         products.check_access('read')
         journal = self.env['ab_branch_sync_operation']
+        if journal._is_live_store(store):
+            rows = {}
+            by_code = {p.code: p for p in products}
+            codes = list(by_code)
+            for offset in range(0, len(codes), 200):
+                page = codes[offset:offset + 200]
+                items = journal._live_request(store, codes=page)['products']
+                if items.keys() != set(page):
+                    raise ValidationError(_('Synchronize the product catalog before selling these items.'))
+                for code, item in items.items():
+                    product = by_code[code]
+                    if item['units'] != product._rollout_unit_signature():
+                        raise ValidationError(_('Synchronize the selling units for %s with central.', code))
+                    rows[product.id] = self._available_central_batches(item['batches'], {}, fields.Date.context_today(self))
+            return rows
         caches = self.sudo().search_fetch([
             ('store_id', '=', store.id), ('product_id', 'in', products.ids),
             ('central_initialized', '=', True),
@@ -199,7 +214,7 @@ class Backend(models.Model):
         if not journal._uses_central(store, 'branch'):
             return super()._check_store(store_id, cashier=cashier)
         store = self._check_branch_store_access(store_id, cashier=cashier)
-        journal._check_enrolled_store(store)
+        journal.sudo()._ensure_store_connection(store)
         return store
 
     @api.model
@@ -304,6 +319,12 @@ class POS(models.TransientModel):
     def _native_stock_candidate_domain(self, store_id):
         if not self.env['ab_branch_sync_operation']._uses_central(self.env['ab_store'].browse(store_id), 'branch'):
             return super()._native_stock_candidate_domain(store_id)
+        store = self.env['ab_sales_backend']._check_store(store_id)
+        journal = self.env['ab_branch_sync_operation']
+        if journal._is_live_store(store):
+            if self.env.context.get('ab_branch_product_search'):
+                return fields.Domain.TRUE
+            return fields.Domain('code', 'in', journal._live_request(store, 'stock_codes')['codes'])
         # Use the same cache record rules as the stock listing. Expiry and
         # pending reservations are checked on the resulting product page.
         cache = self.env['ab_sales_inventory']
@@ -395,6 +416,8 @@ class SnapshotFreshness(models.TransientModel):
     def pos_refresh_pos_balances(self, store_id=None, product_ids=None, include_sync_metadata=False):
         result = super().pos_refresh_pos_balances(store_id=store_id, product_ids=product_ids,
                                                  include_sync_metadata=include_sync_metadata)
+        if self.env['ab_branch_sync_operation']._is_live_store(self.env['ab_store'].browse(store_id)):
+            return result
         if include_sync_metadata and self.env['ab_branch_sync_operation']._uses_central(self.env['ab_store'].browse(store_id), 'branch'):
             caches = self.env['ab_sales_inventory'].search(fields.Domain('store_id', '=', store_id)
                 & fields.Domain('product_id', 'in', list(result)))
@@ -408,10 +431,19 @@ class SnapshotFreshnessUI(models.TransientModel):
     _inherit = 'ab_sales_ui_api'
 
     @api.model
+    def search_products(self, query='', *args, **kwargs):
+        return super(SnapshotFreshnessUI, self.with_context(ab_branch_product_search=bool(query.strip()))).search_products(
+            query, *args, **kwargs)
+
+    @api.model
     def _attach_pos_sync_metadata(self, rows, store_id):
         if not self.env['ab_branch_sync_operation']._uses_central(self.env['ab_store'].browse(store_id), 'branch'):
             return super()._attach_pos_sync_metadata(rows, store_id)
         self.env['ab_sales_backend']._check_store(store_id)
+        if self.env['ab_branch_sync_operation']._is_live_store(self.env['ab_store'].browse(store_id)):
+            for row in rows:
+                row['pos_balance_last_sync_at'] = fields.Datetime.to_string(fields.Datetime.now())
+            return rows
         caches = self.env['ab_sales_inventory'].search(fields.Domain('store_id', '=', store_id)
             & fields.Domain('product_id', 'in', [row.get('id') for row in rows if row.get('id')]))
         timestamps = {cache.product_id.id: fields.Datetime.to_string(cache.last_sync_at) for cache in caches}

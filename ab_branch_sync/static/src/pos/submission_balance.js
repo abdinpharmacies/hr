@@ -3,6 +3,7 @@
 import {registry} from "@web/core/registry";
 import {patch} from "@web/core/utils/patch";
 import "@ab_sales/pos/pos_action";
+import "@ab_sales/sales_return/ab_sales_return_ui_api";
 
 const approved = (status) => ["pending", "saved"].includes(status);
 const PosAction = registry.category("actions").get("ab_sales.pos");
@@ -11,6 +12,10 @@ patch(PosAction.prototype, {
     _applySubmissionState(bill, result) {
         const wasApproved = approved(bill.submission_status);
         super._applySubmissionState(...arguments);
+        if (result.awaiting_central && this.state.submitting) {
+            bill.submission_checking = true;
+            bill.submission_message = "";
+        }
         const stock = result.branch_stock;
         if (wasApproved || !approved(bill.submission_status) || !stock
                 || stock.store_id !== bill.header?.store_id || this._balanceRefreshUnmounted) return;
@@ -47,5 +52,13 @@ patch(PosAction.prototype, {
         // searchProducts immediately invalidates older search responses.
         this.searchProducts((this.state.productQuery || "").trim());
         this._refreshPosBalancesForLines(this.currentBill, this._linePosBalanceRequestId);
+    },
+});
+
+const ReturnAction = registry.category("actions").get("ab_sales.return_ui");
+patch(ReturnAction.prototype, {
+    async setPending() {
+        await super.setPending(...arguments);
+        if (this.state.record?.awaiting_central) await this.load();
     },
 });

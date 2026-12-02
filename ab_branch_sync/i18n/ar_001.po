@@ -1980,3 +1980,47 @@ msgstr "تم اعتماد الرصيد الافتتاحي. فعّل الفرع �
 #: code:addons/ab_branch_sync/models/operation.py:0
 msgid "Store %(code)s: %(reason)s"
 msgstr "الفرع %(code)s: %(reason)s"
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/operation.py:0
+#: code:addons/ab_branch_sync/models/sales.py:0
+msgid "Waiting for central inventory confirmation."
+msgstr "بانتظار تأكيد المخزون من المركزي."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/operation.py:0
+msgid ""
+"Live central stock is unavailable. Reconnect before selling or returning "
+"stock."
+msgstr "تعذّر الوصول إلى مخزون المركزي. أعد الاتصال قبل البيع أو إجراء مرتجع."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/cache.py:0
+msgid "Synchronize the product catalog before selling these items."
+msgstr "زامن دليل الأصناف قبل بيع هذه الأصناف."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/cache.py:0
+msgid "Synchronize the selling units for %s with central."
+msgstr "زامن وحدات البيع للصنف %s مع المركزي."
+
+#. module: ab_branch_sync
+#: model:ir.model,name:ab_branch_sync.model_ab_sales_return_ui_api
+msgid "Sales Return UI API"
+msgstr "واجهة مرتجعات المبيعات"
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/operation.py:0
+msgid "Connect this branch to central before selling."
+msgstr "اربط هذا الفرع بالمركزي قبل البيع."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/operation.py:0
+msgid "The replica sales stores differ between branch and central."
+msgstr "تختلف فروع البيع المحددة للنسخة بين الفرع والمركزي."

@@ -1,6 +1,6 @@
 {'name': 'Branch Synchronization',
  'description': 'Durable central synchronization for native sales, returns and reversals.',
- 'version': '19.0.7.0.1',
+ 'version': '19.0.8.1.0',
  'license': 'LGPL-3',
  'author': 'Abdin Pharmacies',
  'developer': 'hossam elsheikh',

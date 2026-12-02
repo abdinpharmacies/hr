@@ -91,6 +91,70 @@ class CentralOperation(models.Model):
         replica = self.env['ab_replica_db'].get_current_from_config()
         return bool(replica and store in replica._sync_stores())
 
+    def _is_live_store(self, store):
+        return bool(store and store.code in json.loads(self._param('live_stores', '[]')))
+
+    def _connect_store(self, store):
+        origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
+        latest = self.sudo().with_context(active_test=False).search([
+            ('direction', '=', 'out'), ('origin', '=', origin), ('store_id', '=', store.id)],
+            order='serial desc', limit=1)
+        return self._request('connection', {'origin': origin, 'connect_live': {store.code: latest.serial or 0}})
+
+    def _ensure_store_connection(self, store, *, reconnect=False):
+        """Connect on the first authorized POS or API operation for the selected store."""
+        if not reconnect:
+            try:
+                self._check_enrolled_store(store)
+                return False
+            except ValidationError:
+                pass
+        replica = self.env['ab_replica_db'].get_current_from_config()
+        if not replica or store not in replica._sync_stores():
+            raise ValidationError(_('Configure this branch replica before connecting.'))
+        with self.env.cr.savepoint():
+            replica.lock_for_update(allow_referencing=True)
+            try:
+                info = self._connect_store(store)
+                if store.code not in info.get('stores', []):
+                    raise ValidationError(_('Central connection details do not match this branch.'))
+                if not self._save_connection(info):
+                    raise ValidationError(self._legacy_connection_message(store.code))
+                if not self._is_live_store(store):
+                    self._refresh_snapshots()
+                self._check_enrolled_store(store)
+            except requests.HTTPError as error:
+                if error.response is not None and error.response.status_code == 409:
+                    raise ValidationError(_('The replica sales stores differ between branch and central.')) from error
+                if error.response is not None and error.response.status_code < 500:
+                    raise ValidationError(_('Central rejected the connection. Check branch synchronization settings.')) from error
+                raise ValidationError(_('Live central stock is unavailable. Reconnect before selling or returning stock.')) from error
+            except requests.RequestException as error:
+                raise ValidationError(_('Live central stock is unavailable. Reconnect before selling or returning stock.')) from error
+        return True
+
+    def _live_request(self, store, action='live_stock', codes=None):
+        self._check_enrolled_store(store)
+        origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
+        try:
+            result = self._request(action, {'origin': origin, 'store': store.code, 'codes': codes or []})
+        except (requests.RequestException, ValueError) as error:
+            raise ValidationError(_('Live central stock is unavailable. Reconnect before selling or returning stock.')) from error
+        if result.get('origin') != origin or result.get('store') != store.code:
+            raise ValidationError(_('Invalid central connection response.'))
+        return result
+
+    def _live_document_operation(self, document, kind):
+        return self.sudo().with_context(active_test=False).search([
+            ('direction', '=', 'out'), ('origin', '=', self._param('origin')), ('store_id', '=', document.store_id.id),
+            ('kind', '=', kind), ('document_model', '=', document._name), ('document_id', '=', document.id)], limit=1)
+
+    def _require_live_confirmation(self, document, kind):
+        if self._is_live_store(document.store_id):
+            op = self._live_document_operation(document, kind)
+            if op.state != 'accepted':
+                raise ValidationError(op.error or _('Waiting for central inventory confirmation.'))
+
     @api.model
     def _enqueue(self, document, kind, payload):
         if not self._uses_central(document.store_id, 'branch'):
@@ -165,9 +229,7 @@ class CentralOperation(models.Model):
         return _('Connected to central. Stock synchronization is unavailable while central uses the legacy ledger.')
 
     def _request(self, action, body, credential=None):
-        if action == 'connection':
-            body = dict(body, allow_legacy_ledger=True, rollout_version=1)
-        elif action != 'rollout' and self._param('inventory_protocol') == '0':
+        if action not in ('connection', 'rollout') and self._param('inventory_protocol') == '0':
             raise ValidationError(self._legacy_connection_message(body.get('store')))
         url = str(self._param('url', '')).rstrip('/')
         key, database = credential or self._param('api_key'), self._param('database')
@@ -179,6 +241,8 @@ class CentralOperation(models.Model):
         replica = self.env['ab_replica_db'].get_current_from_config()
         if not replica:
             raise ValidationError(_('Configure this branch replica before connecting.'))
+        if action == 'connection':
+            body = dict(body, allow_legacy_ledger=True, rollout_version=1, replica_stores=replica._connection_store_codes())
         timeout = (2, 3) if action == 'status' and body.get('include_resolutions') is True else (5, 20)
         response = requests.post(url + '/ab_central_sync/v3/' + action,
             headers={'Authorization': 'Bearer ' + key, 'X-Odoo-Database': database, 'X-Branch-Replica': str(replica.db_serial)},
@@ -200,7 +264,10 @@ class CentralOperation(models.Model):
             return
         # A repurposed branch keeps its historical journal, but must never replay
         # a previous branch's operations using the new replica credentials.
-        if not self._uses_central(self.store_id, 'branch'):
+        if (not self._param('authorized') or self.origin != self._param('origin')
+                or self.origin != self.env['ir.config_parameter'].sudo().get_param('database.uuid')
+                or self.store_id.code not in json.loads(self._param('stores', '[]'))
+                or not self._uses_central(self.store_id, 'branch')):
             return
         rollout = self._rollout_states().get(self.store_id.code, {})
         if rollout.get('fresh_seed') and rollout['state'] != 'ready':
@@ -296,16 +363,20 @@ class CentralOperation(models.Model):
             raise ValidationError(self._legacy_connection_message(store.code))
         codes = json.loads(self._param('stores', '[]'))
         origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
-        rollout = self._rollout_states().get(store.code)
-        if rollout and rollout.get('ticket') and rollout['state'] == 'ready':
+        replica = self.env['ab_replica_db'].get_current_from_config()
+        if not replica or json.loads(self._param('replica_scope', 'null')) != [replica.db_serial, replica._connection_store_codes()]:
+            raise ValidationError(_('Connect this branch to central before selling.'))
+        live = self._is_live_store(store)
+        rollout = None if live else self._rollout_states().get(store.code)
+        if rollout and rollout.get('ticket') and rollout['state'] == 'ready' and not self._param('ready'):
             proof = json.loads(self._param('rollout_proof.' + str(store.id), '{}'))
             if proof.get('ticket') != rollout['ticket'] or proof.get('digest') != rollout.get('verified_digest'):
                 raise ValidationError(_('This branch database lacks its verified opening snapshot.'))
         if rollout and rollout['state'] != 'ready':
             raise ValidationError(self._opening_status_message({store.code: rollout}))
-        if (not self._param('authorized') or (not rollout and not self._param('ready'))
+        if (not self._param('authorized') or (not live and not rollout and not self._param('ready'))
                 or self._param('origin') != origin or store.code not in codes):
-            raise ValidationError(_('Connect this branch and download its stock snapshot before selling.'))
+            raise ValidationError(_('Connect this branch to central before selling.'))
 
     @api.model
     def _check_enrollment_integrity(self, stores):
@@ -357,20 +428,25 @@ class CentralOperation(models.Model):
         protocol = info.get('inventory_protocol')
         if type(protocol) is not int or protocol not in (0, 3):
             raise ValidationError(_('Invalid central connection response.'))
+        live = info.get('live_stores', [])
+        if not isinstance(live, list) or any(code not in codes for code in live):
+            raise ValidationError(_('Invalid central connection response.'))
         previous_codes = json.loads(self._param('stores', '[]')) if self._param('authorized') else []
         new_stores = stores.filtered(lambda store: store.code not in previous_codes)
         if protocol == 3:
             new_stores.lock_for_update(allow_referencing=True)
             rollouts = info.get('rollouts', {})
             self._check_enrollment_integrity(new_stores.filtered(
-                lambda store: not (rollouts.get(store.code, {}).get('ticket')
+                lambda store: store.code not in live and not (rollouts.get(store.code, {}).get('ticket')
                                    and rollouts[store.code]['origin'] == info['origin'])))
         params = self.env['ir.config_parameter'].sudo()
+        params.set_param('ab_central_branch_connection.replica_scope', json.dumps([replica.db_serial, replica._connection_store_codes()]))
+        params.set_param('ab_central_branch_connection.live_stores', json.dumps(live))
         states = info.get('rollouts', {})
         encoded = json.dumps(states, sort_keys=True)
         if self._param('rollouts', '{}') != encoded:
             params.set_param('ab_central_branch_connection.rollouts', encoded)
-        if protocol == 0 or not self._param('authorized') or new_stores:
+        if protocol == 0 or not self._param('authorized') or any(store.code not in live for store in new_stores):
             params.set_param('ab_central_branch_connection.ready', False)
         params.set_param('ab_central_branch_connection.stores', json.dumps(codes))
         floors = info.get('cutover_serials', {})
@@ -387,12 +463,20 @@ class CentralOperation(models.Model):
         params.set_param('ab_central_branch_connection.authorized', protocol == 3)
         if protocol == 0:
             params.set_param('ab_central_branch_connection.connection_status', 'connected_legacy')
+        elif set(codes) == set(live):
+            params.set_param('ab_central_branch_connection.connection_status', 'connected')
         return protocol == 3
 
     @api.model
     def _refresh_snapshots(self, store_ids=None, product_codes=None, skip_busy=False, only_if_changed=False):
         if not self._param('authorized'):
             return False
+        stores = self.env['ab_store'].sudo().search(fields.Domain('code', 'in', json.loads(self._param('stores', '[]'))))
+        if store_ids is not None:
+            stores = stores.filtered(lambda store: store.id in store_ids)
+        stores = stores.filtered(lambda store: not self._is_live_store(store))
+        if not stores:
+            return True
         # Coalesce full downloads. A cashier can still fetch the items on the bill
         # from central while a background publisher is waiting for another page.
         if product_codes is None:
@@ -404,9 +488,6 @@ class CentralOperation(models.Model):
                     return False
                 raise ConcurrencyError(_('Central synchronization is incomplete. The previous stock snapshot is retained.'))
         origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
-        stores = self.env['ab_store'].sudo().search(fields.Domain('code', 'in', json.loads(self._param('stores', '[]'))))
-        if store_ids is not None:
-            stores = stores.filtered(lambda store: store.id in store_ids)
         params = self.env['ir.config_parameter'].sudo()
         with self.env.cr.savepoint():
             downloads = {}

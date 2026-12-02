@@ -12,6 +12,10 @@ class Replica(models.Model):
         self.ensure_one()
         return self.allowed_sales_store_ids
 
+    def _connection_store_codes(self):
+        self.ensure_one()
+        return sorted(self._sync_stores().filtered(lambda store: store.active and store.allow_sale).mapped('code'))
+
 
 class CentralOperation(models.Model):
     _inherit = 'ab_branch_sync_operation'
@@ -22,15 +26,12 @@ class CentralOperation(models.Model):
         params = self.env['ir.config_parameter'].sudo()
         notification_type = 'success'
         try:
-            info = self._request('connection', {'origin': params.get_param('database.uuid')})
-            if any(row.get('fresh_seed') and row['state'] != 'ready' for row in info.get('rollouts', {}).values()):
-                states = self._poll_rollouts(fresh_connection=info)
-                message = self._opening_status_message(states) or _('Connected. This installation reconnects automatically after restarts.')
-            elif self._save_connection(info):
-                self._refresh_snapshots()
-                message = self._opening_status_message(info.get('rollouts', {})) or _('Connected. This installation reconnects automatically after restarts.')
-            else:
-                message = self._opening_status_message(info.get('rollouts', {})) or self._legacy_connection_message()
+            replica = self.env['ab_replica_db'].get_current_from_config()
+            store = (replica.default_sales_store_id or replica._sync_stores()[:1]) if replica else False
+            if not store:
+                raise ValidationError(_('Configure this branch replica before connecting.'))
+            self.sudo()._ensure_store_connection(store, reconnect=True)
+            message = _('Connected. This installation reconnects automatically after restarts.')
         except ValidationError as error:
             params.set_param('ab_central_branch_connection.connection_status', 'attention')
             notification_type = 'warning'

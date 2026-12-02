@@ -1,16 +1,7 @@
 # ab_branch_sync
 
-Version 19.0.5.1.2. Branch inventory client with offline stock cache and immediate bill retry.
+The branch POS and sales API read live stock from central and submit sales and returns for the selected replica store.
 
-See [workflow.md](workflow.md) for setup, unit mapping, inventory ownership, POS behavior and recovery.
+Match the replica serial and its **Allowed Sales Stores** on both databases. Set the central URL, database and Inventory Writer API key in the branch system parameters `ab_central_branch_connection.url`, `ab_central_branch_connection.database` and `ab_central_branch_connection.api_key`. The first stock request or checkout establishes the connection.
 
-Configure `ab_central_branch_connection.url`, `ab_central_branch_connection.database`, and
-`ab_central_branch_connection.api_key` in Settings → Technical → Parameters → System Parameters
-(developer mode). Selecting the branch in the POS automatically attempts the
-central connection and initial stock download before stock is loaded. Administrators
-can also connect and synchronize from Branch Synchronization → Operations.
-Changing connection parameters requires successful preparation again.
-
-All nine connection, authorization, readiness, store-scope, status and POS interval
-parameters use the `ab_central_branch_connection.*` namespace. See the workflow
-for existing-installation key renaming and reconnection instructions.
+See the [workflow](workflow.md) for replica-specific keys, employee permissions, delivery retries and existing snapshot installations.

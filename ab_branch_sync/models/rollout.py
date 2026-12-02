@@ -138,7 +138,10 @@ class Rollout(models.Model):
     def _cron_retry(self):
         try:
             with self.env.cr.savepoint():
-                self._poll_rollouts()
+                # New stores bind when selected in POS. Resume only a snapshot handshake
+                # that was already in progress on this installation.
+                if any(row.get('ticket') and row['state'] != 'ready' for row in self._rollout_states().values()):
+                    self._poll_rollouts()
         except (requests.RequestException, ValidationError, AccessError, ConcurrencyError, LockError) as exc:
             # A failed rollout leaves existing enrolled stores available.
             _logger.warning('Inventory rollout check-in failed (%s)', type(exc).__name__)

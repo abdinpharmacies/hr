@@ -39,58 +39,19 @@ class BranchSyncPOS(models.TransientModel):
             return {'state': 'not_configured', 'ready': False, 'synced': False,
                     'message': _('Configure a central HTTP or HTTPS URL, database, and API key.')}
         try:
-            journal._check_enrolled_store(store)
-            return {'state': 'online', 'ready': True, 'synced': False,
-                    'message': _('Connected to central.')}
-        except ValidationError:
-            pass
-        try:
-            # Failed setup must not leave a partially authorized/ready branch.
-            with self.env.cr.savepoint():
-                replica = self.env['ab_replica_db'].get_current_from_config()
-                replica.lock_for_update(allow_referencing=True)
-                origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
-                info = journal._request('connection', {'origin': origin})
-                row = info.get('rollouts', {}).get(store.code, {})
-                if (info.get('origin') != origin or info.get('replica_serial') != replica.db_serial
-                        or store not in replica._sync_stores()
-                        or (store.code not in info.get('stores', []) and not row)):
-                    raise ValidationError(_('Central connection details do not match this branch.'))
-                if row.get('fresh_seed'):
-                    states = journal._poll_rollouts(fresh_connection=info, selected_store=store)
-                    pending = journal._opening_status_message({store.code: states[store.code]})
-                    if pending:
-                        # Return normally so the cache and its proof can commit before acknowledgment.
-                        return {'state': 'waiting', 'ready': False, 'synced': False, 'message': pending}
-                    journal._check_enrolled_store(store)
-                    return {'state': 'online', 'ready': True, 'synced': True,
-                            'message': _('Central stock synchronized.')}
-                if row and row['state'] != 'ready':
-                    if journal._save_connection(info) and row['state'] == 'snapshot':
-                        journal._refresh_snapshots(store_ids=store.ids)
-                    return {'state': 'waiting', 'ready': False, 'synced': False,
-                            'message': journal._opening_status_message({store.code: row})}
-                if not journal._save_connection(info):
-                    return {'state': 'connected_legacy', 'ready': False, 'synced': False,
-                            'message': journal._legacy_connection_message(store.code)}
-                # Readiness is installation-wide: initialize the complete
-                # authenticated scope, not just the selected store.
-                journal._refresh_snapshots()
-                journal._check_enrolled_store(store)
-            return {'state': 'online', 'ready': True, 'synced': True,
-                    'message': _('Central stock synchronized.')}
-        except requests.HTTPError as error:
-            state = 'attention' if error.response is not None and error.response.status_code < 500 else 'offline'
-            return {'state': state, 'ready': False, 'synced': False,
-                    'message': _('Central rejected the connection. Check branch synchronization settings.')
-                    if state == 'attention' else _('Central is unreachable. The last stock snapshot is retained.')}
-        except requests.RequestException:
-            return {'state': 'offline', 'ready': False, 'synced': False,
-                    'message': _('Central is unreachable. The last stock snapshot is retained.')}
-        except (ValidationError, ValueError, TypeError) as error:
-            return {'state': 'attention', 'ready': False, 'synced': False,
-                    'message': str(error) if isinstance(error, ValidationError)
-                    else _('Central synchronization is incomplete. The previous stock snapshot is retained.')}
+            connected = journal._ensure_store_connection(store)
+            result = {'state': 'online', 'ready': True, 'synced': False, 'message': _('Connected to central.')}
+            if journal._is_live_store(store):
+                status = journal._live_request(store)
+                result.update(checked=True, balance_version=status['balance_version'])
+            elif connected:
+                result.update(synced=True, message=_('Central stock synchronized.'))
+            return result
+        except ValidationError as error:
+            cause = error.__cause__
+            offline = isinstance(cause, (requests.ConnectionError, requests.Timeout)) or (
+                isinstance(cause, requests.HTTPError) and cause.response is not None and cause.response.status_code >= 500)
+            return {'state': 'offline' if offline else 'attention', 'ready': False, 'synced': False, 'message': str(error)}
 
     @api.model
     def pos_central_sync(self, store_id, session_token=False, synchronize=False, force_refresh=False):
@@ -129,6 +90,8 @@ class BranchSyncPOS(models.TransientModel):
         result = {'state': 'online', 'synced': False,
                   'message': _('Connected to central.')}
         try:
+            if journal._is_live_store(store):
+                return dict(preparation, checked=True)
             info = journal._request('connection', {'origin': origin})
             replica = self.env['ab_replica_db'].get_current_from_config()
             if (info.get('origin') != origin

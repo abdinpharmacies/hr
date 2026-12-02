@@ -1,4 +1,16 @@
-# Inventory synchronization workflow — 19.0.5.1.2
+# Inventory synchronization workflow
+
+## Connect a fresh branch and sell
+
+1. Match the active replica on both databases. The branch Odoo configuration's `db_serial` selects the replica. Its serial and **Allowed Sales Stores** must agree with central by store code. Give the central API account **Inventory Writer** and access to the store's company.
+2. In the branch's **Settings → Technical → System Parameters**, set `ab_central_branch_connection.url`, `ab_central_branch_connection.database` and `ab_central_branch_connection.api_key`. Use the central address, central Odoo database name and the writer's API key.
+3. Open the branch POS or submit through the normal branch sales API. The first stock request or checkout connects the store and enables new central purchases for it. The branch immediately reads its posted central stock, including a zero balance for an empty store.
+4. Sign in with a sales employee. Look up an item, submit a sale, and wait for central confirmation before collecting payment. Returns also require a connection. The POS reads the selected store’s batches from central. The central inventory report shows physical units, while the POS shows the selling unit.
+5. Submit a new central purchase and receive it from the branch POS. Refresh the item to see the increase. Purchase documents already pending at connection keep their status. Only posted movements contribute to stock.
+
+The branch records a local delivery operation for each new sale and return. After the local transaction commits, it sends the operation to central. If a reply is lost, it checks the same operation before retrying. Cashier settlement requires central acceptance. The first connection records the latest local outgoing serial so the branch’s prior journal entries stay historical.
+
+Stores with an already active pilot or verified opening continue using their existing stock protocol. The snapshot and historical rollout procedures below apply to those installations.
 
 ## Ownership
 
@@ -8,8 +20,7 @@ and records the corresponding sale/return. Callcenter still calls ab_branch_api
 on the branch. Cashier payments and accounting remain branch operations.
 The branch does not install ab_inventory, ab_stock_integration, purchase receipt,
 opening-balance or purchase-accounting modules. Staff enter all stock receipts,
-opening balances and adjustments in central. Branch sales use the central snapshot
-and durable local reservations; an unenrolled native store cannot post a sale.
+opening balances and adjustments in central. Live branches read posted batches directly from central. Previously activated snapshot stores use their downloaded stock and local reservations.
 
 ## Independent replication
 
@@ -27,13 +38,9 @@ activation settings are unchanged.
 
 ## Connection and stock
 
-The only authentication credential is a standard Odoo user API key (RPC scope).
-On central, assign the API user the **Inventory Writer** role. Configure the
-replica's **Allowed Sales Stores** once; no Inventory Stores assignment is needed
-on the API user. The connection returns active, sale-enabled replica stores in
-the API user's allowed companies. Every request rechecks that same sales scope.
-The role is not granted to administrators automatically. Revoking the key or
-removing the role removes transport access.
+Central authenticates an active **Inventory Writer** using an Odoo API key. The replica's **Allowed Sales Stores** and the writer's allowed companies determine which stores can be used. Keep the existing POS employee profiles on both sides.
+
+An ordinary key works when the writer has one eligible replica in its companies or is already the designated API user for purchases or transfers on exactly one replica. Existing explicit Inventory Stores assignments continue to authorize those stores. If the writer serves several replicas, issue a separate key for each in Odoo's **Preferences → Account Security**. Enter `replica:<db_serial>` as the key description, for example `replica:29` for replica serial 29. Use the replica serial even when its store code differs. Issue the key as a central Inventory Writer with Settings access or existing authority for the replica's full sales-store list. The generated key authenticates only that replica's inventory endpoints. Revoking it or removing Inventory Writer access stops synchronization.
 
 On the branch, enable developer mode and open Settings → Technical → Parameters →
 System Parameters. Configure these existing keys directly:
@@ -42,26 +49,16 @@ System Parameters. Configure these existing keys directly:
 | --- | --- |
 | `ab_central_branch_connection.url` | Central HTTP or HTTPS URL |
 | `ab_central_branch_connection.database` | Central Odoo database name |
-| `ab_central_branch_connection.api_key` | Inventory Writer's standard Odoo user API key |
+| `ab_central_branch_connection.api_key` | Central Inventory Writer's API key for this replica |
 
-Select the branch in the POS. The POS reads these saved parameters, verifies
+On an existing snapshot installation, select the branch in the POS. The POS reads these saved parameters, verifies
 central access and downloads the initial stock snapshot automatically, including
 before employee PIN login. Opening or switching a bill waits for preparation
 before loading stock; restored drafts use the same preparation. Setup does not
 submit queued sales. A failed connection or incomplete download leaves selling
 blocked, shows the failure in the central status tag, and can be retried there.
 
-Administrators can also open Branch Synchronization → Operations and click
-**Connect to Central** to prepare the installation manually. **Sync Now**
-delivers up to 100 queued, uncertain or retryable
-protocol-3 operations and refreshes stock; its notification reports whether any
-outgoing operations still need attention. Both Operations buttons are available on an empty list and require a system
-administrator, including direct RPC calls. The POS preparation endpoint is limited
-to an authenticated sales user and the locally assigned store, using only saved
-server-side credentials.
-The object-button handlers accept empty or multiple-record selections through
-Odoo record-method dispatch; the connection and synchronization run once per click.
-Synchronization managers retain their existing operation review/retry access.
+Administrators can use **Sync Now** in **Sales → Configurations → Branch Synchronization** to deliver queued operations and refresh stock. Synchronization managers can open individual operations there to review failures or retry delivery.
 
 Enrollment ignores cancelled native invoices only when cancellation records include
 the actor, timestamp and a non-empty reason. Local stock allocations, payments and
@@ -72,7 +69,7 @@ using native cancellation/reversal workflows on the affected installations.
 
 Changing, creating, renaming or deleting a connection parameter clears connection
 authorization and stock readiness. Selecting a POS branch attempts setup again
-using the new target or API key; Connect to Central remains a manual alternative. Unchanged values and unrelated parameters do not reset the
+using the new target or API key. Unchanged values and unrelated parameters do not reset the
 connection. The module maintains these parameters; do not configure them manually:
 
 | Key | Purpose |
@@ -91,7 +88,7 @@ For an existing development installation, rename the old `ab_branch_sync.url`,
 `ab_branch_sync.database`, and `ab_branch_sync.api_key` keys in System Parameters
 to the corresponding `ab_central_branch_connection.*` keys, preserving their values.
 If a custom `ab_branch_sync.pos_sync_interval_seconds` exists, rename it too to
-preserve the interval. Then select the POS branch (or use **Connect to Central**)
+preserve the interval. Then select the POS branch
 to regenerate the five module-maintained parameters and download stock. Old parameter names are no longer
 read; no automatic migration or fallback is provided. Renaming keys does not
 change database UUIDs, replica serials, snapshots, or operation records.
@@ -132,7 +129,7 @@ The Inventory Stores section on the user form is hidden on central and branches.
 This UI-only change retains the underlying field, saved assignments and existing
 permission logic. It does not alter cashier or cash-shift rules.
 
-Before approving a connected sale, refresh its products from central. Network
+On an existing snapshot installation, refresh the products from central before approving a sale. Network
 outages and central HTTP 5xx failures permit the last complete snapshot to be
 used. Authentication/business errors do not select offline fallback. A first
 complete stock snapshot is mandatory. There are no offline quotas or cache-age
@@ -148,11 +145,7 @@ continue exposing sync_state and sync_message alongside their branch bill refere
 
 ## Branch user access
 
-Configure the central URL, database and API key once for the branch. Selecting
-the branch in the POS attempts authorization and the first stock download. Existing internal sales users
-then use the enrolled stores without a Native Sales Operator group or personal
-Inventory Stores assignments. Merely entering credentials does not bypass
-central authentication or the required first snapshot.
+Configure the central URL, database and API key once. The first POS or sales API request authenticates the replica. Fresh stores use live central stock. Previously activated snapshot stores still require a complete snapshot. Internal sales users keep their existing POS employee permissions.
 
 Automatic scope is the intersection of this installation's active replica's
 Allowed Sales Stores and central's authorized store codes, with a matching
@@ -167,12 +160,9 @@ permissions, cashier roles, and administrator/manager rules remain effective.
 The return-screen API uses the existing internal-sales user access; it does not
 require an extra native-inventory role. Editing connection credentials remains an
 administrator operation and synchronization-journal management remains restricted.
-Central requires an active Inventory Writer API user, but derives transport
-store access from the replica's Allowed Sales Stores and the user's companies.
-Personal Inventory Stores continue controlling ordinary central UI access; they
-do not restrict this authenticated transport.
+Central verifies the writer, the key's replica access, the store and its company on every request.
 
-## POS opening and connection status
+## POS opening and connection status on snapshot installations
 
 The branch POS header shows a compact central connection tag. Selecting a store
 first checks internal sales access, the current replica assignment and the POS
@@ -262,7 +252,7 @@ When a development branch database is assigned a different replica, retries skip
 operations for stores outside the current replica. Historical operations remain
 in the journal for reconciliation and are never replayed as the new branch.
 
-## Snapshot replacement
+## Snapshot replacement (snapshot installations)
 
 Central reads each stock page from a consistent database snapshot. On a full download the branch checks the stock revision, accepted watermark, sparse accepted serials and, when supplied, the snapshot token on every page. The staged ledger token covers the store’s batch quantities and valuation, product prices and units, taxes, expiry date cutoff and journal acknowledgments. Concurrent full downloads share the replica lock. Checkout can fetch the products on its bill while a full download is in progress.
 
@@ -278,7 +268,7 @@ lock. Returns/cancellations increase availability only after central stock refre
 
 ## Manual Retry and existing operations
 
-In branch Branch Synchronization, open a protocol-3 outgoing operation and click
+In **Sales → Configurations → Branch Synchronization** on the branch, open a protocol-3 outgoing operation and click
 Retry. It immediately checks central status. Missing or retryable operations are
 submitted immediately; rejected operations are retried on central with the same
 immutable payload, token and hash after their underlying issue is corrected.
@@ -302,11 +292,11 @@ Open **Purchase receipts** beside the central connection tag in the branch POS. 
 
 ## Central installation with a legacy purchase ledger
 
-On dev-migrate19, upgrade Inventory when installing Central Synchronization so the Sales operator and Inventory Writer can resolve their inventory roles and store assignments. The Operations and Branches screens are available for administration. Stores continue to use their configured sales backend. New purchase invoices select an active unit from the same product category as sales. The invoice defaults to the product’s purchase unit, falling back to its sales unit. Central records the selection and validates its exact physical equivalent for legacy stock and returns. Receivers see the recorded purchase unit. Historical documents retain their original units.
+On dev-migrate19, upgrade Inventory when installing Central Synchronization so the Sales operator and Inventory Writer can resolve their inventory roles and store assignments. Replica setup and synchronization diagnostics are available under Sales → Configurations. Stores continue to use their configured sales backend. New purchase invoices select an active unit from the same product category as sales. The invoice defaults to the product’s purchase unit, falling back to its sales unit. Central records the selection and validates its exact physical equivalent for legacy stock and returns. Receivers see the recorded purchase unit. Historical documents retain their original units.
 
-Connect to Central authenticates the API user and verifies the replica and store codes on both databases. A branch that supports legacy ledgers reports a successful connection with stock unavailable. It keeps queued transactions and cached stock, suspends delivery, and leaves native sales and purchase receipt approvals unavailable. Older branches require native inventory to enroll.
+Selecting the POS store authenticates the API user and verifies the replica and store codes on both databases. A branch that supports legacy ledgers reports a successful connection with stock unavailable. It keeps queued transactions and cached stock, suspends delivery, and leaves native sales and purchase receipt approvals unavailable. Older branches require native inventory to enroll.
 
-After conversion, use Connect to Central again. The branch checks existing native documents and downloads a complete stock snapshot before enabling native stock operations.
+After conversion, select the store in POS again. The branch checks existing native documents and downloads a complete stock snapshot before enabling native stock operations.
 
 ## Native inventory for one enrolled store
 
@@ -326,24 +316,24 @@ For example, sell five units when two are available. Receive three more and conf
 
 Install `ab_central_transfer` on central and `ab_sales_transfer` on each participating branch. Use the existing enrolled central connection. Each participating store needs its own active native ledger, verified product units and an active replica covering that store. Both stores must belong to the same company.
 
-On central, set a dedicated **Transfer API user** on each replica. The account needs **Inventory Writer**, the participating inventory store and the transfer roles it will serve. On the branch, the employee signs in to POS for the participating store. In **Sales → Configurations → POS HR → Configuration → Roles → Screens**, enable **View Transfers** to review requests and shipments. Grant **Request Transfers**, **Dispatch Transfers** and **Receive Transfers** independently for actions the employee may perform. The central API user must also allow each action. Transfer history identifies the signed-in employee.
+On central, set a dedicated **Transfer API user** on each replica. The account needs **Inventory Writer**, access to the participating store’s company and the transfer roles it will serve. On the branch, the employee signs in to POS for the participating store. In **Sales → Configurations → POS HR → Configuration → Roles → Screens**, enable **View Transfers** to review requests and shipments. Grant **Request Transfers**, **Dispatch Transfers** and **Receive Transfers** independently for actions the employee may perform. The central API user must also allow each action. Transfer history identifies the signed-in employee.
 
 Open **Transfers** in the branch POS header. In the popup, the destination can request stock and the sender can fulfill the request across shipments. Alternatively, the sender can dispatch directly. Dispatch posts the selected batch out of the sender. The receiver enters the actual count in smallest physical units per batch. Outstanding units remain in transit. Cancellation and decline close the unfilled part of a request. The shipment and confirmation history remain available from either participating store.
 
 The branch calls `POST /ab_central_sync/v3/transfers` online. All document IDs, batch choices, balances and confirmations come from central. Retry an interrupted confirmation using **Retry confirmation**. After reopening the POS popup, refresh the relevant list and inspect the confirmation history before submitting a new operation. The branch stores no transfer records or offline transfer queue.
 
-## Bulk activation from posted central openings
+## Bulk activation from posted central openings (snapshot installations)
 
 Upgrade Central Synchronization on central and Branch Synchronization on each branch. Keep the databases connected to their intended replicas. Freeze sales, receipts, returns, transfers, financial settlements and integrations for the participating stores until validation finishes. The central opening process must save both the opening document and its inventory movements. A draft movement still awaiting store confirmation blocks activation.
 
-1. In **Central Synchronization → Branches**, select the participating replicas and use **Action → Prepare inventory rollout**. Central prepares one entry for each sales store without an existing native ledger. Open **Inventory rollout** to review the proposed openings and the API account for each store. The default account comes from the replica’s purchase receipt configuration. It must own the existing branch credential and have Inventory Writer access to the store. Each store must belong to exactly one active replica. Confirm a zero opening explicitly for an empty store.
+1. In **Sales → Configurations → Replica Databases**, select the participating replicas and use **Action → Prepare inventory rollout**. Central prepares one entry for each sales store without an existing native ledger. The action opens the selected replicas’ rollout entries. Review the proposed openings and the API account for each store. The default account comes from the replica’s purchase receipt configuration. It must own the existing branch credential and have Inventory Writer access to the store. Each store must belong to exactly one active replica. Confirm a zero opening explicitly for an empty store.
 2. The branch retry scheduler uses its configured URL, database and API key to check in. The **Report** shows the cutoff serial and outstanding operations. Reconcile each pending operation against its sale, return, settlement or receipt. Record one line in **Cutoff reconciliation evidence** per pending operation, using its serial, an equals sign and the disposition or document reference. Document unjournaled historical activity separately. Central preserves this record when activation succeeds. An outstanding purchase that already has a receipt reference remains pending for its normal approval. An older pending purchase without a receipt reference needs reconciliation before activation.
 3. Select the prepared entries and choose **Validate openings**. Review issues by store. Central verifies each selected posted line, its corresponding saved movement, batch identity, cost, expiry, recorded conversion and physical quantity. Expired batches cannot enter the sellable opening. Resolve them before activation. Use **Reset check-in** only on an unactivated store after resolving an incorrect branch identity. A new report requires review if the cutoff changed.
 4. Choose **Activate branches** while trading remains frozen. Each validated store commits independently. Central annotates its existing movement IDs with native reference quantities and assigns the cutoff journal serial. Sales units come from the product catalog and physical conversion comes from each batch. Repeating the action skips activated stores. Existing pilot ledgers retain their own setup.
 5. Leave the branch scheduler running. It replaces the store cache from a full central snapshot, validates selling units, and compares physical quantities for every product and batch. Missing products, inconsistent units and unexpected quantities block readiness. The branch records the verification together with the cache. On the next check-in central compares the branch acknowledgment with the approved opening. Reopen a store only when it shows **Ready**. If delivery is interrupted, the scheduler retries. The store’s old branch cache and the legacy seed scripts are unnecessary as opening evidence.
 
-## First connection after a central seed
+## First connection after a central seed (snapshot installations)
 
-Once central has finalized the store's seed, click **Connect to Central** with the usual branch connection settings. The branch checks its store for an existing stock cache, outgoing journal and stock-affecting POS history. A fresh store downloads its complete snapshot and verifies products, units and physical batch balances. The branch sends its database identity and snapshot acknowledgment. Its business documents start synchronizing with new transactions after **Ready**.
+Once central has finalized the store's seed, select the store in POS using the saved branch connection settings. The branch checks its store for an existing stock cache, outgoing journal and stock-affecting POS history. A fresh store downloads its complete snapshot and verifies products, units and physical batch balances. The branch sends its database identity and snapshot acknowledgment. Its business documents start synchronizing with new transactions after **Ready**.
 
 The branch retry job runs every minute. It resumes a failed download and acknowledges a previously saved snapshot. **Awaiting verified branch opening stock** means the store is still gated. If it persists, review **Issue** on central's Inventory rollout for that store. Existing branch activity needs the historical cutoff workflow.

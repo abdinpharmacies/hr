@@ -82,6 +82,10 @@ class Sale(models.Model):
         was_submitted = self.native_submitted if len(self) == 1 else False
         journal = self.env['ab_branch_sync_operation']
         if len(self) == 1 and not was_submitted and journal._uses_central(self.store_id):
+            self.env['ab_sales_backend']._check_store(self.store_id.id)
+        if len(self) == 1 and not was_submitted and journal._is_live_store(self.store_id):
+            journal._live_request(self.store_id)
+        elif len(self) == 1 and not was_submitted and journal._uses_central(self.store_id):
             # Refresh before approval when reachable; only transport outages permit fallback.
             codes = self.line_ids.product_id.mapped('code')
             held = json.loads(journal._param('held_products', '{}')).get(self.store_id.code, [])
@@ -102,10 +106,24 @@ class Sale(models.Model):
         journal = self.env['ab_branch_sync_operation']
         if journal._uses_central(self.store_id, 'branch') and self.native_backend and not was_submitted and self.native_submitted:
             journal._enqueue(self, 'sale', self._central_snapshot())
+        if isinstance(result, dict) and journal._is_live_store(self.store_id):
+            result.update(self._live_submission_status())
         return result
+
+    def _live_submission_status(self):
+        journal = self.env['ab_branch_sync_operation']
+        op = journal._live_document_operation(self, 'sale')
+        floor = json.loads(journal._param('cutover_serials', '{}')).get(self.store_id.code, 0)
+        if not op or op.serial <= floor or op.state == 'accepted':
+            return {}
+        return {'status': 'rejected' if op.state == 'rejected' else 'unknown',
+                'awaiting_central': op.state != 'rejected', 'can_edit': False, 'can_discard_draft': False,
+                'message': op.error or _('Waiting for central inventory confirmation.')}
 
     def _native_settled(self):
         pending = self.filtered(lambda sale: sale.status != 'saved')
+        for sale in pending:
+            self.env['ab_branch_sync_operation']._require_live_confirmation(sale, 'sale')
         result = super()._native_settled()
         for sale in pending:
             self.env['ab_branch_sync_operation']._enqueue(sale, 'sale_settle', {'source_document': str(sale.id)})
@@ -138,6 +156,10 @@ class Return(models.Model):
 
     def action_set_pending(self):
         pending = self.filtered(lambda rec: rec.native_origin_id and rec.status == 'prepending')
+        journal = self.env['ab_branch_sync_operation']
+        for rec in pending.filtered(lambda item: journal._is_live_store(item.store_id)):
+            journal._require_live_confirmation(rec.native_origin_id, 'sale')
+            journal._live_request(rec.store_id)
         result = super().action_set_pending()
         journal = self.env['ab_branch_sync_operation']
         if journal._param('role') == 'branch':
@@ -150,6 +172,8 @@ class Return(models.Model):
 
     def _native_settled(self):
         pending = self.filtered(lambda rec: rec.status != 'saved')
+        for rec in pending:
+            self.env['ab_branch_sync_operation']._require_live_confirmation(rec, 'return')
         result = super()._native_settled()
         for rec in pending:
             self.env['ab_branch_sync_operation']._enqueue(rec, 'return_settle', {'source_document': str(rec.id)})
@@ -163,6 +187,8 @@ class POSInventoryStatus(models.TransientModel):
         if (not header.native_submitted or header.status not in ('pending', 'saved')
                 or not self.env['ab_branch_sync_operation']._uses_central(header.store_id)):
             return {}
+        if self.env['ab_branch_sync_operation']._is_live_store(header.store_id):
+            return header._live_submission_status()
         # Read the snapshot minus durable local reservations after enqueueing.
         # No central request: this must also work while central is offline.
         return {'branch_stock': {
@@ -253,3 +279,18 @@ class ResolutionStatus(models.Model):
             raise ValidationError(_('Invalid central acknowledgment.'))
         if quantities != (self.resolved_quantities or {}):
             self.write({'resolved_quantities': quantities})
+
+
+class ReturnStatus(models.TransientModel):
+    _inherit = 'ab_sales_return_ui_api'
+
+    def _serialize_header(self, header):
+        result = super()._serialize_header(header)
+        journal = self.env['ab_branch_sync_operation']
+        if header.native_posted and header.status == 'pending' and journal._is_live_store(header.store_id):
+            operation = journal._live_document_operation(header, 'return')
+            if operation.state != 'accepted':
+                result.update(status='unknown', awaiting_central=True, status_label=_('Checking central confirmation'),
+                              push_message=operation.error or _('Waiting for central inventory confirmation.'),
+                              can_edit=False, can_clear=False, can_total_return=False, can_reload=False, can_push=False)
+        return result
