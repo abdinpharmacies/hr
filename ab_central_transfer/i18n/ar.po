@@ -1,0 +1,377 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* ab_central_transfer
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-02 08:06+0000\n"
+"PO-Revision-Date: 2026-12-02 08:06+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_event__actor
+msgid "Actor"
+msgstr "المستخدم المنفذ"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_event__api_user_id
+msgid "Api User"
+msgstr "مستخدم واجهة الربط"
+
+#. module: ab_central_transfer
+#: model:ir.model.constraint,message:ab_central_transfer.constraint_ab_replica_db_transfer_principal
+msgid "Assign a dedicated transfer API user to each active replica."
+msgstr "عيّن مستخدماً مستقلاً لواجهة التحويلات لكل نسخة فرع نشطة."
+
+#. module: ab_central_transfer
+#. odoo-python
+#: code:addons/ab_central_transfer/models/transfer.py:0
+msgid "Both branches must have an active native ledger."
+msgstr "يجب تفعيل سجل المخزون المركزي لكلا الفرعين."
+
+#. module: ab_central_transfer
+#: model:ir.model,name:ab_central_transfer.model_ab_central_transfer
+#: model:ir.model.fields.selection,name:ab_central_transfer.selection__ab_inventory__model_ref__ab_central_transfer_line
+msgid "Branch transfer"
+msgstr "تحويل فرع"
+
+#. module: ab_central_transfer
+#: model:ir.model,name:ab_central_transfer.model_ab_central_transfer_event
+msgid "Branch transfer confirmation"
+msgstr "تأكيد تحويل فرع"
+
+#. module: ab_central_transfer
+#: model:ir.model,name:ab_central_transfer.model_ab_central_transfer_line
+msgid "Branch transfer line"
+msgstr "سطر تحويل فرع"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields.selection,name:ab_central_transfer.selection__ab_central_transfer__state__cancelled
+msgid "Cancelled"
+msgstr "ملغى"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields.selection,name:ab_central_transfer.selection__ab_central_transfer__state__complete
+msgid "Complete"
+msgstr "مكتمل"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer__create_uid
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_event__create_uid
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__create_uid
+msgid "Created by"
+msgstr "أنشأه"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer__create_date
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_event__create_date
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__create_date
+msgid "Created on"
+msgstr "تاريخ الإنشاء"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields.selection,name:ab_central_transfer.selection__ab_central_transfer__state__declined
+msgid "Declined"
+msgstr "مرفوض"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer__destination_id
+msgid "Destination"
+msgstr "الوجهة"
+
+#. module: ab_central_transfer
+#: model:res.groups,name:ab_central_transfer.group_dispatch
+msgid "Dispatch Transfers"
+msgstr "إرسال التحويلات"
+
+#. module: ab_central_transfer
+#. odoo-python
+#: code:addons/ab_central_transfer/models/transfer.py:0
+msgid "Dispatch exceeds the outstanding request."
+msgstr "تتجاوز الكمية المرسلة المتبقي من الطلب."
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer__display_name
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_event__display_name
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__display_name
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_inventory__display_name
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_replica_db__display_name
+msgid "Display Name"
+msgstr "اسم العرض"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_event__document_id
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__document_id
+msgid "Document"
+msgstr "المستند"
+
+#. module: ab_central_transfer
+#. odoo-python
+#: code:addons/ab_central_transfer/models/transfer.py:0
+msgid "Enter between 1 and 200 transfer lines."
+msgstr "أدخل ما بين سطر واحد و٢٠٠ سطر للتحويل."
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__event_id
+msgid "Event"
+msgstr "الحدث"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__factor
+msgid "Factor"
+msgstr "معامل التحويل"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_event__fingerprint
+msgid "Fingerprint"
+msgstr "بصمة البيانات"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer__id
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_event__id
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__id
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_inventory__id
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_replica_db__id
+msgid "ID"
+msgstr "المعرّف"
+
+#. module: ab_central_transfer
+#. odoo-python
+#: code:addons/ab_central_transfer/controllers/transfer.py:0
+msgid "Invalid transfer request."
+msgstr "طلب التحويل غير صالح."
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_event__key
+msgid "Key"
+msgstr "المفتاح"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer__kind
+msgid "Kind"
+msgstr "النوع"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer__write_uid
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_event__write_uid
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__write_uid
+msgid "Last Updated by"
+msgstr "آخر تحديث بواسطة"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer__write_date
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_event__write_date
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__write_date
+msgid "Last Updated on"
+msgstr "تاريخ آخر تحديث"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer__line_ids
+msgid "Line"
+msgstr "السطر"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_inventory__model_ref
+msgid "Model Ref"
+msgstr "مرجع النموذج"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__movement_id
+msgid "Movement"
+msgstr "الحركة"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields.selection,name:ab_central_transfer.selection__ab_central_transfer__state__open
+msgid "Open"
+msgstr "مفتوح"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_event__operation
+msgid "Operation"
+msgstr "العملية"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__physical
+msgid "Physical"
+msgstr "الكمية بالوحدة الصغرى"
+
+#. module: ab_central_transfer
+#. odoo-python
+#: code:addons/ab_central_transfer/models/transfer.py:0
+msgid "Posted transfer movements must retain their source documents."
+msgstr "يجب الاحتفاظ بمستندات المصدر لحركات التحويل المرحلة."
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__product_id
+msgid "Product"
+msgstr "الصنف"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__quantity
+msgid "Quantity"
+msgstr "الكمية"
+
+#. module: ab_central_transfer
+#: model:res.groups,name:ab_central_transfer.group_receive
+msgid "Receive Transfers"
+msgstr "استلام التحويلات"
+
+#. module: ab_central_transfer
+#. odoo-python
+#: code:addons/ab_central_transfer/models/transfer.py:0
+msgid ""
+"Receive a positive whole quantity within the outstanding batch balance."
+msgstr "أدخل عدداً صحيحاً موجباً لا يتجاوز الكمية المتبقية للدفعة."
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__remaining_physical
+msgid "Remaining Physical"
+msgstr "المتبقي بالوحدة الصغرى"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__remaining_reference
+msgid "Remaining Reference"
+msgstr "المتبقي بالوحدة المرجعية"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_event__replica_id
+msgid "Replica"
+msgstr "نسخة الفرع"
+
+#. module: ab_central_transfer
+#: model:ir.model,name:ab_central_transfer.model_ab_replica_db
+msgid "Replica Database"
+msgstr "قاعدة بيانات الفرع"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer__request_id
+#: model:ir.model.fields.selection,name:ab_central_transfer.selection__ab_central_transfer__kind__request
+msgid "Request"
+msgstr "طلب"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__request_line_id
+msgid "Request Line"
+msgstr "سطر الطلب"
+
+#. module: ab_central_transfer
+#: model:res.groups,name:ab_central_transfer.group_request
+msgid "Request Transfers"
+msgstr "طلب تحويلات"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer__revision
+msgid "Revision"
+msgstr "رقم المراجعة"
+
+#. module: ab_central_transfer
+#. odoo-python
+#: code:addons/ab_central_transfer/models/transfer.py:0
+msgid "Select a different eligible branch."
+msgstr "اختر فرعاً آخر مؤهلاً للتحويل."
+
+#. module: ab_central_transfer
+#. odoo-python
+#: code:addons/ab_central_transfer/models/transfer.py:0
+msgid "Select a transfer."
+msgstr "اختر تحويلاً."
+
+#. module: ab_central_transfer
+#. odoo-python
+#: code:addons/ab_central_transfer/models/transfer.py:0
+msgid "Select a valid product unit and quantity."
+msgstr "اختر وحدة صنف وكمية صالحتين."
+
+#. module: ab_central_transfer
+#. odoo-python
+#: code:addons/ab_central_transfer/models/transfer.py:0
+msgid "Select an available, unexpired batch of this product."
+msgstr "اختر دفعة متاحة وسارية الصلاحية لهذا الصنف."
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer__sender_id
+msgid "Sender"
+msgstr "الفرع المرسل"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields.selection,name:ab_central_transfer.selection__ab_central_transfer__kind__shipment
+msgid "Shipment"
+msgstr "شحنة"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__shipment_line_id
+msgid "Shipment Line"
+msgstr "سطر الشحنة"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__source_id
+msgid "Source"
+msgstr "المصدر"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer__state
+msgid "State"
+msgstr "الحالة"
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_event__store_id
+msgid "Store"
+msgstr "الفرع"
+
+#. module: ab_central_transfer
+#. odoo-python
+#: code:addons/ab_central_transfer/models/transfer.py:0
+msgid "The destination is unavailable for receipt."
+msgstr "الفرع المستلم غير متاح للاستلام."
+
+#. module: ab_central_transfer
+#. odoo-python
+#: code:addons/ab_central_transfer/models/transfer.py:0
+msgid "This confirmation was already used for different transfer details."
+msgstr "استُخدم هذا التأكيد من قبل لبيانات تحويل مختلفة."
+
+#. module: ab_central_transfer
+#. odoo-python
+#: code:addons/ab_central_transfer/models/transfer.py:0
+msgid "This product is unavailable for transfer in one of the branches."
+msgstr "هذا الصنف غير متاح للتحويل في أحد الفرعين."
+
+#. module: ab_central_transfer
+#. odoo-python
+#: code:addons/ab_central_transfer/models/transfer.py:0
+msgid "This transfer changed. Refresh and review the outstanding quantities."
+msgstr "تغيّر التحويل. حدّث البيانات وراجع الكميات المتبقية."
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_replica_db__transfer_api_user_id
+msgid "Transfer API user"
+msgstr "مستخدم واجهة التحويلات"
+
+#. module: ab_central_transfer
+#: model:ir.model.constraint,message:ab_central_transfer.constraint_ab_central_transfer_event_unique_key
+msgid "Transfer confirmation already exists."
+msgstr "تأكيد التحويل موجود بالفعل."
+
+#. module: ab_central_transfer
+#. odoo-python
+#: code:addons/ab_central_transfer/models/transfer.py:0
+msgid "Transfer quantity exceeds the supported precision or range."
+msgstr "تتجاوز كمية التحويل الدقة أو النطاق المسموح به."
+
+#. module: ab_central_transfer
+#: model:ir.model.fields,field_description:ab_central_transfer.field_ab_central_transfer_line__unit_id
+msgid "Unit"
+msgstr "الوحدة"
+
+#. module: ab_central_transfer
+#: model:ir.model,name:ab_central_transfer.model_ab_inventory
+msgid "ab_inventory"
+msgstr "المخزون"

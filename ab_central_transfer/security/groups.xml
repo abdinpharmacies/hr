@@ -1,0 +1,14 @@
+<odoo>
+    <record id="group_request" model="res.groups">
+        <field name="name">Request Transfers</field>
+        <field name="privilege_id" ref="ab_sales.privilege_ab_sales"/>
+    </record>
+    <record id="group_dispatch" model="res.groups">
+        <field name="name">Dispatch Transfers</field>
+        <field name="privilege_id" ref="ab_sales.privilege_ab_sales"/>
+    </record>
+    <record id="group_receive" model="res.groups">
+        <field name="name">Receive Transfers</field>
+        <field name="privilege_id" ref="ab_sales.privilege_ab_sales"/>
+    </record>
+</odoo>

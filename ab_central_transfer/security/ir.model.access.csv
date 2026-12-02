@@ -1,0 +1,4 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_ab_central_transfer,ab_central_transfer,model_ab_central_transfer,base.group_system,1,0,0,0
+access_ab_central_transfer_line,ab_central_transfer_line,model_ab_central_transfer_line,base.group_system,1,0,0,0
+access_ab_central_transfer_event,ab_central_transfer_event,model_ab_central_transfer_event,base.group_system,1,0,0,0
