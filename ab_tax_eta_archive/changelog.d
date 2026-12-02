@@ -1,5 +1,25 @@
 Current changes before commit:
 
+- Fix production upgrade MemoryError caused by the new stored detail-state backfill. Keep invoice/receipt detail states nonstored; compute badges from matching IDs without loading archived JSON.
+- Count ready details for Readers using a database aggregate scoped by the caller's ACLs and record rules. Retain raw-data field restrictions without any new stored column or backfill.
+- Depend on write_date for badge invalidation, avoiding ORM prefetch of large detail_json dependencies while reflecting same-second updates.
+- Bump version to 19.0.1.1.4; add large-payload read guards, record-rule/cache regressions and a real upgrade guard against state backfills. No new UI strings, translations, migrations, hooks, archive changes or checkpoint resets.
+
+Files changed:
+
+- ab_tax_eta_archive/__manifest__.py
+- ab_tax_eta_archive/changelog.d
+- ab_tax_eta_archive/models/eta_dashboard.py
+- ab_tax_eta_archive/models/eta_document.py
+
+Validation (2026-12-02 hotfix):
+
+- 69 tests passed with the optional progress addon installed; 68 passed and the unavailable Arabic runtime check skipped without it. Payload guards verify that badge/dashboard reads do not fetch archived JSON; Reader aggregates preserve record rules and same-second state changes remain visible.
+- A real targeted upgrade passed with detail-state computes forbidden; archive/checkpoint/sent-file/schedule fixtures and Python/XML/PO checks passed. Production was not accessed; existing archive data requires no repair or reset.
+
+99dbba94 - yahyazakaria22 - 2026-12-02
+fix: recover incomplete ETA daily deliveries and remove optional progress integration
+
 - Rotate retrieval globally by last attempt, processing one page per task per turn; rotate detail rows by last attempt and reserve generation time for historical scanning across connections.
 - Require submission-day coverage through the four-day holding period and any known later submission day before a category is complete. Keep empty categories explicit and show the first blocked day/retry.
 - Invalidate changed summaries' normalized details and queue both old/new issue dates. Force content checks for queued changes even when count/write_date are unchanged; queue stale delivery sources and select only latest revisions.

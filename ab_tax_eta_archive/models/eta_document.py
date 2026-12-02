@@ -58,6 +58,23 @@ def eta_dashboard_amounts(detail_json, total, currency):
         return total, currency or 'EGP'
 
 
+def compute_eta_detail_state(records):
+    """Read only IDs, never prefetch large archived payloads for a status badge."""
+    persisted = records.filtered(lambda record: isinstance(record.id, int))
+    scope = fields.Domain('id', 'in', persisted.ids)
+    has_detail = (fields.Domain('detail_json', '!=', False) &
+                  fields.Domain('detail_json', '!=', ''))
+    ready = set(persisted.search(scope & has_detail).ids) if persisted else set()
+    failed = set(persisted.search(scope & ~has_detail &
+                                 fields.Domain('detail_error', '!=', False)).ids) if persisted else set()
+    for record in records:
+        if isinstance(record.id, int):
+            record.detail_state = 'ready' if record.id in ready else 'error' if record.id in failed else 'pending'
+        else:
+            record.detail_state = ('ready' if record.detail_json else
+                                   'error' if record.detail_error else 'pending')
+
+
 class EtaInvoice(models.Model):
     _name = 'ab_tax_eta_archive_invoice'
     _description = 'ETA Invoice'
@@ -87,7 +104,7 @@ class EtaInvoice(models.Model):
     detail_attempt_at = fields.Datetime(string='UUID Detail Last Attempt', readonly=True)
     detail_state = fields.Selection(
         [('pending', 'Pending'), ('ready', 'Ready'), ('error', 'Error')],
-        string='UUID Detail', compute='_compute_detail_state', compute_sudo=True, store=True)
+        string='UUID Detail', compute='_compute_detail_state', compute_sudo=True)
     vat_amount = fields.Float(string='VAT (T1)', digits=(16, 3),
                               compute='_compute_vat_amount', compute_sudo=True, store=True)
     detail_total = fields.Float(string='Document Amount', digits=(16, 3),
@@ -95,11 +112,12 @@ class EtaInvoice(models.Model):
     detail_currency = fields.Char(string='Document Currency',
                                    compute='_compute_vat_amount', compute_sudo=True, store=True)
 
-    @api.depends('detail_json', 'detail_error')
+    # Depending on detail_json would make ORM read() prefetch the entire payload
+    # before invoking this nonstored compute. write_date invalidates on writes
+    # without fetching that payload, including same-second updates.
+    @api.depends('write_date')
     def _compute_detail_state(self):
-        for record in self:
-            record.detail_state = ('ready' if record.detail_json else
-                                   'error' if record.detail_error else 'pending')
+        compute_eta_detail_state(self)
 
     @api.depends('detail_json', 'total', 'currency')
     def _compute_vat_amount(self):
@@ -163,7 +181,7 @@ class EtaReceipt(models.Model):
     detail_attempt_at = fields.Datetime(string='UUID Detail Last Attempt', readonly=True)
     detail_state = fields.Selection(
         [('pending', 'Pending'), ('ready', 'Ready'), ('error', 'Error')],
-        string='UUID Detail', compute='_compute_detail_state', compute_sudo=True, store=True)
+        string='UUID Detail', compute='_compute_detail_state', compute_sudo=True)
     vat_amount = fields.Float(string='VAT (T1)', digits=(16, 3),
                               compute='_compute_vat_amount', compute_sudo=True, store=True)
     detail_total = fields.Float(string='Document Amount', digits=(16, 3),
@@ -171,11 +189,9 @@ class EtaReceipt(models.Model):
     detail_currency = fields.Char(string='Document Currency',
                                    compute='_compute_vat_amount', compute_sudo=True, store=True)
 
-    @api.depends('detail_json', 'detail_error')
+    @api.depends('write_date')
     def _compute_detail_state(self):
-        for record in self:
-            record.detail_state = ('ready' if record.detail_json else
-                                   'error' if record.detail_error else 'pending')
+        compute_eta_detail_state(self)
 
     @api.depends('detail_json', 'total', 'currency')
     def _compute_vat_amount(self):

@@ -1,6 +1,6 @@
 # ETA archive review — 2 December 2026
 
-Current implementation: **19.0.1.1.3**. The earlier review below describes prior
+Current implementation: **19.0.1.1.4**. The earlier review below describes prior
 versions; this section supersedes its scheduling and completeness claims.
 
 ## Confirmed paths and fixes
@@ -14,7 +14,7 @@ versions; this section supersedes its scheduling and completeness claims.
 | Details | Separate invoice/receipt locks; connection/date rotation; least-attempted rows first within each scope | Newest rows could repeatedly win when an 80-row selection outlived the slice. Errors stay pending with five-minute retries; no file can become complete with missing details. Summary changes invalidate normalized details and queue both affected dates. Original new detail responses are retained separately; supplied mismatched UUIDs and invalid/nonfinite numbers are rejected. |
 | Generation | Each of the four categories evaluated independently; requested dates plus one historical scan day per connection | Requested work previously could consume the scan budget, and the first configuration could scan indefinitely. Part of the slice is reserved for scanning. Queuing invalidates the timestamp shortcut so same-second/same-count changes reach the existing content fingerprint. Waiting files identify their first unresolved submission day and retry. |
 | Delivery | Latest revision only, nonempty/current file, configured delivery start, issue date at least four days old; global oldest-updated work first | Stale source detection now queues generation explicitly instead of only waking a job whose candidate domain excluded that file. Failure writes a retry date; Telegram 429 retains long retry_after. Other categories can deliver while one fails. |
-| Dashboard | Issue-date financial amounts retain currency separation; latest category revision counters | Obsolete sent revisions previously inflated current delivery counts. Partial retrievals with errors now contribute to the error indicator. Reader requests previously failed by filtering manager-only detail_json; the existing detail state is now stored and used instead. Raw fields retain their access groups. No day-level delivered flag is inferred from one file. |
+| Dashboard | Issue-date financial amounts retain currency separation; latest category revision counters | Obsolete sent revisions previously inflated current delivery counts. Partial retrievals with errors now contribute to the error indicator. Reader readiness uses a protected-field presence aggregate restricted by the caller's visible-record subquery; JSON contents are never returned. Raw fields retain their access groups. No day-level delivered flag is inferred from one file. |
 
 ## Daily contract and coverage
 
@@ -56,9 +56,25 @@ credentials, failed/missing remote packages and renewal-limit errors still need
 their reported cause resolved. Dates before the configured delivery start remain
 outside automatic delivery, as before.
 
-The existing computed `detail_state` becomes stored, so Odoo backfills it on
-upgrade. This is local computation, with no ETA refetch, but upgrade duration
-depends on the existing archive volume.
+The `detail_state` field stays nonstored. Version 1.1.3 incorrectly made it stored;
+the supplied production traceback shows its upgrade backfill exhausting memory
+while fetching large detail_json values. Version 1.1.4 removes that backfill.
+Badge computation searches only IDs, and depends on write_date to avoid Odoo
+automatically prefetching JSON dependencies before the compute. Same-second
+writes still invalidate its cache. No archive payload or checkpoint is reset,
+and no existing detail_state database column needs manual deletion.
+
+For the failed Linux production upgrade, deploy the hotfix, stop the applicable
+Odoo workers and run the targeted upgrade with the deployment's Python/config:
+
+```sh
+<odoo-python> /opt/odoo19/odoo/odoo-bin -c <config> -d <database> \
+  -u ab_tax_eta_archive --stop-after-init --no-http --max-cron-threads=0
+```
+
+Start the workers again afterward. Reloading the browser alone cannot replace
+the old Python field declarations in running workers. This command was not run
+on production; only isolated databases were upgraded locally.
 
 The six existing cron code expressions remain valid. `noupdate="1"` schedules and
 operator intervals are intentionally preserved; no cron XML change or migration
@@ -103,16 +119,22 @@ the server. No production upgrade or live ETA/Telegram request was performed.
 
 ## Validation — final code
 
-- `eta_review_20261125`: **66/66 passed**, including Arabic runtime labels,
+- `eta_review_20261125`: **69/69 passed**, including Arabic runtime labels,
   Reader dashboard access and denied secret reads/manual writes. web_progress
   is installed here, proving coexistence.
-- `eta_review_clean_20261202`: **65 passed, one skipped** (Arabic language is not
+- `eta_review_clean_20261202`: **68 passed, one skipped** (Arabic language is not
   installed). web_progress is absent, asserted by the suite. A dedicated addon
   path exposes only this module and standard Odoo addons; using the full custom
   addon path instead would auto-install web_progress because its own manifest
   has `auto_install=True`. No shared addon was edited or uninstalled.
 - Fresh install and targeted upgrade succeeded. Upgrade snapshot preserved IDs,
   raw/normalized data, checkpoint, diagnostics, sent file and custom schedule.
+- Hotfix `upgrade_memory_check.py` ran the actual immediate-upgrade path with
+  detail-state compute methods guarded to fail if invoked; it passed without
+  a state backfill. Large-payload badge/dashboard tests fail on any JSON fetch,
+  and regression tests cover caller record rules and same-second invalidation.
+  This proves avoidance of the supplied failure path, not a production-scale
+  memory benchmark. No new UI strings were added by this hotfix.
 - Real `method_direct_trigger()` transaction checks passed: page-one data is
   visible from a second transaction after page-two failure, then resumes; the
   receipt-detail cron bypasses newer invoices, produces a nonempty workbook,

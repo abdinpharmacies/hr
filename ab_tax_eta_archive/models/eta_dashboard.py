@@ -55,8 +55,14 @@ class EtaDashboard(models.Model):
             ('receipt', 'ab_tax_eta_archive_receipt'),
         ):
             model = self.env[model_name]
-            ready_domain = issue_domain + [('detail_state', '=', 'ready')]
-            ready = {(direction, currency): count for direction, currency, count in model._read_group(
+            # Build the scope with the caller's ACLs and record rules, then
+            # aggregate protected-field presence without returning its contents
+            # or materializing every document ID/payload in Python.
+            visible = model._search(issue_domain)
+            ready_domain = (fields.Domain('id', 'in', visible) &
+                            fields.Domain('detail_json', '!=', False) &
+                            fields.Domain('detail_json', '!=', ''))
+            ready = {(direction, currency): count for direction, currency, count in model.sudo()._read_group(
                 ready_domain, ['direction', 'detail_currency'], ['__count'])}
             for direction, currency, count, total, vat in model._read_group(
                     issue_domain, ['direction', 'detail_currency'],

@@ -912,6 +912,61 @@ class EtaArchiveTests(unittest.TestCase):
             str(run.report_date), str(run.report_date), self.config.id)
         self.assertEqual(dashboard['categories']['sent_receipt']['count'], 0)
 
+    def test_detail_state_and_dashboard_do_not_fetch_archived_json(self):
+        day = self.today - timedelta(days=6)
+        for kind in ('invoice', 'receipt'):
+            model = self.env['ab_tax_eta_archive_' + kind]
+            self.assertFalse(model._fields['detail_state'].store)
+            payload = json.dumps({'taxes': {}, 'total': 10, 'padding': 'x' * 131072})
+            rows = model.browse()
+            for number in range(24):
+                rows |= self.detail_row(day, kind + '-large-' + str(number), kind=kind,
+                                        detail=payload if number % 3 == 0 else False,
+                                        error='retry' if number % 3 == 1 else False)
+            self.env.flush_all()
+            rows.invalidate_recordset()
+            original_fetch = type(model)._fetch_query
+
+            def guard_fetch(records, query, fields_to_fetch):
+                names = {field.name for field in fields_to_fetch}
+                self.assertFalse(names & {'detail_json', 'raw_json', 'detail_raw_json'}, names)
+                return original_fetch(records, query, fields_to_fetch)
+
+            with patch.object(type(model), '_fetch_query', guard_fetch):
+                states = rows.read(['detail_state'])
+                dashboard = self.sync.get_dashboard_data(str(day), str(day), self.config.id)
+            self.assertEqual([row['detail_state'] for row in states],
+                             ['ready', 'error', 'pending'] * 8)
+            amount = next(row for row in dashboard['amounts']
+                          if row['kind'] == kind and row['direction'] == 'sent')
+            self.assertEqual((amount['ready'], amount['count']), (8, 24))
+
+    def test_reader_readiness_counts_preserve_record_rules(self):
+        day = self.today - timedelta(days=6)
+        visible = self.detail_row(day, 'reader-visible', detail='{"taxes":{},"total":10}')
+        hidden = self.detail_row(day, 'reader-hidden', detail='{"taxes":{},"total":10}')
+        reader = self.env['res.users'].with_context(no_reset_password=True).create({
+            'name': 'ETA scoped QA Reader', 'login': 'eta-scoped-qa-reader',
+            'group_ids': [(6, 0, [self.env.ref('ab_tax_eta_archive.group_eta_user').id])]})
+        self.env['ir.rule'].create({
+            'name': 'Isolated QA visibility rule',
+            'model_id': self.env['ir.model']._get_id(visible._name),
+            'domain_force': repr([('id', '!=', hidden.id)])})
+        data = self.sync.with_user(reader).get_dashboard_data(str(day), str(day), self.config.id)
+        amount = next(row for row in data['amounts'] if row['kind'] == 'receipt')
+        self.assertEqual((amount['ready'], amount['count']), (1, 1))
+        self.assertEqual(visible.with_user(reader).detail_state, 'ready')
+
+    def test_detail_state_cache_changes_after_same_second_writes(self):
+        day = self.today - timedelta(days=6)
+        for kind in ('invoice', 'receipt'):
+            row = self.detail_row(day, 'badge-' + kind, kind=kind)
+            self.assertEqual(row.detail_state, 'pending')
+            row.detail_json = '{"taxes":{},"total":10}'
+            self.assertEqual(row.detail_state, 'ready')
+            row.write({'detail_json': False, 'detail_error': 'retry'})
+            self.assertEqual(row.detail_state, 'error')
+
     def test_no_optional_progress_api_is_called(self):
         from pathlib import Path
         for path in Path('ab_tax_eta_archive').rglob('*.py'):
