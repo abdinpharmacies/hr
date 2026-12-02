@@ -9,6 +9,24 @@ class AbSalesHrRole(models.Model):
 
     allow_return = fields.Boolean(string="Submit Sales Returns")
 
+    allow_transfer_screen = fields.Boolean(string="View Transfers")
+    allow_transfer_request = fields.Boolean(string="Request Transfers")
+    allow_transfer_dispatch = fields.Boolean(string="Dispatch Transfers")
+    allow_transfer_receive = fields.Boolean(string="Receive Transfers")
+    allow_purchase_receipt_screen = fields.Boolean(string="View Purchase Receipts")
+    allow_purchase_receipt_approve = fields.Boolean(string="Approve Purchase Receipts")
+
+    def _branch_stock_permissions(self):
+        self.ensure_one()
+        return {
+            "allow_transfer_screen": self.active and self.allow_transfer_screen,
+            "allow_transfer_request": self.active and self.allow_transfer_screen and self.allow_transfer_request,
+            "allow_transfer_dispatch": self.active and self.allow_transfer_screen and self.allow_transfer_dispatch,
+            "allow_transfer_receive": self.active and self.allow_transfer_screen and self.allow_transfer_receive,
+            "allow_purchase_receipt_screen": self.active and self.allow_purchase_receipt_screen,
+            "allow_purchase_receipt_approve": self.active and self.allow_purchase_receipt_screen and self.allow_purchase_receipt_approve,
+        }
+
     @api.constrains(
         "pin_rotation_days",
     )
@@ -20,6 +38,7 @@ class AbSalesHrRole(models.Model):
     def permission_payload(self):
         self.ensure_one()
         return {
+            **self._branch_stock_permissions(),
             "allow_pos_screen": bool(self.allow_pos_screen),
             "allow_cashier_screen": bool(self.allow_cashier_screen),
             "allow_return_screen": bool(self.allow_return_screen),

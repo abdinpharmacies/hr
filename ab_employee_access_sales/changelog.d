@@ -1,6 +1,23 @@
-0687472d | emadco88 | 2026-11-11 | NEW INIT from dev-central19
+dc494a67 | hossam elsheikh | 2026-12-01 | ab_employee_access_sales: Authenticate saved-bill returns and enforce submission permissions
 
 Current changes before commit:
+
+- Add role-controlled transfer and purchase receipt screens with separate permissions for requests, dispatch, receipt and purchase approval.
+- Use the assigned role for these permissions on profiles with custom POS settings.
+
+Files changed:
+
+- ab_employee_access_sales/__manifest__.py
+- ab_employee_access_sales/i18n/ar.po
+- ab_employee_access_sales/i18n/ar_001.po
+- ab_employee_access_sales/models/ab_employee_access.py
+- ab_employee_access_sales/models/ab_employee_access_sales_role.py
+- ab_employee_access_sales/views/pos_return_permissions.xml
+- ab_employee_access_sales/changelog.d
+
+0687472d | emadco88 | 2026-11-11 | NEW INIT from dev-central19
+
+dc494a67 | hossam elsheikh | 2026-12-01 | ab_employee_access_sales: Authenticate saved-bill returns and enforce submission permissions
 
 - Configure return submission on POS roles and expose the existing return and manager-approval controls on custom employee profiles.
 - Show employee PIN login for the selected bill and store. Open or resume the draft after authorization and prompt again if the active return session expires.
