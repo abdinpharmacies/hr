@@ -150,3 +150,33 @@ msgstr "اشتراط موافقة المدير على المرتجعات"
 #: model_terms:ir.ui.view,arch_db:ab_employee_access_sales.pos_employee_return_permissions_form
 msgid "Allow Manager Approval"
 msgstr "السماح باعتماد المدير"
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_role__allow_purchase_receipt_approve
+msgid "Approve Purchase Receipts"
+msgstr "تأكيد استلام المشتريات"
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_role__allow_transfer_dispatch
+msgid "Dispatch Transfers"
+msgstr "إرسال التحويلات"
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_role__allow_transfer_receive
+msgid "Receive Transfers"
+msgstr "استلام التحويلات"
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_role__allow_transfer_request
+msgid "Request Transfers"
+msgstr "طلب تحويلات"
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_role__allow_purchase_receipt_screen
+msgid "View Purchase Receipts"
+msgstr "عرض استلامات المشتريات"
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_role__allow_transfer_screen
+msgid "View Transfers"
+msgstr "عرض التحويلات"

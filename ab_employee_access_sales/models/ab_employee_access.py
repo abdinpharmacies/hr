@@ -136,7 +136,10 @@ class AbEmployeeAccess(models.Model):
     def _effective_pos_permissions(self):
         self.ensure_one()
         if self.pos_use_custom_permissions:
-            return super()._effective_pos_permissions()
+            permissions = super()._effective_pos_permissions()
+            if self.pos_role_id:
+                permissions.update(self.pos_role_id._branch_stock_permissions())
+            return permissions
         if self.pos_role_id:
             return self.pos_role_id.permission_payload()
         return super()._effective_pos_permissions()
