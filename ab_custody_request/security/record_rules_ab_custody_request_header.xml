@@ -57,6 +57,20 @@
             <!--<field name="global" eval="1"/> -->
         </record>
 
+        <record id="rule_ab_custody_request_header_reporting_chain_ro" model="ir.rule">
+            <field name="name">rule_ab_custody_request_header_reporting_chain_ro</field>
+            <field name="model_id" ref="model_ab_custody_request_header"/>
+            <field name="groups" eval="[(4, ref('group_ab_custody_request_user'))]"/>
+            <field name="domain_force">[
+                ('status', 'in', ['for_manager', 'for_accounting', 'for_payment', 'paid']),
+                ('in_reporting_chain', '=', True),
+            ]</field>
+            <field name="perm_read" eval="1"/>
+            <field name="perm_write" eval="0"/>
+            <field name="perm_create" eval="0"/>
+            <field name="perm_unlink" eval="0"/>
+        </record>
+
         <record id="rule_ab_custody_request_header_payment_cash" model="ir.rule">
             <field name="name">rule_ab_custody_request_header_payment_cash</field>
             <field name="model_id" ref="model_ab_custody_request_header"/>

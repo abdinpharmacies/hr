@@ -69,7 +69,7 @@
                         <button name="btn_set_status" type="object"
 
                                 context="{'action':'for_accounting'}"
-                                string="For Accounting" class="btn-primary" invisible="current_user_type not in ['claimer_manager', 'payer']"/>
+                                string="For Accounting" class="btn-primary" invisible="current_user_type not in ['claimer_manager', 'indirect_manager', 'payer']"/>
 
                         <button name="btn_set_status" type="object"
                                 context="{'action':'for_payment'}"
@@ -331,4 +331,3 @@
         </record>
     </data>
 </odoo>
-

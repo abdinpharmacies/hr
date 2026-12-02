@@ -445,6 +445,16 @@ msgid "If checked, some messages have a delivery error."
 msgstr ""
 
 #. module: ab_custody_request
+#: model:ir.model.fields,field_description:ab_custody_request.field_ab_custody_request_header__in_reporting_chain
+msgid "In Your Reporting Chain"
+msgstr "ضمن التسلسل الإداري التابع لك"
+
+#. module: ab_custody_request
+#: model:ir.model.fields.selection,name:ab_custody_request.selection__ab_custody_request_header__current_user_type__indirect_manager
+msgid "Indirect Manager"
+msgstr "المدير غير المباشر"
+
+#. module: ab_custody_request
 #: model_terms:ir.ui.view,arch_db:ab_custody_request.ab_custody_request_header_view_form
 msgid "Information"
 msgstr "معلومات"
@@ -890,6 +900,12 @@ msgid ""
 msgstr ""
 "إعدادات إشعارات تيليجرام غير صحيحة. اطلب من مسؤول النظام مراجعة رمز الروبوت "
 "ووجهة الإرسال. لم يتم إكمال هذا الإجراء."
+
+#. module: ab_custody_request
+#. odoo-python
+#: code:addons/ab_custody_request/models/ab_custody_request_header.py:0
+msgid "Custody request approved and forwarded to Accounting."
+msgstr "تم اعتماد طلب العهدة وتحويله إلى الحسابات."
 
 #. module: ab_custody_request
 #. odoo-javascript

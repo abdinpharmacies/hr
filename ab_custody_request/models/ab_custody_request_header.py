@@ -23,6 +23,12 @@ class AbCustodyRequestHeader(models.Model):
     branch_id = fields.Many2one(related='employee_id.department_id', string='Branch')
     custody_balance = fields.Float(compute='_compute_custody_balance', compute_sudo=True)  # compute previous custody
     manager_id = fields.Many2one('ab_hr_employee', related='employee_id.parent_id')
+    in_reporting_chain = fields.Boolean(
+        string="In Your Reporting Chain",
+        compute='_compute_in_reporting_chain',
+        search='_search_in_reporting_chain',
+        exportable=False,
+    )
     emails_to = fields.Char(string='Email Recipients', compute='_compute_emails_to', compute_sudo=True)
     custody_link = fields.Char(compute='_compute_custody_link', compute_sudo=True)
 
@@ -40,6 +46,7 @@ class AbCustodyRequestHeader(models.Model):
     current_user_type = fields.Selection(
         selection=[('claimer', 'Claimer'),
                    ('claimer_manager', 'Claimer Manager'),
+                   ('indirect_manager', 'Indirect Manager'),
                    ('accounting_manager', 'Accounting Manager'),
                    ('payer', 'Payer'),
                    ], compute='_compute_current_user_type', compute_sudo=True)
@@ -103,7 +110,7 @@ class AbCustodyRequestHeader(models.Model):
             descriptions = rec.line_ids.mapped('description')
             rec.description = ' / '.join(filter(None, descriptions)) if descriptions else ''
 
-    def btn_post_telegram(self):
+    def _post_telegram(self):
         # if not self.env.user.has_group('ab_hr.group_ab_hr_co'):
         #     raise ValidationError(_("Only Coordinator group can post."))
 
@@ -154,7 +161,36 @@ class AbCustodyRequestHeader(models.Model):
             }
         }
 
-    @api.depends('user_id', 'manager_id.user_id', 'status', 'custody_type')
+    @api.depends('employee_id.parent_path')
+    @api.depends_context('uid')
+    def _compute_in_reporting_chain(self):
+        managed = self.sudo().filtered_domain(self._get_reporting_chain_domain())
+        for request in self:
+            request.in_reporting_chain = request in managed
+
+    def _search_in_reporting_chain(self, operator, value):
+        if operator not in ('in', 'not in'):
+            return NotImplemented
+        if True in value and False in value:
+            domain = fields.Domain.TRUE
+        elif not value:
+            domain = fields.Domain.FALSE
+        else:
+            domain = self._get_reporting_chain_domain()
+            if False in value:
+                domain = ~domain
+        return domain if operator == 'in' else ~domain
+
+    def _get_reporting_chain_domain(self):
+        # Resolve current HR links at query time, not in the cached record rule.
+        managers = self.env['ab_hr_employee'].sudo().search(
+            fields.Domain('user_id', '=', self.env.uid) & fields.Domain('active', '=', True)
+        )
+        return (fields.Domain('employee_id', 'child_of', managers.ids)
+                & fields.Domain('employee_id', 'not in', managers.ids))
+
+    @api.depends('user_id', 'employee_id.user_id', 'manager_id.user_id',
+                 'manager_id.parent_id.active', 'manager_id.parent_id.user_id', 'status', 'custody_type')
     @api.depends_context('uid')
     def _compute_current_user_type(self):
         for rec in self:
@@ -165,8 +201,17 @@ class AbCustodyRequestHeader(models.Model):
         user = self.env.user
         if self.status == 'for_entry' and self.user_id == user:
             return 'claimer'
-        if self.status == 'for_manager' and self.manager_id.sudo().user_id == user:
-            return 'claimer_manager'
+        if self.status == 'for_manager':
+            request = self.sudo()
+            if self.user_id == user or request.employee_id.user_id == user:
+                return False
+            manager = request.manager_id
+            if manager.user_id == user:
+                return 'claimer_manager'
+            indirect_manager = manager.parent_id
+            if (indirect_manager.active and indirect_manager.user_id == user
+                    and user.has_group('ab_custody_request.group_ab_custody_request_user')):
+                return 'indirect_manager'
         if self.status == 'for_accounting' and user.has_group(
                 'ab_custody_request.group_ab_custody_request_accounting'):
             return 'accounting_manager'
@@ -222,32 +267,51 @@ class AbCustodyRequestHeader(models.Model):
         transitions = {
             'claimer': ('for_manager',),
             'claimer_manager': ('for_entry', 'for_accounting'),
+            'indirect_manager': ('for_accounting',),
             'accounting_manager': ('for_manager', 'for_payment'),
             'payer': ('for_accounting', 'paid'),
         }
         if not actor or action not in transitions[actor]:
             raise AccessError(_("You are not authorized to make this custody transition."))
-        if actor == 'claimer_manager' and action == 'for_accounting':
-            now = datetime.datetime.now()
+        if actor in ('claimer_manager', 'indirect_manager') and action == 'for_accounting':
+            manager = self.sudo().manager_id
+            approver = manager.parent_id if actor == 'indirect_manager' else manager
+            now = fields.Datetime.now()
             allowed_time = self.env['ab_custody_request_config'].search([
                 ('date1', '<=', now), ('date2', '>=', now)], order='date1 desc', limit=1)
             if not allowed_time:
                 raise ValidationError(_("Not In Time!"))
-            if allowed_time.employee_ids and self.manager_id not in allowed_time.employee_ids:
+            # Custody approvers do not need general read access to HR employee records.
+            allowed_approvers = allowed_time.sudo().employee_ids
+            if allowed_approvers and approver not in allowed_approvers:
                 raise ValidationError(_("Not In Time For This Employee!"))
+        return actor
 
     def write(self, values):
+        manager_approvals = []
         if 'status' in values and not self.env.su:
+            action = values['status']
             for rec in self:
-                rec._check_status_transition(values['status'])
-        return super().write(values)
+                actor = rec._check_status_transition(action)
+                if action == 'for_accounting' and actor in ('claimer_manager', 'indirect_manager'):
+                    manager_approvals.append(rec.id)
+        result = super().write(values)
+        if manager_approvals:
+            self.browse(manager_approvals)._log_manager_approval()
+        return result
+
+    def _log_manager_approval(self):
+        body = _("Custody request approved and forwarded to Accounting.")
+        self._message_log_batch(dict.fromkeys(self.ids, body))
 
     def btn_set_status(self):
         self.ensure_one()
         action = self.env.context.get('action')
-        self._check_status_transition(action)
+        actor = self._check_status_transition(action)
         self.sudo().write({'status': action})
-        self.btn_post_telegram()
+        if actor in ('claimer_manager', 'indirect_manager') and action == 'for_accounting':
+            self._log_manager_approval()
+        self._post_telegram()
         status_name = dict(self._fields['status']._description_selection(self.env)).get(action)
         msg = _("""Status is changed to <span class="h6 text-success">%s</span> successfully.""") % status_name
         return self.ab_msg(title='Done', message=msg)
