@@ -1,6 +1,6 @@
 # ETA archive review — 2 December 2026
 
-Current implementation: **19.0.1.1.5**. The earlier review below describes prior
+Current implementation: **19.0.1.1.6**. The earlier review below describes prior
 versions; this section supersedes its scheduling and completeness claims.
 
 ## Confirmed paths and fixes
@@ -30,6 +30,18 @@ stays in the pending checkpoint for diagnosis; UUID payloads are not duplicated
 at each split depth. Completion still requires all child windows to finish.
 At the smallest supported millisecond, inconsistency retains its checkpoint and
 a visible retryable error instead of splitting forever or claiming empty data.
+
+The receipt search response documents both `metadata.totalPages` and
+`metadata.totalCount`. The pager now records both, checks that the accumulated
+count agrees with the declared final page, and repartitions an inconsistent range
+instead of requesting a known page beyond the end or marking a short final page
+complete. Existing checkpoints that have totalCount but predate totalPages infer
+their last page only for multi-page results. For very old page-31 checkpoints with
+neither total field, a late-page HTTP 400 near the configurable 3,000-result cap
+also triggers a bounded split; its sanitized endpoint, error code and correlation
+ID remain in last_error. Other HTTP 400 failures remain visible without splitting.
+Mocked regressions cover legacy page 31, the declared short final page, preserving
+saved rows, and completing both child ranges.
 
 This uses the SDK's existing date filters and numeric pagination; no snapshot
 token, new endpoint or stable-total guarantee is assumed. The standard cron

@@ -13,7 +13,8 @@ from odoo.exceptions import UserError, ValidationError
 from .eta_policy import CAIRO, TICK, api_stamp, api_inclusive_end, day_bounds, split_interval
 from .eta_document import update_eta_document
 from .eta_sync import (EtaRequestDeferred, EtaSearchLimit, EtaSearchNoResult,
-                       ETA_MAX_RECEIPTS_PER_SEARCH, ETA_RECEIPT_SEARCH_DAYS, eta_task_lock)
+                       EtaHttpError, ETA_MAX_RECEIPTS_PER_SEARCH,
+                       ETA_RECEIPT_SEARCH_DAYS, eta_task_lock)
 
 _logger = logging.getLogger(__name__)
 
@@ -261,28 +262,72 @@ class EtaRetrieval(models.Model):
                     tokens.append(token)
                     win['token'] = token
             else:
+                page_no = win.get('page', 1)
+                page_size = win.get('size', 100)
+                known_pages = win.get('total_pages')
+                # Recover old checkpoints that persisted totalCount but not
+                # totalPages. Ignore tiny fixture/legacy totals below one full
+                # page; numeric pagination can be unstable as ETA data changes.
+                if (not known_pages and win.get('total', 0) >= page_size and page_size > 0):
+                    known_pages = (win['total'] + page_size - 1) // page_size
+                if known_pages and page_no > known_pages:
+                    self._repartition_receipt_window(
+                        checkpoint, left, right,
+                        _('ETA receipt checkpoint passed the reported final page.'),
+                        win.get('total'))
+                    return None
                 params = {'Direction': 'Submitted' if self.direction == 'sent' else 'Received',
                           'DateTimeReceivedFrom': api_stamp(left), 'DateTimeReceivedTo': api_inclusive_end(right),
                           'SortBy': 'DateTimeReceived', 'SortDir': 'Asc'}
-                payload, size = self._request_receipt_page(
-                    api_url, headers, params, win.get('page', 1), win.get('size', 100))
+                try:
+                    payload, size = self._request_receipt_page(
+                        api_url, headers, params, page_no, page_size)
+                except EtaHttpError as exc:
+                    # Very old checkpoints may lack both total and totalPages.
+                    # A late-page 400 only near the documented configurable
+                    # result ceiling is enough evidence to retry narrower ranges;
+                    # keep ETA's sanitized endpoint/code/correlation diagnostic.
+                    near_result_cap = win.get('count', 0) >= (
+                        ETA_MAX_RECEIPTS_PER_SEARCH - page_size)
+                    if exc.status_code != 400 or page_no <= 1 or not near_result_cap:
+                        raise
+                    self._repartition_receipt_window(
+                        checkpoint, left, right,
+                        _('ETA rejected a later receipt page near the result limit. '
+                          'Retrying narrower time ranges. Original error: %s') % str(exc),
+                        win.get('total'))
+                    return None
                 page, metadata = self._receipt_page_and_metadata(payload)
                 total = metadata.get('totalCount')
                 if type(total) is not int or total < 0:
                     raise ValidationError(_('ETA receipt search returned invalid pagination metadata.'))
+                total_pages = metadata.get('totalPages')
+                if total_pages is not None and (type(total_pages) is not int or total_pages < 0):
+                    raise ValidationError(_('ETA receipt search returned invalid pagination metadata.'))
                 if total >= ETA_MAX_RECEIPTS_PER_SEARCH:
                     raise EtaSearchLimit()
-                if win.get('total', total) != total:
+                if (win.get('total', total) != total or
+                        ('total_pages' in win and total_pages is not None and
+                         win['total_pages'] != total_pages)):
                     self._repartition_receipt_window(
                         checkpoint, left, right,
                         _('ETA receipt count changed while reading the result pages.'), total)
                     return None
                 win.update(total=total, size=size)
+                if total_pages is not None:
+                    win['total_pages'] = total_pages
                 count = win.get('count', 0) + len(page)
                 if count > total or (not page and count != total):
                     self._repartition_receipt_window(
                         checkpoint, left, right,
                         _('ETA receipt page count does not match the reported total.'), total)
+                    return None
+                if (total_pages and
+                        ((page_no >= total_pages and count != total) or
+                         (page_no < total_pages and count == total))):
+                    self._repartition_receipt_window(
+                        checkpoint, left, right,
+                        _('ETA receipt page count does not match the reported final page.'), total)
                     return None
                 finished = count == total
         except EtaSearchNoResult:

@@ -1652,3 +1652,35 @@ msgid ""
 msgstr ""
 "نتائج إيصالات الضرائب ما زالت غير متسقة داخل جزء من الألف من الثانية. أعد "
 "محاولة الاسترجاع بعد استقرار بيانات الضرائب."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_retrieval.py:0
+msgid ""
+"ETA rejected a later receipt page near the result limit. Retrying narrower "
+"time ranges."
+msgstr ""
+"رفضت مصلحة الضرائب صفحة إيصالات لاحقة قرب حد النتائج. ستتم إعادة المحاولة "
+"بنطاقات زمنية أضيق."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_retrieval.py:0
+msgid "ETA receipt checkpoint passed the reported final page."
+msgstr "تجاوزت نقطة استئناف إيصالات الضرائب آخر صفحة معلنة."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_retrieval.py:0
+msgid "ETA receipt page count does not match the reported final page."
+msgstr "لا يتطابق عدد صفحات إيصالات الضرائب مع آخر صفحة معلنة."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_retrieval.py:0
+msgid ""
+"ETA rejected a later receipt page near the result limit. Retrying narrower "
+"time ranges. Original error: %s"
+msgstr ""
+"رفضت مصلحة الضرائب صفحة إيصالات لاحقة قرب حد النتائج. ستتم إعادة المحاولة "
+"بنطاقات زمنية أضيقة. تفاصيل خطأ مصلحة الضرائب: %s"

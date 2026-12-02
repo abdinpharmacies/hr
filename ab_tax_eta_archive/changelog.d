@@ -1,5 +1,28 @@
 Current changes before commit:
 
+- Use ETA's documented `metadata.totalPages` alongside `totalCount` to detect short final pages and avoid requesting pages past the declared end. Repartition inconsistent date ranges without losing saved records.
+- Recover legacy page=31/saved=2929 cursors that have no pagination metadata using their stored count/page size, or a bounded near-cap HTTP 400 fallback. Preserve the sanitized ETA diagnostic/correlation ID in `last_error`; leave unrelated 400 failures visible.
+- Add regression coverage for both page-31 recovery paths, full child-window completion, short final pages and first-page 400 visibility. Bump module version to 19.0.1.1.6; export the POT and update both Arabic catalogs.
+
+Files changed:
+
+- ab_tax_eta_archive/__manifest__.py
+- ab_tax_eta_archive/changelog.d
+- ab_tax_eta_archive/i18n/ar.po
+- ab_tax_eta_archive/i18n/ar_001.po
+- ab_tax_eta_archive/models/eta_retrieval.py
+- qa/ab_tax_eta_archive/REVIEW.md
+- qa/ab_tax_eta_archive/test_eta_archive.py
+- qa/ab_tax_eta_archive/update_translations.py
+
+Validation (2026-12-02 receipt page 31):
+
+- Exported the module POT from Odoo 19 and merged three translated entries into each Arabic catalog; Babel format checks passed.
+- Targeted Odoo 19 module upgrade passed on the isolated database. 78 integration tests passed with web_progress installed; 77 passed and one Arabic runtime test skipped on the clean isolated database without web_progress. Coverage includes both page-31 recovery paths, saved-row preservation, declared short final pages and first-page 400 visibility. `git diff --check` passed. No live ETA/Telegram calls were made.
+
+76f0b31a - yahyazakaria22 - 2026-12-02
+fix: recover ETA receipt pages after changing search results
+
 - Recover receipt searches whose total count changes between pages, repeats UUIDs, or loses a later page. Split only the inconsistent window into contiguous child ranges and replay them idempotently instead of retrying the obsolete page forever.
 - Retain saved documents, completed coverage and unrelated queued windows; keep parent pagination metadata in the pending checkpoint and concise logs. Do not call an inconsistent or partially replayed window complete.
 - Keep the exact checkpoint and a translated recoverable error when the smallest millisecond range remains inconsistent. Existing last-15-day sent-receipt page-two failures recover through the ordinary queue without a global reset or date change.

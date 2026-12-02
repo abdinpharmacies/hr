@@ -67,8 +67,11 @@ class EtaArchiveTests(unittest.TestCase):
     def invoice_page(self, items, token='EndofResultSet'):
         return {'result': items, 'metadata': {'continuationToken': token}}
 
-    def receipt_page(self, items, total):
-        return {'receipts': items, 'metadata': {'totalCount': total}}
+    def receipt_page(self, items, total, total_pages=None):
+        metadata = {'totalCount': total}
+        if total_pages is not None:
+            metadata['totalPages'] = total_pages
+        return {'receipts': items, 'metadata': metadata}
 
     def test_invoice_partial_failure_resume_and_idempotency(self):
         run = self.run_day()
@@ -127,6 +130,86 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertEqual(len(run.checkpoint['windows']), 2)
         parent = run.checkpoint['repartitions'][0]['checkpoint']
         self.assertEqual((parent['page'], parent['count'], parent['total']), (2, 1, 2))
+
+    def test_receipt_legacy_page_31_checkpoint_repartitions_before_request(self):
+        run = self.run_day('receipt')
+        start, end = day_bounds(run.report_date)
+        run.checkpoint = {'basis': 'received', 'covered_until': api_stamp(start), 'windows': [{
+            'start': api_stamp(start), 'end': api_stamp(end - TICK),
+            'page': 31, 'count': 2929, 'total': 2941, 'size': 100,
+        }]}
+        self.env['ab_tax_eta_archive_receipt'].create({
+            'config_id': self.config.id, 'uuid': 'page-31-existing-row', 'direction': 'sent',
+            'received_at': start.replace(tzinfo=None), 'report_date': run.report_date,
+        })
+        with patch.object(type(run), '_request', side_effect=[
+                self.receipt_page([], 0), self.receipt_page([], 0)]) as request:
+            run._attempt()
+            parent = copy.deepcopy(run.checkpoint['repartitions'][0]['checkpoint'])
+            run._attempt()
+            self.assertEqual(run.item_count, 1)
+            run._attempt()
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(run.state, 'done')
+        self.assertFalse(run.checkpoint)
+        self.assertTrue(run.completed_at)
+        self.assertFalse(run.error_message)
+        self.assertEqual(run.item_count, 1)
+        self.assertEqual(self.env['ab_tax_eta_archive_receipt'].search_count([
+            ('config_id', '=', self.config.id), ('uuid', '=', 'page-31-existing-row')]), 1)
+        self.assertEqual((parent['page'], parent['count'], parent['total']), (31, 2929, 2941))
+        self.assertIn('passed the reported final page', run.last_error)
+
+    def test_receipt_page_31_without_legacy_totals_recovers_and_keeps_diagnostic(self):
+        from odoo.addons.ab_tax_eta_archive.models.eta_sync import EtaHttpError
+        run = self.run_day('receipt')
+        start, end = day_bounds(run.report_date)
+        run.checkpoint = {'basis': 'received', 'covered_until': api_stamp(start), 'windows': [{
+            'start': api_stamp(start), 'end': api_stamp(end - TICK),
+            'page': 31, 'count': 2929, 'size': 100,
+        }]}
+        self.env['ab_tax_eta_archive_receipt'].create({
+            'config_id': self.config.id, 'uuid': 'legacy-page-31-row', 'direction': 'sent',
+            'received_at': start.replace(tzinfo=None), 'report_date': run.report_date,
+        })
+        diagnostic = 'ETA request failed (HTTP 400): GET eta.invalid/search (correlationId: qa-123)'
+        with patch.object(type(run), '_request', side_effect=[
+                EtaHttpError(diagnostic, 400), self.receipt_page([], 0),
+                self.receipt_page([], 0)]) as request:
+            run._attempt()
+            parent = copy.deepcopy(run.checkpoint['repartitions'][0]['checkpoint'])
+            self.assertIn('correlationId: qa-123', run.last_error)
+            run._attempt()
+            run._attempt()
+        self.assertEqual(request.call_count, 3)
+        self.assertEqual(run.state, 'done')
+        self.assertEqual(run.item_count, 1)
+        self.assertEqual(self.env['ab_tax_eta_archive_receipt'].search_count([
+            ('config_id', '=', self.config.id), ('uuid', '=', 'legacy-page-31-row')]), 1)
+        self.assertEqual((parent['page'], parent['count']), (31, 2929))
+
+    def test_short_final_receipt_page_never_marks_range_complete(self):
+        run = self.run_day('receipt')
+        start, end = day_bounds(run.report_date)
+        run.checkpoint = {'basis': 'received', 'covered_until': api_stamp(start), 'windows': [{
+            'start': api_stamp(start), 'end': api_stamp(end - TICK),
+            'page': 2, 'count': 10, 'total': 15, 'size': 10, 'total_pages': 2,
+        }]}
+        with patch.object(type(run), '_request', return_value=self.receipt_page(
+                [self.item(run, 'short-final')], 15, total_pages=2)):
+            run._attempt()
+        self.assertEqual(run.state, 'partial')
+        self.assertFalse(run.completed_at)
+        self.assertEqual(len(run.checkpoint['windows']), 2)
+        self.assertIn('reported final page', run.last_error)
+
+    def test_receipt_http_400_on_first_page_stays_visible(self):
+        from odoo.addons.ab_tax_eta_archive.models.eta_sync import EtaHttpError
+        run = self.run_day('receipt')
+        with patch.object(type(run), '_request', side_effect=EtaHttpError('bad search parameters', 400)):
+            run._attempt()
+        self.assertEqual(run.state, 'error')
+        self.assertIn('bad search parameters', run.error_message)
 
     def test_duplicate_receipt_page_rolls_back(self):
         run = self.run_day('receipt')
