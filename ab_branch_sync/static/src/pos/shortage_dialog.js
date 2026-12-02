@@ -8,6 +8,7 @@ import {PendingCountTag} from "./purchase_receipt_dialog";
 
 export class ShortageTag extends PendingCountTag {
     static template = "ab_branch_sync.ShortageTag";
+    static accessMethod = "pos_shortage_access";
     static pendingMethod = "pos_pending_shortage";
 
     openShortages() {

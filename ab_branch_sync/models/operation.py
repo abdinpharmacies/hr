@@ -137,12 +137,14 @@ class CentralOperation(models.Model):
         return operation
 
     def _legacy_connection_message(self):
+        if self._rollout_states():
+            return _('Awaiting verified branch opening stock.')
         return _('Connected to central. Stock synchronization is unavailable while central uses the legacy ledger.')
 
     def _request(self, action, body, credential=None):
         if action == 'connection':
-            body = dict(body, allow_legacy_ledger=True)
-        elif self._param('inventory_protocol') == '0':
+            body = dict(body, allow_legacy_ledger=True, rollout_version=1)
+        elif action != 'rollout' and self._param('inventory_protocol') == '0':
             raise ValidationError(self._legacy_connection_message())
         url = str(self._param('url', '')).rstrip('/')
         key, database = credential or self._param('api_key'), self._param('database')
@@ -268,7 +270,15 @@ class CentralOperation(models.Model):
             raise ValidationError(self._legacy_connection_message())
         codes = json.loads(self._param('stores', '[]'))
         origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
-        if not self._param('authorized') or not self._param('ready') or self._param('origin') != origin or store.code not in codes:
+        rollout = self._rollout_states().get(store.code)
+        if rollout and rollout.get('ticket') and rollout['state'] == 'ready':
+            proof = json.loads(self._param('rollout_proof.' + str(store.id), '{}'))
+            if proof.get('ticket') != rollout['ticket'] or proof.get('digest') != rollout.get('verified_digest'):
+                raise ValidationError(_('This branch database lacks its verified opening snapshot.'))
+        if rollout and rollout['state'] != 'ready':
+            raise ValidationError(_('Awaiting verified branch opening stock.'))
+        if (not self._param('authorized') or (not rollout and not self._param('ready'))
+                or self._param('origin') != origin or store.code not in codes):
             raise ValidationError(_('Connect this branch and download its stock snapshot before selling.'))
 
     @api.model
@@ -325,8 +335,15 @@ class CentralOperation(models.Model):
         new_stores = stores.filtered(lambda store: store.code not in previous_codes)
         if protocol == 3:
             new_stores.lock_for_update(allow_referencing=True)
-            self._check_enrollment_integrity(new_stores)
+            rollouts = info.get('rollouts', {})
+            self._check_enrollment_integrity(new_stores.filtered(
+                lambda store: not (rollouts.get(store.code, {}).get('ticket')
+                                   and rollouts[store.code]['origin'] == info['origin'])))
         params = self.env['ir.config_parameter'].sudo()
+        states = info.get('rollouts', {})
+        encoded = json.dumps(states, sort_keys=True)
+        if self._param('rollouts', '{}') != encoded:
+            params.set_param('ab_central_branch_connection.rollouts', encoded)
         if protocol == 0 or not self._param('authorized') or new_stores:
             params.set_param('ab_central_branch_connection.ready', False)
         params.set_param('ab_central_branch_connection.stores', json.dumps(codes))
@@ -372,7 +389,7 @@ class CentralOperation(models.Model):
                 pages = []
                 key = 'ab_branch_sync.snapshot_token.%s' % store.id
                 previous = False
-                if only_if_changed and len(stores) == 1 and product_codes is None and self._param('ready'):
+                if self._rollout_states().get(store.code, {}).get('state') != 'snapshot' and only_if_changed and len(stores) == 1 and product_codes is None and self._param('ready'):
                     # Read the marker in the same database snapshot as the local cache.
                     previous = params.search([('key', '=', key)], limit=1).value
                 while True:
@@ -411,6 +428,14 @@ class CentralOperation(models.Model):
                 revision = snapshot['revision']
                 cache = self.env['ab_sales_inventory'].sudo()
                 domain = fields.Domain('store_id', '=', store.id) & fields.Domain('central_initialized', '=', True)
+                rollout = self._rollout_states().get(store.code, {})
+                initial = rollout.get('state') == 'snapshot' and product_codes is None
+                if initial:
+                    # Replace earlier cache generations atomically inside the publication savepoint.
+                    domain = fields.Domain('store_id', '=', store.id)
+                    cache.with_context(active_test=False).search(domain).write({
+                        'balance':0, 'central_batches':[], 'central_initialized':False,
+                        'central_revision':0, 'central_watermark':0, 'central_accepted_serials':[]})
                 if snapshot.get('snapshot_token') and cache.search_count(domain & (
                         fields.Domain('central_revision', '>', revision)
                         | fields.Domain('central_watermark', '>', snapshot['watermark'])), limit=1):
@@ -426,6 +451,8 @@ class CentralOperation(models.Model):
                 absent.write({'balance': 0, 'central_batches': [], 'central_revision': revision,
                               'central_watermark': snapshot['watermark'],
                               'central_accepted_serials': snapshot.get('accepted_serials', []), 'last_sync_at': snapshot['at']})
+                if initial:
+                    self._rollout_proof(store, pages, rollout['ticket'])
                 # A partial publication cannot certify the rest of the store.
                 params.set_param('ab_branch_sync.snapshot_token.%s' % store.id,
                                  snapshot.get('snapshot_token') if product_codes is None else False)

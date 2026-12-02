@@ -809,6 +809,7 @@ msgstr "رمز الربط (صالح لمدة 15 دقيقة)"
 msgid "Replica Database"
 msgstr "قاعدة بيانات الفرع"
 
+#: code:addons/ab_branch_sync/models/rollout.py:0
 #. module: ab_branch_sync
 #. odoo-python
 #: code:addons/ab_branch_sync/models/operation.py:0
@@ -1856,3 +1857,75 @@ msgstr "الدفعة التي تم التحقق منها"
 #: code:addons/ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml:0
 msgid "Sound for new receipts"
 msgstr "تنبيه صوتي عند وصول فواتير شراء جديدة"
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/purchase_receipt.py:0
+msgid "Sign in to the POS for this branch."
+msgstr "سجّل الدخول إلى نقطة البيع لهذا الفرع."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/purchase_receipt.py:0
+msgid "Stock shortage access for this store is required."
+msgstr "يجب أن تملك صلاحية التعامل مع عجز المخزون في هذا الفرع."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/purchase_receipt.py:0
+msgid "Your POS role does not allow purchase receipt approval."
+msgstr "لا يسمح لك دورك في نقطة البيع بتأكيد استلام المشتريات."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/purchase_receipt.py:0
+msgid "Your POS role does not allow this screen."
+msgstr "لا يسمح لك دورك في نقطة البيع بفتح هذه الشاشة."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/operation.py:0
+msgid "Awaiting verified branch opening stock."
+msgstr "بانتظار التحقق من رصيد الفرع الافتتاحي."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/rollout.py:0
+msgid "Central connection failed."
+msgstr "تعذر الاتصال بالمركزي."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/rollout.py:0
+msgid "Missing opening batches for product %(code)s: %(batches)s"
+msgstr "دفعات افتتاحية مفقودة للصنف %(code)s: %(batches)s"
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/rollout.py:0
+msgid "Opening products missing from the branch cache: %s"
+msgstr "أصناف افتتاحية مفقودة من مخزون الفرع المحلي: %s"
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/rollout.py:0
+msgid "Opening quantity differs for product %(code)s, batch %(batch)s."
+msgstr "تختلف الكمية الافتتاحية للصنف %(code)s والدفعة %(batch)s."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/rollout.py:0
+msgid "Selling units differ for product %s."
+msgstr "تختلف وحدات البيع للصنف %s."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/rollout.py:0
+msgid "The branch journal contains another database origin."
+msgstr "يحتوي سجل الفرع على معاملات تابعة لقاعدة بيانات أخرى."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/operation.py:0
+msgid "This branch database lacks its verified opening snapshot."
+msgstr "لقطة الرصيد الافتتاحي المعتمدة غير موجودة في قاعدة بيانات هذا الفرع."

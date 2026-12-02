@@ -85,7 +85,7 @@ class BranchSyncPOS(models.TransientModel):
         except (ValueError, TypeError):
             interval = 10
         result = self._pos_central_sync(store_id, session_token, synchronize, force_refresh)
-        result['receipt_access'] = self._receipt_access(self.env['ab_store'].browse(store_id))
+        result['receipt_access'] = self.pos_purchase_receipt_access(store_id, session_token) if session_token else False
         result['interval_seconds'] = interval
         return result
 

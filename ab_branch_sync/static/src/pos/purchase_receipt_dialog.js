@@ -27,22 +27,25 @@ export class PendingCountTag extends Component {
         });
     }
 
+    get sessionArgs() { return {}; }
+
     async poll() {
         if (this.pollDialog?.() || this.countRequest) return;
         const request = {};
         this.countRequest = request;
         try {
-            const access = await this.orm.call("ab_sales_pos_api", "pos_purchase_receipt_access", [], {
-                store_id: this.props.storeId,
+            const access = await this.orm.call("ab_sales_pos_api", this.constructor.accessMethod, [], {
+                store_id: this.props.storeId, ...this.sessionArgs,
             });
             if (this.countRequest !== request) return;
             this.state.access = access;
             if (!access) {
                 this.state.count = null;
+                this.closeDialog?.();
                 return;
             }
             const result = await this.orm.call("ab_sales_pos_api", this.constructor.pendingMethod, [], {
-                store_id: this.props.storeId, count_only: true,
+                store_id: this.props.storeId, count_only: true, ...this.sessionArgs,
             });
             if (this.countRequest === request) this.state.count = result.pending_count;
         } catch {
@@ -56,6 +59,9 @@ export class PendingCountTag extends Component {
 export class PurchaseReceiptTag extends PendingCountTag {
     static template = "ab_branch_sync.PurchaseReceiptTag";
     static pendingMethod = "pos_pending_purchase_receipt";
+    static accessMethod = "pos_purchase_receipt_access";
+
+    get sessionArgs() { return {session_token: this.props.sessionToken}; }
 
     setup() {
         super.setup();
@@ -145,7 +151,7 @@ export class PurchaseReceiptDialog extends Component {
 
     fetchPage(direction, cursor) {
         return this.orm.call("ab_sales_pos_api", "pos_pending_purchase_receipt", [], {
-            store_id: this.props.storeId, cursor, direction,
+            store_id: this.props.storeId, session_token: this.props.getSessionToken(), cursor, direction,
         });
     }
 
@@ -168,7 +174,7 @@ export class PurchaseReceiptDialog extends Component {
             }
         } catch (error) {
             if (version === this.requestVersion && this.props.isCurrent()) {
-                this.props.onCount(null);
+                this.onReadError(error);
                 this.state.error = error.data?.message || _t("Could not fetch pending receipts. Try refreshing.");
             }
         } finally {
@@ -188,11 +194,16 @@ export class PurchaseReceiptDialog extends Component {
             this.state.page = page;
         } catch (error) {
             if (!this.props.isCurrent()) return;
-            this.props.onCount(null);
+            this.onReadError(error);
             this.state.error = error.data?.message || _t("Could not fetch pending receipts. Try refreshing.");
         } finally {
             this.state.busy = false;
         }
+    }
+
+    onReadError(error) {
+        this.props.onCount(null);
+        if (error.data?.name === "odoo.exceptions.AccessError") this.state.page = null;
     }
 
     navigate(direction) {
@@ -221,6 +232,7 @@ export class PurchaseReceiptDialog extends Component {
             if (received) this.props.onReceived();
             await this.load(state === "changed" ? "refresh" : "next", receipt.cursor);
         } catch (error) {
+            if (error.data?.name === "odoo.exceptions.AccessError") this.state.page = null;
             this.state.error = error.data?.message || _t("Approval could not be confirmed. Refresh before trying again.");
         } finally {
             this.state.busy = false;

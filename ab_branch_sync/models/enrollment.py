@@ -25,7 +25,10 @@ class CentralOperation(models.Model):
             info = self._request('connection', {'origin': params.get_param('database.uuid')})
             if self._save_connection(info):
                 self._refresh_snapshots()
-                message = _('Connected. This installation reconnects automatically after restarts.')
+                if any(row['state'] != 'ready' for row in info.get('rollouts', {}).values()):
+                    message = _('Awaiting verified branch opening stock.')
+                else:
+                    message = _('Connected. This installation reconnects automatically after restarts.')
             else:
                 message = self._legacy_connection_message()
         except ValidationError as error:

@@ -8,3 +8,5 @@ from . import access
 from . import product
 from . import pos
 from . import purchase_receipt
+
+from . import rollout
