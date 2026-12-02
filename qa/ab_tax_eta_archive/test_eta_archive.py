@@ -122,8 +122,11 @@ class EtaArchiveTests(unittest.TestCase):
             run._attempt(); run._attempt()
         self.assertEqual(run.state, 'partial')
         self.assertEqual(run.item_count, 1)
-        self.assertTrue(run.error_message)
-        self.assertEqual(run.checkpoint['windows'][0]['page'], 2)
+        self.assertFalse(run.error_message)
+        self.assertIn('count changed', run.last_error)
+        self.assertEqual(len(run.checkpoint['windows']), 2)
+        parent = run.checkpoint['repartitions'][0]['checkpoint']
+        self.assertEqual((parent['page'], parent['count'], parent['total']), (2, 1, 2))
 
     def test_duplicate_receipt_page_rolls_back(self):
         run = self.run_day('receipt')
@@ -133,6 +136,91 @@ class EtaArchiveTests(unittest.TestCase):
             run._attempt(); run._attempt()
         self.assertNotEqual(run.state, 'done')
         self.assertEqual(run.item_count, 1)
+        self.assertEqual(len(run.checkpoint['windows']), 2)
+
+    def test_changed_receipt_count_recovers_without_losing_saved_rows(self):
+        run = self.run_day('receipt')
+        first = self.item(run, 'already-saved')
+        new_left = self.item(run, 'late-left')
+        new_right = self.item(run, 'late-right',
+                              api_stamp(day_bounds(run.report_date)[0] + timedelta(hours=13)))
+        with patch.object(type(run), '_request', side_effect=[
+                self.receipt_page([first], 2), self.receipt_page([new_left], 3),
+                self.receipt_page([first, new_left], 2), self.receipt_page([new_right], 1)]):
+            run._attempt()
+            original = self.env['ab_tax_eta_archive_receipt'].search([
+                ('config_id', '=', self.config.id), ('uuid', '=', 'already-saved')])
+            run._attempt()
+            self.assertEqual(run.state, 'partial')
+            self.assertFalse(run.completed_at)
+            run._attempt()
+            self.assertEqual(run.state, 'partial')
+            run._attempt()
+        self.assertEqual((run.state, run.item_count), ('done', 3))
+        self.assertEqual(original.id, self.env['ab_tax_eta_archive_receipt'].search([
+            ('config_id', '=', self.config.id), ('uuid', '=', 'already-saved')]).id)
+
+    def test_receipt_repartition_preserves_other_windows_and_coverage(self):
+        run = self.run_day('receipt')
+        start, end = day_bounds(run.report_date)
+        middle = start + timedelta(hours=12)
+        later = {'start': api_stamp(middle), 'end': api_stamp(end - TICK)}
+        run.checkpoint = {'basis': 'received', 'covered_until': api_stamp(start), 'windows': [
+            {'start': api_stamp(start), 'end': api_stamp(middle - TICK),
+             'page': 2, 'count': 100, 'total': 200}, later]}
+        with patch.object(type(run), '_request', return_value=self.receipt_page([], 201)):
+            run._attempt()
+        self.assertEqual(run.checkpoint['covered_until'], api_stamp(start))
+        self.assertEqual(run.checkpoint['windows'][-1], later)
+        self.assertEqual(len(run.checkpoint['windows']), 3)
+        a, b, _later = run.checkpoint['windows']
+        self.assertEqual(datetime.fromisoformat(a['end'].replace('Z', '+00:00')) + TICK,
+                         datetime.fromisoformat(b['start'].replace('Z', '+00:00')))
+
+    def test_receipt_no_results_on_page_two_repartitions_instead_of_completing(self):
+        from odoo.addons.ab_tax_eta_archive.models.eta_sync import EtaSearchNoResult
+        run = self.run_day('receipt')
+        with patch.object(type(run), '_request', side_effect=[
+                self.receipt_page([self.item(run, 'saved')], 2), EtaSearchNoResult()]):
+            run._attempt(); run._attempt()
+        self.assertEqual((run.state, run.item_count), ('partial', 1))
+        self.assertEqual(len(run.checkpoint['windows']), 2)
+        self.assertFalse(run.completed_at)
+
+    def test_inconsistent_millisecond_preserves_checkpoint_and_reports_failure(self):
+        run = self.run_day('receipt')
+        stamp = api_stamp(day_bounds(run.report_date)[0])
+        original = {'basis': 'received', 'windows': [
+            {'start': stamp, 'end': stamp, 'page': 2, 'count': 1, 'total': 2}]}
+        run.checkpoint = original
+        with patch.object(type(run), '_request', return_value=self.receipt_page([], 3)):
+            self.assertFalse(run._attempt())
+        self.assertEqual(run.checkpoint, original)
+        self.assertIn('one millisecond', run.error_message)
+        self.assertNotEqual(run.state, 'done')
+
+    def test_last_fifteen_sent_receipt_days_recover_existing_page_two_checkpoints(self):
+        model = self.env['ab_tax_eta_archive_receipt']
+        for age in range(1, 16):
+            run = self.run_day('receipt', age=age)
+            start, end = day_bounds(run.report_date)
+            old = [self.item(run, f'day-{age}-{n}') for n in range(100)]
+            model.create([model._eta_values(item, 'sent', self.config) for item in old])
+            run.write({'state': 'partial', 'item_count': 100,
+                       'error_message': 'ETA receipt count changed while reading the result pages.',
+                       'checkpoint': {'basis': 'received', 'windows': [{
+                           'start': api_stamp(start), 'end': api_stamp(end - TICK),
+                           'page': 2, 'size': 100, 'count': 100, 'total': 200,
+                           'uuids': [item['uuid'] for item in old]}]}})
+            late = [self.item(run, f'day-{age}-{n}', api_stamp(start + timedelta(hours=13)))
+                    for n in range(100, 201)]
+            with patch.object(type(run), '_request', side_effect=[
+                    self.receipt_page([], 201), self.receipt_page(old, 100),
+                    self.receipt_page(late[:100], 101), self.receipt_page(late[100:], 101)]):
+                for _step in range(4):
+                    run._attempt()
+            self.assertEqual((run.state, run.item_count), ('done', 201), run.report_date)
+        self.assertEqual(model.search_count([('config_id', '=', self.config.id)]), 15 * 201)
 
     def test_split_window_boundaries_and_independent_progress(self):
         run = self.run_day('receipt')

@@ -1,6 +1,6 @@
 # ETA archive review — 2 December 2026
 
-Current implementation: **19.0.1.1.4**. The earlier review below describes prior
+Current implementation: **19.0.1.1.5**. The earlier review below describes prior
 versions; this section supersedes its scheduling and completeness claims.
 
 ## Confirmed paths and fixes
@@ -17,6 +17,25 @@ versions; this section supersedes its scheduling and completeness claims.
 | Dashboard | Issue-date financial amounts retain currency separation; latest category revision counters | Obsolete sent revisions previously inflated current delivery counts. Partial retrievals with errors now contribute to the error indicator. Reader readiness uses a protected-field presence aggregate restricted by the caller's visible-record subquery; JSON contents are never returned. Raw fields retain their access groups. No day-level delivered flag is inferred from one file. |
 
 ## Daily contract and coverage
+
+The reported `page=2 saved=100` count-change error exposed a receipt recovery
+gap: subsequent retries compared the same page against the same obsolete total,
+so a changed upstream result could keep a submission day incomplete indefinitely.
+Version 1.1.5 replaces only that inconsistent window with two contiguous child
+windows, replayed from their first pages using the existing unique-UUID upserts.
+The same recovery applies to overlapping UUIDs, impossible/empty later pages,
+and documented no-results responses after page one. Prior saved rows, completed
+coverage and other queued windows are retained. Parent page/count/total metadata
+stays in the pending checkpoint for diagnosis; UUID payloads are not duplicated
+at each split depth. Completion still requires all child windows to finish.
+At the smallest supported millisecond, inconsistency retains its checkpoint and
+a visible retryable error instead of splitting forever or claiming empty data.
+
+This uses the SDK's existing date filters and numeric pagination; no snapshot
+token, new endpoint or stable-total guarantee is assumed. The standard cron
+queue recovers existing failed sent-receipt tasks, including the last 15 days,
+after deployment. No bulk checkpoint/date reset is required. These local tests
+do not establish the actual completion or totals of the production archive.
 
 The categories are received invoices, sent invoices, sent receipts and received
 receipts. Generate/send one file per **nonempty, complete** category. A confirmed
@@ -119,10 +138,10 @@ the server. No production upgrade or live ETA/Telegram request was performed.
 
 ## Validation — final code
 
-- `eta_review_20261125`: **69/69 passed**, including Arabic runtime labels,
+- `eta_review_20261125`: **74/74 passed**, including Arabic runtime labels,
   Reader dashboard access and denied secret reads/manual writes. web_progress
   is installed here, proving coexistence.
-- `eta_review_clean_20261202`: **68 passed, one skipped** (Arabic language is not
+- `eta_review_clean_20261202`: **73 passed, one skipped** (Arabic language is not
   installed). web_progress is absent, asserted by the suite. A dedicated addon
   path exposes only this module and standard Odoo addons; using the full custom
   addon path instead would auto-install web_progress because its own manifest
@@ -147,6 +166,10 @@ the server. No production upgrade or live ETA/Telegram request was performed.
   preparing/expired/corrupt/duplicate packages; manual/cron exclusion; unchanged
   row count with new revision; long Telegram cooldown and independent delivery;
   financial NaN/invalid-value rejection and formula escaping.
+- Fifteen sent-receipt days with existing page-two checkpoints (100 saved rows,
+  old total 200, new total 201) each finish with 201 unique rows after bounded
+  window repartition. Separate tests preserve unaffected windows/coverage and
+  fail safely when a single-millisecond window remains inconsistent.
 - Python AST/XML parsing, Babel PO format checks and `git diff --check` passed.
   Tests remain outside the runtime addon; HTTP is mocked and unmocked outbound
   requests fail tests. Logs/POT/filestores/junctions are ignored QA artifacts.

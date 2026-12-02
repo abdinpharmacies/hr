@@ -174,6 +174,34 @@ class EtaRetrieval(models.Model):
         return '%s/%s page=%s saved=%s' % (
             win['start'], win['end'], win.get('page', 1), win.get('count', 0))
 
+    def _repartition_receipt_window(self, checkpoint, left, right, message, observed_total=None):
+        """Retain saved rows and the abandoned page checkpoint; replay child ranges."""
+        if right - left < TICK:
+            # There is no smaller supported range. Keep this checkpoint intact
+            # and report the inconsistency instead of pretending it is empty.
+            raise ValidationError(_(
+                'ETA receipt results remain inconsistent within one millisecond. Retry this retrieval after ETA stabilizes.'))
+        windows = checkpoint['windows']
+        parent = copy.deepcopy(windows[0])
+        # Archived UUIDs remain in document rows; do not duplicate thousands of
+        # IDs at every split depth in the diagnostic history.
+        parent['saved_uuid_count'] = len(parent.pop('uuids', []))
+        first, second = split_interval(left, right)
+        checkpoint.setdefault('repartitions', []).append({
+            'checkpoint': parent, 'reason': message, 'observed_total': observed_total,
+            'at': fields.Datetime.to_string(fields.Datetime.now()),
+        })
+        windows[:1] = [{'start': api_stamp(a), 'end': api_stamp(b)} for a, b in (first, second)]
+        # This replaces only the inconsistent window, not prior coverage or
+        # other queued windows. Upserts retain UUID idempotency during replay.
+        self.write({'checkpoint': checkpoint, 'last_error': message,
+                    'next_receipt_window_at': left.replace(tzinfo=None)})
+        _logger.warning('ETA receipt window repartitioned config=%s day=%s direction=%s '
+                        'window=%s/%s page=%s previous_total=%s observed_total=%s saved=%s',
+                        self.config_id.id, self.report_date, self.direction,
+                        parent['start'], parent['end'], parent.get('page', 1),
+                        parent.get('total'), observed_total, self.item_count)
+
     def _retrieve(self, auth_cache=None):
         self.ensure_one()
         start, full_end = day_bounds(self.report_date)
@@ -245,15 +273,24 @@ class EtaRetrieval(models.Model):
                 if total >= ETA_MAX_RECEIPTS_PER_SEARCH:
                     raise EtaSearchLimit()
                 if win.get('total', total) != total:
-                    raise ValidationError(_('ETA receipt count changed while reading the result pages.'))
+                    self._repartition_receipt_window(
+                        checkpoint, left, right,
+                        _('ETA receipt count changed while reading the result pages.'), total)
+                    return None
                 win.update(total=total, size=size)
                 count = win.get('count', 0) + len(page)
                 if count > total or (not page and count != total):
-                    raise ValidationError(_('ETA receipt page count does not match the reported total.'))
+                    self._repartition_receipt_window(
+                        checkpoint, left, right,
+                        _('ETA receipt page count does not match the reported total.'), total)
+                    return None
                 finished = count == total
         except EtaSearchNoResult:
             if win.get('page', 1) != 1:
-                raise ValidationError(_('ETA receipt count changed while reading the result pages.'))
+                self._repartition_receipt_window(
+                    checkpoint, left, right,
+                    _('ETA receipt count changed while reading the result pages.'), 0)
+                return None
             page, finished = [], True
         except EtaSearchLimit:
             first, second = split_interval(left, right)
@@ -271,6 +308,11 @@ class EtaRetrieval(models.Model):
                 raise ValidationError(_('ETA returned a document outside the requested Cairo date.'))
             uuid = values['uuid']
             if uuid in values_by_uuid or (self.kind == 'receipt' and uuid in seen):
+                if self.kind == 'receipt':
+                    self._repartition_receipt_window(
+                        checkpoint, left, right,
+                        _('ETA returned duplicate document UUIDs for one retrieval.'))
+                    return None
                 raise ValidationError(_('ETA returned duplicate document UUIDs for one retrieval.'))
             values_by_uuid[uuid] = values
         existing = model.search(fields.Domain([('config_id', '=', self.config_id.id),

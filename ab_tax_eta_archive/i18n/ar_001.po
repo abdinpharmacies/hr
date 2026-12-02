@@ -1642,3 +1642,13 @@ msgstr "القيمة المالية الواردة من الضرائب مفقو�
 #: code:addons/ab_tax_eta_archive/models/eta_export.py:0
 msgid "ETA financial amount is not finite."
 msgstr "القيمة المالية الواردة من الضرائب ليست رقمًا محدودًا."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_retrieval.py:0
+msgid ""
+"ETA receipt results remain inconsistent within one millisecond. Retry this "
+"retrieval after ETA stabilizes."
+msgstr ""
+"نتائج إيصالات الضرائب ما زالت غير متسقة داخل جزء من الألف من الثانية. أعد "
+"محاولة الاسترجاع بعد استقرار بيانات الضرائب."

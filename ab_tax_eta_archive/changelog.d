@@ -1,5 +1,26 @@
 Current changes before commit:
 
+- Recover receipt searches whose total count changes between pages, repeats UUIDs, or loses a later page. Split only the inconsistent window into contiguous child ranges and replay them idempotently instead of retrying the obsolete page forever.
+- Retain saved documents, completed coverage and unrelated queued windows; keep parent pagination metadata in the pending checkpoint and concise logs. Do not call an inconsistent or partially replayed window complete.
+- Keep the exact checkpoint and a translated recoverable error when the smallest millisecond range remains inconsistent. Existing last-15-day sent-receipt page-two failures recover through the ordinary queue without a global reset or date change.
+- Bump version to 19.0.1.1.5 and append the minimum-window error to both Arabic catalogs using the exported POT.
+
+Files changed:
+
+- ab_tax_eta_archive/__manifest__.py
+- ab_tax_eta_archive/changelog.d
+- ab_tax_eta_archive/i18n/ar.po
+- ab_tax_eta_archive/i18n/ar_001.po
+- ab_tax_eta_archive/models/eta_retrieval.py
+
+Validation (2026-12-02 receipt pagination recovery):
+
+- 74 tests passed with the optional progress addon installed; 73 passed and the unavailable Arabic runtime check skipped without it. Fifteen sent-receipt dates each recovered from page=2/saved=100 to 201 unique rows without deleting saved documents.
+- Count-change, duplicate-page, disappearing-page, contiguous-window/coverage preservation and minimum-interval regressions passed. Targeted upgrade, preserved fixtures and Python/XML/Babel checks passed; ETA and Telegram remained mocked.
+
+36534487 - yahyazakaria22 - 2026-12-02
+fix: avoid ETA detail-state JSON backfill during upgrade
+
 - Fix production upgrade MemoryError caused by the new stored detail-state backfill. Keep invoice/receipt detail states nonstored; compute badges from matching IDs without loading archived JSON.
 - Count ready details for Readers using a database aggregate scoped by the caller's ACLs and record rules. Retain raw-data field restrictions without any new stored column or backfill.
 - Depend on write_date for badge invalidation, avoiding ORM prefetch of large detail_json dependencies while reflecting same-second updates.

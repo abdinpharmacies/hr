@@ -7,6 +7,8 @@ from babel.messages.pofile import read_po
 root = Path(__file__).resolve().parents[2] / 'ab_tax_eta_archive/i18n'
 pot = polib.pofile(str(Path(__file__).with_name('ab_tax_eta_archive.pot')))
 translations = {
+    'ETA receipt results remain inconsistent within one millisecond. Retry this retrieval after ETA stabilizes.':
+        'نتائج إيصالات الضرائب ما زالت غير متسقة داخل جزء من الألف من الثانية. أعد محاولة الاسترجاع بعد استقرار بيانات الضرائب.',
     'Detail Raw Json': 'بيانات التفاصيل الأصلية بصيغة JSON',
     'Telegram Retry At': 'موعد إعادة محاولة الإرسال إلى تيليجرام',
     'ETA financial amount is missing or invalid.': 'القيمة المالية الواردة من الضرائب مفقودة أو غير صالحة.',
