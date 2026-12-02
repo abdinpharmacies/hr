@@ -20,6 +20,9 @@ class Replica(models.Model):
         '(transfer_api_user_id) WHERE active AND transfer_api_user_id IS NOT NULL',
         'Assign a dedicated transfer API user to each active replica.')
 
+    def _inventory_api_user_domain(self, user):
+        return super()._inventory_api_user_domain(user) | fields.Domain('transfer_api_user_id', '=', user.id)
+
 
 def _retain_transfer_movements(records):
     if records:
@@ -110,7 +113,7 @@ class Transfer(models.Model):
             if (user.active and user.has_group('ab_central_sync.group_inventory_writer')
                     and user.has_group('ab_central_transfer.group_' + role)
                     and store.company_id in user.company_ids):
-                peers |= eligible & replica._sync_stores() & user.inventory_store_ids
+                peers |= eligible & user._central_inventory_stores(replica)
         return peers
 
     def _summary(self):
@@ -190,7 +193,7 @@ class Transfer(models.Model):
     def _check_product(self, store, product):
         process = self.env['ab_inventory_process']
         process._store_package(store, product)
-        if (not product.active or product.is_service or self.env['ab_inventory'].search_count([
+        if (not product.active or product.is_service or not store.sudo().live_replica_id and self.env['ab_inventory'].search_count([
                 ('store_id', '=', store.id), ('source_id.product_id', '=', product.id),
                 ('native_source_unit_id', '=', False)], limit=1)):
             raise ValidationError(_('This product is unavailable for transfer in one of the branches.'))

@@ -1,14 +1,14 @@
-Current changes before commit:
+# ab_central_transfer
 
-- Store transfer requests, shipments and receipt history on central. Authenticate branch operations and post each batch movement once through the locked native ledger.
-- Return up to 40 catalog products for the transfer picker and use the product catalog's name, code and barcode lookup for typed searches.
+74e1fb34 | Hossam Elsheikh | 2026-12-02 | ab_central_transfer: Require rollout readiness for transfer partners
 
-- Offer newly activated transfer partners after their branch has acknowledged its opening stock.
+- Required ready transfer partners.
 
 Files changed:
 
 - ab_central_transfer/__init__.py
 - ab_central_transfer/__manifest__.py
+- ab_central_transfer/changelog.d
 - ab_central_transfer/controllers/__init__.py
 - ab_central_transfer/controllers/transfer.py
 - ab_central_transfer/i18n/ar.po
@@ -18,4 +18,14 @@ Files changed:
 - ab_central_transfer/security/groups.xml
 - ab_central_transfer/security/ir.model.access.csv
 - ab_central_transfer/views/replica.xml
+
+Current changes before commit:
+
+- Authorize transfer calls and eligible partner stores through the replica sales-store scope.
+- Include posted central batches in transfers for live stores.
+
+Files changed:
+
 - ab_central_transfer/changelog.d
+- ab_central_transfer/controllers/transfer.py
+- ab_central_transfer/models/transfer.py

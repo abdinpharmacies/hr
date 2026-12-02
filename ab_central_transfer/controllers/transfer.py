@@ -29,8 +29,8 @@ class TransferTransport(http.Controller):
                                 env['ab_central_sync_operation']._param('role') != 'central'):
                             raise AccessError('Unavailable')
                         replicas = env['ab_replica_db']
-                        user = replicas._authenticate_inventory_key(request.httprequest.headers.get('Authorization'))
-                        replica, stores, _info = replicas._inventory_connection(user, serial, origin, include_details=False)
+                        replica, user, scope = replicas._authenticate_inventory_key(request.httprequest.headers.get('Authorization'), serial)
+                        replica, stores, _info = replica._inventory_connection(user, serial, origin, include_details=False, authorized_stores=scope)
                         store = stores.filtered(lambda s: s.code == body['store'])
                         if len(store) != 1 or replica.transfer_api_user_id != user or store.native_ledger_origin != origin:
                             raise AccessError('Unavailable')
