@@ -1684,3 +1684,26 @@ msgid ""
 msgstr ""
 "رفضت مصلحة الضرائب صفحة إيصالات لاحقة قرب حد النتائج. ستتم إعادة المحاولة "
 "بنطاقات زمنية أضيقة. تفاصيل خطأ مصلحة الضرائب: %s"
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_retrieval.py:0
+msgid "Choose a recent receipt submission day on an active connection."
+msgstr "اختر يوم تقديم إيصالات حديثًا لاتصال نشط."
+
+#. module: ab_tax_eta_archive
+#: model_terms:ir.ui.view,arch_db:ab_tax_eta_archive.view_eta_sync_form
+msgid "Fetch Day Again"
+msgstr "إعادة جلب اليوم"
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_retrieval.py:0
+msgid "Retrieval is busy. Try again after the current step."
+msgstr "الاسترجاع جارٍ. أعد المحاولة بعد انتهاء الخطوة الحالية."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_retrieval.py:0
+msgid "The receipt day is queued for a full search."
+msgstr "تمت جدولة بحث كامل عن إيصالات اليوم المحدد."

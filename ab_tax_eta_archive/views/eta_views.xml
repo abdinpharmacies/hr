@@ -278,6 +278,7 @@
             <form string="ETA Retrieval" create="0" delete="0" edit="0">
                 <header>
                     <button name="action_retry" type="object" string="Retry" groups="ab_tax_eta_archive.group_eta_manager"/>
+                    <button name="action_fetch_day_again" type="object" string="Fetch Day Again" invisible="kind != 'receipt'" groups="ab_tax_eta_archive.group_eta_manager"/>
                 </header>
                 <sheet>
                     <group>

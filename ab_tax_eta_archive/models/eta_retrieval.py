@@ -86,6 +86,29 @@ class EtaRetrieval(models.Model):
                                       eta_retrieval_deadline=time.monotonic() + 25)._attempt()
         return result is not False, result is not False
 
+    def action_fetch_day_again(self):
+        self.ensure_one()
+        self.check_access('write')
+        if not self.try_lock_for_update():
+            raise UserError(_('Retrieval is busy. Try again after the current step.'))
+        self.invalidate_recordset()
+        today = datetime.now(CAIRO).date()
+        if (self.kind != 'receipt' or not self.config_id.active or
+                not max(self.config_id.start_date, today - timedelta(days=ETA_RECEIPT_SEARCH_DAYS))
+                <= self.report_date < today):
+            raise UserError(_('Choose a recent receipt submission day on an active connection.'))
+        previous = self.checkpoint or {}
+        if not previous.get('manual_rescan'):
+            start, _end = day_bounds(self.report_date)
+            self.write({'checkpoint': {'basis': 'received', 'manual_rescan': True,
+                                       'covered_until': api_stamp(start), 'previous': previous},
+                        'state': 'partial', 'completed_at': False, 'error_message': False,
+                        'next_receipt_window_at': start.replace(tzinfo=None)})
+        self.env.ref('ab_tax_eta_archive.cron_eta_sync_receipts')._trigger()
+        return {'type': 'ir.actions.client', 'tag': 'display_notification',
+                'params': {'message': _('The receipt day is queued for a full search.'),
+                           'type': 'info', 'next': {'type': 'ir.actions.client', 'tag': 'reload'}}}
+
     def action_retry(self):
         self.check_access('write')
         for run in self:

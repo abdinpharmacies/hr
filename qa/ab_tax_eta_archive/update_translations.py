@@ -7,6 +7,10 @@ from babel.messages.pofile import read_po
 root = Path(__file__).resolve().parents[2] / 'ab_tax_eta_archive/i18n'
 pot = polib.pofile(str(Path(__file__).with_name('ab_tax_eta_archive.pot')))
 translations = {
+    'Fetch Day Again': 'إعادة جلب اليوم',
+    'Retrieval is busy. Try again after the current step.': 'الاسترجاع جارٍ. أعد المحاولة بعد انتهاء الخطوة الحالية.',
+    'Choose a recent receipt submission day on an active connection.': 'اختر يوم تقديم إيصالات حديثًا لاتصال نشط.',
+    'The receipt day is queued for a full search.': 'تمت جدولة بحث كامل عن إيصالات اليوم المحدد.',
     'ETA receipt checkpoint passed the reported final page.':
         '\u062a\u062c\u0627\u0648\u0632\u062a \u0646\u0642\u0637\u0629 \u0627\u0633\u062a\u0626\u0646\u0627\u0641 \u0625\u064a\u0635\u0627\u0644\u0627\u062a \u0627\u0644\u0636\u0631\u0627\u0626\u0628 \u0622\u062e\u0631 \u0635\u0641\u062d\u0629 \u0645\u0639\u0644\u0646\u0629.',
     'ETA receipt page count does not match the reported final page.':

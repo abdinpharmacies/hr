@@ -1,5 +1,12 @@
 Current changes before commit:
 
+- Managers can queue a full search for one recent receipt submission day, preserving archived UUIDs and the previous checkpoint during replay. Repeated clicks keep the active replay position.
+
+Files changed: __manifest__.py, models/eta_retrieval.py, views/eta_views.xml, i18n/ar.po, i18n/ar_001.po, changelog.d and receipt integration QA.
+
+ec9d1a89 - yahyazakaria22 - 2026-12-02
+fix: recover incomplete ETA receipt pagination
+
 - Use ETA's documented `metadata.totalPages` alongside `totalCount` to detect short final pages and avoid requesting pages past the declared end. Repartition inconsistent date ranges without losing saved records.
 - Recover legacy page=31/saved=2929 cursors that have no pagination metadata using their stored count/page size, or a bounded near-cap HTTP 400 fallback. Preserve the sanitized ETA diagnostic/correlation ID in `last_error`; leave unrelated 400 failures visible.
 - Add regression coverage for both page-31 recovery paths, full child-window completion, short final pages and first-page 400 visibility. Bump module version to 19.0.1.1.6; export the POT and update both Arabic catalogs.

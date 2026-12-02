@@ -105,6 +105,20 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertEqual(run.state, 'done')
         self.assertEqual(run.item_count, 25)
 
+    def test_manual_full_receipt_day_replays_and_adds_missing_uuid(self):
+        run = self.run_day('receipt')
+        first, extra = self.item(run, 'existing'), self.item(run, 'missing')
+        with patch.object(type(run), '_request', side_effect=[
+                self.receipt_page([first], 2), self.receipt_page([first, extra], 2)]):
+            run._attempt()
+            previous = copy.deepcopy(run.checkpoint)
+            run.action_fetch_day_again()
+            self.assertEqual(run.checkpoint['previous'], previous)
+            run.action_fetch_day_again()
+            self.assertEqual(run.checkpoint['previous'], previous)
+            run._attempt()
+        self.assertEqual((run.state, run.item_count), ('done', 2))
+
     def test_receipt_pages_resume_without_probe(self):
         run = self.run_day('receipt')
         with patch.object(type(run), '_request', side_effect=[
