@@ -4,7 +4,7 @@ import math
 import re
 from copy import deepcopy
 from functools import partial
-from odoo import _, models, fields, api
+from odoo import _, models, fields, api, Command
 from odoo.exceptions import UserError
 from odoo.tools import SQL, config
 from odoo.addons.ab_odoo_connect import OdooConnectionSingleton
@@ -117,7 +117,6 @@ class OdooReplication(models.AbstractModel):
     _name = 'ab_odoo_replication'
     _description = 'ab_odoo_replication'
 
-    _group_xml_ids = []
     _sql_only_replication_models = frozenset({'res.partner', 'res.users'})
     _odoo_15_chatter_position_map = {
         'normal': 'bottom',
@@ -214,7 +213,6 @@ class OdooReplication(models.AbstractModel):
             'missing_many2one_flds', 'fld__type_rel_dict', 'source_major_version',
         )
         previous_share = {name: getattr(self.ReplShare, name) for name in share_fields}
-        previous_groups = list(self._group_xml_ids)
         try:
             return self.with_context(_replication_commit=commit)._replicate_model(
                 model_name, limit, commit, extra_fields, replicate_all, extra_domain,
@@ -222,7 +220,6 @@ class OdooReplication(models.AbstractModel):
         finally:
             for name, value in previous_share.items():
                 setattr(self.ReplShare, name, value)
-            self._group_xml_ids[:] = previous_groups
 
     def _replicate_model(self, model_name, limit, commit, extra_fields,
                          replicate_all, extra_domain):
@@ -267,13 +264,10 @@ class OdooReplication(models.AbstractModel):
 
         parts = math.ceil(server_updates_count / float(limit)) if limit else 1
 
-        # used for many2many groups_id
+        group_matches = ()
         if model_name == 'res.users' and extra_fields and (
                 'groups_id' in extra_fields or 'group_ids' in extra_fields):
-            # refresh group cache per run
-            self._group_xml_ids.clear()
-            group_xml_ids = self.get_matching_xml_gid_list()
-            self._group_xml_ids.extend(group_xml_ids)
+            group_matches = self.get_matching_xml_gid_list()
 
         # تجهيز الفيلدز المشتركة بين repldb و remotedb
         repldb_flds__name_type_rel = self._get_repldb_flds__name_type_rel()
@@ -383,7 +377,7 @@ class OdooReplication(models.AbstractModel):
                 if model_name == 'res.users':
                     self._replicate_password(rec)
 
-                self._replicate_extra_fields(extra_fields, rec)
+                self._replicate_extra_fields(extra_fields, rec, group_matches)
 
             self._finalize_force_id_batch(model, force_id_changes)
 
@@ -905,12 +899,12 @@ class OdooReplication(models.AbstractModel):
                 deepcopy(dict(self.env.context)), model._name, deepcopy(pending),
             ))
 
-    def _replicate_extra_fields(self, extra_fields, rec):
+    def _replicate_extra_fields(self, extra_fields, rec, group_matches=()):
         for fld, ttype in extra_fields.items():
             if ttype == 'binary':
                 self._replicate_binary_field(fld, rec)
             elif ttype == 'many2many':
-                self._replicate_many2many_field(fld, rec)
+                self._replicate_many2many_field(fld, rec, group_matches)
 
     def _replicate_binary_field(self, fld, rec):
         model_name = self.ReplShare.model_name
@@ -949,7 +943,7 @@ class OdooReplication(models.AbstractModel):
         existing = model.search([('id', 'in', ids_list)])
         return existing.ids
 
-    def _replicate_many2many_field(self, fld, rec):
+    def _replicate_many2many_field(self, fld, rec, group_matches=()):
         try:
             model_name = self.ReplShare.model_name
 
@@ -959,17 +953,33 @@ class OdooReplication(models.AbstractModel):
             other_ids = rec.get(fld)
 
             if model_name == 'res.users' and fld in ('groups_id', 'group_ids'):
-                if rec_id > 5:
-                    # {group['module']}.{group['name']} --> base.group_user, ab_hr.group_basic_data, ... etc
-                    other_xml_ids = [self.env.ref(f"{group['module']}.{group['name']}").id
-                                     for group in self._group_xml_ids
-                                     if group['res_id'] in other_ids]
+                # A missing group list is not an instruction to remove memberships.
+                if rec_id <= 5 or not group_matches or not isinstance(other_ids, (list, tuple)):
+                    return
+                if any(type(group_id) is not int or group_id <= 0 for group_id in other_ids):
+                    return
+                user = model.browse(rec_id).exists()
+                if not user:
+                    return
 
-                    # todo: do group remove if the 'replica group' match 'main group'
-                    if fld == 'groups_id':
-                        model.search([('id', '=', rec_id)]).write({'group_ids': [(4, gid) for gid in other_xml_ids]})
-                    if fld == 'group_ids':
-                        model.search([('id', '=', rec_id)]).write({'group_ids': [(6, 0, other_xml_ids)]})
+                source_ids = set(other_ids)
+                desired_ids = {
+                    group['local_id'] for group in group_matches
+                    if group['res_id'] in source_ids
+                }
+                to_add = desired_ids
+                to_remove = set()
+                if fld == 'group_ids':
+                    # Only memberships shared by XML ID are managed by the source.
+                    shared_ids = {group['local_id'] for group in group_matches}
+                    current_ids = set(user.group_ids.ids)
+                    to_add = desired_ids - current_ids
+                    to_remove = (current_ids & shared_ids) - desired_ids
+
+                commands = [Command.unlink(group_id) for group_id in sorted(to_remove)]
+                commands += [Command.link(group_id) for group_id in sorted(to_add)]
+                if commands:
+                    user.write({'group_ids': commands})
 
             else:
                 related_model = model._fields[fld].comodel_name
@@ -1184,7 +1194,7 @@ class OdooReplication(models.AbstractModel):
         Get a list of ir.model.data records (from the remote server)
         that correspond to the groups existing on the replica.
 
-        Returns a list of dicts: [{'module': ..., 'name': ..., 'res_id': ...}, ...]
+        Each match contains the source group ID (res_id) and replica group ID (local_id).
         """
         conn = self.ReplShare.conn
 
@@ -1201,8 +1211,7 @@ class OdooReplication(models.AbstractModel):
         if not local_xml_ids:
             return []
 
-        # Build a set of (module, name) pairs that we actually care about
-        local_pairs = {(rec.module, rec.name) for rec in local_xml_ids}
+        local_ids_by_xml_id = {(rec.module, rec.name): rec.res_id for rec in local_xml_ids}
 
         # 2) Read remote ir.model.data for res.groups in batches
         remote_domain = [('model', '=', 'res.groups')]
@@ -1230,8 +1239,9 @@ class OdooReplication(models.AbstractModel):
 
             # Keep only records whose (module, name) exist locally
             for rec in batch:
-                if (rec.get('module'), rec.get('name')) in local_pairs:
-                    matched.append(rec)
+                local_id = local_ids_by_xml_id.get((rec['module'], rec['name']))
+                if local_id:
+                    matched.append({**rec, 'local_id': local_id})
 
             offset += limit
 
