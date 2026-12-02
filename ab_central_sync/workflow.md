@@ -218,3 +218,33 @@ Upgrade Central Synchronization on central and Branch Synchronization on each br
 3. Select the prepared entries and choose **Validate openings**. Review issues by store. Central verifies each selected posted line, its corresponding saved movement, batch identity, cost, expiry, recorded conversion and physical quantity. Expired batches cannot enter the sellable opening. Resolve them before activation. Use **Reset check-in** only on an unactivated store after resolving an incorrect branch identity. A new report requires review if the cutoff changed.
 4. Choose **Activate branches** while trading remains frozen. Each validated store commits independently. Central annotates its existing movement IDs with native reference quantities and assigns the cutoff journal serial. Sales units come from the product catalog and physical conversion comes from each batch. Repeating the action skips activated stores. Existing pilot ledgers retain their own setup.
 5. Leave the branch scheduler running. It replaces the store cache from a full central snapshot, validates selling units, and compares physical quantities for every product and batch. Missing products, inconsistent units and unexpected quantities block readiness. The branch records the verification together with the cache. On the next check-in central compares the branch acknowledgment with the approved opening. Reopen a store only when it shows **Ready**. If delivery is interrupted, the scheduler retries. The store’s old branch cache and the legacy seed scripts are unnecessary as opening evidence.
+
+## Fresh branches with centrally seeded stock
+
+Upgrade `ab_central_sync` on central and `ab_branch_sync` on the branch and restart their Odoo workers. The branch needs its replicated store and product catalog and the usual central connection settings. Complete the central seed before connecting the fresh branch. Keep stock posting for the participating stores paused until they reach **Ready**.
+
+The trusted seed job can call `env['ab_inventory_rollout'].with_company(store.company_id)._finish_fresh_seed(store, balances)` in its central transaction after posting all movements. Pass the seed input's expected positive balances as triples of product code, central source ID and whole physical units. An explicit empty list certifies an empty store. The method compares posted movements to the supplied counts and binds the completion record to the unique active replica assigned to the store. Each saved movement needs its own source document reference within the store and a batch with a recorded unit conversion. A partial seed, a pending movement, or a previously enrolled store blocks new enrollment.
+
+For stock already seeded, supply the same counts in a private JSON manifest outside Git. Use the intended central database name and its actual `database.uuid`. For example:
+
+```json
+{
+  "database": "central_db",
+  "database_uuid": "<central database.uuid>",
+  "stores": {
+    "29": [["T500", 12345, 15]],
+    "30": []
+  }
+}
+```
+
+From the migrate worktree, run the bulk check in a dedicated central Odoo shell. Substitute your executable, config, database and manifest paths.
+
+```sh
+INVENTORY_SEED_MANIFEST=/private/openings.json \
+  odoo-bin shell -c /etc/odoo/central.conf -d central_db --no-http < tools/finalize_inventory_seed.py
+INVENTORY_SEED_MANIFEST=/private/openings.json INVENTORY_SEED_APPLY=1 \
+  odoo-bin shell -c /etc/odoo/central.conf -d central_db --no-http < tools/finalize_inventory_seed.py
+```
+
+One manifest can cover all completed stores. Omit stores still loading. Run the same manifest again to retry. Each fresh branch can now use **Connect to Central**. The authenticated writer claims only stores assigned to its replica and account. Central rechecks the seed, opens the ledger at serial zero and waits for the full snapshot acknowledgment. The branch retry job completes the handshake. A store with a previous cutoff report, conflicting identity or an active ledger keeps its existing enrollment workflow.

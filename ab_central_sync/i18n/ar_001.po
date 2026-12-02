@@ -1840,3 +1840,53 @@ msgstr "عالج تعارض هوية الفرع قبل التفعيل."
 #: code:addons/ab_central_sync/models/rollout.py:0
 msgid "Retry busy stores: %s"
 msgstr "أعد المحاولة للمتاجر المشغولة: %s"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Invalid seed balances."
+msgstr "أرصدة التهيئة غير صالحة."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Invalid seed store."
+msgstr "فرع الرصيد الافتتاحي غير صالح."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Posted movements differ from the completed seed by product or batch."
+msgstr ""
+"تختلف الحركات المرحلة عن الرصيد الافتتاحي المعتمد على مستوى الصنف أو "
+"التشغيلة."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Review seed batch %s and its quantity and expiry."
+msgstr "راجع تشغيلة الرصيد الافتتاحي %s وكميتها وتاريخ صلاحيتها."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_inventory_rollout__seed_digest
+msgid "Seed Digest"
+msgstr "بصمة الرصيد الافتتاحي"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "The seed store must belong to one active replica."
+msgstr "يجب أن يتبع فرع الرصيد الافتتاحي نسخة فرعية نشطة واحدة."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "The store already has inventory enrollment history."
+msgstr "للفرع سجل سابق لربط المخزون."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/controllers/main.py:0
+#: code:addons/ab_central_sync/models/rollout.py:0
+msgid "Waiting for the fresh branch to download central stock."
+msgstr "بانتظار تحميل الفرع الجديد للمخزون من المركزي."

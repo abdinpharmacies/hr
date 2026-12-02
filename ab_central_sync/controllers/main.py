@@ -60,10 +60,17 @@ class CentralSync(http.Controller):
                     # Discovery also needs the still-pending stores for this authenticated replica.
                     scope = replica._sync_stores() & user._central_inventory_stores()
                     rows = env['ab_inventory_rollout'].search([('replica_id','=',replica.id),
-                        ('writer_id','=',user.id), ('store_id','in',scope.ids)])
+                        ('store_id','in',scope.ids), '|', ('writer_id','=',user.id),
+                        '&', ('writer_id','=',False), ('seed_digest','!=',False)])
                     reports = payload.get('rollout_reports', {})
                     info['rollouts'] = {}
                     errors = payload.get('rollout_errors', {})
+                    starts = payload.get('start_fresh', [])
+                    proofs = payload.get('fresh_proofs', {})
+                    if (not isinstance(starts, list) or not isinstance(proofs, dict)
+                            or (set(starts) | proofs.keys()) - set(rows.filtered('seed_digest').store_id.mapped('code'))
+                            or (starts or proofs) and action != 'rollout'):
+                        raise AccessError('Store unavailable')
                     if (not isinstance(reports, dict) or not isinstance(errors, dict)
                             or (reports.keys() | errors.keys()) - set(rows.store_id.mapped('code'))):
                         raise AccessError('Store unavailable')
@@ -81,11 +88,21 @@ class CentralSync(http.Controller):
                             if not isinstance(errors[code], str):
                                 raise ValueError()
                             row._update_status(issue=errors[code][:1000])
+                        if code in starts and row.state == 'waiting':
+                            try:
+                                with cr.savepoint():
+                                    row.with_company(row.store_id.company_id)._start_fresh(user, origin)
+                            except ValidationError as exc:
+                                row._update_status(issue=str(exc))
+                        if code in proofs:
+                            row._ack_fresh(origin, proofs[code])
+                        if code in reports and row.seed_digest:
+                            raise ValidationError(_('Waiting for the fresh branch to download central stock.'))
                         if code in reports:
                             entry = reports[code]
                             row._checkin(origin, entry['report'], entry.get('proof'))
-                        info['rollouts'][code] = {'state':row.state, 'ticket':row.ticket,
-                                                  'origin':row.origin,
+                        info['rollouts'][code] = {'state':row.state, 'ticket':row.ticket, 'fresh_seed':bool(row.seed_digest),
+                                                  'origin':row.origin, 'issue':row.issue,
                                                   'verified_digest':row.expected if row.state == 'ready' else False}
                     cr.commit()
                     return request.make_json_response(info)

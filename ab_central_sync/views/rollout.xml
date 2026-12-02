@@ -17,15 +17,15 @@
         <field name="model">ab_inventory_rollout</field>
         <field name="arch" type="xml">
             <form><header>
-                <button name="action_validate" type="object" string="Validate openings" invisible="state in ('snapshot','ready')"/>
-                <button name="action_activate" type="object" string="Activate branches" invisible="state != 'validated'"/>
+                <button name="action_validate" type="object" string="Validate openings" invisible="seed_digest or state in ('snapshot','ready')"/>
+                <button name="action_activate" type="object" string="Activate branches" invisible="seed_digest or state != 'validated'"/>
                 <button name="action_reset_checkin" type="object" string="Reset check-in" invisible="not conflicting_origin or state in ('snapshot','ready')"/>
                 <field name="state" widget="statusbar"/>
-            </header><sheet><group readonly="state in ('snapshot','ready')">
+            </header><sheet><field name="seed_digest" invisible="1"/><group readonly="seed_digest or state in ('snapshot','ready')">
                 <field name="store_id"/><field name="replica_id"/><field name="writer_id"/>
-                <field name="opening_ids" widget="many2many_tags" domain="[('store_id','=',store_id),('status','=','saved')]" options="{'no_create': True}"/>
-                <field name="empty_opening"/><field name="disposition"/>
-            </group><group><field name="origin"/><field name="conflicting_origin" invisible="not conflicting_origin"/><field name="report"/><field name="issue"/></group></sheet></form>
+                <field name="opening_ids" invisible="seed_digest" widget="many2many_tags" domain="[('store_id','=',store_id),('status','=','saved')]" options="{'no_create': True}"/>
+                <field name="empty_opening" invisible="seed_digest"/><field name="disposition" invisible="seed_digest"/>
+            </group><group><field name="origin"/><field name="conflicting_origin" invisible="not conflicting_origin"/><field name="report" invisible="seed_digest"/><field name="issue"/></group></sheet></form>
         </field>
     </record>
     <record id="rollout_action" model="ir.actions.act_window">
