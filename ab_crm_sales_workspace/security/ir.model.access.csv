@@ -21,3 +21,6 @@ access_contact_phone_agent,Contact phones,model_ab_crm_contact_phone,group_agent
 access_contact_phone_manager,Contact phones,model_ab_crm_contact_phone,ab_crm_core.group_manager,1,1,1,0
 access_contact_phone_admin,Contact phones,model_ab_crm_contact_phone,base.group_system,1,1,1,0
 access_pos_handoff_agent,CRM POS handoff,model_ab_crm_pos_handoff,group_agent,1,0,0,0
+
+access_workspace_summary,Chatter summary,model_ab_crm_workspace_summary,group_agent,1,0,0,0
+access_workspace_change,Chatter change,model_ab_crm_workspace_change,group_agent,1,0,0,0

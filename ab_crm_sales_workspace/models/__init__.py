@@ -14,3 +14,5 @@ from . import contact_phones
 from . import pos_handoff
 
 from . import invalidation
+
+from . import read_index

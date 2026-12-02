@@ -396,12 +396,16 @@ class Conversation(models.Model):
             self.env.context.get('ab_chatter_session_token')
         )
 
-    @cached_scope
+    @cached_scope(ignore_context=('ab_website_target', 'ab_website_channel_targets', 'ab_chatter_v2_serialization'))
     def _workspace_scope(self):
         self.ensure_one()
         self._authorize('read')
+        return self.browse()._workspace_branch_scope(self.branch_id)
+
+    @api.model
+    @cached_scope(ignore_context=('ab_website_target', 'ab_website_channel_targets', 'ab_chatter_v2_serialization'))
+    def _workspace_branch_scope(self, branch):
         session = self._workspace_actor()
-        branch = self.branch_id
         if branch.company_id != session.company_id:
             raise AccessError(_('The selected company or branch is not allowed.'))
         replica = branch.replica_id
@@ -1073,6 +1077,11 @@ class Conversation(models.Model):
             )
         return result
 
+    def _workspace_stream_unread(self, session):
+        counts = self.env['ab_crm_message']._read_group(
+            self._workspace_unread_domain(session), ['conversation_id'], ['__count'])
+        return {conversation.id: count for conversation, count in counts}
+
     def _workspace_updates_scope(self, target):
         self._workspace_scope()
         return self
@@ -1106,6 +1115,51 @@ class Conversation(models.Model):
         result['has_more_updates'] = len(new) == 50
         return result
 
+    def _workspace_serialize_messages(self, messages, send_code, send_reason):
+        self.ensure_one()
+        events = self.env['ab_crm_messaging_event'].search(
+            [('message_id', 'in', messages.ids), ('edit_payload', '=', False)]
+        )
+        timestamps = {event.message_id.id: event.provider_timestamp for event in events}
+        references = list(set(messages.mapped('reply_reference')) - {False, ''})
+        originals = self.env['ab_crm_message'].search([
+            ('conversation_id', '=', self.id),
+            ('provider_reference', 'in', references), ('reaction', '=', False),
+            ('chatter_event_ids', 'not any', [('event_key', '=like', 'reaction:%')]),
+        ], limit=50) if references else self.env['ab_crm_message']
+        quotes = {m.provider_reference: self._workspace_quote(m) for m in originals}
+        reactions = self._workspace_reactions(list(set(messages.mapped('provider_reference')) - {False, ''}))
+        return [
+                {
+                    'id': m.id,
+                    'correlation_id': message_correlation(m),
+                    'historical': m.historical,
+                    'body': '' if m._current_media() and m.body in ('Attachment', _('Attachment')) else m.body,
+                    'edited_at': (m.provider_edit_content or {}).get('date', False),
+                    'direction': m.direction,
+                    'location': m._location_data(),
+                    **m._display_status(),
+                    'timestamp': fields.Datetime.to_string(
+                        m.original_timestamp or timestamps.get(m.id) or m.create_date
+                    ),
+                    'phone': m.telegram_phone or '',
+                    'owned': m.telegram_contact_owned,
+                    'author': _('You') if m.direction == 'out' else self._customer_display_name(),
+                    'can_reply': bool(m.provider_reference) and not send_code,
+                    'actions': self._workspace_actions(m, send_reason),
+                    'quote': quotes.get(m.reply_reference, {'available': False}) if m.reply_reference else False,
+                    'reactions': [{'id': r.id, 'target_message_id': m.id, 'reaction': r.reaction, **r._display_status()}
+                                  for r in reactions if r.reaction and m.provider_reference and r.reply_reference == m.provider_reference],
+                    'is_reply': bool(m.reply_reference),
+                    'reaction': m.reaction or '',
+                    'media': [
+                        self._workspace_media(a)
+                        for a in m._current_media()
+                    ],
+                }
+                for m in messages
+            ]
+
     @request_cache
     def workspace_detail(
         self, before_id=False, after_id=False, query='', mark_read=False, message_ids=None, through_id=False
@@ -1138,10 +1192,6 @@ class Conversation(models.Model):
             .search(domain, limit=50, order='id asc' if after_id is not False else 'timeline_at desc, id desc')
             .sorted(lambda m: (m.timeline_at, m.id))
         )
-        events = self.env['ab_crm_messaging_event'].search(
-            [('message_id', 'in', messages.ids), ('edit_payload', '=', False)]
-        )
-        timestamps = {event.message_id.id: event.provider_timestamp for event in events}
         has_older = bool(
             messages
             and self.env['ab_crm_message'].search_count(
@@ -1150,17 +1200,17 @@ class Conversation(models.Model):
                 limit=1,
             )
         )
+        result = self._workspace_header(session, stores, send_code, send_reason)
+        result.update(messages=self._workspace_serialize_messages(messages, send_code, send_reason),
+                      has_older=has_older,
+                      message_cursor=max(messages.ids, default=after_id) if after_id is not False else self.env['ab_crm_message'].search([
+                          ('conversation_id', '=', self.id)], order='id desc', limit=1).id)
+        return result
+
+    def _workspace_header(self, session, stores, send_code, send_reason):
         first_unread_id, unread_count = self._workspace_unread_metadata(session)
         streams = self._workspace_streams()
-        stream_unread = {row['id']: row['unread'] for row in streams._workspace_inbox_rows(session)}
-        references = list(set(messages.mapped('reply_reference')) - {False, ''})
-        originals = self.env['ab_crm_message'].search([
-            ('conversation_id', '=', self.id),
-            ('provider_reference', 'in', references), ('reaction', '=', False),
-            ('chatter_event_ids', 'not any', [('event_key', '=like', 'reaction:%')]),
-        ], limit=50) if references else self.env['ab_crm_message']
-        quotes = {m.provider_reference: self._workspace_quote(m) for m in originals}
-        reactions = self._workspace_reactions(list(set(messages.mapped('provider_reference')) - {False, ''}))
+        stream_unread = streams._workspace_stream_unread(session)
         updated = self.env['ab_crm_message'].search([
             ('conversation_id', '=', self.id),
         ], order='write_date desc, id desc', limit=1)
@@ -1170,12 +1220,8 @@ class Conversation(models.Model):
         outgoing = self.env['ab_crm_message'].search([
             ('conversation_id', '=', self.id), ('direction', '=', 'out'),
         ], order='id desc', limit=1)
-        message_cursor = max(messages.ids, default=after_id) if after_id is not False else self.env['ab_crm_message'].search([
-            ('conversation_id', '=', self.id),
-        ], order='id desc', limit=1).id
         return {
             'id': self.id,
-            'message_cursor': message_cursor,
             'candidates': [],
             'can_send': not send_code,
             'send_reason_code': send_code or '',
@@ -1193,7 +1239,6 @@ class Conversation(models.Model):
             'last_update_at': fields.Datetime.to_string(updated.write_date),
             'last_incoming_at': fields.Datetime.to_string(self.messaging_last_inbound or incoming.create_date),
             'latest_outgoing_status': outgoing._display_status()['status'] if outgoing else '',
-            'has_older': has_older,
             'first_unread_message_id': first_unread_id,
             'unread_count': unread_count,
             'streams': [
@@ -1217,36 +1262,6 @@ class Conversation(models.Model):
             'owned': True,
             'provider': self.channel_id.provider,
             'stores': [{'id': r.id, 'name': r.name, 'code': r.code} for r in stores],
-            'messages': [
-                {
-                    'id': m.id,
-                    'correlation_id': message_correlation(m),
-                    'historical': m.historical,
-                    'body': '' if m._current_media() and m.body in ('Attachment', _('Attachment')) else m.body,
-                    'edited_at': (m.provider_edit_content or {}).get('date', False),
-                    'direction': m.direction,
-                    'location': m._location_data(),
-                    **m._display_status(),
-                    'timestamp': fields.Datetime.to_string(
-                        m.original_timestamp or timestamps.get(m.id) or m.create_date
-                    ),
-                    'phone': m.telegram_phone or '',
-                    'owned': m.telegram_contact_owned,
-                    'author': _('You') if m.direction == 'out' else self._customer_display_name(),
-                    'can_reply': bool(m.provider_reference) and not send_code,
-                    'actions': self._workspace_actions(m, send_reason),
-                    'quote': quotes.get(m.reply_reference, {'available': False}) if m.reply_reference else False,
-                    'reactions': [{'id': r.id, 'target_message_id': m.id, 'reaction': r.reaction, **r._display_status()}
-                                  for r in reactions if r.reaction and m.provider_reference and r.reply_reference == m.provider_reference],
-                    'is_reply': bool(m.reply_reference),
-                    'reaction': m.reaction or '',
-                    'media': [
-                        self._workspace_media(a)
-                        for a in m._current_media()
-                    ],
-                }
-                for m in messages
-            ],
             'orders': [
                 {
                     'id': o.id,

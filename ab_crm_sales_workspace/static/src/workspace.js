@@ -252,6 +252,9 @@ export class SalesWorkspace extends Component {
     async refresh(invalidation = null) {
         if (this.destroyed || this.state.navigating) return;
         const ids = invalidation?.conversation_ids;
+        if (invalidation?.categories?.includes('resync') && this.state.detail?.api_version === 2) {
+            this.state.detail.revision_cursor = null;
+        }
         const statusOnly = invalidation?.categories?.length && invalidation.categories.every(category => category === 'status');
         const active = !Array.isArray(ids) || ids.includes(this.state.detail?.id)
             ? SalesWorkspace.prototype.refreshActive.call(this) : Promise.resolve();
@@ -361,15 +364,29 @@ export class SalesWorkspace extends Component {
             this.refreshing = true;
             try {
                 do {
-                    const detail = await this.call('ab_crm_conversation', 'workspace_updates', [[id]], {
-                        after_id: cursor, visible_ids: SalesWorkspace.prototype.visibleMessageIds.call(this),
+                    const versioned = this.state.detail.api_version === 2;
+                    let detail = await this.call('ab_crm_conversation', versioned ? 'workspace_changes_v2' : 'workspace_updates', [[id]], {
+                        ...(versioned ? {cursor: this.state.detail.revision_cursor} : {after_id: cursor}),
+                        visible_ids: SalesWorkspace.prototype.visibleMessageIds.call(this),
                         ...(current.website_target ? {target: current.website_target} : {}),
                     });
+                    if (detail.resync_required && same()) {
+                        detail = await this.call('ab_crm_conversation', 'workspace_open_v2', [[id]], {
+                            ...(current.website_target ? {target: current.website_target} : {}),
+                        });
+                        if (!same() || detail.id !== id || JSON.stringify(detail.website_target || null) !== target) return;
+                        this.state.detail = {...this.state.detail, ...detail, revision_cursor: detail.revision_cursor || null,
+                            api_version: detail.api_version || 1};
+                    }
                     if (!same() || detail.id !== id || JSON.stringify(detail.website_target || null) !== target) return;
                     const messages = new Map(this.state.detail.messages.map(message => [message.id, message]));
-                    for (const message of [...detail.messages, ...(detail.changed_messages || [])]) messages.set(message.id, message);
+                    for (const removed of detail.removed_ids || []) messages.delete(removed);
+                    for (const status of [...(detail.status_changes || []), ...(detail.message_permissions || [])]) {
+                        if (messages.has(status.id)) messages.set(status.id, {...messages.get(status.id), ...status});
+                    }
+                    for (const message of [...(detail.messages || []), ...(detail.changed_messages || [])]) messages.set(message.id, message);
                     const next = detail.message_cursor ?? cursor;
-                    more = detail.has_more_updates && next > cursor;
+                    more = versioned ? Boolean(detail.has_more) : detail.has_more_updates && next > cursor;
                     cursor = next;
                     this.state.detail = {...this.state.detail, ...detail, has_older: this.state.detail.has_older,
                         messages: [...messages.values()].sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || '')

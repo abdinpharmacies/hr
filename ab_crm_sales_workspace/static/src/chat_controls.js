@@ -36,11 +36,17 @@ patch(SalesWorkspace.prototype, {
             kwargs = {...kwargs, target: message?.website_target || this.state.detail.website_target,
                 combine: false};
         }
+        if (model === "ab_crm_conversation") {
+            if (method === "workspace_detail" && Object.keys(kwargs).every(key => ["target", "combine"].includes(key))) method = "workspace_open_v2";
+            else if (method === "workspace_detail" && kwargs.before_id && Object.keys(kwargs).every(key => ["target", "combine", "before_id"].includes(key))) method = "workspace_history_v2";
+            else if (method === "workspace_send_reply") method = "workspace_send_reply_v2";
+            else if (method === "workspace_send_website_reply") method = "workspace_send_website_reply_v2";
+        }
         const company = user.activeCompany.id;
         const version = this.navigationVersion;
         const token = this.state.token;
         const result = await super.call(model, method, args, kwargs);
-        if (!this.destroyed && company === user.activeCompany.id && version === this.navigationVersion && token === this.state.token && result?.website_target && model === "ab_crm_conversation" && ["workspace_detail", "workspace_channel", "workspace_focus"].includes(method)) {
+        if (!this.destroyed && company === user.activeCompany.id && version === this.navigationVersion && token === this.state.token && result?.website_target && model === "ab_crm_conversation" && ["workspace_detail", "workspace_open_v2", "workspace_channel", "workspace_focus"].includes(method)) {
             this.websiteTargets.set(result.id, result.website_target);
         }
         return result;
@@ -66,8 +72,12 @@ patch(SalesWorkspace.prototype, {
         let cursor = null;
         let result = {has_more: false};
         for (let page = 0; page < pages; page++) {
-            result = await this.call("ab_crm_conversation", "workspace_customer_inbox", [], {
+            result = await this.call("ab_crm_conversation", "workspace_inbox_v2", [], {
                 query: this.state.inboxQuery, cursor});
+            if (result.resync_required) {
+                result = await this.call("ab_crm_conversation", "workspace_inbox_v2", [], {query: this.state.inboxQuery});
+                items.length = 0;
+            }
             items.push(...result.items);
             cursor = result.next_cursor;
             if (!result.has_more) break;

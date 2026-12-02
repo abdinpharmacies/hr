@@ -227,8 +227,11 @@ registry.category("services").add("ab_chatter_session", {
                 invalidate(payload);
             }
         });
-        busService?.addEventListener('BUS:RECONNECT', () => invalidate());
-        busService?.addEventListener('BUS:CONNECT', () => invalidate());
+        busService?.addEventListener('BUS:RECONNECT', () => invalidate({categories: ['resync']}));
+        busService?.addEventListener('BUS:CONNECT', () => invalidate({categories: ['resync']}));
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') invalidate({categories: ['resync']});
+        });
         busService?.start?.();
         setInterval(() => { if (!polling) service.poll(service.liveUpdates && service.focusHandler ? [] : null); }, 5000);
         service.poll();
