@@ -5226,10 +5226,8 @@ msgstr ""
 #~ msgid "Purchase Receipts"
 #~ msgstr "استلام فواتير الشراء"
 
-#. module: ab_sales
-#: model:res.groups,name:ab_sales.group_purchase_receiver
-msgid "Purchase Receiver"
-msgstr "مسؤول استلام المشتريات"
+#~ msgid "Purchase Receiver"
+#~ msgstr "مسؤول استلام المشتريات"
 
 #. module: ab_sales
 #~ msgid "Ready to receive"
@@ -5262,3 +5260,8 @@ msgstr "مسؤول استلام المشتريات"
 #. module: ab_sales
 #~ msgid "Unit"
 #~ msgstr "الوحدة"
+
+#. module: ab_sales
+#: model:res.groups,name:ab_sales.group_purchase_receiver
+msgid "Confirm Stock Shortages"
+msgstr "تأكيد صرف عجز المخزون"
