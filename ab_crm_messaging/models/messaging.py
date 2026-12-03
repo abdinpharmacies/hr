@@ -78,10 +78,10 @@ class Account(models.Model):
                 )
             user = record.service_user_id
             if (
-                not user.has_group('ab_crm_messaging.group_service')
+                user.share
+                or not user.has_group('ab_crm_messaging.group_service')
                 or user.has_group('ab_crm_core.group_user')
                 or user.has_group('base.group_system')
-                or user not in record.branch_id.with_context(active_test=False).user_ids
                 or (record.enabled and not user.active)
                 or record.company_id not in user.company_ids
             ):
@@ -494,7 +494,9 @@ class MessagingAPI(models.AbstractModel):
     def _account(self, account_code, provider_account, *, exclusive=True):
         user = self.env.user
         if (
-            not user.has_group('ab_crm_messaging.group_service')
+            not user.active
+            or user.share
+            or not user.has_group('ab_crm_messaging.group_service')
             or user.has_group('ab_crm_core.group_user')
             or user.has_group('base.group_system')
         ):
@@ -511,7 +513,8 @@ class MessagingAPI(models.AbstractModel):
             or account.service_user_id != user
             or account.provider_account != provider_account
             or account.company_id not in self.env.companies
-            or user not in account.branch_id.sudo().user_ids
+            or account.company_id not in user.company_ids
+            or not account.branch_id.sudo().active
         ):
             raise AccessError(_('The messaging account is not authorized.'))
         try:
