@@ -72,11 +72,37 @@ class Sale(models.Model):
             source_line=str(line.id), uom_factor=line.uom_id.factor,
             product_uom={'name': line.uom_id.name, 'type': line.uom_id.uom_type},
             amounts={name: line[name] for name in AMOUNTS if name in line._fields}) for line in self.line_ids.sorted('id')],
+            'priced_products': {p.code: bool(p.is_priced) for p in self.line_ids.product_id if not p.is_service},
             'allocations': allocation_snapshot(self),
             'promotions': [reference(p) for p in self.applied_program_ids],
             'totals': {key: value for key, value in self.native_totals.items() if type(value) in (int, float)},
             'created_at': fields.Datetime.to_string(self.create_date),
             'net': self.native_totals.get('total_bill_net'), 'source_document': str(self.id)}
+
+    def _check_pending_live_sales(self):
+        """An overlapping sale can be committed locally while its central POST is in flight."""
+        self.ensure_one()
+        journal = self.env['ab_branch_sync_operation']
+        floor = json.loads(journal._param('cutover_serials', '{}')).get(self.store_id.code, 0)
+        pending = journal.sudo().with_context(active_test=False).search([
+            ('store_id', '=', self.store_id.id), ('origin', '=', journal._param('origin')),
+            ('direction', '=', 'out'), ('kind', '=', 'sale'), ('serial', '>', floor),
+            ('state', 'in', ['queued', 'processing', 'uncertain', 'retryable']),
+        ])
+        codes = set(self.line_ids.product_id.mapped('code'))
+        for operation in pending:
+            reservations = operation.payload.get('cache_reservations', [])
+            if not any(row['product_code'] in codes and row['batches'] for row in reservations):
+                continue
+            # Only read the previous outcome. Its original delivery owns the posting.
+            query = {key: operation.payload[key] for key in ('origin', 'token', 'store')}
+            try:
+                ack = journal._request('status', dict(query, payload_hash=operation.payload_hash))
+            except (requests.RequestException, ValueError):
+                ack = {}
+            if (ack.get('token') != operation.token or ack.get('payload_hash') != operation.payload_hash
+                    or ack.get('state') not in ('accepted', 'rejected')):
+                raise ValidationError(_('Waiting for central inventory confirmation.'))
 
     def action_submit(self, request_token=None):
         was_submitted = self.native_submitted if len(self) == 1 else False
@@ -84,6 +110,8 @@ class Sale(models.Model):
         if len(self) == 1 and not was_submitted and journal._uses_central(self.store_id):
             self.env['ab_sales_backend']._check_store(self.store_id.id)
         if len(self) == 1 and not was_submitted and journal._is_live_store(self.store_id):
+            self.store_id._lock_stock_scope()
+            self._check_pending_live_sales()
             journal._live_request(self.store_id)
         elif len(self) == 1 and not was_submitted and journal._uses_central(self.store_id):
             # Refresh before approval when reachable; only transport outages permit fallback.

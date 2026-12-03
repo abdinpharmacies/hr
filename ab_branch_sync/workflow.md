@@ -193,6 +193,14 @@ A partial checkout refresh invalidates the full-store token. The next timer
 checks the whole store. Tills refresh visible balances when the snapshot,
 local sale reservations, or the business date changes. Closing a tab stops its timer.
 
+## POS pricing and stock allocation
+
+Deploy the central pricing update before the matching branch update. Each new branch sale records its product Priced settings in the authenticated sale payload. Central validates the charged price against its current eligible stock and catalog using the recorded setting. The synchronization journal retains the original payload for acknowledgment and retry.
+
+For a priced product, the cashier can choose a stocked price or the catalog price. Only stock at that price can cover the line. For an unpriced product, the POS charges the higher of the catalog and highest eligible batch price and combines all eligible batches. Both systems deduct by earliest expiry in the selected store and retain each source price and cost separately from the charged price.
+
+Price buttons show quantities in the selected unit after earlier lines on the bill. Submit rechecks stock. A shortfall requires a reason on that line, including details for Other. If an earlier live checkout for the same stock is awaiting central confirmation, its original delivery completes before a new bill can use that stock.
+
 ## Immediate stock display after sale approval
 
 A confirmed branch POS response includes absolute sellable balances for its line

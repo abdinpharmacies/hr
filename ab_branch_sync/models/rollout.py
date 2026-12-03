@@ -8,6 +8,7 @@ import requests
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ConcurrencyError, LockError, ValidationError
 
+from .cache import _physical_batch_quantity
 from .operation import digest
 
 
@@ -160,13 +161,8 @@ class Rollout(models.Model):
                 raise ValidationError(_('Selling units differ for product %s.', code))
             expected = dict(item.get('opening_physical', {}))
             for batch in row.central_batches or []:
-                quantity = (Decimal(str(batch['qty'])) * Decimal(str(batch['physical_per_box']))
-                            / Decimal(str(batch['box_factor'])))
                 source = batch['source_id']
-                physical = int(quantity.to_integral_value())
-                # Reference quantities travel with eight decimal places.
-                restored = (Decimal(physical) * Decimal(str(batch['box_factor']))
-                            / Decimal(str(batch['physical_per_box']))).quantize(Decimal('.00000001'))
+                physical, restored = _physical_batch_quantity(batch, batch['qty'])
                 if physical != expected.pop(str(source), None) or restored != Decimal(str(batch['qty'])):
                     raise ValidationError(_('Opening quantity differs for product %(code)s, batch %(batch)s.',
                                             code=code, batch=source))

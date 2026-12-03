@@ -1,9 +1,21 @@
 """Central balance snapshots and conservative branch reservations; no local ledger."""
 from collections import defaultdict
+from decimal import Decimal
 import math
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
+
+
+def _physical_batch_quantity(batch, quantity):
+    factor = Decimal(str(batch['box_factor']))
+    pieces = Decimal(str(batch['physical_per_box']))
+    value = Decimal(str(quantity))
+    if factor <= 0 or pieces <= 0:
+        raise ValidationError(_('Quantity must represent whole physical units for this store.'))
+    physical = int((value * pieces / factor).to_integral_value())
+    restored = (Decimal(physical) * factor / pieces).quantize(Decimal('.00000001'))
+    return physical, restored
 
 
 class SalesCache(models.Model):
@@ -259,6 +271,12 @@ class Allocation(models.Model):
         if not self.env['ab_branch_sync_operation']._uses_central(sale.store_id, 'branch'):
             return super()._post_sale_plan(sale, plans)
         for plan in plans:
+            for row in plan['allocations']:
+                # Live and staged batches carry their immutable physical conversion.
+                if 'physical_per_box' in row:
+                    physical, restored = _physical_batch_quantity(row, row['take'])
+                    if not 0 < physical < 2**31 or restored != Decimal(str(row['take'])):
+                        raise ValidationError(_('Quantity must represent whole physical units for this store.'))
             allocations = [{'source_id': row['source_id'], 'qty': row['take'],
                             'price': row['price'], 'cost': row['cost']} for row in plan['allocations']]
             plan['line']._set_native_stock_snapshot(plan, allocations)
@@ -286,9 +304,10 @@ class Sale(models.Model):
             data = self.native_totals['line_context'].get(str(line.id), {})
             if data.get('is_service'):
                 continue
-            if (sum(row['qty'] for row in line.native_allocations or []) != data.get('deducted_qty')
-                    or line.native_requested_stock_qty != data.get('stock_qty')
-                    or line.native_shortage_qty != data.get('shortage_qty')):
+            deducted = sum(row['qty'] for row in line.native_allocations or [])
+            if (not self._stock_qty_matches(deducted, data.get('deducted_qty'))
+                    or not self._stock_qty_matches(line.native_requested_stock_qty, data.get('stock_qty'))
+                    or not self._stock_qty_matches(line.native_shortage_qty, data.get('shortage_qty'))):
                 raise ValidationError(_('The branch approval does not match its cached stock reservation.'))
         return True
 

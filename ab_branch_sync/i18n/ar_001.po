@@ -2026,3 +2026,9 @@ msgstr "اربط هذا الفرع بالمركزي قبل البيع."
 #: code:addons/ab_branch_sync/models/operation.py:0
 msgid "The replica sales stores differ between branch and central."
 msgstr "تختلف فروع البيع المحددة للنسخة بين الفرع والمركزي."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/cache.py:0
+msgid "Quantity must represent whole physical units for this store."
+msgstr "يجب أن تمثل الكمية عدداً صحيحاً من الوحدات الصغرى لهذا الفرع."
