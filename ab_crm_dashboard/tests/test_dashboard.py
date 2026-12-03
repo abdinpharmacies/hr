@@ -20,9 +20,8 @@ class TestDashboard(TransactionCase):
         cls.filters = {'range': '7', 'branch_id': cls.branch.id}
         cls.agent = cls.env['res.users'].create({
             'name': 'Dashboard agent', 'login': 'dashboard-agent',
-            'group_ids': [Command.set([cls.env.ref('base.group_user').id, cls.env.ref('ab_crm_sales_workspace.group_agent').id])],
+            'group_ids': [Command.set([cls.env.ref('base.group_user').id, cls.env.ref('ab_crm_core.group_user').id])],
         })
-        cls.branch.user_ids = [Command.link(cls.agent.id)]
 
     def message(self, direction='in', **values):
         internal, mutation = _INTERNAL.set(True), _MUTATION.set(True)
@@ -38,7 +37,6 @@ class TestDashboard(TransactionCase):
             'name': 'Dashboard service', 'login': 'dashboard-service',
             'group_ids': [Command.set([self.env.ref('base.group_user').id, self.env.ref('ab_crm_messaging.group_service').id])],
         })
-        self.branch.user_ids = [Command.link(service.id)]
         channel = self.env['ab_crm_channel'].create(dict(self.scope, name='Website', code='dashboard-web', provider='website'))
         account = self.env['ab_crm_messaging_account'].create(dict(self.scope, name='Website', code='dashboard-web',
             provider='website', provider_account=str(uuid4()), channel_id=channel.id, service_user_id=service.id))
@@ -89,7 +87,8 @@ class TestDashboard(TransactionCase):
     def test_permissions_and_company_tampering(self):
         self.message()
         self.assertEqual(self.api.with_user(self.agent).get_overview(self.filters)['metrics']['incoming'], 1)
-        other = self.env['ab_crm_branch'].create({'name': 'Forbidden', 'code': 'dashboard-forbidden'})
+        company = self.env['res.company'].create({'name': 'Forbidden company'})
+        other = self.env['ab_crm_branch'].create({'name': 'Forbidden', 'code': 'dashboard-forbidden', 'company_id': company.id})
         with self.assertRaises(AccessError):
             self.api.with_user(self.agent).get_overview({'branch_id': other.id})
         with self.assertRaises(ValidationError):
@@ -112,17 +111,8 @@ class TestDashboard(TransactionCase):
                 self.api.get_details(**arguments)
 
     def test_employee_and_integration_account_access(self):
-        self.agent.group_ids = [Command.link(self.env.ref('ab_sales.group_call_center').id)]
         api = self.api.with_user(self.agent)
-        with self.assertRaises(AccessError):
-            api.get_overview(self.filters)
-
-        employee = self.env['ab_hr_employee'].create({'name': 'Dashboard employee', 'user_id': self.agent.id})
         self.assertEqual(api.get_overview(self.filters)['metrics']['incoming'], 0)
-        employee.active = False
-        with self.assertRaises(AccessError):
-            api.get_details('incoming', self.filters)
-        employee.active = True
         self.agent.group_ids = [Command.link(self.env.ref('ab_crm_core.group_service').id)]
         with self.assertRaises(AccessError):
             api.get_overview(self.filters)

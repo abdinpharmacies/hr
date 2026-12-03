@@ -47,11 +47,8 @@ class DashboardAPI(models.AbstractModel):
             raise AccessError(self.env._('Dashboard access requires an active staff account.'))
         if user.has_group('base.group_system') or user.has_group('ab_crm_core.group_manager'):
             return
-        if not user.has_group('ab_crm_sales_workspace.group_agent'):
-            raise AccessError(self.env._('Sales Operations access is required.'))
-        if user.has_group('ab_sales.group_call_center') and not self.env['ab_hr_employee'].sudo().search_count(
-                [('user_id', '=', user.id), ('active', '=', True)], limit=1):
-            raise AccessError(self.env._('Dashboard access requires an active employee.'))
+        if not user.has_group('ab_crm_core.group_user'):
+            raise AccessError(self.env._('CRM / OMS access is required.'))
 
     def _scope(self, filters):
         self._authorize_dashboard()

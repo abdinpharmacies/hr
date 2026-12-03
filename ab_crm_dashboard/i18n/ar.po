@@ -423,3 +423,9 @@ msgstr "الموقع الإلكتروني"
 #: code:addons/ab_crm_dashboard/static/src/dashboard.js:0
 msgid "%s: %s incoming, %s outgoing"
 msgstr "%s: %s واردة، %s صادرة"
+
+#. module: ab_crm_dashboard
+#. odoo-python
+#: code:addons/ab_crm_dashboard/models/dashboard.py:0
+msgid "CRM / OMS access is required."
+msgstr "يلزم الحصول على صلاحية إدارة علاقات العملاء والطلبات."
