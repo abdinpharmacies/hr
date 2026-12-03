@@ -1247,6 +1247,8 @@ msgid "Inventory rejected"
 msgstr "تم رفض حركة المخزون"
 
 #. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/submission_balance.js:0
 #: model:ir.model.fields.selection,name:ab_branch_sync.selection__ab_sales_header__inventory_sync_state__posted
 msgid "Posted centrally"
 msgstr "تم الترحيل بالمركزي"

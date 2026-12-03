@@ -21,6 +21,7 @@ export class PendingCountTag extends Component {
             this.timer = setInterval(() => this.poll(), RECEIPT_REFRESH_MS);
         });
         onWillDestroy(() => {
+            this.destroyed = true;
             clearInterval(this.timer);
             this.countRequest = null;
             this.closeDialog?.();
@@ -94,7 +95,9 @@ export class PurchaseReceiptTag extends PendingCountTag {
         this.countRequest = null;
         const close = this.dialog.add(PurchaseReceiptDialog, {
             storeId: this.props.storeId, getSessionToken: () => this.props.sessionToken,
-            onReceived: this.props.onReceived,
+            onReceived: () => {
+                if (!this.destroyed) this.props.onReceived();
+            },
             isCurrent: () => this.closeDialog === close,
             onReady: (poll) => { this.pollDialog = poll; },
             onCount: (count) => {
@@ -220,8 +223,9 @@ export class PurchaseReceiptDialog extends Component {
                 store_id: this.props.storeId, session_token: this.props.getSessionToken(),
                 receipt_key: receipt.key, revision: receipt.revision,
             });
-            if (!this.props.isCurrent()) return;
             const received = state === "received" || state === "already_received";
+            if (received) this.props.onReceived();
+            if (!this.props.isCurrent()) return;
             const message = {
                 received: _t("Receipt approved."),
                 already_received: _t("This receipt has already been approved."),
@@ -229,7 +233,6 @@ export class PurchaseReceiptDialog extends Component {
                 unavailable: _t("This receipt is no longer pending."),
             }[state];
             this.notification.add(message, {type: received ? "success" : "warning"});
-            if (received) this.props.onReceived();
             await this.load(state === "changed" ? "refresh" : "next", receipt.cursor);
         } catch (error) {
             if (error.data?.name === "odoo.exceptions.AccessError") this.state.page = null;

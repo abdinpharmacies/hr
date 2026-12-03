@@ -1,5 +1,6 @@
 /** @odoo-module **/
 
+import {_t} from "@web/core/l10n/translation";
 import {registry} from "@web/core/registry";
 import {patch} from "@web/core/utils/patch";
 import "@ab_sales/pos/pos_action";
@@ -9,12 +10,37 @@ const approved = (status) => ["pending", "saved"].includes(status);
 const PosAction = registry.category("actions").get("ab_sales.pos");
 
 patch(PosAction.prototype, {
+    async _submitBillRequest(bill, payload, wasUnknown) {
+        const result = await super._submitBillRequest(...arguments);
+        if (!result?.awaiting_central) return result;
+        // The branch commits the invoice before contacting central. Read its outcome
+        // using the original token; another submit would create an unnecessary replay.
+        const token = bill.header.pos_client_token;
+        try {
+            const states = await this.orm.call("ab_sales_pos_api", "pos_submission_status", [], {tokens: [token]});
+            return states[token] || result;
+        } catch {
+            return result;
+        }
+    },
+
     _applySubmissionState(bill, result) {
         const wasApproved = approved(bill.submission_status);
         super._applySubmissionState(...arguments);
-        if (result.awaiting_central && this.state.submitting) {
+        const awaitingCentral = bill.awaiting_central;
+        bill.awaiting_central = !!result.awaiting_central;
+        if (bill.awaiting_central && this.state.submitting) {
             bill.submission_checking = true;
-            bill.submission_message = "";
+        }
+        if (awaitingCentral && !this.state.submitting) {
+            if (result.inventory_sync_state === "posted" && approved(bill.submission_status)) {
+                this.notification.add(_t("Posted centrally"), {type: "success"});
+            } else if (result.inventory_sync_state === "rejected" && result.message) {
+                this._notifySubmissionError(result.message);
+            }
+        }
+        if (!wasApproved && approved(bill.submission_status) && result.inventory_sync_state === "posted") {
+            this.abBranchSyncRefreshStockSearch?.(bill.header.store_id);
         }
         const stock = result.branch_stock;
         if (wasApproved || !approved(bill.submission_status) || !stock

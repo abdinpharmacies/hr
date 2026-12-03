@@ -140,7 +140,7 @@ An immediate post-commit delivery attempt checks central status before submissio
 uncertain outcomes retain the original token. Branch bill inventory status is
 separate from cashier status. A locally pending/saved bill is not proof of central
 inventory acceptance. The bill form and POS status API expose inventory state,
-central bill reference, and diagnostic details. Existing callcenter responses
+central bill reference, and diagnostic details. The POS checks the original invoice token after submission. It displays a central rejection on the locked bill and completes the draft after central accepts the sale. Existing callcenter responses
 continue exposing sync_state and sync_message alongside their branch bill reference.
 
 ## Branch user access
@@ -288,7 +288,7 @@ integration behavior changes. Keep both worktrees' role documentation aligned.
 
 ## Branch purchase invoice receipt
 
-Open **Purchase receipts** beside the central connection tag in the branch POS. The arrows and Refresh request one pending invoice for the selected store directly from central. An active POS employee session for that store and the role permission **View Purchase Receipts** are required. Enable **Approve Purchase Receipts** on the same role to confirm physical delivery. Central records the branch login and signed-in employee. The branch keeps receipt details in the open dialog only. The POS reads the active branch’s pending receipt count on opening and every 10 minutes. The tag displays the confirmed count in red, including zero. Opening, navigating or approving in the dialog updates the count from the same central response as the invoice details. The open dialog uses the same 10-minute timer. If another operator receives or changes the displayed invoice, refresh before reviewing the next one. Approvals require a connection. If the response is lost, refresh to see the current pending invoices.
+Open **Purchase receipts** beside the central connection tag in the branch POS. The arrows and Refresh request one pending invoice for the selected store directly from central. An active POS employee session for that store and the role permission **View Purchase Receipts** are required. Enable **Approve Purchase Receipts** on the same role to confirm physical delivery. Central records the branch login and signed-in employee. The branch keeps receipt details in the open dialog only. The POS reads the active branch’s pending receipt count on opening and every 10 minutes. The tag displays the confirmed count in red, including zero. Opening, navigating or approving in the dialog updates the count from the same central response as the invoice details. The open dialog uses the same 10-minute timer. If another operator receives or changes the displayed invoice, refresh before reviewing the next one. Approvals require a connection. If the response is lost, refresh to see the current pending invoices. After a confirmed receipt, the approving till reruns its current product search and refreshes draft-line stock. For a priced item, the price badges show how much stock is available at each selling price.
 
 ## Central installation with a legacy purchase ledger
 

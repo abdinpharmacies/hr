@@ -183,6 +183,15 @@ class Return(models.Model):
 class POSInventoryStatus(models.TransientModel):
     _inherit = 'ab_sales_pos_api'
 
+    @api.model
+    def _pos_draft_is_complete(self, header):
+        if not super()._pos_draft_is_complete(header):
+            return False
+        journal = self.env['ab_branch_sync_operation']
+        if header.native_submitted and journal._is_live_store(header.store_id) and journal._uses_central(header.store_id):
+            return not header._live_submission_status()
+        return True
+
     def _branch_stock_feedback(self, header):
         if (not header.native_submitted or header.status not in ('pending', 'saved')
                 or not self.env['ab_branch_sync_operation']._uses_central(header.store_id)):

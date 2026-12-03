@@ -322,8 +322,6 @@ class POS(models.TransientModel):
         store = self.env['ab_sales_backend']._check_store(store_id)
         journal = self.env['ab_branch_sync_operation']
         if journal._is_live_store(store):
-            if self.env.context.get('ab_branch_product_search'):
-                return fields.Domain.TRUE
             return fields.Domain('code', 'in', journal._live_request(store, 'stock_codes')['codes'])
         # Use the same cache record rules as the stock listing. Expiry and
         # pending reservations are checked on the resulting product page.
@@ -429,11 +427,6 @@ class SnapshotFreshness(models.TransientModel):
 
 class SnapshotFreshnessUI(models.TransientModel):
     _inherit = 'ab_sales_ui_api'
-
-    @api.model
-    def search_products(self, query='', *args, **kwargs):
-        return super(SnapshotFreshnessUI, self.with_context(ab_branch_product_search=bool(query.strip()))).search_products(
-            query, *args, **kwargs)
 
     @api.model
     def _attach_pos_sync_metadata(self, rows, store_id):

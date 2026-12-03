@@ -31,6 +31,7 @@ export class BranchCentralStatus extends Component {
         sessionToken: String,
         requiresLogin: Boolean,
         onSynced: Function,
+        onReceiptReceived: Function,
     };
 
     setup() {
@@ -133,6 +134,12 @@ export class BranchCentralStatus extends Component {
         }
     }
 
+    receiptReceived() {
+        // Approval has committed on central, even if a status poll is already running.
+        this.props.onReceiptReceived(this.props.storeId);
+        return this.check(true);
+    }
+
     synchronize() {
         return this.check(true, this.generation, true);
     }
@@ -180,6 +187,14 @@ export class BranchSyncPosAction extends PosAction {
             try { await prepareCentralStore(this.orm, storeId); } catch { /* Status handles failures. */ }
         }
         return result;
+    }
+
+    abBranchSyncRefreshStockSearch(storeId) {
+        const bill = this.currentBill;
+        if (this._balanceRefreshUnmounted || bill?.header?.store_id !== storeId) return;
+        this.scheduleLinePosBalanceRefresh(bill);
+        // A stock-filtered search may not yet contain the newly received item.
+        return this.searchProducts((this.state.productQuery || "").trim());
     }
 
     abBranchSyncRefreshBalances() {
