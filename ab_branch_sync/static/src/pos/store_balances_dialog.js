@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import {Component, onMounted, status, useEffect, useState} from "@odoo/owl";
+import {Component, onMounted, status, useEffect, useRef, useState} from "@odoo/owl";
 import {Dialog} from "@web/core/dialog/dialog";
 import {useBus} from "@web/core/utils/hooks";
 import {_t} from "@web/core/l10n/translation";
@@ -21,21 +21,37 @@ function loadReport(orm, {storeId, productId, sessionToken}) {
 
 export class StoreBalanceBadge extends Component {
     static template = "ab_branch_sync.StoreBalanceBadge";
-    static props = {storeId: Number, productId: Number, sessionToken: String, revision: Number, service: Boolean, open: Function};
+    static props = {storeId: Number, productId: Number, sessionToken: String, revision: Number, service: Boolean, searchCard: Boolean, open: Function};
 
     setup() {
         this.state = useState({qty: null, partial: false});
+        const button = useRef("button");
         useEffect(() => {
+            if (this.props.service || !this.props.storeId || !this.props.productId || !this.props.sessionToken) {
+                this.updateTotal(null);
+                return;
+            }
             let current = true;
-            if (!this.props.service && this.props.storeId && this.props.productId && this.props.sessionToken) {
+            const refresh = () => {
                 loadReport(this.env.services.orm, this.props).then(
                     (report) => { if (current) this.updateTotal(report); },
                     () => { if (current) this.updateTotal(null); },
                 );
+            };
+            let observer;
+            if (this.props.searchCard) {
+                // A search page can contain many products below the scroll area.
+                observer = new IntersectionObserver(entries => {
+                    if (current && entries.some(entry => entry.isIntersecting)) {
+                        observer.disconnect();
+                        refresh();
+                    }
+                });
+                observer.observe(button.el);
             } else {
-                this.updateTotal(null);
+                refresh();
             }
-            return () => { current = false; };
+            return () => { current = false; observer?.disconnect(); };
         }, () => [this.props.revision, this.props.service]);
         useBus(this.env.bus, "ab_branch_sync:store-balances", ({detail}) => {
             if (detail.storeId === this.props.storeId && detail.productId === this.props.productId &&

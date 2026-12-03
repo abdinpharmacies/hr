@@ -94,6 +94,10 @@ class CentralOperation(models.Model):
     def _is_live_store(self, store):
         return bool(store and store.code in json.loads(self._param('live_stores', '[]')))
 
+    def _offline_snapshot_scope(self, store):
+        floor = json.loads(self._param('cutover_serials', '{}')).get(store.code, 0)
+        return digest([self._param('origin'), self._param('replica_scope'), store.code, floor])
+
     def _connect_store(self, store):
         origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
         latest = self.sudo().with_context(active_test=False).search([
@@ -120,17 +124,16 @@ class CentralOperation(models.Model):
                     raise ValidationError(_('Central connection details do not match this branch.'))
                 if not self._save_connection(info):
                     raise ValidationError(self._legacy_connection_message(store.code))
-                if not self._is_live_store(store):
-                    self._refresh_snapshots()
+                self._refresh_snapshots(store_ids=store.ids if self._is_live_store(store) else None)
                 self._check_enrolled_store(store)
             except requests.HTTPError as error:
                 if error.response is not None and error.response.status_code == 409:
                     raise ValidationError(_('The replica sales stores differ between branch and central.')) from error
                 if error.response is not None and error.response.status_code < 500:
                     raise ValidationError(_('Central rejected the connection. Check branch synchronization settings.')) from error
-                raise ValidationError(_('Live central stock is unavailable. Reconnect before selling or returning stock.')) from error
+                raise ValidationError(_('Download the central stock snapshot before selling this product.')) from error
             except requests.RequestException as error:
-                raise ValidationError(_('Live central stock is unavailable. Reconnect before selling or returning stock.')) from error
+                raise ValidationError(_('Download the central stock snapshot before selling this product.')) from error
         return True
 
     def _live_request(self, store, action='live_stock', codes=None):
@@ -139,7 +142,7 @@ class CentralOperation(models.Model):
         try:
             result = self._request(action, {'origin': origin, 'store': store.code, 'codes': codes or []})
         except (requests.RequestException, ValueError) as error:
-            raise ValidationError(_('Live central stock is unavailable. Reconnect before selling or returning stock.')) from error
+            raise ValidationError(_('Central connection failed.')) from error
         if result.get('origin') != origin or result.get('store') != store.code:
             raise ValidationError(_('Invalid central connection response.'))
         return result
@@ -149,11 +152,11 @@ class CentralOperation(models.Model):
             ('direction', '=', 'out'), ('origin', '=', self._param('origin')), ('store_id', '=', document.store_id.id),
             ('kind', '=', kind), ('document_model', '=', document._name), ('document_id', '=', document.id)], limit=1)
 
-    def _require_live_confirmation(self, document, kind):
+    def _check_central_rejection(self, document, kind):
         if self._is_live_store(document.store_id):
             op = self._live_document_operation(document, kind)
-            if op.state != 'accepted':
-                raise ValidationError(op.error or _('Waiting for central inventory confirmation.'))
+            if op.state == 'rejected':
+                raise ValidationError(op.error or _('Central rejected the synchronization request.'))
 
     @api.model
     def _enqueue(self, document, kind, payload):
@@ -243,7 +246,10 @@ class CentralOperation(models.Model):
             raise ValidationError(_('Configure this branch replica before connecting.'))
         if action == 'connection':
             body = dict(body, allow_legacy_ledger=True, rollout_version=1, replica_stores=replica._connection_store_codes())
-        timeout = (2, 3) if action == 'status' and body.get('include_resolutions') is True else (5, 20)
+        # Keep checkout and pre-login checks responsive during a network outage.
+        probe = (action == 'status' or (action == 'connection' and 'connect_live' not in body)
+                 or (action == 'live_stock' and not body.get('codes')))
+        timeout = (2, 3) if probe else (5, 20)
         response = requests.post(url + '/ab_central_sync/v3/' + action,
             headers={'Authorization': 'Bearer ' + key, 'X-Odoo-Database': database, 'X-Branch-Replica': str(replica.db_serial)},
             json=body, timeout=timeout, allow_redirects=False, verify=False)
@@ -305,7 +311,7 @@ class CentralOperation(models.Model):
             self.env['ir.config_parameter'].sudo().set_param('ab_central_branch_connection.connection_status', 'attention')
         if refresh_stock and values['state'] == 'accepted' and self.kind in ('sale', 'return', 'sale_cancel'):
             document = self.env[self.document_model].sudo().browse(self.document_id).exists()
-            codes = document.line_ids.product_id.mapped('code') if document else []
+            codes = document.line_ids.product_id.filtered(lambda product: not product.is_service).mapped('code') if document else []
             if codes:
                 self._try_refresh_snapshots(store_ids=self.store_id.ids, product_codes=codes)
 
@@ -367,6 +373,8 @@ class CentralOperation(models.Model):
         if not replica or json.loads(self._param('replica_scope', 'null')) != [replica.db_serial, replica._connection_store_codes()]:
             raise ValidationError(_('Connect this branch to central before selling.'))
         live = self._is_live_store(store)
+        if live and self._param('offline_ready.' + str(store.id)) != self._offline_snapshot_scope(store):
+            raise ValidationError(_('Download the central stock snapshot before selling this product.'))
         rollout = None if live else self._rollout_states().get(store.code)
         if rollout and rollout.get('ticket') and rollout['state'] == 'ready' and not self._param('ready'):
             proof = json.loads(self._param('rollout_proof.' + str(store.id), '{}'))
@@ -474,7 +482,6 @@ class CentralOperation(models.Model):
         stores = self.env['ab_store'].sudo().search(fields.Domain('code', 'in', json.loads(self._param('stores', '[]'))))
         if store_ids is not None:
             stores = stores.filtered(lambda store: store.id in store_ids)
-        stores = stores.filtered(lambda store: not self._is_live_store(store))
         if not stores:
             return True
         # Coalesce full downloads. A cashier can still fetch the items on the bill
@@ -496,7 +503,10 @@ class CentralOperation(models.Model):
                 pages = []
                 key = 'ab_branch_sync.snapshot_token.%s' % store.id
                 previous = False
-                if self._rollout_states().get(store.code, {}).get('state') != 'snapshot' and only_if_changed and len(stores) == 1 and product_codes is None and self._param('ready'):
+                live = self._is_live_store(store)
+                ready = (self._param('offline_ready.' + str(store.id)) == self._offline_snapshot_scope(store)
+                         if live else self._param('ready'))
+                if self._rollout_states().get(store.code, {}).get('state') != 'snapshot' and only_if_changed and len(stores) == 1 and product_codes is None and ready:
                     # Read the marker in the same database snapshot as the local cache.
                     previous = params.search([('key', '=', key)], limit=1).value
                 while True:
@@ -546,7 +556,12 @@ class CentralOperation(models.Model):
                     issue = self._fresh_store_issue(store)
                     if issue:
                         raise ValidationError(issue)
-                if initial:
+                live = self._is_live_store(store)
+                scope = self._offline_snapshot_scope(store) if live else False
+                first_live = live and self._param('offline_ready.' + str(store.id)) != scope
+                if first_live and product_codes is not None:
+                    raise ValidationError(_('Download the central stock snapshot before selling this product.'))
+                if initial or first_live:
                     # Replace earlier cache generations atomically inside the publication savepoint.
                     domain = fields.Domain('store_id', '=', store.id)
                     cache.with_context(active_test=False).search(domain).write({
@@ -569,6 +584,8 @@ class CentralOperation(models.Model):
                               'central_accepted_serials': snapshot.get('accepted_serials', []), 'last_sync_at': snapshot['at']})
                 if initial:
                     self._rollout_proof(store, pages, rollout['ticket'])
+                if first_live:
+                    params.set_param('ab_central_branch_connection.offline_ready.' + str(store.id), scope)
                 # A partial publication cannot certify the rest of the store.
                 params.set_param('ab_branch_sync.snapshot_token.%s' % store.id,
                                  snapshot.get('snapshot_token') if product_codes is None else False)

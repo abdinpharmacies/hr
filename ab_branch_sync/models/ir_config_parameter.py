@@ -17,6 +17,8 @@ class IrConfigParameter(models.Model):
     @api.model
     def _invalidate_branch_sync_connection(self):
         params = self.sudo()
+        for marker in params.search([('key', '=like', r'ab\_central\_branch\_connection.offline\_ready.%')]):
+            params.set_param(marker.key, False)
         params.set_param('ab_central_branch_connection.authorized', False)
         params.set_param('ab_central_branch_connection.ready', False)
         params.set_param('ab_central_branch_connection.inventory_protocol', False)

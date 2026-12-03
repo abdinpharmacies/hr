@@ -75,27 +75,31 @@ class BranchSyncPOS(models.TransientModel):
         store = self.env['ab_sales_backend']._check_branch_store_access(store_id)
         if 'ab_employee_access_sales_pos_api' in self.env.registry:
             self.env['ab_employee_access_sales_pos_api']._check_service_user(store)
-        return self._prepare_central_store(store)
+        return self._prepare_central_store(store, check_connection=True)
 
     @api.model
-    def _prepare_central_store(self, store):
+    def _prepare_central_store(self, store, *, check_connection=False):
         journal = self.env['ab_branch_sync_operation'].sudo()
         if not all(journal._param(key) for key in ('url', 'database', 'api_key')):
             return {'state': 'not_configured', 'ready': False, 'synced': False,
                     'message': _('Configure a central HTTP or HTTPS URL, database, and API key.')}
+        ready = False
         try:
             connected = journal._ensure_store_connection(store)
+            ready = True
             result = {'state': 'online', 'ready': True, 'synced': False, 'message': _('Connected to central.')}
-            if journal._is_live_store(store):
-                status = journal._live_request(store)
-                result.update(checked=True, balance_version=status['balance_version'])
-            elif connected:
+            if connected:
                 result.update(synced=True, message=_('Central stock synchronized.'))
+            elif check_connection and journal._is_live_store(store):
+                journal._live_request(store)
             return result
         except ValidationError as error:
             cause = error.__cause__
             offline = isinstance(cause, (requests.ConnectionError, requests.Timeout)) or (
                 isinstance(cause, requests.HTTPError) and cause.response is not None and cause.response.status_code >= 500)
+            if offline and ready:
+                return {'state': 'offline', 'ready': True, 'synced': False,
+                        'message': _('Central is unreachable. The last stock snapshot is retained.')}
             return {'state': 'offline' if offline else 'attention', 'ready': False, 'synced': False, 'message': str(error)}
 
     @api.model
@@ -135,8 +139,6 @@ class BranchSyncPOS(models.TransientModel):
         result = {'state': 'online', 'synced': False,
                   'message': _('Connected to central.')}
         try:
-            if journal._is_live_store(store):
-                return dict(preparation, checked=True)
             info = journal._request('connection', {'origin': origin})
             replica = self.env['ab_replica_db'].get_current_from_config()
             if (info.get('origin') != origin

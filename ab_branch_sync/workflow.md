@@ -4,11 +4,11 @@
 
 1. Match the active replica on both databases. The branch Odoo configuration's `db_serial` selects the replica. Its serial and **Allowed Sales Stores** must agree with central by store code. Give the central API account **Inventory Writer** and access to the store's company.
 2. In the branch's **Settings → Technical → System Parameters**, set `ab_central_branch_connection.url`, `ab_central_branch_connection.database` and `ab_central_branch_connection.api_key`. Use the central address, central Odoo database name and the writer's API key.
-3. Open the branch POS or submit through the normal branch sales API. The first stock request or checkout connects the store and enables new central purchases for it. The branch immediately reads its posted central stock, including a zero balance for an empty store.
-4. Sign in with a sales employee. Look up an item, submit a sale, and wait for central confirmation before collecting payment. Returns also require a connection. The POS reads the selected store’s batches from central. The central inventory report shows physical units, while the POS shows the selling unit.
+3. Open the branch POS or submit through the normal branch sales API. The first stock request or checkout connects the store and enables new central purchases for it. The branch downloads the store’s posted stock, including a zero balance for an empty store. Complete this first download online after upgrading a live store.
+4. Sign in with a sales employee. Look up an item, submit a sale and collect payment. During a central outage the branch can open new bills, sell, return items from eligible local invoices and issue refunds against its last complete stock download. The central inventory report shows physical units, while the POS shows the selling unit.
 5. Submit a new central purchase and receive it from the branch POS. Refresh the item to see the increase. Purchase documents already pending at connection keep their status. Only posted movements contribute to stock.
 
-The branch records a local delivery operation for each new sale and return. After the local transaction commits, it sends the operation to central. If a reply is lost, it checks the same operation before retrying. Cashier settlement requires central acceptance. The first connection records the latest local outgoing serial so the branch’s prior journal entries stay historical.
+The branch records a local delivery operation for each new sale and return. After the local transaction commits, it sends the operation to central. If a reply is lost, it checks the same operation before retrying. Payments and refunds are recorded on the branch and queued with their original sale or return. Offline sales reserve the sold batches immediately. Returned stock becomes available to sell after central posts it and the branch refreshes stock. The first connection records the latest local outgoing serial so the branch’s prior journal entries stay historical.
 
 Stores with an already active pilot or verified opening continue using their existing stock protocol. The snapshot and historical rollout procedures below apply to those installations.
 
@@ -20,11 +20,11 @@ and records the corresponding sale/return. Callcenter still calls ab_branch_api
 on the branch. Cashier payments and accounting remain branch operations.
 The branch does not install ab_inventory, ab_stock_integration, purchase receipt,
 opening-balance or purchase-accounting modules. Staff enter all stock receipts,
-opening balances and adjustments in central. Live branches read posted batches directly from central. Previously activated snapshot stores use their downloaded stock and local reservations.
+opening balances and adjustments in central. Branches refresh posted batches from central and deduct local reservations that the download has yet to include.
 
 The green **Store Balances** button looks up the selected product through the central `store_balances` API. An active cashier session opens the lookup from an assigned till. Central returns the store code, name and available quantity for every active store in the API account’s companies, including stores outside the replica and locations that do not sell at POS. The report uses the product’s default selling unit. It shows **Unavailable** when central has no confirmed quantity or the stock unit needs reconciliation.
 
-The green stock badge on a POS line sums the unfiltered report in the product’s default selling unit. A ≥ prefix marks the sum of reporting stores when other quantities are unavailable. A dash means no quantity is available. The gray badge refreshes the bill store’s own stock.
+The green stock badges on POS search cards and sale lines show the same all-store total in the product’s default selling unit. Clicking either badge opens the store breakdown. A ≥ prefix marks the sum of reporting stores when other quantities are unavailable. A dash means no quantity is available. The gray badge refreshes the bill store’s own stock.
 
 Search by store name or code. Combine the stock status filter with **My POS stores** or **Other stores**. The total covers the visible rows when each has a reported quantity. Refresh reads central again and retains the search and filters. Stock allocation, purchase receipts and transfer actions still require their existing store permissions.
 
@@ -59,7 +59,7 @@ System Parameters. Configure these existing keys directly:
 | `ab_central_branch_connection.database` | Central Odoo database name |
 | `ab_central_branch_connection.api_key` | Central Inventory Writer's API key for this replica |
 
-On an existing snapshot installation, select the branch in the POS. The POS reads these saved parameters, verifies
+Select the branch in the POS. The POS reads these saved parameters, verifies
 central access and downloads the initial stock snapshot automatically, including
 before employee PIN login. Opening or switching a bill waits for preparation
 before loading stock; restored drafts use the same preparation. Setup does not
@@ -137,7 +137,7 @@ The Inventory Stores section on the user form is hidden on central and branches.
 This UI-only change retains the underlying field, saved assignments and existing
 permission logic. It does not alter cashier or cash-shift rules.
 
-On an existing snapshot installation, refresh the products from central before approving a sale. Network
+Checkout refreshes the products on the bill from central before approval. Network
 outages and central HTTP 5xx failures permit the last complete snapshot to be
 used. Authentication/business errors do not select offline fallback. A first
 complete stock snapshot is mandatory. There are no offline quotas or cache-age
@@ -148,12 +148,12 @@ An immediate post-commit delivery attempt checks central status before submissio
 uncertain outcomes retain the original token. Branch bill inventory status is
 separate from cashier status. A locally pending/saved bill is not proof of central
 inventory acceptance. The bill form and POS status API expose inventory state,
-central bill reference, and diagnostic details. The POS checks the original invoice token after submission. It displays a central rejection on the locked bill and completes the draft after central accepts the sale. Existing callcenter responses
+central bill reference, and diagnostic details. The POS completes the draft after local approval. Review a subsequent central rejection in the synchronization journal. Existing callcenter responses
 continue exposing sync_state and sync_message alongside their branch bill reference.
 
 ## Branch user access
 
-Configure the central URL, database and API key once. The first POS or sales API request authenticates the replica. Fresh stores use live central stock. Previously activated snapshot stores still require a complete snapshot. Internal sales users keep their existing POS employee permissions.
+Configure the central URL, database and API key once. The first POS or sales API request authenticates the replica. The first complete stock download enables offline checkout for that store. Internal sales users keep their existing POS employee permissions.
 
 Automatic scope is the intersection of this installation's active replica's
 Allowed Sales Stores and central's authorized store codes, with a matching
@@ -170,13 +170,13 @@ require an extra native-inventory role. Editing connection credentials remains a
 administrator operation and synchronization-journal management remains restricted.
 Central verifies the writer, the key's replica access, the store and its company on every request.
 
-## POS opening and connection status on snapshot installations
+## POS opening and connection status
 
 The branch POS header shows a compact central connection tag. Selecting a store
 first checks internal sales access, the current replica assignment and the POS
 service-user binding where installed. It can prepare the saved connection before
 employee PIN login, without granting permission to sell or replay queued sales.
-Authorization and the first complete snapshot for all centrally authorized stores
+Authorization and the first complete stock download for the selected live store
 run in one savepoint. Failure rolls back partial setup; only a full successful
 download marks the installation ready. An already-ready selection avoids repeating
 the first download. Concurrent UI preparation calls for the same store share one
@@ -207,7 +207,7 @@ Deploy the central pricing update before the matching branch update. Each new br
 
 For a priced product, the cashier can choose a stocked price or the catalog price. Only stock at that price can cover the line. For an unpriced product, the POS charges the higher of the catalog and highest eligible batch price and combines all eligible batches. Both systems deduct by earliest expiry in the selected store and retain each source price and cost separately from the charged price.
 
-Price buttons show quantities in the selected unit after earlier lines on the bill. Submit rechecks stock. A shortfall requires a reason on that line, including details for Other. If an earlier live checkout for the same stock is awaiting central confirmation, its original delivery completes before a new bill can use that stock.
+Price buttons show quantities in the selected unit after earlier lines on the bill. Submit rechecks stock. A shortfall requires a reason on that line, including details for Other. Later checkouts use the remaining stock after earlier local sales, even while central is offline.
 
 ## Immediate stock display after sale approval
 

@@ -135,10 +135,11 @@ export class BranchCentralStatus extends Component {
         }
     }
 
-    receiptReceived() {
+    async receiptReceived() {
         // Approval has committed on central, even if a status poll is already running.
-        this.props.onReceiptReceived(this.props.storeId);
-        return this.check(true);
+        const storeId = this.props.storeId;
+        await this.check(true, this.generation, true);
+        if (!this.destroyed && storeId === this.props.storeId) this.props.onReceiptReceived(storeId);
     }
 
     synchronize() {

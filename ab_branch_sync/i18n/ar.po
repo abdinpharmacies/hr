@@ -2193,3 +2193,8 @@ msgstr "المخزون في جميع الفروع"
 msgid "Stock across reporting stores. Some stores are unavailable."
 msgstr ""
 "مجموع المخزون في الفروع التي أبلغت عن رصيدها. أرصدة بعض الفروع غير متاحة."
+
+#. module: ab_branch_sync
+#: model:ir.model.fields,field_description:ab_branch_sync.field_ab_sales_inventory__central_selling_units
+msgid "Central Selling Units"
+msgstr "وحدات البيع المعتمدة في المركز"
