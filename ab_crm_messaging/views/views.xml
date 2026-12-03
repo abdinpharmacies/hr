@@ -3,7 +3,7 @@
     <field name="name">messaging.account.list</field>
     <field name="model">ab_crm_messaging_account</field>
     <field name="arch" type="xml">
-      <list>
+      <list create="0">
         <field name="name"/>
         <field name="provider"/>
         <field name="channel_id"/>
@@ -17,7 +17,7 @@
     <field name="name">messaging.account.form</field>
     <field name="model">ab_crm_messaging_account</field>
     <field name="arch" type="xml">
-      <form>
+      <form create="0">
         <sheet>
           <group>
             <field name="name"/>
@@ -131,8 +131,8 @@
       </field>
     </field>
   </record>
-  <menuitem id="menu_accounts" name="Messaging Accounts" parent="ab_crm_core.menu_root" action="action_accounts" groups="ab_crm_core.group_manager"/>
-  <menuitem id="menu_operations" name="Messaging Delivery" parent="ab_crm_core.menu_root" action="action_operations" groups="ab_crm_core.group_manager,base.group_system"/>
+  <menuitem id="menu_accounts" name="Messaging Accounts" parent="ab_crm_core.menu_ab_crm_conversation" action="action_accounts" sequence="30" groups="ab_crm_core.group_manager"/>
+  <menuitem id="menu_operations" name="Messaging Delivery" parent="ab_crm_core.menu_ab_crm_conversation" action="action_operations" sequence="40" groups="ab_crm_core.group_manager,base.group_system"/>
   <record id="view_service_key_setup" model="ir.ui.view">
     <field name="name">crm.service.key.setup</field>
     <field name="model">ab_crm_service_key_setup</field>
