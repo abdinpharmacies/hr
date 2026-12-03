@@ -31,6 +31,8 @@ commit_cherry_pick_report.txt
 /ab_test_sync/
 /ab_test_playwright/
 **/tests/
+!ab_crm_dashboard/tests/
+!ab_crm_dashboard/static/tests/
 .pytest_cache/
 /channel_services/deploy/fast*.service
 /channel_services/deploy/fast*.timer
