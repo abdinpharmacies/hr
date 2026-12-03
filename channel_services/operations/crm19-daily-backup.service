@@ -1,0 +1,12 @@
+[Unit]
+Description=Verified crm19 database and attachment backup
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/odoo19/venv19/bin/python /usr/local/lib/crm19-operations/backup_odoo.py
+UMask=0077
+TimeoutStartSec=3600
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
