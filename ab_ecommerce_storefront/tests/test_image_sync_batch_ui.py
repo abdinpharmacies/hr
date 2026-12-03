@@ -243,3 +243,60 @@ class TestStorefrontImageBatchUI(HttpCase):
                 console.log('test successful');
             })();
         """, login=user.login, timeout=90, cookies={"frontend_lang": "ar_001"})
+
+    def _cancel_stopped_task_dialog(self, language):
+        user, batch, line = self._fixture(language)
+        batch.action_apply_selected()
+        job = Job.load(batch.env, batch.job_uuid)
+        job.set_failed(exc_message="Worker stopped")
+        job.store()
+        upload = self.env.ref("ab_ecommerce_storefront.image_upload_action")
+        label = "إلغاء المهمة المتوقفة" if language == "ar_001" else "Cancel Stopped Task"
+        self.browser_js(f"/odoo/action-{upload.id}", """
+            (async () => {
+                const wait = async (getter) => {
+                    for (let i = 0; i < 150; i++) {
+                        const result = getter();
+                        if (result) return result;
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                    }
+                    throw new Error('Stopped task dialog did not reach the expected state');
+                };
+                const initialUrl = location.href;
+                const dialog = () => document.querySelector('.o_dialog:not(.o_inactive_modal) .modal');
+                await wait(() => dialog()?.querySelector('.ab-storefront-image-upload'));
+                dialog().querySelector('button[name="action_open_image_batches"]').click();
+                const row = await wait(() => [...(dialog()?.querySelectorAll('tr.o_data_row') || [])].find(node => node.textContent.includes('Image review browser test')));
+                row.querySelector('td.o_data_cell').click();
+                const cancel = await wait(() => {
+                    const button = dialog()?.querySelector('button[name="action_cancel_stopped_task"]');
+                    return button?.getClientRects().length ? button : null;
+                });
+                if (!cancel.textContent.includes('__LABEL__')) throw new Error('Cancellation label is not translated');
+                cancel.click();
+                const confirm = await wait(() => dialog()?.querySelector('.modal-footer .btn-primary'));
+                confirm.click();
+                await wait(() => [...(dialog()?.querySelectorAll('.alert-info') || [])].some(node => node.getClientRects().length && node.textContent.includes('__SUCCESS__')));
+                await wait(() => document.querySelectorAll('.o_dialog .modal').length === 1);
+                if (location.href !== initialUrl) throw new Error('Cancellation navigated away from the dialog');
+                if (document.querySelectorAll('.o_dialog .modal').length !== 1) throw new Error('Cancellation stacked dialogs');
+                const resume = dialog().querySelector('button[name="action_resume"]');
+                if (!resume?.getClientRects().length) throw new Error('Remaining work cannot be resumed');
+                if (dialog().querySelector('button[name="action_cancel_stopped_task"]')?.getClientRects().length) throw new Error('Cancelled task can be cancelled again');
+                if (document.querySelector('.o_error_dialog')) throw new Error('Task cancellation failed');
+                console.log('test successful');
+            })();
+        """.replace("__LABEL__", label).replace(
+            "__SUCCESS__", "تم إلغاء المهمة المتوقفة" if language == "ar_001" else "The stopped task was cancelled."
+        ), login=user.login, timeout=120, cookies={"frontend_lang": language})
+        batch.invalidate_recordset()
+        line.invalidate_recordset()
+        self.assertEqual(batch.phase, "paused")
+        self.assertEqual(line.state, "queued")
+        self.assertEqual(job.db_record().state, "cancelled")
+
+    def test_cancel_stopped_task_stays_in_dialog_english(self):
+        self._cancel_stopped_task_dialog("en_US")
+
+    def test_cancel_stopped_task_stays_in_dialog_arabic(self):
+        self._cancel_stopped_task_dialog("ar_001")

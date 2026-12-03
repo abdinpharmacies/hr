@@ -56,6 +56,7 @@ EVENTS = [
     ("applying", "Application started"), ("apply_progress", "Application progress saved"),
     ("apply_completed", "Application completed"), ("pause_requested", "Pause requested"),
     ("paused", "Processing paused"),
+    ("task_cancelled", "Stopped task cancelled"),
 ]
 
 
@@ -64,12 +65,16 @@ def _internal(records):
 
 
 def _job_worker_is_alive(job):
-    if not job.worker_pid or not job.date_started:
-        return False
+    if job.worker_pid <= 0 or not job.date_started:
+        return True
     try:
         process = psutil.Process(job.worker_pid)
         started_at = job.date_started.replace(tzinfo=timezone.utc).timestamp()
-        return process.is_running() and process.create_time() <= started_at + 2
+        return (
+            process.is_running()
+            and process.status() != psutil.STATUS_ZOMBIE
+            and process.create_time() <= started_at + 2
+        )
     except psutil.NoSuchProcess:
         return False
     except psutil.AccessDenied:
@@ -252,7 +257,7 @@ class StorefrontImageBatch(models.Model):
         action = self.env["ir.actions.actions"]._for_xml_id("ab_ecommerce_storefront.image_batch_action")
         action.update(
             target="new" if self.env.context.get("ab_image_sync_dialog") else "current",
-            context=dict(self.env.context, search_default_today=1, dialog_size="xl"),
+            context=dict(self.env.context, search_default_today=0, dialog_size="xl"),
         )
         return action
 
@@ -305,6 +310,44 @@ class StorefrontImageBatch(models.Model):
         if job_sudo and job_sudo.state == "started" and not _job_worker_is_alive(job_sudo):
             job_sudo.button_cancelled()
         return self._start(self.resume_phase or "scanning")
+
+    def action_cancel_stopped_task(self):
+        self._lock()
+        if not self.active or self.phase not in (*BUSY_PHASES, "paused"):
+            raise UserError(_("Only interrupted or paused processing can be cancelled."))
+        job_sudo = self.env["queue.job"].sudo().search(
+            fields.Domain("uuid", "=", self.job_uuid)
+            & fields.Domain("company_id", "=", self.company_id.id)
+            & fields.Domain("model_name", "=", self._name)
+            & fields.Domain("method_name", "=", "_process_files"), limit=1,
+        )
+        if not job_sudo:
+            raise UserError(_("The background task could not be found for this batch."))
+        job_sudo = job_sudo.try_lock_for_update(allow_referencing=True)
+        if not job_sudo:
+            raise UserError(_("The background task is busy. Refresh and try again shortly."))
+        job_sudo.invalidate_recordset([
+            "state", "worker_pid", "date_started", "uuid", "company_id",
+            "model_name", "method_name", "records",
+        ])
+        if (
+            job_sudo.uuid != self.job_uuid or job_sudo.company_id != self.company_id
+            or job_sudo.model_name != self._name or job_sudo.method_name != "_process_files"
+            or job_sudo.records._name != self._name or job_sudo.records.ids != self.ids
+        ):
+            raise AccessError(_("The background task does not belong to this image batch."))
+        if job_sudo.state != "failed" and (
+            job_sudo.state != "started" or _job_worker_is_alive(job_sudo)
+        ):
+            raise UserError(_("Only a failed task or a task whose worker has stopped can be cancelled."))
+        job_sudo.button_cancelled()
+        _internal(self).write({
+            "phase": "paused",
+            "resume_phase": self.resume_phase or (self.phase if self.phase in BUSY_PHASES else "scanning"),
+            "generation": self.generation + 1,
+        })
+        self._log_event("task_cancelled")
+        return self.action_open()
 
     def action_review_files(self):
         self.ensure_one()

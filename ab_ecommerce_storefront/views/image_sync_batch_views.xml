@@ -157,8 +157,9 @@
                     <button name="%(image_upload_action)d" type="action" string="Upload New Batch"/>
                     <button name="action_scan" type="object" string="Scan and Review Files" class="btn-primary" invisible="phase in ['uploading', 'scanning', 'applying'] or not active"/>
                     <button name="action_apply_selected" type="object" string="Apply and Publish Selected Images" class="btn-primary" invisible="not ready_count or phase in ['uploading', 'scanning', 'applying'] or not active" confirm="Apply the selected images and publish their products? Existing images will be replaced only after validation succeeds."/>
-                    <button name="action_pause" type="object" string="Pause" invisible="phase not in ['scanning', 'applying'] or pause_requested"/>
+                    <button name="action_pause" type="object" string="Pause" invisible="phase not in ['scanning', 'applying'] or pause_requested or state == 'interrupted'"/>
                     <button name="action_resume" type="object" string="Resume Pending Work" invisible="state not in ['interrupted', 'paused'] or not active"/>
+                    <button name="action_cancel_stopped_task" type="object" string="Cancel Stopped Task" invisible="phase not in ['scanning', 'applying', 'paused'] or job_state not in ['failed', 'interrupted'] or not active" confirm="Cancel the stopped background task? Uploaded images and saved results will be kept. You can resume the remaining work later."/>
                     <field name="phase" widget="statusbar" statusbar_visible="uploading,review,applying,done"/>
                 </header>
                 <sheet>
@@ -168,6 +169,7 @@
                     <field name="active" invisible="1"/>
                     <field name="pause_requested" invisible="1"/>
                     <field name="state" invisible="1"/>
+                    <field name="job_state" invisible="1"/>
                     <field name="progress" invisible="1"/>
                     <field name="summary" invisible="1"/>
                     <h1><field name="name"/></h1>
@@ -179,6 +181,7 @@
                     <div class="alert alert-warning" role="alert" invisible="state != 'interrupted'">
                         <field name="interruption_message" nolabel="1"/>
                     </div>
+                    <div class="alert alert-info" role="status" invisible="phase != 'paused' or job_state != 'cancelled'">The stopped task was cancelled. Uploaded images and saved results are kept. Resume pending work when ready.</div>
                     <div class="alert alert-info" role="status" invisible="not pause_requested or state == 'interrupted'">Pause requested. The current group will finish before processing stops.</div>
                     <div class="alert alert-warning" role="alert" invisible="state != 'partial'">Some files have not been applied. Review the remaining files; successful files will not be repeated.</div>
                     <div class="alert alert-info" role="status" invisible="phase != 'review' or applied_count or unchanged_count">Files received — not applied yet. Scan, review the proposed images, then apply your selection.</div>
@@ -228,7 +231,7 @@
         <field name="res_model">ab_storefront_image_batch</field>
         <field name="view_mode">list,form</field>
         <field name="search_view_id" ref="image_batch_search"/>
-        <field name="context">{'search_default_today': 1}</field>
+        <field name="context">{}</field>
     </record>
     <record id="image_file_retry_action" model="ir.actions.server">
         <field name="name">Retry Selected Files</field>

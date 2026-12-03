@@ -21594,3 +21594,58 @@ msgid ""
 "You may consult this list to find the Privacy Policy for each of the "
 "advertising partners of Abdinpharmacies."
 msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_event__kind__task_cancelled
+msgid "Stopped task cancelled"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Only interrupted or paused processing can be cancelled."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "The background task could not be found for this batch."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "The background task does not belong to this image batch."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "The background task is busy. Refresh and try again shortly."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid ""
+"Only a failed task or a task whose worker has stopped can be cancelled."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid "Cancel Stopped Task"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid ""
+"Cancel the stopped background task? Uploaded images and saved results will "
+"be kept. You can resume the remaining work later."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid ""
+"The stopped task was cancelled. Uploaded images and saved results are kept. "
+"Resume pending work when ready."
+msgstr ""

@@ -507,6 +507,92 @@ class TestStorefrontImageBatch(TransactionCase):
         self.assertEqual(ready.state, "updated")
         self.assertEqual(review.state, "needs_match")
 
+    def _failed_scan(self):
+        batch = self._batch("Stopped image batch")
+        self._file(batch, "UNKNOWN.png")
+        batch.action_scan()
+        job = Job.load(batch.env, batch.job_uuid)
+        job.set_failed(exc_message="Worker stopped")
+        job.store()
+        batch.invalidate_recordset()
+        return batch, job.db_record()
+
+    def test_cancel_failed_task_preserves_files_and_returns_dialog(self):
+        batch, job = self._failed_scan()
+        generation = batch.generation
+        states = batch.line_ids.mapped("state")
+        payloads = batch.line_ids.mapped("image")
+        action = batch.with_context(ab_image_sync_dialog=True).action_cancel_stopped_task()
+        self.assertEqual(job.state, "cancelled")
+        self.assertEqual(batch.phase, "paused")
+        self.assertEqual(batch.generation, generation + 1)
+        self.assertEqual(batch.resume_phase, "scanning")
+        self.assertEqual(batch.line_ids.mapped("state"), states)
+        self.assertEqual(batch.line_ids.mapped("image"), payloads)
+        self.assertEqual(action["target"], "new")
+        self.assertEqual(action["res_id"], batch.id)
+        self.assertEqual(batch.event_ids.filtered(lambda event: event.kind == "task_cancelled").actor_id, self.admin)
+        batch.action_resume()
+        self.assertNotEqual(batch.job_uuid, job.uuid)
+        self.assertEqual(batch.line_ids.state, "pending_scan")
+
+    def test_cancel_rejects_live_and_waiting_tasks(self):
+        batch = self._batch()
+        self._file(batch, "UNKNOWN.png")
+        batch.action_scan()
+        with self.assertRaises(UserError):
+            batch.action_cancel_stopped_task()
+        job = Job.load(batch.env, batch.job_uuid)
+        job.set_started()
+        job.store()
+        with self.assertRaises(UserError):
+            batch.action_cancel_stopped_task()
+        self.assertEqual(job.db_record().state, "started")
+
+    def test_cancel_dead_worker_releases_only_its_task(self):
+        batch = self._batch()
+        self._file(batch, "UNKNOWN.png")
+        batch.action_scan()
+        job = Job.load(batch.env, batch.job_uuid)
+        job.set_started()
+        job.worker_pid = 999999999
+        job.store()
+        batch.action_cancel_stopped_task()
+        self.assertEqual(job.db_record().state, "cancelled")
+        self.assertEqual(batch.phase, "paused")
+
+    def test_cancel_requires_admin_and_allowed_company(self):
+        batch, job = self._failed_scan()
+        with self.assertRaises(AccessError):
+            batch.with_user(self.ordinary).action_cancel_stopped_task()
+        with self.assertRaises(AccessError):
+            batch.with_context(allowed_company_ids=self.other_company.ids).action_cancel_stopped_task()
+        self.assertEqual(job.state, "failed")
+
+    def test_cancel_rejects_another_batch_task(self):
+        batch, job = self._failed_scan()
+        other, other_job = self._failed_scan()
+        _internal(batch).write({"job_uuid": other_job.uuid})
+        with self.assertRaises(AccessError):
+            batch.action_cancel_stopped_task()
+        self.assertEqual(job.state, "failed")
+        self.assertEqual(other_job.state, "failed")
+
+    def test_cancel_invalidates_stale_work_and_keeps_applied_files(self):
+        batch, job = self._failed_scan()
+        saved = self._file(batch, "APPLIED.png")
+        _internal(saved).write({"state": "updated"})
+        generation = batch.generation
+        batch.action_cancel_stopped_task()
+        batch._process_files(generation, "scanning")
+        self.assertEqual(saved.state, "updated")
+        self.assertEqual(batch.line_ids.filtered(lambda line: line != saved).state, "pending_scan")
+
+    def test_dialog_history_includes_older_batches(self):
+        action = self.Batch.with_context(ab_image_sync_dialog=True).action_open_image_batches()
+        self.assertEqual(action["target"], "new")
+        self.assertFalse(action["context"]["search_default_today"])
+
     def test_replayed_upload_completion_does_not_reset_processing(self):
         wizard = self.env["ab.website.sale.add.many.by.codes.wizard"].with_user(self.admin).create({"source_mode": "folder"})
         self.addCleanup(wizard.unlink)
