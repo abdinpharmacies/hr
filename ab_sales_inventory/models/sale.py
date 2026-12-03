@@ -296,10 +296,13 @@ class NativeSale(models.Model):
         self._validate_native_approval()
         super(NativeSale, self.sudo()._submission_records()).write({'status': 'saved'})
 
-    def action_cancel_native(self, reason):
-        self.ensure_one()
+    def _check_native_cancellation_access(self):
         if not self.env.user.has_group('base.group_system'):
             raise AccessError(_('Only system administrators can cancel pending native invoices.'))
+
+    def action_cancel_native(self, reason):
+        self.ensure_one()
+        self._check_native_cancellation_access()
         reason = (reason or '').strip()
         if not reason:
             raise ValidationError(_('Enter a cancellation reason.'))

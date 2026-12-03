@@ -1,3 +1,25 @@
+3ed3a72cca49befa0caef26e0f53aa909d758558 | Hossam Elsheikh | 2026-12-03 | ab_sales_inventory/refactor
+
+- Align eligible stock, allocation quantities and sale pricing validation.
+
+Files changed:
+
+- ab_sales_inventory/models/allocation.py
+- ab_sales_inventory/models/pos.py
+- ab_sales_inventory/models/sale.py
+- ab_sales_inventory/changelog.d
+
+Current changes before commit:
+
+- Extract the administrator-only native cancellation access check into an overridable method without changing default permissions or business validations.
+- Allow Central Synchronization to authorize its authenticated store-scoped cancellation replay while retaining the actual writer in audit fields.
+- Verify duplicate-safe cancellation, denied ordinary writer calls and the purchase/sale/payment/return/refund stock cycle in disposable databases.
+
+Files changed:
+
+- ab_sales_inventory/models/sale.py
+- ab_sales_inventory/changelog.d
+
 1858081b | hossam elsheikh | 2026-12-01 | ab_sales_inventory: Reconcile shortages by batch and preserve return draft quantities
 
 - Added batch shortage reconciliation and preserved return draft quantities.
