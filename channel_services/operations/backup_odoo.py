@@ -9,6 +9,8 @@ from pathlib import Path
 import pwd
 import re
 import shutil
+import sqlite3
+import time
 import subprocess
 import tarfile
 
@@ -115,9 +117,29 @@ def backup():
         os.chown(destination, identity.pw_uid, identity.pw_gid)
         run(['runuser', '-u', 'odoo19', '--', PYTHON, str(Path(__file__).resolve()),
              '--snapshot', str(destination)])
+        channel_snapshots = {}
+        for name in ['fastelegram', 'fastecommerce', 'fastwhatsapp']:
+            run(['systemctl', 'start', 'crm-channel-backup@'+name+'.service'])
+            directory = Path('/var/lib')/name/'backups'
+            record = json.loads((directory/'.last-verified-backup.json').read_text())
+            filename = record['file']
+            if Path(filename).name != filename or not filename.startswith('queue-') or not filename.endswith('.db'):
+                raise RuntimeError('Unsafe channel backup name')
+            source = directory/filename
+            if source.is_symlink() or not 0 <= time.time()-record['verified_at'] <= 300:
+                raise RuntimeError('Channel backup is stale or unsafe')
+            target = destination/(name+'-queue.db')
+            shutil.copy2(source, target)
+            if target.stat().st_size != record['size']:
+                raise RuntimeError('Channel backup size mismatch')
+            with sqlite3.connect('file:'+str(target)+'?mode=ro', uri=True) as database:
+                if database.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
+                    raise RuntimeError('Channel backup integrity failure')
+            channel_snapshots[name] = record['verified_at']
         paths = [CONFIG, Path('/etc/nginx'), Path('/etc/cloudflared')]
         paths += [Path('/etc')/name for name in ['fastelegram', 'fastecommerce', 'fastwhatsapp']]
         paths += list(Path('/etc/systemd/system').glob('crm-*'))
+        paths += list(Path('/etc/systemd/system').glob('crm19-*'))
         paths += [Path('/etc/systemd/system/cloudflared.service'), Path('/etc/systemd/system/odoo19.service')]
         with tarfile.open(destination/'configuration.tar.gz', 'w:gz') as archive:
             for path in paths:
@@ -139,7 +161,7 @@ def backup():
         for name in ['artifacts.json', 'releases.json', 'provenance.json']:
             if (release/name).is_file():
                 shutil.copy2(release/name, destination/('channel-'+name))
-        manifest = {'created_at': stamp, 'revisions': revisions,
+        manifest = {'created_at': stamp, 'revisions': revisions, 'channel_snapshot_times': channel_snapshots,
                     'files': {path.name: digest(path) for path in destination.iterdir() if path.is_file()},
                     'retention': {'daily': 7, 'weekly': 4}, 'off_host': False}
         (destination/'manifest.json').write_text(json.dumps(manifest, indent=2))
