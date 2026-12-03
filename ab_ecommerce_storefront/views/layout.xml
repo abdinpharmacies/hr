@@ -715,7 +715,7 @@
                             <h2 class="h6">About Abdin</h2>
                             <ul class="list-unstyled">
                                 <li><a href="/about-us">Who We Are</a></li>
-                                <li><a href="/branches">Our Branches</a></li>
+                                <li><a href="/store-locations">Our Branches</a></li>
                             </ul>
                         </div>
                         <div class="col-6 col-md-4 col-lg-2">
@@ -724,7 +724,7 @@
                                 <li><a href="/contactus">Contact us</a></li>
                                 <li><a href="/track-order">Track Order</a></li>
                                 <li><a href="/return-policy">Return Policy</a></li>
-                                <li><a href="/terms">Terms and Conditions</a></li>
+                                <li><a href="/terms-conditions">Terms and Conditions</a></li>
                             </ul>
                         </div>
                         <div class="col-12 col-md-4 col-lg-4">

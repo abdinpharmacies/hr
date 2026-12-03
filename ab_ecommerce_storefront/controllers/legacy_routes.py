@@ -4,8 +4,35 @@ from odoo import fields
 from odoo.http import Controller, request, route
 
 
+LEGACY_PAGE_REDIRECTS = {
+    "/branches": "/store-locations",
+    "/store-locator": "/store-locations",
+    "/home": "/",
+    "/store": "/shop",
+    "/ourservice": "/our-services",
+    "/shop/category/promotions-1222": "/offers",
+}
+
+
 class AbEcommerceLegacyRoutes(Controller):
     """Keep useful links from the reference storefront working after cutover."""
+
+    @route(
+        [path + suffix for path in LEGACY_PAGE_REDIRECTS for suffix in ("", "/")],
+        type="http",
+        auth="public",
+        website=True,
+        methods=["GET"],
+        sitemap=False,
+        readonly=True,
+        strict_slashes=False,
+    )
+    def legacy_page(self, **kwargs):
+        destination = LEGACY_PAGE_REDIRECTS[request.httprequest.path.rstrip("/")]
+        query = request.httprequest.query_string.decode("utf-8")
+        if query:
+            destination = f"{destination}?{query}"
+        return request.redirect(destination, code=301)
 
     @route(
         "/products/<string:legacy_slug>/<int:eplus_item_id>",

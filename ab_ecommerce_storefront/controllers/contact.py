@@ -12,7 +12,23 @@ from odoo.tools import email_normalize
 class AbBusinessPages(http.Controller):
     @http.route("/terms-and-conditions", type="http", auth="public", website=True, sitemap=False)
     def terms_and_conditions(self, **kwargs):
-        return request.redirect("/terms", code=301)
+        return request.redirect("/terms-conditions", code=301)
+
+    @http.route("/terms-conditions", type="http", auth="public", website=True, sitemap=True, methods=["GET"], readonly=True)
+    def legacy_terms_conditions(self, **kwargs):
+        return request.render("ab_ecommerce_storefront.terms_conditions_page")
+
+    @http.route("/privacy-policy", type="http", auth="public", website=True, sitemap=True, methods=["GET"], readonly=True)
+    def privacy_policy(self, **kwargs):
+        return request.render("ab_ecommerce_storefront.privacy_policy_page")
+
+    @http.route("/our-services", type="http", auth="public", website=True, sitemap=True, methods=["GET"], readonly=True)
+    def our_services(self, **kwargs):
+        return request.render("ab_ecommerce_storefront.our_services_page")
+
+    @http.route("/careers", type="http", auth="public", website=True, sitemap=True, methods=["GET"], readonly=True)
+    def careers(self, **kwargs):
+        return request.render("ab_ecommerce_storefront.careers_page")
 
     @http.route("/order-delivery-terms", type="http", auth="public", website=True, sitemap=False)
     def order_delivery_terms(self, **kwargs):
@@ -43,9 +59,9 @@ class AbBusinessPages(http.Controller):
 
 
 class AbTermsController(TermsController):
-    @http.route()
+    @http.route(sitemap=False)
     def terms_conditions(self, **kwargs):
-        return request.render("ab_ecommerce_storefront.terms_conditions_page")
+        return request.redirect("/terms-conditions", code=301)
 
 
 class AbBusinessWebsiteForm(WebsiteForm):

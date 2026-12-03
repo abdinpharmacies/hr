@@ -1124,6 +1124,7 @@ msgstr "من نحن"
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.branches_page
 #. module: ab_ecommerce_storefront
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.layout
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.our_services_page
 msgid "Our Branches"
 msgstr "فروعنا"
 
@@ -11660,6 +11661,7 @@ msgstr ""
 
 #. module: ab_ecommerce_storefront
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.branches_page
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.our_services_page
 msgid "Call our hotline to confirm opening hours and available services."
 msgstr "اتصل بالخط الساخن للتأكد من مواعيد العمل والخدمات المتاحة."
 
@@ -23092,3 +23094,315 @@ msgstr "طُلب إيقاف المعالجة مؤقتًا"
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
 msgid "Pause requested. The current group will finish before processing stops."
 msgstr "طُلب إيقاف المعالجة مؤقتًا. ستنتهي المجموعة الحالية من الصور ثم تتوقف المعالجة."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.our_services_page
+msgid "Abdin Pharmacies Services"
+msgstr "خدمات صيدليات عابدين"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.our_services_page
+msgid "Abdin Pharmacies provides many services to its valued customers"
+msgstr "تقدم صيدليات عابدين العديد من الخدمات لعملائها الكرام"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"Abdinpharmacies does not knowingly collect any Personal Identifiable "
+"Information from children under the age of 13. If you think that your child "
+"provided this kind of information on our website, we strongly encourage you "
+"to contact us immediately and we will do our best efforts to promptly remove"
+" such information from our records."
+msgstr ""
+"لا تجمع صيدليات عابدين عن علم معلومات تحدد الهوية الشخصية للأطفال دون سن "
+"الثالثة عشرة. وإذا كنت تعتقد أن طفلك قد قدم معلومات من هذا النوع على موقعنا،"
+" فنشجعك على التواصل معنا فورًا، وسنبذل قصارى جهدنا لحذف هذه المعلومات من "
+"سجلاتنا في أقرب وقت."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"Abdinpharmacies follows a standard procedure of using log files. These files"
+" log visitors when they visit websites. All hosting companies do this and a "
+"part of hosting services’ analytics. The information collected by log files "
+"include internet protocol (IP) addresses, browser type, Internet Service "
+"Provider (ISP), date and time stamp, referring/exit pages, and possibly the "
+"number of clicks. These are not linked to any information that is personally"
+" identifiable. The purpose of the information is for analyzing trends, "
+"administering the site, tracking users’ movement on the website, and "
+"gathering demographic information."
+msgstr ""
+"تتبع صيدليات عابدين إجراءات معتادة لاستخدام ملفات السجل، التي تسجل زيارة "
+"المستخدمين للمواقع. وتقوم شركات الاستضافة بذلك ضمن تحليلات خدماتها. تشمل "
+"المعلومات المسجلة عناوين بروتوكول الإنترنت (IP) ونوع المتصفح ومزود خدمة "
+"الإنترنت والتاريخ والوقت وصفحات الإحالة والخروج، وقد تشمل عدد النقرات. ولا "
+"ترتبط هذه المعلومات ببيانات تحدد الهوية الشخصية. والغرض منها تحليل الاتجاهات"
+" وإدارة الموقع وتتبع حركة المستخدمين داخله وجمع المعلومات الديموغرافية."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"Abdinpharmacies’s Privacy Policy does not apply to other advertisers or "
+"websites. Thus, we are advising you to consult the respective Privacy "
+"Policies of these third-party ad servers for more detailed information. It "
+"may include their practices and instructions about how to opt-out of certain"
+" options."
+msgstr ""
+"لا تنطبق سياسة خصوصية صيدليات عابدين على المعلنين أو المواقع الأخرى. لذلك "
+"ننصحك بمراجعة سياسات الخصوصية الخاصة بخوادم الإعلانات الخارجية للاطلاع على "
+"تفاصيل ممارساتها وكيفية إلغاء الاشتراك في بعض الخيارات."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid "Advertising Partners Privacy Policies"
+msgstr "سياسات خصوصية شركاء الإعلانات"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"Another part of our priority is adding protection for children while using "
+"the internet. We encourage parents and guardians to observe, participate in,"
+" and/or monitor and guide their online activity."
+msgstr ""
+"من أولوياتنا أيضًا توفير الحماية للأطفال أثناء استخدام الإنترنت. ونشجع "
+"الآباء وأولياء الأمور على متابعة نشاط أطفالهم عبر الإنترنت والمشاركة فيه "
+"ومراقبته وتوجيهه."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"At Abdinpharmacies, accessible from https://Abdinpharmacies.com/, one of our"
+" main priorities is the privacy of our visitors. This Privacy Policy "
+"document contains types of information that is collected and recorded by "
+"Abdinpharmacies and how we use it."
+msgstr ""
+"في صيدليات عابدين، المتاحة على https://Abdinpharmacies.com/، تعد خصوصية "
+"زوارنا من أولوياتنا الرئيسية. توضح سياسة الخصوصية هذه أنواع المعلومات التي "
+"تجمعها صيدليات عابدين وتسجلها وكيفية استخدامها."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.our_services_page
+msgid "Blood glucose monitoring"
+msgstr "قياس سكر الدم"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.our_services_page
+msgid "Blood pressure monitoring"
+msgstr "قياس ضغط الدم"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"By using our website, you hereby consent to our Privacy Policy and agree to "
+"its terms."
+msgstr "باستخدام موقعنا، فإنك توافق على سياسة الخصوصية وتقبل شروطها."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.careers_page
+msgid "Careers"
+msgstr "الوظائف"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid "Children’s Information"
+msgstr "معلومات الأطفال"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"Communicate with you, either directly or through one of our partners, "
+"including for customer service, to provide you with updates and other "
+"information relating to the website, and for marketing and promotional "
+"purposes"
+msgstr ""
+"التواصل معك مباشرة أو عبر أحد شركائنا، بما يشمل خدمة العملاء وتزويدك "
+"بالتحديثات والمعلومات المتعلقة بالموقع ولأغراض التسويق والترويج"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid "Consent"
+msgstr "الموافقة"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid "Cookies and Web Beacons"
+msgstr "ملفات تعريف الارتباط وإشارات الويب"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid "Develop new products, services, features, and functionality"
+msgstr "تطوير منتجات وخدمات وميزات ووظائف جديدة"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid "Find and prevent fraud"
+msgstr "اكتشاف الاحتيال ومنعه"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.careers_page
+msgid "For career enquiries, contact our HR team."
+msgstr "للاستفسار عن الوظائف، تواصل مع فريق الموارد البشرية."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid "How we use your information"
+msgstr "كيف نستخدم معلوماتك"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"If you contact us directly, we may receive additional information about you "
+"such as your name, email address, phone number, the contents of the message "
+"and/or attachments you may send us, and any other information you may choose"
+" to provide."
+msgstr ""
+"إذا تواصلت معنا مباشرة، فقد نتلقى معلومات إضافية عنك مثل اسمك وعنوان بريدك "
+"الإلكتروني ورقم هاتفك ومحتوى رسالتك والمرفقات التي ترسلها وأي معلومات أخرى "
+"تختار تقديمها."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"If you have additional questions or require more information about our "
+"Privacy Policy, do not hesitate to contact us."
+msgstr ""
+"إذا كانت لديك أسئلة إضافية أو تحتاج إلى مزيد من المعلومات حول سياسة "
+"الخصوصية، فلا تتردد في التواصل معنا."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid "Improve, personalize, and expand our website"
+msgstr "تحسين موقعنا وتخصيصه وتطويره"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid "Information we collect"
+msgstr "المعلومات التي نجمعها"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"Like any other website, Abdinpharmacies uses ‘cookies’. These cookies are "
+"used to store information including visitors’ preferences, and the pages on "
+"the website that the visitor accessed or visited. The information is used to"
+" optimize the users’ experience by customizing our web page content based on"
+" visitors’ browser type and/or other information."
+msgstr ""
+"تستخدم صيدليات عابدين ملفات تعريف الارتباط مثل المواقع الأخرى. وتُستخدم هذه "
+"الملفات لحفظ معلومات تشمل تفضيلات الزوار والصفحات التي زاروها. وتساعد هذه "
+"المعلومات على تحسين تجربة المستخدم بتخصيص محتوى صفحاتنا وفقًا لنوع المتصفح "
+"وغيره من المعلومات."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid "Log Files"
+msgstr "ملفات السجل"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"Note that Abdinpharmacies has no access to or control over these cookies "
+"that are used by third-party advertisers."
+msgstr ""
+"لا تملك صيدليات عابدين إمكانية الوصول إلى ملفات تعريف الارتباط التي يستخدمها"
+" المعلنون الخارجيون أو التحكم فيها."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid "Privacy Policy"
+msgstr "سياسة الخصوصية"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid "Provide, operate, and maintain our website"
+msgstr "تقديم موقعنا وتشغيله وصيانته"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid "Send you emails"
+msgstr "إرسال رسائل بريد إلكتروني إليك"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"The personal information that you are asked to provide, and the reasons why "
+"you are asked to provide it, will be made clear to you at the point we ask "
+"you to provide your personal information."
+msgstr ""
+"سنوضح لك المعلومات الشخصية المطلوب تقديمها وأسباب طلبها عند طلب تقديم "
+"معلوماتك الشخصية."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid "Third Party Privacy Policies"
+msgstr "سياسات خصوصية الجهات الخارجية"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"Third-party ad servers or ad networks uses technologies like cookies, "
+"JavaScript, or Web Beacons that are used in their respective advertisements "
+"and links that appear on Abdinpharmacies, which are sent directly to users’ "
+"browser. They automatically receive your IP address when this occurs. These "
+"technologies are used to measure the effectiveness of their advertising "
+"campaigns and/or to personalize the advertising content that you see on "
+"websites that you visit."
+msgstr ""
+"تستخدم خوادم وشبكات إعلانات الجهات الخارجية تقنيات مثل ملفات تعريف الارتباط "
+"وJavaScript وإشارات الويب في إعلاناتها وروابطها التي تظهر على موقع صيدليات "
+"عابدين وتُرسل مباشرة إلى متصفح المستخدم. وتتلقى هذه الجهات عنوان IP تلقائيًا"
+" عند حدوث ذلك. وتُستخدم هذه التقنيات لقياس فعالية الحملات الإعلانية أو "
+"لتخصيص المحتوى الإعلاني المعروض على المواقع التي تزورها."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"This Privacy Policy applies only to our online activities and is valid for "
+"visitors to our website with regards to the information that they shared "
+"and/or collect in Abdinpharmacies. This policy is not applicable to any "
+"information collected offline or via channels other than this website."
+msgstr ""
+"تنطبق سياسة الخصوصية هذه على أنشطتنا عبر الإنترنت فقط، وتسري على زوار موقعنا"
+" فيما يتعلق بالمعلومات التي يشاركونها أو تُجمع عبر صيدليات عابدين. ولا تنطبق"
+" هذه السياسة على المعلومات التي تُجمع خارج الإنترنت أو عبر قنوات أخرى غير "
+"هذا الموقع."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid "Understand and analyze how you use our website"
+msgstr "فهم استخدامك لموقعنا وتحليله"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid "We use the information we collect in various ways, including to:"
+msgstr "نستخدم المعلومات التي نجمعها بطرق متعددة، منها:"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"When you register for an Account, we may ask for your contact information, "
+"including items such as name, company name, address, email address, and "
+"telephone number."
+msgstr ""
+"عند إنشاء حساب، قد نطلب معلومات الاتصال الخاصة بك، بما في ذلك الاسم واسم "
+"الشركة والعنوان والبريد الإلكتروني ورقم الهاتف."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"You can choose to disable cookies through your individual browser options. "
+"To know more detailed information about cookie management with specific web "
+"browsers, it can be found at the browsers’ respective websites."
+msgstr ""
+"يمكنك تعطيل ملفات تعريف الارتباط من خلال إعدادات متصفحك. ولمزيد من المعلومات"
+" التفصيلية حول إدارة هذه الملفات في متصفح معين، يمكنك زيارة الموقع الخاص "
+"بذلك المتصفح."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.privacy_policy_page
+msgid ""
+"You may consult this list to find the Privacy Policy for each of the "
+"advertising partners of Abdinpharmacies."
+msgstr ""
+"يمكنك الرجوع إلى هذه القائمة للاطلاع على سياسة الخصوصية لكل شريك إعلاني "
+"لصيدليات عابدين."

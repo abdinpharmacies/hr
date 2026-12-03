@@ -60,7 +60,7 @@
 
     <template id="product_policy_links" name="Abdin Product Policy Links">
         <div class="ab-product-policy-links d-flex flex-wrap gap-3 mt-3">
-            <a href="/terms">Terms and Conditions</a>
+            <a href="/terms-conditions">Terms and Conditions</a>
             <a href="/return-policy">Returns and refunds</a>
         </div>
     </template>

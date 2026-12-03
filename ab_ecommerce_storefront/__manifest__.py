@@ -1,7 +1,7 @@
 {
     "name": "Abdin eCommerce Storefront",
     "summary": "Abdin-branded storefront for native Odoo eCommerce",
-    "version": "19.0.1.0.2",
+    "version": "19.0.1.0.3",
     "license": "LGPL-3",
     "category": "Website/eCommerce",
     "author": "Abdin Pharmacies",
@@ -69,6 +69,7 @@
         "views/branches_data.xml",
         "views/branches_templates.xml",
         "views/legal_templates.xml",
+        "views/legacy_pages.xml",
         "views/browsing_history_templates.xml",
         "views/homepage.xml",
         "views/shop.xml",
