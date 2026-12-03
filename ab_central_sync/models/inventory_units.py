@@ -1,4 +1,5 @@
 """Product UoM metadata for newly posted synchronization inventory allocations."""
+from collections import defaultdict
 import math
 
 from odoo import api, fields, models, _
@@ -24,6 +25,9 @@ class Allocation(models.Model):
 
     def _source_rows_by_product(self, store, products):
         self.env['ab_sales_backend']._check_store(store.id)
+        return self._inventory_rows_by_product(store, products)
+
+    def _inventory_rows_by_product(self, store, products):
         products.check_access('read')
         process = self.env['ab_inventory_process'].with_context(ab_sales_branch_scope=True)
         rows = {product.id: [] for product in products}
@@ -56,6 +60,53 @@ class Allocation(models.Model):
                 rows[product.id][-1].update(box_factor=source.basis_box_factor,
                                              physical_per_box=source.basis_physical_per_box)
         return rows
+
+    def _pos_chain_availability(self, companies, code):
+        """Publish quantities only, within the authenticated API account's companies."""
+        product = self.env['ab_product'].search([('code', '=', code), ('is_service', '=', False)], limit=1)
+        if not product:
+            return {'product': code, 'found': False}
+        stores = self.env['ab_store'].search([('active', '=', True), ('company_id', 'in', companies.ids)], order='code')
+        grouped = self.env['ab_inventory']._read_group(
+            [('store_id', 'in', stores.ids), ('status', '=', 'saved'), ('source_id.product_id', '=', product.id)],
+            ['store_id', 'source_id'], ['qty:sum'])
+        movements = defaultdict(list)
+        for store, source, physical in grouped:
+            movements[store.id].append((source, physical))
+        factor = float(product._stock_unit_factor(product.uom_id))
+        today = fields.Date.context_today(product)
+        stock = self.env['ab_inventory_process']
+        rows = []
+        for store in stores:
+            qty = None
+            if store.rollout_id and store.rollout_id.state != 'ready':
+                pass  # Opening stock is still under review.
+            elif stock._supports_native_stock(store.id):
+                qty = 0.0
+                if store.id in movements:
+                    try:
+                        batches = self.with_company(store.company_id)._inventory_rows_by_product(store, product)[product.id]
+                        qty = round(sum(row['qty'] for row in batches) / factor, 8)
+                    except ValidationError:
+                        qty = None  # Stock units require reconciliation.
+            elif store.id in movements:
+                qty = self._reported_physical_balance(product, movements[store.id], factor, today)
+            rows.append({'code': store.code, 'name': store.name, 'qty': qty})
+        return {'product': code, 'found': True, 'units': product._rollout_unit_signature(), 'rows': rows}
+
+    @staticmethod
+    def _reported_physical_balance(product, movements, selling_factor, today):
+        """Posted purchases before ledger activation store pieces at each batch's frozen conversion."""
+        reference_qty = 0.0
+        for source, physical in movements:
+            if physical <= 0 or (source.exp_date and source.exp_date < today):
+                continue
+            basis = (source.basis_box_factor, source.basis_physical_per_box, source.basis_unit_factor)
+            if (source.uom_id.category_id != product.uom_category_id
+                    or not all(math.isfinite(n) and n > 0 for n in basis)):
+                return None
+            reference_qty += source._from_physical(physical) * source.basis_unit_factor
+        return round(reference_qty / selling_factor, 8)
 
     def _build_sale_plan(self, sale):
         if sale.store_id.sudo().native_ledger_origin:

@@ -25,7 +25,7 @@ class CentralSync(http.Controller):
 
     def _dispatch(self, action):
         database = request.httprequest.headers.get('X-Odoo-Database', '')
-        if action not in ('submit', 'retry', 'status', 'reconcile', 'connection', 'rollout', 'snapshot', 'live_stock', 'stock_codes', 'purchase_receipts', 'pending_purchase_receipt', 'approve_purchase_receipt', *SHORTAGE_ACTIONS) or not database or not http.db_filter([database]):
+        if action not in ('submit', 'retry', 'status', 'reconcile', 'connection', 'rollout', 'snapshot', 'live_stock', 'stock_codes', 'store_balances', 'purchase_receipts', 'pending_purchase_receipt', 'approve_purchase_receipt', *SHORTAGE_ACTIONS) or not database or not http.db_filter([database]):
             return request.make_json_response({'error': _('Unavailable endpoint')}, status=404)
         if request.httprequest.content_length is None or request.httprequest.content_length > 2_000_000:
             return request.make_json_response({'error': _('Invalid request size')}, status=413)
@@ -54,7 +54,7 @@ class CentralSync(http.Controller):
                     allow_activating=action in ('connection', 'snapshot', 'rollout'),
                     connect_live=payload.get('connect_live') if action == 'connection' else None)
                 live_receipt = action in ('pending_purchase_receipt', 'approve_purchase_receipt')
-                if action not in ('rollout', 'snapshot', 'live_stock', 'stock_codes') and not live_receipt and not resolution_status and action not in SHORTAGE_ACTIONS:
+                if action not in ('rollout', 'snapshot', 'live_stock', 'stock_codes', 'store_balances') and not live_receipt and not resolution_status and action not in SHORTAGE_ACTIONS:
                     replica.write({'central_last_seen': fields.Datetime.now()})
                 if (live_receipt or action in SHORTAGE_ACTIONS or action == 'purchase_receipts' or payload.get('kind') == 'purchase_receipt') and replica.central_purchase_user_id != user:
                     return request.make_json_response({
@@ -124,6 +124,15 @@ class CentralSync(http.Controller):
                     raise AccessError('Store unavailable')
                 if store.rollout_id and store.rollout_id.state != 'ready' and action != 'snapshot':
                     raise ValidationError(_('Awaiting verified branch opening stock.'))
+                if action == 'store_balances':
+                    if store.company_id not in user.company_ids or store.native_ledger_origin != origin:
+                        raise AccessError('Store unavailable')
+                    codes = payload.get('codes')
+                    if (set(payload) != {'origin', 'store', 'codes'} or not isinstance(codes, list)
+                            or len(codes) != 1 or not isinstance(codes[0], str) or not codes[0]):
+                        raise ValueError()
+                    report = env['ab_sales_stock_allocation']._pos_chain_availability(user.company_ids, codes[0])
+                    return request.make_json_response(dict(report, store=store.code, origin=origin))
                 if action in SHORTAGE_ACTIONS:
                     if store.company_id not in user.company_ids:
                         raise AccessError('Store unavailable')
