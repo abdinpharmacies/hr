@@ -196,8 +196,7 @@ msgid "Conversation"
 msgstr "المحادثة"
 
 #. module: ab_crm_core
-#: model:ir.actions.act_window,name:ab_crm_core.action_ab_crm_conversation
-#: model:ir.ui.menu,name:ab_crm_core.menu_ab_crm_conversation
+#: model:ir.ui.menu,name:ab_crm_core.menu_inbox_conversations
 msgid "Conversations"
 msgstr "المحادثات"
 
