@@ -1,0 +1,566 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+msgid "Archive synchronization operations instead of deleting them."
+msgstr "أرشف عمليات المزامنة بدلاً من حذفها."
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__attempts
+msgid "Attempts"
+msgstr "المحاولات"
+
+#. module: ab_branch_gateway
+#: model:ir.model,name:ab_branch_gateway.model_base
+msgid "Base"
+msgstr "الأساس"
+
+#. module: ab_branch_gateway
+#: model_terms:ir.ui.view,arch_db:ab_branch_gateway.gateway_settings
+msgid "Branch Model Gateway"
+msgstr "بوابة موديلات الفرع"
+
+#. module: ab_branch_gateway
+#: model:ir.model,name:ab_branch_gateway.model_ab_branch_gateway_request
+msgid "Branch Model Request"
+msgstr "طلب موديل الفرع"
+
+#. module: ab_branch_gateway
+#: model:ir.actions.act_window,name:ab_branch_gateway.request_action
+#: model:ir.ui.menu,name:ab_branch_gateway.menu_gateway
+msgid "Branch Model Requests"
+msgstr "طلبات موديلات الفرع"
+
+#. module: ab_branch_gateway
+#: model:ir.model,name:ab_branch_gateway.model_ab_branch_sync_operation
+msgid "Branch Synchronization Operation"
+msgstr "عملية مزامنة الفرع"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__central_id
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_snapshot__central_id
+msgid "Central"
+msgstr "المركز الرئيسي"
+
+#. module: ab_branch_gateway
+#: model_terms:ir.ui.view,arch_db:ab_branch_gateway.gateway_settings
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+msgid "Central Connection"
+msgstr "الاتصال بالمركز الرئيسي"
+
+#. module: ab_branch_gateway
+#: model_terms:ir.ui.view,arch_db:ab_branch_gateway.gateway_settings
+msgid "Central Gateway"
+msgstr "بوابة المركز الرئيسي"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_res_config_settings__gateway_api_key
+msgid "Central Gateway API Key"
+msgstr "مفتاح API لبوابة المركز الرئيسي"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_res_config_settings__gateway_database
+msgid "Central Gateway Database"
+msgstr "قاعدة بيانات بوابة المركز الرئيسي"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_res_config_settings__gateway_url
+msgid "Central Gateway URL"
+msgstr "عنوان بوابة المركز الرئيسي"
+
+#. module: ab_branch_gateway
+#: model:ir.model.constraint,message:ab_branch_gateway.constraint_ab_branch_gateway_snapshot_record_unique
+#: model:ir.model.constraint,message:ab_branch_gateway.constraint_ab_branch_gateway_snapshot_source_unique
+msgid "Central snapshot already exists."
+msgstr "نسخة بيانات المركز الرئيسي موجودة بالفعل."
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields.selection,name:ab_branch_gateway.selection__ab_branch_gateway_request__state__completed
+msgid "Completed"
+msgstr "مكتمل"
+
+#. module: ab_branch_gateway
+#: model:ir.model,name:ab_branch_gateway.model_res_config_settings
+msgid "Config Settings"
+msgstr "إعدادات التهيئة"
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+msgid "Configure a valid Central URL."
+msgstr "أدخل عنواناً صالحاً للمركز الرئيسي."
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+msgid "Configure the Central database and API key."
+msgstr "حدد قاعدة بيانات المركز الرئيسي ومفتاح API."
+
+#. module: ab_branch_gateway
+#: model_terms:ir.ui.view,arch_db:ab_branch_gateway.gateway_settings
+msgid "Connect to Central"
+msgstr "الاتصال بالمركز الرئيسي"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__create_uid
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_snapshot__create_uid
+msgid "Created by"
+msgstr "أنشئ بواسطة"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__create_date
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_snapshot__create_date
+msgid "Created on"
+msgstr "تاريخ الإنشاء"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__display_name
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_snapshot__display_name
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_sync_operation__display_name
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_odoo_replication__display_name
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_res_config_settings__display_name
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_accounting_je_header__display_name
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_sales_pos_api__display_name
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ir_config_parameter__display_name
+msgid "Display Name"
+msgstr "اسم العرض"
+
+#. module: ab_branch_gateway
+#: model_terms:ir.ui.view,arch_db:ab_branch_gateway.gateway_settings
+msgid "Encrypt API Key"
+msgstr "تشفير مفتاح API"
+
+#. module: ab_branch_gateway
+#: model_terms:ir.ui.view,arch_db:ab_branch_gateway.gateway_settings
+msgid "Enter a new key to replace the stored key"
+msgstr "أدخل مفتاحاً جديداً لاستبدال المفتاح المحفوظ"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__error_code
+msgid "Error Code"
+msgstr "رمز الخطأ"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__id
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_snapshot__id
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_sync_operation__id
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_odoo_replication__id
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_res_config_settings__id
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_accounting_je_header__id
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_sales_pos_api__id
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ir_config_parameter__id
+msgid "ID"
+msgstr "المعرف"
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+msgid "Invalid operation status."
+msgstr "حالة العملية غير صالحة."
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+msgid "Invalid replication response."
+msgstr "استجابة تكرار البيانات غير صالحة."
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__write_uid
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_snapshot__write_uid
+msgid "Last Updated by"
+msgstr "آخر تحديث بواسطة"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__write_date
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_snapshot__write_date
+msgid "Last Updated on"
+msgstr "تاريخ آخر تحديث"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__local_id
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_snapshot__local_id
+msgid "Local"
+msgstr "محلي"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__model_name
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_snapshot__model_name
+msgid "Model Name"
+msgstr "اسم الموديل"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__next_retry
+msgid "Next Retry"
+msgstr "المحاولة التالية"
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+#: code:addons/ab_branch_gateway/models/connection.py:0
+msgid "Only system administrators can manage connections."
+msgstr "يمكن لمسؤولي النظام فقط إدارة الاتصالات."
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+msgid "Only system administrators can retry synchronization."
+msgstr "يمكن لمسؤولي النظام فقط إعادة محاولة المزامنة."
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+msgid "Operation payloads and identities are immutable."
+msgstr "لا يمكن تغيير بيانات العمليات أو معرفاتها."
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__payload
+msgid "Payload"
+msgstr "بيانات الطلب"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields.selection,name:ab_branch_gateway.selection__ab_branch_gateway_request__state__pending_replication
+msgid "Pending Replication"
+msgstr "بانتظار تكرار البيانات"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_res_config_settings__gateway_capture
+#: model_terms:ir.ui.view,arch_db:ab_branch_gateway.gateway_settings
+msgid "Queue Model Changes"
+msgstr "إضافة تغييرات الموديلات إلى قائمة الإرسال"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields.selection,name:ab_branch_gateway.selection__ab_branch_gateway_request__state__queued
+msgid "Queued"
+msgstr "في قائمة الانتظار"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields.selection,name:ab_branch_gateway.selection__ab_branch_gateway_request__state__rejected
+msgid "Rejected"
+msgstr "مرفوض"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__request_id
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_snapshot__request_id
+msgid "Request"
+msgstr "الطلب"
+
+#. module: ab_branch_gateway
+#: model:ir.model.constraint,message:ab_branch_gateway.constraint_ab_branch_gateway_request_request_unique
+msgid "Request identity already exists."
+msgstr "معرف الطلب موجود بالفعل."
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__result
+msgid "Result"
+msgstr "النتيجة"
+
+#. module: ab_branch_gateway
+#: model_terms:ir.ui.view,arch_db:ab_branch_gateway.request_form
+msgid "Retry"
+msgstr "إعادة المحاولة"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_snapshot__revision
+msgid "Revision"
+msgstr "الإصدار"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__state
+msgid "State"
+msgstr "الحالة"
+
+#. module: ab_branch_gateway
+#: model:ir.model,name:ab_branch_gateway.model_ab_branch_gateway_snapshot
+msgid "Stored Central Model Snapshot"
+msgstr "نسخة محفوظة من موديل المركز الرئيسي"
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+msgid "The request belongs to another installation."
+msgstr "الطلب يخص قاعدة بيانات فرع أخرى."
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+msgid "The synchronization service maintains the journal."
+msgstr "تتولى خدمة المزامنة إدارة سجل العمليات."
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+msgid "This model is read only."
+msgstr "هذا الموديل للقراءة فقط."
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields.selection,name:ab_branch_gateway.selection__ab_branch_gateway_request__state__uncertain
+msgid "Uncertain"
+msgstr "غير مؤكد"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_snapshot__values
+msgid "Values"
+msgstr "القيم"
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+msgid "Write field access is unavailable."
+msgstr "تعديل هذا الحقل غير مسموح."
+
+#. module: ab_branch_gateway
+#: model:ir.model,name:ab_branch_gateway.model_ab_odoo_replication
+msgid "ab_odoo_replication"
+msgstr "تكرار بيانات أودو"
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/accounting.py:0
+msgid "Accounting API access is read only."
+msgstr "الوصول المحاسبي عبر API للقراءة فقط."
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/doctor.py:0
+msgid "Doctor synchronization is unavailable."
+msgstr "مزامنة الأطباء غير متاحة."
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/doctor.py:0
+msgid "Enable model change queuing before creating a doctor."
+msgstr "فعل إضافة تغييرات الموديلات إلى قائمة الإرسال قبل إنشاء طبيب."
+
+#. module: ab_branch_gateway
+#: model:ir.actions.server,name:ab_branch_gateway.send_journal_action
+msgid "Send Journal to Central"
+msgstr "إرسال القيد إلى المركز الرئيسي"
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/accounting.py:0
+msgid "Send an unposted journal to Central."
+msgstr "أرسل قيداً غير مرحل إلى المركز الرئيسي."
+
+#. module: ab_branch_gateway
+#: model:ir.model,name:ab_branch_gateway.model_ab_accounting_je_header
+msgid "ab_accounting_je_header"
+msgstr "القيد المحاسبي"
+
+#. module: ab_branch_gateway
+#: model:ir.model,name:ab_branch_gateway.model_ab_sales_pos_api
+msgid "Sales POS API"
+msgstr "واجهة نقطة البيع للمبيعات"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__destination
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_snapshot__destination
+msgid "Destination"
+msgstr "وجهة الإرسال"
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/accounting.py:0
+msgid "This journal must be posted through Central."
+msgstr "يجب ترحيل هذا القيد من خلال المركز الرئيسي."
+
+#. module: ab_branch_gateway
+#: model:ir.model,name:ab_branch_gateway.model_ir_config_parameter
+msgid "System Parameter"
+msgstr "معلمة النظام"
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_snapshot__source_key
+msgid "Snapshot Identity"
+msgstr "معرف نسخة البيانات"
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/connection.py:0
+msgid "API Key Encryption"
+msgstr "تشفير مفتاح API"
+
+#. module: ab_branch_gateway
+#: model:ir.actions.server,name:ab_branch_gateway.encrypt_parameter_action
+msgid "Encrypt API Keys"
+msgstr "تشفير مفاتيح API"
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/connection.py:0
+msgid "Select at least one API key parameter."
+msgstr "حدد معامل مفتاح API واحداً على الأقل."
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/connection.py:0
+msgid "Select only connection API key parameters."
+msgstr "حدد معاملات مفاتيح API للاتصال فقط."
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/connection.py:0
+msgid "Selected API key parameters must have a value."
+msgstr "يجب أن تحتوي معاملات مفاتيح API المحددة على قيمة."
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/connection.py:0
+msgid "Selected API keys are encrypted."
+msgstr "مفاتيح API المحددة مشفرة."
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+msgid ""
+"Model connection failed. Check the shared connection parameters and API key."
+msgstr "فشل الاتصال بالموديلات. تحقق من معاملات الاتصال المشتركة ومفتاح API."
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+msgid "A single branch store is required for creation."
+msgstr "يلزم تحديد فرع واحد للإنشاء."
+
+#. module: ab_branch_gateway
+#: model:ir.model.fields,field_description:ab_branch_gateway.field_ab_branch_gateway_request__central_first
+msgid "Central First"
+msgstr "الحفظ في المركزي أولاً"
+
+#. module: ab_branch_gateway
+#. odoo-javascript
+#: code:addons/ab_branch_gateway/static/src/central_master.js:0
+msgid "Central rejected this request. Review Branch Model Requests."
+msgstr "رفض المركزي هذا الطلب. راجع طلبات موديلات الفرع."
+
+#. module: ab_branch_gateway
+#. odoo-javascript
+#: code:addons/ab_branch_gateway/static/src/central_master.js:0
+msgid "Code"
+msgstr "الكود"
+
+#. module: ab_branch_gateway
+#. odoo-javascript
+#: code:addons/ab_branch_gateway/static/src/central_master.js:0
+msgid "Create Doctor on Central"
+msgstr "إنشاء طبيب في المركزي"
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/submission.py:0
+msgid "Model API unavailable. Inventory connection is unchanged."
+msgstr "واجهة الموديلات غير متاحة. لم يتغير اتصال المخزون."
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/submission.py:0
+msgid "Model policies refreshed."
+msgstr "تم تحديث صلاحيات الموديلات."
+
+#. module: ab_branch_gateway
+#. odoo-javascript
+#: code:addons/ab_branch_gateway/static/src/central_master.js:0
+msgid "Name"
+msgstr "الاسم"
+
+#. module: ab_branch_gateway
+#. odoo-javascript
+#: code:addons/ab_branch_gateway/static/src/central_master.js:0
+msgid "No permitted fields to submit."
+msgstr "لا توجد حقول مسموح بإرسالها."
+
+#. module: ab_branch_gateway
+#. odoo-javascript
+#: code:addons/ab_branch_gateway/static/src/central_master.js:0
+msgid "Phone"
+msgstr "الهاتف"
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/submission.py:0
+msgid "Recovery files regenerated."
+msgstr "تمت إعادة إنشاء ملفات الاستعادة."
+
+#. module: ab_branch_gateway
+#: model_terms:ir.ui.view,arch_db:ab_branch_gateway.request_list
+msgid "Refresh Model Policies"
+msgstr "تحديث صلاحيات الموديلات"
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+msgid "Replicate related records before applying this record."
+msgstr "زامن السجلات المرتبطة قبل تطبيق هذا السجل."
+
+#. module: ab_branch_gateway
+#. odoo-javascript
+#: code:addons/ab_branch_gateway/static/src/central_master.js:0
+msgid "Request saved locally. Central confirmation is pending."
+msgstr "تم حفظ الطلب محلياً وفي انتظار تأكيد المركزي."
+
+#. module: ab_branch_gateway
+#: model_terms:ir.ui.view,arch_db:ab_branch_gateway.request_list
+msgid "Run Model Sync"
+msgstr "تشغيل مزامنة الموديلات"
+
+#. module: ab_branch_gateway
+#. odoo-javascript
+#: code:addons/ab_branch_gateway/static/src/central_master.js:0
+msgid "Saved on Central and replicated to Branch."
+msgstr "تم الحفظ في المركزي والمزامنة إلى الفرع."
+
+#. module: ab_branch_gateway
+#. odoo-javascript
+#: code:addons/ab_branch_gateway/static/src/central_master.js:0
+msgid "Saved on Central. Branch replication is pending."
+msgstr "تم الحفظ في المركزي وفي انتظار المزامنة إلى الفرع."
+
+#. module: ab_branch_gateway
+#. odoo-javascript
+#: code:addons/ab_branch_gateway/static/src/central_master.js:0
+msgid "Saved on Central; no Branch copy was created or updated."
+msgstr "تم الحفظ في المركزي دون إنشاء أو تحديث نسخة بالفرع."
+
+#. module: ab_branch_gateway
+#. odoo-javascript
+#: code:addons/ab_branch_gateway/static/src/central_master.js:0
+msgid "Specialty"
+msgstr "التخصص"
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/capture.py:0
+msgid "Submit this master record to Central before creating its local copy."
+msgstr "أرسل هذا السجل الأساسي إلى المركزي قبل إنشاء نسخته المحلية."
+
+#. module: ab_branch_gateway
+#. odoo-javascript
+#: code:addons/ab_branch_gateway/static/src/central_master.js:0
+msgid "Submit to Central"
+msgstr "إرسال إلى المركزي"
+
+#. module: ab_branch_gateway
+#: model_terms:ir.ui.view,arch_db:ab_branch_gateway.request_list
+msgid "Export Recovery Files"
+msgstr "تصدير ملفات الاستعادة"
+
+#. module: ab_branch_gateway
+#. odoo-python
+#: code:addons/ab_branch_gateway/models/gateway.py:0
+msgid "Replicate all required fields before creating the Branch copy."
+msgstr "زامن جميع الحقول المطلوبة قبل إنشاء نسخة الفرع."
+
+#. module: ab_branch_gateway
+#. odoo-javascript
+#: code:addons/ab_branch_gateway/static/src/central_master.js:0
+msgid "Request needs review. Check Central status before resubmitting."
+msgstr "الطلب يحتاج إلى مراجعة. تحقق من حالته في المركزي قبل إعادة الإرسال."
