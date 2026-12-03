@@ -6,6 +6,8 @@ These source preparations implement the independent SQLite transport architectur
 They do not certify production readiness. See [the current release](RELEASE.md). Check [historical validation](VALIDATION.md) and the
 [cutover checklist](CUTOVER.md) before deployment.
 
+For future deployment, follow the [approved production topology](CUTOVER.md#approved-production-topology): a new Callcenter host with all three FastAPI services, and a separate ecommerce host.
+
 ## Packages and identity
 
 `channel-transport` 1.1.2 is built from the maintained gateway source in

@@ -1,5 +1,66 @@
 # Installation, ownership transfer and rollback
 
+
+## Approved production topology
+
+Recorded from the operator's deployment decision on 2026-12-01. Use this layout
+for future production preparation unless the operator explicitly changes it.
+
+| Host | Components |
+|---|---|
+| New production callcenter server | Odoo Callcenter, its PostgreSQL database, FastWhatsApp, FastTelegram and FastEcommerce |
+| Separate ecommerce server/location | Ecommerce application and its database |
+
+The production callcenter server will not be the current callcenter VPS. Install
+all three FastAPI services alongside Callcenter on the new server. FastEcommerce
+belongs on the callcenter server even though the ecommerce application is remote.
+Each channel retains its own local SQLite queue; Odoo continues using PostgreSQL.
+
+Callcenter can reach the channel APIs through loopback (default ports 5088, 5089
+and 5090). FastEcommerce communicates with the remote ecommerce application through
+authenticated HTTPS. This integration does not require exposing either server's
+database port. Publish the required WhatsApp webhook through a trusted HTTPS
+reverse proxy; keep channel diagnostics private.
+
+### Configuration to prepare
+
+- New host addresses, DNS names, trusted TLS certificates, proxy routes and
+  firewall rules. Actual target addresses and sizing remain to be supplied and
+  verified; do not reuse current VPS details as assumed production values.
+- Python 3.12, pinned release dependencies, dedicated channel users, the shared
+  read-only application environment and separate private local SQLite queues.
+- Per-channel protected configuration: service identity, queue path, Callcenter
+  URL/database, scoped Odoo API credentials, diagnostics token, existing account
+  codes/provider identities, and explicit reception/sending flags.
+- WhatsApp phone-number ID, provider token, signature secret, verification token,
+  account Odoo key and webhook route. If OTP is used, configure authentication
+  source UUIDs, source credentials, sender/account mappings and approved templates.
+- Telegram bot identity/token and polling ownership, without a competing poller.
+- Ecommerce source UUID, HTTPS URL/database, exchange token and dedicated source
+  Odoo key, with connectivity verified between the two hosts.
+- Production Odoo service startup without development flags or automatic module
+  upgrades; database filtering, disabled database listing, proxy/live-update
+  routing, scoped company/branch permissions and worker sizing validated under load.
+- Monitoring and backups for both hosts, operator alert delivery, retention,
+  recovery copies outside each host and an isolated restore drill. Back up the
+  matching Odoo database and filestore as well as channel queues.
+
+Disk encryption is optional by operator decision. Keep
+`encrypted_storage_confirmed=false` on unencrypted storage. Private directories,
+credential permissions, API authentication and TLS remain required.
+
+### Migration findings versus target requirements
+
+The current host's disk utilization, development startup and historical ecommerce
+queue alerts describe the source environment, not the new production host. Check
+the new host independently. If existing state is retained, reconcile pilot backlog
+and uncertain sends, preserve identities and offsets, and perform the controlled
+queue transfer below. Never blindly retry uncertain sends or start competing owners.
+
+The target topology is agreed; target capacity, end-to-end connectivity, recovery
+and representative production load acceptance have not yet been verified. This
+record does not authorize or claim a completed deployment.
+
 Use README.md for package building, protected configuration and guided installation.
 Each channel runs one supervised process and owns one local SQLite queue. Odoo
 continues to use PostgreSQL. Disk encryption is optional; retain
