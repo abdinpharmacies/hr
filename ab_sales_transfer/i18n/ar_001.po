@@ -369,8 +369,10 @@ msgid "Supplying branch"
 msgstr "الفرع المورّد"
 
 #. module: ab_sales_transfer
+#. odoo-javascript
 #. odoo-python
 #: code:addons/ab_sales_transfer/models/transfer.py:0
+#: code:addons/ab_sales_transfer/static/src/transfers.js:0
 msgid "Transfer access is required for this branch."
 msgstr "تحتاج إلى صلاحية التحويلات لهذا الفرع."
 
@@ -465,3 +467,110 @@ msgid ""
 msgstr ""
 "لا يوجد فرع متاح لهذه العملية. يجب تسجيل فرع آخر على المركزي بدفتر مخزون "
 "مفعّل وصلاحية التحويل المناسبة."
+
+#. module: ab_sales_transfer
+#. odoo-python
+#: code:addons/ab_sales_transfer/models/transfer.py:0
+msgid "Central Inventory Transfers is unavailable in the configured database."
+msgstr "خدمة تحويلات المخزون المركزية غير متاحة في قاعدة البيانات المحددة."
+
+#. module: ab_sales_transfer
+#. odoo-python
+#: code:addons/ab_sales_transfer/models/transfer.py:0
+msgid ""
+"Central could not authorize the branch API key for this replica. The central"
+" server log records the failed check."
+msgstr ""
+"تعذّر على الخادم المركزي التحقق من صلاحية مفتاح API الخاص بالفرع لهذه "
+"النسخة. يوضّح سجل الخادم المركزي سبب الرفض."
+
+#. module: ab_sales_transfer
+#. odoo-python
+#: code:addons/ab_sales_transfer/models/transfer.py:0
+msgid ""
+"This store is outside the inventory access granted to the API key for this "
+"replica."
+msgstr "هذا المخزن خارج نطاق صلاحية المخزون الممنوحة لمفتاح API لهذه النسخة."
+
+#. module: ab_sales_transfer
+#. odoo-python
+#: code:addons/ab_sales_transfer/models/transfer.py:0
+msgid "Central has no native stock ledger enrolled for this store."
+msgstr "لا يوجد دفتر مخزون أصلي مسجّل لهذا المخزن على الخادم المركزي."
+
+#. module: ab_sales_transfer
+#. odoo-python
+#: code:addons/ab_sales_transfer/models/transfer.py:0
+msgid ""
+"The store ledger on central belongs to a different branch database identity."
+msgstr ""
+"دفتر المخزون المسجّل على الخادم المركزي مرتبط بمعرّف قاعدة بيانات فرع آخر."
+
+#. module: ab_sales_transfer
+#. odoo-python
+#: code:addons/ab_sales_transfer/models/transfer.py:0
+msgid ""
+"The central store ledger is unavailable for this replica. Check its assigned"
+" replica and opening status."
+msgstr ""
+"دفتر المخزون المركزي غير متاح لهذه النسخة. تحقّق من النسخة المعيّنة للدفتر "
+"وحالة افتتاح المخزون."
+
+#. module: ab_sales_transfer
+#. odoo-python
+#: code:addons/ab_sales_transfer/models/transfer.py:0
+msgid ""
+"Central refused access to the requested transfer operation or document."
+msgstr "رفض الخادم المركزي الوصول إلى عملية التحويل أو مستند التحويل المطلوب."
+
+#. module: ab_sales_transfer
+#. odoo-python
+#: code:addons/ab_sales_transfer/models/transfer.py:0
+msgid ""
+"The server returned HTTP 403 without a transfer reason. Check that the "
+"central transfer service is up to date."
+msgstr ""
+"أعاد الخادم خطأ HTTP 403 دون توضيح سبب رفض التحويل. تحقّق من تحديث خدمة "
+"التحويلات على الخادم المركزي."
+
+#. module: ab_sales_transfer
+#. odoo-python
+#: code:addons/ab_sales_transfer/models/transfer.py:0
+msgid ""
+"Central denied transfers for store %(store)s on replica %(serial)s. "
+"%(message)s"
+msgstr ""
+"رفض الخادم المركزي التحويلات للمخزن %(store)s في النسخة %(serial)s. "
+"%(message)s"
+
+#. module: ab_sales_transfer
+#. odoo-python
+#: code:addons/ab_sales_transfer/models/transfer.py:0
+msgid ""
+"The transfers endpoint returned HTTP 403 without a JSON response. Check the "
+"central URL and proxy access to the transfers endpoint."
+msgstr ""
+"أعاد مسار التحويلات خطأ HTTP 403 دون استجابة بتنسيق JSON. تحقّق من عنوان "
+"الخادم المركزي وسماح الخادم الوكيل بالوصول إلى مسار التحويلات."
+
+#. module: ab_sales_transfer
+#. odoo-python
+#: code:addons/ab_sales_transfer/models/transfer.py:0
+msgid "Invalid transfer request."
+msgstr "طلب التحويل غير صالح."
+
+#. module: ab_sales_transfer
+#. odoo-javascript
+#: code:addons/ab_sales_transfer/static/src/transfers.xml:0
+msgid ""
+"No other branch is available. Central needs another active store in this "
+"company with an enrolled native stock ledger."
+msgstr ""
+"لا يوجد فرع آخر متاح. يجب أن يكون لدى متجر نشط آخر في هذه الشركة دفتر مخزون "
+"أصلي مسجّل على الخادم المركزي."
+
+#. module: ab_sales_transfer
+#. odoo-javascript
+#: code:addons/ab_sales_transfer/static/src/transfers.js:0
+msgid "No POS store is available for this employee."
+msgstr "لا يوجد متجر متاح لهذا الموظف في نقطة البيع."

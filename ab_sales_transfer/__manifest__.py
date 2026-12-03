@@ -1,5 +1,5 @@
 {'name': 'Sales Transfers',
- 'version': '19.0.2.0.3',
+ 'version': '19.0.2.0.7',
  'license': 'LGPL-3',
  'author': 'Abdin Pharmacies',
  'developer': 'hossam elsheikh',

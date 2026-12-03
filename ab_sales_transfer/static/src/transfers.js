@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import {Component, onWillStart, useState} from "@odoo/owl";
+import {Component, onWillStart, onWillUpdateProps, status, useState} from "@odoo/owl";
 import {registry} from "@web/core/registry";
 import {useOwnedDialogs, useService} from "@web/core/utils/hooks";
 import {_t} from "@web/core/l10n/translation";
@@ -152,21 +152,62 @@ class TransferDialog extends Component {
 
 class TransferLauncher extends Component {
     static template = "ab_sales_transfer.Launcher";
-    static props = {session: Object};
+    static props = {billStoreId: Number, session: Object, changeStore: Function};
 
     setup() {
         this.addDialog = useOwnedDialogs();
+        this.orm = useService("orm");
+        this.notification = useService("notification");
+        this.opening = false;
+        this.activeDialog = null;
+        onWillUpdateProps(({billStoreId, session}) => {
+            if (this.activeDialog && this.activeDialog.storeId !== (billStoreId || session.store.id)) {
+                this.activeDialog.close();
+            }
+        });
     }
 
-    open() {
-        const {store, token} = this.props.session;
-        this.addDialog(TransferDialog, {storeId: store.id, storeName: store.name, sessionToken: token});
+    async storeWithoutBill() {
+        const {session} = this.props;
+        const options = await this.orm.call("ab_sales_pos_api", "pos_draft_store_options", [], {
+            pos_hr_session_token: session.token,
+        });
+        return options.stores.find(store => store.id === session.store.id)?.id || options.default_store_id;
+    }
+
+    isCurrentStore(storeId) {
+        return status(this) === "mounted" && (!this.props.billStoreId || this.props.billStoreId === storeId);
+    }
+
+    async open() {
+        if (this.opening || this.activeDialog) return;
+        this.opening = true;
+        try {
+            const storeId = this.props.billStoreId || await this.storeWithoutBill();
+            if (!this.isCurrentStore(storeId)) return;
+            if (!storeId) throw new Error(_t("No POS store is available for this employee."));
+            const session = await this.props.changeStore(storeId);
+            if (!this.isCurrentStore(storeId) || session?.state !== "active" || session.store.id !== storeId) return;
+            const close = this.addDialog(TransferDialog, {
+                storeId, storeName: session.store.name, sessionToken: session.token,
+            }, {onClose: () => { this.activeDialog = null; }});
+            this.activeDialog = {storeId, close};
+        } catch (error) {
+            if (status(this) === "mounted") {
+                this.notification.add(error.data?.message || error.message, {type: "warning"});
+            }
+        } finally {
+            this.opening = false;
+        }
     }
 }
 
 class TransferPosAction extends BranchSyncPosAction {
     static components = {...BranchSyncPosAction.components, TransferLauncher};
-    get hasTransferLauncher() { return true; }
+    get showTransferLauncher() {
+        const session = this.state.abSalesHr?.session;
+        return session?.state === "active" && session.permissions.allow_pos_screen && session.permissions.allow_transfer_screen;
+    }
 }
 
 registry.category("actions").add("ab_sales.pos", TransferPosAction, {force: true});

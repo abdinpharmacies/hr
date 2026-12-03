@@ -50,7 +50,7 @@
                     <label t-if="!s.doc"><t t-if="s.form === 'request'">Supplying branch</t><t t-else="">Destination branch</t>
                         <select class="form-select" t-model="s.peer" t-att-disabled="!s.home.peers.some(p => p[s.form])"><option value="">Select branch</option><option t-foreach="s.home.peers.filter(p => p[s.form])" t-as="p" t-key="p.id" t-att-value="p.id" t-esc="p.name"/></select>
                     </label>
-                    <p t-if="!s.doc &amp;&amp; !s.home.peers.some(p => p[s.form])" class="text-muted">No partner is available for this operation. Central must enroll another branch with a native ledger and the corresponding transfer permission.</p>
+                    <p t-if="!s.doc &amp;&amp; !s.home.peers.some(p => p[s.form])" class="text-muted">No other branch is available. Central needs another active store in this company with an enrolled native stock ledger.</p>
                     <div class="d-flex gap-2 align-items-end flex-wrap my-2">
                         <div t-if="!s.doc" class="flex-grow-1" t-on-input="() => this.selectProduct(null)">
                             <label for="ab_transfer_product">Product name or code</label>
@@ -79,15 +79,17 @@
     </Dialog>
 </t>
 <t t-name="ab_sales_transfer.Launcher">
-    <button t-if="props.session.permissions.allow_transfer_screen" type="button"
+    <button type="button"
             class="badge rounded-pill border border-primary text-primary bg-white"
             t-on-pointerdown.stop="() => {}" t-on-click.stop="open">Transfers</button>
 </t>
 <t t-name="ab_sales_transfer.PosLauncher" t-inherit="ab_sales.PosAction" t-inherit-mode="extension">
     <xpath expr="//div[hasclass('ab_pos_window_header')]/div[hasclass('ab_pos_window_controls')]" position="before">
-        <TransferLauncher t-if="hasTransferLauncher &amp;&amp; state.abSalesHr?.session?.state === 'active'"
-            t-key="state.abSalesHr.session.token + ':' + state.abSalesHr.session.store.id"
-            session="state.abSalesHr.session"/>
+        <t t-if="showTransferLauncher">
+            <t t-set="billStoreId" t-value="currentBill?.header?.store_id || 0"/>
+            <TransferLauncher t-key="state.abSalesHr.session.token"
+                billStoreId="billStoreId" session="state.abSalesHr.session" changeStore.bind="_abSalesHrChangeStore"/>
+        </t>
     </xpath>
 </t>
 </templates>
