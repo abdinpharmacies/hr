@@ -1,3 +1,4 @@
+from . import payload_domain
 from . import ab_odoo_sync_branch_registry
 from . import ab_odoo_sync_branch_audit
 from . import ab_odoo_sync_branch_hardware_wizard

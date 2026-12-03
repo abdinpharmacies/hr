@@ -11,27 +11,21 @@ from odoo.tools.translate import _
 _logger = logging.getLogger(__name__)
 
 _MODEL_NAME_RE = re.compile(r"^[a-z0-9_]+(?:\.[a-z0-9_]+)*$")
-_SKIPPED_SYSTEM_FIELDS = {
-    "id",
-    "create_uid",
-    "create_date",
-    "write_uid",
-    "write_date",
-    "__last_update",
-    "display_name",
+_SALES_PARENTS = {
+    "ab_sales_line": "ab_sales_header",
+    "ab_sales_return_line": "ab_sales_return_header",
 }
-_RELATIONAL_FIELD_TYPES = {"many2one", "one2many", "many2many"}
-_SYNC_PLACEHOLDER_META_FIELDS = {
-    "db_serial",
-    "rec_id",
-    "payload_json",
-    "source_revision",
-    "event_uuid",
-    "source_operation",
-    "source_write_date",
-    "synced_at",
-    "active",
-}
+_SALES_HEADERS = set(_SALES_PARENTS.values())
+_SALES_REJECTION_STATUSES = {"rejected", "cancel", "cancelled", "canceled"}
+_MAPPING_DONE = {"applied", "partially_applied"}
+_PROMOTION_MODEL = "ab_promo_program"
+_PROMOTION_FIELD = "applied_program_ids"
+
+
+class MappingNotReady(Exception):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
 
 
 class AbOdooSyncUploadRecord(models.Model):
@@ -66,6 +60,8 @@ class AbOdooSyncUploadRecord(models.Model):
         selection=[
             ("pending_mapping", "Pending Mapping"),
             ("pending", "Pending"),
+            ("waiting_condition", "Waiting for Condition"),
+            ("waiting_reference", "Waiting for Reference"),
             ("applied", "Applied"),
             ("partially_applied", "Partially Applied"),
             ("failed", "Failed"),
@@ -253,15 +249,15 @@ class AbOdooSyncUploadRecord(models.Model):
     def action_reapply_with_current_mapping(self):
         self.check_access("write")
         records = self.sudo().exists()
-        counts = {"applied": 0, "partially_applied": 0, "failed": 0, "skipped": 0}
-        for record in records:
+        counts = {"applied": 0, "partially_applied": 0, "failed": 0, "waiting": 0, "skipped": 0}
+        for record in records._in_apply_order():
             outcome = record._apply_to_target(manual=True)
-            counts[outcome or "skipped"] += 1
+            counts["waiting" if outcome in {"waiting_condition", "waiting_reference"} else outcome] += 1
         return self._notification(
             _("Odoo Sync Upload"),
             _("Reapplication finished: %(applied)s applied, %(partially_applied)s partially applied, "
-              "%(failed)s failed, %(skipped)s skipped (busy).") % counts,
-            "success" if counts["applied"] and not any(counts[key] for key in ("partially_applied", "failed", "skipped")) else "warning",
+              "%(waiting)s waiting, %(failed)s failed, %(skipped)s skipped (busy).") % counts,
+            "success" if counts["applied"] == len(records) and records else "warning",
         )
 
     def action_reset_mapping_overrides(self):
@@ -280,6 +276,8 @@ class AbOdooSyncUploadRecord(models.Model):
             in {
                 "pending_mapping",
                 "pending",
+                "waiting_condition",
+                "waiting_reference",
                 "failed",
                 "raw_only",
                 "partially_applied",
@@ -338,6 +336,79 @@ class AbOdooSyncUploadRecord(models.Model):
             return nested_fields
         return payload
 
+    @api.model
+    def _reference_id(self, reference):
+        value = reference.get("id") if isinstance(reference, dict) else False
+        if type(value) in (int, str):
+            try:
+                value = int(value)
+            except ValueError:
+                return False
+            if 0 < value <= 2147483647:
+                return value
+        return False
+
+    def _in_apply_order(self):
+        return self.sorted(key=lambda upload: (upload.model_name in _SALES_PARENTS, upload.id))
+
+    def _prefetch_apply_references(self):
+        parent_ids = {}
+        promo_ids = set()
+        for upload in self:
+            if upload.source_operation == "archive":
+                continue
+            payload = upload.payload_json or {}
+            payload = payload.get("fields", payload)
+            if not isinstance(payload, dict):
+                continue  # Invalid payloads are reported by the individual apply.
+            if upload.model_name in _SALES_PARENTS:
+                parent_id = self._reference_id(payload.get("header_id"))
+                if parent_id:
+                    key = (upload.db_serial, _SALES_PARENTS[upload.model_name])
+                    parent_ids.setdefault(key, set()).add(parent_id)
+            if upload.model_name == "ab_sales_header" and isinstance(payload.get(_PROMOTION_FIELD), list):
+                promo_ids.update(filter(None, map(self._reference_id, payload[_PROMOTION_FIELD])))
+
+        parents = {}
+        if parent_ids:
+            domain = fields.Domain.OR(
+                fields.Domain("db_serial", "=", serial)
+                & fields.Domain("model_name", "=", model_name)
+                & fields.Domain("rec_id", "in", list(ids))
+                for (serial, model_name), ids in parent_ids.items()
+            )
+            for parent in self.search(domain):
+                parents[parent.db_serial, parent.model_name, parent.rec_id] = parent
+        promos = set()
+        if promo_ids and _PROMOTION_MODEL in self.env:
+            # Historical invoices can legitimately refer to archived promotions.
+            promos = set(self.env[_PROMOTION_MODEL].sudo().browse(sorted(promo_ids)).exists().ids)
+        return parents, promos
+
+    def _check_sales_parent(self, payload, parents):
+        parent_model = _SALES_PARENTS.get(self.model_name)
+        if not parent_model:
+            return
+        parent_id = self._reference_id(payload.get("header_id"))
+        parent = parents.get((self.db_serial, parent_model, parent_id))
+        if (
+            not parent or parent.status not in _MAPPING_DONE or parent.source_operation == "archive"
+            or not parent.apply_profile_id.active
+            or not parent.apply_profile_id._matches_map_when_domain(parent._payload_fields())
+        ):
+            raise MappingNotReady(
+                "waiting_reference",
+                _("Waiting for the mapped sales header from this branch (source ID: %(id)s).")
+                % {"id": parent_id or "-"},
+            )
+
+    def _sales_scope_field(self):
+        if self.model_name in _SALES_PARENTS:
+            return "header_id"
+        if self.model_name in _SALES_HEADERS:
+            return "store_id"
+        return False
+
     def _resolve_relation_reference(self, target_field, reference, mapping):
         self.ensure_one()
         if not reference:
@@ -360,12 +431,20 @@ class AbOdooSyncUploadRecord(models.Model):
             receive_sync=True,
         ).with_user(self._sync_apply_user()).sudo()
         if mapping.mapping_type in {"sync_many2one", "sync_many2many"}:
-            source_rec_id = int(reference.get("id") or 0)
-            if source_rec_id <= 0:
+            source_rec_id = self._reference_id(reference)
+            if not source_rec_id:
                 raise ValueError(
                     _("Relation %(field)s is missing its source record ID.")
                     % {"field": mapping.source_field_name}
                 )
+            rules = self.env["ab_odoo_sync_rules"]
+            source_model_name = reference.get("model") or relation_model._name
+            allowed_source = (
+                source_model_name == relation_model._name
+                or (source_model_name == rules.user_source_model() and relation_model._name == rules.user_mirror_model())
+            )
+            if not allowed_source:
+                raise ValueError(_("Relation %(field)s references an unexpected model.") % {"field": mapping.source_field_name})
             if {"db_serial", "rec_id"}.issubset(relation_model._fields):
                 relation = relation_model.search(
                     [
@@ -374,33 +453,11 @@ class AbOdooSyncUploadRecord(models.Model):
                     ],
                     limit=1,
                 )
-                if not relation:
-                    relation = self._create_missing_sync_relation(
-                        relation_model,
-                        source_rec_id,
-                        reference,
-                        mapping,
-                    )
+                if relation and "payload_json" in relation._fields and (relation.payload_json or {}).get("placeholder") is True:
+                    relation = relation_model.browse()
             else:
-                source_relation_model = reference.get("model") or target_field.comodel_name
-                rules = self.env["ab_odoo_sync_rules"].sudo()
-                if source_relation_model == rules.user_source_model():
-                    target_model_name = rules.user_mirror_model()
-                else:
-                    target_model_name = target_field.comodel_name
-                reference = {
-                    "model": source_relation_model,
-                    "id": source_rec_id,
-                }
-                profile = self.apply_profile_id
-                relation = self.env["ab_odoo_sync_identity"].sudo().get_or_create_business_record(
-                    db_serial=self.db_serial,
-                    source_model_name=source_relation_model,
-                    source_rec_id=source_rec_id,
-                    target_model_name=target_model_name,
-                    reference=reference,
-                    upload_record=self,
-                    create_placeholder=profile.allow_placeholder_creation if profile else True,
+                relation = self.env["ab_odoo_sync_identity"].sudo()._find_business_record(
+                    self.db_serial, source_model_name, source_rec_id, relation_model._name,
                 )
         else:
             identity_values = reference.get("values") or {}
@@ -413,10 +470,10 @@ class AbOdooSyncUploadRecord(models.Model):
                         "key": mapping.relation_source_key,
                     }
                 )
-            relation = relation_model.search(
-                [(mapping.relation_target_key, "=", source_key_value)],
-                limit=2,
-            )
+            domain = fields.Domain(mapping.relation_target_key, "=", source_key_value)
+            if {"db_serial", "rec_id"}.issubset(relation_model._fields):
+                domain &= fields.Domain("db_serial", "=", self.db_serial)
+            relation = relation_model.search(domain, limit=2)
             if len(relation) > 1:
                 raise ValueError(
                     _(
@@ -427,168 +484,23 @@ class AbOdooSyncUploadRecord(models.Model):
                 )
 
         if not relation:
-            raise ValueError(
-                _("Could not resolve relation %(field)s for source record %(record)s.")
-                % {
-                    "field": mapping.source_field_name,
-                    "record": self.rec_id,
-                }
+            raise MappingNotReady(
+                "waiting_reference",
+                _("Waiting for %(model)s reference %(id)s for field %(field)s.")
+                % {"model": relation_model._name, "id": self._reference_id(reference) or "-", "field": mapping.source_field_name},
             )
         return relation.id
 
-    def _create_missing_sync_relation(self, relation_model, source_rec_id, reference, mapping):
-        self.ensure_one()
-        if not {"db_serial", "rec_id"}.issubset(relation_model._fields):
-            raise ValueError(
-                _(
-                    "Sync relation %(field)s cannot create placeholder records "
-                    "because %(model)s has no sync identity fields."
-                )
-                % {
-                    "field": mapping.source_field_name,
-                    "model": relation_model._name,
-                }
-            )
+    def _resolve_sales_promotions(self, references, known_ids):
+        requested = set()
+        for ref in references:
+            promo_id = self._reference_id(ref)
+            if not promo_id or ref.get("model", _PROMOTION_MODEL) != _PROMOTION_MODEL:
+                raise ValueError(_("Applied promotions must reference valid promotion IDs."))
+            requested.add(promo_id)
+        return sorted(requested & known_ids), sorted(requested - known_ids)
 
-        vals = self._prepare_sync_relation_placeholder_vals(
-            relation_model,
-            source_rec_id,
-            reference,
-        )
-        try:
-            with self.env.cr.savepoint(flush=False):
-                return relation_model.create(vals)
-        except Exception:
-            relation = relation_model.search(
-                [
-                    ("db_serial", "=", self.db_serial),
-                    ("rec_id", "=", source_rec_id),
-                ],
-                limit=1,
-            )
-            if relation:
-                return relation
-            raise
-
-    def _prepare_sync_relation_placeholder_vals(
-        self,
-        relation_model,
-        source_rec_id,
-        reference,
-    ):
-        self.ensure_one()
-        vals = {
-            "db_serial": self.db_serial,
-            "rec_id": source_rec_id,
-        }
-        if "payload_json" in relation_model._fields:
-            vals["payload_json"] = {
-                "placeholder": True,
-                "relation": reference,
-            }
-        if "source_revision" in relation_model._fields:
-            vals["source_revision"] = 0
-        source_operation_field = relation_model._fields.get("source_operation")
-        if source_operation_field and self._selection_field_has_value(
-            source_operation_field,
-            "upsert",
-        ):
-            vals["source_operation"] = "upsert"
-        if "synced_at" in relation_model._fields:
-            vals["synced_at"] = fields.Datetime.now()
-        if "active" in relation_model._fields:
-            vals["active"] = True
-
-        identity_values = reference.get("values") or {}
-        for field_name, value in identity_values.items():
-            field = relation_model._fields.get(field_name)
-            if (
-                field_name not in vals
-                and field
-                and self._can_write_placeholder_field(field)
-            ):
-                vals[field_name] = value
-
-        display_name = reference.get("display_name")
-        name_field = relation_model._fields.get("name")
-        if (
-            display_name
-            and "name" not in vals
-            and name_field
-            and self._can_write_placeholder_field(name_field)
-        ):
-            vals["name"] = display_name
-
-        required_fields = [
-            field_name
-            for field_name, field in relation_model._fields.items()
-            if (
-                field.required
-                and field_name not in vals
-                and field_name not in _SYNC_PLACEHOLDER_META_FIELDS
-            )
-        ]
-        defaults = relation_model.default_get(required_fields) if required_fields else {}
-        for field_name in required_fields:
-            if (
-                field_name in defaults
-                and defaults[field_name] not in (None, False, "")
-            ):
-                vals[field_name] = defaults[field_name]
-                continue
-
-            field = relation_model._fields[field_name]
-            fallback = self._placeholder_fallback_value(
-                field,
-                display_name,
-                source_rec_id,
-            )
-            if fallback is not None:
-                vals[field_name] = fallback
-
-        return vals
-
-    @api.model
-    def _can_write_placeholder_field(self, field):
-        return (
-            field.store
-            and field.type not in _RELATIONAL_FIELD_TYPES
-            and not (field.compute and not field.inverse)
-        )
-
-    @api.model
-    def _placeholder_fallback_value(self, field, display_name, source_rec_id):
-        if not self._can_write_placeholder_field(field):
-            return None
-        if field.type in {"char", "text", "html"}:
-            return display_name or "SYNC-%s" % source_rec_id
-        if field.type == "selection":
-            selection = field.selection
-            if isinstance(selection, (list, tuple)) and selection:
-                return selection[0][0]
-            return None
-        if field.type in {"integer", "float", "monetary"}:
-            return 0
-        if field.type == "boolean":
-            return False
-        if field.type == "json":
-            return {}
-        if field.type == "date":
-            return fields.Date.context_today(self)
-        if field.type == "datetime":
-            return fields.Datetime.now()
-        return None
-
-    @api.model
-    def _selection_field_has_value(self, field, value):
-        if field.type != "selection":
-            return False
-        selection = getattr(field, "selection", None)
-        if not isinstance(selection, (list, tuple)):
-            return False
-        return value in {item[0] for item in selection}
-
-    def _prepare_target_vals(self, target_model):
+    def _prepare_target_vals(self, target_model, payload_fields, promos, rejected_update=False):
         self.ensure_one()
         profile = self.apply_profile_id
         if not profile or not profile.active:
@@ -597,9 +509,9 @@ class AbOdooSyncUploadRecord(models.Model):
                 % {"model": self.model_name}
             )
         if profile.apply_mode == "raw_only":
-            return {}, []
+            return {}, [], False
         if profile.apply_mode == "ignore":
-            return {}, []
+            return {}, [], False
         if profile.target_model_name != self.target_model_name:
             raise ValueError(_("Upload target does not match its active apply profile."))
         if profile.apply_mode == "mirror_sync" and (
@@ -609,8 +521,6 @@ class AbOdooSyncUploadRecord(models.Model):
                 _("Target sync model %(model)s must define db_serial and rec_id fields.")
                 % {"model": self.target_model_name}
             )
-
-        payload_fields = self._payload_fields()
 
         vals = {}
         if profile.apply_mode == "mirror_sync":
@@ -646,12 +556,17 @@ class AbOdooSyncUploadRecord(models.Model):
                     % {"model": self.target_model_name}
                 )
             vals["active"] = False
-            return vals, sorted(set(payload_fields) - {"id", "active"} - ignored_source_fields)
+            return vals, sorted(set(payload_fields) - {"id", "active"} - ignored_source_fields), False
+        if rejected_update:
+            vals["status"] = payload_fields["status"]
+            return vals, [], False
         active_mappings = [
             mapping for mapping in enabled_mappings if mapping.mapping_type != "ignore"
         ]
 
         handled_source_fields = set(ignored_source_fields)
+        waiting_promotion = False
+        scope_field = self._sales_scope_field() if profile.apply_mode == "mirror_sync" else False
         for mapping in active_mappings:
             if mapping.source_field_name not in payload_fields:
                 if mapping.required:
@@ -665,6 +580,13 @@ class AbOdooSyncUploadRecord(models.Model):
             target_field = target_model._fields[mapping.target_field_name]
             if not self.env["ab_odoo_sync_apply_profile"]._is_writable_sync_target_field(target_field):
                 continue
+            if target_field.name == scope_field and (
+                mapping.source_field_name != scope_field or mapping.mapping_type != "sync_many2one"
+            ):
+                raise MappingNotReady(
+                    "waiting_reference",
+                    _("Waiting for a mapped value for scope field %(field)s.") % {"field": scope_field},
+                )
             if mapping.mapping_type == "direct":
                 if target_field.type in {"many2one", "one2many", "many2many"}:
                     raise ValueError(
@@ -684,20 +606,33 @@ class AbOdooSyncUploadRecord(models.Model):
                         _("Relation payload for %(field)s must be a list.")
                         % {"field": mapping.source_field_name}
                     )
-                relation_ids = [
-                    self._resolve_relation_reference(target_field, reference, mapping)
-                    for reference in value
-                ]
-                vals[mapping.target_field_name] = [(6, 0, relation_ids)]
+                if (
+                    self.model_name == "ab_sales_header"
+                    and mapping.source_field_name == mapping.target_field_name == _PROMOTION_FIELD
+                    and target_field.comodel_name == _PROMOTION_MODEL
+                    and mapping.mapping_type == "sync_many2many"
+                ):
+                    relation_ids, missing = self._resolve_sales_promotions(value, promos)
+                    if missing:
+                        waiting_promotion = _("Waiting for promotion IDs: %(ids)s.") % {
+                            "ids": ", ".join(map(str, missing)),
+                        }
+                        if mapping.required:
+                            raise MappingNotReady("waiting_reference", waiting_promotion)
+                else:
+                    relation_ids = [
+                        self._resolve_relation_reference(target_field, reference, mapping)
+                        for reference in value
+                    ]
+                vals[mapping.target_field_name] = [fields.Command.set(relation_ids)]
             else:
                 continue
             handled_source_fields.add(mapping.source_field_name)
 
-        skipped_fields = sorted(
-            set(payload_fields) - handled_source_fields - {"id"}
-        )
-
-        return vals, skipped_fields
+        skipped_fields = set(payload_fields) - handled_source_fields - {"id"}
+        if waiting_promotion:
+            skipped_fields.add(_PROMOTION_FIELD)
+        return vals, sorted(skipped_fields), waiting_promotion
 
     def _effective_mappings(self):
         self.ensure_one()
@@ -711,7 +646,7 @@ class AbOdooSyncUploadRecord(models.Model):
             key=lambda mapping: (mapping.sequence, mapping.source_field_name, mapping.id),
         )
 
-    def _apply_to_mirror_model(self, target_model, vals):
+    def _apply_to_mirror_model(self, target_model, vals, rejected_update=False):
         self.ensure_one()
         existing = target_model.search(
             [
@@ -720,6 +655,8 @@ class AbOdooSyncUploadRecord(models.Model):
             ],
             limit=1,
         )
+        if rejected_update and (not existing or (existing.payload_json or {}).get("placeholder") is True):
+            raise MappingNotReady("waiting_condition", _("The incoming record does not match the Map When domain."))
         if existing:
             existing.write(vals)
             return existing
@@ -745,33 +682,22 @@ class AbOdooSyncUploadRecord(models.Model):
         self.ensure_one()
         identity_model = self.env["ab_odoo_sync_identity"].sudo()
         target_res_id = self.rec_id
-        existing = target_model.browse(target_res_id)
-        if self.source_operation == "archive":
-            if existing.exists():
-                existing.write(vals)
-                identity_model.mark_resolved(self, target_model._name, target_res_id)
-            return existing
-
-        if existing.exists():
-            existing.write(vals)
-        else:
-            payload_fields = self._payload_fields()
-            create_vals = identity_model._prepare_placeholder_vals(
-                target_model,
-                target_res_id,
-                {
-                    "display_name": payload_fields.get("display_name") or payload_fields.get("name"),
-                    "values": {},
-                },
+        existing = identity_model._find_business_record(
+            self.db_serial, self.model_name, target_res_id, target_model._name,
+        )
+        if not existing:
+            if self.source_operation == "archive":
+                return existing
+            raise MappingNotReady(
+                "waiting_reference",
+                _("Waiting for an existing %(model)s record (source ID: %(id)s).")
+                % {"model": target_model._name, "id": target_res_id},
             )
-            create_vals.update(vals)
-            with self.env.cr.savepoint():
-                self.env["ab_odoo_sync_service"].sudo()._force_next_id(target_model, target_res_id)
-                existing = target_model.create(create_vals)
+        existing.write(vals)
         identity_model.mark_resolved(self, target_model._name, target_res_id)
         return existing
 
-    def _apply_to_target(self, manual=False):
+    def _apply_to_target(self, manual=False, references=None):
         self.ensure_one()
         if manual:
             # Intake already holds the row lock from upsert; manual calls must acquire it.
@@ -800,20 +726,50 @@ class AbOdooSyncUploadRecord(models.Model):
                         "apply_profile_id": profile.id,
                         "target_model_name": profile.target_model_name,
                     })
+                payload = self._payload_fields()
+                rejected_update = False
+                if self.source_operation != "archive" and not profile._matches_map_when_domain(payload):
+                    rejected_update = (
+                        self.model_name in _SALES_HEADERS
+                        and profile.apply_mode == "mirror_sync"
+                        and isinstance(payload.get("status"), str)
+                        and payload["status"] in _SALES_REJECTION_STATUSES
+                    )
+                    if not rejected_update:
+                        raise MappingNotReady("waiting_condition", _("The incoming record does not match the Map When domain."))
+                parents, promos = references if references is not None else self._prefetch_apply_references()
+                if self.source_operation != "archive":
+                    self._check_sales_parent(payload, parents)
+
                 target_model = self._get_target_model()
-                vals, skipped_fields = self._prepare_target_vals(target_model)
+                vals, skipped_fields, warning = self._prepare_target_vals(target_model, payload, promos, rejected_update)
+                if self.source_operation != "archive" and not rejected_update:
+                    scope_field = self._sales_scope_field()
+                    if profile.apply_mode == "mirror_sync" and scope_field and not vals.get(scope_field):
+                        raise MappingNotReady(
+                            "waiting_reference",
+                            _("Waiting for a mapped value for scope field %(field)s.") % {"field": scope_field},
+                        )
                 if profile.apply_mode == "business_model":
                     self._apply_to_business_model(target_model, vals)
                 else:
-                    self._apply_to_mirror_model(target_model, vals)
+                    self._apply_to_mirror_model(target_model, vals, rejected_update)
                 status = "partially_applied" if skipped_fields else "applied"
                 self.write({
                     "status": status,
                     "attempt_count": self.attempt_count + 1,
                     "skipped_fields_json": skipped_fields,
-                    "error_message": False,
+                    "error_message": warning,
                     "applied_at": fields.Datetime.now(),
                 })
+        except MappingNotReady as ex:
+            self.write({
+                "apply_profile_id": profile.id,
+                "target_model_name": profile.target_model_name,
+                "status": ex.status,
+                "error_message": str(ex),
+            })
+            return ex.status
         except Exception as ex:
             _logger.exception(
                 "ab_odoo_sync upload apply failed for %s db_serial=%s rec_id=%s",

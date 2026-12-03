@@ -1776,3 +1776,100 @@ msgstr "تطبيق التعيينات الحالية على السجلات ال�
 #: model_terms:ir.ui.view,arch_db:ab_odoo_sync_mapping.view_ab_odoo_sync_upload_record_form
 msgid "Apply current mappings to this upload."
 msgstr "تطبيق التعيينات الحالية على هذا السجل المستلَم."
+
+#. module: ab_odoo_sync_mapping
+#: model:ir.model.fields,field_description:ab_odoo_sync_mapping.field_ab_odoo_sync_apply_profile__map_when_domain
+msgid "Map When"
+msgstr "شرط تطبيق التعيين"
+
+#. module: ab_odoo_sync_mapping
+#: model:ir.model.fields,help:ab_odoo_sync_mapping.field_ab_odoo_sync_apply_profile__map_when_domain
+msgid "Domain on incoming scalar fields. Use =, !=, in, or not in. Leave blank or use [] to match all uploads."
+msgstr "شرط تصفية على الحقول البسيطة الواردة. استخدم = أو != أو in أو not in. اتركه فارغاً أو استخدم [] لمطابقة جميع السجلات الواردة."
+
+#. module: ab_odoo_sync_mapping
+#. odoo-python
+#: code:addons/ab_odoo_sync_mapping/models/ab_odoo_sync_apply_profile.py:0
+msgid "Map When must be a domain using supported operators and scalar source fields."
+msgstr "يجب أن يستخدم شرط تطبيق التعيين العمليات المدعومة وحقول المصدر البسيطة."
+
+#. module: ab_odoo_sync_mapping
+#: model_terms:ir.ui.view,arch_db:ab_odoo_sync_mapping.view_ab_odoo_sync_apply_profile_form
+msgid "[('status', '=', 'saved')]"
+msgstr "[('status', '=', 'saved')]"
+
+#. module: ab_odoo_sync_mapping
+#: model_terms:ir.ui.view,arch_db:ab_odoo_sync_mapping.view_ab_odoo_sync_upload_record_search
+msgid "Waiting"
+msgstr "قيد الانتظار"
+
+#. module: ab_odoo_sync_mapping
+#: model:ir.model.fields.selection,name:ab_odoo_sync_mapping.selection__ab_odoo_sync_upload_record__status__waiting_condition
+msgid "Waiting for Condition"
+msgstr "بانتظار تحقق الشرط"
+
+#. module: ab_odoo_sync_mapping
+#: model:ir.model.fields.selection,name:ab_odoo_sync_mapping.selection__ab_odoo_sync_upload_record__status__waiting_reference
+msgid "Waiting for Reference"
+msgstr "بانتظار السجل المرجعي"
+
+#. module: ab_odoo_sync_mapping
+#. odoo-python
+#: code:addons/ab_odoo_sync_mapping/models/ab_odoo_sync_upload_record.py:0
+msgid "The incoming record does not match the Map When domain."
+msgstr "السجل الوارد لا يطابق شرط تطبيق التعيين."
+
+#. module: ab_odoo_sync_mapping
+#. odoo-python
+#: code:addons/ab_odoo_sync_mapping/models/ab_odoo_sync_upload_record.py:0
+msgid "Applied promotions must reference valid promotion IDs."
+msgstr "يجب أن تشير العروض المطبّقة إلى معرّفات عروض صالحة."
+
+#. module: ab_odoo_sync_mapping
+#. odoo-python
+#: code:addons/ab_odoo_sync_mapping/models/ab_odoo_sync_upload_record.py:0
+#, python-format
+msgid "Relation %(field)s references an unexpected model."
+msgstr "يشير حقل العلاقة %(field)s إلى نموذج غير متوقّع."
+
+#. module: ab_odoo_sync_mapping
+#. odoo-python
+#: code:addons/ab_odoo_sync_mapping/models/ab_odoo_sync_upload_record.py:0
+#, python-format
+msgid "Waiting for %(model)s reference %(id)s for field %(field)s."
+msgstr "بانتظار المرجع %(id)s من النموذج %(model)s للحقل %(field)s."
+
+#. module: ab_odoo_sync_mapping
+#. odoo-python
+#: code:addons/ab_odoo_sync_mapping/models/ab_odoo_sync_upload_record.py:0
+#, python-format
+msgid "Waiting for a mapped value for scope field %(field)s."
+msgstr "بانتظار قيمة معيّنة لحقل تحديد النطاق %(field)s."
+
+#. module: ab_odoo_sync_mapping
+#. odoo-python
+#: code:addons/ab_odoo_sync_mapping/models/ab_odoo_sync_upload_record.py:0
+#, python-format
+msgid "Waiting for an existing %(model)s record (source ID: %(id)s)."
+msgstr "بانتظار توفر سجل في النموذج %(model)s (معرّف المصدر: %(id)s)."
+
+#. module: ab_odoo_sync_mapping
+#. odoo-python
+#: code:addons/ab_odoo_sync_mapping/models/ab_odoo_sync_upload_record.py:0
+#, python-format
+msgid "Waiting for promotion IDs: %(ids)s."
+msgstr "بانتظار معرّفات العروض: %(ids)s."
+
+#. module: ab_odoo_sync_mapping
+#. odoo-python
+#: code:addons/ab_odoo_sync_mapping/models/ab_odoo_sync_upload_record.py:0
+#, python-format
+msgid "Waiting for the mapped sales header from this branch (source ID: %(id)s)."
+msgstr "بانتظار تطبيق تعيين رأس فاتورة المبيعات لهذا الفرع (معرّف المصدر: %(id)s)."
+
+#. module: ab_odoo_sync_mapping
+#. odoo-python
+#: code:addons/ab_odoo_sync_mapping/models/ab_odoo_sync_upload_record.py:0
+#, python-format
+msgid "Reapplication finished: %(applied)s applied, %(partially_applied)s partially applied, %(waiting)s waiting, %(failed)s failed, %(skipped)s skipped (busy)."
+msgstr "اكتملت إعادة التطبيق: تم تطبيق %(applied)s، وتطبيق %(partially_applied)s جزئياً، وانتظار %(waiting)s، وفشل %(failed)s، وتخطي %(skipped)s (قيد المعالجة)."

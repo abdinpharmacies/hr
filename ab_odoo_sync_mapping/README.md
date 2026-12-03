@@ -4,8 +4,8 @@ Authenticated `/ab_odoo_sync/upload` requests store valid rows in
 `ab_odoo_sync_upload_record`, then apply eligible rows in the same request before
 acknowledging delivery. Each branch, source model, and source record ID has one
 row containing its highest received revision. Newer revisions replace the
-payload. Identical retries and older revisions do not trigger mapping or reset
-application state.
+payload; only the latest changed revision in a batch is mapped. Identical retries
+and older revisions do not trigger mapping or reset application state.
 Conflicting content for the same revision or detectable reuse of a current event
 UUID is rejected. Historical event IDs are not retained after replacement.
 
@@ -30,10 +30,39 @@ The raw payload and successful mappings of other rows are retained. There is no
 report apply cron, background job, or automatic retry. Saving a profile or field
 mapping does not reprocess older uploads. Create missing profiles explicitly.
 
+**Map When** is an optional domain on the incoming payload, not a query on the
+target rows. It supports plain scalar fields, `=`, `!=`, `in`, `not in`, and
+`&`, `|`, `!`. Blank or `[]` matches all uploads. A missing or non-scalar field
+referenced by the domain cannot pass it. A nonmatching upload remains stored and
+acknowledged as **Waiting for Condition**. The same rule applies to manual replay.
+
+- Sales headers default to `[('status', 'in', ['pending', 'saved'])]`.
+- Return headers default to `[('status', '=', 'saved')]`.
+- Sales and return lines wait for their corresponding header in the same branch
+  to be mapped with a matching latest upload. When both arrive in one batch, the
+  header maps first. A previously received line is not automatically replayed.
+- Other profiles have no default domain and their auto-apply settings do not
+  change. Archive events and rejections/cancellations of an existing mapped sales
+  or return header can bypass the domain so already reported records are updated.
+
+The mapper never creates a placeholder for a missing relation or reserves a
+database ID. Business Model profiles can only update an existing target; normal
+Mirror Sync Model profiles still create full report rows with ordinary Odoo IDs.
+Missing references, including stores, customers, and cost centers, are reported
+as **Waiting for Reference** without publishing an incomplete target row.
+
+Optional `ab_sales_header.applied_program_ids` is an exception: the mapper checks
+promotion IDs once per upload batch, links existing promotions, and publishes the
+sale as **Partially Applied** with the missing IDs in **Error Message**. The
+foreign keys remain intact. Use the stored upload to identify unresolved
+promotions before treating an empty promotion link as no promotion. Master-data
+replication owns promotion creation; complete the links with **Reapply Mapping**
+once the actual promotion records are available.
+
 **Reapply Mapping** runs immediately, even with **Apply on Receipt** disabled.
 It uses the current active apply-capable profile, mappings, and per-upload
 overrides. Successful selected records are retained when another fails; the
-notification reports applied, partial, failed, and busy/skipped totals. Busy records
+notification reports applied, partial, waiting, failed, and busy/skipped totals. Busy records
 can be retried. Large selections take longer, and request-level failures can roll
 back the request. No per-record commits or background fallback are used. For
 large or relationship-heavy uploads, check batch timings against the branch HTTP
@@ -42,8 +71,8 @@ timeout (60 seconds by default) and reduce the branch batch size if needed.
 On passive reporting targets with Odoo access logging disabled, source
 `create_uid`, `create_date`, `write_uid`, and `write_date` can be mapped as stored
 source data even though the reporting UI remains readonly. User fields resolve
-through existing branch-scoped identity records and `ab_users` source-ID
-placeholders, not local Odoo user IDs. Ordinary Odoo
+to existing `ab_users` source IDs, not local Odoo user IDs or newly created
+placeholders. Ordinary Odoo
 models and other readonly/computed fields retain their mapping protections.
 
 An enabled **Ignore** mapping handles its source field without writing a target
@@ -75,11 +104,10 @@ any receipt data. Finish any manual preservation before upgrading. Other upload
 records, mapping settings, identities, and business tables are retained. No
 automatic vacuum, retention task, or historical replay is added.
 
-Deployment: prepare a report database backup, pause intake and any report job
-workers, and upgrade only `ab_odoo_sync_mapping`. The upgrade removes the old
-mapping cron, cancels outstanding jobs for the two retired mapping methods if
-the queue addon is installed, and moves **Queued** uploads to **Pending**
-without applying them. Use **Reapply Mapping** for the records you choose to
-replay. Do not uninstall `queue_job` if other addons use it, and do not enable
-the retired report cron through older setup instructions. Branch-side delivery
+Deployment: prepare a report database backup, pause intake, and upgrade only
+`ab_odoo_sync_mapping`. The 19.0.1.9.0 upgrade sets the domains only where blank,
+disables the legacy placeholder setting, and does not change historical uploads
+or master data. Start with a small manual replay after verifying that referenced
+master records exist. The 19.0.1.8.0 upgrade retired the old cron and mapping
+jobs; do not uninstall `queue_job` if other addons use it. Branch-side delivery
 is unchanged. Do not run `-u base` or bulk replay as part of deployment.

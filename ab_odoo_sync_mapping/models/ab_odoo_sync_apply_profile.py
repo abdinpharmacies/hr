@@ -2,6 +2,8 @@ from odoo import api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.tools.translate import _
 
+from .payload_domain import DEFAULT_MAP_WHEN, matches_payload_domain, parse_payload_domain
+
 
 _SOURCE_AUDIT_FIELDS = {"create_uid", "create_date", "write_uid", "write_date"}
 _TARGET_META_FIELDS = {
@@ -42,10 +44,15 @@ class AbOdooSyncApplyProfile(models.Model):
         help="Controls how the report server handles accepted branch uploads for this source model.",
     )
     target_model_name = fields.Char(string="Target Model", index=True)
+    # Keep the technical field for older profile definitions; it cannot enable placeholders.
     allow_placeholder_creation = fields.Boolean(
         string="Allow Placeholder Creation",
-        default=True,
-        help="Create missing target records with the source ID when source-ID relations arrive out of order.",
+        default=False,
+        readonly=True,
+    )
+    map_when_domain = fields.Char(
+        string="Map When",
+        help="Domain on incoming scalar fields. Use =, !=, in, or not in. Leave blank or use [] to match all uploads.",
     )
     mapping_ids = fields.One2many(
         "ab_odoo_sync_field_mapping",
@@ -92,6 +99,18 @@ class AbOdooSyncApplyProfile(models.Model):
                 profile.source_model_name,
                 profile.apply_mode,
             )
+
+    @api.constrains("map_when_domain")
+    def _check_map_when_domain(self):
+        for profile in self:
+            try:
+                parse_payload_domain(profile.map_when_domain)
+            except (SyntaxError, TypeError, ValueError, RecursionError) as ex:
+                raise ValidationError(_("Map When must be a domain using supported operators and scalar source fields.")) from ex
+
+    def _matches_map_when_domain(self, payload):
+        self.ensure_one()
+        return matches_payload_domain(parse_payload_domain(self.map_when_domain), payload)
 
     @api.constrains("source_model_name", "target_model_name", "apply_mode")
     def _check_models(self):
@@ -218,6 +237,8 @@ class AbOdooSyncApplyProfile(models.Model):
     def create(self, vals_list):
         profile_ids = []
         for vals in vals_list:
+            if "allow_placeholder_creation" in vals:
+                vals["allow_placeholder_creation"] = False
             apply_mode = vals.get("apply_mode") or "mirror_sync"
             if not vals.get("target_model_name"):
                 vals["target_model_name"] = self._default_target_model_name(
@@ -235,10 +256,14 @@ class AbOdooSyncApplyProfile(models.Model):
                 existing.write({**vals, "auto_generated": False})
                 profile_ids.append(existing.id)
             else:
+                if vals.get("source_model_name") in DEFAULT_MAP_WHEN:
+                    vals.setdefault("map_when_domain", DEFAULT_MAP_WHEN[vals["source_model_name"]])
                 profile_ids.extend(super().create([vals]).ids)
         return self.browse(profile_ids)
 
     def write(self, vals):
+        if "allow_placeholder_creation" in vals:
+            vals = {**vals, "allow_placeholder_creation": False}
         if "target_model_name" in vals:
             return super().write(vals)
 

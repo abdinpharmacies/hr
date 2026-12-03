@@ -151,7 +151,7 @@
                 </header>
                 <field name="received_at"/>
                 <field name="status" widget="ab_odoo_sync_status_badge"
-                       decoration-warning="status in ('pending', 'pending_mapping')"
+                       decoration-warning="status in ('pending', 'pending_mapping', 'waiting_condition', 'waiting_reference')"
                        decoration-success="status == 'applied'"
                        decoration-danger="status == 'failed'"
                        decoration-muted="status in ('raw_only', 'not_sync')"/>
@@ -182,13 +182,13 @@
                             string="Reset Overrides" class="btn-secondary"
                             invisible="not override_mapping_ids"/>
                     <button name="action_mark_not_sync" type="object" string="Mark Not Sync"
-                            invisible="status not in ('pending_mapping', 'pending', 'failed', 'raw_only', 'partially_applied')"/>
+                            invisible="status not in ('pending_mapping', 'pending', 'waiting_condition', 'waiting_reference', 'failed', 'raw_only', 'partially_applied')"/>
                 </header>
                 <sheet>
                     <group>
                         <group>
                             <field name="status" widget="ab_odoo_sync_status_badge"
-                                   decoration-warning="status in ('pending', 'pending_mapping')"
+                                   decoration-warning="status in ('pending', 'pending_mapping', 'waiting_condition', 'waiting_reference')"
                                    decoration-success="status == 'applied'"
                                    decoration-danger="status == 'failed'"
                                    decoration-muted="status in ('raw_only', 'not_sync')"/>
@@ -243,6 +243,8 @@
                 <field name="status"/>
                 <filter name="pending" string="Pending"
                         domain="[('status', 'in', ('pending_mapping', 'pending'))]"/>
+                <filter name="waiting" string="Waiting"
+                        domain="[('status', 'in', ('waiting_condition', 'waiting_reference'))]"/>
                 <filter name="failed" string="Failed" domain="[('status', '=', 'failed')]"/>
                 <filter name="applied" string="Applied" domain="[('status', '=', 'applied')]"/>
                 <filter name="partially_applied" string="Partially Applied"
@@ -297,9 +299,9 @@
                             <field name="target_model_name"
                                    invisible="apply_mode in ('raw_only', 'ignore')"
                                    required="apply_mode in ('mirror_sync', 'business_model')"/>
-                            <field name="allow_placeholder_creation"
-                                   invisible="apply_mode != 'business_model'"/>
                             <field name="auto_apply" invisible="apply_mode not in ('mirror_sync', 'business_model')"/>
+                            <field name="map_when_domain" placeholder="[('status', '=', 'saved')]"
+                                   invisible="apply_mode not in ('mirror_sync', 'business_model')"/>
                             <field name="auto_generated"/>
                         </group>
                     </group>

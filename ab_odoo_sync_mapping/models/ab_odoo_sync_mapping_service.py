@@ -92,6 +92,7 @@ class AbOdooSyncMappingService(models.AbstractModel):
         Uploads = self.env["ab_odoo_sync_upload_record"].sudo()
         # Keep the legacy counter for upload clients; mapping no longer schedules jobs.
         result = {"accepted": 0, "queued": 0, "ignored": 0, "failed": 0, "errors": []}
+        apply_ids = set()
         for index, row in enumerate(records):
             try:
                 with self.env.cr.savepoint():
@@ -122,8 +123,12 @@ class AbOdooSyncMappingService(models.AbstractModel):
                 continue
             profile = upload.apply_profile_id
             if profile.active and profile.auto_apply and profile.apply_mode in _APPLY_CAPABLE_MODES:
-                # Applying uses a separate savepoint so a mapping error cannot undo storage.
-                upload._apply_to_target()
+                apply_ids.add(upload.id)
+        uploads = Uploads.browse(sorted(apply_ids))
+        references = uploads._prefetch_apply_references()
+        for upload in uploads._in_apply_order():
+            # Mapping uses a separate savepoint; the raw upload is already stored.
+            upload._apply_to_target(references=references)
         branch._touch_last_upload()
         return result
 
@@ -139,20 +144,3 @@ class AbOdooSyncMappingService(models.AbstractModel):
                 "Source model %(model)s is an internal sync security model and cannot be uploaded from branches."
             ) % {"model": model_name}
         return False
-
-    @api.model
-    def _force_next_id(self, model, target_id):
-        self.env.cr.execute(
-            "SELECT pg_get_serial_sequence(%s, 'id')", (model._table,)
-        )
-        row = self.env.cr.fetchone()
-        sequence_name = row and row[0]
-        if not sequence_name:
-            raise ValueError(
-                _("No sequence found for model %(model)s.")
-                % {"model": model._name}
-            )
-        self.env.cr.execute(
-            "SELECT setval(%s::regclass, %s, false)",
-            (sequence_name, int(target_id)),
-        )
