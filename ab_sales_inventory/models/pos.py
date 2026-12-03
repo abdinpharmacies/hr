@@ -143,11 +143,12 @@ class NativeSalesPOS(models.TransientModel):
                                              'uom_id': product.uom_id.id, 'qty_str': '1'})
         line._recompute_inventory_json()
         line._compute_inventory_data()
-        available = self.pos_refresh_pos_balances(store_id, [product.id])[product.id]
+        prices = self._available_prices_list(line)
+        available = sum(row['qty'] for row in prices)
         return {
             'balance': available, 'total_balance': available, 'pos_balance': available,
-            'cost': line.cost, 'sell_price': product.default_price,
-            'available_prices': self._available_prices_list(line), 'is_priced': bool(product.is_priced),
+            'cost': line.cost, 'sell_price': prices[0]['price'],
+            'available_prices': prices, 'is_priced': bool(product.is_priced), 'is_service': bool(product.is_service),
             'inventory_table_html': line.inventory_table_html,
             'uom_id': product.uom_id.id, 'uom_name': product.uom_id.name,
             'uom_category_id': product.uom_category_id.id, 'uom_factor': product.uom_id.factor,
@@ -177,7 +178,7 @@ class NativeSalesPOS(models.TransientModel):
             metadata = {'balance': balance, 'last_sync_at': refreshed_at, 'refresh_success': True}
             if self.env.context.get('pos_line_inventory'):
                 inventory = {'data': self._native_display_rows(store, product, stock)}
-                metadata.update(inventory_json=inventory, is_priced=bool(product.is_priced),
+                metadata.update(inventory_json=inventory, is_priced=bool(product.is_priced), is_service=bool(product.is_service),
                                 available_prices=self._available_prices_from_inventory(product, inventory))
             result[product.id] = metadata
         return result

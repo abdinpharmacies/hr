@@ -1,3 +1,28 @@
+35c0b3df | hossam elsheikh | 2026-12-01 | ab_sales_inventory: Preserve return drafts and limit returns to confirmed stock
+
+- Preserved return drafts and limited returns to confirmed stock.
+
+Files changed:
+
+- ab_sales_inventory/changelog.d
+- ab_sales_inventory/i18n/ar.po
+- ab_sales_inventory/i18n/ar_001.po
+- ab_sales_inventory/models/backend.py
+- ab_sales_inventory/models/returns.py
+- ab_sales_inventory/models/sale.py
+
+Current changes before commit:
+
+- Use the same eligible stock for POS buttons and approval. Revalidate the price at posting and allocate by earliest expiry across the applicable batches.
+- Keep the charged price, source price and source cost in their existing posting records and compare quantities at stock precision on retry.
+
+Files changed:
+
+- ab_sales_inventory/changelog.d
+- ab_sales_inventory/models/allocation.py
+- ab_sales_inventory/models/pos.py
+- ab_sales_inventory/models/sale.py
+
 6059a23a | Hossam Elsheikh | 2026-12-01 | ab_sales_inventory: Page POS product searches and load prices from stock batches
 
 Current changes before commit:

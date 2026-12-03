@@ -1,6 +1,3 @@
-import math
-from decimal import Decimal, ROUND_HALF_UP
-
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 
@@ -38,16 +35,6 @@ class SalesStockAllocation(models.Model):
         raise AccessError(_('Posted stock allocations cannot be deleted.'))
 
     @api.model
-    def _price_key(self, value):
-        try:
-            amount = Decimal(str(value or 0))
-        except Exception:
-            raise ValidationError(_('The stock source has invalid unit or price values.')) from None
-        if not amount.is_finite():
-            raise ValidationError(_('The stock source has invalid unit or price values.'))
-        return amount.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
-
-    @api.model
     def _source_rows(self, store, product):
         raise AccessError(_('This store is unavailable for native sales.'))
 
@@ -56,6 +43,7 @@ class SalesStockAllocation(models.Model):
         sale.ensure_one()
         available_by_source = {}
         rows_by_product = {}
+        prices_by_product = {}
         plans = []
         for line in sale.line_ids.sorted('id'):
             service = bool(line.product_id.is_service)
@@ -65,18 +53,23 @@ class SalesStockAllocation(models.Model):
                 continue
             qty_smallest = line.product_id._to_stock_quantity(line.qty, line.uom_id)
             factor = line.product_id._stock_unit_factor(line.uom_id)
-            target_price = self._price_key(Decimal(str(line.sell_price)) / factor)
             if line.product_id.id not in rows_by_product:
-                rows = self._source_rows(sale.store_id, line.product_id)
+                rows = sorted(self._source_rows(sale.store_id, line.product_id), key=lambda row: (
+                    not bool(row['expiry']), row['expiry'], row['source_id']))
+                base_factor = float(line.product_id._stock_unit_factor(line.product_id.uom_id))
+                inventory = {'data': [{'price': row['price'] * base_factor, 'qty': row['qty'] / base_factor}
+                                      for row in rows]}
+                badges = self.env['ab_sales_pos_api']._available_prices_from_inventory(line.product_id, inventory)
+                prices_by_product[line.product_id.id] = [badge['price'] for badge in badges]
                 rows_by_product[line.product_id.id] = rows
-                available_by_source.update({row['source_id']: row['qty'] for row in rows})
-            matching = [row for row in rows_by_product[line.product_id.id]
-                        if self._price_key(row['price']) == target_price]
-            matching.sort(key=lambda row: (
-                not bool(row['expiry']),
-                row['expiry'] or fields.Date.to_date('9999-12-31'),
-                row['source_id'],
-            ))
+                available_by_source.update({row['source_id']: round(row['qty'], 8) for row in rows})
+            matching = rows_by_product[line.product_id.id]
+            base_factor = line.product_id.uom_id.factor
+            ratio = float(factor) / base_factor
+            line._validate_sale_price([price * ratio for price in prices_by_product[line.product_id.id]])
+            if line.product_id._pos_uses_batch_prices():
+                matching = [row for row in matching
+                            if line._matches_sale_price(round(row['price'] * base_factor, 8) * ratio)]
             remaining = qty_smallest
             allocations = []
             for row in matching:
@@ -85,8 +78,8 @@ class SalesStockAllocation(models.Model):
                 if take <= 0:
                     continue
                 allocations.append(dict(row, take=take))
-                available_by_source[row['source_id']] = available - take
-                remaining -= take
+                available_by_source[row['source_id']] = round(available - take, 8)
+                remaining = round(remaining - take, 8)
                 if not remaining:
                     break
             plans.append({

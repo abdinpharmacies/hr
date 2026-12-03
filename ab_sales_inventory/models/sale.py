@@ -164,6 +164,10 @@ class NativeSale(models.Model):
             raise ValidationError(_('The approved native invoice content no longer matches its approval snapshot.'))
         return self._validate_native_stock_evidence()
 
+    @staticmethod
+    def _stock_qty_matches(actual, expected):
+        return isinstance(expected, (int, float)) and round(actual - expected, 8) == 0
+
     def _validate_native_stock_evidence(self):
         self.ensure_one()
         line_context = self.native_totals.get('line_context') or {}
@@ -185,9 +189,10 @@ class NativeSale(models.Model):
             ])
             allocated = sum(allocations.mapped('qty_smallest'))
             shortage = sum(shortages.mapped('shortage_qty_smallest'))
-            if allocated != snapshot.get('deducted_qty') or shortage != snapshot.get('shortage_qty'):
+            if (not self._stock_qty_matches(allocated, snapshot.get('deducted_qty'))
+                    or not self._stock_qty_matches(shortage, snapshot.get('shortage_qty'))):
                 raise ValidationError(_('The pending native invoice has incomplete stock allocations.'))
-            if allocated + shortage != snapshot.get('stock_qty'):
+            if not self._stock_qty_matches(allocated + shortage, snapshot.get('stock_qty')):
                 raise ValidationError(_('The pending native invoice stock approval does not match its sold quantity.'))
         return True
 
@@ -239,7 +244,7 @@ class NativeSale(models.Model):
         totals['deducted_qty'] = 0
         totals['shortage_qty'] = 0
         for plan in plans:
-            deducted = plan['qty'] - plan['shortage']
+            deducted = round(plan['qty'] - plan['shortage'], 8)
             totals['line_context'][str(plan['line'].id)] = {
                 'is_service': plan['service'],
                 'uom_factor': plan['line'].uom_id.factor,
@@ -461,7 +466,7 @@ class NativeSaleLine(models.Model):
 
     def _set_native_stock_snapshot(self, plan, allocations):
         self.ensure_one()
-        deducted = plan['qty'] - plan['shortage']
+        deducted = round(plan['qty'] - plan['shortage'], 8)
         super(NativeSaleLine, self.sudo().with_context(self.header_id._submission_records().env.context)).write({
             'native_requested_stock_qty': plan['qty'],
             'native_stock_qty': deducted,
