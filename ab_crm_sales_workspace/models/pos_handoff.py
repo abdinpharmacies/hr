@@ -59,7 +59,7 @@ class ChatterAPI(models.AbstractModel):
         if not contact or not contact.active:
             raise AccessError(_('Select a saved contact.'))
         contact._authorize()
-        self._branch_scope(session, contact.branch_id)
+        self._branch_scope(session, contact.branch_id, require_sales=True)
         return contact
 
     def _pos_customer(self, customer_id):
@@ -89,7 +89,7 @@ class ChatterAPI(models.AbstractModel):
         session = self._session(token)
         if not isinstance(query, str) or len(query) > 200:
             raise ValidationError(_('Invalid contact search.'))
-        branch = self._branch_scope(session, self.env['ab_crm_branch'].browse(branch_id).exists())
+        branch = self._branch_scope(session, self.env['ab_crm_branch'].browse(branch_id).exists(), require_sales=True)
         stores = branch.replica_id.allowed_sales_store_ids.filtered(lambda store: store.active and store.allow_sale)
         if session.profile_id.pos_allowed_store_ids:
             stores &= session.profile_id.pos_allowed_store_ids
@@ -123,7 +123,7 @@ class ChatterAPI(models.AbstractModel):
         if contact_id:
             contact = self._pos_contact(session, contact_id)
         else:
-            branch = self._branch_scope(session, self.env['ab_crm_branch'].browse(branch_id).exists())
+            branch = self._branch_scope(session, self.env['ab_crm_branch'].browse(branch_id).exists(), require_sales=True)
             contact = self.env['ab_crm_customer'].search([
                 ('branch_id', '=', branch.id), ('company_id', '=', session.company_id.id),
                 ('catalog_customer_id', '=', customer.id),
@@ -182,7 +182,7 @@ class ChatterAPI(models.AbstractModel):
         if pos.employee_id != session.employee_id or pos.service_user_id != self.env.user:
             raise AccessError(_('Sign in with the employee who opened Create order.'))
         target = self.env['ab_store'].browse(store_id or pos.store_id.id)
-        if store_id and target not in contact.branch_id.replica_id.allowed_sales_store_ids:
+        if target not in contact.branch_id.replica_id.allowed_sales_store_ids:
             raise AccessError(_('The selected company or branch is not allowed.'))
         return session, handoff, contact, target
 

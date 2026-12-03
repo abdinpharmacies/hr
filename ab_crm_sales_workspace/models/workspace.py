@@ -85,21 +85,9 @@ class Account(models.Model):
         for record in self:
             if record.enabled and record.provider == 'telegram':
                 branch = record.branch_id.sudo()
-                replica = branch.replica_id
-                if (
-                    not replica.active
-                    or not replica.default_sales_store_id
-                    or not replica.default_sales_store_id.active
-                    or not replica.default_sales_store_id.allow_sale
-                    or not replica.allowed_sales_store_ids
-                    or replica.default_sales_store_id
-                    not in replica.allowed_sales_store_ids
-                    or not branch.company_id.country_id
-                ):
+                if not branch.active or not branch.company_id.country_id:
                     raise ValidationError(
-                        _(
-                            'Configure the intake replica, default store and company country before activation.'
-                        )
+                        _('The selected company or branch is not allowed.')
                     )
 
 
@@ -410,6 +398,7 @@ class Conversation(models.Model):
         session = self._workspace_actor()
         if branch.company_id != session.company_id:
             raise AccessError(_('The selected company or branch is not allowed.'))
+        self.env['ab_crm_chatter_api']._branch_scope(session, branch)
         replica = branch.replica_id
         if (
             not replica.active
@@ -420,15 +409,10 @@ class Conversation(models.Model):
             or replica.default_sales_store_id not in replica.allowed_sales_store_ids
             or not branch.company_id.country_id
         ):
-            raise UserError(
-                _(
-                    'Configure the intake replica, default store and company country before activation.'
-                )
-            )
+            return session, self.env['ab_store']
         stores = replica.allowed_sales_store_ids.filtered(
             lambda r: r.active and r.allow_sale
         )
-        self.env['ab_crm_chatter_api']._branch_scope(session, branch)
         profile = session._get_pos_profile()
         if profile.pos_allowed_store_ids:
             stores &= profile.pos_allowed_store_ids

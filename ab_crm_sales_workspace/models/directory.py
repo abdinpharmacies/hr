@@ -162,7 +162,7 @@ class ChatterAPI(models.AbstractModel):
     _inherit = 'ab_crm_chatter_api'
 
     @cached_scope
-    def _branch_scope(self, session, branch):
+    def _branch_scope(self, session, branch, require_sales=False):
         branch.ensure_one()
         branch.check_access('read')
         if not branch.active or branch.company_id != session.company_id:
@@ -180,7 +180,14 @@ class ChatterAPI(models.AbstractModel):
             lambda store: store.active and store.allow_sale
         )
         allowed = session.profile_id.pos_allowed_store_ids
-        if not stores or (allowed and not stores & allowed):
+        if require_sales and (
+            not branch.replica_id.active
+            or not branch.intake_store_id
+            or branch.intake_store_id not in stores
+            or not branch.company_id.country_id
+        ):
+            raise AccessError(_('The selected company or branch is not allowed.'))
+        if stores and allowed and not stores & allowed:
             raise AccessError(_('The selected company or branch is not allowed.'))
         return branch
 
