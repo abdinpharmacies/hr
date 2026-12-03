@@ -1,6 +1,6 @@
 {
     'name': 'ab_odoo_connect',
-    'version': '19.0.1.0.0',
+    'version': '19.0.2.3.0',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'application': True,
@@ -12,4 +12,5 @@
     #         '/ab_sales/static/src/js/read_barcode.js']}
 
     'installable': True,
+    'external_dependencies': {'python': ['requests', 'cryptography']},
 }

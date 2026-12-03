@@ -1,0 +1,51 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+
+#. module: ab_odoo_connect
+#. odoo-python
+#: code:addons/ab_odoo_connect/json2.py:0
+msgid "Central rejected the synchronization request."
+msgstr "رفض المركز الرئيسي طلب المزامنة."
+
+#. module: ab_odoo_connect
+#. odoo-python
+#: code:addons/ab_odoo_connect/json2.py:0
+msgid "Configure a valid encryption key in the server configuration."
+msgstr "حدد مفتاح تشفير صالحاً في ملف إعدادات الخادم."
+
+#. module: ab_odoo_connect
+#. odoo-python
+#: code:addons/ab_odoo_connect/json2.py:0
+msgid "Configure the JSON-2 API key before replication."
+msgstr "حدد مفتاح API لاتصال JSON-2 قبل تكرار البيانات."
+
+#. module: ab_odoo_connect
+#. odoo-python
+#: code:addons/ab_odoo_connect/json2.py:0
+msgid "The connection key cannot be decrypted."
+msgstr "تعذر فك تشفير مفتاح الاتصال."
+
+#. module: ab_odoo_connect
+#. odoo-python
+#: code:addons/ab_odoo_connect/json2.py:0
+msgid "This method is unavailable through the JSON-2 connector."
+msgstr "هذه العملية غير متاحة عبر اتصال JSON-2."
+
+#. module: ab_odoo_connect
+#. odoo-python
+#: code:addons/ab_odoo_connect/json2.py:0
+msgid "Encrypt the API key before connecting."
+msgstr "شفر مفتاح API قبل الاتصال."
+
+#. module: ab_odoo_connect
+#. odoo-python
+#: code:addons/ab_odoo_connect/json2.py:0
+msgid "Configure a positive branch serial number."
+msgstr "اضبط رقماً تسلسلياً موجباً للفرع."
