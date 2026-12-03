@@ -26,7 +26,7 @@ def snapshot(destination):
     )
     try:
         connection.stdin.write("BEGIN; SET LOCAL lock_timeout = '5s'; SET LOCAL idle_in_transaction_session_timeout = '20min'; LOCK TABLE ir_attachment IN SHARE MODE;\n")
-        connection.stdin.write("SELECT COALESCE(json_agg(a), '[]'::json) FROM (SELECT DISTINCT store_fname,checksum FROM ir_attachment WHERE store_fname IS NOT NULL AND store_fname != '') a;\n")
+        connection.stdin.write("SELECT COALESCE(jsonb_agg(a), '[]'::jsonb) FROM (SELECT DISTINCT store_fname,checksum FROM ir_attachment WHERE store_fname IS NOT NULL AND store_fname != '') a;\n")
         connection.stdin.flush()
         line = connection.stdout.readline()
         if not line:
