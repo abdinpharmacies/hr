@@ -1,6 +1,6 @@
 <templates xml:space="preserve">
 <t t-name="ab_sales_transfer.Dialog">
-    <Dialog title="title" size="'xl'" footer="false">
+    <Dialog title="title" size="'fullscreen'" fullscreen="true" footer="false">
         <div t-if="s.error" class="alert alert-warning" role="alert" t-esc="s.error"/>
         <fieldset t-att-disabled="s.busy" class="border-0 p-0">
             <fieldset t-att-disabled="!!s.pending" class="border-0 p-0">

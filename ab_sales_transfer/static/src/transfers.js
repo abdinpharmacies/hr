@@ -44,14 +44,14 @@ class TransferDialog extends Component {
     }
 
     async refresh() {
-        Object.assign(this.s, {home: null, doc: null, form: "", rows: [], tab: "requests"});
+        Object.assign(this.s, {home: null, doc: null, form: "", rows: [], more: false});
         this.s.home = await this.call("home");
-        await this.list("requests");
+        await this.list(this.s.tab);
     }
 
     async list(tab, more = false) {
         Object.assign(this.s, {tab, doc: null, form: ""});
-        if (!more) this.s.rows = [];
+        if (!more) Object.assign(this.s, {rows: [], more: false});
         const result = await this.call("list", {tab, before: more ? this.s.rows.at(-1).id : 0});
         this.s.rows = more ? [...this.s.rows, ...result.rows] : result.rows;
         this.s.more = result.more;
