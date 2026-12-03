@@ -2,7 +2,7 @@
 
 import {Component, onWillDestroy, useEffect, useState} from "@odoo/owl";
 import {registry} from "@web/core/registry";
-import {StoreBalancesDialog} from "./store_balances_dialog";
+import {StoreBalanceBadge, StoreBalancesDialog} from "./store_balances_dialog";
 import {useService} from "@web/core/utils/hooks";
 import {_t} from "@web/core/l10n/translation";
 import "@ab_sales/pos/pos_action";
@@ -149,7 +149,12 @@ export class BranchCentralStatus extends Component {
 const PosAction = registry.category("actions").get("ab_sales.pos");
 
 export class BranchSyncPosAction extends PosAction {
-    static components = {...PosAction.components, BranchCentralStatus};
+    static components = {...PosAction.components, BranchCentralStatus, StoreBalanceBadge};
+
+    setup() {
+        super.setup();
+        this.chainStock = useState({revision: 0});
+    }
 
     openStoresBalance(product) {
         const storeId = this.currentBill?.header?.store_id;
@@ -201,12 +206,14 @@ export class BranchSyncPosAction extends PosAction {
     abBranchSyncRefreshStockSearch(storeId) {
         const bill = this.currentBill;
         if (this._balanceRefreshUnmounted || bill?.header?.store_id !== storeId) return;
+        this.chainStock.revision++;
         this.scheduleLinePosBalanceRefresh(bill);
         // A stock-filtered search may not yet contain the newly received item.
         return this.searchProducts((this.state.productQuery || "").trim());
     }
 
     abBranchSyncRefreshBalances() {
+        this.chainStock.revision++;
         this.scheduleLinePosBalanceRefresh(this.currentBill);
         // Update displayed availability without changing draft quantities or prices.
         this._refreshPosBalancesForResults(this.state.productResults,

@@ -2180,3 +2180,16 @@ msgstr "الرصيد غير معلوم"
 #: code:addons/ab_branch_sync/static/src/pos/store_balances_dialog.xml:0
 msgid "Loading store balances…"
 msgstr "جارٍ تحميل أرصدة الفروع…"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/store_balances_dialog.js:0
+msgid "Stock across all stores"
+msgstr "المخزون في جميع الفروع"
+
+#. module: ab_branch_sync
+#. odoo-javascript
+#: code:addons/ab_branch_sync/static/src/pos/store_balances_dialog.js:0
+msgid "Stock across reporting stores. Some stores are unavailable."
+msgstr ""
+"مجموع المخزون في الفروع التي أبلغت عن رصيدها. أرصدة بعض الفروع غير متاحة."

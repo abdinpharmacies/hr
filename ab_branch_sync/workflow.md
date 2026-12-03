@@ -24,6 +24,8 @@ opening balances and adjustments in central. Live branches read posted batches d
 
 The green **Store Balances** button looks up the selected product through the central `store_balances` API. An active cashier session opens the lookup from an assigned till. Central returns the store code, name and available quantity for every active store in the API account’s companies, including stores outside the replica and locations that do not sell at POS. The report uses the product’s default selling unit. It shows **Unavailable** when central has no confirmed quantity or the stock unit needs reconciliation.
 
+The green stock badge on a POS line sums the unfiltered report in the product’s default selling unit. A ≥ prefix marks the sum of reporting stores when other quantities are unavailable. A dash means no quantity is available. The gray badge refreshes the bill store’s own stock.
+
 Search by store name or code. Combine the stock status filter with **My POS stores** or **Other stores**. The total covers the visible rows when each has a reported quantity. Refresh reads central again and retains the search and filters. Stock allocation, purchase receipts and transfer actions still require their existing store permissions.
 
 ## Independent replication
@@ -39,6 +41,8 @@ the replication engine. Stock snapshots, local reservations and outgoing
 synchronization operations remain owned by Branch Synchronization; do not add
 them to master-data replication jobs. Existing replication installations and job
 activation settings are unchanged.
+
+Staff enter sales, returns and payments on the branch. On central, the Sales app provides configuration, reporting and synchronization review. Authenticated branch operations continue to post centrally under their enrolled store and API account.
 
 ## Connection and stock
 

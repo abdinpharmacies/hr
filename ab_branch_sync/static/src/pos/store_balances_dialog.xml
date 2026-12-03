@@ -1,5 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
+    <t t-name="ab_branch_sync.StoreBalanceBadge">
+        <button type="button" class="btn p-0 border-0 bg-transparent d-inline-flex align-items-center gap-1 o_ab_sales_balance_btn ab_pos_line_btn_open_store_balance"
+            t-att-title="title" t-on-click.stop="props.open">
+            <i class="fa fa-cubes ab_pos_line_btn_open_store_balance_icon" t-att-class="state.qty > 0 ? 'text-success' : 'text-muted'" aria-hidden="true"/>
+            <span dir="ltr" class="ab_pos_line_btn_open_store_balance_text" t-att-class="state.qty > 0 ? 'fw-semibold text-success' : 'text-muted'" t-esc="label"/>
+        </button>
+    </t>
+    <t t-name="ab_branch_sync.LineStoreBalances" t-inherit="ab_sales.PosAction" t-inherit-mode="extension">
+        <xpath expr="//button[hasclass('ab_pos_line_btn_open_store_balance')]" position="replace">
+            <t t-set="stockStore" t-value="currentBill.header.store_id || 0"/>
+            <t t-set="stockToken" t-value="state.abSalesHr?.session?.state === 'active' ? state.abSalesHr.session.token : ''"/>
+            <StoreBalanceBadge t-key="stockStore + ':' + stockToken + ':' + line.product_id"
+                storeId="stockStore" productId="line.product_id || 0" sessionToken="stockToken"
+                service="!!line.is_service" revision="chainStock.revision"
+                open="() => openStoresBalance({id: line.product_id})"/>
+        </xpath>
+    </t>
     <t t-name="ab_branch_sync.StoreBalancesDialog">
         <Dialog title="title" size="'lg'">
             <p t-if="state.busy" role="status">Loading store balances…</p>
