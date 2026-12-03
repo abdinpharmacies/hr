@@ -28,8 +28,6 @@ class Scoped(models.AbstractModel):
             record.branch_id.check_access('read')
             if record.company_id not in self.env.companies or record.branch_id.company_id != record.company_id:
                 raise AccessError(_('The selected company or branch is not allowed.'))
-            if not self._manager() and self.env.user not in record.branch_id.user_ids:
-                raise AccessError(_('The selected company or branch is not allowed.'))
 
     def _internal_write(self, values):
         token = _INTERNAL.set(True)
@@ -65,7 +63,6 @@ class Branch(models.Model):
     code = fields.Char(required=True, index=True)
     active = fields.Boolean(default=True)
     company_id = fields.Many2one('res.company', required=True, default=lambda self: self.env.company)
-    user_ids = fields.Many2many('res.users', string='Authorized Staff', check_company=True)
     _code_unique = models.Constraint('UNIQUE(company_id, code)', 'Branch code must be unique per company.')
 
     def unlink(self):
