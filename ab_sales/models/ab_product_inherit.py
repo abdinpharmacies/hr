@@ -144,6 +144,10 @@ class Product(models.Model):
     has_pos_balance = fields.Boolean(compute='_compute_has_pos_balance', search='_search_has_pos_balance')
     only_default_sales_uom = fields.Boolean(default=False)
 
+    def _pos_uses_batch_prices(self):
+        self.ensure_one()
+        return self.is_priced
+
     _pos_active_default_price_idx = models.Index("(default_price) WHERE active = TRUE")
 
     @api.model

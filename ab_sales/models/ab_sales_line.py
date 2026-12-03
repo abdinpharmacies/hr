@@ -142,141 +142,57 @@ class AbdinSalesLines(models.Model):
         if not self.product_id:
             return []
 
-        payload = self.inventory_json or {}
-        if not isinstance(payload, dict):
-            payload = {}
-        rows = payload.get("data") or []
+        return [row["price"] for row in self._price_options_in_sale_unit()]
 
-        prices = [float(self.product_id.default_price or 0.0)]
-        for row in rows:
-            if not isinstance(row, dict):
-                continue
-            price = row.get("price")
-            qty = row.get("qty") or 0.0
-            if price is None:
-                continue
-            try:
-                qty = float(qty or 0.0)
-                price = float(price or 0.0)
-            except Exception:
-                continue
-            if qty < 0.01:
-                continue
-            prices.append(price)
+    def _price_options_in_sale_unit(self):
+        self.ensure_one()
+        badges = self.env["ab_sales_pos_api"]._available_prices_from_inventory(self.product_id, self.inventory_json)
+        default_factor = self.product_id.uom_id.factor or 1.0
+        ratio = (self.uom_id.factor or default_factor) / default_factor
+        return [dict(row, price=row["price"] * ratio, qty=row["qty"] / ratio) for row in badges]
 
-        prices = sorted(set(prices))
-        if not self.product_id.is_priced and prices:
-            prices = [max(prices)]
-
-        default_factor = self.product_id.uom_id.factor if self.product_id.uom_id else 1.0
-        selected_factor = self.uom_id.factor if self.uom_id else default_factor
-        try:
-            default_factor = float(default_factor or 0.0)
-            selected_factor = float(selected_factor or 0.0)
-        except Exception:
-            default_factor = 0.0
-            selected_factor = 0.0
-        ratio = selected_factor / default_factor if default_factor > 0 and selected_factor > 0 else 1.0
-        return [price * ratio for price in prices]
+    def _matches_sale_price(self, price):
+        # Compare in the selling unit. Rounding a reference-unit price to cents
+        # can make two different box prices indistinguishable.
+        return math.isclose(self.sell_price, price, rel_tol=1e-12)
 
     def _sell_price_matches_price_badges(self):
-        self.ensure_one()
-        allowed_prices = self._price_badge_allowed_sell_prices()
-        sell_price = float(self.sell_price or 0.0)
-        return any(math.isclose(sell_price, price, abs_tol=0.01) for price in allowed_prices)
+        return any(self._matches_sale_price(price) for price in self._price_badge_allowed_sell_prices())
 
     @api.constrains('sell_price', 'product_id', 'inventory_json', 'uom_id')
     def _check_sell_price_in_available_prices(self):
         for line in self:
             if not line.product_id:
                 continue
-            if line._sell_price_matches_price_badges():
-                continue
-            allowed_prices = ", ".join(
-                f"{price:.2f}".rstrip("0").rstrip(".")
-                for price in line._price_badge_allowed_sell_prices()
-            )
+            line._validate_sale_price(line._price_badge_allowed_sell_prices())
+
+    def _validate_sale_price(self, prices):
+        self.ensure_one()
+        if not any(self._matches_sale_price(price) for price in prices):
             raise ValidationError(
                 _("Sell price %(price).2f for product %(product)s must be one of the available prices: %(prices)s.")
                 % {
-                    "price": float(line.sell_price or 0.0),
-                    "product": line.product_id.display_name,
-                    "prices": allowed_prices or _("none"),
+                    "price": self.sell_price,
+                    "product": self.product_id.display_name,
+                    "prices": ", ".join(f"{price:g}" for price in prices) or _("none"),
                 }
             )
 
     # ------------------------------------------------------------------ #
     # HTML of available prices
     # ------------------------------------------------------------------ #
-    @api.depends('inventory_json', 'product_id', 'product_id.default_price')
+    @api.depends('inventory_json', 'product_id.default_price', 'product_id.is_priced',
+                 'product_id.uom_id.factor', 'uom_id.factor')
     def _compute_available_prices_html(self):
-        for rec in self:
-            if not rec.product_id:
-                rec.available_prices_html = ""
-                continue
-
-            payload = rec.inventory_json or {}
-            if not isinstance(payload, dict):
-                payload = {}
-            rows = payload.get("data") or []
-
-            price_qty = defaultdict(float)
-            for row in rows:
-                price = row.get("price")
-                qty = row.get("qty") or 0.0
-                if price is None:
-                    continue
-                if float(qty) < 0.01:
-                    continue
-                price_qty[price] += float(qty)
-
-            default_price = rec.product_id.default_price or 0.0
-            if default_price in price_qty:
-                default_qty = price_qty.pop(default_price)
-            else:
-                default_qty = 0.0
-
+        for line in self:
             badges = []
-
-            default_qty_txt = f"{default_qty:.3f}".rstrip('0').rstrip('.')
-            default_price_txt = f"{default_price:.2f}".rstrip('0').rstrip('.')
-            default_price_badge = 'text-bg-info' if default_qty else 'text-bg-danger'
-            badges.append(
-                f"<span class='badge {default_price_badge} fw-semibold px-2 py-1'>"
-                f"{html_escape(default_price_txt)} : {html_escape(default_qty_txt)}"
-                "</span>"
-            )
-
-            color_classes = [
-                'text-success border border-success',
-                'text-info border border-info',
-                'text-warning border border-warning',
-                'text-danger border border-danger',
-                'text-dark border border-dark',
-            ]
-            other_prices = sorted(price_qty.keys())
-            for idx, price in enumerate(other_prices):
-                qty = price_qty[price]
-                if isinstance(qty, (int, float)) and float(qty).is_integer():
-                    qty_txt = f"{int(qty)}"
-                else:
-                    qty_txt = f"{qty:.3f}".rstrip('0').rstrip('.')
-
-                price_txt = f"{price:.2f}".rstrip('0').rstrip('.')
-                color_class = color_classes[idx % len(color_classes)]
-                badges.append(
-                    f"<span class='badge bg-light {color_class} px-2 py-1'>"
-                    f"{html_escape(price_txt)} : {html_escape(qty_txt)}"
-                    "</span>"
-                )
-
-            rec.available_prices_html = (
-                "<div class='d-flex flex-wrap gap-1'>"
-                + "".join(badges)
-                + "</div>"
-                if badges
-                else ""
-            )
+            for row in line._price_options_in_sale_unit() if line.product_id else []:
+                color = 'text-bg-info' if row['qty'] else 'text-bg-danger'
+                price = f"{row['price']:.2f}"
+                qty = f"{row['qty']:.8f}".rstrip('0').rstrip('.')
+                badges.append(f"<span class='badge {color} px-2 py-1'>{price} : {qty}</span>")
+            line.available_prices_html = ("<div class='d-flex flex-wrap gap-1'>" + "".join(badges) + "</div>"
+                                          if badges else "")
 
     # ---------------------------- Amounts ---------------------------- #
     @api.depends('sell_price', 'qty')

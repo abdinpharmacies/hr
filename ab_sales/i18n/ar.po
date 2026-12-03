@@ -1813,3 +1813,9 @@ msgstr ""
 #: model:ir.ui.menu,name:ab_sales.ab_product_metadata_menu
 msgid "Product Pricing Flags"
 msgstr "علامات تسعير الأصناف"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/zz_pos_unavailable_reason_patch.js:0
+msgid "Stock or pricing changed. Review the bill and submit again."
+msgstr "تغيّر الرصيد أو سعر البيع. راجع الفاتورة ثم أعد إرسالها."

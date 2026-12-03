@@ -1,10 +1,10 @@
 /** @odoo-module **/
 
+import {_t} from "@web/core/l10n/translation";
 import {registry} from "@web/core/registry";
 import {patch} from "@web/core/utils/patch";
 
 const PosAction = registry.category("actions").get("ab_sales.pos");
-const UNAVAILABLE_REASON_DIFF = 0.025;
 
 if (PosAction) {
     patch(PosAction.prototype, {
@@ -13,18 +13,6 @@ if (PosAction) {
             this.isUnavailableLine = this.isUnavailableLine.bind(this);
             this.updateLineUnavailableReason = this.updateLineUnavailableReason.bind(this);
             this.updateLineUnavailableReasonOther = this.updateLineUnavailableReasonOther.bind(this);
-            this._injectUnavailableReasonFieldsInSubmit = this._injectUnavailableReasonFieldsInSubmit.bind(this);
-
-            if (!this._abUnavailableReasonOrmWrapped) {
-                const rawCall = this.orm.call.bind(this.orm);
-                this.orm.call = async (model, method, args = [], kwargs = {}) => {
-                    if (model === "ab_sales_pos_api" && method === "pos_submit" && kwargs && typeof kwargs === "object") {
-                        kwargs = this._injectUnavailableReasonFieldsInSubmit(kwargs);
-                    }
-                    return rawCall(model, method, args, kwargs);
-                };
-                this._abUnavailableReasonOrmWrapped = true;
-            }
         },
 
         _normalizeBill(bill) {
@@ -51,26 +39,43 @@ if (PosAction) {
             return line;
         },
 
-        _lineQtyInBalanceUom(line) {
-            const qty = Number.isFinite(line?.qty) ? line.qty : parseFloat(line?.qty || 0) || 0;
-            const selectedFactor = Number.isFinite(line?.uom_factor)
-                ? line.uom_factor
-                : parseFloat(line?.uom_factor || 0) || 0;
-            const baseFactor = Number.isFinite(line?.default_uom_factor)
-                ? line.default_uom_factor
-                : parseFloat(line?.default_uom_factor || 0) || 0;
-            const normalizedSelectedFactor = selectedFactor > 0 ? selectedFactor : (baseFactor > 0 ? baseFactor : 1);
-            const normalizedBaseFactor = baseFactor > 0 ? baseFactor : normalizedSelectedFactor;
-            return qty * normalizedSelectedFactor / normalizedBaseFactor;
+        _lineStockShortfall(line, bill) {
+            if (line.is_service || !line.available_prices?.length) return 0;
+            const badge = line.available_prices.find(row => this._sameSalePrice(line.sell_price, row.price));
+            const available = badge ? this._availableSaleQty(line, badge, bill) : 0;
+            // Inventory is posted to eight decimal places in the reference unit.
+            return Math.max(0, Math.round((line.qty - available) * (line.uom_factor || 1) * 1e8) / 1e8);
         },
 
-        isUnavailableLine(line) {
-            const posBalance = Number.isFinite(line?.pos_balance) ? line.pos_balance : parseFloat(line?.pos_balance || NaN);
-            const sourceBalance = Number.isFinite(posBalance)
-                ? posBalance
-                : (Number.isFinite(line?.balance) ? line.balance : parseFloat(line?.balance || 0) || 0);
-            const qtyInBalanceUom = this._lineQtyInBalanceUom(line);
-            return qtyInBalanceUom > 0 && (qtyInBalanceUom - sourceBalance) > UNAVAILABLE_REASON_DIFF;
+        isUnavailableLine(line, bill = this.currentBill) {
+            return this._lineStockShortfall(line, bill) > 0;
+        },
+
+        async _submitBillInternal(bill) {
+            if (!this.billEditable(bill)) return;
+            const before = bill.lines.map(line => ({
+                price: line.sell_price, shortfall: this._lineStockShortfall(line, bill),
+            }));
+            await this._refreshPosBalancesForLines(bill, ++this._linePosBalanceRequestId);
+            if (this.currentBill !== bill || !this.billEditable(bill)) return;
+            const changed = bill.lines.some((line, index) => line.sell_price !== before[index]?.price ||
+                this._lineStockShortfall(line, bill) > before[index].shortfall);
+            if (changed) {
+                this.notification.add(_t("Stock or pricing changed. Review the bill and submit again."), {type: "warning"});
+            }
+            const missing = bill.lines.find(line => this.isUnavailableLine(line, bill) &&
+                (!line.unavailable_reason || (line.unavailable_reason === "other" && !line.unavailable_reason_other?.trim())));
+            if (missing) {
+                requestAnimationFrame(() => {
+                    const row = document.querySelector(`tr[data-line-id="${CSS.escape(String(missing.id))}"]`);
+                    const field = row?.querySelector(missing.unavailable_reason === "other"
+                        ? ".ab_pos_line_unavailable_reason_other_input" : ".ab_pos_line_unavailable_reason_select");
+                    field?.focus();
+                    field?.reportValidity();
+                });
+                return;
+            }
+            if (!changed) return super._submitBillInternal(...arguments);
         },
 
         updateLineUnavailableReason(line, value) {
@@ -94,25 +99,13 @@ if (PosAction) {
             this.persistCache();
         },
 
-        _injectUnavailableReasonFieldsInSubmit(kwargs) {
-            const payload = {...kwargs};
-            const token = (kwargs?.header?.pos_client_token || "").trim();
-            const targetBill = token
-                ? (this.state?.bills || []).find((bill) => (bill?.header?.pos_client_token || "").trim() === token)
-                : this.currentBill;
-            const sourceLines = targetBill?.lines || [];
-            const baseLines = Array.isArray(kwargs?.lines) ? kwargs.lines : [];
-            payload.lines = baseLines.map((line, idx) => {
-                if (Object.hasOwn(line, "unavailable_reason")) return line;
-                const source = sourceLines[idx] || line || {};
-                const requireReason = this.isUnavailableLine(source);
-                return {
-                    ...line,
-                    unavailable_reason: requireReason ? (source.unavailable_reason || false) : false,
-                    unavailable_reason_other: requireReason ? (source.unavailable_reason_other || "").trim() : "",
-                };
-            });
-            return payload;
+        _buildSubmitLine(line) {
+            const values = super._buildSubmitLine(...arguments);
+            if (!this.isUnavailableLine(line)) {
+                values.unavailable_reason = false;
+                values.unavailable_reason_other = false;
+            }
+            return values;
         },
     });
 }
