@@ -55,8 +55,49 @@ class Product(models.Model):
         return super()._pos_uses_batch_prices()
 
 
+class CentralPOS(models.TransientModel):
+    _inherit = 'ab_sales_pos_api'
+
+    @api.model
+    def pos_submit(self, payload=None, **kwargs):
+        self.env.user._require_branch_sales_operation()
+        return super().pos_submit(payload=payload, **kwargs)
+
+
 class Sale(models.Model):
     _inherit = 'ab_sales_header'
+
+    @api.model
+    def get_sales_dashboard_payload(self):
+        result = super().get_sales_dashboard_payload()
+        result['quick_actions'] = [item for item in result['quick_actions'] if item['key'] not in ('pos', 'bill_wizard')]
+        return result
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        self.env.user._require_branch_sales_operation(vals.get('store_id') for vals in vals_list)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if 'status' in vals and not self._submission_internal():
+            self.env.user._require_branch_sales_operation(self.store_id.ids)
+        return super().write(vals)
+
+    def action_submit(self, request_token=None):
+        self.env.user._require_branch_sales_operation(self.store_id.ids)
+        return super().action_submit(request_token=request_token)
+
+    def action_push_to_eplus(self):
+        self.env.user._require_branch_sales_operation(self.store_id.ids)
+        return super().action_push_to_eplus()
+
+    def action_cancel_native(self, reason):
+        self.env.user._require_branch_sales_operation(self.store_id.ids)
+        return super().action_cancel_native(reason)
+
+    def action_open_sales_return(self):
+        self.env.user._require_branch_sales_operation(self.store_id.ids)
+        return super().action_open_sales_return()
 
     @api.model
     def _get_allowed_store_ids(self):
@@ -77,6 +118,24 @@ class Sale(models.Model):
 
 class Return(models.Model):
     _inherit = 'ab_sales_return_header'
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        self.env.user._require_branch_sales_operation(vals.get('store_id') for vals in vals_list)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if 'status' in vals and not self._return_internal():
+            self.env.user._require_branch_sales_operation(self.store_id.ids)
+        return super().write(vals)
+
+    def action_set_pending(self):
+        self.env.user._require_branch_sales_operation(self.store_id.ids)
+        return super().action_set_pending()
+
+    def action_push_to_eplus_return(self):
+        self.env.user._require_branch_sales_operation(self.store_id.ids)
+        return super().action_push_to_eplus_return()
 
     def _validate_invoice_return_window(self, sth_id, sec_insert_date=None):
         origin = REPLAY_ORIGIN.get()
