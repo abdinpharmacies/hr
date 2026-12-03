@@ -284,10 +284,11 @@ export class SalesWorkspace extends Component {
                 if (restored.conversation_id) restoreConversation = restored.conversation_id;
                 else this.state.contact = restored.contact;
             }
-            if (!this.state.detail && !this.state.contact && this.state.inbox.length &&
+            if (!this.state.detail && !this.state.contact && (this.state.inbox.length || restoreConversation) &&
                 (!this.props?.action?.context?.chatter_create_order || restoreConversation)) {
                 const selected = restoreConversation || this.preferredStream(this.state.inbox[0]);
-                const initial = await this.call("ab_crm_conversation", "workspace_detail", [[selected]], {});
+                const websiteTarget = this.props?.action?.context?.chatter_website_target || this.initialSelection?.websiteTarget;
+                const initial = await this.call("ab_crm_conversation", "workspace_detail", [[selected]], websiteTarget ? {target: websiteTarget} : {});
                 if (this.destroyed || !valid()) return;
                 this.resetScroll = true;
                 this.state.detail = initial;

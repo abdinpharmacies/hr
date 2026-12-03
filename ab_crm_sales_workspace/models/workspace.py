@@ -10,6 +10,23 @@ from odoo.exceptions import AccessError, ConcurrencyError, LockError, UserError,
 from odoo.addons.ab_crm_core.models.core import _INTERNAL
 from .media import validate_workspace_attachment
 
+DELIVERY_STATUS = {
+    'draft': 'waiting',
+    'queued': 'waiting',
+    'approved': 'sending',
+    'leased': 'sending',
+    'received': 'sending',
+    'accepted': 'sent',
+    'sent': 'sent',
+    'delivered': 'delivered',
+    'read': 'read',
+    'failed': 'failed',
+    'cancelled': 'failed',
+    'review': 'uncertain',
+    'resolved': 'uncertain',
+    'unknown': 'uncertain',
+}
+
 _WORKSPACE = ContextVar('ab_crm_workspace', default=False)
 
 
@@ -160,22 +177,7 @@ class Message(models.Model):
         self.ensure_one()
         operation = self.messaging_operation_ids[:1].sudo()
         state = operation.state or self.delivery_state
-        status = {
-            'draft': 'waiting',
-            'queued': 'waiting',
-            'approved': 'sending',
-            'leased': 'sending',
-            'received': 'sending',
-            'accepted': 'sent',
-            'sent': 'sent',
-            'delivered': 'delivered',
-            'read': 'read',
-            'failed': 'failed',
-            'cancelled': 'failed',
-            'review': 'uncertain',
-            'resolved': 'uncertain',
-            'unknown': 'uncertain',
-        }.get(state, 'uncertain')
+        status = DELIVERY_STATUS.get(state, 'uncertain')
         if self.direction != 'out':
             status = 'received'
         elif operation.attempt > 1:
