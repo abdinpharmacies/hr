@@ -106,6 +106,14 @@ class Sale(models.Model):
             return store.ids
         return super()._get_allowed_store_ids()
 
+    def _check_native_cancellation_access(self):
+        self.ensure_one()
+        origin = REPLAY_ORIGIN.get()
+        if (origin and origin.get('kind') == 'sale_cancel'
+                and self.env.user._central_replay_store() == self.store_id):
+            return
+        return super()._check_native_cancellation_access()
+
     def _promotion_eligibility_replica(self, program):
         origin = REPLAY_ORIGIN.get()
         if origin:

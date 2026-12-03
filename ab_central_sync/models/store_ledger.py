@@ -218,9 +218,15 @@ class StoreProcess(models.AbstractModel):
         existing = Move.search([('store_id', '=', store.id), ('model_ref',
                                                               '=', model), ('res_id', '=', rec.id)], limit=1)
         if existing:
-            if (existing.source_id != source or existing.qty != physical or not existing.native_source_unit_id
-                    or existing.native_reference_qty != float(native) or existing.status != 'saved'):
+            if (existing.source_id != source or existing.qty != physical or existing.native_source_unit_id != unit
+                    or existing.native_reference_qty != float(native)):
                 raise ValidationError(_('The submitted movement differs from the purchase line.'))
+            if existing.status != 'saved':
+                if (model != 'ab_purchase_line' or existing.status not in ('pending_main', 'pending_store')
+                        or header.status != 'pending' or not header.branch_receipt_key
+                        or header.branch_receipt_confirmation):
+                    raise ValidationError(_('The submitted movement differs from the purchase line.'))
+                super(Movement, existing).write({'status': 'saved'})
             return existing
         if physical < 0 and Decimal(str(self.get_balance(store.id, source_id=source.id))) + native < 0:
             raise ValidationError(_('Insufficient stock for the selected batch.'))

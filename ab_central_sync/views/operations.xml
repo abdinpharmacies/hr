@@ -10,9 +10,11 @@
         <field name="name">ab_sales_stock_shortage.list.sync</field>
         <field name="model">ab_sales_stock_shortage</field>
         <field name="inherit_id" ref="ab_sales_inventory.stock_shortage_list"/>
-        <field name="arch" type="xml"><xpath expr="//list/field[@name='sale_id']" position="before">
-            <header><button type="object" name="action_rejected_sales" string="Rejected branch sales" display="always" groups="ab_central_sync.group_manager"/></header>
-        </xpath></field>
+        <field name="arch" type="xml">
+            <xpath expr="//list/field[@name='sale_id']" position="before">
+                <header><button type="object" name="action_rejected_sales" string="Rejected branch sales" display="always" groups="ab_central_sync.group_manager"/></header>
+            </xpath>
+        </field>
     </record>
     <record id="shortage_branch_audit" model="ir.ui.view">
         <field name="name">Branch shortage audit</field>
