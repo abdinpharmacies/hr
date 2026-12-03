@@ -5,7 +5,9 @@ import os
 import re
 import tempfile
 from collections import Counter
+from datetime import timezone
 
+import psutil
 from psycopg2.errors import DeadlockDetected, SerializationFailure
 
 from odoo import _, api, Command, fields, models
@@ -52,12 +54,26 @@ EVENTS = [
     ("upload_started", "Upload started"), ("upload_completed", "Files received"),
     ("scanning", "Scan started"), ("scan_progress", "Scan progress saved"), ("scan_completed", "Scan completed"),
     ("applying", "Application started"), ("apply_progress", "Application progress saved"),
-    ("apply_completed", "Application completed"), ("paused", "Processing paused"),
+    ("apply_completed", "Application completed"), ("pause_requested", "Pause requested"),
+    ("paused", "Processing paused"),
 ]
 
 
 def _internal(records):
     return records.with_context(ab_image_sync_internal=_INTERNAL)
+
+
+def _job_worker_is_alive(job):
+    if not job.worker_pid or not job.date_started:
+        return False
+    try:
+        process = psutil.Process(job.worker_pid)
+        started_at = job.date_started.replace(tzinfo=timezone.utc).timestamp()
+        return process.is_running() and process.create_time() <= started_at + 2
+    except psutil.NoSuchProcess:
+        return False
+    except psutil.AccessDenied:
+        return True
 
 
 class StorefrontImageBatch(models.Model):
@@ -97,11 +113,21 @@ class StorefrontImageBatch(models.Model):
     ignored_count = fields.Integer(compute="_compute_summary", string="Not Chosen")
     progress = fields.Float(compute="_compute_summary", string="Processing Progress")
     summary = fields.Char(compute="_compute_summary")
+    interruption_message = fields.Char(compute="_compute_summary")
     generation = fields.Integer(default=0, readonly=True)
+    pause_requested = fields.Boolean(compute="_compute_pause_requested")
     job_uuid = fields.Char(readonly=True, copy=False, groups="base.group_system")
     job_state = fields.Char(compute="_compute_job_state")
     resume_phase = fields.Selection([("scanning", "Scanning"), ("applying", "Applying")], readonly=True)
     event_ids = fields.One2many("ab_storefront_image_event", "batch_id", readonly=True)
+
+    @api.depends("event_ids.kind", "event_ids.generation", "generation", "phase")
+    def _compute_pause_requested(self):
+        for batch in self:
+            batch.pause_requested = batch.phase in BUSY_PHASES and any(
+                event.kind == "pause_requested" and event.generation == batch.generation
+                for event in batch.event_ids
+            )
 
     @api.depends("job_uuid", "phase")
     def _compute_job_state(self):
@@ -109,7 +135,10 @@ class StorefrontImageBatch(models.Model):
         if self.env.user.has_group("base.group_system"):
             allowed = self.filtered(lambda batch: batch.company_id in self.env.companies)
             jobs_sudo = jobs.sudo().search(fields.Domain("uuid", "in", allowed.mapped("job_uuid")))
-            states = {job.uuid: job.state for job in jobs_sudo}
+            states = {
+                job.uuid: "interrupted" if job.state == "started" and not _job_worker_is_alive(job) else job.state
+                for job in jobs_sudo
+            }
         else:
             states = {}
         for batch in self:
@@ -128,7 +157,7 @@ class StorefrontImageBatch(models.Model):
             batch.ignored_count = counts["ignored"]
             pending = counts["pending_scan"] + counts["uploaded"] if batch.phase == "scanning" else counts["queued"]
             batch.progress = 100 * (batch.file_count - pending) / batch.file_count if batch.file_count else 0
-            if batch.phase in BUSY_PHASES and batch.job_state in ("failed", "cancelled", "done", ""):
+            if batch.phase in BUSY_PHASES and batch.job_state in ("failed", "cancelled", "done", "interrupted", ""):
                 batch.state = "interrupted"
             elif batch.phase == "done" and batch.file_count > batch.applied_count + batch.unchanged_count + batch.ignored_count:
                 batch.state = "partial"
@@ -140,6 +169,21 @@ class StorefrontImageBatch(models.Model):
             ) % {"total": batch.file_count, "applied": batch.applied_count,
                  "unchanged": batch.unchanged_count, "review": batch.review_count,
                  "ready": batch.ready_count, "ignored": batch.ignored_count}
+            if batch.state == "interrupted" and batch.phase == "scanning":
+                waiting = counts["pending_scan"] + counts["uploaded"]
+                batch.interruption_message = _(
+                    "Scanning stopped after %(finished)s of %(total)s files. %(waiting)s are waiting to be scanned. "
+                    "Saved results are kept. Resume this batch instead of uploading the file again."
+                ) % {"finished": batch.file_count - waiting, "total": batch.file_count, "waiting": waiting}
+            elif batch.state == "interrupted":
+                batch.interruption_message = _(
+                    "Image application stopped. %(finished)s of %(total)s files are applied or already applied; "
+                    "%(waiting)s are waiting to apply and %(review)s need review. Saved results are kept. "
+                    "Resume this batch instead of uploading the file again."
+                ) % {"finished": batch.applied_count + batch.unchanged_count, "total": batch.file_count,
+                     "waiting": counts["queued"], "review": batch.review_count}
+            else:
+                batch.interruption_message = False
 
     @api.model_create_multi
     def create(self, values_list):
@@ -178,7 +222,7 @@ class StorefrontImageBatch(models.Model):
     def _lock(self):
         self.ensure_one()
         self._check_scope()
-        if not self.try_lock_for_update():
+        if not self.try_lock_for_update(allow_referencing=True):
             raise UserError(_("This batch is being processed. Refresh and try again shortly."))
         self.invalidate_recordset()
 
@@ -240,11 +284,12 @@ class StorefrontImageBatch(models.Model):
         return self._start("applying")
 
     def action_pause(self):
-        self._lock()
+        self.ensure_one()
+        self._check_scope()
         if self.phase not in BUSY_PHASES:
             raise UserError(_("Only a processing batch can be paused."))
-        _internal(self).write({"resume_phase": self.phase, "phase": "paused", "generation": self.generation + 1})
-        self._log_event("paused")
+        if not self.pause_requested:
+            self._log_event("pause_requested")
         return self.action_open()
 
     def action_resume(self):
@@ -254,6 +299,11 @@ class StorefrontImageBatch(models.Model):
         self.invalidate_recordset(["job_state"])
         if self.phase in BUSY_PHASES and self.job_state in ("pending", "enqueued", "started", "wait_dependencies"):
             raise UserError(_("The background task is still active. Refresh to see its progress."))
+        job_sudo = self.env["queue.job"].sudo().search(fields.Domain("uuid", "=", self.job_uuid)
+            & fields.Domain("company_id", "=", self.company_id.id)
+            & fields.Domain("model_name", "=", self._name), limit=1)
+        if job_sudo and job_sudo.state == "started" and not _job_worker_is_alive(job_sudo):
+            job_sudo.button_cancelled()
         return self._start(self.resume_phase or "scanning")
 
     def action_review_files(self):
@@ -282,7 +332,8 @@ class StorefrontImageBatch(models.Model):
         self.ensure_one()
         self._check_scope()
         _internal(self.env["ab_storefront_image_event"]).sudo().create({
-            "batch_id": self.id, "kind": kind, "actor_id": self.env.uid, "occurred_at": fields.Datetime.now(),
+            "batch_id": self.id, "kind": kind, "generation": self.generation,
+            "actor_id": self.env.uid, "occurred_at": fields.Datetime.now(),
             "received": self.file_count, "applied": self.applied_count, "unchanged": self.unchanged_count,
             "review": self.review_count, "ready": self.ready_count, "ignored": self.ignored_count,
             "connection_errors": len(self.line_ids.filtered(lambda line: line.state == "connection_error")),
@@ -291,10 +342,14 @@ class StorefrontImageBatch(models.Model):
     def _process_files(self, generation, phase):
         self.ensure_one()
         self._check_scope()
-        if not self.try_lock_for_update():
+        if not self.try_lock_for_update(allow_referencing=True):
             raise RetryableJobError(_("Image batch is busy."), seconds=10)
         self.invalidate_recordset()
         if self.generation != generation or self.phase != phase or not self.active:
+            return
+        if self.pause_requested:
+            _internal(self).write({"resume_phase": phase, "phase": "paused", "generation": generation + 1})
+            self._log_event("paused")
             return
         state = "pending_scan" if phase == "scanning" else "queued"
         lines = self.env["ab_storefront_image_file"].search(
@@ -335,6 +390,7 @@ class StorefrontImageFile(models.Model):
     company_id = fields.Many2one(related="batch_id.company_id", store=True, index=True)
     name = fields.Char(required=True, readonly=True, string="Filename")
     image = fields.Binary(attachment=True, readonly=True, string="Proposed Image")
+    before_image = fields.Image(attachment=True, readonly=True, string="Before Image")
     source_checksum = fields.Char(readonly=True)
     current_checksum = fields.Char(readonly=True)
     state = fields.Selection(FILE_STATES, default="uploaded", required=True, readonly=True, index=True)
@@ -393,6 +449,8 @@ class StorefrontImageFile(models.Model):
     def _result(self, state, issue, operation, **values):
         self.ensure_one()
         self.batch_id._check_scope()
+        if operation == "scan":
+            values.setdefault("before_image", False)
         values.update(state=state, issue=issue, selected=state == "ready")
         _internal(self).write(values)
         _internal(self.env["ab_storefront_image_attempt"]).sudo().create({
@@ -492,6 +550,9 @@ class StorefrontImageFile(models.Model):
                 return
         result = self._resolve(lookup_cache)
         state, issue = result.pop("state"), result.pop("issue")
+        template = self.env["product.template"].browse(result.get("template_id"))
+        if template:
+            result["before_image"] = template.image_1920
         self._result(state, issue, "scan", **result)
         if state == "ready":
             peers = self._peers()
@@ -542,6 +603,15 @@ class StorefrontImageFile(models.Model):
 
     def action_retry(self):
         return self.action_retry_selected()
+
+    def action_open_product_page(self):
+        self.ensure_one()
+        self.batch_id._check_scope()
+        template = self.template_id
+        self._check_template(template)
+        if self.state not in SUCCESS_STATES or not template or not template.is_published or not template.website_url:
+            raise UserError(_("This image does not have a published product page yet."))
+        return {"type": "ir.actions.act_url", "url": template.website_url, "target": "new"}
 
     def action_retry_selected(self):
         if not self or len(self.batch_id) != 1:
@@ -650,6 +720,7 @@ class StorefrontImageEvent(models.Model):
     batch_id = fields.Many2one("ab_storefront_image_batch", required=True, readonly=True, ondelete="restrict", index=True)
     company_id = fields.Many2one(related="batch_id.company_id", store=True, index=True)
     kind = fields.Selection(EVENTS, required=True, readonly=True, string="Activity")
+    generation = fields.Integer(readonly=True)
     actor_id = fields.Many2one("res.users", required=True, readonly=True, string="Performed By")
     occurred_at = fields.Datetime(default=fields.Datetime.now, required=True, readonly=True, string="Time")
     received = fields.Integer(readonly=True, string="Received")

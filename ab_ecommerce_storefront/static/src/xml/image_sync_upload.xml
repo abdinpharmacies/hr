@@ -28,7 +28,7 @@
     <t t-name="ab_ecommerce_storefront.ImageBatchProgress">
         <div class="ab-image-batch-progress" role="status" aria-live="polite" aria-atomic="true">
             <p class="mb-2" t-esc="props.record.data.summary"/>
-            <t t-if="['scanning', 'applying'].includes(props.record.data.phase)">
+            <t t-if="['scanning', 'applying'].includes(props.record.data.phase) &amp;&amp; props.record.data.state !== 'interrupted'">
                 <p t-if="props.record.data.phase === 'scanning'">Step 2 of 3: scanning files. Product images are unchanged.</p>
                 <p t-else="">Step 3 of 3: applying selected images. You can leave this screen and return later.</p>
                 <div class="progress" role="progressbar" aria-label="Processing progress" t-att-aria-valuenow="Math.round(props.record.data.progress)" aria-valuemin="0" aria-valuemax="100">

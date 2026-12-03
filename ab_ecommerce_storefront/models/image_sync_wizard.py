@@ -267,6 +267,15 @@ class StorefrontImageSyncProduct(models.Model):
 
     def action_open_sync_images_wizard(self):
         action = super().action_open_sync_images_wizard()
+        batch = self.env["ab_storefront_image_batch"].search([
+            ("create_uid", "=", self.env.uid),
+            ("company_id", "=", self.env.company.id),
+            ("website_id.company_id", "=", self.env.company.id),
+            ("phase", "!=", "uploading"),
+            ("active", "=", True),
+        ], limit=1, order="id desc")
+        if batch:
+            return batch.with_context(ab_image_sync_dialog=True).action_open()
         wizard = self.env["ab.website.sale.add.many.by.codes.wizard"].create({})
         action["res_id"] = wizard.id
         action["context"] = dict(self.env.context, ab_image_sync_dialog=True, dialog_size="xl")

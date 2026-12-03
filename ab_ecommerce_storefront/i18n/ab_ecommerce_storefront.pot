@@ -21258,3 +21258,75 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
 msgid "The selected percentage or fixed final price applies to every selected product. Enter a fixed price below every product's current price."
 msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid ""
+"Image application stopped. %(finished)s of %(total)s files are applied or "
+"already applied; %(waiting)s are waiting to apply and %(review)s need "
+"review. Saved results are kept. Resume this batch instead of uploading the "
+"file again."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__interruption_message
+msgid "Interruption Message"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/image_batch_progress.js:0
+msgid ""
+"Progress connection was lost. Retrying automatically. Reopen this batch if "
+"the warning remains; saved results are kept."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid ""
+"Scanning stopped after %(finished)s of %(total)s files. %(waiting)s are "
+"waiting to be scanned. Saved results are kept. Resume this batch instead of "
+"uploading the file again."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__before_image
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
+msgid "Before Image"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_list
+msgid "After / Proposed Image"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_list
+msgid "View Product Page"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "This image does not have a published product page yet."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_batch__pause_requested
+msgid "Pause Requested"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_event__kind__pause_requested
+msgid "Pause requested"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+msgid "Pause requested. The current group will finish before processing stops."
+msgstr ""

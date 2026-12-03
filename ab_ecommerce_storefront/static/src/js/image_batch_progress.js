@@ -13,6 +13,7 @@ class ImageBatchProgress extends Component {
     setup() {
         this.loading = false;
         this.disposed = false;
+        this.closeRefreshWarning = null;
         this.notification = useService("notification");
         useEffect(() => {
             if (!["scanning", "applying"].includes(this.props.record.data.phase)) {
@@ -25,10 +26,11 @@ class ImageBatchProgress extends Component {
                 this.loading = true;
                 try {
                     await this.props.record.load();
+                    this.closeRefreshWarning?.();
+                    this.closeRefreshWarning = null;
                 } catch {
-                    clearInterval(timer);
-                    if (!this.disposed) {
-                        this.notification.add(_t("Progress could not be refreshed. Reopen this batch to see its saved results."), {
+                    if (!this.disposed && !this.closeRefreshWarning) {
+                        this.closeRefreshWarning = this.notification.add(_t("Progress connection was lost. Retrying automatically. Reopen this batch if the warning remains; saved results are kept."), {
                             type: "warning", sticky: true,
                         });
                     }
@@ -38,7 +40,10 @@ class ImageBatchProgress extends Component {
             }, 5000);
             return () => clearInterval(timer);
         }, () => [this.props.record.data.phase]);
-        onWillUnmount(() => { this.disposed = true; });
+        onWillUnmount(() => {
+            this.disposed = true;
+            this.closeRefreshWarning?.();
+        });
     }
 }
 

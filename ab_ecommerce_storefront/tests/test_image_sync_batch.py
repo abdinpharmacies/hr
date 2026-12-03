@@ -12,6 +12,7 @@ from odoo.tests import tagged
 from odoo.tests.common import TransactionCase, new_test_user
 from odoo.tools import mute_logger
 from odoo.addons.integration_queue_job.exception import RetryableJobError
+from odoo.addons.integration_queue_job.job import Job
 
 from ..models.image_sync_batch import _internal
 
@@ -71,6 +72,25 @@ class TestStorefrontImageBatch(TransactionCase):
             while batch.line_ids.filtered(lambda line: line.state == "queued"):
                 batch._process_files(batch.generation, "applying")
 
+    def test_reopen_image_dialog_returns_to_latest_batch_in_company(self):
+        product = self.env["ab_product"].with_user(self.admin).with_context(allowed_company_ids=self.company.ids)
+        first = self._batch("First session")
+        action = product.action_open_sync_images_wizard()
+        self.assertEqual(action["res_model"], "ab_storefront_image_batch")
+        self.assertEqual(action["res_id"], first.id)
+        self.assertEqual(action["target"], "new")
+
+        latest = self._batch("Latest session")
+        self.assertEqual(product.action_open_sync_images_wizard()["res_id"], latest.id)
+
+        other_batch = _internal(self.Batch.with_context(allowed_company_ids=self.other_company.ids)).create({
+            "name": "Other company session", "company_id": self.other_company.id,
+            "website_id": self.other_website.id, "phase": "review",
+        })
+        self.assertEqual(product.action_open_sync_images_wizard()["res_id"], latest.id)
+        other_product = product.with_context(allowed_company_ids=self.other_company.ids)
+        self.assertEqual(other_product.action_open_sync_images_wizard()["res_id"], other_batch.id)
+
     def test_upload_is_not_application_and_survives_wizard_cleanup(self):
         wizard = self.env["ab.website.sale.add.many.by.codes.wizard"].with_user(self.admin).create({"source_mode": "folder"})
         wizard._start_image_upload("folder", "Photos")
@@ -87,14 +107,18 @@ class TestStorefrontImageBatch(TransactionCase):
 
     def test_exact_match_apply_and_repeat_keep_first_success_history(self):
         product, template = self._product("IMG-EXACT")
+        original_image = template.image_1920
         batch = self._batch()
         line = self._file(batch, "IMG-EXACT.png")
         self._scan(batch)
         self.assertEqual(line.state, "ready")
         self.assertEqual(line.product_id, product)
+        self.assertEqual(line.before_image, original_image)
         self.assertEqual(batch.file_count, 1)
         self._apply(batch)
         self.assertEqual(line.state, "updated")
+        self.assertEqual(line.before_image, original_image)
+        self.assertNotEqual(template.image_1920, original_image)
         self.assertTrue(template.is_published)
         self.assertEqual(template.website_image_source_checksum, line.source_checksum)
         self.assertEqual(len(line.attempt_ids), 2)
@@ -102,6 +126,47 @@ class TestStorefrontImageBatch(TransactionCase):
             batch.action_scan()
         self.assertEqual(batch.applied_count, 1)
         self.assertEqual(line.attempt_ids.filtered(lambda attempt: attempt.operation == "apply").state, "updated")
+
+    def test_matching_existing_image_is_unchanged_with_before_snapshot(self):
+        product, template = self._product("IMG-UNCHANGED")
+        first = self._batch("First upload")
+        applied = self._file(first, "IMG-UNCHANGED.png")
+        self._scan(first)
+        self._apply(first)
+        current_image = template.image_1920
+
+        second = self._batch("Repeated upload")
+        repeated = self._file(second, "IMG-UNCHANGED.png", payload=base64.b64decode(applied.image))
+        self._scan(second)
+        self.assertEqual(repeated.before_image, current_image)
+        self._apply(second)
+        self.assertEqual(repeated.state, "unchanged")
+        self.assertEqual(repeated.before_image, current_image)
+        self.assertEqual(template.image_1920, current_image)
+
+    def test_published_image_opens_its_existing_product_page(self):
+        product, template = self._product("IMG-PRODUCT-PAGE")
+        batch = self._batch()
+        line = self._file(batch, "IMG-PRODUCT-PAGE.png")
+        with self.assertRaises(UserError):
+            line.action_open_product_page()
+        self._scan(batch)
+        self._apply(batch)
+        action = line.action_open_product_page()
+        self.assertEqual(action, {"type": "ir.actions.act_url", "url": template.website_url, "target": "new"})
+        self.assertEqual(line.state, "updated")
+        self.assertEqual(line.template_id, template)
+        with self.assertRaises(AccessError):
+            line.with_user(self.ordinary).action_open_product_page()
+
+    def test_product_page_button_is_translated_in_arabic_view(self):
+        self.env["res.lang"]._activate_lang("ar_001")
+        view = self.env["ab_storefront_image_batch"].with_user(self.admin).with_context(lang="ar_001").get_view(
+            view_id=self.env.ref("ab_ecommerce_storefront.image_batch_form").id,
+            view_type="form",
+        )
+        self.assertIn('string="عرض صفحة المنتج"', view["arch"])
+        self.assertIn("ستنتهي المجموعة الحالية", view["arch"])
 
     def test_copy_name_requires_explicit_confirmation(self):
         product, template = self._product("113175")
@@ -223,6 +288,24 @@ class TestStorefrontImageBatch(TransactionCase):
             batch._process_files(batch.generation, "scanning")
         self.assertEqual(line.state, "needs_match")
 
+    def test_pause_request_does_not_lock_processing_batch(self):
+        batch = self._batch()
+        line = self._file(batch, "UNKNOWN.png")
+        with patch.object(type(batch), "_queue"):
+            batch.action_scan()
+        generation = batch.generation
+        with patch.object(type(batch), "try_lock_for_update", side_effect=AssertionError("Pause locked the batch")):
+            batch.action_pause()
+            batch.action_pause()
+        self.assertEqual(batch.phase, "scanning")
+        self.assertTrue(batch.pause_requested)
+        self.assertEqual(len(batch.event_ids.filtered(lambda event: event.kind == "pause_requested")), 1)
+        self.assertEqual(batch.event_ids.filtered(lambda event: event.kind == "pause_requested").generation, generation)
+        batch._process_files(generation, "scanning")
+        self.assertEqual(batch.phase, "paused")
+        self.assertFalse(batch.pause_requested)
+        self.assertEqual(line.state, "pending_scan")
+
     def test_ordinary_public_and_portal_users_cannot_read_or_call_actions(self):
         batch = self._batch()
         line = self._file(batch, "UNKNOWN.png")
@@ -234,6 +317,8 @@ class TestStorefrontImageBatch(TransactionCase):
                 line.with_user(user).action_retry()
             with self.assertRaises(AccessError):
                 batch.with_user(user).action_apply_selected()
+            with self.assertRaises(AccessError):
+                batch.with_user(user).action_resume()
             with self.assertRaises(AccessError):
                 line.attempt_ids.with_user(user).read(["state"])
 
@@ -304,6 +389,7 @@ class TestStorefrontImageBatch(TransactionCase):
         with patch.object(type(batch), "_queue"):
             batch.action_apply_selected()
             batch.action_pause()
+            batch._process_files(batch.generation, "applying")
             with self.assertRaises(UserError):
                 batch.action_scan()
             with self.assertRaises(UserError):
@@ -387,6 +473,39 @@ class TestStorefrontImageBatch(TransactionCase):
         self.assertEqual(batch.state, "scanning")
         with self.assertRaises(UserError):
             batch.action_resume()
+
+    def test_stopped_worker_is_reported_and_remaining_files_can_resume(self):
+        self._product("IMG-RECOVER")
+        batch = self._batch()
+        ready = self._file(batch, "IMG-RECOVER.png")
+        review = self._file(batch, "UNKNOWN.png")
+        self._scan(batch)
+        batch.action_apply_selected()
+        old_uuid = batch.job_uuid
+        job = Job.load(batch.env, old_uuid)
+        job.set_started()
+        job.store()
+        batch.invalidate_recordset()
+        self.assertEqual(batch.state, "applying")
+        with self.assertRaises(UserError):
+            batch.action_resume()
+
+        job.worker_pid = 999999999
+        job.store()
+        batch.invalidate_recordset()
+        self.assertEqual(batch.state, "interrupted")
+        message = batch.with_context(lang="en_US").interruption_message
+        self.assertIn("0 of 2", message)
+        self.assertIn("1 are waiting to apply", message)
+        self.assertIn("1 need review", message)
+        batch.action_resume()
+        self.assertNotEqual(batch.job_uuid, old_uuid)
+        old_job_sudo = self.env["queue.job"].sudo().search([("uuid", "=", old_uuid)])
+        self.assertEqual(old_job_sudo.state, "cancelled")
+        self.assertEqual(ready.state, "queued")
+        batch._process_files(batch.generation, "applying")
+        self.assertEqual(ready.state, "updated")
+        self.assertEqual(review.state, "needs_match")
 
     def test_replayed_upload_completion_does_not_reset_processing(self):
         wizard = self.env["ab.website.sale.add.many.by.codes.wizard"].with_user(self.admin).create({"source_mode": "folder"})

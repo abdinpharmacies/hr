@@ -35,6 +35,10 @@
                 <header><button name="action_open_batch" type="object" string="Back to Image Batch" display="always" invisible="not context.get('ab_image_sync_dialog')"/></header>
                 <field name="name"/>
                 <field name="product_code"/>
+                <field name="template_id" column_invisible="True"/>
+                <button name="action_open_product_page" type="object" string="View Product Page" invisible="state not in ['updated', 'unchanged'] or not template_id"/>
+                <field name="before_image" widget="image" options="{'size': [72, 72]}" class="ab-image-batch-thumb"/>
+                <field name="image" widget="image" string="After / Proposed Image" options="{'size': [72, 72]}" class="ab-image-batch-thumb"/>
                 <field name="state" widget="badge"/>
                 <field name="reason"/>
                 <field name="batch_id" optional="hide"/>
@@ -52,6 +56,7 @@
                     <button name="action_confirm_match" type="object" string="Confirm Product Code" class="btn-primary" invisible="state not in ['needs_match', 'connection_error', 'changed', 'error']"/>
                     <button name="action_choose_image" type="object" string="Choose This Image" class="btn-primary" invisible="state != 'choose'"/>
                     <button name="action_retry" type="object" string="Scan This File Again" invisible="state not in ['needs_match', 'choose', 'connection_error', 'invalid', 'changed', 'error']"/>
+                    <button name="action_open_product_page" type="object" string="View Product Page" invisible="state not in ['updated', 'unchanged'] or not template_id"/>
                     <field name="state" widget="statusbar" statusbar_visible="uploaded,ready,updated"/>
                 </header>
                 <sheet>
@@ -71,7 +76,7 @@
                         </group>
                     </group>
                     <group class="ab-image-batch-comparison">
-                        <group string="Current Image"><field name="current_image" widget="image" nolabel="1" readonly="1"/></group>
+                        <group string="Before Image"><field name="before_image" widget="image" nolabel="1" readonly="1"/></group>
                         <group string="Proposed Image"><field name="image" widget="image" nolabel="1" readonly="1"/></group>
                     </group>
                     <p class="text-muted">The current image stays on the website until the replacement is applied successfully.</p>
@@ -152,7 +157,7 @@
                     <button name="%(image_upload_action)d" type="action" string="Upload New Batch"/>
                     <button name="action_scan" type="object" string="Scan and Review Files" class="btn-primary" invisible="phase in ['uploading', 'scanning', 'applying'] or not active"/>
                     <button name="action_apply_selected" type="object" string="Apply and Publish Selected Images" class="btn-primary" invisible="not ready_count or phase in ['uploading', 'scanning', 'applying'] or not active" confirm="Apply the selected images and publish their products? Existing images will be replaced only after validation succeeds."/>
-                    <button name="action_pause" type="object" string="Pause" invisible="phase not in ['scanning', 'applying']"/>
+                    <button name="action_pause" type="object" string="Pause" invisible="phase not in ['scanning', 'applying'] or pause_requested"/>
                     <button name="action_resume" type="object" string="Resume Pending Work" invisible="state not in ['interrupted', 'paused'] or not active"/>
                     <field name="phase" widget="statusbar" statusbar_visible="uploading,review,applying,done"/>
                 </header>
@@ -161,6 +166,7 @@
                         <button name="action_review_files" type="object" class="oe_stat_button" icon="fa-exclamation-circle"><field name="review_count" widget="statinfo"/></button>
                     </div>
                     <field name="active" invisible="1"/>
+                    <field name="pause_requested" invisible="1"/>
                     <field name="state" invisible="1"/>
                     <field name="progress" invisible="1"/>
                     <field name="summary" invisible="1"/>
@@ -170,7 +176,10 @@
                         <group><field name="company_id" groups="base.group_multi_company"/><field name="website_id"/></group>
                     </group>
                     <div class="alert alert-warning" role="alert" invisible="phase != 'uploading'">Upload incomplete. These files have not been applied. Upload the folder again to start a complete batch.</div>
-                    <div class="alert alert-warning" role="alert" invisible="state != 'interrupted'">Processing stopped before completion. Saved results are retained. Resume pending work to continue.</div>
+                    <div class="alert alert-warning" role="alert" invisible="state != 'interrupted'">
+                        <field name="interruption_message" nolabel="1"/>
+                    </div>
+                    <div class="alert alert-info" role="status" invisible="not pause_requested or state == 'interrupted'">Pause requested. The current group will finish before processing stops.</div>
                     <div class="alert alert-warning" role="alert" invisible="state != 'partial'">Some files have not been applied. Review the remaining files; successful files will not be repeated.</div>
                     <div class="alert alert-info" role="status" invisible="phase != 'review' or applied_count or unchanged_count">Files received — not applied yet. Scan, review the proposed images, then apply your selection.</div>
                     <widget name="ab_image_batch_progress"/>
@@ -194,7 +203,11 @@
                         <list editable="bottom" create="0" delete="0" open_form_view="0" limit="40" decoration-success="state in ['updated', 'unchanged']" decoration-warning="state in ['needs_match', 'choose', 'connection_error', 'changed']" decoration-danger="state in ['invalid', 'error']">
                             <field name="selected" readonly="state != 'ready'"/>
                             <field name="name"/>
+                            <field name="before_image" widget="image" options="{'size': [72, 72]}" class="ab-image-batch-thumb"/>
+                            <field name="image" widget="image" string="After / Proposed Image" options="{'size': [72, 72]}" class="ab-image-batch-thumb"/>
                             <field name="product_code"/>
+                            <field name="template_id" column_invisible="True"/>
+                            <button name="action_open_product_page" type="object" string="View Product Page" invisible="state not in ['updated', 'unchanged'] or not template_id"/>
                             <field name="state" widget="badge"/>
                             <field name="reason"/>
                             <button name="action_open" type="object" string="Review Image"/>

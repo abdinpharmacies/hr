@@ -6,6 +6,7 @@ from PIL import Image
 
 from odoo.tests import HttpCase, tagged
 from odoo.tests.common import new_test_user
+from odoo.addons.integration_queue_job.job import Job
 
 from ..models.image_sync_batch import _internal
 
@@ -109,12 +110,16 @@ class TestStorefrontImageBatchUI(HttpCase):
                     return button?.getClientRects().length ? button : null;
                 });
                 pause.click();
-                const resume = await wait(() => {
+                const pauseOutcome = await wait(() => {
                     const button = document.querySelector('.o_dialog:not(.o_inactive_modal) .modal button[name="action_resume"]');
-                    return button?.getClientRects().length ? button : null;
+                    const requested = [...document.querySelectorAll('.o_dialog:not(.o_inactive_modal) .modal .alert-info')]
+                        .some(alert => alert.getClientRects().length && alert.textContent.includes('Pause requested'));
+                    return button?.getClientRects().length ? button : requested;
                 });
-                resume.click();
-                await wait(() => document.querySelector('.o_dialog:not(.o_inactive_modal) .modal button[name="action_pause"]')?.getClientRects().length);
+                if (pauseOutcome instanceof HTMLElement) {
+                    pauseOutcome.click();
+                    await wait(() => document.querySelector('.o_dialog:not(.o_inactive_modal) .modal button[name="action_pause"]')?.getClientRects().length);
+                }
                 if (location.href !== initialUrl) throw new Error('Upload processing navigated away');
                 if (document.querySelectorAll('.o_dialog .modal').length !== 1) throw new Error('Upload processing stacked dialogs');
                 if (document.querySelector('.o_error_dialog')) throw new Error('Upload processing failed');
@@ -137,6 +142,7 @@ class TestStorefrontImageBatchUI(HttpCase):
         raw = stream.getvalue()
         line = _internal(self.env["ab_storefront_image_file"].with_user(user)).create({
             "batch_id": batch.id, "name": "READY.png", "image": base64.b64encode(raw),
+            "before_image": base64.b64encode(raw),
             "source_checksum": hashlib.sha256(raw).hexdigest(), "state": "ready", "issue": "ready", "selected": True,
         })
         _internal(self.env["ab_storefront_image_file"].with_user(user)).create({
@@ -162,7 +168,9 @@ class TestStorefrontImageBatchUI(HttpCase):
                 await wait(() => document.querySelector('.ab-image-batch-progress'));
                 if (!document.body.textContent.includes('Activity Log')) throw new Error('Activity log is missing');
                 if (!document.body.textContent.includes('Scan completed')) throw new Error('Stored activity is missing');
+                if (!document.body.textContent.includes('Before Image') || !document.body.textContent.includes('After / Proposed Image')) throw new Error('Image comparison columns are missing');
                 const row = await wait(() => [...document.querySelectorAll('[name="line_ids"] tr.o_data_row')].find(row => row.textContent.includes('READY.png')));
+                await wait(() => row.querySelector('td[name="before_image"] img') && row.querySelector('td[name="image"] img'));
                 row.querySelector('td[name="selected"]').click();
                 const checkbox = await wait(() => {
                     const input = row.querySelector('td[name="selected"] input[type="checkbox"]');
@@ -198,12 +206,40 @@ class TestStorefrontImageBatchUI(HttpCase):
                 if (!document.body.textContent.includes('سجل النشاط')) throw new Error('Activity log is not translated');
                 if (!document.body.textContent.includes('بدأ') && !document.body.textContent.includes('اكتمل الفحص')) throw new Error('Activity is not translated');
                 if (!document.body.textContent.includes('الملفات المستلمة')) throw new Error('Counts are not translated');
+                if (!document.body.textContent.includes('الصورة قبل') || !document.body.textContent.includes('الصورة بعد / المقترحة')) throw new Error('Image comparison columns are not translated');
                 if (getComputedStyle(document.querySelector('.o_web_client')).direction !== 'rtl') throw new Error('Arabic layout is not RTL');
                 const translations = await (await fetch('/web/webclient/translations?mods=ab_ecommerce_storefront&lang=ar_001')).json();
                 const messages = translations.modules.ab_ecommerce_storefront.messages;
-                const progressWarning = messages.find(message => message.id === 'Progress could not be refreshed. Reopen this batch to see its saved results.');
-                if (!progressWarning || !progressWarning.string.includes('تعذر تحديث تقدم المعالجة')) throw new Error('Progress warning translation is missing from the browser payload');
+                const progressWarning = messages.find(message => message.id === 'Progress connection was lost. Retrying automatically. Reopen this batch if the warning remains; saved results are kept.');
+                if (!progressWarning || !progressWarning.string.includes('انقطع الاتصال')) throw new Error('Progress warning translation is missing from the browser payload');
                 if (document.querySelector('.o_error_dialog')) throw new Error('Arabic image history failed');
+                console.log('test successful');
+            })();
+        """, login=user.login, timeout=90, cookies={"frontend_lang": "ar_001"})
+
+    def test_interrupted_application_is_visible_in_arabic(self):
+        user, batch, line = self._fixture("ar_001")
+        batch.action_apply_selected()
+        job = Job.load(batch.env, batch.job_uuid)
+        job.set_started()
+        job.worker_pid = 999999999
+        job.store()
+        action = self.env.ref("ab_ecommerce_storefront.image_batch_action")
+        self.browser_js(f"/odoo/action-{action.id}/{batch.id}", """
+            (async () => {
+                const wait = async (getter) => {
+                    for (let i = 0; i < 150; i++) {
+                        const result = getter();
+                        if (result) return result;
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                    }
+                    throw new Error('Interrupted image batch did not render');
+                };
+                const alert = await wait(() => [...document.querySelectorAll('.alert-warning')].find(node => node.getClientRects().length && node.textContent.includes('توقف تطبيق الصور')));
+                if (!alert.textContent.includes('1')) throw new Error('Saved file counts are missing');
+                if (document.querySelector('.ab-image-batch-progress [role="progressbar"]')) throw new Error('Interrupted batch still looks active');
+                const resume = document.querySelector('button[name="action_resume"]');
+                if (!resume?.getClientRects().length) throw new Error('Resume button is hidden');
                 console.log('test successful');
             })();
         """, login=user.login, timeout=90, cookies={"frontend_lang": "ar_001"})
