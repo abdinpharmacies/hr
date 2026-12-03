@@ -1,6 +1,13 @@
-06acae47 | hossam elsheikh | 2026-12-01 | ab_employee_access_sales: Authenticate saved-bill returns and enforce submission permissions
-
 Current changes before commit:
+
+- Include the original View, Request, Dispatch and Receive Transfers settings in the POS role form when upgrading from the interim release.
+
+Files changed:
+
+- ab_employee_access_sales/__manifest__.py
+- ab_employee_access_sales/changelog.d
+
+c47dbd54 | Hossam Elsheikh | 2026-12-02 | ab_employee_access_sales/
 
 - Add role-controlled transfer and purchase receipt screens with separate permissions for requests, dispatch, receipt and purchase approval.
 - Use the assigned role for these permissions on profiles with custom POS settings.
