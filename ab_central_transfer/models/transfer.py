@@ -146,9 +146,10 @@ class Transfer(models.Model):
                                'request': True} for peer in self._partners(store)]}
         if action == 'list':
             tab = data['tab']
+            shipments = fields.Domain('kind', '=', 'shipment') & fields.Domain('state', '!=', 'complete')
             domain = {'requests': fields.Domain('kind', '=', 'request'),
-                      'outgoing': fields.Domain('kind', '=', 'shipment') & fields.Domain('sender_id', '=', store.id),
-                      'incoming': fields.Domain('kind', '=', 'shipment') & fields.Domain('destination_id', '=', store.id)}[tab]
+                      'outgoing': shipments & fields.Domain('sender_id', '=', store.id),
+                      'incoming': shipments & fields.Domain('destination_id', '=', store.id)}[tab]
             before = data.get('before', 0)
             if type(before) is not int or before < 0:
                 raise ValueError()

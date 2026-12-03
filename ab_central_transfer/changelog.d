@@ -2,6 +2,16 @@
 
 Current changes before commit:
 
+- Hide fully received shipments from the Incoming and Outgoing lists before pagination. Partially received shipments stay visible until the final receipt.
+
+Files changed:
+
+- ab_central_transfer/__manifest__.py
+- ab_central_transfer/changelog.d
+- ab_central_transfer/models/transfer.py
+
+d073afaa | Hossam Elsheikh | 2026-12-03 | ab_central_transfer/replace transfer rules for native sales auth
+
 - Authorize transfers through the native sales Inventory Writer key and the enrolled store. Remove the transfer groups and separate API user setting.
 - List eligible partner stores served by an active replica in the same company. Report the failed store or enrollment check when central denies access.
 
