@@ -1,30 +1,44 @@
 # Production recovery operations
 
-`backup_odoo.py` is specific to the existing crm19 topology. Run it as root with
-Odoo's Python environment. It delegates database and attachment access to the
-existing `odoo19` account and does not stop application or channel services.
+The crm19 job runs daily around 03:30 Cairo. PostgreSQL uses pgBackRest: full on
+Sunday (and for the first backup), differential on other days. Retain four full
+and seven differential backups plus their required WAL in
+`/var/backups/crm19-postgresql`. Physical backups contain the PostgreSQL 16 main
+cluster, including demo and rehearsal databases; attachment recovery is for crm19.
 
-A repeatable-read PostgreSQL snapshot supplies both the custom-format database
-dump and the attachment file list. Every referenced attachment is checked against
-its stored checksum, then checked again in the completed archive. Missing or
-changed files fail the backup. Failed `.partial-*` directories are retained for
-investigation and never counted as completed recovery sets.
+Matching application recovery sets remain in `/var/backups/crm19-daily` and
+contain the filestore, fresh verified channel queues, protected configuration,
+addon source, runtime wheels and SHA-256 manifests. `snapshot.json` identifies
+the required pgBackRest backup label. These sets require the PostgreSQL repository;
+they are not standalone database dumps. Older logical recovery sets remain usable.
 
-Completed root-private sets include the database, matching attachment archive,
-fresh verified channel queue snapshots, protected configurations, addon source,
-channel wheels/templates, exact source
-revisions and SHA-256 manifest. Keep core source at the recorded revision when
-restoring. Seven daily and four weekly sets are retained only within
-`/var/backups/crm19-daily`; deployment and pre-change archives are not pruned.
+`postgresql_snapshot.py` holds a SHARE lock on crm19 attachment metadata while
+pgBackRest and filestore capture run. Odoo remains online, but attachment writes
+may briefly wait. A five-second lock-acquisition timeout aborts a busy backup;
+missing files or checksum mismatches also fail rather than publish an incomplete
+set. Each channel queue is individually consistent and timestamped, not atomic
+with PostgreSQL. Filesets are removed only when their pgBackRest backup expires.
+Deployment/pre-change archives are untouched.
 
-Install the script under `/usr/local/lib/crm19-operations/`, and install the
-service/timer under `/etc/systemd/system/`. The timer runs daily at 03:30 Cairo
-with up to five minutes of jitter. Start the service once and inspect its result
-before enabling the timer. Backup files contain production data and credentials;
-they are not encrypted off-host copies.
+Install both Python scripts under `/usr/local/lib/crm19-operations/` and the
+service/timer under `/etc/systemd/system/`. Configure pgBackRest from
+`pgbackrest.conf`; PostgreSQL's `conf.d` uses `postgresql-archive.conf`. Enabling
+archive_mode requires one PostgreSQL restart. Run stanza-create and check, then
+complete the first full backup before relying on differentials. The repository
+belongs to postgres with mode 0700; application recovery files are root-private.
+
+Restore into an isolated PostgreSQL 16 environment using the label from
+`snapshot.json` and `--type=immediate`, then restore its matching crm19 filestore.
+Recover only to the selected backup's consistency point for that attachment set;
+later PITR requires corresponding later attachment data. Stop external activity
+and reconcile current provider receipts before restoring any channel queue.
+Never restore over a running production cluster.
 
 The operator selected same-server recovery storage. Delivered operator alerts
-remain unconfigured. Queue snapshots are individually consistent and timestamped;
-they are not atomic with the Odoo database snapshot. Restore into an
-isolated environment before replacing production; stop external activity and
-reconcile current provider outcomes before restoring messaging queues.
+remain unconfigured. WAL archive failure requires prompt attention because WAL
+accumulates on the database volume. Inspect pg_stat_archiver, pgBackRest info,
+backup service results and filesystem capacity. The daily service fails visibly
+if the database backup or channel/attachment verification fails.
+
+References: https://pgbackrest.org/user-guide.html and
+https://www.postgresql.org/docs/16/continuous-archiving.html.
