@@ -1,5 +1,6 @@
 from .timing import trace
 import json
+import hashlib
 import hmac
 import shutil
 import time
@@ -117,6 +118,17 @@ def create_app(config=None, store=None, lifespan=None, loop_health=None):
             logger.warning('webhook_rejected provider=%s category=%s', provider, category)
             raise HTTPException(400, 'Invalid webhook') from None
         try:
+            fresh = []
+            for key, kind, payload in events:
+                identity = hashlib.sha256((account.provider_account + ':' + key).encode()).hexdigest()
+                previous = account.replay_receipts.get(identity)
+                if previous is not None:
+                    digest = hashlib.sha256(json.dumps([kind, payload], sort_keys=True).encode()).hexdigest()
+                    if previous != digest:
+                        raise Conflict('Conflicting historical event identity')
+                else:
+                    fresh.append((key, kind, payload))
+            events = fresh
             for key, kind, payload in events:
                 trace('reception', code, payload.get('id', key))
             await run_in_threadpool(store.ingest, code, events)

@@ -22,6 +22,7 @@ class Account(BaseModel):
     sending_enabled: bool = False
     enabled: bool = False
     location_enabled: bool = False
+    replay_receipts: dict[str, str] = Field(default_factory=dict, max_length=100000)
     reception: Literal['webhook', 'polling', 'disabled'] = 'webhook'
 
     @model_validator(mode='before')
@@ -39,6 +40,9 @@ class Account(BaseModel):
 
     @model_validator(mode='after')
     def credentials(self):
+        if any(len(key) != 64 or len(value) != 64 or any(c not in '0123456789abcdef' for c in key + value)
+               for key, value in self.replay_receipts.items()):
+            raise ValueError('Replay receipts must contain SHA-256 digests')
         if self.provider == 'website':
             from uuid import UUID
             if str(UUID(self.provider_account)) != self.provider_account:
