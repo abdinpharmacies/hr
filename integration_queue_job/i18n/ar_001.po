@@ -1,0 +1,37 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Language: ar_001\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+
+#. module: integration_queue_job
+#. odoo-python
+#: code:addons/integration_queue_job/models/queue_job.py:0
+msgid "Only the queue runner can recover stopped jobs."
+msgstr "يمكن لمشغّل طابور المهام فقط معالجة المهام المتوقفة."
+
+#. module: integration_queue_job
+#. odoo-python
+#: code:addons/integration_queue_job/models/queue_job.py:0
+msgid ""
+"The worker stopped before this job finished. The queue slot has been "
+"released. Review the saved results before retrying the job."
+msgstr ""
+"توقف عامل التنفيذ قبل اكتمال هذه المهمة، وتم تحرير مكانها في الطابور. راجع "
+"النتائج المحفوظة قبل إعادة محاولة تنفيذ المهمة."
+
+#. module: integration_queue_job
+#: model:ir.actions.act_window,name:integration_queue_job.action_queue_job
+#: model:ir.model.fields,field_description:integration_queue_job.field_queue_jobs_to_cancelled__job_ids
+#: model:ir.model.fields,field_description:integration_queue_job.field_queue_jobs_to_done__job_ids
+#: model:ir.model.fields,field_description:integration_queue_job.field_queue_requeue_job__job_ids
+#: model_terms:ir.ui.view,arch_db:integration_queue_job.view_queue_job_form
+#: model_terms:ir.ui.view,arch_db:integration_queue_job.view_queue_job_graph
+#: model_terms:ir.ui.view,arch_db:integration_queue_job.view_queue_job_pivot
+#: model_terms:ir.ui.view,arch_db:integration_queue_job.view_queue_job_search
+msgid "Jobs"
+msgstr "المهام"

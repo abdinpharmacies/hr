@@ -32,6 +32,8 @@ import requests
 from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
 
 import odoo
+from odoo import api, SUPERUSER_ID
+from odoo.modules.registry import Registry
 from odoo.tools import config
 
 from . import queue_job_config
@@ -239,6 +241,16 @@ class Database:
                 (ENQUEUED, uuid),
             )
 
+    def fail_dead_jobs(self):
+        with Registry(self.db_name).cursor() as cr:
+            env = api.Environment(cr, SUPERUSER_ID, {})
+            uuids = env["queue.job"]._fail_dead_jobs()
+        for uuid in uuids:
+            _logger.warning(
+                "Released dead job %s on db %s; manual review is required",
+                uuid, self.db_name,
+            )
+
 
 class QueueJobRunner:
     def __init__(
@@ -262,6 +274,7 @@ class QueueJobRunner:
         self.db_by_name = {}
         self._stop = False
         self._stop_pipe = os.pipe()
+        self._last_dead_job_check = None
 
     @classmethod
     def from_environ_or_config(cls):
@@ -340,6 +353,19 @@ class QueueJobRunner:
                 job.uuid,
             )
 
+    def recover_dead_jobs(self):
+        if self.host not in ("localhost", "127.0.0.1", "::1"):
+            return
+        now = time.monotonic()
+        if (
+            self._last_dead_job_check is not None
+            and now - self._last_dead_job_check < SELECT_TIMEOUT
+        ):
+            return
+        for db in self.db_by_name.values():
+            db.fail_dead_jobs()
+        self._last_dead_job_check = now
+
     def process_notifications(self):
         for db in self.db_by_name.values():
             if not db.conn.notifies:
@@ -415,6 +441,7 @@ class QueueJobRunner:
                 _logger.info("database connections ready")
                 # inner loop does the normal processing
                 while not self._stop:
+                    self.recover_dead_jobs()
                     self.process_notifications()
                     self.run_jobs()
                     self.wait_notification()

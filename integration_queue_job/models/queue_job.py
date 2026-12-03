@@ -3,7 +3,9 @@
 
 import logging
 import random
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+
+import psutil
 
 from odoo import api, exceptions, fields, models
 from odoo.tools.translate import _
@@ -344,6 +346,47 @@ class QueueJob(models.Model):
         jobs_to_requeue._change_job_state(PENDING)
         return True
 
+    def _worker_is_alive(self):
+        self.ensure_one()
+        if self.worker_pid <= 0 or not self.date_started:
+            return True
+        try:
+            process = psutil.Process(self.worker_pid)
+            started_at = self.date_started.replace(tzinfo=timezone.utc).timestamp()
+            return (
+                process.is_running()
+                and process.status() != psutil.STATUS_ZOMBIE
+                and process.create_time() <= started_at + 2
+            )
+        except psutil.NoSuchProcess:
+            return False
+        except psutil.AccessDenied:
+            return True
+
+    @api.model
+    def _fail_dead_jobs(self):
+        if not self.env.su:
+            raise exceptions.AccessError(
+                _("Only the queue runner can recover stopped jobs.")
+            )
+        jobs = self.search(fields.Domain("state", "=", STARTED)).try_lock_for_update(
+            allow_referencing=True
+        )
+        jobs.invalidate_recordset(["state", "worker_pid", "date_started"])
+        dead_jobs = jobs.filtered(
+            lambda job: job.state == STARTED and not job._worker_is_alive()
+        )
+        for company_jobs in dead_jobs.grouped("company_id").values():
+            company_jobs.write({
+                "state": FAILED,
+                "exc_name": "JobFoundDead",
+                "exc_message": _(
+                    "The worker stopped before this job finished. The queue slot has been released. "
+                    "Review the saved results before retrying the job."
+                ),
+            })
+        return dead_jobs.mapped("uuid")
+
     def _message_post_on_failure(self):
         # subscribe the users now to avoid to subscribe them
         # at every job creation
@@ -354,7 +397,7 @@ class QueueJob(models.Model):
             record.message_subscribe(partner_ids=users.mapped("partner_id").ids)
             msg = record._message_failed_job()
             if msg:
-                record.message_post(body=msg, subtype_xmlid="queue_job.mt_job_failed")
+                record.message_post(body=msg, subtype_xmlid="integration_queue_job.mt_job_failed")
 
     def _subscribe_users_domain(self):
         """Subscribe all users having the 'Queue Job Manager' group"""

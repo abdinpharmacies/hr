@@ -8,7 +8,7 @@
     'summary': '''Lightweight background jobs module used as a technical dependency for VentorTech integration modules.
 Built on top of Job Queue module from OCA (https://github.com/OCA/queue).
 ''',
-    'version': '19.0.1.0.3',
+    'version': '19.0.1.0.4',
     'images': [
         'static/description/images/banner.gif',
     ],
@@ -17,7 +17,7 @@ Built on top of Job Queue module from OCA (https://github.com/OCA/queue).
     'license': 'LGPL-3',
     'category': 'Tools',
     'depends': ['mail', 'base_sparse_field', 'web'],
-    'external_dependencies': {'python': ['requests']},
+    'external_dependencies': {'python': ['requests', 'psutil']},
     'data': [
         'security/security.xml',
         'security/ir.model.access.csv',
