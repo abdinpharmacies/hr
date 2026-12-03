@@ -209,6 +209,11 @@ class OdooReplication(models.AbstractModel):
                         replicate_all=False, extra_domain=None):
         # Recursive relation imports must not replace the outer model's state
         # or commit a caller-controlled transaction.
+        connection = OdooConnectionSingleton(self.env)
+        if connection.is_gateway:
+            policies = {p['model']: p for p in connection.get_policies()}
+            if not policies.get(model_name, {}).get('need_replication'):
+                return
         share_fields = (
             'conn', 'model_name', 'table_name', 'has_main_rec_id',
             'missing_many2one_flds', 'fld__type_rel_dict', 'source_major_version',
