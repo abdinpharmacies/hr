@@ -41,3 +41,5 @@ bundle and its validation remain historical evidence.
 Installer preparation also normalizes the credential-free shared release to
 readable directories/files under a private administrator umask, while protected
 configuration and queue directories remain private.
+
+1.1.3 adds optional hashed webhook replay receipts for fresh-queue cutovers without importing message payloads. Adapters 1.0.3 pin that transport.
