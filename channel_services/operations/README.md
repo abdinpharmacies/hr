@@ -10,7 +10,9 @@ Matching application recovery sets remain in `/var/backups/crm19-daily` and
 contain the filestore, fresh verified channel queues, protected configuration,
 addon source, runtime wheels and SHA-256 manifests. `snapshot.json` identifies
 the required pgBackRest backup label. These sets require the PostgreSQL repository;
-they are not standalone database dumps. Older logical recovery sets remain usable.
+they are not standalone database dumps. The superseded standalone scheduled dump
+was removed after the first full and differential sets passed verification. The
+existing daily timer now runs this job; there is no second legacy backup schedule.
 
 `postgresql_snapshot.py` holds a SHARE lock on crm19 attachment metadata while
 pgBackRest and filestore capture run. Odoo remains online, but attachment writes
