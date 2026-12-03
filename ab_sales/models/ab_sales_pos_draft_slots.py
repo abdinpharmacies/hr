@@ -43,6 +43,10 @@ class AbSalesPosDraftSlots(models.TransientModel):
         return limit if limit > 0 else 10
 
     @api.model
+    def _pos_draft_is_complete(self, header):
+        return header.status in ("pending", "saved")
+
+    @api.model
     def _draft_authoritative_states(self, bills):
         """Resolve locks without trusting a client-provided pending/saved status."""
         tokens = {(bill.get("header") or {}).get("pos_client_token") for bill in bills}
@@ -75,11 +79,12 @@ class AbSalesPosDraftSlots(models.TransientModel):
                 if header.store_id.id != store_id:
                     raise AccessError(_("The draft bill branch does not match its invoice."))
                 # Recovery belongs to the submission-status API, not cache reads.
-                if header.status in ("pending", "saved"):
+                if self._pos_draft_is_complete(header):
                     completed.add(self._draft_id(bill))
                     continue
                 payload = self._pos_submission_payload(header)
-                bill.update({"odoo_header_id": header.id, "submission_status": header.status,
+                bill.update({"odoo_header_id": header.id, "submission_status": payload["status"],
+                             "submission_message": payload.get("message") or "",
                              "submission_can_edit": payload["can_edit"],
                              "submission_in_progress": payload["submission_in_progress"],
                              "submission_checking": False, "eplus_serial": header.eplus_serial})

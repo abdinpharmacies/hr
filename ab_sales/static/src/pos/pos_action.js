@@ -4691,6 +4691,16 @@ class AbSalesPosAction extends Component {
         };
     }
 
+    _submitBillRequest(bill, payload, wasUnknown) {
+        return bill.odoo_header_id
+            ? this.orm.call("ab_sales_pos_api", "pos_retry", [], {
+                header_id: bill.odoo_header_id, token: bill.header.pos_client_token,
+                payload: wasUnknown ? null : payload,
+                pos_hr_session_token: this._posDraftSessionToken() || false,
+            })
+            : this.orm.call("ab_sales_pos_api", "pos_submit", [], payload);
+    }
+
     async _sendBillSubmission(bill) {
         if (!bill || this.state.submitting || this.state.draftManaging || this.state.draftDeleting) return;
         if (!bill.lines.length && !bill.submission_attempted && !bill.odoo_header_id) {
@@ -4718,13 +4728,7 @@ class AbSalesPosAction extends Component {
         this._promoRequestId += 1;
         this.persistCache();
         try {
-            const result = bill.odoo_header_id
-                ? await this.orm.call("ab_sales_pos_api", "pos_retry", [], {
-                    header_id: bill.odoo_header_id, token: bill.header.pos_client_token,
-                    payload: wasUnknown ? null : payload,
-                    pos_hr_session_token: this._posDraftSessionToken() || false,
-                })
-                : await this.orm.call("ab_sales_pos_api", "pos_submit", [], payload);
+            const result = await this._submitBillRequest(bill, payload, wasUnknown);
             if (result?.type === "ir.actions.act_window") {
                 bill.odoo_header_id = result.pos_header_id;
                 bill.submission_status = "prepending";
