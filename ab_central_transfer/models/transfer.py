@@ -6,16 +6,16 @@ from odoo.exceptions import AccessError, ValidationError
 from odoo.addons.ab_central_sync.models.operation import digest
 
 
-ROLES = {'request': 'request', 'cancel': 'request', 'dispatch': 'dispatch',
-         'decline': 'dispatch', 'receive': 'receive', 'batches': 'dispatch'}
 WRITES = {'request', 'dispatch', 'receive', 'decline', 'cancel'}
 
 
 class Replica(models.Model):
     _inherit = 'ab_replica_db'
 
+    # Older installations used this assignment to bind ordinary inventory API
+    # keys to a replica. Keep those native sales credentials valid after upgrade.
     transfer_api_user_id = fields.Many2one('res.users', string='Transfer API user', copy=False,
-                                            groups='base.group_system')
+                                            readonly=True, groups='base.group_system')
     _transfer_principal = models.UniqueIndex(
         '(transfer_api_user_id) WHERE active AND transfer_api_user_id IS NOT NULL',
         'Assign a dedicated transfer API user to each active replica.')
@@ -102,18 +102,18 @@ class Transfer(models.Model):
         ready = configs.filtered(lambda ledger: not ledger.rollout_id or ledger.rollout_id.state == 'ready')
         return ready.store_id.filtered(lambda s: s.active and s.allow_sale)
 
-    def _partners(self, store, role):
-        """Advertise only peers whose enrolled API user can perform their side."""
+    def _partners(self, store):
+        """Find other ready stores served by an active replica in the same company."""
         eligible = self._eligible(store) - store
         peers = self.env['ab_store']
-        replicas = self.env['ab_replica_db'].search([('transfer_api_user_id', '!=', False),
-                                                   ('allowed_sales_store_ids', 'in', eligible.ids)])
+        replicas = self.env['ab_replica_db'].search([
+            ('active', '=', True), ('allowed_sales_store_ids', 'in', eligible.ids),
+        ])
         for replica in replicas:
-            user = replica.transfer_api_user_id
-            if (user.active and user.has_group('ab_central_sync.group_inventory_writer')
-                    and user.has_group('ab_central_transfer.group_' + role)
-                    and store.company_id in user.company_ids):
-                peers |= eligible & user._central_inventory_stores(replica)
+            candidates = eligible & replica._sync_stores()
+            peers |= candidates.filtered(lambda peer:
+                (not peer.live_replica_id or peer.live_replica_id == replica)
+                and (not peer.rollout_id or peer.rollout_id.replica_id == replica))
         return peers
 
     def _summary(self):
@@ -134,20 +134,16 @@ class Transfer(models.Model):
         return doc
 
     def _serve(self, store, replica, user, body):
+        user._check_central_inventory_writer()
         action = body['action']
-        roles = {role for role in ('request', 'dispatch', 'receive')
-                 if user.has_group('ab_central_transfer.group_' + role)}
-        if not roles or (action in ROLES and ROLES[action] not in roles):
-            raise AccessError('Unavailable')
         data = body.get('data', {})
         if not isinstance(data, dict):
             raise ValueError()
         if action == 'home':
-            senders = self._partners(store, 'dispatch')
-            receivers = self._partners(store, 'receive')
-            return {'store_id': store.id, 'roles': sorted(roles),
-                    'peers': [{'id': s.id, 'name': s.display_name, 'dispatch': s in receivers,
-                               'request': s in senders} for s in senders | receivers]}
+            # Earlier POS clients use the action and peer flags to render the popup.
+            return {'store_id': store.id, 'roles': ['dispatch', 'receive', 'request'],
+                    'peers': [{'id': peer.id, 'name': peer.display_name, 'dispatch': True,
+                               'request': True} for peer in self._partners(store)]}
         if action == 'list':
             tab = data['tab']
             domain = {'requests': fields.Domain('kind', '=', 'request'),
@@ -215,8 +211,7 @@ class Transfer(models.Model):
         else:
             if action not in ('request', 'dispatch') or type(data.get('peer')) is not int:
                 raise ValueError()
-            peer = self._partners(store, 'dispatch' if action == 'request' else 'receive').filtered(
-                lambda s: s.id == data['peer'])
+            peer = self._partners(store).filtered(lambda s: s.id == data['peer'])
             if len(peer) != 1 or peer == store:
                 raise ValidationError(_('Select a different eligible branch.'))
             sender, destination = (peer, store) if action == 'request' else (store, peer)
@@ -244,7 +239,7 @@ class Transfer(models.Model):
                 doc._receive(event, lines)
             else:
                 parent = doc
-                if action == 'dispatch' and destination not in self._partners(sender, 'receive'):
+                if action == 'dispatch' and destination not in self._partners(sender):
                     raise ValidationError(_('The destination is unavailable for receipt.'))
                 doc = self.create({'kind': 'request' if action == 'request' else 'shipment',
                                    'request_id': parent.id, 'sender_id': sender.id, 'destination_id': destination.id})
