@@ -42,6 +42,19 @@ def snapshot(record, names):
     return result
 
 
+class Product(models.Model):
+    _inherit = 'ab_product'
+
+    def _pos_uses_batch_prices(self):
+        origin = REPLAY_ORIGIN.get()
+        if not self.is_service and origin and origin.get('kind') == 'sale' and 'priced_products' in origin:
+            flags = origin['priced_products']
+            if not isinstance(flags, dict) or type(flags.get(self.code)) is not bool:
+                raise ValidationError(_('The branch sale has an invalid Priced setting for product %s.', self.code))
+            return flags[self.code]
+        return super()._pos_uses_batch_prices()
+
+
 class Sale(models.Model):
     _inherit = 'ab_sales_header'
 
@@ -330,9 +343,9 @@ class Replay(models.Model):
             observed = sorted((a.sale_line_id.id, a.source_id.id, a.qty_smallest,
                                round(a.source_unit_price, 6), round(a.unit_cost, 6)) for a in actual)
             if payload.get('version') == 3:
-                expected = sorted((mapping[item['source_line']], sum(batch['qty'] for batch in item['batches']))
+                expected = sorted((mapping[item['source_line']], round(sum(batch['qty'] for batch in item['batches']), 8))
                                   for item in payload['cache_reservations'])
-                observed = sorted((line_id, sum(a.qty_smallest for a in actual if a.sale_line_id.id == line_id))
+                observed = sorted((line_id, round(sum(a.qty_smallest for a in actual if a.sale_line_id.id == line_id), 8))
                                   for line_id in mapping.values())
             if expected != observed:
                 raise ValidationError(_('Central allocations differ from the original branch allocations.'))
