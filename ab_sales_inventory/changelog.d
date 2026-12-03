@@ -1,3 +1,33 @@
+1858081b | hossam elsheikh | 2026-12-01 | ab_sales_inventory: Reconcile shortages by batch and preserve return draft quantities
+
+- Added batch shortage reconciliation and preserved return draft quantities.
+
+Files changed:
+
+- ab_sales_inventory/__manifest__.py
+- ab_sales_inventory/changelog.d
+- ab_sales_inventory/i18n/ar.po
+- ab_sales_inventory/i18n/ar_001.po
+- ab_sales_inventory/models/allocation.py
+- ab_sales_inventory/models/backend.py
+- ab_sales_inventory/models/returns.py
+- ab_sales_inventory/models/sale.py
+- ab_sales_inventory/security/ir.model.access.csv
+- ab_sales_inventory/security/security_groups.xml
+- ab_sales_inventory/views/native_sales.xml
+
+Current changes before commit:
+
+- Use the same eligible stock for POS buttons and approval. Revalidate the price at posting and allocate by earliest expiry across the applicable batches.
+- Keep the charged price, source price and source cost in their existing posting records and compare quantities at stock precision on retry.
+
+Files changed:
+
+- ab_sales_inventory/changelog.d
+- ab_sales_inventory/models/allocation.py
+- ab_sales_inventory/models/pos.py
+- ab_sales_inventory/models/sale.py
+
 bc29e8aa | Hossam Elsheikh | 2026-12-01 | ab_sales_inventory: Require a native ledger for native POS operations
 
 Current changes before commit:

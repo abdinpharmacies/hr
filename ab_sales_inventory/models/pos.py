@@ -139,11 +139,12 @@ class NativeSalesPOS(models.TransientModel):
                                              'uom_id': product.uom_id.id, 'qty_str': '1'})
         line._recompute_inventory_json()
         line._compute_inventory_data()
-        available = self.pos_refresh_pos_balances(store_id, [product.id])[product.id]
+        prices = self._available_prices_list(line)
+        available = sum(row['qty'] for row in prices)
         return {
             'balance': available, 'total_balance': available, 'pos_balance': available,
-            'cost': line.cost, 'sell_price': product.default_price,
-            'available_prices': self._available_prices_list(line), 'is_priced': bool(product.is_priced),
+            'cost': line.cost, 'sell_price': prices[0]['price'],
+            'available_prices': prices, 'is_priced': bool(product.is_priced), 'is_service': bool(product.is_service),
             'inventory_table_html': line.inventory_table_html,
             'uom_id': product.uom_id.id, 'uom_name': product.uom_id.name,
             'uom_category_id': product.uom_category_id.id, 'uom_factor': product.uom_id.factor,
@@ -160,6 +161,16 @@ class NativeSalesPOS(models.TransientModel):
         products = self.env['ab_product'].browse([int(pid) for pid in (product_ids or [])]).exists()
         products.check_access('read')
         store = self.env['ab_store'].browse(int(store_id))
+        if include_sync_metadata and self.env.context.get('pos_line_inventory'):
+            result = {}
+            now = fields.Datetime.to_string(fields.Datetime.now())
+            for product in products:
+                inventory = {'data': self._native_inventory_rows(store.id, product)}
+                badges = self._available_prices_from_inventory(product, inventory)
+                result[product.id] = {'balance': sum(row['qty'] for row in badges), 'last_sync_at': now,
+                                      'refresh_success': True, 'available_prices': badges, 'inventory_json': inventory,
+                                      'is_service': bool(product.is_service), 'is_priced': bool(product.is_priced)}
+            return result
         balances = self._native_product_balances(store, products)
         result = {product.id: balances.get(product.id, 0) / (1.0 if product.is_service or not balances.get(product.id) else float(product._stock_unit_factor(product.uom_id)))
                   for product in products}
