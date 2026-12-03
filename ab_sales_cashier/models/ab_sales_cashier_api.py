@@ -24,6 +24,8 @@ class AbSalesCashierApi(models.TransientModel):
     @api.model
     def _require_cashier_access(self):
         user = self.env.user
+        if 'ab_central_sync_operation' in self.env.registry:
+            user._require_branch_sales_operation()
         if (
                 user.has_group("base.group_system")
                 or user.has_group("ab_sales.group_ab_sales_manager")
