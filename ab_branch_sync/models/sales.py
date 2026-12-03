@@ -28,10 +28,12 @@ def reference(record):
     for key in ('eplus_serial', 'code', 'accid'):
         if key in record._fields and record[key]:
             return {key: record[key]}
+    if record._name == 'ab_hr_employee' and record.costcenter_id and record.costcenter_id.code:
+        return {'accid': record.costcenter_id.code}
     xmlid = record.get_external_id().get(record.id)
     if xmlid:
         return {'xmlid': xmlid}
-    raise ValidationError(_('A synchronized master record requires a stable code or external reference.'))
+    raise ValidationError(record.env._('Cannot synchronize %(model)s record %(record)s: a stable code or external reference is required.', model=record._name, record=record.id))
 
 
 def snapshot(record, names):

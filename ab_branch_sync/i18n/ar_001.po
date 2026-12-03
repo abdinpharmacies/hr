@@ -140,8 +140,8 @@ msgstr "تعذر تأكيد التسليم؛ سيتم التحقق من الحا
 msgid "Direction"
 msgstr "الاتجاه"
 
-#: model:ir.model.fields,field_description:ab_branch_sync.field_ab_sales_purchase_receipt__display_name
 #. module: ab_branch_sync
+#: model:ir.model.fields,field_description:ab_branch_sync.field_ab_sales_purchase_receipt__display_name
 #: model:ir.model.fields,field_description:ab_branch_sync.field_ab_branch_sync_operation__display_name
 #: model:ir.model.fields,field_description:ab_branch_sync.field_ab_odoo_replication__display_name
 #: model:ir.model.fields,field_description:ab_branch_sync.field_ab_product__display_name
@@ -155,6 +155,8 @@ msgstr "الاتجاه"
 #: model:ir.model.fields,field_description:ab_branch_sync.field_ab_sales_stock_allocation__display_name
 #: model:ir.model.fields,field_description:ab_branch_sync.field_ab_sales_ui_api__display_name
 #: model:ir.model.fields,field_description:ab_branch_sync.field_res_config_settings__display_name
+#: model:ir.model.fields,field_description:ab_branch_sync.field_ir_config_parameter__display_name
+#: model:ir.model.fields,field_description:ab_branch_sync.field_res_users__display_name
 msgid "Display Name"
 msgstr "اسم العرض"
 
@@ -190,8 +192,8 @@ msgstr "الخطأ"
 msgid "History"
 msgstr "السجل"
 
-#: model:ir.model.fields,field_description:ab_branch_sync.field_ab_sales_purchase_receipt__id
 #. module: ab_branch_sync
+#: model:ir.model.fields,field_description:ab_branch_sync.field_ab_sales_purchase_receipt__id
 #: model:ir.model.fields,field_description:ab_branch_sync.field_ab_branch_sync_operation__id
 #: model:ir.model.fields,field_description:ab_branch_sync.field_ab_odoo_replication__id
 #: model:ir.model.fields,field_description:ab_branch_sync.field_ab_product__id
@@ -205,6 +207,8 @@ msgstr "السجل"
 #: model:ir.model.fields,field_description:ab_branch_sync.field_ab_sales_stock_allocation__id
 #: model:ir.model.fields,field_description:ab_branch_sync.field_ab_sales_ui_api__id
 #: model:ir.model.fields,field_description:ab_branch_sync.field_res_config_settings__id
+#: model:ir.model.fields,field_description:ab_branch_sync.field_ir_config_parameter__id
+#: model:ir.model.fields,field_description:ab_branch_sync.field_res_users__id
 msgid "ID"
 msgstr "المعرف"
 
@@ -740,6 +744,7 @@ msgstr "بيانات اعتماد الفرع غير صحيحة."
 #. module: ab_branch_sync
 #. odoo-python
 #: code:addons/ab_branch_sync/models/cache.py:0
+#: code:addons/ab_branch_sync/models/operation.py:0
 msgid "Invalid central stock snapshot."
 msgstr "صورة المخزون المركزي غير صحيحة."
 
@@ -1303,6 +1308,7 @@ msgstr "تمت مزامنة مخزون المركز."
 #. module: ab_branch_sync
 #. odoo-python
 #: code:addons/ab_branch_sync/models/pos.py:0
+#: code:addons/ab_branch_sync/models/operation.py:0
 msgid ""
 "Central synchronization is incomplete. The previous stock snapshot is "
 "retained."
@@ -1715,6 +1721,7 @@ msgid ""
 "The branch API key belongs to a different account from the Purchase receipt "
 "API user assigned to this replica on central. Ask your administrator to "
 "match the two accounts."
+<<<<<<< Updated upstream
 msgstr "مفتاح واجهة البرمجة في الفرع يخص حسابًا مختلفًا عن حساب استلام المشتريات المعين لهذا الفرع في النظام المركزي. اطلب من مسؤول النظام مطابقة الحسابين."
 
 #. module: ab_branch_sync
@@ -2037,6 +2044,7 @@ msgstr "تختلف فروع البيع المحددة للنسخة بين الف
 #: code:addons/ab_branch_sync/models/cache.py:0
 msgid "Quantity must represent whole physical units for this store."
 msgstr "يجب أن تمثل الكمية عدداً صحيحاً من الوحدات الصغرى لهذا الفرع."
+<<<<<<< Updated upstream
 
 #. module: ab_branch_sync
 #: model_terms:ir.ui.view,arch_db:ab_branch_sync.pos_store_balances
@@ -2193,8 +2201,38 @@ msgstr "المخزون في جميع الفروع"
 msgid "Stock across reporting stores. Some stores are unavailable."
 msgstr ""
 "مجموع المخزون في الفروع التي أبلغت عن رصيدها. أرصدة بعض الفروع غير متاحة."
+<<<<<<< Updated upstream
 
 #. module: ab_branch_sync
 #: model:ir.model.fields,field_description:ab_branch_sync.field_ab_sales_inventory__central_selling_units
 msgid "Central Selling Units"
 msgstr "وحدات البيع المعتمدة في المركز"
+=======
+=======
+=======
+msgstr ""
+"مفتاح واجهة البرمجة في الفرع يخص حسابًا مختلفًا عن حساب استلام المشتريات "
+"المعين لهذا الفرع في النظام المركزي. اطلب من مسؤول النظام مطابقة الحسابين."
+
+#. module: ab_branch_sync
+#. odoo-python
+#: code:addons/ab_branch_sync/models/sales.py:0
+msgid ""
+"Cannot synchronize %(model)s record %(record)s: a stable code or external "
+"reference is required."
+msgstr ""
+"تعذر مزامنة السجل %(record)s من الموديل %(model)s: يلزم كود ثابت أو مرجع "
+"خارجي."
+
+#. module: ab_branch_sync
+#: model:ir.model,name:ab_branch_sync.model_ir_config_parameter
+msgid "System Parameter"
+msgstr "معامل النظام"
+
+#. module: ab_branch_sync
+#: model:ir.model,name:ab_branch_sync.model_res_users
+msgid "User"
+msgstr "المستخدم"
+>>>>>>> Stashed changes
+>>>>>>> Stashed changes
+>>>>>>> Stashed changes

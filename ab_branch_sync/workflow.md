@@ -1,3 +1,22 @@
+## Central unit repair verified — 2026-12-03
+
+Central restoreDb completed the approved legacy-unit migration and targeted
+upgrades. Inventory quantities, source prices, purchasing links and accounting
+inputs matched their captured evidence. The original Model API request 33
+completed once as Central Doctor 20 with no recovery JSON files. Doctor Need
+Replication remains false. Central and Branch19 are running; the existing
+Inventory connection and both legacy model-route aliases respond successfully.
+See Central ab_central_sync/API_SETUP.md for the repair and private backup path.
+
+## Current queue storage — database only
+
+Model API requests are retained in ab_branch_gateway_request, like the durable
+Inventory Sync database queue. Per-request JSON files and the export action
+have been removed. Retry/status/replication behavior is unchanged. JSON remains
+the HTTP payload and database field format. Historical recovery files are left
+untouched. Earlier references below to file exports describe the old behavior.
+
+<<<<<<< Updated upstream
 # Inventory synchronization workflow
 
 ## Connect a fresh branch and sell
@@ -11,6 +30,20 @@
 The branch records a local delivery operation for each new sale and return. After the local transaction commits, it sends the operation to central. If a reply is lost, it checks the same operation before retrying. Payments and refunds are recorded on the branch and queued with their original sale or return. Offline sales reserve the sold batches immediately. Returned stock becomes available to sell after central posts it and the branch refreshes stock. The first connection records the latest local outgoing serial so the branch’s prior journal entries stay historical.
 
 Stores with an already active pilot or verified opening continue using their existing stock protocol. The snapshot and historical rollout procedures below apply to those installations.
+=======
+## Current separate Model API — 2026-12-03
+
+Model operations now use /ab_central_sync/v4/models/<action>, sharing the existing
+connection and security helpers. Masters are queued before Central save and
+appear/change locally only through enabled replication. Inventory routes and
+business files remain unchanged. Model policy refresh and recovery are separate
+from Inventory connection/retry. See Central ab_central_sync/API_SETUP.md for
+current operation flows, compatibility, model job configuration and recovery.
+Earlier local-first master descriptions below are historical. Accounting drafts
+continue posting only on Central; stock and cashier ownership remain unchanged.
+
+# Inventory synchronization workflow — 19.0.5.1.2
+>>>>>>> Stashed changes
 
 ## Ownership
 
@@ -322,6 +355,7 @@ The branch downloads the opening with a revision newer than its existing cache. 
 
 Submitting the purchase posts supplier accounting and makes the invoice available in the branch POS receipt dialog. Central checks the replica, designated purchase API user, store and reviewed revision. Approval locks the invoice and posts its stock and receiver confirmation in one transaction. Duplicate requests observe its saved state. The credit notice continues to reverse the received batch through the existing purchase and accounting workflow.
 
+<<<<<<< Updated upstream
 ## Confirm a shortage and return the sale
 
 After a native sale with a shortage is accepted, its branch bill keeps the quantity issued at checkout. Open Sold Without Stock in the branch POS. The tag counts open lines when the POS opens and every ten minutes. Use the arrows to find the original bill and line. The Odoo user with Confirm Stock Shortages assigned to the store chooses the physically supplied batch, enters the quantity in the original sale unit, records the verification and clicks Confirm stock issue. The sales manager has read access. Central posts the issue and retains the branch user and movement in its shortage history. If the response is interrupted, click Check confirmation and retry. Open the settled original in branch Returns and load its lines. The branch fetches the confirmed additional quantities for that sale, in stock units, and converts the remaining entitlement to the sale unit. Earlier posted returns reduce the available quantity. When central is unreachable, a return can use the quantities already confirmed on this branch. Reopening the return online retrieves later confirmations. The usual return journal delivers the refund and stock return to central.
@@ -353,3 +387,65 @@ Upgrade Central Synchronization on central and Branch Synchronization on each br
 Once central has finalized the store's seed, select the store in POS using the saved branch connection settings. The branch checks its store for an existing stock cache, outgoing journal and stock-affecting POS history. A fresh store downloads its complete snapshot and verifies products, units and physical batch balances. The branch sends its database identity and snapshot acknowledgment. Its business documents start synchronizing with new transactions after **Ready**.
 
 The branch retry job runs every minute. It resumes a failed download and acknowledges a previously saved snapshot. **Awaiting verified branch opening stock** means the store is still gated. If it persists, review **Issue** on central's Inventory rollout for that store. Existing branch activity needs the historical cutoff workflow.
+=======
+## Unified model gateway
+
+Central is dev-migrate19. Install ab_branch_gateway for the shared model API
+cycle. See its README for encrypted keys, durable requests, JSON-2 replication
+and acknowledgment. The version 3 inventory workflow above retains its existing
+journal and stock flow.
+
+Inventory and model calls use the same standard API key issued on Central and
+copied to the branches. Branches send X-Branch-Replica from their configured
+db_serial and their existing database UUID. Central automatically retains that
+association and applies existing store/company access. No branch-generated key,
+manual key binding or Connection Keys section remains. Shared API Models defines
+model, field and Assigned Records permissions once for all branches.
+
+## Shared System Parameters
+
+The inventory connection is also the model API and replication connection.
+Configure ab_central_branch_connection.url, .database and .api_key only in System
+Parameters. Enable server_gateway and ab_branch_gateway.capture there when needed.
+The shared key is encrypted with the configured decryption_key. Select it and use
+Action > Encrypt API Keys for existing plaintext values. Connect to Central in
+Operations refreshes model policies before the existing inventory enrollment.
+No Branch Model Gateway tab remains in Settings. Preserve database UUIDs and
+pending journals; reconcile old server_* values before changing destinations.
+
+## Employee identity in submitted bills
+
+Bill references use employee accid when populated. If blank, the existing linked
+cost-center code supplies the same accid that Central derives from costcenter_id.code.
+Central still requires a unique master match. No name/local-ID fallback or data
+rewrite is performed. Missing identities report their model and record ID.
+
+
+## Verified local cycle and scheduling — 2026-12-02
+
+The actual abdin_replica_branch19/restoreDb cycle passed with real HTTP delivery:
+live receipt, fractional sale, payment status, return/refund status and a separate
+posted accounting request. LOCAL261202P in store 176 closes at 11 boxes. Cash
+payment/refund records remain on Branch; Central mirrors their statuses.
+
+Branch gateway 19.0.2.1.1 validates the native POS Customer caller/store and policy
+before service creation and supplies Central's required work phone. Ordinary
+Customer backend ACLs stay read only. The local shared Customer policy uses
+default_store_id for branch scope. Existing retry job 105 runs each minute and
+existing model job 107 follows Need Replication every five minutes. The existing
+stock snapshot job 106 refreshes hourly and passed its local action check. The duplicate
+Doctor job is disabled. One cron thread and the Branch19 reload were explicitly
+approved; a Central-only Doctor was downloaded by the actual scheduler. See the
+Central ab_central_sync/API_CYCLE.md local section for permissions and manual
+steps, and /tmp/local-api-cycle-20261202 for private backup and result evidence.
+
+
+Central Shared API Models now provides a searchable model picker and related
+readable/writable field choices. Existing model identifiers, permissions and
+branch API messages remain compatible; no branch runtime change is required
+for this Central configuration screen improvement.
+>>>>>>> Stashed changes
+
+## Cancellation replay authorization
+
+Pending native sales still require a system administrator and a reason for cancellation on the branch. Central accepts the existing sale_cancel event through the authenticated Inventory Writer only within the server-owned replay scope for that sale's store. Ordinary writer calls and client-supplied context do not grant cancellation permission. The central cancellation retains the authenticated writer in its audit fields, and normal pending-state, collection and stock-reversal checks remain in force.
