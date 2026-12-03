@@ -361,7 +361,6 @@ class Account(models.Model):
         if service.active:
             raise UserError(_('Review the existing WhatsApp account mapping.'))
         service.write({'company_ids': [fields.Command.set(telegram.company_id.ids)], 'company_id': telegram.company_id.id})
-        telegram.branch_id.write({'user_ids': [fields.Command.link(service.id)]})
         channel = self.env['ab_crm_channel'].create({
             'name': 'WhatsApp', 'code': 'wa-callcenter', 'provider': 'whatsapp',
             'branch_id': telegram.branch_id.id, 'company_id': telegram.company_id.id,
