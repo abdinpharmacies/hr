@@ -69,12 +69,38 @@ class Scoped(models.AbstractModel):
 class Branch(models.Model):
     _inherit = 'ab_crm_branch'
 
-    replica_id = fields.Many2one(
-        'ab_replica_db', ondelete='restrict', string='Intake Replica'
-    )
-    intake_store_id = fields.Many2one(
-        related='replica_id.default_sales_store_id', string='Intake Store'
-    )
+    def _permitted_sales_stores(self, profile=None):
+        self.ensure_one()
+        stores = self.env['ab_store']
+        if not self.active or self.company_id != self.env.company:
+            return stores
+        users = self.env.user
+        if profile:
+            users |= profile.employee_id.user_id
+        permitted = None
+        for user in users:
+            if (not user.active or user.share or self.company_id not in user.company_ids
+                    or user.has_group('ab_crm_core.group_service')):
+                return stores
+            if not self.env['ab_sales_header'].with_user(user).has_access('read'):
+                return stores
+            if not (user.has_group('base.group_system')
+                    or user.has_group('ab_sales.group_ab_sales_manager')
+                    or user.has_group('ab_sales.group_call_center')):
+                allowed = (user.sudo().ab_department_ids.store_id
+                           | user.sudo().ab_employee_ids.department_id.store_id).ids
+                if not allowed:
+                    return stores
+                permitted = set(allowed) if permitted is None else permitted & set(allowed)
+        if not stores.has_access('read'):
+            return stores
+        domain = [('active', '=', True), ('allow_sale', '=', True)]
+        if permitted is not None:
+            domain.append(('id', 'in', list(permitted)))
+        stores = stores.search(domain)
+        if profile and profile.pos_allowed_store_ids:
+            stores &= profile.pos_allowed_store_ids
+        return stores
 
 
 class Account(models.Model):
@@ -399,39 +425,7 @@ class Conversation(models.Model):
         if branch.company_id != session.company_id:
             raise AccessError(_('The selected company or branch is not allowed.'))
         self.env['ab_crm_chatter_api']._branch_scope(session, branch)
-        replica = branch.replica_id
-        if (
-            not replica.active
-            or not replica.default_sales_store_id
-            or not replica.default_sales_store_id.active
-            or not replica.default_sales_store_id.allow_sale
-            or not replica.allowed_sales_store_ids
-            or replica.default_sales_store_id not in replica.allowed_sales_store_ids
-            or not branch.company_id.country_id
-        ):
-            return session, self.env['ab_store']
-        stores = replica.allowed_sales_store_ids.filtered(
-            lambda r: r.active and r.allow_sale
-        )
-        profile = session._get_pos_profile()
-        if profile.pos_allowed_store_ids:
-            stores &= profile.pos_allowed_store_ids
-        user = self.env.user
-        if not user.has_group('base.group_system') and not user.has_group(
-            'ab_sales.group_ab_sales_manager'
-        ):
-            departments = user.sudo().ab_department_ids
-            user_stores = (
-                departments.store_id
-                | user.sudo().ab_employee_ids.department_id.store_id
-            )
-            if user_stores:
-                stores &= user_stores
-            elif not user.has_group('ab_sales.group_call_center'):
-                stores = stores.browse()
-        stores.check_access('read')
-        if not stores:
-            raise AccessError(_('The selected company or branch is not allowed.'))
+        stores = branch._permitted_sales_stores(session.profile_id)
         return session, stores
 
     def _owned(self):
@@ -618,6 +612,8 @@ class Conversation(models.Model):
         return self._catalog_phone_candidates(phone, stores)
 
     def _catalog_phone_candidates(self, phone, stores):
+        if not stores or not self.env['ab_customer'].has_access('read'):
+            return self.env['ab_customer']
         digits = ''.join(c for c in phone if c.isdigit())[-7:]
         pattern = '%' + '%'.join(digits) + '%'
         candidates = self.env['ab_customer'].search(
@@ -762,9 +758,7 @@ class Conversation(models.Model):
     def _compute_catalog_candidates(self):
         for record in self:
             record._authorize('read')
-            stores = record.branch_id.replica_id.allowed_sales_store_ids.filtered(
-                lambda store: store.active and store.allow_sale
-            )
+            stores = record.branch_id._permitted_sales_stores()
             record.catalog_candidate_ids = (
                 record._catalog_phone_candidates(record.confirmed_phone, stores)
                 if record.confirmed_phone
@@ -782,9 +776,7 @@ class Conversation(models.Model):
         phone = self.confirmed_phone
         if not phone:
             raise UserError(_('A self-shared contact is required for catalog review.'))
-        stores = self.branch_id.replica_id.allowed_sales_store_ids.filtered(
-            lambda store: store.active and store.allow_sale
-        )
+        stores = self.branch_id._permitted_sales_stores()
         candidates = self._catalog_phone_candidates(phone, stores)
         selected = candidates.filtered(
             lambda record: record == self.review_catalog_customer_id

@@ -4358,3 +4358,21 @@ msgstr "الهدف"
 #: model:ir.actions.server,name:ab_crm_sales_workspace.ir_cron_chatter_change_cleanup_ir_actions_server
 msgid "Chatter change cleanup"
 msgstr "تنظيف سجل تغييرات المحادثات"
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/session.py:0
+msgid "CRM / OMS access is required."
+msgstr "يلزم الحصول على صلاحية إدارة علاقات العملاء والطلبات."
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/session.py:0
+msgid "Select an authorized CRM employee and enter the correct PIN."
+msgstr "اختر موظفًا مخولًا لإدارة علاقات العملاء وأدخل الرقم السري الصحيح."
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/pos_handoff.py:0
+msgid "Select a store before looking up a customer."
+msgstr "اختر فرعًا قبل البحث عن عميل."

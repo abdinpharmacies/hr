@@ -97,14 +97,13 @@ class ChatterAPI(models.AbstractModel):
         if (
             user.share
             or not user.active
+            or self.env.company not in user.company_ids
             or user.has_group('ab_crm_messaging.group_service')
         ):
             raise AccessError(_('A staff Odoo login is required for Sales Chatter.'))
-        if not user.has_group('ab_crm_sales_workspace.group_agent'):
-            raise AccessError(_('Sales Operations access is required.'))
-        if user.has_group('ab_crm_core.group_service') and not user.has_group(
-            'base.group_system'
-        ):
+        if not user.has_group('ab_crm_core.group_user'):
+            raise AccessError(_('CRM / OMS access is required.'))
+        if user.has_group('ab_crm_core.group_service'):
             raise AccessError(_('A staff Odoo login is required for Sales Chatter.'))
 
     def _eligible(self, profile):
@@ -115,10 +114,10 @@ class ChatterAPI(models.AbstractModel):
             and employee
             and employee.active
             and user.active
-            and user.has_group('ab_sales.group_call_center')
+            and not user.share
+            and user.has_group('ab_crm_core.group_user')
+            and not user.has_group('ab_crm_core.group_service')
             and self.env.company in user.company_ids
-            and profile.pos_allow_login
-            and profile._effective_pos_permissions().get('allow_pos_screen')
         )
 
     @cached_scope
@@ -165,7 +164,7 @@ class ChatterAPI(models.AbstractModel):
             self.env['ab_employee_access']
             .sudo()
             .search(
-                [('pos_allow_login', '=', True), ('employee_id.user_id', '!=', False)]
+                [('employee_id.user_id', '!=', False)]
             )
         )
         employees = [
@@ -217,7 +216,7 @@ class ChatterAPI(models.AbstractModel):
             )
             return {
                 'error': _(
-                    'Select an authorized Call Center employee and enter the correct PIN.'
+                    'Select an authorized CRM employee and enter the correct PIN.'
                 )
             }
         user.write({'chatter_failed_attempts': 0, 'chatter_blocked_until': False})

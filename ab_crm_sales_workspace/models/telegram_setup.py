@@ -59,7 +59,6 @@ class TelegramSetup(models.TransientModel):
             else self.env['ab_crm_branch'].search(
                 [
                     ('company_id', '=', self.env.company.id),
-                    ('replica_id', '!=', False),
                 ],
                 limit=2,
             )
@@ -89,7 +88,6 @@ class TelegramSetup(models.TransientModel):
                 _('This account code is already mapped to another connection.')
             )
         service.write({'active': True})
-        branch.write({'user_ids': [fields.Command.link(service.id)]})
         if not account:
             channel = self.env['ab_crm_channel'].create(
                 {

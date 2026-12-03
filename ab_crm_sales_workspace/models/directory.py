@@ -6,7 +6,7 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from .workspace import normalized_phone, display_phone, _WORKSPACE
 
 
-_DIRECTORY_GROUPS = 'ab_crm_sales_workspace.group_agent,ab_crm_core.group_manager,base.group_system'
+_DIRECTORY_GROUPS = 'ab_crm_core.group_user,ab_crm_core.group_manager,base.group_system'
 _DIRECTORY_NORMALIZATION = ContextVar('ab_directory_normalization', default=False)
 _DIRECTORY_KEYS = {'directory_name_key', 'directory_chatter_name_key',
                    'directory_phone_key', 'directory_legacy_phone'}
@@ -167,27 +167,10 @@ class ChatterAPI(models.AbstractModel):
         branch.check_access('read')
         if not branch.active or branch.company_id != session.company_id:
             raise AccessError(_('The selected company or branch is not allowed.'))
-        for user in self.env.user | session.employee_id.user_id:
-            if (
-                not (
-                    user.has_group('base.group_system')
-                    or user.has_group('ab_crm_core.group_manager')
-                )
-                and user not in branch.user_ids
-            ):
-                raise AccessError(_('The selected company or branch is not allowed.'))
-        stores = branch.replica_id.allowed_sales_store_ids.filtered(
-            lambda store: store.active and store.allow_sale
-        )
-        allowed = session.profile_id.pos_allowed_store_ids
-        if require_sales and (
-            not branch.replica_id.active
-            or not branch.intake_store_id
-            or branch.intake_store_id not in stores
-            or not branch.company_id.country_id
-        ):
+        self._require_staff()
+        if not self._eligible(session.profile_id):
             raise AccessError(_('The selected company or branch is not allowed.'))
-        if stores and allowed and not stores & allowed:
+        if require_sales and not branch._permitted_sales_stores(session.profile_id):
             raise AccessError(_('The selected company or branch is not allowed.'))
         return branch
 

@@ -90,14 +90,17 @@ class ChatterAPI(models.AbstractModel):
         if not isinstance(query, str) or len(query) > 200:
             raise ValidationError(_('Invalid contact search.'))
         branch = self._branch_scope(session, self.env['ab_crm_branch'].browse(branch_id).exists(), require_sales=True)
-        stores = branch.replica_id.allowed_sales_store_ids.filtered(lambda store: store.active and store.allow_sale)
-        if session.profile_id.pos_allowed_store_ids:
-            stores &= session.profile_id.pos_allowed_store_ids
-        for store in stores:
-            store.check_access('read')
+        stores = branch._permitted_sales_stores(session.profile_id)
         result = {'customers': [], 'stores': [{'id': store.id, 'name': store.name} for store in stores]}
         if not query.strip():
             return result
+        store = stores.filtered(lambda record: record.id == store_id) if store_id else stores.browse()
+        if store_id and not store:
+            raise AccessError(_('The selected company or branch is not allowed.'))
+        if not store and len(stores) == 1:
+            store = stores
+        if not store:
+            return dict(result, message=_('Select a store before looking up a customer.'))
         phone = display_phone(normalized_phone(query, session.company_id.country_id.code), session.company_id.country_id.code)
         domain = [('active', '=', True), '|', ('customer_search', 'ilike', query.strip()),
                   ('customer_search', 'ilike', phone or query.strip())]
@@ -105,11 +108,6 @@ class ChatterAPI(models.AbstractModel):
         if customers or not lookup:
             result['customers'] = [self.env['ab_sales_pos_api']._customer_payload(c) for c in customers]
             return result
-        store = stores.filtered(lambda record: record.id == store_id) if store_id else branch.intake_store_id & stores
-        if store_id and not store:
-            raise AccessError(_('The selected company or branch is not allowed.'))
-        if not store and len(stores) == 1:
-            store = stores
         response = self.env['ab_sales_pos_api'].pos_customer_lookup(phone=phone, store_id=store.id)
         customer = response.get('customer')
         if customer:
@@ -182,7 +180,7 @@ class ChatterAPI(models.AbstractModel):
         if pos.employee_id != session.employee_id or pos.service_user_id != self.env.user:
             raise AccessError(_('Sign in with the employee who opened Create order.'))
         target = self.env['ab_store'].browse(store_id or pos.store_id.id)
-        if target not in contact.branch_id.replica_id.allowed_sales_store_ids:
+        if target not in contact.branch_id._permitted_sales_stores(session.profile_id):
             raise AccessError(_('The selected company or branch is not allowed.'))
         return session, handoff, contact, target
 
@@ -234,7 +232,7 @@ class ChatterAPI(models.AbstractModel):
             ('pos_client_token', '=', draft_token), ('user_id', '=', self.env.uid),
             ('employee_id', '=', session.employee_id.id),
         ], limit=1)
-        if not draft or draft.store_id not in contact.branch_id.replica_id.allowed_sales_store_ids:
+        if not draft or draft.store_id not in contact.branch_id._permitted_sales_stores(session.profile_id):
             raise AccessError(_('Invalid POS draft.'))
         self._handoff_scope(token, handoff_id, pos_token, draft.store_id.id)
         data = draft.bill_json or {}
