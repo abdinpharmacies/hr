@@ -167,8 +167,8 @@ class CentralSync(http.Controller):
                             result['balance_version'] = [lock.revision, str(fields.Date.context_today(store))]
                     return request.make_json_response(dict(result, store=store.code, origin=origin))
                 if action == 'snapshot':
-                    if store.sudo().live_replica_id:
-                        raise AccessError('Live stock requires an upgraded branch')
+                    if store.live_replica_id and (store.live_replica_id != replica or store.native_ledger_origin != origin):
+                        raise AccessError('Store unavailable')
                     # Each page sees one committed ledger and journal in Odoo's repeatable-read transaction.
                     result = Journal._central_stock_snapshot(
                         store, origin, payload.get('after', 0), payload.get('codes'),

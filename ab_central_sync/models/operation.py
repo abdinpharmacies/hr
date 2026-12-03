@@ -118,7 +118,7 @@ class CentralOperation(models.Model):
             WITH quantities AS (
                 SELECT source_id, sum(qty) FILTER (WHERE status = 'saved') AS physical
                   FROM ab_inventory
-                 WHERE store_id = %(store)s AND native_source_unit_id IS NOT NULL
+                 WHERE store_id = %(store)s AND (%(live)s OR native_source_unit_id IS NOT NULL)
                  GROUP BY source_id
             ), sources AS (
                 SELECT s.id, q.physical, s.product_id, s.uom_id, s.basis_box_factor,
@@ -134,7 +134,7 @@ class CentralOperation(models.Model):
                   LEFT JOIN ab_store_native_package pack ON pack.product_id = p.id AND pack.store_id = %(store)s
                  WHERE p.id IN (SELECT product_id FROM sources)
             ), units AS (
-                SELECT id, category_id, active, factor, uom_type FROM ab_product_uom
+                SELECT id, category_id, active, factor, uom_type, name FROM ab_product_uom
                  WHERE category_id IN (SELECT uom_category_id FROM products)
                     OR id IN (SELECT uom_id FROM products)
             ), taxes AS (
@@ -146,7 +146,7 @@ class CentralOperation(models.Model):
                    (SELECT md5(json_agg(p ORDER BY p.id)::text) FROM products p),
                    (SELECT md5(json_agg(u ORDER BY u.id)::text) FROM units u),
                    (SELECT md5(json_agg(t ORDER BY t.source_id, t.id)::text) FROM taxes t)
-        """, {'store': store.id})
+        """, {'store': store.id, 'live': bool(store.sudo().live_replica_id)})
         stock_inputs = self.env.cr.fetchone()
         return digest(['staged-v2', self.env.cr.dbname, origin, store.code,
                        str(fields.Date.context_today(self)), revision, watermark, accepted, stock_inputs])
@@ -163,7 +163,7 @@ class CentralOperation(models.Model):
         staged = bool(store.sudo().native_ledger_origin)
         # Global ledgers previously advanced their counter on each snapshot read.
         # Reserve revision one for their initial empty state, before the first posting.
-        revision = lock.revision if staged else (lock.revision or 0) + 1
+        revision = max(1, lock.revision or 0) if staged else (lock.revision or 0) + 1
         watermark = store.sudo().native_ledger_start_serial if staged else 0
         accepted_serials = operations.mapped('serial')
         for serial in accepted_serials:
@@ -178,18 +178,22 @@ class CentralOperation(models.Model):
             token = self._staged_snapshot_token(store, origin, revision, watermark, sparse)
             if after == 0 and token == previous:
                 return {'unchanged': True, 'snapshot_token': token, 'origin': origin, 'store': store.code}
-        if staged:
-            self.env.cr.execute('''SELECT DISTINCT s.product_id FROM ab_inventory i JOIN ab_product_source s
-                               ON s.id=i.source_id WHERE i.store_id=%s AND i.native_source_unit_id IS NOT NULL''', (store.id,))
-            product_ids = [r[0] for r in self.env.cr.fetchall()]
-        else:
-            product_ids = self._global_native_stocked_ids(store)
-        domain = fields.Domain('id', '>', after) & fields.Domain('id', 'in', product_ids)
+        live = bool(store.sudo().live_replica_id)
+        domain = fields.Domain('id', '>', after)
         if codes is not None:
-            if not isinstance(codes, list) or len(codes) > 200 or any(not isinstance(code, str) for code in codes):
+            if not isinstance(codes, list) or len(codes) > 200 or any(not isinstance(c, str) for c in codes):
                 raise ValidationError(_('Invalid product snapshot request.'))
             domain &= fields.Domain('code', 'in', codes)
+        if staged and not (live and codes is not None):
+            self.env.cr.execute('''SELECT DISTINCT s.product_id FROM ab_inventory i JOIN ab_product_source s ON s.id=i.source_id
+                               WHERE i.store_id=%s AND (%s OR i.native_source_unit_id IS NOT NULL)''', (store.id, live))
+            domain &= fields.Domain('id', 'in', [row[0] for row in self.env.cr.fetchall()])
+        elif not staged:
+            domain &= fields.Domain('id', 'in', self._global_native_stocked_ids(store))
         products = self.env['ab_product'].with_context(active_test=False).search(domain, order='id', limit=501)
+        if live and codes is not None and (set(products.mapped('code')) != set(codes)
+                or any(not p.active or p.is_service for p in products)):
+            raise ValidationError(_('Synchronize the product catalog before stock snapshots.'))
         rows = []
         page = products[:500]
         stock_products = page.filtered(lambda product: product.active and not product.is_service)
@@ -204,6 +208,7 @@ class CentralOperation(models.Model):
                          'default_price': product.default_price, 'batches': batches})
             if opening is not None:
                 rows[-1]['opening_physical'] = opening.get(product.code, {})
+            if opening is not None or (live and product in stock_products):
                 rows[-1]['selling_units'] = product._rollout_unit_signature()
         return {'version': 2, 'stock_basis': 'product_uom_reference', 'origin': origin, 'store': store.code, 'revision': revision,
                 'watermark': watermark, 'accepted_serials': sparse, 'snapshot_token': token, 'at': fields.Datetime.to_string(fields.Datetime.now()),
