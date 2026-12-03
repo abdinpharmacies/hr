@@ -5,7 +5,7 @@
                position="after">
             <t t-if="isUnavailableLine(line)">
                 <div class="mt-2 d-flex flex-column gap-1 ab_pos_line_unavailable_reason_panel">
-                    <select class="form-select form-select-sm ab_pos_line_unavailable_reason_select"
+                    <select required="required" class="form-select form-select-sm ab_pos_line_unavailable_reason_select"
                             t-att-value="line.unavailable_reason || ''"
                             t-att-disabled="!billEditable(currentBill)" t-on-change="(ev) => updateLineUnavailableReason(line, ev.target.value)">
                         <option class="ab_pos_line_unavailable_reason_option_placeholder" value="">Select unavailable reason...</option>
@@ -17,7 +17,7 @@
                         <option class="ab_pos_line_unavailable_reason_option_other" value="other">Other (please explain)</option>
                     </select>
                     <t t-if="(line.unavailable_reason || '') === 'other'">
-                        <input class="form-control form-control-sm ab_pos_line_unavailable_reason_other_input"
+                        <input required="required" pattern=".*\S.*" class="form-control form-control-sm ab_pos_line_unavailable_reason_other_input"
                                type="text"
                                placeholder="Required details..."
                                t-att-value="line.unavailable_reason_other || ''"

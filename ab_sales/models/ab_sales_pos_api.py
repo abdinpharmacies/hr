@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 
+import math
+
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 
@@ -479,47 +481,29 @@ class AbSalesPosApi(models.TransientModel):
             payload = {}
         rows = payload.get("data") or []
 
-        price_qty = {}
+        catalog = float(product.default_price or 0.0)
+        quantities = {catalog: 0.0}
+        today = fields.Date.to_string(fields.Date.context_today(self))
         for row in rows:
             if not isinstance(row, dict):
                 continue
-            price = row.get("price")
-            qty = row.get("qty") or 0.0
-            if price is None:
+            expiry = str(row.get("exp_date") or "")[:10]
+            if len(expiry) == 10 and expiry < today:
                 continue
             try:
-                price = float(price)
-                qty = float(qty or 0.0)
-            except Exception:
+                price = round(float(row["price"]), 8)
+                qty = float(row["qty"])
+            except (KeyError, TypeError, ValueError):
                 continue
-            if qty < 0.01:
-                continue
-            price_qty[price] = price_qty.get(price, 0.0) + qty
+            if qty > 0 and math.isfinite(qty) and math.isfinite(price):
+                quantities[price] = quantities.get(price, 0.0) + qty
 
-        default_price = float(product.default_price or 0.0)
-        default_qty = price_qty.pop(default_price, 0.0) if price_qty else 0.0
-
-        items = [{
-            "price": default_price,
-            "qty": default_qty,
-            "is_default": True,
-            "badge_key": "default",
-        }]
-
-        for price in sorted(price_qty.keys()):
-            items.append({
-                "price": price,
-                "qty": price_qty[price],
-                "is_default": False,
-                "badge_key": "price-%s" % price,
-            })
-
-        if not product.is_priced and items:
-            highest_price = max(float(item.get("price") or 0.0) for item in items)
-            for item in items:
-                item["price"] = highest_price
-
-        return items
+        if not product._pos_uses_batch_prices():
+            return [{"price": max(quantities), "qty": sum(quantities.values()),
+                     "is_default": True, "badge_key": "default"}]
+        return [{"price": price, "qty": quantities[price], "is_default": price == catalog,
+                 "badge_key": "default" if price == catalog else "price-%s" % price}
+                for price in [catalog, *sorted(quantities.keys() - {catalog})]]
 
     @api.model
     def _pos_fill_inventory_json_for_price_validation(self, header, vals):
@@ -535,7 +519,7 @@ class AbSalesPosApi(models.TransientModel):
             "inventory_json": {},
         }
         line = self.env["ab_sales_line"].new(line_vals)
-        if line.product_id.is_priced and line._sell_price_matches_price_badges():
+        if line.product_id._pos_uses_batch_prices() and line._sell_price_matches_price_badges():
             return vals
 
         line._recompute_inventory_json()

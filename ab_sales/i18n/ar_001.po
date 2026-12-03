@@ -5265,3 +5265,9 @@ msgstr ""
 #: model:res.groups,name:ab_sales.group_purchase_receiver
 msgid "Confirm Stock Shortages"
 msgstr "تأكيد صرف عجز المخزون"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/zz_pos_unavailable_reason_patch.js:0
+msgid "Stock or pricing changed. Review the bill and submit again."
+msgstr "تغيّر الرصيد أو سعر البيع. راجع الفاتورة ثم أعد إرسالها."

@@ -74,13 +74,27 @@ class TestPosPriceBadges(TransactionCase):
             },
         })
 
-    def test_unpriced_product_shows_all_badges_with_highest_price(self):
+    def test_unpriced_product_combines_stock_at_highest_price(self):
         product = self._create_product("POS-HIGH-ONLY", 10.0, False)
         items = self.env["ab_sales_pos_api"].sudo()._available_prices_list(self._price_line(product))
 
-        self.assertEqual(len(items), 4)
-        self.assertEqual([item["price"] for item in items], [15.0, 15.0, 15.0, 15.0])
-        self.assertEqual([item["qty"] for item in items], [0.0, 5.0, 3.0, 2.0])
+        self.assertEqual(len(items), 1)
+        self.assertEqual([item["price"] for item in items], [15.0])
+        self.assertEqual([item["qty"] for item in items], [10.0])
+
+    def test_catalog_price_with_zero_price_stock_and_expired_batches(self):
+        product = self.env["ab_product"].new({"default_price": 14.5, "is_priced": False})
+        inventory = {"data": [
+            {"price": 0, "qty": 20},
+            {"price": 30, "qty": 10, "exp_date": "2000-01-01"},
+            {"price": 40, "qty": 0},
+        ]}
+        prices = self.env["ab_sales_pos_api"]._available_prices_from_inventory
+        self.assertEqual([(row["price"], row["qty"]) for row in prices(product, inventory)], [(14.5, 20)])
+        product.is_priced = True
+        inventory["data"].append({"price": 25, "qty": 0.005})
+        self.assertEqual([(row["price"], row["qty"]) for row in prices(product, inventory)],
+                         [(14.5, 0), (0, 20), (25, 0.005)])
 
     def test_priced_product_keeps_all_available_prices(self):
         product = self._create_product("POS-ALL-PRICES", 10.0, True)
