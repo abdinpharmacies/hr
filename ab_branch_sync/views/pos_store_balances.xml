@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="pos_store_balances">
+        <p t-if="service">This service has no stock balance.</p>
+        <table t-else="" class="table table-sm align-middle">
+            <thead><tr><th>Store</th><th class="text-end"><span>Available</span> <small t-out="unit"/></th></tr></thead>
+            <tbody>
+                <tr t-foreach="rows" t-as="row">
+                    <td><span t-out="row['code']"/> · <span t-out="row['name']"/></td>
+                    <td t-if="row['qty'] is None" class="text-end text-muted">Unavailable</td>
+                    <td t-else="" class="text-end" t-out="row['qty']" t-options="{'widget': 'float', 'precision': 8, 'min_precision': 1}"/>
+                </tr>
+            </tbody>
+        </table>
+    </template>
+</odoo>

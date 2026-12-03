@@ -2,6 +2,7 @@
 
 import {Component, onWillDestroy, useEffect, useState} from "@odoo/owl";
 import {registry} from "@web/core/registry";
+import {StoreBalancesDialog} from "./store_balances_dialog";
 import {useService} from "@web/core/utils/hooks";
 import {_t} from "@web/core/l10n/translation";
 import "@ab_sales/pos/pos_action";
@@ -149,6 +150,14 @@ const PosAction = registry.category("actions").get("ab_sales.pos");
 
 export class BranchSyncPosAction extends PosAction {
     static components = {...PosAction.components, BranchCentralStatus};
+
+    openStoresBalance(product) {
+        const storeId = this.currentBill?.header?.store_id;
+        if (!product?.id || !storeId) return;
+        this.dialog.add(StoreBalancesDialog, {
+            storeId, productId: product.id, sessionToken: this._posDraftSessionToken(),
+        });
+    }
 
     async abBranchSyncPrepareSelection(storeId, generation) {
         try {

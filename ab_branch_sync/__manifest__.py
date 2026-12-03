@@ -17,6 +17,8 @@
      'ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml',
      'ab_branch_sync/static/src/pos/shortage_dialog.js',
      'ab_branch_sync/static/src/pos/shortage_dialog.xml',
+     'ab_branch_sync/static/src/pos/store_balances_dialog.js',
+     'ab_branch_sync/static/src/pos/store_balances_dialog.xml',
      'ab_branch_sync/static/src/pos/central_status.js',
      'ab_branch_sync/static/src/pos/submission_balance.js',
      'ab_branch_sync/static/src/pos/central_status.xml',
@@ -27,5 +29,6 @@
           'security/record_rules.xml',
           'views/operations.xml',
           'views/enrollment.xml',
+          'views/pos_store_balances.xml',
           'data/cron.xml'],
  'installable': True}

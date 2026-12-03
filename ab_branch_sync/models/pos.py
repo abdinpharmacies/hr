@@ -1,10 +1,11 @@
 """Store-scoped synchronization for the branch POS status tag."""
 import json
+import math
 
 import requests
 
 from odoo import api, fields, models, _
-from odoo.exceptions import ConcurrencyError, LockError, ValidationError
+from odoo.exceptions import AccessError, ConcurrencyError, LockError, ValidationError
 
 
 class BranchSyncPOS(models.TransientModel):
@@ -23,6 +24,50 @@ class BranchSyncPOS(models.TransientModel):
             if not header.get('pos_client_token') or not self.env['ab_branch_sync_operation']._uses_central(store):
                 raise
             raise ConcurrencyError(str(error)) from error
+
+    @api.model
+    def pos_product_store_balances(self, store_id, product_id, session_token=False):
+        backend = self.env['ab_sales_backend']
+        selected = backend._check_branch_store_access(store_id)
+        sessions = self.env['ab_employee_access_sales_pos_api']
+        sessions._check_service_user(selected)
+        session = backend._check_employee_session(selected, 'allow_pos_screen', token=session_token)
+        permitted = sessions._available_stores_for_profile(session._get_pos_profile())
+        assigned = self.env['ab_replica_db'].get_current_from_config()._sync_stores() & permitted
+        if selected not in assigned:
+            raise AccessError(_('This store is unavailable for native sales.'))
+        product = self.env['ab_product'].browse(product_id).exists()
+        if not product:
+            raise ValidationError(_('Select an existing product.'))
+        product.ensure_one()
+        product.check_access('read')
+        report = {'product': product.display_name, 'unit': product.uom_id.name, 'rows': [], 'service': product.is_service}
+        if product.is_service:
+            return report
+        result = self.env['ab_branch_sync_operation']._live_request(selected, 'store_balances', [product.code])
+        if result.get('product') != product.code or not result.get('found'):
+            raise ValidationError(_('Synchronize the product catalog before selling these items.'))
+        if result.get('units') != product._rollout_unit_signature():
+            raise ValidationError(_('Synchronize the selling units for %s with central.', product.code))
+        rows = result.get('rows')
+        if not isinstance(rows, list):
+            raise ValidationError(_('Invalid central connection response.'))
+        assigned_codes = set(assigned.mapped('code'))
+        seen = set()
+        for row in rows:
+            if not isinstance(row, dict) or not isinstance(row.get('code'), str) or not isinstance(row.get('name'), str):
+                raise ValidationError(_('Invalid central connection response.'))
+            code = row['code']
+            qty = row.get('qty')
+            if (not code or code in seen or 'qty' not in row or
+                    (qty is not None and (type(qty) not in (int, float) or not math.isfinite(qty) or qty < 0))):
+                raise ValidationError(_('Invalid central connection response.'))
+            seen.add(code)
+            report['rows'].append({'code': code, 'name': row['name'], 'qty': qty,
+                                   'assigned': code in assigned_codes, 'current': code == selected.code})
+        if selected.code not in seen:
+            raise ValidationError(_('Invalid central connection response.'))
+        return report
 
     @api.model
     def pos_central_prepare(self, store_id):
@@ -139,3 +184,22 @@ class BranchSyncPOS(models.TransientModel):
                 ['queued', 'uncertain', 'retryable']), limit=1):
             result['message'] = _('Connected to central. Inventory updates are still pending.')
         return result
+
+
+class BranchProductBalanceWizard(models.TransientModel):
+    _inherit = 'ab_product_balance_wizard'
+
+    @api.depends('product_id')
+    @api.depends_context('branch_balance_store_id', 'pos_hr_session_token', 'uid', 'lang')
+    def _compute_balance_html(self):
+        if 'branch_balance_store_id' not in self.env.context:
+            return super()._compute_balance_html()
+
+        for wizard in self:
+            if not wizard.product_id:
+                wizard.balance_html = False
+                continue
+            report = self.env['ab_sales_pos_api'].pos_product_store_balances(
+                self.env.context['branch_balance_store_id'], wizard.product_id.id,
+                self.env.context.get('pos_hr_session_token'))
+            wizard.balance_html = self.env['ir.qweb']._render('ab_branch_sync.pos_store_balances', report)
