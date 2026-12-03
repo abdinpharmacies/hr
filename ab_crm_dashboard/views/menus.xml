@@ -1,0 +1,7 @@
+<odoo>
+    <record id="action_overview" model="ir.actions.client">
+        <field name="name">Overview</field>
+        <field name="tag">ab_crm_dashboard.overview</field>
+    </record>
+    <menuitem id="menu_overview" name="Overview" parent="ab_crm_core.menu_root" action="action_overview" sequence="0" groups="ab_crm_sales_workspace.group_agent,ab_crm_core.group_manager,base.group_system"/>
+</odoo>

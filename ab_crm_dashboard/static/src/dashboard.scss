@@ -1,0 +1,36 @@
+.ab_crm_dashboard {
+    overflow: auto;
+    height: 100%;
+    padding: 24px;
+    background: var(--o-view-background-color, #f8f9fa);
+    .ab_dashboard_header { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-block-end: 20px; flex-wrap: wrap; }
+    h1 { font-size: 24px; margin: 0; }
+    h2 { font-size: 17px; margin-block-end: 16px; }
+    .ab_dashboard_filters { display: flex; gap: 16px; flex-wrap: wrap; margin-block-end: 20px; label { min-width: 160px; } }
+    .ab_dashboard_metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .ab_dashboard_card { border: 1px solid var(--border-color, #dee2e6); border-radius: 12px; background: var(--o-view-background-color, white); padding: 20px; min-width: 0; }
+    .ab_metric { text-align: start; color: inherit; display: flex; flex-direction: column; gap: 12px; strong { font-size: 32px; line-height: 1.2; } &:hover { border-color: var(--primary, #71639e); } }
+    .ab_failed strong { color: var(--danger, #b42318); }
+    .ab_uncertain strong { color: #946200; }
+    .ab_dashboard_note { margin-block: 16px; }
+    .ab_dashboard_sections { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+    .ab_dashboard_chart { max-height: 320px; overflow: auto; }
+    .ab_chart_row { display: flex; align-items: center; gap: 12px; padding-block: 8px; width: 100%; border: 0; background: transparent; color: inherit; text-align: start; > span:first-child { min-width: 90px; } > span:last-child { min-width: 60px; text-align: end; } }
+    .ab_chart_track { flex: 1; background: rgba(113, 99, 158, .08); border-radius: 4px; height: 12px; overflow: hidden; }
+    .ab_chart_fill { display: block; height: 100%; background: var(--primary, #71639e); }
+    button:focus-visible { outline: 3px solid var(--primary, #71639e); outline-offset: 3px; }
+    @media (max-width: 900px) { .ab_dashboard_metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ab_dashboard_sections { grid-template-columns: 1fr; } }
+    @media (max-width: 480px) { padding: 12px; .ab_dashboard_filters label { width: 100%; } .ab_dashboard_card { padding: 14px; } }
+}
+.ab_crm_dashboard .ab_dashboard_row, .ab_dashboard_drawer .ab_dashboard_row {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; padding-block: 12px;
+    border-bottom: 1px solid var(--border-color, #dee2e6); margin-block-end: 12px;
+    p { width: 100%; overflow-wrap: anywhere; margin: 0; }
+    time { color: var(--secondary, #6c757d); font-size: 12px; }
+    button { overflow-wrap: anywhere; }
+}
+.o_dialog:has(.ab_dashboard_drawer) .modal-dialog {
+    margin-block: 0; margin-inline-start: auto; margin-inline-end: 0; height: 100%;
+    width: 100%; max-width: 640px;
+    .modal-content { min-height: 100%; border-radius: 0; }
+}

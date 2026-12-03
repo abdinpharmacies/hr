@@ -1,0 +1,75 @@
+<templates xml:space="preserve">
+    <t t-name="ab_crm_dashboard.Overview">
+        <div class="ab_crm_dashboard" t-att-aria-busy="state.loading ? 'true' : 'false'">
+            <header class="ab_dashboard_header">
+                <h1>Overview</h1>
+                <div class="d-flex align-items-center gap-3">
+                    <span t-if="state.data" class="text-muted"><t t-if="state.error">Last successful update</t><t t-else="">Updated</t> <t t-esc="timestamp(state.data.updated_at)"/></span>
+                    <button class="btn btn-primary" t-on-click="refresh" t-att-disabled="state.loading">Refresh</button>
+                </div>
+            </header>
+            <div class="ab_dashboard_filters">
+                <label>Date range<select class="form-select" t-att-value="state.filters.range" t-on-change="ev => this.changeFilter('range', ev)"><option value="1">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="custom">Custom</option></select></label>
+                <t t-if="state.filters.range === 'custom'">
+                    <label>From<input type="date" class="form-control" t-att-value="state.filters.start" t-on-change="ev => this.changeFilter('start', ev)"/></label>
+                    <label>To<input type="date" class="form-control" t-att-value="state.filters.end" t-on-change="ev => this.changeFilter('end', ev)"/></label>
+                </t>
+                <label>Branch<select class="form-select" t-att-value="state.filters.branch_id || ''" t-on-change="ev => this.changeFilter('branch_id', ev)"><option value="">All authorized branches</option><option t-foreach="state.data?.branches || []" t-as="branch" t-key="branch.id" t-att-value="branch.id" t-esc="branch.name"/></select></label>
+                <label>Channel<select class="form-select" t-att-value="state.filters.channel_id || ''" t-on-change="ev => this.changeFilter('channel_id', ev)"><option value="">All channels</option><option t-foreach="state.data?.channels || []" t-as="channel" t-key="channel.id" t-att-value="channel.id" t-esc="channel.name"/></select></label>
+            </div>
+            <div t-if="state.error" class="alert alert-warning" role="alert">Could not refresh the overview. Previous results may be out of date. <button class="btn btn-link" t-on-click="refresh" t-att-disabled="state.loading">Retry</button></div>
+            <p t-if="state.loading" role="status">Loading overview…</p>
+            <t t-if="state.data">
+                <section class="ab_dashboard_metrics" aria-label="Overview metrics">
+                    <button t-foreach="metricKeys" t-as="metric" t-key="metric" t-att-class="'ab_dashboard_card ab_metric ' + (metric === 'failed' ? 'ab_failed' : metric === 'uncertain' ? 'ab_uncertain' : '')" t-on-click="() => this.details(metric)">
+                        <span t-esc="labels[metric]"/><strong t-esc="state.data.metrics[metric]"/>
+                    </button>
+                </section>
+                <p class="text-muted ab_dashboard_note">Outgoing counts do not confirm delivery. Delivery issues show current state regardless of date range.</p>
+                <div class="ab_dashboard_sections">
+                    <section class="ab_dashboard_card"><h2>Message activity over time</h2>
+                        <p class="text-muted">Incoming and outgoing messages by local calendar day.</p>
+                        <div class="ab_dashboard_chart">
+                            <button t-foreach="state.data.days" t-as="day" t-key="day.day" class="ab_chart_row" t-att-aria-label="daySummary(day)" t-on-click="() => this.details('messages', {day: day.day})">
+                                <span t-esc="day.day"/><span class="ab_chart_track" aria-hidden="true"><span class="ab_chart_fill" t-att-style="'width:' + (100 * (day.incoming + day.outgoing) / maxDay) + '%'"/></span><span><t t-esc="day.incoming"/> / <t t-esc="day.outgoing"/></span>
+                            </button>
+                        </div>
+                    </section>
+                    <section class="ab_dashboard_card"><h2>Activity by channel</h2>
+                        <p t-if="!state.data.providers.length" class="text-muted">No activity in this period.</p>
+                        <button t-foreach="state.data.providers" t-as="item" t-key="item.provider" class="ab_chart_row" t-on-click="() => this.details('messages', {provider: item.provider})">
+                            <span t-esc="providerLabel(item.provider)"/><span class="ab_chart_track" aria-hidden="true"><span class="ab_chart_fill" t-att-style="'width:' + (100 * item.count / maxProvider) + '%'"/></span><span t-esc="item.count"/>
+                        </button>
+                    </section>
+                    <section class="ab_dashboard_card"><h2>Delivery attention queue</h2>
+                        <p t-if="!state.data.attention.length" class="text-muted">No current delivery issues.</p>
+                        <div t-foreach="state.data.attention" t-as="row" t-key="row.key" class="ab_dashboard_row">
+                            <button class="btn btn-link text-start p-0" t-on-click="() => this.open(row)" t-att-disabled="!row.can_open" t-esc="row.label"/>
+                            <span t-if="row.status === 'failed'" class="text-danger">Failed</span><span t-else="" class="text-warning">Uncertain</span>
+                            <p t-esc="row.body"/>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2"><button class="btn btn-outline-secondary" t-on-click="() => this.details('failed')">All failed deliveries</button><button class="btn btn-outline-secondary" t-on-click="() => this.details('uncertain')">All uncertain deliveries</button></div>
+                    </section>
+                    <section class="ab_dashboard_card"><h2>Recent website orders</h2>
+                        <p t-if="!state.data.orders.length" class="text-muted">No website orders in this period.</p>
+                        <div t-foreach="state.data.orders" t-as="row" t-key="row.key" class="ab_dashboard_row"><button class="btn btn-link text-start p-0" t-on-click="() => this.open(row)" t-att-disabled="!row.can_open" t-esc="row.label"/><time t-esc="timestamp(row.timestamp)"/></div>
+                        <button class="btn btn-outline-secondary" t-on-click="() => this.details('orders')">All website orders</button>
+                    </section>
+                </div>
+            </t>
+        </div>
+    </t>
+    <t t-name="ab_crm_dashboard.Details">
+        <Dialog title="props.title" size="'lg'" contentClass="'ab_dashboard_drawer'">
+            <p class="text-muted">Opening Sales Chatter may require your employee PIN.</p>
+            <div t-if="state.error" role="alert" class="alert alert-warning">Could not load details. <button class="btn btn-link" t-on-click="load">Retry</button></div>
+            <p t-if="state.loading" role="status">Loading details…</p>
+            <p t-if="!state.loading &amp;&amp; !state.error &amp;&amp; !state.rows.length">No records found.</p>
+            <div t-foreach="state.rows" t-as="row" t-key="row.key" class="ab_dashboard_row">
+                <button class="btn btn-link text-start p-0" t-on-click="() => this.open(row)" t-att-disabled="!row.can_open" t-esc="row.label"/>
+                <span t-esc="providerLabel(row.provider)"/><time t-esc="timestamp(row.timestamp)"/><p t-esc="row.body"/>
+            </div>
+            <t t-set-slot="footer"><button t-if="state.next !== false" class="btn btn-primary" t-att-disabled="state.loading" t-on-click="load">Load more</button><button class="btn btn-secondary" t-on-click="props.close">Close</button></t>
+        </Dialog>
+    </t>
+</templates>
