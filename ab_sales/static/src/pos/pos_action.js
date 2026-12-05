@@ -13,6 +13,8 @@ import {ABMany2one} from "@ab_widgets/ab_many2one";
 import {bindPrinterActions, printerStateDefaults} from "./pos_printer";
 import {AbSalesPosBarcodeLinkDialog} from "./pos_barcode_link";
 import {refreshPosBalances} from "./pos_balance_refresh";
+import {PurchaseReceiptTag} from "./purchase_receipt_dialog";
+import {ShortageTag} from "./shortage_dialog";
 
 const CACHE_PREFIX = "ab_sales_pos_cache_v1";
 const DEFAULT_QTY = "1";
@@ -912,6 +914,7 @@ class AbSalesPosAllInvoicesDialog extends Component {
 class AbSalesPosAction extends Component {
     static template = "ab_sales.PosAction";
     static components = {
+        PurchaseReceiptTag, ShortageTag,
         Dialog,
         ABMany2one,
         AbSalesPosSubmitDialog,
@@ -919,6 +922,14 @@ class AbSalesPosAction extends Component {
         AbSalesPosBarcodeLinkDialog,
         AbSalesPosAllInvoicesDialog,
     };
+
+    get showSalesOnlineTags() { return true; }
+
+    refreshAfterOnlineConfirmation() {
+        if (!this.currentBill) return;
+        this.scheduleLinePosBalanceRefresh(this.currentBill);
+        return this.searchProducts((this.state.productQuery || "").trim());
+    }
 
     setup() {
         this.orm = useService("orm");

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_sales.ShortageTag">
+        <button t-if="state.access" type="button" class="ab_sales_online_status badge rounded-pill border border-primary text-primary bg-white"
+                t-on-click.stop="openShortages" t-on-pointerdown.stop="() => {}">Sold Without Stock
+            <span t-if="state.count != null" class="ms-1 text-danger fw-bold" aria-live="polite" t-esc="state.count"/>
+        </button>
+    </t>
+    <t t-name="ab_sales.ShortageDialog">
+        <Dialog title="title" size="'lg'">
+            <div t-if="state.error" class="alert alert-warning" role="alert" t-esc="state.error"/>
+            <div t-if="state.busy" role="status">Contacting central…</div>
+            <t t-if="row">
+                <dl class="row">
+                    <dt class="col-4">Branch bill / line</dt><dd class="col-8"><t t-esc="row.bill"/> / <t t-esc="row.line"/></dd>
+                    <dt class="col-4">Product</dt><dd class="col-8" t-esc="row.product"/>
+                    <dt class="col-4">Sale price</dt><dd class="col-8" t-esc="row.price"/>
+                    <dt class="col-4">Outstanding</dt><dd class="col-8"><t t-esc="row.outstanding"/> <t t-esc="row.unit"/></dd>
+                    <dt class="col-4">Reason</dt><dd class="col-8"><t t-esc="row.reason"/> <t t-esc="row.details || ''"/></dd>
+                </dl>
+                <table class="table table-sm"><thead><tr><th>Batch</th><th>Expiry</th><th>Sale price</th><th>Available</th></tr></thead>
+                    <tbody><tr t-foreach="row.batches" t-as="batch" t-key="batch.id"><td t-esc="batch.name"/><td t-esc="batch.expiry"/>
+                        <td t-esc="batch.price"/><td t-esc="batch.available"/></tr></tbody>
+                </table>
+                <p t-if="!row.batches.length">No eligible stock at this branch.</p>
+                <fieldset t-elif="state.page.can_confirm" t-att-disabled="state.busy || !!state.pending" class="d-grid gap-2">
+                    <label>Verified batch<select class="form-select" t-on-change="ev => state.source = ev.target.value"><option value="">Select a batch</option>
+                        <option t-foreach="row.batches" t-as="batch" t-key="batch.id" t-att-value="batch.id" t-att-selected="state.source === batch.id.toString()" t-esc="batch.name"/></select></label>
+                    <label>Quantity to issue (<t t-esc="row.unit"/>)<input class="form-control" type="number" min="0" step="any" t-model="state.quantity"/></label>
+                    <label>Physical verification<input class="form-control" maxlength="1000" t-model="state.note"/></label>
+                </fieldset>
+            </t>
+            <p t-elif="state.page">No outstanding shortages for this branch.</p>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-secondary" aria-label="Previous shortage" t-att-disabled="state.busy || state.pending || !(state.page?.pending_count > 1)" t-on-click="() => this.load('previous')"><i class="oi oi-chevron-left"/></button>
+                <button type="button" class="btn btn-secondary" aria-label="Next shortage" t-att-disabled="state.busy || state.pending || !(state.page?.pending_count > 1)" t-on-click="() => this.load('next')"><i class="oi oi-chevron-right"/></button>
+                <button type="button" class="btn btn-link" t-att-disabled="state.busy || state.pending" t-on-click="() => this.load('refresh')">Refresh</button>
+                <button t-if="row &amp;&amp; state.page.can_confirm" type="button" class="btn btn-primary"
+                    t-att-disabled="state.busy || (!state.pending &amp;&amp; (!selectedBatch || !(state.quantity > 0) || state.quantity > row.outstanding || state.quantity > selectedBatch.available || !state.note.trim()))"
+                    t-on-click="confirm"><t t-if="state.pending">Check confirmation and retry</t><t t-else="">Confirm stock issue</t></button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

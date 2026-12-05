@@ -38,3 +38,4 @@ from . import ab_sales_inventory_backend
 from . import ab_sales_per_day_backend
 from . import offline_inventory
 from . import offline_sales
+from . import purchase_receipt

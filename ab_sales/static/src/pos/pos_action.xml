@@ -5,6 +5,14 @@
             <div t-attf-class="ab_pos_window_root o_ab_sales_pos_window #{state.windowMaximized ? 'is-maximized' : ''} #{state.windowMinimized ? 'is-minimized' : ''}"
                  t-att-style="windowStyle()">
             <div class="o_ab_sales_pos_window_header ab_pos_window_header" t-on-pointerdown="onWindowDragStart">
+                <t t-if="showSalesOnlineTags &amp;&amp; currentBill?.header?.store_id">
+                    <t t-set="store" t-value="currentBill.header.store_id"/>
+                    <t t-set="employeeToken" t-value="state.abSalesHr?.session?.state === 'active' ? state.abSalesHr.session.token : ''"/>
+                    <PurchaseReceiptTag t-if="employeeToken" t-key="'receipt:' + store + ':' + employeeToken"
+                        storeId="store" sessionToken="employeeToken" onReceived.bind="refreshAfterOnlineConfirmation"/>
+                    <ShortageTag t-key="'shortage:' + store + ':' + employeeToken"
+                        storeId="store" sessionToken="employeeToken" onReceived.bind="refreshAfterOnlineConfirmation"/>
+                </t>
                 <div class="o_ab_sales_pos_window_controls ab_pos_window_controls">
                     <button class="btn btn-light btn-sm ab_pos_ctrl_btn_save"
                             type="button"

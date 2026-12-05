@@ -5174,14 +5174,6 @@ msgstr ""
 #~ msgstr "بانتظار تأكيد النظام المركزي"
 
 #. module: ab_sales
-#~ msgid "Batch"
-#~ msgstr "الدفعة"
-
-#. module: ab_sales
-#~ msgid "Bonus"
-#~ msgstr "البونص"
-
-#. module: ab_sales
 #. odoo-python
 #~ msgid "Branch synchronization is required to receive purchases."
 #~ msgstr "يجب تفعيل مزامنة الفرع لاستلام المشتريات."
@@ -5197,10 +5189,6 @@ msgstr ""
 #. module: ab_sales
 #~ msgid "Confirmed by"
 #~ msgstr "أكّد الاستلام"
-
-#. module: ab_sales
-#~ msgid "Expiry"
-#~ msgstr "تاريخ الصلاحية"
 
 #. module: ab_sales
 #~ msgid "Line"
@@ -5250,16 +5238,8 @@ msgstr ""
 #~ msgstr "تحديث فواتير الاستلام"
 
 #. module: ab_sales
-#~ msgid "Supplier"
-#~ msgstr "المورد"
-
-#. module: ab_sales
 #~ msgid "This receipt version already exists."
 #~ msgstr "هذه النسخة من مستند الاستلام موجودة بالفعل."
-
-#. module: ab_sales
-#~ msgid "Unit"
-#~ msgstr "الوحدة"
 
 #. module: ab_sales
 #: model:res.groups,name:ab_sales.group_purchase_receiver
@@ -5271,3 +5251,317 @@ msgstr "تأكيد صرف عجز المخزون"
 #: code:addons/ab_sales/static/src/pos/zz_pos_unavailable_reason_patch.js:0
 msgid "Stock or pricing changed. Review the bill and submit again."
 msgstr "تغيّر الرصيد أو سعر البيع. راجع الفاتورة ثم أعد إرسالها."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.js:0
+msgid "Approval could not be confirmed. Refresh before trying again."
+msgstr "تعذّر التأكد من الاستلام. حدّث القائمة قبل المحاولة مجددًا."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "Batch"
+msgstr "التشغيلة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Bonus"
+msgstr "البونص"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "Branch bill / line"
+msgstr "فاتورة الفرع / السطر"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/purchase_receipt.py:0
+msgid ""
+"Central could not confirm the request. Refresh the pending receipts and try "
+"again."
+msgstr ""
+"تعذّر تأكيد الطلب من المركزي. حدّث قائمة الاستلامات المعلّقة ثم حاول مجددًا."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/purchase_receipt.py:0
+msgid ""
+"Central could not confirm the shortage request. Check its status and try "
+"again."
+msgstr ""
+"تعذّر التحقق من طلب تسوية العجز على المركزي. تحقّق من حالته ثم أعد المحاولة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/purchase_receipt.py:0
+msgid ""
+"Central does not provide the native purchase receipt and shortage endpoints."
+msgstr "لا يوفر الخادم المركزي واجهات استلام المشتريات وتسوية العجز."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/purchase_receipt.py:0
+msgid "Central rejected the synchronization request."
+msgstr "رفض الخادم المركزي طلب المزامنة."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.js:0
+msgid "Check confirmation before retrying."
+msgstr "تحقّق من حالة التأكيد قبل إعادة المحاولة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/purchase_receipt.py:0
+msgid "Configure a central HTTP or HTTPS URL, database, and API key."
+msgstr ""
+"اضبط عنوان المركزي باستخدام HTTP أو HTTPS واسم قاعدة البيانات ومفتاح "
+"الاتصال."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Confirm receipt"
+msgstr "تأكيد الاستلام"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "Confirm stock issue"
+msgstr "تأكيد صرف المخزون"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "Contacting central…"
+msgstr "جارٍ الاتصال بالمركزي…"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.js:0
+msgid "Could not fetch pending receipts. Try refreshing."
+msgstr "تعذّر جلب الاستلامات المعلّقة. حاول تحديث القائمة."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.js:0
+msgid "Could not load shortages."
+msgstr "تعذّر تحميل حالات العجز."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "Expiry"
+msgstr "تاريخ الصلاحية"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/purchase_receipt.py:0
+msgid "Invalid purchase receipt response."
+msgstr "استجابة استلام المشتريات غير صالحة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/purchase_receipt.py:0
+msgid "Invalid shortage response."
+msgstr "استجابة تسوية العجز غير صالحة."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Next receipt"
+msgstr "الاستلام التالي"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "Next shortage"
+msgstr "حالة العجز التالية"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "No eligible stock at this branch."
+msgstr "لا يوجد مخزون مؤهل للصرف في هذا الفرع."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "No outstanding shortages for this branch."
+msgstr "لا توجد حالات عجز معلقة لهذا الفرع."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "No pending receipts for this branch."
+msgstr "لا توجد استلامات معلّقة لهذا الفرع."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "Outstanding"
+msgstr "العجز المتبقي"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "Physical verification"
+msgstr "تفاصيل التحقق الفعلي"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Previous receipt"
+msgstr "الاستلام السابق"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "Previous shortage"
+msgstr "حالة العجز السابقة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.js:0
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Purchase receipts"
+msgstr "استلام المشتريات"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "Quantity to issue ("
+msgstr "الكمية المراد صرفها ("
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.js:0
+msgid "Receipt approved."
+msgstr "تم تأكيد الاستلام."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "Sale price"
+msgstr "سعر البيع"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "Select a batch"
+msgstr "اختر دفعة"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/purchase_receipt.py:0
+msgid "Sign in to the POS for this branch."
+msgstr "سجّل الدخول إلى نقطة البيع لهذا الفرع."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.js:0
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "Sold Without Stock"
+msgstr "بيع بدون رصيد"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Sound for new receipts"
+msgstr "تنبيه صوتي عند وصول فواتير شراء جديدة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.js:0
+msgid "Stock issue confirmed."
+msgstr "تم تأكيد صرف المخزون."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/purchase_receipt.py:0
+msgid "Stock shortage access for this store is required."
+msgstr "يجب أن تملك صلاحية التعامل مع عجز المخزون في هذا الفرع."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Supplier"
+msgstr "المورد"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/purchase_receipt.py:0
+msgid ""
+"The branch API key belongs to a different account from the Purchase receipt "
+"API user assigned to this replica on central. Ask your administrator to "
+"match the two accounts."
+msgstr ""
+"مفتاح واجهة البرمجة في الفرع يخص حسابًا مختلفًا عن حساب استلام المشتريات "
+"المعين لهذا الفرع في النظام المركزي. اطلب من مسؤول النظام مطابقة الحسابين."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.js:0
+msgid "The invoice changed. Review the updated lines before approving."
+msgstr "تغيّرت الفاتورة. راجع البنود المحدّثة قبل تأكيد الاستلام."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.js:0
+msgid "The shortage changed. Review it again."
+msgstr "تغيّر العجز. راجعه مجدداً."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.js:0
+msgid "This receipt has already been approved."
+msgstr "سبق تأكيد هذا الاستلام."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.js:0
+msgid "This receipt is no longer pending."
+msgstr "لم يعد هذا الاستلام معلّقًا."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/offline_inventory.py:0
+#: code:addons/ab_sales/models/purchase_receipt.py:0
+msgid "This store is unavailable for native sales."
+msgstr "هذا الفرع غير متاح للمبيعات الأصلية."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Unit"
+msgstr "الوحدة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "Verified batch"
+msgstr "الدفعة التي تم التحقق منها"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/purchase_receipt.py:0
+msgid "Your POS role does not allow purchase receipt approval."
+msgstr "لا يسمح لك دورك في نقطة البيع بتأكيد استلام المشتريات."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/purchase_receipt.py:0
+msgid "Your POS role does not allow this screen."
+msgstr "لا يسمح لك دورك في نقطة البيع بفتح هذه الشاشة."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+msgid "Check confirmation and retry"
+msgstr "التحقق من التأكيد وإعادة المحاولة"
