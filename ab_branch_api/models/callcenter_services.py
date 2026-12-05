@@ -235,7 +235,7 @@ class CallcenterServices(models.AbstractModel):
                     source_domain, _ = ui._bill_wizard_domain(customer_query=args['customer_query'])
                     sources = self.env['ab_sales_header'].search(fields.Domain(source_domain)
                         & fields.Domain('store_id', '=', store.id))
-                    domain = list(fields.Domain(domain) & fields.Domain('origin_header_id', 'in', sources.mapped('eplus_serial')))
+                    domain = list(fields.Domain(domain) & fields.Domain('origin_header_id', 'in', sources.ids))
                 statuses = [filters['status']] if filters.get('status') in ('prepending', 'pending', 'saved') else ['prepending', 'pending', 'saved']
                 domain = [('status', 'in', statuses) if isinstance(term, (tuple, list)) and term[0] == 'status' else term for term in domain]
                 records = self.env[model].search(fields.Domain(domain) & fields.Domain('store_id', '=', store.id)

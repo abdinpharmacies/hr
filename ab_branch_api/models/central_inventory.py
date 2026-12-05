@@ -113,10 +113,10 @@ class CentralInventoryAPI(models.AbstractModel):
         header = self.env['ab_sales_return_header'].browse(operation.record_id).exists()
         if header:
             header.check_access('write')
-            if header.native_origin_id != sale or header.store_id != store or not header.is_callcenter_order:
+            if header.origin_header_id != sale.id or header.store_id != store or not header.is_callcenter_order:
                 raise AccessError(_('Return invoice does not match the request.'))
         else:
-            header = self.env['ab_sales_return_header']._create_callcenter_order({'store_id': store.id, 'native_origin_id': sale.id})
+            header = self.env['ab_sales_return_header']._create_callcenter_order({'store_id': store.id, 'origin_header_id': sale.id})
             operation.record_id = header.id
             header.action_load_lines()
         return header
@@ -125,7 +125,7 @@ class CentralInventoryAPI(models.AbstractModel):
         lines = []
         for line in header.line_ids:
             original = line.native_origin_line_id
-            lines.append({'std_id': original.id, 'sth_id': header.native_origin_id.id,
+            lines.append({'std_id': original.id, 'sth_id': header.origin_header_id,
                 'sto_id': header.store_id.eplus_serial, 'itm_eplus_id': line.product_id.eplus_serial,
                 'source_itm_unit': 3, 'source_uom_factor': line.uom_id.factor,
                 'item_unit1_unit2': 1, 'item_unit1_unit3': 1, 'c_id': 0, 'itm_nexist': 0,
@@ -135,10 +135,10 @@ class CentralInventoryAPI(models.AbstractModel):
                 'selected_qty_source': line.qty})
         payment = self.env['ab_sales_native_payment'].sudo().search(fields.Domain('return_id', '=', header.id), limit=1)
         return {**self._identity(header.store_id, db_serial), 'inventory_backend': 'central',
-            'native_invoice_id': header.native_origin_id.id, 'invoice': header.native_origin_id.id,
+            'native_invoice_id': header.origin_header_id, 'invoice': header.origin_header_id,
             'branch_return_id': header.id, 'native_return_id': header.id, 'native_payment_id': payment.id or 0,
             'status': header.status, 'sales_return_id': 0, 'f_transaction_id': 0,
-            'total_sales_net': header.native_origin_id.native_totals['total_bill_net'],
+            'total_sales_net': header._origin_sale().native_totals['total_bill_net'],
             'total_return_value': header.native_refund if header.native_posted else header._native_refund_amount(), 'lines': lines}
 
     def _native_selections(self, header, selections):

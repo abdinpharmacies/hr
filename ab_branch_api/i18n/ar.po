@@ -1297,3 +1297,9 @@ msgstr "تحتاج المزامنة المركزية إلى مراجعة."
 msgid ""
 "Synchronize the customer catalog before creating sales for this customer."
 msgstr "زامن دليل العملاء قبل إنشاء مبيعات لهذا العميل."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/branch_api.py:0
+msgid "A unique original sale is required for this return."
+msgstr "يجب تحديد فاتورة بيع أصلية واحدة لهذا المرتجع."

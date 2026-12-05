@@ -248,15 +248,17 @@ class BranchApi(models.AbstractModel):
         if header:
             header.check_access('write')
             header.line_ids.check_access('write')
-            if (header.store_id != store or header.origin_header_id != int(invoice)
+            if (header.store_id != store or header.origin_eplus_serial != int(invoice)
                     or not header.is_callcenter_order):
                 raise AccessError(_('Return invoice does not match the request.'))
         else:
-            # Legacy POS invoices may have no local header or call-center marker.
-            # The committed E-Plus invoice/store lookup establishes eligibility.
             self._assert_invoice_branch(store, invoice)
+            sources = self.env['ab_sales_header'].search(fields.Domain('store_id', '=', store.id)
+                & fields.Domain('eplus_serial', '=', int(invoice)), limit=2)
+            if len(sources) != 1:
+                raise UserError(_('A unique original sale is required for this return.'))
             header = self.env['ab_sales_return_header']._create_callcenter_order({
-                'store_id': store.id, 'origin_header_id': int(invoice)})
+                'store_id': store.id, 'origin_header_id': sources.id})
             operation.record_id = header.id
         return header
 
@@ -271,7 +273,7 @@ class BranchApi(models.AbstractModel):
             values['uom_factor'] = float(line.uom_id.factor or line.source_uom_factor or 1)
             values['selected_qty_source'] = float(line._qty_to_source_unit())
             lines.append(values)
-        return {**self._identity(header.store_id, db_serial), 'invoice': int(header.origin_header_id),
+        return {**self._identity(header.store_id, db_serial), 'invoice': int(header.origin_eplus_serial),
                 'branch_return_id': header.id, 'status': header.status,
                 'sales_return_id': int(header.sales_return_id or 0),
                 'f_transaction_id': int(header.f_transaction_id or 0),
