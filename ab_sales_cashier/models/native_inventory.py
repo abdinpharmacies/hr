@@ -91,27 +91,15 @@ class NativeCashier(models.TransientModel):
         return super()._get_cashier_sale_header_for_print(store, invoice_id)
 
     @api.model
-    def _source_sale_header_for_return(self, return_header):
-        if return_header.native_origin_id:
-            return return_header.native_origin_id
-        return super()._source_sale_header_for_return(return_header)
-
-    @api.model
-    def _native_cashier_return_domain(self, store):
-        self.env['ab_sales_backend']._check_store(store.id, cashier=True)
-        return fields.Domain('store_id', '=', store.id) & fields.Domain('native_origin_id', '!=', False)
-
-    @api.model
-    def _fetch_pending_return_headers_from_odoo(self, store, limit):
+    def _matched_return_domain(self, store):
         if self.env['ab_sales_backend']._is_native(store.id):
-            domain = self._native_cashier_return_domain(store) & fields.Domain('status', '=', 'pending')
-            return self.env['ab_sales_return_header'].search(domain, order='create_date desc, id desc', limit=int(limit))
-        return super()._fetch_pending_return_headers_from_odoo(store, limit)
+            self.env['ab_sales_backend']._check_store(store.id, cashier=True)
+        return super()._matched_return_domain(store)
 
     @api.model
     def _get_cashier_return_header(self, store, return_id, pending_only=False):
         if self.env['ab_sales_backend']._is_native(store.id):
-            domain = self._native_cashier_return_domain(store) & fields.Domain('id', '=', int(return_id))
+            domain = self._matched_return_domain(store) & fields.Domain('id', '=', int(return_id))
             if pending_only:
                 domain &= fields.Domain('status', '=', 'pending')
             return self.env['ab_sales_return_header'].search(domain, limit=1)
@@ -120,9 +108,9 @@ class NativeCashier(models.TransientModel):
     @api.model
     def _pending_return_header_payload_from_odoo(self, return_header):
         result = super()._pending_return_header_payload_from_odoo(return_header)
-        if return_header.native_origin_id:
+        if return_header.native_backend:
             result['total_amount'] = return_header.native_refund if return_header.native_posted else return_header._native_refund_amount()
-            result['invoice_number'] = 'N-%s' % return_header.native_origin_id.id
+            result['invoice_number'] = 'N-%s' % return_header.origin_header_id
         return result
 
     @api.model
@@ -156,8 +144,10 @@ class NativeCashier(models.TransientModel):
         header = self._get_cashier_return_header(store, return_id)
         if not header:
             return 'not_found', '', 0.0
+        if not header.native_backend:
+            raise ValidationError(_('This E-Plus return cannot be paid from the native cash wallet.'))
         with self.env.cr.savepoint():
-            payment_id, created = self.env['ab_sales_native_payment']._settle(header.native_origin_id, header)
+            payment_id, created = self.env['ab_sales_native_payment']._settle(header._origin_sale(), header)
         return ('saved' if created else 'already_saved'), 'saved', header.native_refund
 
     @api.model

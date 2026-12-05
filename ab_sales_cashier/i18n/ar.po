@@ -908,3 +908,9 @@ msgstr "فاتورة جديدة وصلت"
 #: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
 msgid "↑ ↓ Navigate"
 msgstr "↑ ↓ للتنقل"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/native_inventory.py:0
+msgid "This E-Plus return cannot be paid from the native cash wallet."
+msgstr "لا يمكن صرف قيمة مرتجع إي بلس هذا من المحفظة النقدية الداخلية."

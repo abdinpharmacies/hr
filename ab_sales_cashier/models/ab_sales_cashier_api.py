@@ -375,12 +375,7 @@ class AbSalesCashierApi(models.TransientModel):
 
     @api.model
     def _source_sale_header_for_return(self, return_header):
-        if not return_header or not return_header.origin_header_id:
-            return self.env["ab_sales_header"].sudo().browse()
-        domain = [("eplus_serial", "=", int(return_header.origin_header_id))]
-        if return_header.store_id:
-            domain.append(("store_id", "=", return_header.store_id.id))
-        return self.env["ab_sales_header"].sudo().search(domain, order="id desc", limit=1)
+        return return_header._origin_sale() if return_header else self.env["ab_sales_header"]
 
     @api.model
     def _pending_return_header_payload_from_odoo(self, return_header):
@@ -407,9 +402,10 @@ class AbSalesCashierApi(models.TransientModel):
         )
         if not total_amount:
             total_amount = sum(self._safe_float(line.line_value, 0.0) for line in return_header.line_ids)
-        invoice_number = return_header.origin_header_id or return_header.id
+        invoice_number = return_header.origin_eplus_serial or return_header.origin_header_id or return_header.id
         return {
             "id": int(return_header.id),
+            "origin_header_id": return_header.origin_header_id,
             "invoice_number": str(invoice_number),
             "status": (return_header.status or "").strip().lower() or "pending",
             "create_date": self._serialize_datetime(return_header.create_date),
@@ -480,15 +476,16 @@ class AbSalesCashierApi(models.TransientModel):
 
     @api.model
     def _fetch_pending_return_headers_from_odoo(self, store, limit):
-        ReturnHeader = self.env["ab_sales_return_header"].sudo()
-        return ReturnHeader.search(
-            [
-                ("status", "=", "pending"),
-                ("store_id", "=", store.id),
-            ],
+        return self.env["ab_sales_return_header"].search(
+            self._matched_return_domain(store) & fields.Domain('status', '=', 'pending'),
             order="create_date desc, id desc",
             limit=int(limit),
         )
+
+    @api.model
+    def _matched_return_domain(self, store):
+        sales = self.env['ab_sales_header']._search(fields.Domain('store_id', '=', store.id))
+        return fields.Domain('store_id', '=', store.id) & fields.Domain('origin_header_id', 'in', sales)
 
     @api.model
     def _get_cashier_return_header(self, store, return_id, pending_only=False):
