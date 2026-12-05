@@ -40,7 +40,6 @@ Known `ab_sales_sync` profile models in the current codebase:
 - `ab_sales_return_header`
 - `ab_sales_return_line`
 - `ab_product_priced`
-- `ab_product_metadata`
 - `ab_sales_inventory`
 - `ab_sales_per_day`
 - `ab_sales_per_day_sync_state`
