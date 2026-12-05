@@ -1,26 +1,18 @@
 Current changes before commit:
 
-- Replicate canonical product units before product records.
+- Schedule wallet replication after stores and replica scope.
 
 Files changed:
-
+- ab_sales_models_replication/__manifest__.py
 - ab_sales_models_replication/ab_replicate_cron.csv
 - ab_sales_models_replication/changelog.d
 - ab_sales_models_replication/data/ab_odoo_replication_cron_jobs.xml
 
-commit 3db5d596c9429ff082c3fe9b0466692b945f788f
-Author: emadco88 <emadco88@gmail.com>
-Date:   2026-07-28T15:21:42+03:00
+3376bfb6d | hossam elsheikh | 2026-11-08 | refactor(ab_sales_models_replication): retire legacy unit replication jobs
 
-    INIT commit pos19
-
-- INIT commit pos19.
+- refactor(ab_sales_models_replication): retire legacy unit replication jobs.
 
 Files changed:
-
-- ab_sales_models_replication/__init__.py
-- ab_sales_models_replication/__manifest__.py
 - ab_sales_models_replication/ab_replicate_cron.csv
+- ab_sales_models_replication/changelog.d
 - ab_sales_models_replication/data/ab_odoo_replication_cron_jobs.xml
-- ab_sales_models_replication/models/__init__.py
-- ab_sales_models_replication/static/description/icon.png

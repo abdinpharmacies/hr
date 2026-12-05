@@ -50,6 +50,8 @@ model.add_res_company_rel_for_all_users()
 model.replicate_model('ab_costcenter')
 model.replicate_model('ab_store')
 model.replicate_model('ab_replica_db', extra_fields={'allowed_sales_store_ids': 'many2many'})
+if 'ab_wallet' in env:
+    model.replicate_model('ab_wallet', extra_fields={'store_ids': 'many2many'})
 model.replicate_model('ab_hr_region')
 model.replicate_model('ab_hr_job')
 model.replicate_model('ab_hr_department')
@@ -72,6 +74,8 @@ model.replicate_model('ab_costcenter')
 model.replicate_model('ab_store', replicate_all=True)
 model.replicate_model('ab_replica_db', extra_fields={'allowed_sales_store_ids': 'many2many'},
                       replicate_all=True)
+if 'ab_wallet' in env:
+    model.replicate_model('ab_wallet', extra_fields={'store_ids': 'many2many'})
 model.replicate_model('ab_hr_region')
 model.replicate_model('ab_hr_job')
 model.replicate_model('ab_hr_department')
