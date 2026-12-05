@@ -81,12 +81,40 @@ class NativeSalesPOS(models.TransientModel):
 
     @api.model
     def pos_barcode_products(self, barcode=None, store_id=None):
-        result = super().pos_barcode_products(barcode=barcode, store_id=store_id)
+        local = bool(store_id and self.env['ab_sales_inventory']._offline_enabled())
+        if local:
+            self.env['ab_sales_backend']._check_store(store_id)
+        result = super(NativeSalesPOS, self.with_context(local_barcode_catalog=local)).pos_barcode_products(
+            barcode=barcode, store_id=store_id)
+        if local:
+            lookup = self._catalog_rows(store_id, [row['id'] for row in result])
+            for row in result:
+                row.update(self._catalog_values(lookup.get(row['id'])))
+            return result
         if self.env['ab_sales_backend']._is_native(store_id):
             balances = self.pos_refresh_pos_balances(store_id, [row['id'] for row in result])
             for row in result:
                 row.update(balance=balances.get(row['id'], 0), pos_balance=balances.get(row['id'], 0))
         return result
+
+    def _catalog_domain(self, store_id):
+        inventory = self.env['ab_sales_inventory']
+        dest = inventory._offline_destination()
+        cutoff = self.env['ir.config_parameter'].sudo().get_param('ab_sales.stock_denied.' + dest)
+        domain = (fields.Domain('store_id', '=', store_id) & fields.Domain('catalog_destination', '=', dest)
+                  & fields.Domain('last_sync_at', '!=', False) & fields.Domain('product_id', '!=', False))
+        return domain & fields.Domain('last_sync_at', '>', cutoff) if cutoff else domain
+
+    def _catalog_rows(self, store_id, ids):
+        # Caller has checked the selected store and obtains IDs from accessible products.
+        rows = self.env['ab_sales_inventory'].sudo().search(
+            self._catalog_domain(store_id) & fields.Domain('product_id', 'in', ids))
+        return {r.product_id.id: r for r in rows}
+
+    def _catalog_values(self, row):
+        return dict(local_catalog=True, balance=row.balance if row else None, pos_balance=row.balance if row else None,
+                    stock_unknown=not row, stock_cached=bool(row), pos_balance_unavailable=not row,
+                    pos_balance_last_sync_at=fields.Datetime.to_string(row.last_sync_at) if row else False)
 
     @api.model
     def _native_inventory_rows(self, store_id, product):
@@ -153,11 +181,20 @@ class NativeSalesPOS(models.TransientModel):
         header = self.env['ab_sales_header'].new({'store_id': int(store_id), 'native_backend': True})
         line = self.env['ab_sales_line'].new({'header_id': header, 'product_id': product.id,
                                              'uom_id': product.uom_id.id, 'qty_str': '1'})
-        line._recompute_inventory_json()
+        status = {}
+        inventory = self.env['ab_sales_inventory']
+        if inventory._offline_enabled():
+            snapshot, stock = inventory._offline_stock(header.store_id, product, warm=True)[product.id]
+            line.inventory_json = {'data': self._native_display_rows(header.store_id, product, stock)}
+            status = dict(stock_unknown=not snapshot and not product.is_service, stock_cached=bool(snapshot.get('cached')),
+                          pos_balance_last_sync_at=snapshot.get('at'), inventory_json=line.inventory_json)
+        else:
+            line._recompute_inventory_json()
         line._compute_inventory_data()
         prices = self._available_prices_list(line)
         available = sum(row['qty'] for row in prices)
         return {
+            **status,
             'balance': available, 'total_balance': available, 'pos_balance': available,
             'cost': line.cost, 'sell_price': prices[0]['price'],
             'available_prices': prices, 'is_priced': bool(product.is_priced), 'is_service': bool(product.is_service),
@@ -180,7 +217,14 @@ class NativeSalesPOS(models.TransientModel):
         store = self.env['ab_store'].browse(int(store_id))
         cache = self.env['ab_sales_inventory']
         offline = cache._offline_enabled()
-        facts = cache._offline_stock(store, products) if offline else {}
+        if offline and self.env.context.get('pos_catalog_only'):
+            cached = self._catalog_rows(store.id, products.ids)
+            result = {p.id: self._catalog_values(cached.get(p.id)) for p in products}
+            if not include_sync_metadata:
+                return {pid: value['balance'] for pid, value in result.items()}
+            return {pid: dict(value, last_sync_at=value['pos_balance_last_sync_at'],
+                              refresh_success=not value['stock_unknown']) for pid, value in result.items()}
+        facts = cache._offline_stock(store, products, warm=include_sync_metadata and len(products) == 1) if offline else {}
         batches = {pid: pair[1] for pid, pair in facts.items()} if offline else self._native_product_batches(store, products)
         refreshed_at = fields.Datetime.to_string(fields.Datetime.now()) if include_sync_metadata else False
         result = {}
@@ -195,6 +239,7 @@ class NativeSalesPOS(models.TransientModel):
             if offline:
                 snapshot = facts[product.id][0]
                 metadata.update(stock_unknown=not snapshot and not product.is_service,
+                                stock_cached=bool(snapshot.get('cached')),
                                 last_sync_at=snapshot.get('at'), refresh_success=bool(snapshot))
             if self.env.context.get('pos_line_inventory'):
                 inventory = {'data': self._native_display_rows(store, product, stock)}
@@ -263,8 +308,14 @@ class NativeSalesUI(models.TransientModel):
 
     @api.model
     def _inventory_balance_by_serial(self, product_serials, store_id=None):
+        if self.env.context.get('local_barcode_catalog'):
+            return {}
         if self.env['ab_sales_backend']._is_native(store_id):
+            self.env['ab_sales_backend']._check_store(store_id)
             products = self.env['ab_product'].search([('eplus_serial', 'in', product_serials)])
+            if self.env['ab_sales_inventory']._offline_enabled():
+                rows = self.env['ab_sales_pos_api']._catalog_rows(store_id, products.ids)
+                return {p.eplus_serial: rows[p.id].balance for p in products if p.id in rows}
             balances = self.env['ab_sales_pos_api'].pos_refresh_pos_balances(store_id, products.ids)
             return {p.eplus_serial: balances.get(p.id, 0) for p in products}
         return super()._inventory_balance_by_serial(product_serials, store_id=store_id)
@@ -306,7 +357,13 @@ class NativeSalesUI(models.TransientModel):
                        | fields.Domain('id', 'in', barcode_products))
         product_ids = []
         balances = {}
-        unknown = set()
+        pos = self.env['ab_sales_pos_api']
+        local = self.env['ab_sales_inventory']._offline_enabled()
+        if local and (has_balance or has_pos_balance):
+            unavailable = self.env['ab_sales_inventory'].sudo()._search(
+                pos._catalog_domain(sid) & fields.Domain('balance', '<=', 0)).subselect('product_id')
+            eligible = fields.Domain('id', 'not in', unavailable)
+            domain &= eligible | fields.Domain('is_service', '=', True) if query else eligible
         offset = 0
         stock_only = has_balance or has_pos_balance
         page_size = max(48, limit) if stock_only or price_bounds else limit
@@ -318,16 +375,11 @@ class NativeSalesUI(models.TransientModel):
             if price_bounds:
                 candidates = page.filtered(lambda p: self._product_price_matches(
                     {'default_price': p.default_price}, price_bounds))
-            if self.env['ab_sales_inventory']._offline_enabled():
-                metadata = self.env['ab_sales_pos_api'].with_context(native_catalog_stock_metadata=True).pos_refresh_pos_balances(
-                    sid, candidates.ids)
-                unknown.update(pid for pid, item in metadata.items() if item.get('stock_unknown'))
-                page_balances = {pid: item['balance'] for pid, item in metadata.items()}
-            else:
+            if not local:
                 page_balances = self.env['ab_sales_pos_api'].pos_refresh_pos_balances(sid, candidates.ids)
-            balances.update(page_balances)
-            if stock_only:
-                candidates = candidates.filtered(lambda p: p.id in unknown or page_balances.get(p.id, 0) > 0 or (query and p.is_service))
+                balances.update(page_balances)
+                if stock_only:
+                    candidates = candidates.filtered(lambda p: page_balances.get(p.id, 0) > 0 or (query and p.is_service))
             product_ids.extend(candidates.ids[:limit - len(product_ids)])
             if len(page) < page_size:
                 break
@@ -337,16 +389,18 @@ class NativeSalesUI(models.TransientModel):
             'default_price', 'is_priced', 'is_medicine', 'allow_sell_fraction', 'eplus_serial',
             'uom_id', 'uom_category_id', 'only_default_sales_uom']))
         by_id = {p.id: p for p in products}
+        cached = pos._catalog_rows(sid, product_ids) if local else {}
         for row in rows:
             product = by_id[row['id']]
             balance = balances.get(product.id, 0)
-            if product.id in unknown:
-                row.update(stock_unknown=True, pos_balance_unavailable=True)
             row.update(balance=balance, pos_balance=balance, has_balance=balance > 0,
                 has_pos_balance=balance > 0, uom_factor=product.uom_id.factor,
                 default_uom_factor=product.uom_id.factor, customer_order_count_3m=0,
                 is_top_customer=False, branch_order_count_30d=0, is_top_branch=False,
                 is_pinned=False, rank_source='')
+            if local:
+                row.update(pos._catalog_values(cached.get(product.id)))
+                row['has_balance'] = row['has_pos_balance'] = (row['balance'] or 0) > 0
         return rows
 
     @api.model

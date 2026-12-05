@@ -1,3 +1,13 @@
+488361bf3 | emadco88 | 2026-12-05 | ab_sales_inventory/ UPD Track shortage confirmations and guard returns and cancellations
+
+Current changes before commit:
+- Filter local catalog and barcode results using scoped snapshots. Refresh branch batch prices and reservation-adjusted stock only for a selected product.
+
+Files changed:
+- ab_sales_inventory/models/pos.py
+- ab_sales_inventory/__manifest__.py
+- ab_sales_inventory/changelog.d
+
 1f307a119 | emadco88 | 2026-12-05 | ab_sales_inventory/ FIX lock
 
 Current changes before commit:
