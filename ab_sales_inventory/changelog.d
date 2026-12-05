@@ -1,5 +1,14 @@
 Current changes before commit:
 
+- Reuse server-fetched preliminary product stock across draft line pricing during a single native Submit or Retry. Final allocation still checks stock separately under the store lock.
+
+Files changed:
+- ab_sales_inventory/__manifest__.py
+- ab_sales_inventory/models/pos.py
+- ab_sales_inventory/changelog.d
+
+e265eaabf | emadco88 | 2026-12-05 | ab_sales_inventory: use the original sale ID for native returns and refunds
+
 - Resolve native refund and stock evidence through the local original sale. Classify native returns at creation and retain branch restrictions on headers and lines.
 - Keep stock restoration and settlement in their explicit workflow actions.
 

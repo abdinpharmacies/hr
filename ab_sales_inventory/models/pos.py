@@ -6,6 +6,26 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 
 
+class _SubmitPreview:
+    """Server-created, transaction-local stock used only to prepare draft lines."""
+
+    def __init__(self, store_id, product_ids):
+        self.store_id = store_id
+        self.product_ids = tuple(dict.fromkeys(product_ids))
+        self.rows = {}
+
+    def stock(self, inventory, store, product):
+        if product.id not in self.rows:
+            # Central accepts at most 200 codes per request.
+            ids = [pid for pid in self.product_ids if pid not in self.rows]
+            offset = ids.index(product.id) // 200 * 200
+            products = inventory.env['ab_product'].browse(ids[offset:offset + 200]).exists()
+            products.check_access('read')
+            result = inventory._offline_stock(store, products)
+            self.rows.update({pid: rows for pid, (_facts, rows) in result.items()})
+        return self.rows[product.id]
+
+
 class NativeSalesPOS(models.TransientModel):
     _inherit = 'ab_sales_pos_api'
 
@@ -56,6 +76,15 @@ class NativeSalesPOS(models.TransientModel):
         return hashlib.sha256(value.encode()).hexdigest()
 
     @api.model
+    def _with_submit_preview(self, payload):
+        store_id = (payload.get('header') or {}).get('store_id')
+        if not store_id or not self.env['ab_sales_inventory']._offline_enabled():
+            return self
+        ids = (self._native_relational_id(line['product_id']) for line in payload.get('lines') or []
+               if isinstance(line, dict) and line.get('product_id'))
+        return self.with_context(_native_submit_preview=_SubmitPreview(int(store_id), ids))
+
+    @api.model
     def pos_submit(self, payload=None, **kwargs):
         payload = payload if payload is not None else kwargs
         if isinstance(payload, dict) and self.env['ab_sales_backend']._is_native((payload.get('header') or {}).get('store_id')):
@@ -67,7 +96,7 @@ class NativeSalesPOS(models.TransientModel):
             ], limit=1) if token else self.env['ab_sales_header']
             if existing and existing.native_request_fingerprint and existing.native_request_fingerprint != fingerprint:
                 raise ValidationError(_('The request token is already assigned to different invoice content.'))
-            self = self.with_context(
+            self = self._with_submit_preview(payload).with_context(
                 native_pos_hr_token=payload.get('pos_hr_session_token'),
                 native_request_fingerprint=fingerprint,
             )
@@ -75,6 +104,8 @@ class NativeSalesPOS(models.TransientModel):
 
     @api.model
     def pos_retry(self, header_id=None, token=None, payload=None, pos_hr_session_token=None):
+        if isinstance(payload, dict):
+            self = self._with_submit_preview(payload)
         return super(NativeSalesPOS, self.with_context(native_pos_hr_token=pos_hr_session_token)).pos_retry(
             header_id=header_id, token=token, payload=payload, pos_hr_session_token=pos_hr_session_token)
 
@@ -121,7 +152,11 @@ class NativeSalesPOS(models.TransientModel):
         product.check_access('read')
         if not product or product.is_service:
             return []
-        stock = self.env['ab_sales_stock_allocation']._source_rows(store, product)
+        preview = self.env.context.get('_native_submit_preview')
+        if isinstance(preview, _SubmitPreview) and store.id == preview.store_id and product.id in preview.product_ids:
+            stock = preview.stock(self.env['ab_sales_inventory'], store, product)
+        else:
+            stock = self.env['ab_sales_stock_allocation']._source_rows(store, product)
         return self._native_display_rows(store, product, stock)
 
     @api.model
