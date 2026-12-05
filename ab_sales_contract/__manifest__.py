@@ -8,12 +8,4 @@
         'views/ab_sales_contract_views.xml',
         'views/ab_customer_inherit.xml',
     ],
-    'assets': {
-        'web.assets_backend': [
-            'ab_sales_contract/static/src/pos/**/*.js',
-            'ab_sales_contract/static/src/pos/**/*.xml',
-        ],
-    },
-
-
 }
