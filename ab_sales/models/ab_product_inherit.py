@@ -325,7 +325,7 @@ class Product(models.Model):
         if cache._offline_enabled():
             self.env['ab_sales_header'].check_access('read')
             products = self.search([('eplus_serial', 'in', product_serials)])
-            rows = cache._offline_fetch(products, chain=True)
+            rows = cache._offline_fetch(products, chain=True, persist=False)
             return self.env['ir.qweb']._render('ab_sales.branch_store_totals', {
                 'products': products, 'rows': rows})
 

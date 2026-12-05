@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 import requests
 from odoo import api, fields, models, _
-from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.exceptions import AccessError, LockError, UserError, ValidationError
 from odoo.tools import config
 from odoo.addons.ab_odoo_connect.json2 import Json2Client, connection_parameters, decrypt_secret, encrypt_secret
 
@@ -39,7 +39,7 @@ class OfflineInventory(models.Model):
         cfg = connection_parameters(self.env)
         return sha256(json.dumps([cfg['origin'], cfg['url'], cfg['database'], self._offline_replica().db_serial]).encode()).hexdigest()
 
-    def _offline_fetch(self, products, selected=None, chain=False, allow_fallback=True):
+    def _offline_fetch(self, products, selected=None, chain=False, allow_fallback=True, persist=True, skip_busy=False):
         """Return the response itself when online. Only transport outages use cached facts."""
         replica = self._offline_replica()
         allowed = replica.allowed_sales_store_ids.filtered(lambda s: s.active and s.allow_sale)
@@ -104,18 +104,30 @@ class OfflineInventory(models.Model):
         prior = json.loads(params.get_param(scope_key, '{}'))
         if prior.get('central') and prior['central'] != response['central']:
             raise AccessError(_('Central connection details do not match this branch.'))
+        if persist:
+            if skip_busy:
+                # SKIP LOCKED may acquire some rows before raising. Roll those
+                # locks back and leave the catalog cursor on this page.
+                try:
+                    with self.env.cr.savepoint(flush=False):
+                        stores.lock_for_update(allow_referencing=True)
+                except LockError:
+                    return {}
+            else:
+                stores.lock_for_update(allow_referencing=True)
         server_detail_ids = (allowed & visible.filtered(lambda s: s.code in server_allowed)).ids
-        if prior.get('details') != server_detail_ids or prior.get('stores') != visible.ids:
-            revoked = set(prior.get('details', [])) - set(server_detail_ids)
+        revoked = set(prior.get('details', [])) - set(server_detail_ids)
+        hidden = set(prior.get('stores', [])) - set(visible.ids)
+        # A display read need not initialize/expand the cache scope. Always
+        # invalidate withdrawn access, even if we're only displaying balances.
+        if (persist or revoked or hidden) and (prior.get('details') != server_detail_ids or prior.get('stores') != visible.ids):
             if revoked:
                 cache.search([('store_id', 'in', list(revoked))]).write({'inventory_batches_json': {}})
-            hidden = set(prior.get('stores', [])) - set(visible.ids)
             if hidden:
                 cache.search([('store_id', 'in', list(hidden))]).write({
                     'inventory_batches_json': {}, 'balance': 0, 'last_sync_at': False})
             params.set_param(scope_key, json.dumps({'central': response['central'], 'stores': visible.ids,
                 'details': server_detail_ids, 'since': prior.get('since') or fields.Datetime.to_string(fields.Datetime.now())}))
-        stores.lock_for_update(allow_referencing=True)
         by_serial = {p.eplus_serial: p for p in products if p.eplus_serial}
         existing = cache.search([('store_id', 'in', stores.ids), '|', ('product_id', 'in', products.ids),
                                  ('product_eplus_serial', 'in', list(by_serial))])
@@ -138,7 +150,7 @@ class OfflineInventory(models.Model):
                 row = lookup.get((store.id, product.id))
                 if entry is None:
                     # Missing catalog match is not a verified zero.
-                    if row:
+                    if row and (row.inventory_batches_json or row.balance or row.last_sync_at):
                         row.write({'inventory_batches_json': {}, 'balance': 0, 'last_sync_at': False})
                     continue
                 if (entry['unit'] != product.uom_id.with_context(lang='en_US').name
@@ -160,6 +172,8 @@ class OfflineInventory(models.Model):
                         selected_facts[product.id] = facts
                 vals = {'balance': entry['balance'], 'last_sync_at': now, 'inventory_batches_json': facts}
                 chain_rows[product.id].append((store, entry['balance'], now))
+                if not persist:
+                    continue
                 if row:
                     row.write(dict(vals, product_id=product.id, product_code=product.code))
                 else:
@@ -178,7 +192,7 @@ class OfflineInventory(models.Model):
         products = self.env['ab_product'].search([('id', '>', cursor), ('code', '!=', False),
                                                   ('is_service', '=', False)], order='id', limit=200)
         if products:
-            results = self._offline_fetch(products, chain=True, allow_fallback=False)
+            results = self._offline_fetch(products, chain=True, allow_fallback=False, skip_busy=True)
             if not results:
                 return
         params.set_param(key, products[-1].id if len(products) == 200 else 0)
@@ -200,8 +214,8 @@ class OfflineInventory(models.Model):
             return self._refresh_offline_catalog()
         return super().btn_update_balance_total()
 
-    def _offline_stock(self, store, products):
-        facts = self._offline_fetch(products, store)
+    def _offline_stock(self, store, products, *, persist=False):
+        facts = self._offline_fetch(products, store, persist=persist)
         # Reporting acknowledgments are not inventory acknowledgments. Keep
         # reservations until the inventory authority explicitly reconciles them.
         lines = self.env['ab_sales_line'].sudo().with_context(active_test=False).search([
