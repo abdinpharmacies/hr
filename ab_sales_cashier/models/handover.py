@@ -55,22 +55,6 @@ class Wallet(models.Model):
             return True
         return super().write(vals)
 
-    def _catalog(self):
-        return [
-            dict(
-                reference=w.reference,
-                name=w.name,
-                cash=w.cash,
-                allow_collection=w.allow_collection,
-                allow_return=w.allow_return,
-                is_relay_account=w.is_relay_account,
-                show_balance_to_cashier=w.show_balance_to_cashier,
-                sequence=w.sequence,
-            )
-            for w in self
-        ]
-
-
 class ShiftHeader(models.Model):
     _name = 'ab_sales_shift_header'
     _description = 'Cashier Handover'
@@ -104,8 +88,6 @@ class ShiftHeader(models.Model):
         eligible = fields.Domain('store_ids', '=', False) | fields.Domain('store_ids', 'in', store.ids)
         available = Wallet.search(eligible)
         require(binding.replica_id.receive_branch_sales)
-        if action == 'wallets':
-            return {'wallets': available._catalog()}
         key = str(UUID(body['reference']))
         emp = (
             self.env['ab_hr_employee'].search(fields.Domain('accid', '=', body['employee']), limit=2)

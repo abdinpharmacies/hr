@@ -19,7 +19,7 @@ class HandoverController(http.Controller):
     def handover(self, action):
         req = request.httprequest
         db = req.headers.get('X-Odoo-Database')
-        if not db or not http.db_filter([db]) or action not in ('wallets', 'prepare', 'confirm', 'status'):
+        if not db or not http.db_filter([db]) or action not in ('prepare', 'confirm', 'status'):
             return request.make_json_response({'error': 'unavailable'}, status=404)
         if not req.content_length or req.content_length > 2_000_000:
             return request.make_json_response({'error': 'size'}, status=413)

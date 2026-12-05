@@ -1,4 +1,5 @@
 id,name,model_id/id,group_id/id,perm_read,perm_write,perm_create,perm_unlink
+access_ab_wallet_transport,ab_wallet replication read,model_ab_wallet,ab_sales_cashier.group_handover_transport,1,0,0,0
 access_ab_wallet_group_system,ab_wallet group_system,model_ab_wallet,base.group_system,1,1,1,0
 access_ab_wallet_group_wallet_config,ab_wallet group_wallet_config,model_ab_wallet,ab_sales_cashier.group_wallet_config,1,1,1,0
 access_ab_wallet_group_treasury_receiver,ab_wallet group_treasury_receiver,model_ab_wallet,ab_sales_cashier.group_treasury_receiver,1,0,0,0

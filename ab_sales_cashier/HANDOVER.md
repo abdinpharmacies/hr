@@ -11,7 +11,7 @@ This **dev-migrate19** addon is the Central side of the online handover. Use it 
 
 ## Online contract
 
-Branch calls `POST /ab_sales_cashier/v1/handover/{wallets,prepare,confirm,status}` with the existing bearer, `X-Odoo-Database`, `X-Branch-Replica` and the enrolled database origin. Wallet replication returns only the selected authorized store's catalog. Non-catalog calls require the store, employee code and stable handover reference. Only these four named treasury routes accept the scoped synchronization transport.
+Branch calls `POST /ab_sales_cashier/v1/handover/{prepare,confirm,status}` with the existing bearer, `X-Odoo-Database`, `X-Branch-Replica` and the enrolled database origin. Wallet configuration is read separately via ordinary JSON-2 model replication. Give the replication user wallet and store read access and assign its inventory stores. Handover calls require the store, employee code and stable handover reference. Only these three named treasury routes accept the scoped synchronization transport.
 
 Prepare verifies the signed-in branch's reported split totals against **already received, final** sale/return documents from the same replica and store. The signed cutoff covers the exact allocations, opening balances, and wallet configuration. Hidden expectations and raw allocations are not returned to the branch UI. HTTP 425 means original sales/payment receipts are still pending; 409 is retryable, while stale/invalid declarations require refreshing. The endpoint accepts at most 2 MB and 15,000 allocation lines in one handover; schedule regular drawer closes.
 
