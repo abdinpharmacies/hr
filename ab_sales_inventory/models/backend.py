@@ -159,12 +159,7 @@ class NativeSalesPayment(models.Model):
         if return_header:
             amount = -amount
         store._lock_stock_scope()
-        Balance = self.env['ab_sales_native_cash_balance'].sudo()
-        balance = Balance.search([('store_id', '=', store.id), ('cashier_id', '=', self.env.uid)], limit=1)
-        if not balance:
-            balance = super(NativeSalesCashBalance, Balance).create({'store_id': store.id, 'cashier_id': self.env.uid})
-        new_balance = balance.amount + amount
-        super(NativeSalesCashBalance, balance).write({'amount': new_balance})
+        new_balance = self._record_legacy_drawer_amount(store, amount)
         payment = super(NativeSalesPayment, self.sudo()).create({
             'operation_key': key, 'store_id': store.id, 'cashier_id': self.env.uid,
             'employee_id': session.employee_id.id if session else False,
@@ -173,6 +168,15 @@ class NativeSalesPayment(models.Model):
         })
         document._native_settled()
         return payment.id, True
+
+    def _record_legacy_drawer_amount(self, store, amount):
+        Balance = self.env['ab_sales_native_cash_balance'].sudo()
+        balance = Balance.search([('store_id', '=', store.id), ('cashier_id', '=', self.env.uid)], limit=1)
+        if not balance:
+            balance = super(NativeSalesCashBalance, Balance).create({'store_id': store.id, 'cashier_id': self.env.uid})
+        new_balance = balance.amount + amount
+        super(NativeSalesCashBalance, balance).write({'amount': new_balance})
+        return new_balance
 
 
 class NativeSalesCashBalance(models.Model):

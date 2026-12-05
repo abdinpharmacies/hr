@@ -1,5 +1,25 @@
 Current changes before commit:
 
+- Provide a settlement extension point so enabled split-wallet drawers retain the original settlement and refund protections without updating the old user-wide balance. Other native stores keep the existing balance workflow.
+
+Files changed:
+
+- ab_sales_inventory/__manifest__.py
+- ab_sales_inventory/changelog.d
+- ab_sales_inventory/models/backend.py
+
+5b25a4d90 | emadco88 | 2026-12-05 | ab_sales_inventory/ FIX performance by adding ab_sales_line.header_id index and other fixes
+
+- Improve native sale line lookup and cashier performance.
+
+Files changed:
+
+- ab_sales_inventory/__manifest__.py
+- ab_sales_inventory/changelog.d
+- ab_sales_inventory/models/pos.py
+
+Current changes before commit:
+
 - Reuse server-fetched preliminary product stock across draft line pricing during a single native Submit or Retry. Final allocation still checks stock separately under the store lock.
 
 Files changed:
