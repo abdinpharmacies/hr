@@ -1,22 +1,31 @@
-# ERP sales mirrors
+# Branch Sales Receiver (Central)
 
-Install `ab_sales` on the reporting ERP. Stock remains the origin of sales and
-returns. ERP imports capture the branch's recorded values; a saved bill does
-not post stock, contact E-Plus, or start a cashier workflow. This profile is
-for a clean ERP installation, not an in-place conversion of an operational POS.
+`ab_sales` on `dev-migrate19` receives branch invoices and returns. Install it
+on Central when needed. Its only direct dependency is `ab_central_sync`.
+Installing Central Sync alone provides inventory access, not sales receipt.
 
-Grant the integration account **Inventory Writer** (`ab_inventory.group_inventory_writer`)
-and assign its **Inventory Stores**. Posting integrations such as `ab_central_sync`
-are not needed. Normal users can read records in their assigned stores; Sales
-Managers can read sales across stores. A manager who is also a writer can still
-write only in the stores explicitly assigned to that account.
+1. Configure the replica, allowed sales stores, and API user in Central Sync.
+2. Install **Branch Sales Receiver**. Receipt is off by default for every replica.
+3. When ready, enable **Receive branch sales** on the chosen replica. Its v4
+   `connection` response now advertises `sales_receipt`. Disabling the switch
+   rejects new submissions and retries; it does not delete existing invoices.
+4. Review **Branch Sales → Branch Invoices / Branch Returns**. Branch Sales
+   Readers see only their assigned inventory stores in their allowed companies.
+   Sales Managers see all stores in their allowed companies.
 
-Import headers before lines. Supply a positive source `db_serial` and `rec_id`
-on each record, a local `store_id` on standalone records, and the local
-`header_id` on lines. Resolve relations against the ERP's masters before import.
-For updates, find the existing source key including archived rows. Archive with
-`active=False`; source keys, store and parent cannot be reassigned.
+Use Central Sync's existing `sales_receipt` wire format. Each sale or return
+retains its branch document number, transaction time, reported amount, and
+original product codes, quantities and units. Sale lines retain their reported
+prices. Returns reference the original invoice and branch sale lines. Payment,
+cancellation and refund events update only the received document's status.
+The journal retains the original event, including its branch totals and stock
+evidence. Central does not post a payment, refund, sale or inventory movement.
 
-Optional master addons: `ab_sales_contract` (contracts and product-origin rules),
-`ab_sales_doctor` (doctors), `ab_promo_program` (promotions), `ab_employee_access`
-(employee access) and `ab_employee_access_sales` (job-to-role mappings).
+The journal and sales tables are written together. A retry of the same event
+returns the same journal reference. A different payload for that token, a
+duplicate business event, or an unauthorized store is rejected. Reports
+accepted by an older journal-only Central version are not imported at install:
+if needed, replay the original events in order after enabling receipt.
+
+This module targets a clean installation. It does not migrate a database that
+already contains the old Reporting Mirror or transactional POS module.

@@ -1050,6 +1050,7 @@ msgstr "إنشاء"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__store_id
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_document__store_id
 msgid "Store"
 msgstr "الفرع"
 
@@ -1697,6 +1698,11 @@ msgstr "تاريخ الإنشاء"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__display_name
+#: model:ir.model.fields,field_description:ab_sales.field_ab_central_sync_policy__display_name
+#: model:ir.model.fields,field_description:ab_sales.field_ab_central_sync_request__display_name
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_document__display_name
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_line__display_name
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_record__display_name
 msgid "Display Name"
 msgstr "اسم العرض"
 
@@ -1728,6 +1734,11 @@ msgstr "اسم العرض"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_central_sync_policy__id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_central_sync_request__id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_document__id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_line__id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_record__id
 msgid "ID"
 msgstr "المعرّف"
 
@@ -2181,6 +2192,7 @@ msgstr "حمولة المصدر الكاملة"
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__header_id
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_search
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__header_id
 msgid "Header"
 msgstr "الرأس"
 
@@ -2238,6 +2250,7 @@ msgstr "قيمة السطر"
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__line_ids
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__line_ids
 msgid "Lines"
 msgstr "السطور"
 
@@ -2389,6 +2402,8 @@ msgstr "الصنف"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__product_code
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__product_code
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__product_code
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_line__product_code
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__product_code
 msgid "Product Code"
 msgstr "كود الصنف"
 
@@ -2443,6 +2458,7 @@ msgstr "الكمية المطلوب إرجاعها"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__qty
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__qty
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_line__qty
 msgid "Quantity"
 msgstr "الكمية"
 
@@ -2936,3 +2952,255 @@ msgstr "sth_id"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__sto_id
 msgid "sto_id"
 msgstr "sto_id"
+
+#. module: ab_sales
+#: model:ir.module.category,description:ab_sales.ab_sales_categ
+#: model:ir.module.category,name:ab_sales.ab_sales_categ
+#: model:res.groups.privilege,name:ab_sales.privilege_ab_sales
+msgid "Abdin Sales"
+msgstr "مبيعات عابدين"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Branch API access is unavailable."
+msgstr "الوصول إلى API الفرع غير متاح."
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.ab_sales_header_action
+#: model:ir.ui.menu,name:ab_sales.ab_sales_header_menu
+msgid "Branch Invoices"
+msgstr "فواتير الفروع"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.ab_sales_return_header_action
+#: model:ir.ui.menu,name:ab_sales.ab_sales_return_header_menu
+msgid "Branch Returns"
+msgstr "مرتجعات الفروع"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_menu_root
+msgid "Branch Sales"
+msgstr "مبيعات الفروع"
+
+#. module: ab_sales
+#: model:res.groups,name:ab_sales.group_sales_receiver_reader
+msgid "Branch Sales Reader"
+msgstr "قارئ مبيعات الفروع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__source_document
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_document__source_document
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__source_document
+msgid "Branch document number"
+msgstr "رقم المستند في الفرع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__source_line
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_line__source_line
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__source_line
+msgid "Branch line number"
+msgstr "رقم البند في الفرع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__sell_price
+msgid "Branch sale price"
+msgstr "سعر البيع في الفرع"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Branch sales receipt is disabled or unauthorized."
+msgstr "استلام مبيعات الفرع غير مفعّل أو غير مصرح به."
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__occurred_at
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_document__occurred_at
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__occurred_at
+msgid "Branch transaction time"
+msgstr "وقت العملية في الفرع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__unit
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_line__unit
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__unit
+msgid "Branch unit"
+msgstr "الوحدة في الفرع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__factor
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_line__factor
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__factor
+msgid "Branch unit factor"
+msgstr "معامل تحويل الوحدة في الفرع"
+
+#. module: ab_sales
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__status__cancelled
+msgid "Cancelled"
+msgstr "ملغى"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/receiver.py:0
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_line_source_unique
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_received_line_source_unique
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_return_line_source_unique
+msgid "Duplicate branch line number."
+msgstr "رقم البند في الفرع مكرر."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Invalid branch sale price."
+msgstr "سعر البيع الوارد من الفرع غير صالح."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Invalid original branch sale line."
+msgstr "بند البيع الأصلي في الفرع غير صالح."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Invalid requested fields."
+msgstr "الحقول المطلوبة غير صالحة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Invalid target reference."
+msgstr "مرجع السجل المستهدف غير صالح."
+
+#. module: ab_sales
+#: model:res.groups,name:ab_sales.group_ab_sales_manager
+msgid "Manager"
+msgstr "مدير"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/received_documents.py:0
+msgid "Only the branch sales receiver can change received documents."
+msgstr ""
+"لا يمكن تعديل المستندات المستلمة إلا من خلال خدمة استلام مبيعات الفروع."
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__sale_id
+msgid "Original invoice"
+msgstr "الفاتورة الأصلية"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__sale_line_id
+msgid "Original sale line"
+msgstr "بند البيع الأصلي"
+
+#. module: ab_sales
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__status__saved
+msgid "Paid"
+msgstr "مدفوع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__receipt_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_document__receipt_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__receipt_id
+msgid "Receipt"
+msgstr "سجل الاستلام"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_replica_db__receive_branch_sales
+msgid "Receive branch sales"
+msgstr "استلام مبيعات الفرع"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Receive the original branch document first."
+msgstr "يجب استلام مستند الفرع الأصلي أولاً."
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_received_document
+msgid "Received branch document"
+msgstr "مستند فرع مستلم"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_received_line
+msgid "Received branch document line"
+msgstr "بند مستند فرع مستلم"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_header
+msgid "Received branch invoice"
+msgstr "فاتورة فرع مستلمة"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_line
+msgid "Received branch invoice line"
+msgstr "بند فاتورة فرع مستلمة"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_received_record
+msgid "Received branch record"
+msgstr "سجل فرع مستلم"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_return_header
+msgid "Received branch return"
+msgstr "مرتجع فرع مستلم"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_return_line
+msgid "Received branch return line"
+msgstr "بند مرتجع فرع مستلم"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/received_documents.py:0
+msgid "Received documents cannot be deleted."
+msgstr "لا يمكن حذف المستندات المستلمة."
+
+#. module: ab_sales
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_header__status__saved
+msgid "Refunded"
+msgstr "تم رد المبلغ"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__replica_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_document__replica_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__replica_id
+msgid "Replica"
+msgstr "قاعدة بيانات الفرع"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_replica_db
+msgid "Replica Database"
+msgstr "قاعدة بيانات الفرع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__amount
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_document__amount
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__amount
+msgid "Reported amount"
+msgstr "المبلغ الوارد من الفرع"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_central_sync_policy
+msgid "Shared API Model Policy"
+msgstr "سياسة API الموحدة للموديل"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "The branch document already has a final status."
+msgstr "وصل مستند الفرع بالفعل إلى حالته النهائية."
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_header_receipt_unique
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_received_document_receipt_unique
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_return_header_receipt_unique
+msgid "This receipt already has a document."
+msgstr "يوجد مستند مرتبط بسجل الاستلام هذا بالفعل."
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_central_sync_request
+msgid "Unified API Request"
+msgstr "طلب API موحد"
