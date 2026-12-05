@@ -1,5 +1,6 @@
 ﻿/** @odoo-module **/
 
+import { AllocationDialog, HandoverDialog } from "./drawer_dialog";
 import {registry} from "@web/core/registry";
 import {Component, onMounted, onWillStart, onWillUnmount, useExternalListener, useState} from "@odoo/owl";
 import {Dialog} from "@web/core/dialog/dialog";
@@ -730,7 +731,7 @@ class AbSalesCashierAction extends Component {
         }
     }
 
-    openCloseCashierDialog() {
+    async openCloseCashierDialog() {
         if (this.state.requirePinLogin && !this.state.sessionToken) {
             this.notification.add(_t("Cashier PIN login is required."), {type: "warning"});
             return;
@@ -740,6 +741,18 @@ class AbSalesCashierAction extends Component {
             this.notification.add(_t("Select a store first."), {type: "warning"});
             return;
         }
+        const context = {store_id:selectedStoreId, session_token:this.state.sessionToken || false};
+        try {
+            const options = await this.orm.call("ab_sales_cashier_api", "cashier_wallet_options", [], {...context, document_type:"sale"});
+            if (options.split) {
+                const prepared = await this.orm.call("ab_sales_cashier_api", "cashier_prepare_handover", [], context);
+                this.dialog.add(HandoverDialog, {prepared,
+                    previous: () => this.orm.call("ab_sales_cashier_api", "cashier_last_handover", [], context),
+                    confirm: declarations => this.orm.call("ab_sales_cashier_api",
+                    "cashier_confirm_handover", [], {...context, reference:prepared.reference, cutoff:prepared.cutoff, declarations})});
+                return;
+            }
+        } catch (err) { this.notification.add(this._rpcError(err, _t("Failed to open handover.")), {type:"danger"}); return; }
         this.dialog.add(FormViewDialog, {
             resModel: "ab_sales_cashier_close_wizard",
             title: _t("Close Cashier"),
@@ -1018,7 +1031,18 @@ class AbSalesCashierAction extends Component {
             return;
         }
         let walletId = null;
-        if (snapshot.documentType === "sale") {
+        let allocations = null;
+        let options;
+        try {
+            options = await this.orm.call("ab_sales_cashier_api", "cashier_wallet_options", [], {store_id:selectedStoreId,
+                document_type:snapshot.documentType, document_id:snapshot.id, session_token:this.state.sessionToken || false});
+        } catch (err) { this.notification.add(this._rpcError(err, _t("Failed to load wallets.")), {type:"danger"}); return; }
+        if (options.split) {
+            if (!options.wallets.length) { this.notification.add(_t("No eligible wallets for this bill."), {type:"warning"}); return; }
+            allocations = await new Promise(resolve => this.dialog.add(AllocationDialog, {wallets:options.wallets,
+                due:Math.abs(options.due), finish:resolve}, {onClose:() => resolve(null)}));
+            if (!allocations) return;
+        } else if (snapshot.documentType === "sale") {
             walletId = await this.chooseWalletForSave();
             if (!walletId) {
                 return;
@@ -1028,7 +1052,8 @@ class AbSalesCashierAction extends Component {
         this.state.saveError = "";
         const callRequestId = requestId(`cashier_save_${snapshot.documentType || "sale"}_${snapshot.id}`);
         try {
-            const result = await this.orm.call("ab_sales_cashier_api", "save_pending_invoice", [snapshot.id], {
+            const result = await this.orm.call("ab_sales_cashier_api", allocations ? "cashier_save_split" : "save_pending_invoice", [snapshot.id], {
+                ...(allocations ? {allocations} : {}),
                 request_id: callRequestId,
                 store_id: selectedStoreId,
                 wallet_id: walletId || false,

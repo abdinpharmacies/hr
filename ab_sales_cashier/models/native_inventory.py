@@ -117,9 +117,11 @@ class NativeCashier(models.TransientModel):
     def _fetch_store_wallets_from_bconnect(self, store):
         if self.env['ab_sales_backend']._is_native(store.id):
             self.env['ab_sales_backend']._check_store(store.id, cashier=True)
+            if self.env['ab_cashier_handover_cursor']._for_store(store):
+                return []
             balance = self.env['ab_sales_native_cash_balance'].search([
                 ('store_id', '=', store.id), ('cashier_id', '=', self.env.uid)], limit=1)
-            return [{'id': store.id, 'name': _('Native Cash'), 'balance': balance.amount if balance else 0.0}]
+            return [{'id': store.id, 'name': _('Native Cash'), 'balance': balance.sudo().amount if balance else 0.0}]
         return super()._fetch_store_wallets_from_bconnect(store)
 
     @api.model
@@ -127,7 +129,7 @@ class NativeCashier(models.TransientModel):
         if not self.env['ab_sales_backend']._is_native(store.id):
             return super()._save_pending_invoice_in_bconnect(store, invoice_id, wallet_id, session=session)
         self.env['ab_sales_backend']._check_store(store.id, cashier=True)
-        if int(wallet_id or 0) != store.id:
+        if not self.env['ab_cashier_handover_cursor']._for_store(store) and int(wallet_id or 0) != store.id:
             raise ValidationError(_('Select this store\'s native cash wallet.'))
         header = self._get_cashier_sale_header_from_odoo(store, invoice_id)
         if not header:
@@ -215,7 +217,7 @@ class NativeCashCloseWizard(models.TransientModel):
         import math
         if not math.isfinite(amount):
             raise ValidationError(_('Enter a finite counted cash amount.'))
-        expected = balance.amount if balance else 0.0
+        expected = balance.sudo().amount if balance else 0.0
         super(NativeCashClose, self.env['ab_sales_native_cash_close'].sudo()).create({
             'store_id': store.id, 'cashier_id': self.env.uid, 'expected_amount': expected,
             'counted_amount': amount, 'difference': amount - expected,

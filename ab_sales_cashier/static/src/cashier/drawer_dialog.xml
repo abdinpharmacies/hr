@@ -1,0 +1,75 @@
+<templates xml:space="preserve">
+    <t t-name="ab_sales_cashier.AllocationDialog">
+        <Dialog title.translate="Allocate Payment" size="'md'">
+            <p>Bill total: <strong t-esc="props.due"/>
+            </p>
+            <label t-foreach="state.rows" t-as="row" t-key="row.id" class="d-flex align-items-center justify-content-between mb-2">
+                <span t-esc="row.name"/>
+                <input aria-label="Allocated amount" type="number" min="0" step="any" t-model="row.amount"/>
+            </label>
+            <div t-if="state.error" class="text-danger" t-esc="state.error"/>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary" t-on-click="save">Save Payment</button>
+                <button class="btn btn-secondary" t-on-click="props.close">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+    <t t-name="ab_sales_cashier.HandoverDialog">
+        <Dialog title.translate="Drawer Handover" size="'lg'">
+            <t t-if="state.result">
+                <h5>Handover confirmed</h5>
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Wallet</th>
+                            <th>Expected</th>
+                            <th>Declared</th>
+                            <th>Over / Short</th>
+                            <th>Remaining in drawer</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="state.result" t-as="r" t-key="r.wallet">
+                            <td t-esc="r.name"/>
+                            <td t-esc="r.expected"/>
+                            <td t-esc="r.declared"/>
+                            <td t-esc="r.difference"/>
+                            <td t-esc="r.carry"/>
+                        </tr>
+                    </tbody>
+                </table>
+            </t>
+            <t t-else="">
+                <section t-foreach="state.rows" t-as="r" t-key="r.wallet" class="border-bottom pb-2 mb-3">
+                    <strong t-esc="r.name"/> · Bills: <span t-esc="r.bills"/> · Refunds: <span t-esc="r.refunds"/>
+                    <span t-if="r.expected !== undefined"> · Expected: <span t-esc="r.expected"/>
+                    </span>
+                    <label class="d-block">Declared amount <input type="number" step="any" t-model="r.amount"/>
+                    </label>
+                    <t t-if="r.cash">
+                        <div t-foreach="r.transfers" t-as="t" t-key="t.id" class="d-flex gap-2 mt-1">
+                            <select aria-label="Transfer to wallet" t-model="t.wallet">
+                                <option value="">Transfer to wallet</option>
+                                <t t-foreach="props.prepared.relays" t-as="w" t-key="w.wallet">
+                                    <option t-if="w.wallet !== r.wallet" t-att-value="w.wallet" t-esc="w.name"/>
+                                </t>
+                            </select>
+                            <input type="number" step="any" min="0" placeholder="Amount" t-model="t.amount"/>
+                            <input placeholder="Purpose" maxlength="250" t-model="t.purpose"/>
+                            <button class="btn btn-link" t-on-click="() =&gt; this.remove(r,t)">Remove</button>
+                        </div>
+                        <button t-if="props.prepared.relays.length" class="btn btn-link" t-on-click="() =&gt; this.add(r)">Add transfer</button>
+                        <label class="d-block">
+                            <input type="checkbox" t-model="r.carry"/> Leave remaining cash in this store drawer for the next cashier</label>
+                    </t>
+                </section>
+            </t>
+            <p t-if="state.error" class="text-danger" t-esc="state.error"/>
+            <t t-set-slot="footer">
+                <button t-if="!state.result" class="btn btn-primary" t-att-disabled="state.busy" t-on-click="submit">Confirm Handover</button>
+                <button t-if="props.prepared.has_previous &amp;&amp; !state.result" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="previous">Previous handover result</button>
+                <button class="btn btn-secondary" t-on-click="props.close">Close</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>
