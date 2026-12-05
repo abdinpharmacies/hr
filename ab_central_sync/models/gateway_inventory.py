@@ -15,6 +15,12 @@ class GatewayCentralAPIKey(models.Model):
             if synchronization_user:
                 path = request.httprequest.path.rstrip('/')
                 if (path != '/json/2/ab_central_sync_gateway/execute'
+                        and path not in {
+                            '/ab_sales_cashier/v1/handover/wallets',
+                            '/ab_sales_cashier/v1/handover/prepare',
+                            '/ab_sales_cashier/v1/handover/confirm',
+                            '/ab_sales_cashier/v1/handover/status',
+                        }
                         and not path.startswith(('/ab_central_sync/v3/', '/ab_central_sync/v4/'))):
                     return None
         return user_id
