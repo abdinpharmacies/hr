@@ -1,3 +1,23 @@
+Current changes before commit:
+
+- Use the return’s same-store Odoo sale for promotion repricing.
+- Keep E-Plus invoice serials separate from local sale identity.
+
+Files changed:
+
+- ab_sales_promo/changelog.d
+- ab_sales_promo/models/ab_sales_return_promo.py
+
+a3d191d65 | Hossam Elsheikh | 2026-10-29 | ab_sales_promo/fix: use invoice origin for promotion eligibility
+
+- Adjusted promotion eligibility to follow the original invoice.
+
+Files changed:
+
+- ab_sales_promo/changelog.d
+- ab_sales_promo/models/ab_sales_header_promo_inherit.py
+- ab_sales_promo/models/ab_sales_pos_api_promo.py
+
 commit f9ebc42
 Author: hager yasser
 Date:   Sun Aug 16 2026

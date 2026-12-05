@@ -20,16 +20,7 @@ class AbSalesReturnHeaderPromo(models.Model):
 
     def _promo_return_get_source_header(self):
         self.ensure_one()
-        if not self.origin_header_id or not self.store_id:
-            return self.env["ab_sales_header"]
-        return self.env["ab_sales_header"].sudo().search(
-            [
-                ("eplus_serial", "=", int(self.origin_header_id)),
-                ("store_id", "=", self.store_id.id),
-            ],
-            order="id desc",
-            limit=1,
-        )
+        return self._origin_sale()
 
     def _promo_return_get_program(self, source_header=False):
         self.ensure_one()
