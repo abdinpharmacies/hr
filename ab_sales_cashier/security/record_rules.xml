@@ -27,6 +27,6 @@
     <record id="wallet_treasury_scope" model="ir.rule">
         <field name="name">Assigned treasury wallets</field>
         <field name="model_id" ref="model_ab_wallet"/>
-        <field name="domain_force">[(1,'=',1)] if user.has_group('base.group_system') or user.has_group('ab_sales_cashier.group_wallet_config') else ['|',('store_ids','in',user.inventory_store_ids.ids),('former_store_ids','in',user.inventory_store_ids.ids)]</field>
+        <field name="domain_force">[(1,'=',1)] if user.has_group('base.group_system') or user.has_group('ab_sales_cashier.group_wallet_config') else (['|','|',('store_ids','=',False),('store_ids','in',user.inventory_store_ids.ids),('former_store_ids','in',user.inventory_store_ids.ids)] if user.inventory_store_ids else [(0,'=',1)])</field>
     </record>
 </odoo>

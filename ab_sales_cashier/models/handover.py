@@ -36,13 +36,22 @@ class Wallet(models.Model):
 
     def write(self, vals):
         require('former_store_ids' not in vals)
-        if 'cash' in vals and any(w.cash != vals['cash'] and (w.store_ids or w.former_store_ids) for w in self):
+        if 'cash' in vals and any(w.cash != vals['cash'] for w in self):
             raise ValidationError(_('The cash classification cannot change after a wallet is assigned.'))
         if 'store_ids' in vals:
+            all_stores = None
             for wallet in self:
-                super(Wallet, wallet).write(
-                    dict(vals, former_store_ids=[fields.Command.link(s.id) for s in wallet.store_ids])
-                )
+                old_stores = wallet.with_context(active_test=False).store_ids
+                parent = super(Wallet, wallet)
+                parent.write(vals)
+                if not old_stores and wallet.with_context(active_test=False).store_ids:
+                    # A formerly global wallet may have outstanding offline collections.
+                    # Preserve the stores that existed at restriction time, not future stores.
+                    if all_stores is None:
+                        all_stores = self.env['ab_store'].sudo().with_context(active_test=False).search([])
+                    old_stores = all_stores
+                if old_stores:
+                    parent.write({'former_store_ids': [fields.Command.link(s.id) for s in old_stores]})
             return True
         return super().write(vals)
 
@@ -92,7 +101,8 @@ class ShiftHeader(models.Model):
 
     def _dispatch(self, binding, store, action, body):
         Wallet = self.env['ab_wallet']
-        available = Wallet.search(fields.Domain('store_ids', 'in', store.ids))
+        eligible = fields.Domain('store_ids', '=', False) | fields.Domain('store_ids', 'in', store.ids)
+        available = Wallet.search(eligible)
         require(binding.replica_id.receive_branch_sales)
         if action == 'wallets':
             return {'wallets': available._catalog()}
@@ -134,7 +144,7 @@ class ShiftHeader(models.Model):
             l.wallet_id.reference: Decimal(str(l.carry_amount)) for l in previous.line_ids if l.carry_amount
         }
         known = Wallet.with_context(active_test=False).search(
-            fields.Domain('store_ids', 'in', store.ids) | fields.Domain('former_store_ids', 'in', store.ids)
+            eligible | fields.Domain('former_store_ids', 'in', store.ids)
         )
         wallets = {w.reference: w for w in known}
         gross, refunds = defaultdict(Decimal), defaultdict(Decimal)
