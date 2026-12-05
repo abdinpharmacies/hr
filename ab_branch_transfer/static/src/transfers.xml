@@ -1,0 +1,95 @@
+<templates xml:space="preserve">
+<t t-name="ab_branch_transfer.Dialog">
+    <Dialog title="title" size="'fullscreen'" fullscreen="true" footer="false">
+        <div t-if="s.error" class="alert alert-warning" role="alert" t-esc="s.error"/>
+        <fieldset t-att-disabled="s.busy" class="border-0 p-0">
+            <fieldset t-att-disabled="!!s.pending" class="border-0 p-0">
+                <div class="d-flex align-items-end flex-wrap gap-2 mb-3">
+                    <strong t-esc="props.storeName"/>
+                    <button class="btn btn-secondary" t-on-click="() => this.run(() => s.doc ? this.detail(s.doc.id) : this.refresh())">Refresh</button>
+                    <button class="btn btn-primary" t-if="role('request')" t-on-click="() => this.start('request')">Request stock</button>
+                    <button class="btn btn-primary" t-if="role('dispatch')" t-on-click="() => this.start('dispatch')">Send stock</button>
+                </div>
+                <div t-if="s.home" class="d-flex gap-2 mb-3">
+                    <button t-att-class="s.tab === 'requests' ? 'btn btn-dark' : 'btn btn-light'" t-on-click="() => this.run(() => this.list('requests'))">Requests</button>
+                    <button t-att-class="s.tab === 'outgoing' ? 'btn btn-dark' : 'btn btn-light'" t-on-click="() => this.run(() => this.list('outgoing'))">Outgoing</button>
+                    <button t-att-class="s.tab === 'incoming' ? 'btn btn-dark' : 'btn btn-light'" t-on-click="() => this.run(() => this.list('incoming'))">Incoming</button>
+                </div>
+                <t t-if="s.home &amp;&amp; !s.doc &amp;&amp; !s.form">
+                    <p t-if="!s.rows.length">No transfers in this list.</p>
+                    <table t-else="" class="table align-middle"><thead><tr><th>Document</th><th>Sender</th><th>Destination</th><th>Status</th></tr></thead>
+                        <tbody><tr t-foreach="s.rows" t-as="d" t-key="d.id"><td><button class="btn btn-link" t-on-click="() => this.run(() => this.detail(d.id))"><t t-esc="label(d.kind)"/> #<t t-esc="d.id"/></button></td><td t-esc="d.sender"/><td t-esc="d.destination"/><td t-esc="label(d.state)"/></tr></tbody>
+                    </table>
+                    <button t-if="s.more" class="btn btn-secondary" t-on-click="() => this.run(() => this.list(s.tab,true))">Load more</button>
+                </t>
+                <t t-if="s.doc"><h4><t t-esc="label(s.doc.kind)"/> #<t t-esc="s.doc.id"/> · <t t-esc="label(s.doc.state)"/></h4>
+                    <p><t t-esc="s.doc.sender"/> → <t t-esc="s.doc.destination"/></p>
+                    <button class="btn btn-link" t-if="s.doc.request" t-on-click="() => this.run(() => this.detail(s.doc.request))">Request #<t t-esc="s.doc.request"/></button>
+                    <button class="btn btn-link" t-foreach="s.doc.shipments" t-as="id" t-key="id" t-on-click="() => this.run(() => this.detail(id))">Shipment #<t t-esc="id"/></button>
+                    <table class="table align-middle"><thead><tr><th>Product</th><th>Quantity</th><th>Batch</th><th>Expiry</th><th t-if="s.doc.kind === 'shipment'">Shipped (physical units)</th><th>Outstanding</th><th t-if="s.form === 'receive'">Received now (physical units)</th></tr></thead>
+                        <tbody><tr t-foreach="s.doc.lines" t-as="l" t-key="l.id"><td t-esc="l.product"/><td><t t-esc="l.quantity"/> <t t-esc="l.unit"/></td>
+                        <td t-esc="l.batch || '—'"/><td t-esc="l.expiry || '—'"/><td t-if="s.doc.kind === 'shipment'" t-esc="l.physical"/>
+                        <td><t t-if="s.doc.kind === 'shipment'"><t t-esc="l.outstanding"/> physical units</t><t t-else=""><t t-esc="l.remaining"/> <t t-esc="l.unit"/></t></td>
+                        <td t-if="s.form === 'receive'"><input t-if="l.outstanding" class="form-control" type="number" min="0" step="1" t-att-max="l.outstanding" t-model="s.receive[l.id]"/></td></tr></tbody>
+                    </table>
+                    <div t-if="!s.form &amp;&amp; s.doc.state === 'open'" class="d-flex gap-2">
+                        <t t-if="s.doc.sender_id === s.home.store_id &amp;&amp; s.doc.kind === 'request' &amp;&amp; role('dispatch')">
+                            <button class="btn btn-primary" t-on-click="() => this.start('dispatch',true)">Dispatch against request</button>
+                            <button class="btn btn-secondary" t-on-click="() => this.start('decline',true)">Decline remainder</button>
+                        </t>
+                        <button t-if="s.doc.destination_id === s.home.store_id &amp;&amp; s.doc.kind === 'request' &amp;&amp; role('request')" class="btn btn-secondary" t-on-click="() => this.start('cancel',true)">Cancel remainder</button>
+                        <button t-if="s.doc.destination_id === s.home.store_id &amp;&amp; s.doc.kind === 'shipment' &amp;&amp; role('receive')" class="btn btn-primary" t-on-click="() => this.start('receive',true)">Receive shipment</button>
+                    </div>
+                    <details class="my-2"><summary>Confirmation history</summary><ul><li t-foreach="s.doc.history" t-as="e" t-key="e_index">
+                        <t t-esc="label(e.action)"/> · <t t-esc="e.actor"/> · <t t-esc="e.date"/> UTC
+                        <ul><li t-foreach="e.lines" t-as="l" t-key="l.id"><t t-esc="l.product"/> · <t t-esc="l.batch"/> · <t t-esc="l.physical"/> physical units</li></ul>
+                    </li></ul></details>
+                </t>
+                <t t-if="s.form === 'request' || s.form === 'dispatch'">
+                    <h4 t-esc="label(s.form)"/>
+                    <label t-if="!s.doc"><t t-if="s.form === 'request'">Supplying branch</t><t t-else="">Destination branch</t>
+                        <select class="form-select" t-model="s.peer" t-att-disabled="!s.home.peers.some(p => p[s.form])"><option value="">Select branch</option><option t-foreach="s.home.peers.filter(p => p[s.form])" t-as="p" t-key="p.id" t-att-value="p.id" t-esc="p.name"/></select>
+                    </label>
+                    <p t-if="!s.doc &amp;&amp; !s.home.peers.some(p => p[s.form])" class="text-muted">No other branch is available. Central needs another active store in this company with an enrolled native stock ledger.</p>
+                    <div class="d-flex gap-2 align-items-end flex-wrap my-2">
+                        <div t-if="!s.doc" class="flex-grow-1" t-on-input="() => this.selectProduct(null)">
+                            <label for="ab_transfer_product">Product name or code</label>
+                            <AutoComplete t-key="s.form" id="'ab_transfer_product'" class="'form-control'"
+                                value="s.product?.name || ''" sources="productSources"/>
+                        </div>
+                        <label t-else="">Product<select class="form-select" t-on-change="ev => this.run(() => this.selectRequestLine(ev.target.value))">
+                            <option value="">Select product</option>
+                            <option t-foreach="s.doc.lines.filter(l => l.remaining > 0)" t-as="l" t-key="l.id" t-att-value="l.id" t-esc="l.product"/>
+                        </select></label>
+                        <t t-if="s.product"><label>Unit<select class="form-select" t-model="s.unit"><option t-foreach="s.product.units" t-as="u" t-key="u.id" t-att-value="u.id" t-esc="u.name"/></select></label>
+                            <label t-if="s.form === 'dispatch'">Batch<select class="form-select" t-model="s.batch"><option value="">Select batch</option><option t-foreach="s.batches" t-as="b" t-key="b.source_id" t-att-value="b.source_id">#<t t-esc="b.source_id"/> · <t t-esc="b.expiry || '—'"/> · <t t-esc="b.qty"/> reference units</option></select></label>
+                            <label>Quantity<input class="form-control" type="number" min="0" step="any" t-model="s.quantity"/></label>
+                            <button class="btn btn-secondary" t-on-click="addLine" t-att-disabled="!(s.quantity > 0) || (s.form === 'dispatch' &amp;&amp; !(s.batch > 0))">Add line</button>
+                        </t>
+                    </div>
+                    <ul><li t-foreach="s.lines" t-as="l" t-key="l_index"><t t-esc="l.name"/> · <t t-esc="l.values.qty"/> <t t-esc="l.unitName"/> <t t-if="l.values.batch"> · #<t t-esc="l.values.batch"/></t>
+                        <button class="btn btn-link" t-on-click="() => s.lines.splice(l_index,1)">Remove</button></li></ul>
+                </t>
+            </fieldset>
+            <div t-if="s.form || s.pending" class="d-flex gap-2 mt-3">
+                <button class="btn btn-primary" t-att-disabled="!s.pending &amp;&amp; (s.form === 'request' || s.form === 'dispatch') &amp;&amp; (!s.lines.length || (!s.doc &amp;&amp; !(s.peer > 0)))" t-on-click="() => this.run(() => this.confirm())"><t t-if="s.pending">Retry confirmation</t><t t-else="">Confirm</t></button>
+                <button t-if="!s.pending" class="btn btn-secondary" t-on-click="() => this.run(() => this.back())">Back to list</button>
+            </div>
+        </fieldset>
+    </Dialog>
+</t>
+<t t-name="ab_branch_transfer.Launcher">
+    <button type="button"
+            class="badge rounded-pill border border-primary text-primary bg-white"
+            t-on-pointerdown.stop="() => {}" t-on-click.stop="open">Transfers</button>
+</t>
+<t t-name="ab_branch_transfer.PosLauncher" t-inherit="ab_sales.PosAction" t-inherit-mode="extension">
+    <xpath expr="//div[hasclass('ab_pos_window_header')]/div[hasclass('ab_pos_window_controls')]" position="before">
+        <t t-if="state.abSalesHr?.session?.state === 'active' &amp;&amp; state.abSalesHr.session.permissions.allow_pos_screen &amp;&amp; state.abSalesHr.session.permissions.allow_transfer_screen">
+            <t t-set="billStoreId" t-value="currentBill?.header?.store_id || 0"/>
+            <t t-component="env.services.ab_branch_transfer_launcher" t-key="state.abSalesHr.session.token"
+                billStoreId="billStoreId" session="state.abSalesHr.session" changeStore.bind="_abSalesHrChangeStore"/>
+        </t>
+    </xpath>
+</t>
+</templates>

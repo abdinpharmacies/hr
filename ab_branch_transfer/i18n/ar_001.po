@@ -1,0 +1,576 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* ab_branch_transfer
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-02 08:02+0000\n"
+"PO-Revision-Date: 2026-12-02 08:02+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: ar_001\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Add line"
+msgstr "إضافة سطر"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Back to list"
+msgstr "العودة إلى القائمة"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Batch"
+msgstr "الدفعة"
+
+#~ msgid "Branch"
+#~ msgstr "الفرع"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "Cancel"
+msgstr "إلغاء"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Cancel remainder"
+msgstr "إلغاء الكمية المتبقية"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "Cancelled"
+msgstr "ملغى"
+
+#. module: ab_branch_transfer
+#. odoo-python
+#: code:addons/ab_branch_transfer/models/transfer.py:0
+msgid ""
+"Central could not confirm the transfer. Refresh or retry the same "
+"confirmation."
+msgstr ""
+"تعذر التحقق من تأكيد التحويل على المركزي. حدّث القائمة أو أعد محاولة التأكيد"
+" نفسه."
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "Central is unavailable."
+msgstr "تعذر الاتصال بالمركزي."
+
+#. module: ab_branch_transfer
+#. odoo-python
+#: code:addons/ab_branch_transfer/models/transfer.py:0
+msgid "Check the central transfer API user, roles and enrolled branch."
+msgstr "تحقق من مستخدم واجهة التحويلات وصلاحياته والفرع المسجل على المركزي."
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "Complete"
+msgstr "مكتمل"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Confirm"
+msgstr "تأكيد"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Confirmation history"
+msgstr "سجل التأكيدات"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "Decline"
+msgstr "رفض"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Decline remainder"
+msgstr "رفض الكمية المتبقية"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "Declined"
+msgstr "مرفوض"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Destination"
+msgstr "الوجهة"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Destination branch"
+msgstr "الفرع المستلم"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "Dispatch"
+msgstr "إرسال"
+
+#~ msgid "Dispatch Transfers"
+#~ msgstr "إرسال التحويلات"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Dispatch against request"
+msgstr "إرسال أصناف لهذا الطلب"
+
+#. module: ab_branch_transfer
+#: model:ir.model.fields,field_description:ab_branch_transfer.field_ab_branch_transfer_api__display_name
+msgid "Display Name"
+msgstr "اسم العرض"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Document"
+msgstr "المستند"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "Enter whole, nonnegative receipt quantities."
+msgstr "أدخل كميات استلام صحيحة غير سالبة."
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Expiry"
+msgstr "تاريخ الصلاحية"
+
+#. module: ab_branch_transfer
+#: model:ir.model.fields,field_description:ab_branch_transfer.field_ab_branch_transfer_api__id
+msgid "ID"
+msgstr "المعرّف"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Incoming"
+msgstr "الوارد"
+
+#. module: ab_branch_transfer
+#: model:ir.model,name:ab_branch_transfer.model_ab_branch_transfer_api
+msgid "Live branch transfers"
+msgstr "تحويلات الفروع المباشرة"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Load more"
+msgstr "عرض المزيد"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "No eligible partner branch is available."
+msgstr "لا يوجد فرع آخر مؤهل للتحويل."
+
+#~ msgid "No transfer branch is assigned to this user."
+#~ msgstr "لم يُسند إلى هذا المستخدم فرع للتحويلات."
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "No transfers in this list."
+msgstr "لا توجد تحويلات في هذه القائمة."
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "Open"
+msgstr "مفتوح"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Outgoing"
+msgstr "الصادر"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Outstanding"
+msgstr "المتبقي"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Product"
+msgstr "الصنف"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Product name or code"
+msgstr "اسم الصنف أو كوده"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Quantity"
+msgstr "الكمية"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "Receive"
+msgstr "استلام"
+
+#~ msgid "Receive Transfers"
+#~ msgstr "استلام التحويلات"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Receive shipment"
+msgstr "استلام الشحنة"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Received now (physical units)"
+msgstr "الكمية المستلمة الآن (بالوحدة الصغرى)"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Refresh"
+msgstr "تحديث"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Remove"
+msgstr "إزالة"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "Request"
+msgstr "طلب"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Request #"
+msgstr "طلب رقم"
+
+#~ msgid "Request Transfers"
+#~ msgstr "طلب تحويلات"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Request stock"
+msgstr "طلب أصناف"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Requests"
+msgstr "الطلبات"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Retry confirmation"
+msgstr "إعادة محاولة التأكيد"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Search"
+msgstr "بحث"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Select batch"
+msgstr "اختر الدفعة"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Select branch"
+msgstr "اختر الفرع"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Select product"
+msgstr "اختر الصنف"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Send stock"
+msgstr "إرسال أصناف"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Sender"
+msgstr "الفرع المرسل"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "Shipment"
+msgstr "شحنة"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Shipment #"
+msgstr "شحنة رقم"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Shipped (physical units)"
+msgstr "الكمية المرسلة (بالوحدة الصغرى)"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Status"
+msgstr "الحالة"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Supplying branch"
+msgstr "الفرع المورّد"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_branch_transfer/models/transfer.py:0
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "Transfer access is required for this branch."
+msgstr "تحتاج إلى صلاحية التحويلات لهذا الفرع."
+
+#~ msgid "Transfer access is required."
+#~ msgstr "تحتاج إلى صلاحية التحويلات."
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Transfers"
+msgstr "التحويلات"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "UTC"
+msgstr "بالتوقيت العالمي"
+
+#. module: ab_branch_transfer
+#. odoo-python
+#: code:addons/ab_branch_transfer/models/transfer.py:0
+msgid "Unexpected transfer response from central."
+msgstr "استجابة تحويل غير متوقعة من المركزي."
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "Unit"
+msgstr "الوحدة"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "physical units"
+msgstr "بالوحدة الصغرى"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid "reference units"
+msgstr "بالوحدة المرجعية"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "Your POS role does not allow this screen."
+msgstr "لا يسمح لك دورك في نقطة البيع بفتح هذه الشاشة."
+
+#~ msgid "Sign in"
+#~ msgstr "تسجيل الدخول"
+
+#~ msgid "Sign out"
+#~ msgstr "تسجيل الخروج"
+
+#~ msgid "Signing in…"
+#~ msgstr "جارٍ تسجيل الدخول…"
+
+#~ msgid "Employee"
+#~ msgstr "الموظف"
+
+#~ msgid "PIN"
+#~ msgstr "الرقم السري"
+
+#~ msgid "Select an employee"
+#~ msgstr "اختر موظفًا"
+
+#~ msgid "Enter PIN"
+#~ msgstr "أدخل الرقم السري"
+
+#~ msgid "No transfer branch is available for this terminal."
+#~ msgstr "لا يوجد فرع متاح للتحويلات على هذا الجهاز."
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "No matching products."
+msgstr "لا توجد أصناف مطابقة."
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "Searching products…"
+msgstr "جارٍ البحث عن الأصناف…"
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid ""
+"No partner is available for this operation. Central must enroll another "
+"branch with a native ledger and the corresponding transfer permission."
+msgstr ""
+"لا يوجد فرع متاح لهذه العملية. يجب تسجيل فرع آخر على المركزي بدفتر مخزون "
+"مفعّل وصلاحية التحويل المناسبة."
+
+#. module: ab_branch_transfer
+#. odoo-python
+#: code:addons/ab_branch_transfer/models/transfer.py:0
+msgid "Central Inventory Transfers is unavailable in the configured database."
+msgstr "خدمة تحويلات المخزون المركزية غير متاحة في قاعدة البيانات المحددة."
+
+#. module: ab_branch_transfer
+#. odoo-python
+#: code:addons/ab_branch_transfer/models/transfer.py:0
+msgid ""
+"Central could not authorize the branch API key for this replica. The central"
+" server log records the failed check."
+msgstr ""
+"تعذّر على الخادم المركزي التحقق من صلاحية مفتاح API الخاص بالفرع لهذه "
+"النسخة. يوضّح سجل الخادم المركزي سبب الرفض."
+
+#. module: ab_branch_transfer
+#. odoo-python
+#: code:addons/ab_branch_transfer/models/transfer.py:0
+msgid ""
+"This store is outside the inventory access granted to the API key for this "
+"replica."
+msgstr "هذا المخزن خارج نطاق صلاحية المخزون الممنوحة لمفتاح API لهذه النسخة."
+
+#. module: ab_branch_transfer
+#. odoo-python
+#: code:addons/ab_branch_transfer/models/transfer.py:0
+msgid "Central has no native stock ledger enrolled for this store."
+msgstr "لا يوجد دفتر مخزون أصلي مسجّل لهذا المخزن على الخادم المركزي."
+
+#. module: ab_branch_transfer
+#. odoo-python
+#: code:addons/ab_branch_transfer/models/transfer.py:0
+msgid ""
+"The store ledger on central belongs to a different branch database identity."
+msgstr ""
+"دفتر المخزون المسجّل على الخادم المركزي مرتبط بمعرّف قاعدة بيانات فرع آخر."
+
+#. module: ab_branch_transfer
+#. odoo-python
+#: code:addons/ab_branch_transfer/models/transfer.py:0
+msgid ""
+"The central store ledger is unavailable for this replica. Check its assigned"
+" replica and opening status."
+msgstr ""
+"دفتر المخزون المركزي غير متاح لهذه النسخة. تحقّق من النسخة المعيّنة للدفتر "
+"وحالة افتتاح المخزون."
+
+#. module: ab_branch_transfer
+#. odoo-python
+#: code:addons/ab_branch_transfer/models/transfer.py:0
+msgid ""
+"Central refused access to the requested transfer operation or document."
+msgstr "رفض الخادم المركزي الوصول إلى عملية التحويل أو مستند التحويل المطلوب."
+
+#. module: ab_branch_transfer
+#. odoo-python
+#: code:addons/ab_branch_transfer/models/transfer.py:0
+msgid ""
+"The server returned HTTP 403 without a transfer reason. Check that the "
+"central transfer service is up to date."
+msgstr ""
+"أعاد الخادم خطأ HTTP 403 دون توضيح سبب رفض التحويل. تحقّق من تحديث خدمة "
+"التحويلات على الخادم المركزي."
+
+#. module: ab_branch_transfer
+#. odoo-python
+#: code:addons/ab_branch_transfer/models/transfer.py:0
+msgid ""
+"Central denied transfers for store %(store)s on replica %(serial)s. "
+"%(message)s"
+msgstr ""
+"رفض الخادم المركزي التحويلات للمخزن %(store)s في النسخة %(serial)s. "
+"%(message)s"
+
+#. module: ab_branch_transfer
+#. odoo-python
+#: code:addons/ab_branch_transfer/models/transfer.py:0
+msgid ""
+"The transfers endpoint returned HTTP 403 without a JSON response. Check the "
+"central URL and proxy access to the transfers endpoint."
+msgstr ""
+"أعاد مسار التحويلات خطأ HTTP 403 دون استجابة بتنسيق JSON. تحقّق من عنوان "
+"الخادم المركزي وسماح الخادم الوكيل بالوصول إلى مسار التحويلات."
+
+#. module: ab_branch_transfer
+#. odoo-python
+#: code:addons/ab_branch_transfer/models/transfer.py:0
+msgid "Invalid transfer request."
+msgstr "طلب التحويل غير صالح."
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.xml:0
+msgid ""
+"No other branch is available. Central needs another active store in this "
+"company with an enrolled native stock ledger."
+msgstr ""
+"لا يوجد فرع آخر متاح. يجب أن يكون لدى متجر نشط آخر في هذه الشركة دفتر مخزون "
+"أصلي مسجّل على الخادم المركزي."
+
+#. module: ab_branch_transfer
+#. odoo-javascript
+#: code:addons/ab_branch_transfer/static/src/transfers.js:0
+msgid "No POS store is available for this employee."
+msgstr "لا يوجد متجر متاح لهذا الموظف في نقطة البيع."
