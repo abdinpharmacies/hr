@@ -79,9 +79,12 @@ key fingerprint or per-branch key expiration. Central key rotation reuses the
 same installation and pending requests.
 
 Revocation, key expiry, inactive users and inactive replicas deny access,
-including status, acknowledgment and replication. The Inventory Writer role's
-API keys cannot authenticate ordinary business JSON-2, XML-RPC, JSON-RPC or
-API-key login sessions; controlled synchronization routes retain authentication.
+to synchronization routes, including status, acknowledgment and replication.
+An RPC-capable key for an Inventory Writer or enrolled user can also authenticate
+ordinary `/json/2/<model>/<method>` requests. These use the user's normal Odoo
+permissions, not the synchronization gateway's model policies or replica scope.
+Replica-scoped keys do not gain RPC scope. The existing restrictions on XML-RPC,
+JSON-RPC and API-key login sessions are unchanged.
 Normal interactive password sessions are unchanged. Key management remains
 standard Central Odoo user API-key management.
 

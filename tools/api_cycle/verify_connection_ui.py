@@ -48,8 +48,11 @@ def without_inventory_role(record, group):
 with patch('odoo.addons.ab_central_sync.models.gateway_inventory.request',
            SimpleNamespace(httprequest=SimpleNamespace(path='/json/2/ab_doctor/search_read'))), patch.object(
                type(user), 'has_group', without_inventory_role):
+    assert env['res.users.apikeys']._check_credentials(scope='rpc', key=key) == user.id
+with patch('odoo.addons.ab_central_sync.models.gateway_inventory.request',
+           SimpleNamespace(httprequest=SimpleNamespace(path='/xmlrpc/2/object'))):
     assert not env['res.users.apikeys']._check_credentials(scope='rpc', key=key)
-print('PASS: removing the Inventory Writer role cannot turn a known synchronization key into ordinary RPC access')
+print('PASS: enrolled users can authenticate ordinary JSON-2 but not legacy XML-RPC')
 ordinary = env['res.users'].with_context(no_reset_password=True).create({
     'name': 'Ordinary API ' + suffix, 'login': 'ordinary-api-' + suffix,
     'company_id': env.company.id, 'company_ids': [fields.Command.set(env.company.ids)],

@@ -30,11 +30,11 @@ batch=call('replication',query)['replication']
 assert results[0]['replication_revision'] == batch['revision']
 assert call('acknowledge',dict(query,revision=batch['revision']))['state']=='completed'
 assert call('submit',body)['state']=='completed'
-response=requests.post(c['url']+'/json/2/ab_doctor/search_read',headers=headers,json={'domain':[]},timeout=20)
-assert response.status_code in (401,403),response.status_code
+response=requests.post(c['url']+'/json/2/res.users/context_get',headers=headers,json={},timeout=20)
+assert response.status_code==200,response.status_code
 spoof=requests.post(c['url']+'/ab_central_sync/v4/connection',headers=headers,json={'origin':str(uuid4())},timeout=20)
 assert spoof.status_code==403
-print('PASS: HTTP and JSON-2, four simultaneous retries, status recovery, acknowledgment, direct-RPC rejection, branch spoof rejection')
+print('PASS: HTTP and JSON-2, four simultaneous retries, status recovery, acknowledgment, ordinary JSON-2 authentication, branch spoof rejection')
 
 stock_headers=dict(headers, **{'X-Branch-Replica':str(c['replica_serial'])})
 stock=requests.post(c['url']+'/ab_central_sync/v3/connection',headers=stock_headers,json={'origin':c['origin'],'allow_legacy_ledger':True},timeout=30)

@@ -1,7 +1,7 @@
 {
     'name': 'Central Synchronization',
     'description': 'Branch-scoped inventory synchronization and shared model API.',
-    'version': '19.0.9.4.1',
+    'version': '19.0.9.4.2',
     'license': 'LGPL-3',
     'author': 'Abdin Pharmacies',
     'developer': 'hossam elsheikh',
