@@ -56,7 +56,7 @@ class GatewayOperation(models.Model):
         return policy
 
     def _records(self, policy, binding, ids=None):
-        model = self.env[policy.model_name].sudo().with_context(active_test=False, allowed_company_ids=binding._stores().mapped('company_id').ids)
+        model = self.env[policy.model_name].sudo().with_context(active_test=False, allowed_company_ids=binding.user_id.company_id.ids)
         domain = policy._domain(binding)
         if ids is not None:
             if not isinstance(ids, list) or any(type(i) is not int or i <= 0 for i in ids):
@@ -79,7 +79,7 @@ class GatewayOperation(models.Model):
                     or item[1] not in ('=', '!=', 'in', '>', '>=', '<', '<=', 'ilike')):
                 raise AccessError(_('Search field access is unavailable.'))
             domain &= fields.Domain(*item)
-        records = self.env[policy.model_name].sudo().with_context(active_test=False, allowed_company_ids=binding._stores().mapped('company_id').ids).search(domain, order='id', limit=limit + 1)
+        records = self.env[policy.model_name].sudo().with_context(active_test=False, allowed_company_ids=binding.user_id.company_id.ids).search(domain, order='id', limit=limit + 1)
         page = records[:limit]
         return {'version': 4, 'state': 'completed', 'records': policy._projection(page, body.get('fields'), binding),
                 'after': page[-1].id if len(records) > limit else False}
@@ -142,7 +142,7 @@ class GatewayOperation(models.Model):
         if not isinstance(values, dict) or not values or set(values) - set(policy._allowed_names(write=True)):
             raise AccessError(_('Write field access is unavailable.'))
         model = self.env[policy.model_name].with_user(binding.user_id).sudo().with_context(
-            allowed_company_ids=binding._stores().mapped('company_id').ids, lang='en_US')
+            allowed_company_ids=binding.user_id.company_id.ids, lang='en_US')
         if any(model._fields[n].type not in SCALARS | {'many2one'} for n in values):
             raise ValidationError(_('Unsupported field type.'))
         values = self._resolve_references(policy, binding, values)
@@ -244,7 +244,7 @@ class GatewayOperation(models.Model):
         policy = self._policy(body.get('model'))
         if not policy.need_replication:
             raise AccessError(_('Replication is disabled for this model.'))
-        model = self.env[policy.model_name].sudo().with_context(active_test=False, allowed_company_ids=binding._stores().mapped('company_id').ids)
+        model = self.env[policy.model_name].sudo().with_context(active_test=False, allowed_company_ids=binding.user_id.company_id.ids)
         method = body.get('method')
         args, kwargs = body.get('args', []), body.get('kwargs', {})
         if not isinstance(args, list) or not isinstance(kwargs, dict):

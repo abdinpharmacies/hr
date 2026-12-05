@@ -155,7 +155,7 @@ class GatewayPolicy(models.Model):
         if 'replica_db_ids' in model._fields:
             domain &= fields.Domain('replica_db_ids', '=', False) | fields.Domain('replica_db_ids', 'in', binding.replica_id.ids)
         if 'company_id' in model._fields:
-            domain &= fields.Domain('company_id', 'in', binding._stores().mapped('company_id').ids + [False])
+            domain &= fields.Domain('company_id', 'in', binding.user_id.company_id.ids + [False])
         return domain
 
     def _allowed_names(self, write=False):
@@ -191,7 +191,7 @@ class GatewayPolicy(models.Model):
         if model_name == 'ab_store':
             return record_id in binding._stores().ids
         if model_name == 'res.company':
-            return record_id in binding._stores().mapped('company_id').ids
+            return record_id in binding.user_id.company_id.ids
         policy = self.search(fields.Domain('model_name', '=', model_name), limit=1)
         return bool(policy and self.env[model_name].sudo().search_count(policy._domain(binding) & fields.Domain('id', '=', record_id), limit=1))
 

@@ -176,9 +176,9 @@ branch database UUID in `origin`. The v4 `connection` response lists supported
   `store` (one authorized store code). Without `store`, get one consistent
   snapshot across visible stores. Only the binding’s allowed stores include
   batches, source IDs, expiry, price, cost and revision. To share *totals* for
-  other active sale-enabled stores in the same companies, a Settings user
-  enables **Share other store totals** on that replica. Other companies remain
-  excluded. `balance` is the nonexpired saved balance in the product's selling
+  other active sale-enabled stores, a Settings user enables **Share other store
+  totals** and selects **Additional stores for totals** on that replica. An
+  empty list grants no extra visibility. `balance` is the nonexpired saved balance in the product's selling
   unit; batch quantities and prices use the reference unit. A missing code is
   not a confirmed zero. `allowed` and `visible` give the complete current scope,
   including when requesting one store.

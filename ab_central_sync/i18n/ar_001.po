@@ -2564,3 +2564,8 @@ msgstr "يجب أن تكون أكواد المخازن فريدة للمزامن
 #: code:addons/ab_central_sync/models/branch_sales.py:0
 msgid "The stock unit conversion is unavailable."
 msgstr "تحويل وحدة المخزون غير متاح."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_replica_db__central_total_store_ids
+msgid "Additional stores for totals"
+msgstr "المخازن الإضافية لعرض الأرصدة الإجمالية"

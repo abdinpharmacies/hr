@@ -1,34 +1,6 @@
 """Standard Odoo user API keys authorize the inventory transport."""
 from odoo import api, fields, models, _
-from odoo.exceptions import AccessError, ValidationError
-
-
-class Store(models.Model):
-    _inherit = 'ab_store'
-
-    # The native stock integration uses the same column. On inventory-only
-    # databases, never guess which company owns a store in a multi-company ERP.
-    company_id = fields.Many2one(
-        'res.company', index=True,
-        default=lambda self: self._default_inventory_company(),
-    )
-
-    @api.model
-    def _default_inventory_company(self):
-        companies = self.env['res.company'].sudo().with_context(active_test=False).search([], limit=2)
-        return companies if len(companies) == 1 else False
-
-    def write(self, vals):
-        if 'company_id' in vals:
-            if not self.env.is_system():
-                raise AccessError(_('Only administrators can assign a store company.'))
-            self.check_access('write')
-            self.lock_for_update(allow_referencing=True)
-            changed = self.filtered(lambda s: s.company_id and s.company_id.id != vals['company_id'])
-            if changed and self.env['ab_inventory'].sudo().search_count(
-                    fields.Domain('store_id', 'in', changed.ids), limit=1):
-                raise ValidationError(_('A store with inventory history cannot change its company.'))
-        return super().write(vals)
+from odoo.exceptions import AccessError
 
 
 class InventoryWriter(models.Model):
@@ -40,14 +12,15 @@ class InventoryWriter(models.Model):
             raise AccessError(_('An active Inventory Writer user is required.'))
 
     def _central_inventory_stores(self, replica):
-        """Return sale-enabled replica stores in the writer's companies."""
+        """Return sale-enabled stores explicitly assigned to this replica and writer."""
         self._check_central_inventory_writer()
         replica.ensure_one()
         stores = replica._sync_stores().filtered(
-            lambda store: replica.active and store.active and store.allow_sale
-            and store.company_id in self.company_ids)
+            lambda store: replica.active and store.active and store.allow_sale)
+        if self.inventory_store_ids:
+            stores &= self.inventory_store_ids
         if not stores:
-            raise AccessError(_('The replica has no active sales stores in the API user companies.'))
+            raise AccessError(_('The API user has no inventory access to this branch.'))
         return stores
 
 
@@ -79,18 +52,10 @@ class Replica(models.Model):
         self.ensure_one()
         stores = user._central_inventory_stores(self)
         if user.inventory_store_ids:
-            # Existing keys may have deliberately narrower store access than the replica.
-            return stores & user.inventory_store_ids
+            return stores
         named = self.search(fields.Domain('active', '=', True) & self._inventory_api_user_domain(user), limit=2)
         if named == self:
             return stores
-        if not named:
-            sale_store = (fields.Domain('active', '=', True) & fields.Domain('allow_sale', '=', True)
-                          & fields.Domain('company_id', 'in', user.company_ids.ids))
-            candidates = self.search(fields.Domain('active', '=', True)
-                & fields.Domain('allowed_sales_store_ids', 'any', sale_store), limit=2)
-            if candidates == self:
-                return stores
         return stores.browse()
 
     @api.model

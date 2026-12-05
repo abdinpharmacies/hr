@@ -11,6 +11,15 @@ class BranchReplica(models.Model):
     _inherit = 'ab_replica_db'
 
     central_chain_totals = fields.Boolean(string='Share other store totals', groups='base.group_system')
+    central_total_store_ids = fields.Many2many(
+        'ab_store', 'ab_replica_total_store_rel', 'replica_id', 'store_id',
+        string='Additional stores for totals', groups='base.group_system', copy=False)
+
+    def _visible_total_stores(self, authorized):
+        self.ensure_one()
+        if self.central_chain_totals:
+            return authorized | self.central_total_store_ids.filtered(lambda s: s.active and s.allow_sale)
+        return authorized
 
 
 class BranchSalesGateway(models.Model):
@@ -33,10 +42,7 @@ class BranchSalesGateway(models.Model):
         if not isinstance(codes, list) or not 0 < len(codes) <= 200 or not all(
                 isinstance(code, str) and 0 < len(code) <= 128 for code in codes):
             raise ValidationError(_('Invalid requested fields.'))
-        visible = stores
-        if binding.replica_id.central_chain_totals:
-            visible |= self.env['ab_store'].search([('allow_sale', '=', True),
-                ('company_id', 'in', stores.company_id.ids)])
+        visible = binding.replica_id._visible_total_stores(stores)
         requested = visible
         if body.get('store'):
             requested = stores.filtered(lambda s: s.code == body['store'])

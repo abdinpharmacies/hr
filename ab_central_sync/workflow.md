@@ -2,9 +2,9 @@
 
 Install `ab_central_sync` for replica enrollment and the v4 model API. Its only
 direct addon dependency is `ab_inventory`; `ab_store` supplies the replica.
-Assign the replica's sale-enabled stores and the writer's company and inventory
-stores before pairing. In a multi-company database, assign each store's company
-explicitly. The default policies expose products and branch-scoped inventory
+Assign sale-enabled stores on the replica before pairing. The writer's explicit
+Inventory Stores, when set, further narrow access. Additional stores for totals
+are separate and never grant batch or transaction access. The default policies expose products and branch-scoped inventory
 for reading. The v3 connection probe reports protocol 0 (no native ledger).
 
 V4 advertises `sales_stock` without Central Sales. It advertises `sales_receipt`
@@ -41,7 +41,7 @@ untouched. Earlier references below to file exports describe the old behavior.
 
 ## Connect a fresh branch and sell
 
-1. Match the active replica on both databases. The branch Odoo configuration's `db_serial` selects the replica. Its serial and **Allowed Sales Stores** must agree with central by store code. Give the central API account **Inventory Writer** and access to the store's company.
+1. Match the active replica on both databases. The branch Odoo configuration's `db_serial` selects the replica. Its serial and **Allowed Sales Stores** must agree with central by store code. Give the central API account **Inventory Writer** and the intended inventory stores.
 2. In the branch's **Settings → Technical → System Parameters**, set `ab_central_branch_connection.url`, `ab_central_branch_connection.database` and `ab_central_branch_connection.api_key`. Use the central address, central Odoo database name and the writer's API key.
 3. Open the branch POS or submit through the normal branch sales API. The first stock request or checkout connects the store and enables new central purchases for it. The branch downloads the store’s posted stock, including a zero balance for an empty store. Complete this first download online after upgrading a live store.
 4. Sign in with a sales employee. Look up an item, submit a sale and collect payment. During a central outage the branch can open new bills, sell, return items from eligible local invoices and issue refunds against its last complete stock download. The central inventory report shows physical units, while the POS shows the selling unit.
@@ -79,7 +79,7 @@ The branch does not install ab_inventory, ab_stock_integration, purchase receipt
 opening-balance or purchase-accounting modules. Staff enter all stock receipts,
 opening balances and adjustments in central. Branches refresh posted batches from central and deduct local reservations that the download has yet to include.
 
-The green **Store Balances** button looks up the selected product through the central `store_balances` API. An active cashier session opens the lookup from an assigned till. Central returns the store code, name and available quantity for every active store in the API account’s companies, including stores outside the replica and locations that do not sell at POS. The report uses the product’s default selling unit. It shows **Unavailable** when central has no confirmed quantity or the stock unit needs reconciliation.
+The green **Store Balances** button looks up the selected product through the central `store_balances` API. An active cashier session opens the lookup from an assigned till. Central returns the store code, name and available quantity for its allowed stores and any additional sale-enabled stores explicitly selected for totals. The report uses the product’s default selling unit. It shows **Unavailable** when central has no confirmed quantity or the stock unit needs reconciliation.
 
 The green stock badge on a POS line sums the unfiltered report in the product’s default selling unit. A ≥ prefix marks the sum of reporting stores when other quantities are unavailable. A dash means no quantity is available. The gray badge refreshes the bill store’s own stock.
 
@@ -89,9 +89,9 @@ Staff enter sales, returns and payments on the branch. On central, the Sales app
 
 ## Connection and stock
 
-Central authenticates an active **Inventory Writer** using an Odoo API key. The replica's **Allowed Sales Stores** and the writer's allowed companies determine which stores can be used. Keep the existing POS employee profiles on both sides.
+Central authenticates an active **Inventory Writer** using an Odoo API key. The replica's **Allowed Sales Stores** and the writer's Inventory Stores determine which stores can be used. Keep the existing POS employee profiles on both sides.
 
-An ordinary key works when the writer has one eligible replica in its companies or is already the designated API user for purchases or transfers on exactly one replica. Existing explicit Inventory Stores assignments continue to authorize those stores. If the writer serves several replicas, issue a separate key for each in Odoo's **Preferences → Account Security**. Enter `replica:<db_serial>` as the key description, for example `replica:29` for replica serial 29. Use the replica serial even when its store code differs. Issue the key as a central Inventory Writer with Settings access or existing authority for the replica's full sales-store list. The generated key authenticates only that replica's inventory endpoints. Revoking it or removing Inventory Writer access stops synchronization.
+An ordinary key requires an explicit Inventory Stores assignment overlapping the selected replica or a unique designated API user assignment for purchases or transfers. An unassigned writer cannot discover a replica by company. If the writer serves several replicas, issue a separate key for each in Odoo's **Preferences → Account Security**. Enter `replica:<db_serial>` as the key description, for example `replica:29` for replica serial 29. Use the replica serial even when its store code differs. Issue the key as a central Inventory Writer with Settings access or existing authority for the replica's full sales-store list. The generated key authenticates only that replica's inventory endpoints. Revoking it or removing Inventory Writer access stops synchronization.
 
 The first branch POS or sales API operation uses the saved central connection parameters.
 
@@ -183,7 +183,7 @@ before selling from the cache; normal offline fallback then applies.
 
 New operations use protocol 3 at /ab_central_sync/v3/. Central commits stock,
 its bill representation, and the operation result atomically. Duplicate tokens
-return the original result. A changed payload is rejected. Central checks the API key, writer role, company and replica sales-store access on every request.
+return the original result. A changed payload is rejected. Central checks the API key, writer role and replica sales-store access on every request.
 Central selects actual stock batches; agreed quantities, prices, promotions and
 totals must still match. Inventory conflicts remain visible for reconciliation.
 
@@ -275,7 +275,7 @@ For a rejected incoming sale, use Sales → Configurations → Central Synchroni
 
 ## Branch transfers
 
-Install `ab_central_transfer` on central and `ab_sales_transfer` on each participating branch. Use the existing enrolled central connection. Each participating store needs its own active native ledger, verified product units and an active replica covering that store. Both stores must belong to the same company.
+Install `ab_central_transfer` on central and `ab_sales_transfer` on each participating branch. Use the existing enrolled central connection. Each participating store needs its own active native ledger, verified product units and an active replica covering that store. Assign the intended peer stores to the transfer writer's Inventory Stores.
 
 Transfers use the same branch API key, Inventory Writer access and store enrollment as native sales. The employee’s POS role controls transfer access within the selected store. Enable **View Transfers** to open the screen and select **Request Transfers**, **Dispatch Transfers** or **Receive Transfers** for the actions the employee can perform. The request permission also allows cancellation, and the dispatch permission allows declining a request. Central records the API user and signed-in employee on each confirmation and checks that the store is the sender or destination for the action.
 
@@ -297,7 +297,7 @@ Upgrade Central Synchronization on central and Branch Synchronization on each br
 
 Upgrade `ab_central_sync` on central and `ab_branch_sync` on the branch and restart their Odoo workers. The branch needs its replicated store and product catalog and the usual central connection settings. Complete the central seed before connecting the fresh branch. Keep stock posting for the participating stores paused until they reach **Ready**.
 
-The trusted seed job can call `env['ab_inventory_rollout'].with_company(store.company_id)._finish_fresh_seed(store, balances)` in its central transaction after posting all movements. Pass the seed input's expected positive balances as triples of product code, central source ID and whole physical units. An explicit empty list certifies an empty store. The method compares posted movements to the supplied counts and binds the completion record to the unique active replica assigned to the store. Each saved movement needs its own source document reference within the store and a batch with a recorded unit conversion. A partial seed, a pending movement, or a previously enrolled store blocks new enrollment.
+The trusted seed job can call `env['ab_inventory_rollout']._finish_fresh_seed(store, balances)` in its central transaction after posting all movements. Pass the seed input's expected positive balances as triples of product code, central source ID and whole physical units. An explicit empty list certifies an empty store. The method compares posted movements to the supplied counts and binds the completion record to the unique active replica assigned to the store. Each saved movement needs its own source document reference within the store and a batch with a recorded unit conversion. A partial seed, a pending movement, or a previously enrolled store blocks new enrollment.
 
 For stock already seeded, supply the same counts in a private JSON manifest outside Git. Use the intended central database name and its actual `database.uuid`. For example:
 
@@ -339,7 +339,7 @@ preserved; release packages read client sources from the Branch19 worktree.
 The optional version 4 model cycle and JSON-2 service use the same Central-issued
 API key as inventory. Branches send X-Branch-Replica and their existing database
 UUID; Central records their association automatically and applies existing
-inventory-store and company restrictions. No branch-generated key, key-binding
+inventory-store restrictions. No branch-generated key, key-binding
 screen or Connection Keys section remains. Model and field permissions, including
 Assigned Records, are configured once for all branches in Shared API Models. See [API setup](API_SETUP.md) for staged activation, durable
 requests, encrypted keys and replication acknowledgment. The existing version 3
