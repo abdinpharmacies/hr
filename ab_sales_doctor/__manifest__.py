@@ -13,13 +13,6 @@
         "views/ab_sales_line_views.xml",
         "views/menus.xml",
     ],
-    "assets": {
-        "web.assets_backend": [
-            "ab_sales_doctor/static/src/pos/**/*.js",
-            "ab_sales_doctor/static/src/pos/**/*.xml",
-            "ab_sales_doctor/static/src/pos/**/*.scss",
-        ],
-    },
     "installable": True,
     "application": False,
 }
