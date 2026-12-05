@@ -1,3 +1,0 @@
-id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-request_admin,Branch model requests,model_ab_branch_gateway_request,base.group_system,1,0,0,0
-snapshot_admin,Central model snapshots,model_ab_branch_gateway_snapshot,base.group_system,1,0,0,0
