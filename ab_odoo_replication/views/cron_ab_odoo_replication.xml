@@ -15,6 +15,8 @@ model.add_res_company_rel_for_all_users()
 # Group (2)
 model.replicate_model('ab_costcenter')
 model.replicate_model('ab_store')
+if 'ab_wallet' in env:
+    model.replicate_model('ab_wallet', extra_fields={'store_ids': 'many2many'})
 model.replicate_model('ab_hr_region')
 model.replicate_model('ab_hr_job')
 model.replicate_model('ab_hr_department')
