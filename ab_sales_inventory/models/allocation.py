@@ -54,7 +54,7 @@ class SalesStockAllocation(models.Model):
         prices_by_product = {}
         plans = []
         offline = self.env['ab_sales_inventory']._offline_stock(
-            sale.store_id, sale.line_ids.product_id) if sale.sync_state else {}
+            sale.store_id, sale.line_ids.product_id, persist=True) if sale.sync_state else {}
         if sale.sync_state:
             unknown = sale.line_ids.product_id.filtered(lambda p: not p.is_service and not offline[p.id][0])
             if unknown:

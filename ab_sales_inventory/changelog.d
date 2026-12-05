@@ -1,3 +1,13 @@
+0cffd9a72 | emadco88 | 2026-12-05 | ab_sales_inventory/ FIX sales on broken connection with central (sell whatever happens rule)
+
+Current changes before commit:
+
+- Keep the store lock and stock snapshot write during checkout so competing tills cannot reserve the same available quantity.
+
+Files changed:
+- ab_sales_inventory/models/allocation.py
+- ab_sales_inventory/changelog.d
+
 405f1f10f | emadco88 | 2026-12-05 | ab_sales_inventory/ FEAT Allow sales and returns without a Central connection or stock snapshot
 
 Current changes before commit:
