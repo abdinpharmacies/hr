@@ -72,6 +72,9 @@ export async function refreshPosBalances(orm, rows, storeId, productKey, isCurre
         if (metadata) {
             row.stock_unknown = metadata.stock_unknown === true;
             row.stock_cached = metadata.stock_cached === true;
+        } else if (!localOnly && onInventory) {
+            row.stock_unknown = true;
+            row.stock_cached = false;
         }
         const wasUnavailable = row.pos_balance_unavailable;
         if (Number.isFinite(metadata?.balance)) {

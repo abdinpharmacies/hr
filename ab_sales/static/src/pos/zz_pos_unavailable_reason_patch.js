@@ -40,8 +40,8 @@ if (PosAction) {
         },
 
         _lineStockShortfall(line, bill) {
-            if (line.is_service || line.stock_unknown || !line.available_prices?.length) return 0;
-            const badge = line.available_prices.find(row => this._sameSalePrice(line.sell_price, row.price));
+            if (line.is_service) return 0;
+            const badge = !line.stock_unknown && line.available_prices?.find(row => this._sameSalePrice(line.sell_price, row.price));
             const available = badge ? this._availableSaleQty(line, badge, bill) : 0;
             // Inventory is posted to eight decimal places in the reference unit.
             return Math.max(0, Math.round((line.qty - available) * (line.uom_factor || 1) * 1e8) / 1e8);
@@ -56,7 +56,7 @@ if (PosAction) {
             const before = bill.lines.map(line => ({
                 price: line.sell_price, shortfall: this._lineStockShortfall(line, bill),
             }));
-            await this._refreshPosBalancesForLines(bill, ++this._linePosBalanceRequestId);
+            await this._refreshPosBalancesForLines(bill, ++this._linePosBalanceRequestId, false);
             if (this.currentBill !== bill || !this.billEditable(bill)) return;
             const changed = bill.lines.some((line, index) => line.sell_price !== before[index]?.price ||
                 this._lineStockShortfall(line, bill) > before[index].shortfall);

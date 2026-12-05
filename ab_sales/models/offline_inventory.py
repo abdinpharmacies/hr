@@ -45,6 +45,10 @@ class OfflineInventory(models.Model):
         cfg = connection_parameters(self.env)
         return sha256(json.dumps([cfg['origin'], cfg['url'], cfg['database'], self._offline_replica().db_serial]).encode()).hexdigest()
 
+    def _known_stock_central(self):
+        key = 'ab_sales.stock_scope.' + self._offline_destination()
+        return json.loads(self.env['ir.config_parameter'].sudo().get_param(key, '{}')).get('central')
+
     def _offline_fetch(self, products, selected=None, chain=False, allow_fallback=True, persist=True, skip_busy=False, warm=False):
         """Return the response itself when online. Only transport outages use cached facts."""
         replica = self._offline_replica()

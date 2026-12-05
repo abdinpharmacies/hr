@@ -3302,13 +3302,13 @@ class AbSalesPosAction extends Component {
         }, 400);
     }
 
-    _refreshPosBalancesForLines(bill, requestId) {
+    _refreshPosBalancesForLines(bill, requestId, localOnly = true) {
         const target = bill || this.currentBill;
         const storeId = target?.header?.store_id;
         return refreshPosBalances(this.orm, target?.lines || [], storeId, "product_id", () =>
             !this._balanceRefreshUnmounted && requestId === this._linePosBalanceRequestId &&
             this.currentBill === target && target?.header?.store_id === storeId,
-            {localOnly: true, isRowCurrent: (line) => target.lines.includes(line),
+            {localOnly, isRowCurrent: (line) => target.lines.includes(line),
                 onInventory: (line, details) => this._applyRefreshedLineInventory(line, details)});
     }
 
@@ -4796,9 +4796,7 @@ class AbSalesPosAction extends Component {
                 return;
             }
             this._applySubmissionState(bill, result || {});
-            if (result?.awaiting_stock) {
-                this.notification.add(bill.submission_message, {type: "warning", sticky: true});
-            } else if (["pending", "saved"].includes(bill.submission_status)) {
+            if (["pending", "saved"].includes(bill.submission_status)) {
                 this.notification.add(bill.eplus_serial ? _t("Submitted invoice #%s", bill.eplus_serial)
                     : _t("Bill submitted."), {type: "success"});
                 await this.removeBill(bill.id, true);

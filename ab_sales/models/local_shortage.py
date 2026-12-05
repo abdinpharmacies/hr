@@ -18,7 +18,7 @@ class LocalShortage(models.TransientModel):
 
     def _local_review(self, line, returned_qty):
         ev = line.sudo().stock_evidence_json or {}
-        if ev.get('basis') != 'snapshot' or not ev.get('central'):
+        if ev.get('basis') not in ('snapshot', 'unknown'):
             return None
         outbox = line.header_id.sudo().sync_json or {}
         events = outbox.get('events', [])
@@ -35,9 +35,19 @@ class LocalShortage(models.TransientModel):
         issues = ev.get('issues', {})
         remaining = (ev['uncovered'] - returned_qty) / factor
         remaining -= sum(i['quantity'] for i in issues.values())
-        identity = dict(central=ev['central'], line_key=line._shortage_line_key(sale['token']), product=original['product'],
+        identity = dict(central=ev.get('central') or self.env['ab_sales_inventory']._known_stock_central(),
+                        line_key=line._shortage_line_key(sale['token']), product=original['product'],
                         unit=original['unit'], factor=factor, limit=round(ev['uncovered'] / factor, 8))
         return identity, max(0, round(remaining, 8)), ev
+
+    def _resolve_shortage_central(self, identity, store, line):
+        if not identity['central']:
+            # A first-ever offline sale has no Central UUID yet. Resolve it
+            # from authenticated stock for this product before offering batches.
+            facts = self.env['ab_sales_inventory']._offline_fetch(line.product_id, store, allow_fallback=False, persist=False)
+            identity['central'] = facts.get(line.product_id.id, {}).get('central')
+            if not identity['central']:
+                raise ValidationError(_('Central could not confirm the shortage request. Check its status and try again.'))
 
     def _returned_quantities(self, lines):
         if not lines:
@@ -65,6 +75,7 @@ class LocalShortage(models.TransientModel):
         else:
             line, (identity, qty, ev) = next((r for r in rows if r[0].id >= cursor + (direction == 'next')), rows[0])
         try:
+            self._resolve_shortage_central(identity, store, line)
             live = self._receipt_request(store, 'pending_shortage', identity)
         except UserError as exc:
             page.update(can_confirm=False, stock_error=str(exc))
@@ -106,11 +117,12 @@ class LocalShortage(models.TransientModel):
                 or not 0 < quantity <= remaining or type(source_id) is not int
                 or not isinstance(note, str) or not 0 < len(note.strip()) <= 1000):
             raise ValidationError(self.env._('Invalid shortage response.'))
+        self._resolve_shortage_central(identity, store, line)
         live = self._receipt_request(store, 'pending_shortage', identity)
         if (live.get('request_id') != request_id or live.get('revision') != revision
                 or not any(b['id'] == source_id and quantity <= b['available'] for b in live['batches'])):
             raise ValidationError(self.env._('The shortage changed. Review it again.'))
-        line._write_shortage_evidence(issue_pending=pending)
+        line._write_shortage_evidence(central=identity['central'], issue_pending=pending)
         return True
 
     def _local_issue_result(self, store, line_id, token, confirm=False):
