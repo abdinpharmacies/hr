@@ -1,6 +1,6 @@
 {
     'name': 'Abdin Sales',
-    'version': '19.0.3.2.1',
+    'version': '19.0.3.2.2',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'application': True,

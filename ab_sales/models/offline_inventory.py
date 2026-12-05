@@ -9,7 +9,7 @@ import requests
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, LockError, UserError, ValidationError
 from odoo.tools import config
-from odoo.addons.ab_odoo_connect.json2 import Json2Client, connection_parameters, decrypt_secret, encrypt_secret
+from odoo.addons.ab_odoo_connect.json2 import Json2Client, connection_parameters, decrypt_secret
 
 
 class OfflineInventory(models.Model):
@@ -303,21 +303,3 @@ class ReplicaScope(models.Model):
             if removed:
                 self.env['ab_sales_inventory'].sudo().search([('store_id', 'in', removed.ids)]).write({'inventory_batches_json': {}})
         return result
-
-
-class BranchParameters(models.Model):
-    _inherit = 'ir.config_parameter'
-
-    @api.model_create_multi
-    def create(self, vals_list):
-        return super().create([dict(vals, value=encrypt_secret(vals['value']))
-            if vals.get('key') == 'ab_central_branch_connection.api_key' and vals.get('value') else vals
-            for vals in vals_list])
-
-    def write(self, vals):
-        if vals.get('value'):
-            secrets = self.filtered(lambda p: vals.get('key', p.key) == 'ab_central_branch_connection.api_key')
-            if secrets:
-                super(BranchParameters, secrets).write(dict(vals, value=encrypt_secret(vals['value'])))
-                self = self - secrets
-        return super().write(vals) if self else True
