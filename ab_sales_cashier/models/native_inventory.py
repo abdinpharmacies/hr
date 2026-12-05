@@ -97,12 +97,23 @@ class NativeCashier(models.TransientModel):
         return super()._source_sale_header_for_return(return_header)
 
     @api.model
+    def _native_cashier_return_domain(self, store):
+        self.env['ab_sales_backend']._check_store(store.id, cashier=True)
+        return fields.Domain('store_id', '=', store.id) & fields.Domain('native_origin_id', '!=', False)
+
+    @api.model
+    def _fetch_pending_return_headers_from_odoo(self, store, limit):
+        if self.env['ab_sales_backend']._is_native(store.id):
+            domain = self._native_cashier_return_domain(store) & fields.Domain('status', '=', 'pending')
+            return self.env['ab_sales_return_header'].search(domain, order='create_date desc, id desc', limit=int(limit))
+        return super()._fetch_pending_return_headers_from_odoo(store, limit)
+
+    @api.model
     def _get_cashier_return_header(self, store, return_id, pending_only=False):
         if self.env['ab_sales_backend']._is_native(store.id):
-            self.env['ab_sales_backend']._check_store(store.id, cashier=True)
-            domain = [('id', '=', int(return_id)), ('store_id', '=', store.id), ('native_origin_id', '!=', False)]
+            domain = self._native_cashier_return_domain(store) & fields.Domain('id', '=', int(return_id))
             if pending_only:
-                domain.append(('status', '=', 'pending'))
+                domain &= fields.Domain('status', '=', 'pending')
             return self.env['ab_sales_return_header'].search(domain, limit=1)
         return super()._get_cashier_return_header(store, return_id, pending_only)
 
