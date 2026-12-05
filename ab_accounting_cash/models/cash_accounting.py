@@ -88,8 +88,6 @@ class BranchCashConfiguration(models.Model):
         for config in self:
             if config.company_id not in self.env.companies:
                 raise AccessError(_('Cash accounting must belong to an allowed company.'))
-            if 'company_id' in config.store_id._fields and config.store_id.company_id != config.company_id:
-                raise ValidationError(_('The cash accounting company must match the branch company.'))
             if config.replica_db_id.allowed_sales_store_ids and config.store_id not in config.replica_db_id.allowed_sales_store_ids:
                 raise ValidationError(_('The branch must belong to the selected database.'))
             if not config.enabled:

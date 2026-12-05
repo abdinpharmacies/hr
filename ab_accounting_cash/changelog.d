@@ -1,5 +1,16 @@
 Current changes before commit:
 
+- Keep the company on the accounting configuration itself; validate the replica and branch assignment without reading a store company.
+
+Files changed:
+- ab_accounting_cash/__manifest__.py
+- ab_accounting_cash/changelog.d
+- ab_accounting_cash/models/cash_accounting.py
+
+Recent commit: 0687472d3 | emadco88 | 2026-11-11 | NEW INIT from dev-central19
+
+Previous recorded changes:
+
 - Add branch-specific drawer, treasury, clearing, revenue, inventory and difference account mappings.
 - Show balances from posted branch journal lines and retain immutable, idempotent source links.
 - Enforce Accounting Manager setup, account authorization, branch/company isolation and both Arabic catalogs.
