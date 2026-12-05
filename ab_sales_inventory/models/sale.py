@@ -397,13 +397,12 @@ class NativeSale(models.Model):
         if self.status != 'saved':
             raise ValidationError(_('Settle the native invoice before creating a return.'))
         header = self.env['ab_sales_return_header'].search([
-            ('native_origin_id', '=', self.id),
+            ('origin_header_id', '=', self.id), ('store_id', '=', self.store_id.id),
             ('status', '=', 'prepending'),
         ], limit=1)
         if not header:
             header = self.env['ab_sales_return_header'].create({
                 'store_id': self.store_id.id,
-                'native_origin_id': self.id,
                 'origin_header_id': self.id,
             })
         if header.line_ids:
@@ -422,7 +421,7 @@ class NativeSale(models.Model):
     def _compute_notice_header_ids(self):
         native = self.filtered('native_backend')
         for rec in native:
-            rec.notice_header_ids = self.env['ab_sales_return_header'].search([('native_origin_id', '=', rec.id)])
+            rec.notice_header_ids = self.env['ab_sales_return_header'].search([('origin_header_id', '=', rec.id), ('store_id', '=', rec.store_id.id)])
         super(NativeSale, self - native)._compute_notice_header_ids()
 
 

@@ -149,9 +149,9 @@
         <field name="name">ab_sales_return_header.native.inventory</field><field name="model">ab_sales_return_header</field>
         <field name="inherit_id" ref="ab_sales.ab_sales_return_header_view_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='origin_header_id']" position="before"><field name="native_origin_id" invisible="not native_origin_id"/></xpath>
-            <xpath expr="//button[@name='action_push_to_eplus_return']" position="attributes"><attribute name="invisible">native_origin_id or status == 'saved'</attribute></xpath>
-            <xpath expr="//header" position="inside"><button name="action_set_pending" type="object" string="Send to Cashier" class="btn-primary" invisible="not native_origin_id or status != 'prepending'"/></xpath>
+            <xpath expr="//field[@name='origin_header_id']" position="before"><field name="native_backend" invisible="1"/></xpath>
+            <xpath expr="//button[@name='action_push_to_eplus_return']" position="attributes"><attribute name="invisible">native_backend or status == 'saved'</attribute></xpath>
+            <xpath expr="//header" position="inside"><button name="action_set_pending" type="object" string="Send to Cashier" class="btn-primary" invisible="not native_backend or status != 'prepending'"/></xpath>
         </field>
     </record>
 </odoo>

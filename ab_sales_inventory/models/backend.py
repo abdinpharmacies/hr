@@ -78,7 +78,7 @@ class NativeSalesBackend(models.Model):
         for model in ('ab_sales_header', 'ab_sales_return_header'):
             domain = fields.Domain('store_id', 'in', stores.ids) & fields.Domain('status', 'in', ['prepending', 'pending'])
             if activating_native:
-                domain &= fields.Domain('native_backend', '=', True) if model == 'ab_sales_header' else fields.Domain('native_origin_id', '!=', False)
+                domain &= fields.Domain('native_backend', '=', True)
             if self.env[model].sudo().search_count(domain):
                 raise ValidationError(_('Complete open sales and returns before changing the backend.'))
 
@@ -141,7 +141,7 @@ class NativeSalesPayment(models.Model):
         sale.check_access('read')
         sale.lock_for_update(allow_referencing=True)
         sale.invalidate_recordset()
-        if return_header and (return_header.native_origin_id != sale or return_header.store_id != store):
+        if return_header and (return_header.origin_header_id != sale.id or return_header.store_id != store):
             raise AccessError(_('The refund and original invoice must belong to the same store.'))
         document = return_header or sale
         document.check_access('read')

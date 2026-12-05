@@ -1,3 +1,31 @@
+Current changes before commit:
+
+- Resolve native refund and stock evidence through the local original sale. Classify native returns at creation and retain branch restrictions on headers and lines.
+- Keep stock restoration and settlement in their explicit workflow actions.
+
+Files changed:
+
+- ab_sales_inventory/__manifest__.py
+- ab_sales_inventory/changelog.d
+- ab_sales_inventory/i18n/ar.po
+- ab_sales_inventory/i18n/ar_001.po
+- ab_sales_inventory/models/backend.py
+- ab_sales_inventory/models/returns.py
+- ab_sales_inventory/models/sale.py
+- ab_sales_inventory/security/record_rules.xml
+- ab_sales_inventory/views/native_sales.xml
+
+ff7e83cac | emadco88 | 2026-12-05 | ab_sales_inventory/ FIX inventory lookup and treat unknown as zero stock
+
+- Improved native POS stock handling.
+
+Files changed:
+
+- ab_sales_inventory/changelog.d
+- ab_sales_inventory/models/allocation.py
+- ab_sales_inventory/models/pos.py
+- ab_sales_inventory/models/sale.py
+
 93bf87077 | emadco88 | 2026-12-05 | ab_sales_inventory/ FIX huge online queries for balance
 - Switched catalog search to scoped local stock snapshots.
 

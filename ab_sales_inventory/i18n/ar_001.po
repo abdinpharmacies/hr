@@ -427,6 +427,7 @@ msgstr "بصمة محتوى البيع المحلي"
 
 #. module: ab_sales_inventory
 #: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_header__native_backend
+#: model:ir.model.fields,field_description:ab_sales_inventory.field_ab_sales_return_header__native_backend
 #: model:ir.model.fields.selection,name:ab_sales_inventory.selection__ab_sales_backend__backend__native
 msgid "Native Inventory"
 msgstr "المخزون الداخلي"

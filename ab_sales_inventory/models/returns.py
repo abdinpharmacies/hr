@@ -8,29 +8,31 @@ from odoo.exceptions import AccessError, ValidationError
 class NativeReturn(models.Model):
     _inherit = 'ab_sales_return_header'
 
-    native_origin_id = fields.Many2one('ab_sales_header', string='Original Native Invoice',
-                                       readonly=True, copy=False, ondelete='restrict', index=True)
+    native_backend = fields.Boolean(string='Native Inventory', readonly=True, copy=False, index=True)
     company_id = fields.Many2one(related='store_id.company_id', store=True)
     native_posted = fields.Boolean(string='Native Stock Returned', readonly=True, copy=False)
     native_refund = fields.Float(string='Native Refund Amount', readonly=True, copy=False, digits=(18, 4))
 
     @api.model_create_multi
     def create(self, vals_list):
+        vals_list = [dict(vals) for vals in vals_list]
         for vals in vals_list:
-            if {'native_posted', 'native_refund', 'sync_state', 'sync_json', 'sync_next_retry_at'} & vals.keys():
+            if {'native_backend', 'native_posted', 'native_refund', 'sync_state', 'sync_json', 'sync_next_retry_at'} & vals.keys():
                 raise AccessError(_('Native return values are maintained by posting.'))
-            store_id = vals.get('store_id') or self._default_sales_store_id()
-            if vals.get('native_origin_id') or self.env['ab_sales_backend']._is_native(store_id):
+            store_id = vals.get('store_id', self.env.context.get('default_store_id')) or self._default_sales_store_id()
+            origin_id = vals.get('origin_header_id', self.env.context.get('default_origin_header_id'))
+            origin = self.env['ab_sales_header'].browse(origin_id).exists()
+            vals['native_backend'] = False
+            if origin.native_backend or self.env['ab_sales_backend']._is_native(store_id):
                 store = self.env['ab_sales_backend']._check_store(store_id)
                 store._lock_stock_scope()
                 self.env['ab_sales_backend']._check_employee_session(store, 'allow_return_screen')
-                origin = self.env['ab_sales_header'].browse(vals.get('native_origin_id')).exists()
                 origin.check_access('read')
-                if not origin or not origin.native_posted or origin.status != 'saved' or origin.store_id.id != store_id:
+                if not origin.native_backend or not origin.native_posted or origin.status != 'saved' or origin.store_id.id != store_id:
                     raise ValidationError(_('A native return requires its settled original invoice and allocations. Use historical review for missing originals.'))
                 if vals.get('status', 'prepending') != 'prepending':
                     raise AccessError(_('Native returns must start as drafts.'))
-                vals.update(sync_state='draft' if origin.sync_state else False, sync_next_retry_at=False)
+                vals.update(native_backend=True, sync_state='draft' if origin.sync_state else False, sync_next_retry_at=False)
         return super().create(vals_list)
 
     def write(self, vals):
@@ -38,9 +40,11 @@ class NativeReturn(models.Model):
             if not self.env.su or set(vals) - {'sync_state', 'sync_next_retry_at', 'sync_json'}:
                 raise AccessError(_('Native return values are maintained by posting.'))
             return super(NativeReturn, self._return_records()).write(vals)
-        if {'native_origin_id', 'native_posted', 'native_refund'} & vals.keys():
+        if {'native_backend', 'native_posted', 'native_refund'} & vals.keys():
             raise AccessError(_('Native return values are maintained by posting.'))
-        for rec in self.filtered('native_origin_id'):
+        if vals.get('origin_header_id') and self.env['ab_sales_header'].browse(vals['origin_header_id']).exists().native_backend:
+            raise AccessError(_('Native return values are maintained by posting.'))
+        for rec in self.filtered('native_backend'):
             rec.lock_for_update(allow_referencing=True)
             rec.invalidate_recordset()
             self.env['ab_sales_backend']._check_store(rec.store_id.id)
@@ -49,12 +53,12 @@ class NativeReturn(models.Model):
         return super().write(vals)
 
     def unlink(self):
-        if self.filtered('native_origin_id'):
+        if self.filtered('native_backend'):
             raise AccessError(_('Native returns cannot be deleted.'))
         return super().unlink()
 
     def _check_return_store(self):
-        native = self.filtered('native_origin_id')
+        native = self.filtered('native_backend')
         for record in native:
             record.check_access('read')
             self.env['ab_sales_backend']._check_store(record.store_id.id)
@@ -62,31 +66,27 @@ class NativeReturn(models.Model):
             return super(NativeReturn, self - native)._check_return_store()
 
     def get_connection(self):
-        if self.filtered('native_origin_id') or any(self.env['ab_sales_backend']._is_native(r.store_id.id) for r in self):
+        if self.filtered('native_backend') or any(self.env['ab_sales_backend']._is_native(r.store_id.id) for r in self):
             raise AccessError(_('Native returns cannot connect to E-Plus.'))
         return super().get_connection()
 
-    def _return_router_get_source_header(self):
-        self.ensure_one()
-        return self.native_origin_id or super()._return_router_get_source_header()
-
     def _promo_return_get_source_header(self):
         self.ensure_one()
-        if self.native_origin_id:
-            return self.native_origin_id
+        if self.native_backend:
+            return self._origin_sale()
         parent = super()
         return parent._promo_return_get_source_header() if hasattr(parent, '_promo_return_get_source_header') else self.env['ab_sales_header']
 
     def _contract_return_get_source_header(self):
         self.ensure_one()
-        if self.native_origin_id:
-            return self.native_origin_id
+        if self.native_backend:
+            return self._origin_sale()
         parent = super()
         return parent._contract_return_get_source_header() if hasattr(parent, '_contract_return_get_source_header') else self.env['ab_sales_header']
 
     def action_load_lines(self):
         self.ensure_one()
-        if not self.native_origin_id:
+        if not self.native_backend:
             if self.env['ab_sales_backend']._is_native(self.store_id.id):
                 raise ValidationError(_('Historical returns require a reviewed original transaction import.'))
             return super().action_load_lines()
@@ -95,10 +95,10 @@ class NativeReturn(models.Model):
         self.env['ab_sales_backend']._check_employee_session(store, 'allow_return_screen')
         if self.status != 'prepending':
             raise ValidationError(_('Only draft native returns can reload lines.'))
-        self._validate_invoice_return_window(self.native_origin_id.id, self.native_origin_id.create_date)
+        self._validate_invoice_return_window(self.origin_header_id, self._origin_sale().create_date)
         self.line_ids.unlink()
         values = []
-        for line in self.native_origin_id.line_ids:
+        for line in self._origin_sale().line_ids:
             returned = self.env['ab_sales_return_line'].search([
                 ('native_origin_line_id', '=', line.id), ('header_id.native_posted', '=', True)])
             remaining = round(line._return_stock_limit() - sum(returned.mapped('native_stock_qty')), 8)
@@ -114,13 +114,13 @@ class NativeReturn(models.Model):
                 'item_unit1_unit3': line.product_id.uom_id.factor,
             })
         self.env['ab_sales_return_line'].create(values)
-        super(NativeReturn, self).write({'total_sales_net': self.native_origin_id.native_totals['total_bill_net']})
+        super(NativeReturn, self).write({'total_sales_net': self._origin_sale().native_totals['total_bill_net']})
         return {'type': 'ir.actions.act_window', 'res_model': self._name, 'res_id': self.id,
                 'view_mode': 'form', 'target': 'new'}
 
     def _native_refund_amount(self):
         self.ensure_one()
-        sale = self.native_origin_id
+        sale = self._origin_sale()
         totals = sale.native_totals
         mode, unused = self._return_router_mode(sale)
         if mode == 'contract' and hasattr(self, '_contract_return_reprice_values'):
@@ -132,14 +132,14 @@ class NativeReturn(models.Model):
             returned_gross = sum(line.qty * line.sell_price for line in self.line_ids)
             amount = returned_gross * totals['total_bill_net'] / gross if gross else 0.0
         previous = self.env['ab_sales_return_header'].search([
-            ('native_origin_id', '=', sale.id), ('native_posted', '=', True), ('id', '!=', self.id)])
+            ('origin_header_id', '=', sale.id), ('store_id', '=', sale.store_id.id), ('native_posted', '=', True), ('id', '!=', self.id)])
         available = max(0.0, float(totals['total_bill_net']) - sum(previous.mapped('native_refund')))
         if not math.isfinite(amount) or amount < 0:
             raise ValidationError(_('The native refund amount is invalid.'))
         return round(min(amount, available), 4)
 
     def action_set_pending(self):
-        native = self.filtered('native_origin_id')
+        native = self.filtered('native_backend')
         for rec in native:
             rec.check_access('write')
             store = self.env['ab_sales_backend']._check_store(rec.store_id.id)
@@ -150,7 +150,7 @@ class NativeReturn(models.Model):
                 continue
             if rec.status != 'prepending' or not any(line.qty > 0 for line in rec.line_ids):
                 raise ValidationError(_('Select positive quantities on a draft native return.'))
-            rec._validate_invoice_return_window(rec.native_origin_id.id, rec.native_origin_id.create_date)
+            rec._validate_invoice_return_window(rec.origin_header_id, rec._origin_sale().create_date)
             for line in rec.line_ids:
                 if line.qty < 0 or not math.isfinite(line.qty):
                     raise ValidationError(_('Native return quantities must be nonnegative.'))
@@ -164,7 +164,7 @@ class NativeReturn(models.Model):
         self.ensure_one()
         self.env['ab_sales_backend']._check_store(self.store_id.id)
         self.check_access('read')
-        origin = self.native_origin_id
+        origin = self._origin_sale()
         origin.lock_for_update(allow_referencing=True)
         if any((line.stock_evidence_json or {}).get('issue_pending') for line in self.line_ids.native_origin_line_id.sudo()):
             raise ValidationError(_('Check the pending stock issue before returning this line.'))
@@ -204,11 +204,11 @@ class NativeReturn(models.Model):
 
     def action_push_to_eplus_return(self):
         self.ensure_one()
-        if not self.native_origin_id:
+        if not self.native_backend:
             return super().action_push_to_eplus_return()
         self.env['ab_sales_backend']._check_store(self.store_id.id, cashier=True)
         with self.env.cr.savepoint():
-            self.env['ab_sales_native_payment']._settle(self.native_origin_id, self)
+            self.env['ab_sales_native_payment']._settle(self._origin_sale(), self)
         return True
 
     def _native_settled(self):
@@ -241,13 +241,13 @@ class NativeReturnLine(models.Model):
             if 'native_stock_qty' in vals:
                 raise AccessError(_('Returned stock quantities are maintained by posting.'))
             header = self.env['ab_sales_return_header'].browse(vals.get('header_id')).exists()
-            if header.native_origin_id:
+            if header.native_backend:
                 self.env['ab_sales_backend']._check_store(header.store_id.id)
                 header.check_access('write')
                 if header.status != 'prepending':
                     raise AccessError(_('Submitted native return lines cannot be changed.'))
                 original = self.env['ab_sales_line'].browse(vals.get('native_origin_line_id')).exists()
-                if not original or original.header_id != header.native_origin_id:
+                if not original or original.header_id != header._origin_sale():
                     raise ValidationError(_('The original sale line must belong to this return invoice.'))
                 previous = self.search([('native_origin_line_id', '=', original.id), ('header_id.native_posted', '=', True)])
                 remaining = round(original._return_stock_limit() - sum(previous.mapped('native_stock_qty')), 8)
@@ -308,7 +308,7 @@ class NativeReturnUI(models.TransientModel):
     @api.model
     def _action_payload(self, return_header_id=False, *, sale=None):
         result = super()._action_payload(return_header_id, sale=sale)
-        native = sale.native_backend if sale else self.env['ab_sales_return_header'].browse(return_header_id).native_origin_id
+        native = sale.native_backend if sale else self.env['ab_sales_return_header'].browse(return_header_id).native_backend
         if native:
             result['tag'] = 'ab_sales_inventory.return_ui'
         return result
