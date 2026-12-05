@@ -27,7 +27,7 @@ def finalize(env, manifest_path, apply=False):
         for code, balances in sorted(stores.items()):
             store = env['ab_store'].search([('code', '=', code)])
             store.ensure_one()
-            env['ab_inventory_rollout'].with_company(store.company_id)._finish_fresh_seed(store, balances)
+            env['ab_inventory_rollout']._finish_fresh_seed(store, balances)
             print(f'{code}: verified {len(balances)} batches')
     if apply:
         env.cr.commit()

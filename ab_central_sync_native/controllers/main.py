@@ -103,7 +103,7 @@ class CentralSync(ModelGateway):
                         if code in starts and row.state == 'waiting':
                             try:
                                 with cr.savepoint():
-                                    row.with_company(row.store_id.company_id)._start_fresh(user, origin)
+                                    row.with_company(user.company_id)._start_fresh(user, origin)
                             except ValidationError as exc:
                                 row._update_status(issue=str(exc))
                         if code in proofs:
@@ -126,17 +126,15 @@ class CentralSync(ModelGateway):
                 if store.rollout_id and store.rollout_id.state != 'ready' and action != 'snapshot':
                     raise ValidationError(_('Awaiting verified branch opening stock.'))
                 if action == 'store_balances':
-                    if store.company_id not in user.company_ids or store.native_ledger_origin != origin:
+                    if store.native_ledger_origin != origin:
                         raise AccessError('Store unavailable')
                     codes = payload.get('codes')
                     if (set(payload) != {'origin', 'store', 'codes'} or not isinstance(codes, list)
                             or len(codes) != 1 or not isinstance(codes[0], str) or not codes[0]):
                         raise ValueError()
-                    report = env['ab_sales_stock_allocation']._pos_chain_availability(user.company_ids, codes[0])
+                    report = env['ab_sales_stock_allocation']._pos_chain_availability(replica._visible_total_stores(allowed_stores), codes[0])
                     return request.make_json_response(dict(report, store=store.code, origin=origin))
                 if action in SHORTAGE_ACTIONS:
-                    if store.company_id not in user.company_ids:
-                        raise AccessError('Store unavailable')
                     shortages = env['ab_sales_stock_shortage'].with_user(user).sudo().with_context(
                         allowed_company_ids=user.company_ids.ids)
                     lang = payload.get('lang')

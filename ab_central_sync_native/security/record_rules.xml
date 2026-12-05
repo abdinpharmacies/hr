@@ -5,9 +5,9 @@
         <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales.group_ab_sales_manager') else [('store_id', 'in', user.inventory_store_ids.ids)]</field>
     </record>
     <record id="rollout_company_rule" model="ir.rule">
-        <field name="name">Inventory rollout companies</field>
+        <field name="name">Inventory rollout stores</field>
         <field name="model_id" ref="model_ab_inventory_rollout"/>
-        <field name="domain_force">[('store_id.company_id', 'in', company_ids)]</field>
+        <field name="domain_force">[] if user.has_group('base.group_system') else [('store_id', 'in', user.inventory_store_ids.ids)]</field>
     </record>
     <record id="ab_sales_inventory.backend_branch" model="ir.rule">
         <field name="domain_force">[('store_id', '=', user._central_replay_store().id)] if user._central_replay_store() else ([(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales.group_ab_sales_manager') else [('store_id', 'in', user.inventory_store_ids.ids)])</field>

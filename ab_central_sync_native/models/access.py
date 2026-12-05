@@ -27,6 +27,9 @@ class Users(models.Model):
         store = self._central_replay_store()
         return store.ids if store else self.inventory_store_ids.ids
 
+    def _integration_store_ids(self):
+        return self._central_sync_inventory_store_ids()
+
     def _require_branch_sales_operation(self, store_ids=()):
         store = self._central_replay_store()
         if not store or any(store_id != store.id for store_id in store_ids):

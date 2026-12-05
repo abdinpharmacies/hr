@@ -363,8 +363,6 @@ class RolloutReplica(models.Model):
         rollout = self.env['ab_inventory_rollout']
         for replica in self.filtered('active'):
             for store in replica._sync_stores().filtered(lambda s: s.active and s.allow_sale):
-                if store.company_id not in self.env.companies:
-                    continue
                 store.lock_for_update()
                 if store.native_ledger_origin or rollout.search_count([('store_id','=',store.id)]):
                     continue

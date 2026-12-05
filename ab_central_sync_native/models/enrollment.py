@@ -16,7 +16,7 @@ class Replica(models.Model):
             selected = stores.filtered(lambda store: store.code in connect_live and store.allow_sale)
             if len(selected) != 1:
                 raise AccessError(_('The API user has no inventory access to this branch.'))
-            replica.with_company(selected.company_id)._connect_live_store(user, selected, origin, connect_live[selected.code])
+            replica.with_company(user.company_id)._connect_live_store(user, selected, origin, connect_live[selected.code])
         stores = stores.filtered(lambda s: not s.sudo().live_replica_id or (s.allow_sale and s.sudo().live_replica_id == replica))
         stores = stores.filtered(lambda s: not s.sudo().rollout_id or (
             s.sudo().rollout_id.replica_id == replica))

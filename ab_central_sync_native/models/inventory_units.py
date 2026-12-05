@@ -61,12 +61,12 @@ class Allocation(models.Model):
                                              physical_per_box=source.basis_physical_per_box)
         return rows
 
-    def _pos_chain_availability(self, companies, code):
-        """Publish quantities only, within the authenticated API account's companies."""
+    def _pos_chain_availability(self, stores, code):
+        """Publish quantities only, for explicitly authorized stores."""
         product = self.env['ab_product'].search([('code', '=', code), ('is_service', '=', False)], limit=1)
         if not product:
             return {'product': code, 'found': False}
-        stores = self.env['ab_store'].search([('active', '=', True), ('company_id', 'in', companies.ids)], order='code')
+        stores = stores.sorted('code')
         grouped = self.env['ab_inventory']._read_group(
             [('store_id', 'in', stores.ids), ('status', '=', 'saved'), ('source_id.product_id', '=', product.id)],
             ['store_id', 'source_id'], ['qty:sum'])
@@ -85,7 +85,7 @@ class Allocation(models.Model):
                 qty = 0.0
                 if store.id in movements:
                     try:
-                        batches = self.with_company(store.company_id)._inventory_rows_by_product(store, product)[product.id]
+                        batches = self._inventory_rows_by_product(store, product)[product.id]
                         qty = round(sum(row['qty'] for row in batches) / factor, 8)
                     except ValidationError:
                         qty = None  # Stock units require reconciliation.
