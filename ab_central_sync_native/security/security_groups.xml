@@ -1,0 +1,5 @@
+<odoo>
+    <record id="ab_central_sync.group_inventory_writer" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('ab_sales_inventory.group_native_sales_user'))]"/>
+    </record>
+</odoo>

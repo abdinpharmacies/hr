@@ -1,0 +1,1440 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* ab_central_sync_native
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-03 11:49+0000\n"
+"PO-Revision-Date: 2026-11-03 11:49+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: ar_001\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid ""
+"A synchronized master record requires a stable code or external reference."
+msgstr "يتطلب السجل الأساسي المتزامن رمزاً ثابتاً أو مرجعاً خارجياً."
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_product
+msgid "Abdin Product"
+msgstr "منتج عابدين"
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_purchase_header
+msgid "Abdin Purchase Header"
+msgstr "فاتورة مشتريات عابدين"
+
+#. module: ab_central_sync_native
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.sale_reconciliation_form
+msgid "Accept Reconciled Sale"
+msgstr "اعتماد البيع الذي تمت تسويته"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_central_sync_operation__state__accepted
+msgid "Accepted"
+msgstr "مقبول"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__accepted_at
+msgid "Accepted At"
+msgstr "تاريخ القبول"
+
+#. module: ab_central_sync_native
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.rollout_form
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.rollout_list
+msgid "Activate branches"
+msgstr "تفعيل الفروع"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__active
+msgid "Active"
+msgstr "نشط"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "An opening batch appears on multiple lines."
+msgstr "تظهر دفعة افتتاحية في أكثر من سطر."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__approval
+msgid "Approval"
+msgstr "الاعتماد"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/operation.py:0
+msgid "Archive synchronization operations instead of deleting them."
+msgstr "أرشف عمليات المزامنة بدلاً من حذفها."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__attempts
+msgid "Attempts"
+msgstr "المحاولات"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_inventory_rollout__state__waiting
+msgid "Awaiting check-in"
+msgstr "بانتظار اتصال الفرع"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_inventory_rollout__state__snapshot
+msgid "Awaiting snapshot"
+msgstr "بانتظار لقطة المخزون"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+#: code:addons/ab_central_sync_native/models/store_ledger.py:0
+msgid "Awaiting verified branch opening stock."
+msgstr "بانتظار التحقق من رصيد الفرع الافتتاحي."
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_central_sync_binding
+msgid "Branch API Installation"
+msgstr "تسجيل اتصال الفرع"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__writer_id
+msgid "Branch API user"
+msgstr "مستخدم واجهة الفرع"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_shortage_review__branch_managed
+msgid "Branch Managed"
+msgstr "تتم تسويته في الفرع"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_stock_allocation__branch_actor
+msgid "Branch Odoo user"
+msgstr "مستخدم أودو بالفرع"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_stock_allocation__branch_request_hash
+msgid "Branch Request Hash"
+msgstr "بصمة طلب الفرع"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/enrollment.py:0
+msgid "Branch identity mismatch"
+msgstr "هوية الفرع غير متطابقة"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_stock_allocation__branch_replica_id
+msgid "Branch replica"
+msgstr "نسخة الفرع"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Branch transactions changed after the approved cutoff."
+msgstr "تغيرت معاملات الفرع بعد نقطة التوقف المعتمدة."
+
+#. module: ab_central_sync_native
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.sale_reconciliation_form
+msgid "Cancel"
+msgstr "إلغاء"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+#: model:ir.actions.act_window,name:ab_central_sync_native.operation_action
+#: model:ir.ui.menu,name:ab_central_sync_native.menu_operations
+msgid "Central Synchronization"
+msgstr "المزامنة المركزية"
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_central_sync_operation
+msgid "Central Synchronization Operation"
+msgstr "عملية مزامنة مركزية"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Central allocations differ from the original branch allocations."
+msgstr "تخصيصات المخزون المركزية تختلف عن تخصيصات الفرع الأصلية."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Central cannot receive the bill field %(field)s."
+msgstr "يتعذر على النظام المركزي استلام حقل الفاتورة %(field)s."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid ""
+"Central needs one POS access profile for employee %(employee)s to "
+"synchronize store %(store)s."
+msgstr ""
+"تتطلب مزامنة الفرع %(store)s وجود ملف صلاحيات واحد لنقطة البيع للموظف "
+"%(employee)s في النظام المركزي."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Central refund differs from the agreed branch refund."
+msgstr "قيمة المرتجع المركزية تختلف عن القيمة المعتمدة في الفرع."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Central sale lines differ from the agreed branch sale."
+msgstr "بنود البيع المركزية تختلف عن البيع المعتمد في الفرع."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Central synchronization requires native inventory for this store."
+msgstr "تتطلب المزامنة المركزية مخزون أودو لهذا المخزن."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Central totals differ from the agreed branch totals."
+msgstr "الإجماليات المركزية تختلف عن الإجماليات المعتمدة في الفرع."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid ""
+"Check the unique active replica, store and Inventory Writer assignment."
+msgstr ""
+"تحقق من أن المتجر مرتبط بنسخة نشطة واحدة ومن تعيين مستخدم كتابة المخزون له."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/shortage.py:0
+msgid "Confirm this shortage from the originating branch POS."
+msgstr "أكّد تسوية هذا العجز من نقطة البيع بالفرع الذي أصدر الفاتورة."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__empty_opening
+msgid "Confirmed zero opening"
+msgstr "تأكيد رصيد افتتاحي صفري"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__conflicting_origin
+msgid "Conflicting Origin"
+msgstr "هوية قاعدة البيانات المتعارضة"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid "Conflicting branch database identity."
+msgstr "تعارض في هوية قاعدة بيانات الفرع."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/store_ledger.py:0
+msgid ""
+"Connect the branch to central before entering a purchase for this store."
+msgstr "اربط الفرع بالمركزي قبل إدخال فاتورة شراء لهذا الفرع."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__create_uid
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_sale_reconciliation__create_uid
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__create_uid
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_ledger__create_uid
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_package__create_uid
+msgid "Created by"
+msgstr "أنشأه"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__create_date
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_sale_reconciliation__create_date
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__create_date
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_ledger__create_date
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_package__create_date
+msgid "Created on"
+msgstr "تاريخ الإنشاء"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__disposition
+msgid "Cutoff reconciliation evidence"
+msgstr "مستند تسوية معاملات ما قبل التوقف"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__direction
+msgid "Direction"
+msgstr "الاتجاه"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_binding__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_sale_reconciliation__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_process__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_product__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_product_source__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_purchase_header__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_replica_db__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_backend__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_header__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_pos_api__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_return_header__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_shortage_review__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_stock_allocation__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_stock_reversal__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_stock_shortage__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_ledger__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_package__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ir_rule__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ir_ui_menu__display_name
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_res_users__display_name
+msgid "Display Name"
+msgstr "اسم العرض"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__document_id
+msgid "Document"
+msgstr "المستند"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__document_model
+msgid "Document Model"
+msgstr "نموذج المستند"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid ""
+"Document the disposition of pre-cutoff stock and outstanding business "
+"events."
+msgstr "وثّق تسوية المخزون السابق للتوقف والمعاملات المعلقة."
+
+#. module: ab_central_sync_native
+#: model:ir.model.constraint,message:ab_central_sync_native.constraint_ab_store_native_package_store_product
+msgid "Duplicate store product unit."
+msgstr "وحدة الصنف مكررة لهذا الفرع."
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_sales_return_header
+msgid "E-Plus Sales Return Header"
+msgstr "رأس مرتجع مبيعات إي بلس"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Earlier process serials must be accepted first."
+msgstr "يجب قبول الأرقام التسلسلية السابقة أولاً."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Enter a reconciliation reason of at most 2,000 characters."
+msgstr "أدخل سبب التسوية بما لا يتجاوز ٢٬٠٠٠ حرف."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/access.py:0
+msgid "Enter sales and returns at the branch POS."
+msgstr "سجّل المبيعات والمرتجعات في نقطة بيع الفرع."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__error
+msgid "Error"
+msgstr "الخطأ"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__expected
+msgid "Expected"
+msgstr "المتوقع"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__history
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.operation_form
+msgid "History"
+msgstr "السجل"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_binding__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_sale_reconciliation__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_process__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_product__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_product_source__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_purchase_header__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_replica_db__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_backend__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_header__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_pos_api__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_return_header__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_shortage_review__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_stock_allocation__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_stock_reversal__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_stock_shortage__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_ledger__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_package__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ir_rule__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ir_ui_menu__id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_res_users__id
+msgid "ID"
+msgstr "المعرف"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_central_sync_operation__direction__in
+msgid "Incoming"
+msgstr "وارد"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/store_ledger.py:0
+msgid "Insufficient stock for the selected batch."
+msgstr "رصيد التشغيلة المحددة غير كافٍ."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Invalid branch cutoff report."
+msgstr "تقرير الفرع عند التوقف غير صالح."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/enrollment.py:0
+msgid "Invalid central connection response."
+msgstr "استجابة الاتصال بالمركزي غير صالحة."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Invalid master reference."
+msgstr "مرجع السجل الأساسي غير صالح."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid "Invalid or unauthorized synchronization request"
+msgstr "طلب مزامنة غير صالح أو غير مصرح به"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/operation.py:0
+msgid "Invalid product snapshot request."
+msgstr "طلب صورة مخزون الأصناف غير صحيح."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Invalid product unit identity."
+msgstr "هوية وحدة المنتج غير صالحة."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid "Invalid purchase receipt."
+msgstr "مستند استلام المشتريات غير صالح."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid "Invalid request size"
+msgstr "حجم الطلب غير صالح"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Invalid seed balances."
+msgstr "أرصدة التهيئة غير صالحة."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Invalid seed store."
+msgstr "فرع الرصيد الافتتاحي غير صالح."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/operation.py:0
+msgid "Invalid stock snapshot request."
+msgstr "طلب صورة المخزون غير صحيح."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_stock_allocation__stock_uom_id
+msgid "Inventory Product Unit"
+msgstr "وحدة مخزون المنتج"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/inventory_units.py:0
+msgid "Inventory direction must be +1 or -1."
+msgstr "يجب أن يكون اتجاه حركة المخزون +1 أو -1."
+
+#. module: ab_central_sync_native
+#: model:ir.actions.act_window,name:ab_central_sync_native.rollout_action
+#: model:ir.model,name:ab_central_sync_native.model_ab_inventory_rollout
+msgid "Inventory rollout"
+msgstr "تفعيل مخزون الفروع"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__issue
+msgid "Issue"
+msgstr "المشكلة"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__kind
+msgid "Kind"
+msgstr "نوع العملية"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_package__large_factor
+msgid "Large Factor"
+msgstr "معامل الوحدة الكبرى"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_package__large_unit_id
+msgid "Large Unit"
+msgstr "الوحدة الكبرى"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__write_uid
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_sale_reconciliation__write_uid
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__write_uid
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_ledger__write_uid
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_package__write_uid
+msgid "Last Updated by"
+msgstr "آخر تحديث بواسطة"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__write_date
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_sale_reconciliation__write_date
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__write_date
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_ledger__write_date
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_package__write_date
+msgid "Last Updated on"
+msgstr "تاريخ آخر تحديث"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid "Legacy operations require reconciliation before retry."
+msgstr "تتطلب العمليات القديمة التسوية قبل إعادة المحاولة."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store__live_replica_id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_ledger__live_replica_id
+msgid "Live Replica"
+msgstr "نسخة الفرع المتصلة مباشرة"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Master reference is missing or ambiguous."
+msgstr "مرجع السجل الأساسي مفقود أو غير محدد بشكل فريد."
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ir_ui_menu
+msgid "Menu"
+msgstr "القائمة"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store__native_ledger_origin
+msgid "Native Ledger Origin"
+msgstr "معرّف مصدر سجل المخزون المحلي"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store__native_ledger_start_serial
+msgid "Native Ledger Start Serial"
+msgstr "رقم بدء سجل المخزون المحلي"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory__native_reference_qty
+msgid "Native Reference Qty"
+msgstr "الكمية بوحدة المخزون المرجعية"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory__native_source_unit_id
+msgid "Native Source Unit"
+msgstr "وحدة مصدر المخزون المحلي"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__next_retry
+msgid "Next Retry"
+msgstr "المحاولة التالية"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/operation.py:0
+msgid "Only accepted operations can be archived."
+msgstr "يمكن أرشفة العمليات المقبولة فقط."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Only system administrators can activate inventory."
+msgstr "يمكن لمسؤولي النظام فقط تفعيل المخزون."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Only system administrators can reconcile rejected sales."
+msgstr "يمكن لمسؤولي النظام فقط تسوية عمليات البيع المرفوضة."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Only unactivated stores can reset their branch check-in."
+msgstr "يمكن إعادة تسجيل اتصال الفرع فقط للمتاجر التي لم تُفعّل بعد."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__opening_physical
+msgid "Opening Physical"
+msgstr "الكميات الافتتاحية بالوحدة الصغرى"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Opening movement %s cannot round-trip to physical units."
+msgstr ""
+"لا يمكن تحويل الحركة الافتتاحية %s والعودة إلى عدد الوحدات الفعلية نفسه."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Opening product codes must be unique across both catalogs."
+msgstr "يجب أن تكون أكواد الأصناف الافتتاحية فريدة في دليلي الأصناف."
+
+#. module: ab_central_sync_native
+#: model:ir.model.constraint,message:ab_central_sync_native.constraint_ab_central_sync_operation_identity
+msgid "Operation identity already exists."
+msgstr "هوية العملية موجودة بالفعل."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/operation.py:0
+msgid "Operation payloads and identities are immutable."
+msgstr "لا يمكن تغيير محتوى العمليات أو هوياتها."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__origin
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__origin
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_ledger__origin
+msgid "Origin"
+msgstr "المصدر"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_central_sync_operation__direction__out
+msgid "Outgoing"
+msgstr "صادر"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__payload
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.operation_form
+msgid "Payload"
+msgstr "محتوى العملية"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__payload_hash
+msgid "Payload Hash"
+msgstr "بصمة محتوى العملية"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/store_ledger.py:0
+msgid "Post inventory through its source document."
+msgstr "رحّل المخزون من المستند الأصلي."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_sale_reconciliation__sale_id
+msgid "Posted Central Sale"
+msgstr "عملية البيع المرحّلة في المركزي"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Posted movements differ from the completed seed by product or batch."
+msgstr ""
+"تختلف الحركات المرحلة عن الرصيد الافتتاحي المعتمد على مستوى الصنف أو "
+"التشغيلة."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__opening_ids
+msgid "Posted openings"
+msgstr "مستندات الرصيد الافتتاحي المرحّلة"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/store_ledger.py:0
+msgid "Posted store movements are immutable."
+msgstr "لا يمكن تعديل حركات الفرع المرحّلة."
+
+#. module: ab_central_sync_native
+#: model:ir.actions.server,name:ab_central_sync_native.prepare_rollout_action
+msgid "Prepare inventory rollout"
+msgstr "إعداد تفعيل مخزون الفروع"
+
+#. module: ab_central_sync_native
+#: model:ir.model.constraint,message:ab_central_sync_native.constraint_ab_central_sync_operation_serial
+msgid "Process serial already exists."
+msgstr "الرقم التسلسلي للعملية موجود بالفعل."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_central_sync_operation__state__processing
+msgid "Processing"
+msgstr "قيد المعالجة"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_package__product_id
+msgid "Product"
+msgstr "الصنف"
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_product_source
+msgid "Products Source For Purchasing And Opening Balance"
+msgstr "مصدر الأصناف للمشتريات والرصيد الافتتاحي"
+
+#. module: ab_central_sync_native
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.sale_reconciliation_form
+msgid ""
+"Products, line order, quantities, prices, discounts, customer and promotions"
+" must match the branch operation. Explain any batch or cost differences in "
+"the reason."
+msgstr ""
+"يجب أن تتطابق المنتجات وترتيب البنود والكميات والأسعار والخصومات والعميل "
+"والعروض مع عملية الفرع. وضّح أي اختلافات في التشغيلات أو التكلفة ضمن سبب "
+"التسوية."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_central_sync_operation__kind__purchase_receipt
+msgid "Purchase Receipt"
+msgstr "استلام المشتريات"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid "Purchase receipts are unavailable."
+msgstr "استلام فواتير الشراء غير متاح."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/store_ledger.py:0
+msgid "Quantity must represent whole physical units for this store."
+msgstr "يجب أن تمثل الكمية عدداً صحيحاً من الوحدات الصغرى لهذا الفرع."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_central_sync_operation__state__queued
+msgid "Queued"
+msgstr "في قائمة الانتظار"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_inventory_rollout__state__ready
+msgid "Ready"
+msgstr "جاهز"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+#: model:ir.model,name:ab_central_sync_native.model_ab_central_sync_sale_reconciliation
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.operation_form
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.sale_reconciliation_form
+msgid "Reconcile Rejected Sale"
+msgstr "تسوية عملية بيع مرفوضة"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid ""
+"Reconcile pending purchase invoices without a branch receipt reference."
+msgstr "سوِّ فواتير الشراء المعلقة التي لا تحمل مرجع استلام الفرع."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__resolved_at
+msgid "Reconciled At"
+msgstr "تاريخ التسوية"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__resolved_by_id
+msgid "Reconciled By"
+msgstr "تمت التسوية بواسطة"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid ""
+"Reconciled lines must preserve products, units, quantities, prices, "
+"discounts and stock deductions."
+msgstr ""
+"يجب أن تحافظ بنود التسوية على المنتجات والوحدات والكميات والأسعار والخصومات "
+"وكميات الخصم من المخزون."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__reconciliation
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.operation_form
+msgid "Reconciliation"
+msgstr "المطابقة"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__resolution_evidence
+msgid "Reconciliation Evidence"
+msgstr "مستندات إثبات التسوية"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__resolution_reason
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_sale_reconciliation__reason
+msgid "Reconciliation Reason"
+msgstr "سبب التسوية"
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ir_rule
+msgid "Record Rule"
+msgstr "قاعدة السجل"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid ""
+"Record a disposition as serial = resolution for every outstanding operation."
+msgstr "أدخل تسوية كل عملية معلقة بالصيغة الرقم التسلسلي = التسوية."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_package__reference_id
+msgid "Reference"
+msgstr "المرجع"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_central_sync_operation__state__rejected
+msgid "Rejected"
+msgstr "مرفوض"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_sale_reconciliation__operation_id
+msgid "Rejected Operation"
+msgstr "العملية المرفوضة"
+
+#. module: ab_central_sync_native
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.shortage_list_sync
+msgid "Rejected branch sales"
+msgstr "مبيعات الفروع المرفوضة"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__replica_id
+msgid "Replica"
+msgstr "النسخة المرتبطة"
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_replica_db
+msgid "Replica Database"
+msgstr "قاعدة بيانات الفرع"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid "Replicate the bill employee and profile before synchronization."
+msgstr "قم بمزامنة موظف الفاتورة وملفه قبل مزامنة الفاتورة."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__report
+msgid "Report"
+msgstr "التقرير"
+
+#. module: ab_central_sync_native
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.rollout_form
+msgid "Reset check-in"
+msgstr "إعادة تسجيل اتصال الفرع"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Resolve the conflicting branch identity before activation."
+msgstr "عالج تعارض هوية الفرع قبل التفعيل."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__result
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.operation_form
+msgid "Result"
+msgstr "النتيجة"
+
+#. module: ab_central_sync_native
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.operation_form
+msgid "Retry"
+msgstr "إعادة المحاولة"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Retry busy stores: %s"
+msgstr "أعد المحاولة للمتاجر المشغولة: %s"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid "Retry transaction"
+msgstr "أعد محاولة المعاملة"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_central_sync_operation__state__retryable
+msgid "Retryable"
+msgstr "قابل لإعادة المحاولة"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_central_sync_operation__kind__return
+msgid "Return"
+msgstr "مرتجع"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_central_sync_operation__kind__return_settle
+msgid "Return Settle"
+msgstr "تسوية المرتجع"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Return allocation or unit does not match the original sale."
+msgstr "تخصيص المرتجع أو وحدته لا يطابق البيع الأصلي."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_inventory_rollout__state__review
+msgid "Review"
+msgstr "للمراجعة"
+
+#. module: ab_central_sync_native
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.sale_reconciliation_form
+msgid ""
+"Review and post the matching sale on central first. Leave it pending for the"
+" branch settlement or cancellation. This action links existing stock "
+"movements; it does not post stock again."
+msgstr ""
+"راجع عملية البيع المطابقة ورحّلها في المركزي أولاً. اتركها معلّقة حتى يتم "
+"تحصيلها أو إلغاؤها من الفرع. يربط هذا الإجراء حركات المخزون الموجودة دون "
+"ترحيل المخزون مرة أخرى."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid ""
+"Review opening movement %s and its product, batch, quantity, cost and "
+"expiry."
+msgstr ""
+"راجع الحركة الافتتاحية %s والصنف والدفعة والكمية والتكلفة وتاريخ الصلاحية."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Review seed batch %s and its quantity and expiry."
+msgstr "راجع تشغيلة الرصيد الافتتاحي %s وكميتها وتاريخ صلاحيتها."
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_sales_shortage_review
+msgid "Review shortage"
+msgstr "مراجعة العجز"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store__rollout_id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_ledger__rollout_id
+msgid "Rollout"
+msgstr "التفعيل"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Rollout status is maintained by synchronization."
+msgstr "تحدّث المزامنة حالة التفعيل."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_central_sync_operation__kind__sale
+msgid "Sale"
+msgstr "بيع"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_central_sync_operation__kind__sale_cancel
+msgid "Sale Cancel"
+msgstr "إلغاء البيع"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_central_sync_operation__kind__sale_settle
+msgid "Sale Settle"
+msgstr "تسوية البيع"
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_sales_backend
+msgid "Sales Inventory Backend"
+msgstr "مصدر مخزون المبيعات"
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_sales_pos_api
+msgid "Sales POS API"
+msgstr "واجهة برمجة نقاط البيع"
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_sales_stock_allocation
+msgid "Sales Stock Allocation"
+msgstr "تخصيص مخزون المبيعات"
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_sales_stock_reversal
+msgid "Sales Stock Reversal"
+msgstr "عكس مخزون المبيعات"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__seed_digest
+msgid "Seed Digest"
+msgstr "بصمة الرصيد الافتتاحي"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Select a posted, unsettled native sale in the same store."
+msgstr "اختر عملية بيع بمخزون أودو مرحّلة وغير محصّلة في المخزن نفسه."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Select a rejected incoming sale on central."
+msgstr "اختر عملية بيع واردة مرفوضة في المركزي."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Select an accepted incoming sale."
+msgstr "اختر عملية بيع واردة مقبولة."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/product.py:0
+msgid "Select an active unit from the product unit category."
+msgstr "اختر وحدة نشطة من فئة وحدات المنتج."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Select posted openings for this store or confirm a zero opening."
+msgstr "حدد مستندات افتتاحية مرحّلة لهذا المتجر أو أكّد الرصيد الصفري."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__serial
+msgid "Serial"
+msgstr "الرقم التسلسلي"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_package__small_per_box
+msgid "Small Per Box"
+msgstr "عدد الوحدات الصغرى في العبوة"
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_sales_stock_shortage
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.operation_form
+msgid "Sold Without Stock"
+msgstr "بيع بدون رصيد"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__source_document
+msgid "Source Document"
+msgstr "المستند الأصلي"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_ledger__start_serial
+msgid "Start Serial"
+msgstr "رقم بدء التسلسل"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__state
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__state
+msgid "State"
+msgstr "الحالة"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/product.py:0
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Stock conversion requires a product unit of measure."
+msgstr "يتطلب تحويل المخزون وحدة قياس المنتج."
+
+#. module: ab_central_sync_native
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.shortage_branch_audit
+msgid "Stock issues for this sale are confirmed in the branch POS."
+msgstr "يتم تأكيد صرف المخزون لهذه الفاتورة من نقطة البيع بالفرع."
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_store
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__store_id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_sale_reconciliation__store_id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__store_id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_ledger__store_id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_store_native_package__store_id
+msgid "Store"
+msgstr "المخزن"
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_store_native_ledger
+msgid "Store native ledger activation"
+msgstr "تفعيل سجل المخزون المحلي للفرع"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/operation.py:0
+msgid "Synchronization manager access is required."
+msgstr "يلزم الحصول على صلاحية مدير المزامنة."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/operation.py:0
+msgid "Synchronize the product catalog before stock snapshots."
+msgstr "زامن دليل الأصناف قبل تحميل صور المخزون."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Synchronized sale lines must have distinct original references."
+msgstr "يجب أن تكون مراجع بنود البيع الأصلية المتزامنة فريدة."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+#: code:addons/ab_central_sync_native/models/access.py:0
+#: code:addons/ab_central_sync_native/models/cache.py:0
+#: code:addons/ab_central_sync_native/models/enrollment.py:0
+msgid "The API user has no inventory access to this branch."
+msgstr "ليس لدى مستخدم الواجهة صلاحية الوصول إلى مخزون هذا الفرع."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid "The API user is not assigned to purchase receipts for this replica."
+msgstr "مستخدم واجهة الربط غير مكلّف باستلام مشتريات هذه النسخة."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "The agreed promotion is no longer eligible."
+msgstr "العرض المعتمد لم يعد مستوفياً للشروط."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "The branch database identity differs from the checked-in branch."
+msgstr "هوية قاعدة بيانات الفرع تختلف عن الهوية المسجلة عند الاتصال."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/enrollment.py:0
+msgid "The branch replica is missing or ambiguous."
+msgstr "نسخة الفرع غير موجودة أو غير محددة بوضوح."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "The branch sale has an invalid Priced setting for product %s."
+msgstr "إعداد التسعير للصنف %s غير صالح في فاتورة الفرع."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "The branch snapshot differs from the approved opening."
+msgstr "تختلف لقطة مخزون الفرع عن الرصيد الافتتاحي المعتمد."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "The central journal differs from the frozen branch cutoff."
+msgstr "يختلف سجل المركزي عن سجل الفرع عند التوقف."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid "The employee session must belong to this service user and store."
+msgstr "يجب أن تتبع جلسة الموظف مستخدم الخدمة والفرع الحاليين."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "The original operation must be accepted first."
+msgstr "يجب قبول العملية الأصلية أولاً."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "The original sale and originating replica must be available."
+msgstr "يجب توفر البيع الأصلي ونسخة الفرع المصدر."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "The originating replica must be configured on central."
+msgstr "يجب إعداد نسخة الفرع المصدر على الخادم المركزي."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/store_ledger.py:0
+msgid "The product is on hold pending store unit reconciliation."
+msgstr "الصنف معلّق لحين مطابقة وحدات القياس مع الفرع."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/product.py:0
+msgid "The product requires one active reference unit with factor 1."
+msgstr "يتطلب المنتج وحدة مرجعية نشطة واحدة بمعامل 1."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid "The purchase receipt changed. Refresh the branch window."
+msgstr "تغيّرت بيانات الاستلام. حدّث نافذة الفرع."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid ""
+"The reconciliation sale must contain the original lines in the original "
+"order."
+msgstr "يجب أن تحتوي عملية بيع التسوية على البنود الأصلية بالترتيب الأصلي."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "The reconciliation sale must have no payments or returns."
+msgstr "يجب ألا توجد مدفوعات أو مرتجعات لعملية بيع التسوية."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid ""
+"The reconciliation sale must match the original customer, header and "
+"promotions."
+msgstr ""
+"يجب أن تتطابق عملية بيع التسوية مع العميل وبيانات الفاتورة والعروض الأصلية."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "The return exceeds the originating branch return period."
+msgstr "يتجاوز المرتجع مدة الإرجاع المسموح بها في الفرع المصدر."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "The seed store must belong to one active replica."
+msgstr "يجب أن يتبع فرع الرصيد الافتتاحي نسخة فرعية نشطة واحدة."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/shortage.py:0
+msgid "The shortage has no originating branch line."
+msgstr "لا يرتبط هذا العجز بسطر في فاتورة الفرع الأصلية."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/store_ledger.py:0
+msgid "The source document belongs to a different store."
+msgstr "المستند الأصلي تابع لفرع آخر."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/inventory_units.py:0
+msgid "The stock source has invalid unit or price values."
+msgstr "تحتوي دفعة المخزون على قيم وحدات أو أسعار غير صالحة."
+
+#. module: ab_central_sync_native
+#: model:ir.model.constraint,message:ab_central_sync_native.constraint_ab_store_native_ledger_store_unique
+msgid "The store already has a native ledger."
+msgstr "للفرع سجل مخزون محلي بالفعل."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "The store already has inventory enrollment history."
+msgstr "للفرع سجل سابق لربط المخزون."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "The store movements differ from the selected opening lines."
+msgstr "تختلف حركات المتجر عن سطور المستندات الافتتاحية المحددة."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/store_ledger.py:0
+msgid "The submitted movement differs from the purchase line."
+msgstr "تختلف الحركة المرسلة عن سطر المشتريات."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/operation.py:0
+msgid "The synchronization service maintains the journal."
+msgstr "تتولى خدمة المزامنة إدارة سجل العمليات."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "The synchronized unit is missing or ambiguous."
+msgstr "الوحدة المتزامنة مفقودة أو غير محددة بشكل فريد."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/enrollment.py:0
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "This branch identity is already enrolled on another replica."
+msgstr "هوية هذا الفرع مسجلة على نسخة أخرى."
+
+#. module: ab_central_sync_native
+#: model:ir.model.constraint,message:ab_central_sync_native.constraint_ab_central_sync_operation_business_event
+msgid "This business event already has a synchronization operation."
+msgstr "توجد عملية مزامنة لهذا الحدث بالفعل."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "This central sale already belongs to a synchronization operation."
+msgstr "عملية البيع المركزية هذه مرتبطة بالفعل بعملية مزامنة."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid "This invoice is unavailable for receipt."
+msgstr "هذه الفاتورة غير متاحة للاستلام."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid "This operation predates the store cutover."
+msgstr "تسبق هذه العملية تحويل سجل مخزون الفرع."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/enrollment.py:0
+msgid "This replica has no active native ledger for its origin."
+msgstr "لا يوجد سجل مخزون محلي مفعّل لمصدر هذه النسخة."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "This store already has a native ledger."
+msgstr "للمتجر دفتر مخزون مفعّل بالفعل."
+
+#. module: ab_central_sync_native
+#: model:ir.model.constraint,message:ab_central_sync_native.constraint_ab_inventory_rollout_unique_store
+msgid "This store already has a rollout."
+msgstr "يوجد إعداد تفعيل لهذا المتجر بالفعل."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_inventory_rollout__ticket
+msgid "Ticket"
+msgstr "مرجع التفعيل"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_central_sync_operation__token
+msgid "Token"
+msgstr "رمز العملية"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid "Unavailable endpoint"
+msgstr "نقطة الاتصال غير متاحة"
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_central_sync_operation__state__uncertain
+msgid "Uncertain"
+msgstr "غير مؤكد"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/product.py:0
+msgid "Unit conversion factors must be positive and finite."
+msgstr "يجب أن تكون معاملات تحويل الوحدات موجبة ومحدودة."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Unsupported master reference."
+msgstr "مرجع السجل الأساسي غير مدعوم."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Unsupported synchronization operation."
+msgstr "عملية المزامنة غير مدعومة."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/sales.py:0
+msgid "Unsupported synchronized fields."
+msgstr "حقول المزامنة غير مدعومة."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_stock_allocation__uom_id
+#: model:ir.model.fields,field_description:ab_central_sync_native.field_ab_sales_stock_reversal__uom_id
+msgid "Uom"
+msgstr "وحدة القياس"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid "Upgrade branch synchronization before activating this store."
+msgstr "رقِّ وحدة مزامنة الفرع قبل تفعيل هذا المتجر."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+msgid "Upgrade this branch to inventory protocol 3."
+msgstr "قم بترقية هذا الفرع إلى بروتوكول المخزون 3."
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_res_users
+msgid "User"
+msgstr "المستخدم"
+
+#. module: ab_central_sync_native
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.rollout_form
+#: model_terms:ir.ui.view,arch_db:ab_central_sync_native.rollout_list
+msgid "Validate openings"
+msgstr "التحقق من الأرصدة الافتتاحية"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Validate the current opening and cutoff before activation."
+msgstr "تحقق من الرصيد الافتتاحي الحالي ونقطة التوقف قبل التفعيل."
+
+#. module: ab_central_sync_native
+#: model:ir.model.fields.selection,name:ab_central_sync_native.selection__ab_inventory_rollout__state__validated
+msgid "Validated"
+msgstr "تم التحقق"
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_store_native_package
+msgid "Verified store stock unit"
+msgstr "وحدة مخزون الفرع المعتمدة"
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Waiting for the authenticated branch cutoff report."
+msgstr "بانتظار تقرير التوقف الموثّق من الفرع."
+
+#. module: ab_central_sync_native
+#. odoo-python
+#: code:addons/ab_central_sync_native/controllers/main.py:0
+#: code:addons/ab_central_sync_native/models/rollout.py:0
+msgid "Waiting for the fresh branch to download central stock."
+msgstr "بانتظار تحميل الفرع الجديد للمخزون من المركزي."
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_inventory
+msgid "ab_inventory"
+msgstr "المخزون"
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_inventory_process
+msgid "ab_inventory_process"
+msgstr "عمليات المخزون"
+
+#. module: ab_central_sync_native
+#: model:ir.model,name:ab_central_sync_native.model_ab_sales_header
+msgid "ab_sales_header"
+msgstr "رأس فاتورة المبيعات"

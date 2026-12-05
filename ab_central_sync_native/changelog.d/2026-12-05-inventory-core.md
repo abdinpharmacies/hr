@@ -1,0 +1,34 @@
+Current changes before commit:
+- Package the existing transactional POS, stock rollout, shortage, receipt and reconciliation workflows as an optional integration.
+- Load native workflow permissions, translations, business-model policies and POS navigation only with this addon.
+
+Files changed:
+- __init__.py
+- __manifest__.py
+- changelog.d/2026-12-05-inventory-core.md
+- controllers/__init__.py
+- controllers/main.py
+- data/gateway_policies.xml
+- i18n/ar.po
+- i18n/ar_001.po
+- models/__init__.py
+- models/access.py
+- models/cache.py
+- models/enrollment.py
+- models/gateway_inventory.py
+- models/inventory_units.py
+- models/operation.py
+- models/product.py
+- models/rollout.py
+- models/sales.py
+- models/shortage.py
+- models/store_ledger.py
+- security/ir.model.access.csv
+- security/record_rules.xml
+- security/security_groups.xml
+- static/src/central_sales_actions.js
+- views/operations.xml
+- views/reconciliation.xml
+- views/rollout.xml
+- wizard/__init__.py
+- wizard/sale_reconciliation.py

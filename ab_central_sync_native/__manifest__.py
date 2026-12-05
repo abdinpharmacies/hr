@@ -1,0 +1,25 @@
+{
+    'name': 'Central Synchronization: Native Sales',
+    'version': '19.0.1.0.0',
+    'license': 'LGPL-3',
+    'author': 'Abdin Pharmacies',
+    'developer': 'emadco88',
+    'category': 'Sales',
+    'depends': [
+        'ab_central_sync', 'ab_sales_doctor', 'ab_accounting', 'ab_sales',
+        'ab_sales_inventory', 'ab_sales_contract', 'ab_sales_promo', 'ab_hr',
+        'ab_purchase_ob',
+    ],
+    'external_dependencies': {'python': ['requests']},
+    'assets': {'web.assets_backend': ['ab_central_sync_native/static/src/central_sales_actions.js']},
+    'data': [
+        'security/security_groups.xml',
+        'security/ir.model.access.csv',
+        'security/record_rules.xml',
+        'data/gateway_policies.xml',
+        'views/operations.xml',
+        'views/reconciliation.xml',
+        'views/rollout.xml',
+    ],
+    'installable': True,
+}

@@ -1,0 +1,36 @@
+<odoo noupdate="1">
+    <record id="gateway_doctor_policy" model="ab_central_sync_policy">
+        <field name="model_name">ab_doctor</field><field name="permission">write</field><field name="scope">shared</field><field name="need_replication" eval="True"/>
+        <field name="readable_field_ids" search="[('model','=','ab_doctor'),('name','in',['name','code','phone','specialty','active','write_date'])]"/>
+        <field name="writable_field_ids" search="[('model','=','ab_doctor'),('name','in',['name','code','phone','specialty','active'])]"/>
+    </record>
+    <record id="gateway_customer_policy" model="ab_central_sync_policy">
+        <field name="model_name">ab_customer</field><field name="permission">write</field><field name="scope">shared</field><field name="need_replication" eval="True"/>
+        <field name="readable_field_ids" search="[('model','=','ab_customer'),('name','in',['code','name','mobile_phone','work_phone','delivery_phone','address','active','write_date'])]"/>
+        <field name="writable_field_ids" search="[('model','=','ab_customer'),('name','in',['code','name','mobile_phone','work_phone','delivery_phone','address','active'])]"/>
+    </record>
+    <record id="gateway_employee_policy" model="ab_central_sync_policy">
+        <field name="model_name">ab_hr_employee</field><field name="scope">store</field><field name="store_path">department_id.store_id</field>
+        <field name="readable_field_ids" search="[('model','=','ab_hr_employee'),('name','in',['name','active','accid','write_date'])]"/>
+    </record>
+    <record id="gateway_contract_policy" model="ab_central_sync_policy">
+        <field name="model_name">ab_contract</field><field name="scope">shared</field>
+        <field name="readable_field_ids" search="[('model','=','ab_contract'),('name','in',['name','active','write_date'])]"/>
+    </record>
+    <record id="gateway_promotion_policy" model="ab_central_sync_policy">
+        <field name="model_name">ab_promo_program</field><field name="scope">shared</field>
+        <field name="readable_field_ids" search="[('model','=','ab_promo_program'),('name','in',['name','active','write_date'])]"/>
+    </record>
+    <record id="gateway_costcenter_policy" model="ab_central_sync_policy">
+        <field name="model_name">ab_costcenter</field><field name="scope">explicit</field>
+        <field name="readable_field_ids" search="[('model','=','ab_costcenter'),('name','in',['name','code','active','write_date'])]"/>
+    </record>
+    <record id="gateway_accounting_policy" model="ab_central_sync_policy">
+        <field name="model_name">ab_accounting_je_header</field><field name="scope">store</field>
+        <field name="readable_field_ids" search="[('model','=','ab_accounting_je_header'),('name','in',['is_posted','posted_date','total_debit_val','total_credit_val','write_date'])]"/>
+    </record>
+    <record id="gateway_accounting_line_policy" model="ab_central_sync_policy">
+        <field name="model_name">ab_accounting_je_line</field><field name="scope">store</field><field name="store_path">header_id.store_id</field>
+        <field name="readable_field_ids" search="[('model','=','ab_accounting_je_line'),('name','in',['debit_val','credit_val','explain','write_date'])]"/>
+    </record>
+</odoo>
