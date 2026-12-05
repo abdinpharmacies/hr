@@ -24,14 +24,12 @@ class AbPromoProgram(models.Model):
             ("our_promotion", "Our Promotion"),
         ],
         string="Promotion Ownership",
-        default="other_promotion",
-        required=True,
+        default="other_promotion"
     )
     compensation_company_id = fields.Many2one(
-        'ab_costcenter', required=True, ondelete='restrict', tracking=True,
+        'ab_costcenter', ondelete='restrict', tracking=True,
         domain=fields.Domain('code', '=like', '1-%'),
     )
-
 
     compensation_timing = fields.Selection(
         [
