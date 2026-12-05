@@ -63,7 +63,7 @@
     <record id="ab_sales_native_payment_company" model="ir.rule">
         <field name="name">Ab Sales Native Payment Company</field>
         <field name="model_id" ref="model_ab_sales_native_payment"/>
-        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or not user.has_group('ab_sales.group_ab_sales_manager') else [('company_id', 'in', company_ids)]</field>
+        <field name="domain_force">[] if user.has_group('base.group_system') else [('company_id', 'in', company_ids)]</field>
     </record>
     <record id="ab_sales_native_payment_branch" model="ir.rule">
         <field name="name">Ab Sales Native Payment Branch</field>
@@ -73,7 +73,7 @@
     <record id="ab_sales_native_cash_balance_company" model="ir.rule">
         <field name="name">Ab Sales Native Cash Balance Company</field>
         <field name="model_id" ref="model_ab_sales_native_cash_balance"/>
-        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or not user.has_group('ab_sales.group_ab_sales_manager') else [('company_id', 'in', company_ids)]</field>
+        <field name="domain_force">[] if user.has_group('base.group_system') else [('company_id', 'in', company_ids)]</field>
     </record>
     <record id="ab_sales_native_cash_balance_branch" model="ir.rule">
         <field name="name">Ab Sales Native Cash Balance Branch</field>

@@ -1,5 +1,21 @@
 Current changes before commit:
 
+- Preserve the company on payments, returns and cashier balances. Match cash balances by cashier, store and invoice company; authorize shortage reviews by store.
+
+Files changed:
+- ab_sales_inventory/__manifest__.py
+- ab_sales_inventory/changelog.d
+- ab_sales_inventory/i18n/ar.po
+- ab_sales_inventory/i18n/ar_001.po
+- ab_sales_inventory/models/allocation.py
+- ab_sales_inventory/models/backend.py
+- ab_sales_inventory/models/returns.py
+- ab_sales_inventory/security/record_rules.xml
+
+Recent commit: 708e49e67 | emadco88 | 2026-12-05 | ab_sales_inventory/ UPD Disable automatic installation of native sales stock posting
+
+Previous recorded changes:
+
 - Require explicit installation of native stock posting instead of automatically installing it alongside ERP sales.
 
 Files changed:

@@ -1559,3 +1559,9 @@ msgid ""
 msgstr ""
 "يجب تفعيل صلاحية «إرسال مرتجعات المبيعات» في دور نقطة البيع أو في صلاحيات "
 "الموظف المخصصة."
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/backend.py:0
+msgid "The invoice must belong to the current company."
+msgstr "يجب أن تكون الفاتورة تابعة للشركة الحالية."

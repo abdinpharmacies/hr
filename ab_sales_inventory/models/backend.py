@@ -148,7 +148,7 @@ class NativeSalesPayment(models.Model):
 
     operation_key = fields.Char(required=True, index=True, readonly=True)
     store_id = fields.Many2one('ab_store', required=True, readonly=True, ondelete='restrict')
-    company_id = fields.Many2one(related='store_id.company_id', store=True)
+    company_id = fields.Many2one('res.company', required=True, readonly=True, default=lambda self: self.env.company)
     cashier_id = fields.Many2one('res.users', required=True, readonly=True)
     employee_id = fields.Many2one('ab_hr_employee', readonly=True, ondelete='restrict', index=True)
     sale_id = fields.Many2one('ab_sales_header', required=True, readonly=True, ondelete='restrict')
@@ -194,18 +194,21 @@ class NativeSalesPayment(models.Model):
             sale._validate_native_approval()
         if return_header and not return_header.native_posted:
             raise ValidationError(_('The pending native return has no completed stock restoration.'))
+        if sale.company_id != self.env.company:
+            raise AccessError(_('The invoice must belong to the current company.'))
         amount = float(return_header.native_refund if return_header else sale.native_totals['total_bill_net'])
         if return_header:
             amount = -amount
         store._lock_stock_scope()
         Balance = self.env['ab_sales_native_cash_balance'].sudo()
-        balance = Balance.search([('store_id', '=', store.id), ('cashier_id', '=', self.env.uid)], limit=1)
+        balance = Balance.search([('store_id', '=', store.id), ('cashier_id', '=', self.env.uid), ('company_id', '=', sale.company_id.id)], limit=1)
         if not balance:
-            balance = super(NativeSalesCashBalance, Balance).create({'store_id': store.id, 'cashier_id': self.env.uid})
+            balance = super(NativeSalesCashBalance, Balance).create({
+                'store_id': store.id, 'company_id': sale.company_id.id, 'cashier_id': self.env.uid})
         new_balance = balance.amount + amount
         super(NativeSalesCashBalance, balance).write({'amount': new_balance})
         payment = super(NativeSalesPayment, self.sudo()).create({
-            'operation_key': key, 'store_id': store.id, 'cashier_id': self.env.uid,
+            'operation_key': key, 'store_id': store.id, 'company_id': sale.company_id.id, 'cashier_id': self.env.uid,
             'employee_id': session.employee_id.id if session else False,
             'sale_id': sale.id, 'return_id': return_header.id if return_header else False,
             'kind': 'refund' if return_header else 'payment', 'amount': amount, 'balance_after': new_balance,
@@ -219,10 +222,10 @@ class NativeSalesCashBalance(models.Model):
     _description = 'Native Cashier Balance'
 
     store_id = fields.Many2one('ab_store', required=True, readonly=True, ondelete='restrict')
-    company_id = fields.Many2one(related='store_id.company_id', store=True)
+    company_id = fields.Many2one('res.company', required=True, readonly=True, default=lambda self: self.env.company)
     cashier_id = fields.Many2one('res.users', required=True, readonly=True)
     amount = fields.Float(readonly=True, digits=(18, 4))
-    _cashier_store_unique = models.Constraint('UNIQUE(store_id, cashier_id)', 'A cashier has one balance per store.')
+    _cashier_store_unique = models.Constraint('UNIQUE(store_id, cashier_id, company_id)', 'A cashier has one balance per store.')
 
     @api.model_create_multi
     def create(self, vals_list):

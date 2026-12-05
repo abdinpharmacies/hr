@@ -311,8 +311,6 @@ class SalesStockShortage(models.Model):
             raise AccessError(_('Only sales managers can resolve stock shortages.'))
         self.env['ab_inventory_process'].with_context(ab_sales_branch_scope=False)._check_store(self.store_id.id)
         self.env['ab_sales_backend']._check_store(self.store_id.id)
-        if self.store_id.company_id not in self.env.companies:
-            raise AccessError(_('The shortage belongs to another company.'))
 
     def action_review_shortage(self):
         self._check_resolution_access()

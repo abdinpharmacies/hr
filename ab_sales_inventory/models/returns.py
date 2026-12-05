@@ -10,7 +10,7 @@ class NativeReturn(models.Model):
 
     native_origin_id = fields.Many2one('ab_sales_header', string='Original Native Invoice',
                                        readonly=True, copy=False, ondelete='restrict', index=True)
-    company_id = fields.Many2one(related='store_id.company_id', store=True)
+    company_id = fields.Many2one('res.company', required=True, readonly=True, default=lambda self: self.env.company)
     native_posted = fields.Boolean(string='Native Stock Returned', readonly=True, copy=False)
     native_refund = fields.Float(string='Native Refund Amount', readonly=True, copy=False, digits=(18, 4))
 
@@ -28,12 +28,13 @@ class NativeReturn(models.Model):
                 origin.check_access('read')
                 if not origin or not origin.native_posted or origin.status != 'saved' or origin.store_id.id != store_id:
                     raise ValidationError(_('A native return requires its settled original invoice and allocations. Use historical review for missing originals.'))
+                vals['company_id'] = origin.company_id.id
                 if vals.get('status', 'prepending') != 'prepending':
                     raise AccessError(_('Native returns must start as drafts.'))
         return super().create(vals_list)
 
     def write(self, vals):
-        if {'native_origin_id', 'native_posted', 'native_refund'} & vals.keys():
+        if {'native_origin_id', 'native_posted', 'native_refund', 'company_id'} & vals.keys():
             raise AccessError(_('Native return values are maintained by posting.'))
         for rec in self.filtered('native_origin_id'):
             rec.lock_for_update(allow_referencing=True)
