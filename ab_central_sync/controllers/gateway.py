@@ -3,11 +3,14 @@ from odoo import api, http, SUPERUSER_ID, _
 from odoo.exceptions import AccessError, LockError, UserError, ValidationError
 from odoo.http import request
 from odoo.modules.registry import Registry
+from ..models.online_stock import ONLINE_ACTIONS
 
 
 class ModelGateway(http.Controller):
     @http.route('/ab_central_sync/v3/<string:action>', type='http', auth='none', methods=['POST'], csrf=False, save_session=False)
     def transport(self, action):
+        if action in ONLINE_ACTIONS:
+            return self._http_gateway(action)
         if action != 'connection':
             return request.make_json_response({'error_code': 'unavailable'}, status=404)
         return self._http_gateway(action, inventory_probe=True)
@@ -48,7 +51,11 @@ class ModelGateway(http.Controller):
                     bindings = env['ab_central_sync_binding']
                     authenticate = bindings._authenticate_stock_lookup if action == 'sales_stock' else bindings._authenticate
                     binding = authenticate(request.httprequest.headers.get('Authorization', ''), body.get('origin'), int(request.httprequest.headers.get('X-Branch-Replica', '0')))
-                    if inventory_probe:
+                    if action in ONLINE_ACTIONS:
+                        if binding.replica_id.central_purchase_user_id != binding.user_id:
+                            return {'code': 'receipt_api_user_mismatch'}, 403
+                        result = env['ab_central_sync_request']._online_stock_action(binding, action, body)
+                    elif inventory_probe:
                         replica = binding.replica_id
                         if 'replica_stores' in body:
                             local = body['replica_stores']

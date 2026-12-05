@@ -1,5 +1,32 @@
 # Separate Model API — current architecture
 
+## Online stock confirmations
+
+Core serves these authenticated `POST /ab_central_sync/v3/<action>` calls:
+`pending_purchase_receipt`, `approve_purchase_receipt`, `pending_shortage`,
+`confirm_shortage`, and `shortage_confirmation`. No offline commands are queued.
+Use the enrolled origin, active replica, an authorized store and the replica’s
+designated **Purchase receipt API user**, with Central **Inventory Writer** access.
+The separate `sales_stock` read permission does not grant posting rights.
+
+- **Purchases (`ab_purchase` installed):** submit the invoice, then release every
+  pending purchase movement with **To Store**. Branch reviews the invoice lines and
+  revision. Approval saves the existing movements and invoice in one transaction;
+  it never duplicates the supplier accounting entry. Repeat approval returns
+  `already_received`. Unreleased and previously saved purchases are not offered.
+- **Shortages (no Central Sales addon required):** Branch lists its own posted
+  lines with a verified uncovered quantity. Central receives an opaque line key,
+  product, frozen unit/factor and original quantity cap—not an invoice. The review
+  returns eligible live batches and a revision. Each online issue uses a stable
+  request ID for that line and partial-issue sequence. Its journal and negative
+  movement commit together. Status lookup/retry never creates a second movement.
+  `sales_stock` includes per-line `shortage_reflected` credits for posted movements
+  in the requesting binding only; old cached snapshots receive no new credit.
+  Enable **Receive branch sales** only when you also want to receive bills.
+- An inventory-only Central supports stock reads **and branch-owned shortage issues**.
+  Only purchase receipts need `ab_purchase`. Existing transactional installations
+  continue using their native v3 handler.
+
 For `sales_stock`, Central authenticates the API key as an active Central Inventory Writer and matches the branch's `db_serial` to an active replica. Stock detail is limited to that replica's active, sale-enabled **Allowed Sales Stores**. The writer's personal Inventory Stores and the designated Purchase receipt API user are not required for this read. Existing origin binding and explicitly configured totals-only visibility still apply.
 
 Inventory Sync retains /ab_central_sync/v3/<action>, its existing payloads,

@@ -17,8 +17,9 @@ may send their pre-pairing backlog; receiving an invoice, payment, cancellation,
 return or refund stores the read-only document and its journal acknowledgment
 without posting stock or cash. See [the API contract](API_SETUP.md#offline-sales).
 
-V3 POS replay, native stock snapshots, opening balances, shortages and purchase
-receipts require `ab_central_sync_native` and the transactional Sales stack.
+V3 POS replay, native snapshots and opening balances require `ab_central_sync_native`.
+Online POS receipt approval and shortage confirmation also work on the core installation:
+see [Online stock confirmations](API_SETUP.md#online-stock-confirmations).
 The passive Sales mirror is not that stack. `ab_central_sync_replication`
 installs automatically when both Central Sync and Odoo Replication are present.
 

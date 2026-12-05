@@ -87,6 +87,20 @@ class BranchSalesGateway(models.Model):
             if owners.get(token) == store.code and pieces:
                 reflected = by_store[store.code][source.product_id.code].setdefault('reflected', {})
                 reflected[token] = reflected.get(token, 0) - self._reference_quantity(source, pieces)
+        # These credits are per sale LINE, not per invoice. Count only a posted
+        # movement in this binding; a receipt acknowledgment alone is not stock.
+        issues = inventory._read_group(domain & fields.Domain('store_id', 'in', stores.ids)
+            & fields.Domain('model_ref', '=', 'ab_central_sync_request')
+            & fields.Domain('header_ref', '=like', 'branch-shortage/%'),
+            ['store_id', 'res_id', 'source_id'], ['qty:sum'])
+        refs = {r.id: r.snapshot for r in self.search([('binding_id', '=', binding.id),
+                ('model_name', '=', 'local_shortage_issue'), ('id', 'in', [i[1] for i in issues])])} if issues else {}
+        for store, jid, source, pieces in issues:
+            rec = refs.get(jid)
+            if rec and rec['store'] == store.code and rec['product'] == source.product_id.code and pieces < 0:
+                credits = by_store[store.code][rec['product']].setdefault('shortage_reflected', {})
+                key = rec['line_key']
+                credits[key] = credits.get(key, 0) - self._reference_quantity(source, pieces)
         for store in stores & requested:
             for item in by_store[store.code].values():
                 if 'reflected' in item:

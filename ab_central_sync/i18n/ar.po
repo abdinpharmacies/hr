@@ -2569,3 +2569,25 @@ msgstr "تحويل وحدة المخزون غير متاح."
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_replica_db__central_total_store_ids
 msgid "Additional stores for totals"
 msgstr "المخازن الإضافية لعرض الأرصدة الإجمالية"
+
+#. module: ab_central_sync
+#: model:ir.model.fields.selection,name:ab_central_sync.selection__ab_inventory__model_ref__ab_central_sync_request
+msgid "Branch stock confirmation"
+msgstr "تأكيد مخزون الفرع"
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_store__online_stock_revision
+msgid "Online Stock Revision"
+msgstr "مراجعة مخزون الفرع"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/online_stock.py:0
+msgid "Request content mismatch."
+msgstr "لا يتطابق محتوى الطلب مع الطلب الأصلي."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/online_stock.py:0
+msgid "Stock shortages are unavailable."
+msgstr "تسوية عجز المخزون غير متاحة."
