@@ -10,8 +10,8 @@ Installing Central Sync alone provides inventory access, not sales receipt.
    `connection` response now advertises `sales_receipt`. Disabling the switch
    rejects new submissions and retries; it does not delete existing invoices.
 4. Review **Branch Sales → Branch Invoices / Branch Returns**. Branch Sales
-   Readers see only their assigned inventory stores in their allowed companies.
-   Sales Managers see all stores in their allowed companies.
+   Readers see only their assigned inventory stores.
+   Sales Managers see all stores.
 
 Use Central Sync's existing `sales_receipt` wire format. Each sale or return
 retains its branch document number, transaction time, reported amount, and

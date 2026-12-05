@@ -1,7 +1,7 @@
 {
     "name": "Branch Sales Receiver",
     "summary": "Receive branch invoices and returns on Central",
-    "version": "19.0.4.0.0",
+    "version": "19.0.4.0.1",
     "license": "LGPL-3",
     "category": "AbdinSupplyChain",
     "author": "Abdin Pharmacies",
