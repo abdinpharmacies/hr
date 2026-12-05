@@ -18,11 +18,18 @@
                     <dt class="col-4">Outstanding</dt><dd class="col-8"><t t-esc="row.outstanding"/> <t t-esc="row.unit"/></dd>
                     <dt class="col-4">Reason</dt><dd class="col-8"><t t-esc="row.reason"/> <t t-esc="row.details || ''"/></dd>
                 </dl>
+                <ul t-if="state.page.issues?.length">
+                    <li t-foreach="state.page.issues" t-as="issue" t-key="issue.request_id">
+                        <span>Batch</span>: <t t-esc="issue.source_id"/> · <t t-esc="issue.quantity"/> <t t-esc="row.unit"/>
+                        · <t t-esc="issue.actor"/> · <t t-esc="issue.note"/>
+                    </li>
+                </ul>
                 <table class="table table-sm"><thead><tr><th>Batch</th><th>Expiry</th><th>Sale price</th><th>Available</th></tr></thead>
                     <tbody><tr t-foreach="row.batches" t-as="batch" t-key="batch.id"><td t-esc="batch.name"/><td t-esc="batch.expiry"/>
                         <td t-esc="batch.price"/><td t-esc="batch.available"/></tr></tbody>
                 </table>
-                <p t-if="!row.batches.length">No eligible stock at this branch.</p>
+                <p t-if="state.page.stock_error" class="alert alert-warning" t-esc="state.page.stock_error"/>
+                <p t-elif="!row.batches.length">No eligible stock at this branch.</p>
                 <fieldset t-elif="state.page.can_confirm" t-att-disabled="state.busy || !!state.pending" class="d-grid gap-2">
                     <label>Verified batch<select class="form-select" t-on-change="ev => state.source = ev.target.value"><option value="">Select a batch</option>
                         <option t-foreach="row.batches" t-as="batch" t-key="batch.id" t-att-value="batch.id" t-att-selected="state.source === batch.id.toString()" t-esc="batch.name"/></select></label>

@@ -167,6 +167,8 @@ class PurchaseReceiptPOS(models.TransientModel):
     @api.readonly
     def pos_pending_shortage(self, store_id, cursor=0, direction='next', count_only=False):
         store, access = self._shortage_context(store_id)
+        if self.env['ab_sales_inventory']._offline_enabled():
+            return self._local_shortage_page(store, access, cursor, direction, count_only)
         page = self._receipt_request(store, 'pending_shortage', {
             'cursor': cursor, 'direction': direction, 'count_only': count_only is True,
         })
@@ -182,6 +184,8 @@ class PurchaseReceiptPOS(models.TransientModel):
     @api.model
     def pos_confirm_shortage(self, store_id, shortage_id, request_id, revision, source_id, quantity, note):
         store, _access = self._shortage_context(store_id, approve=True)
+        if self.env['ab_sales_inventory']._offline_enabled():
+            return self._local_issue_result(store, shortage_id, request_id, confirm=True)
         response = self._receipt_request(store, 'confirm_shortage', {
             'shortage_id': shortage_id, 'request_id': request_id, 'revision': revision,
             'source_id': source_id, 'quantity': quantity, 'note': note, 'actor': self.env.user.login,
@@ -191,9 +195,10 @@ class PurchaseReceiptPOS(models.TransientModel):
         return response
 
     @api.model
-    @api.readonly
     def pos_shortage_confirmation(self, store_id, shortage_id, request_id):
         store, _access = self._shortage_context(store_id, approve=True)
+        if self.env['ab_sales_inventory']._offline_enabled():
+            return self._local_issue_result(store, shortage_id, request_id)['state']
         response = self._receipt_request(store, 'shortage_confirmation', {
             'shortage_id': shortage_id, 'request_id': request_id, 'actor': self.env.user.login,
         })

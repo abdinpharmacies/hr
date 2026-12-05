@@ -70,6 +70,11 @@ class ShortageDialog extends Component {
         try {
             const page = await this.call("pos_pending_shortage", {cursor, direction});
             Object.assign(this.state, {page, source: "", quantity: "", note: "", error: ""});
+            if (page.pending && page.can_confirm) {
+                const {actor, ...pending} = page.pending;
+                Object.assign(this.state, {pending, source: String(pending.source_id),
+                    quantity: String(pending.quantity), note: pending.note});
+            }
             this.props.onCount(page.pending_count);
         } catch (error) {
             this.state.page = null;
@@ -102,6 +107,17 @@ class ShortageDialog extends Component {
             if (checking) {
                 const state = await this.status(request);
                 if (state === "issued") result = {state};
+            }
+            if (!result && !checking && this.state.page.local) {
+                try {
+                    await this.call("pos_prepare_local_shortage", request);
+                } catch (error) {
+                    this.state.pending = null;
+                    this.props.remember(false);
+                    this.state.busy = false;
+                    await this.load("refresh");
+                    throw error;
+                }
             }
             if (!result) result = await this.call("pos_confirm_shortage", request);
             this.state.pending = null;

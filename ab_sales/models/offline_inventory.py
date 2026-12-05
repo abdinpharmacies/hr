@@ -167,7 +167,8 @@ class OfflineInventory(models.Model):
                     facts = {'batches': batches, 'central': response['central'], 'destination': destination,
                              'balance': entry['balance'], 'at': fields.Datetime.to_string(now),
                              'factor': entry['factor'], 'unit': entry['unit'], 'revision': entry['revision'],
-                             'reflected': entry.get('reflected', {})}
+                             'reflected': entry.get('reflected', {}),
+                             'shortage_reflected': entry.get('shortage_reflected', {})}
                     if store == selected:
                         selected_facts[product.id] = facts
                 vals = {'balance': entry['balance'], 'last_sync_at': now, 'inventory_batches_json': facts}
@@ -238,6 +239,11 @@ class OfflineInventory(models.Model):
                 credit -= used
                 reserved[evidence['central'], line.product_id.id, allocation['source_id']] += allocation['qty'] - used
             uncovered = evidence.get('uncovered', 0)
+            credits = snapshot.get('shortage_reflected', {})
+            if credits and snapshot.get('central') == evidence.get('central'):
+                # Only a movement reflected in THIS snapshot releases the
+                # uncovered reservation. Older offline snapshots still reserve it.
+                uncovered = max(0, uncovered - credits.get(line._shortage_line_key(token), 0))
             used = min(credit, uncovered)
             applied[key] = credit - used
             unassigned[line.product_id.id] += uncovered - used

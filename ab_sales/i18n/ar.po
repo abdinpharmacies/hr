@@ -2252,3 +2252,10 @@ msgstr "لا يسمح لك دورك في نقطة البيع بفتح هذه ا�
 #: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
 msgid "Check confirmation and retry"
 msgstr "التحقق من التأكيد وإعادة المحاولة"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/local_shortage.py:0
+#: code:addons/ab_sales/models/offline_inventory.py:0
+msgid "Central connection details do not match this branch."
+msgstr "لا تتطابق بيانات الاتصال بالنظام المركزي مع هذا الفرع."

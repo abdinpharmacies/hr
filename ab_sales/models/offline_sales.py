@@ -1,6 +1,6 @@
 """An invoice is its own durable outbox. Receiving a report never posts stock."""
 from datetime import timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4, uuid5
 
 import requests
 from odoo import api, fields, models, _
@@ -106,6 +106,15 @@ class SalesHeader(models.Model):
         domain = fields.Domain('sync_state', '=', 'queued') & (
             fields.Domain('sync_next_retry_at', '=', False) | fields.Domain('sync_next_retry_at', '<=', fields.Datetime.now()))
         destination = inventory._offline_destination()
+        if not self.sudo().search_count(domain, limit=1) and not self.env['ab_sales_return_header'].sudo().search_count(domain, limit=1):
+            return
+        # An inventory-only Central must receive no customer bill payloads.
+        try:
+            capabilities = client.request('connection', {})
+        except (requests.RequestException, UserError, ValueError):
+            return
+        if 'sales_receipt' not in (capabilities.get('sales_actions') or []):
+            return
         for name in ('ab_sales_header', 'ab_sales_return_header'):
             for doc in self.env[name].sudo().with_context(active_test=False).search(domain, order='id', limit=50):
                 if name == 'ab_sales_return_header' and doc.native_origin_id.sync_state != 'received':
@@ -132,3 +141,6 @@ class SalesLine(models.Model):
     _inherit = 'ab_sales_line'
 
     stock_evidence_json = fields.Json(readonly=True, copy=False, groups='base.group_system')
+
+    def _shortage_line_key(self, sale_token):
+        return str(uuid5(UUID(sale_token), str(self.id)))
