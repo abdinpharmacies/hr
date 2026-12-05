@@ -4744,7 +4744,9 @@ class AbSalesPosAction extends Component {
                 return;
             }
             this._applySubmissionState(bill, result || {});
-            if (["pending", "saved"].includes(bill.submission_status)) {
+            if (result?.awaiting_stock) {
+                this.notification.add(bill.submission_message, {type: "warning", sticky: true});
+            } else if (["pending", "saved"].includes(bill.submission_status)) {
                 this.notification.add(bill.eplus_serial ? _t("Submitted invoice #%s", bill.eplus_serial)
                     : _t("Bill submitted."), {type: "success"});
                 await this.removeBill(bill.id, true);

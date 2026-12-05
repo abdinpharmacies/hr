@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 import requests
 from odoo import api, fields, models, _
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import config
 from odoo.addons.ab_odoo_connect.json2 import Json2Client, connection_parameters, decrypt_secret, encrypt_secret
 
@@ -58,18 +58,22 @@ class OfflineInventory(models.Model):
                 response = client.request('sales_stock', {'codes': list(set(products.mapped('code'))),
                                                          'store': selected.code if selected else False})
             except requests.exceptions.SSLError:
-                raise AccessError(_('Central rejected the synchronization request.')) from None
+                return {}
             except (requests.Timeout, requests.ConnectionError):
                 pass
             except requests.HTTPError as exc:
                 if exc.response is not None and exc.response.status_code in (401, 403):
-                    # Checkout must roll back on denial. Persist only the revocation
-                    # timestamp independently so a later outage cannot revive old facts.
+                    # A subsequent timeout must not revive pre-denial stock,
+                    # even if the calling POS transaction later rolls back.
                     with self.env.registry.cursor() as cr:
                         self.with_env(self.env(cr=cr)).env['ir.config_parameter'].sudo().set_param(
                             denial_key, fields.Datetime.to_string(fields.Datetime.now()))
                 if exc.response is None or exc.response.status_code not in (502, 503, 504):
-                    raise AccessError(_('Central rejected the synchronization request.')) from exc
+                    return {}
+            except (UserError, requests.RequestException):
+                # Central returned no usable stock. Never substitute cached
+                # balances for an explicit rejection or an invalid reply.
+                return {}
         cache = self.sudo()
         params = self.env['ir.config_parameter'].sudo()
         scope_key = 'ab_sales.stock_scope.' + destination

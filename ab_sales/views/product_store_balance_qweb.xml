@@ -6,7 +6,7 @@
             <p t-if="not rows.get(product.id)">Stock not verified</p>
             <table t-else="" class="table table-sm">
                 <thead><tr><th>Store</th><th>Balance</th><th>Last Sync</th></tr></thead>
-                <tbody><tr t-foreach="rows[product.id]" t-as="item">
+                <tbody><tr t-foreach="rows.get(product.id, [])" t-as="item">
                     <td t-out="item[0].name"/><td t-out="item[1]"/><td t-out="item[2]"/>
                 </tr></tbody>
             </table>
