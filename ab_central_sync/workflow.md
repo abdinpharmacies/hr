@@ -1,5 +1,9 @@
 ## Inventory-only central installations
 
+The POS Store Balances dialog uses `store_totals` for one product across all
+active sale-enabled stores. Quantities only are shared; detail and checkout
+remain scoped to the selling replica. Branch catalog browsing uses local stock.
+
 Install `ab_central_sync` for replica enrollment and the v4 model API. Its only
 direct addon dependency is `ab_inventory`; `ab_store` supplies the replica.
 Assign sale-enabled stores on the replica before pairing. The writer's explicit

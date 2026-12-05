@@ -49,7 +49,7 @@ class ModelGateway(http.Controller):
                 with Registry(database).cursor() as cr:
                     env = api.Environment(cr, SUPERUSER_ID, {})
                     bindings = env['ab_central_sync_binding']
-                    authenticate = bindings._authenticate_stock_lookup if action == 'sales_stock' else bindings._authenticate
+                    authenticate = bindings._authenticate_stock_lookup if action in ('sales_stock', 'store_totals') else bindings._authenticate
                     binding = authenticate(request.httprequest.headers.get('Authorization', ''), body.get('origin'), int(request.httprequest.headers.get('X-Branch-Replica', '0')))
                     if action in ONLINE_ACTIONS:
                         if binding.replica_id.central_purchase_user_id != binding.user_id:

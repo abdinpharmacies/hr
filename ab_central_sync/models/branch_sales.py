@@ -29,13 +29,41 @@ class BranchSalesGateway(models.Model):
     def _execute(self, binding, action, body):
         if action == 'connection':
             result = super()._execute(binding, action, body)
-            return dict(result, sales_actions=['sales_stock'])
-        if action != 'sales_stock':
+            return dict(result, sales_actions=['sales_stock', 'store_totals'])
+        if action not in ('sales_stock', 'store_totals'):
             return super()._execute(binding, action, body)
         if body.get('origin') != binding.origin:
             raise AccessError(_('Branch API access is unavailable.'))
         stores = binding._stores()
+        if action == 'store_totals':
+            return self._product_store_totals(binding, body.get('code'))
         return self._branch_sales_stock(binding, stores, body)
+
+    def _product_store_totals(self, binding, code):
+        if not isinstance(code, str) or not 0 < len(code) <= 128:
+            raise ValidationError(_('Invalid requested fields.'))
+        product = self.env['ab_product'].with_context(lang='en_US').search([('code', '=', code)], limit=2)
+        result = dict(origin=binding.origin, serial=binding.replica_id.db_serial, code=code,
+                      at=fields.Datetime.to_string(fields.Datetime.now()), rows=[], found=bool(product))
+        if not product:
+            return result
+        if len(product) != 1 or not product.uom_id or not math.isfinite(product.uom_id.factor) or product.uom_id.factor <= 0:
+            raise ValidationError(_('The stock unit conversion is unavailable.'))
+        # Chain-wide visibility applies to this aggregate only, never to batches.
+        stores = self.env['ab_store'].search([('active', '=', True), ('allow_sale', '=', True)], order='code, id')
+        totals = dict.fromkeys(stores.ids, 0.0)
+        inventory = self.env['ab_inventory']
+        domain = fields.Domain('store_id', 'in', stores.ids) & fields.Domain('status', '=', 'saved')
+        if 'native_ledger_origin' in stores._fields:
+            staged = stores.filtered(lambda s: s.native_ledger_origin and not s.live_replica_id)
+            domain &= fields.Domain('store_id', 'not in', staged.ids) | fields.Domain('native_source_unit_id', '!=', False)
+        domain &= fields.Domain('source_id.product_id', '=', product.id)
+        today = fields.Date.context_today(self)
+        for store, source, pieces in inventory._read_group(domain, ['store_id', 'source_id'], ['qty:sum']):
+            if pieces and (not source.exp_date or source.exp_date >= today):
+                totals[store.id] += self._reference_quantity(source, pieces) / product.uom_id.factor
+        return dict(result, unit=product.uom_id.name, rows=[
+            dict(code=s.code, name=s.name, qty=round(totals[s.id], 8)) for s in stores])
 
     def _branch_sales_stock(self, binding, stores, body):
         codes = body.get('codes')

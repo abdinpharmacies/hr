@@ -1,5 +1,12 @@
 # Separate Model API — current architecture
 
+**Store Balances:** `POST /ab_central_sync/v4/models/store_totals` takes `origin`
+and a single product `code`, using the authenticated branch stock headers. It
+returns only code, name and product quantity per active sale-enabled store,
+including zero and negative totals, with the sales unit and UTC snapshot time.
+An unknown product returns `found: false`, not a chain of zeroes. This aggregate
+is chain-wide; it does not change the scope of `sales_stock` or any write action.
+
 ## Online stock confirmations
 
 Core serves these authenticated `POST /ab_central_sync/v3/<action>` calls:
