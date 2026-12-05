@@ -52,16 +52,7 @@ class AbSalesReturnHeaderContract(models.Model):
 
     def _contract_return_get_source_header(self):
         self.ensure_one()
-        if not self.origin_header_id or not self.store_id:
-            return self.env["ab_sales_header"]
-        return self.env["ab_sales_header"].sudo().search(
-            [
-                ("eplus_serial", "=", int(self.origin_header_id)),
-                ("store_id", "=", self.store_id.id),
-            ],
-            order="id desc",
-            limit=1,
-        )
+        return self._origin_sale()
 
     @staticmethod
     def _contract_return_qty_text(value):
