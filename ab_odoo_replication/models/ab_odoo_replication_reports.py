@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 from odoo import api, fields, models
-from odoo.addons.ab_odoo_connect import OdooConnectionSingleton
+from .replication_connection import ReplicationJSON2Connection
 
 
 class OdooReplicationReports(models.AbstractModel):
@@ -49,7 +49,7 @@ class OdooReplicationReports(models.AbstractModel):
         Replay the cursor timestamp on subsequent runs to catch updates within
         the same second; unchanged identities are not written again.
         """
-        conn = OdooConnectionSingleton(self.env)
+        conn = ReplicationJSON2Connection(self.env)
         cursor_key = 'replicate_ab_users'
         cursor = self.env['ab_odoo_replication_log'].sudo().search(
             fields.Domain('model_name', '=', cursor_key), limit=1,

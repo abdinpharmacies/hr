@@ -1,0 +1,60 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Language: ar_001\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. module: ab_odoo_replication
+#. odoo-python
+#: code:addons/ab_odoo_replication/models/ir_config_parameter.py:0
+msgid "Only system administrators can encrypt parameter values."
+msgstr "لا يُسمح بتشفير قيم المعلمات إلا لمسؤولي النظام."
+
+#. module: ab_odoo_replication
+#. odoo-python
+#: code:addons/ab_odoo_replication/models/ir_config_parameter.py:0
+msgid "Select parameters with nonempty values."
+msgstr "حدد معلمات تحتوي على قيم غير فارغة."
+
+#. module: ab_odoo_replication
+#: model:ir.actions.server,name:ab_odoo_replication.encrypt_parameter_values
+msgid "Encrypt Parameter Value"
+msgstr "تشفير قيمة المعلمة"
+
+#. module: ab_odoo_replication
+#. odoo-python
+#: code:addons/ab_odoo_replication/models/replication_connection.py:0
+msgid "Configure an HTTPS server_address and a server_db for replication."
+msgstr ""
+"اضبط عنوان مصدر النسخ server_address باستخدام HTTPS واسم قاعدة بياناته "
+"server_db."
+
+#. module: ab_odoo_replication
+#. odoo-python
+#: code:addons/ab_odoo_replication/models/replication_connection.py:0
+msgid ""
+"Set server_api_key and run Encrypt Parameter Value before downloading "
+"records."
+msgstr ""
+"اضبط server_api_key ثم نفّذ إجراء تشفير قيمة المعلمة قبل تنزيل السجلات."
+
+#. module: ab_odoo_replication
+#. odoo-python
+#: code:addons/ab_odoo_replication/models/replication_connection.py:0
+msgid "Only read operations are allowed on the replication connection."
+msgstr "يسمح اتصال النسخ بعمليات القراءة فقط."
+
+#. module: ab_odoo_replication
+#. odoo-python
+#: code:addons/ab_odoo_replication/models/replication_connection.py:0
+msgid "Only system administrators can run direct replication."
+msgstr "لا يُسمح بتشغيل النسخ المباشر إلا لمسؤولي النظام."
+
+#. module: ab_odoo_replication
+#. odoo-python
+#: code:addons/ab_odoo_replication/models/replication_connection.py:0
+msgid "Could not read the remote Odoo server version."
+msgstr "تعذرت قراءة إصدار خادم أودو البعيد."

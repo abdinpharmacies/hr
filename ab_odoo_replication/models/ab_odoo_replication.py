@@ -3,17 +3,19 @@ import datetime
 import math
 import re
 from copy import deepcopy
+from contextvars import ContextVar
 from functools import partial
 from odoo import _, models, fields, api
 from odoo.exceptions import UserError
-from odoo.tools import SQL, config
-from odoo.addons.ab_odoo_connect import OdooConnectionSingleton
+from odoo.tools import SQL
+from .replication_connection import ReplicationJSON2Connection
 import logging
 from typing import List, Dict
 from psycopg2.errors import ForeignKeyViolation
 from psycopg2.extras import Json
 
 _logger = logging.getLogger(__name__)
+_download_state = ContextVar('ab_odoo_replication_download_state', default=None)
 
 
 def _replay_committed_records(registry, uid, context, model_name, changes):
@@ -117,21 +119,35 @@ class OdooReplication(models.AbstractModel):
     _name = 'ab_odoo_replication'
     _description = 'ab_odoo_replication'
 
-    _group_xml_ids = []
     _sql_only_replication_models = frozenset({'res.partner', 'res.users'})
     _odoo_15_chatter_position_map = {
         'normal': 'bottom',
         'sided': 'side',
     }
 
-    class ReplShare:
+    class _DownloadState:
         model_name = ""
         table_name = ""
-        conn = None  # type: OdooConnectionSingleton
+        conn = None  # type: ReplicationJSON2Connection
         has_main_rec_id = False
         missing_many2one_flds = None  # type: list
         fld__type_rel_dict = None  # type: dict
         source_major_version = None
+
+        def __init__(self):
+            self.group_xml_ids = []
+
+    @property
+    def ReplShare(self):
+        state = _download_state.get()
+        if state is None:
+            state = self._DownloadState()
+            _download_state.set(state)
+        return state
+
+    @property
+    def _group_xml_ids(self):
+        return self.ReplShare.group_xml_ids
 
     def _get_source_major_version(self):
         """Return the major version reported by the remote Odoo server."""
@@ -207,29 +223,16 @@ class OdooReplication(models.AbstractModel):
 
     def replicate_model(self, model_name: str, limit=10000, commit=True, extra_fields=None,
                         replicate_all=False, extra_domain=None):
-        # Recursive relation imports must not replace the outer model's state
-        # or commit a caller-controlled transaction.
-        connection = OdooConnectionSingleton(self.env)
-        if connection.is_gateway:
-            policies = {p['model']: p for p in connection.get_policies()}
-            if not policies.get(model_name, {}).get('need_replication'):
-                return
-        share_fields = (
-            'conn', 'model_name', 'table_name', 'has_main_rec_id',
-            'missing_many2one_flds', 'fld__type_rel_dict', 'source_major_version',
-        )
-        previous_share = {name: getattr(self.ReplShare, name) for name in share_fields}
-        previous_groups = list(self._group_xml_ids)
+        # Each concurrent job and recursive relation import gets its own source connection.
+        token = _download_state.set(self._DownloadState())
         try:
-            return self.with_context(_replication_commit=commit)._replicate_model(
+            return self.with_context(_replication_commit=commit)._download_from_json2(
                 model_name, limit, commit, extra_fields, replicate_all, extra_domain,
             )
         finally:
-            for name, value in previous_share.items():
-                setattr(self.ReplShare, name, value)
-            self._group_xml_ids[:] = previous_groups
+            _download_state.reset(token)
 
-    def _replicate_model(self, model_name, limit, commit, extra_fields,
+    def _download_from_json2(self, model_name, limit, commit, extra_fields,
                          replicate_all, extra_domain):
 
         if model_name not in self.env.registry:
@@ -241,7 +244,7 @@ class OdooReplication(models.AbstractModel):
 
         RepLog = self.env['ab_odoo_replication_log'].sudo()
         # conn now
-        conn = OdooConnectionSingleton(self.env)
+        conn = ReplicationJSON2Connection(self.env)
         table_name = model_name.replace('.', '_')
         has_main_rec_id = hasattr(self.env[model_name], 'main_rec_id')
 
@@ -287,7 +290,15 @@ class OdooReplication(models.AbstractModel):
         pagination_fields = {'id'}
         if use_write_date:
             pagination_fields.add('write_date')
-        fields_to_get = list((repldb_flds_set & remotedb_flds_set) | extra_fields.keys() | pagination_fields)
+        fields_to_get = (repldb_flds_set & remotedb_flds_set) | extra_fields.keys() | pagination_fields
+        # Older scheduled actions request `groups_id` (additive local mapping).
+        legacy_groups = model_name == 'res.users' and 'groups_id' in extra_fields and 'groups_id' not in remotedb_flds_set
+        if legacy_groups:
+            fields_to_get.discard('groups_id')
+            fields_to_get.add('group_ids')
+        if model_name == 'res.users':
+            fields_to_get.difference_update({'password', 'new_password', 'totp_secret', 'api_key_ids'})
+        fields_to_get = sorted(fields_to_get)
 
         if (
             model_name == 'res.users'
@@ -313,7 +324,7 @@ class OdooReplication(models.AbstractModel):
                 limit=1
             )
             if cursor and cursor.last_write_date:
-                last_write_date = cursor.last_write_date
+                last_write_date = fields.Datetime.to_string(cursor.last_write_date)
                 last_id = cursor.last_id or 0
             else:
                 last_write_date = None
@@ -364,6 +375,8 @@ class OdooReplication(models.AbstractModel):
 
             for rec in server_updates:  # type: dict
                 rec = self._normalize_remote_record(rec)
+                if legacy_groups:
+                    rec['groups_id'] = rec['group_ids']
                 # Skip admin and other built-in users
                 if model_name == 'res.users' and rec.get('id') <= 5:
                     continue
@@ -384,9 +397,6 @@ class OdooReplication(models.AbstractModel):
                         'replay_write': replay_write,
                         'changed_values': changed_values,
                     }
-
-                if model_name == 'res.users':
-                    self._replicate_password(rec)
 
                 self._replicate_extra_fields(extra_fields, rec)
 
@@ -461,25 +471,6 @@ class OdooReplication(models.AbstractModel):
             }
         )
 
-    def _replicate_password(self, rec):
-        conn = self.ReplShare.conn
-        user_id = rec.get('id', 0)
-        try:
-            if user_id <= 6:
-                return
-            encrypted_password = conn.execute_kw(
-                'res.users', 'get_encrypted_password',
-                [user_id, config.get('xmlrpc_pass')]
-            )
-        except Exception as ex:
-            raise UserError(repr(ex))
-
-        if encrypted_password:
-            user = self.env['res.users'].sudo().browse(user_id)
-            if user.password != encrypted_password:
-                self.env.cr.execute("UPDATE res_users set password = %s WHERE id = %s",
-                                    (encrypted_password, user_id))
-
     def _get_server_updates(self, domain, fields_to_get, limit, order_by='write_date, id') -> List[Dict]:
         conn = self.ReplShare.conn
         model_name = self.ReplShare.model_name
@@ -525,7 +516,7 @@ class OdooReplication(models.AbstractModel):
                     max_write_date = datetime.datetime(year=1999, month=1, day=1, hour=0, minute=0, second=0)
 
             domain = [
-                ('write_date', '>=', max_write_date),
+                ('write_date', '>=', fields.Datetime.to_string(max_write_date)),
             ] + domain
 
         return domain

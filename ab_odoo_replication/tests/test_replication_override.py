@@ -2,7 +2,10 @@ import datetime
 from unittest.mock import MagicMock, patch
 
 from odoo import Command
-from odoo.addons.ab_odoo_connect import OdooConnectionSingleton
+from cryptography.fernet import Fernet
+import requests
+from odoo.addons.ab_odoo_connect.json2 import decrypt_secret
+from ..models.replication_connection import ReplicationJSON2Connection
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests.common import TransactionCase
 from odoo.tools import SQL, config
@@ -442,42 +445,55 @@ class TestReplicationSourceCompatibility(TransactionCase):
         with self.assertRaisesRegex(UserError, 'major version'):
             self.Replication._get_source_major_version()
 
+    def test_direct_connection_and_manual_encryption(self):
+        params = self.env['ir.config_parameter'].sudo()
+        params.set_param('server_address', 'https://replication.example.test')
+        params.set_param('server_db', 'source')
+        params.set_param('server_gateway', 'True')
+        params.set_param('ab_central_branch_connection.url', 'https://central.example.test')
+        params.set_param('server_api_key', 'replica-key')
+        secret = params.search([('key', '=', 'server_api_key')])
+        other = params.create({'key': 'replication_test.other', 'value': '  keep spaces  '})
+        with patch('odoo.addons.ab_odoo_connect.json2.config', {'decryption_key': Fernet.generate_key().decode()}):
+            with self.assertRaises(UserError):
+                ReplicationJSON2Connection(self.env)
+            with self.assertRaises(AccessError):
+                other.with_user(self.env.ref('base.public_user')).action_encrypt_parameter_values()
+            invalid = params.create({'key': 'replication_test.invalid', 'value': 'fernet:invalid'})
+            with self.assertRaises(UserError):
+                (secret | invalid).action_encrypt_parameter_values()
+            self.assertEqual(secret.value, 'replica-key')
+            selected = secret | other
+            selected.action_encrypt_parameter_values()
+            encrypted = selected.mapped('value')
+            selected.action_encrypt_parameter_values()
+            self.assertEqual(selected.mapped('value'), encrypted)
+            self.assertEqual(decrypt_secret(other.value), '  keep spaces  ')
+            connection = ReplicationJSON2Connection(self.env)
+            with patch('requests.post') as post:
+                post.return_value.json.return_value = []
+                connection.execute_kw('ab_store', 'search_read', [[]], {'fields': ['id']})
+                self.assertEqual(post.call_args.args, ('https://replication.example.test/json/2/ab_store/search_read',))
+                self.assertEqual(post.call_args.kwargs['headers'], {'Authorization': 'Bearer replica-key', 'X-Odoo-Database': 'source'})
+                with self.assertRaises(UserError):
+                    connection.execute_kw('ab_store', 'write', [], {})
+                post.assert_called_once()
+
     def test_connection_server_version_is_cached(self):
-        connection = object.__new__(OdooConnectionSingleton)
-        connection._srv = 'https://odoo-source.example.com'
-        connection._headers = [('x-sync-key', 'test')]
-        connection._server_version_info = None
-        version_metadata = {
-            'server_version': '15.0',
-            'server_version_info': [15, 0, 0, 'final', 0],
-        }
-
-        with patch(
-            'odoo.addons.ab_odoo_connect.ab_odoo_connect.client.ServerProxy',
-        ) as server_proxy:
-            server_proxy.return_value.version.return_value = version_metadata
-
-            first_result = connection.get_server_version_info()
-            second_result = connection.get_server_version_info()
-
-        self.assertEqual(first_result, version_metadata)
-        self.assertIs(second_result, first_result)
-        server_proxy.assert_called_once_with(
-            'https://odoo-source.example.com/xmlrpc/2/common',
-            headers=[('x-sync-key', 'test')],
-        )
-        server_proxy.return_value.version.assert_called_once_with()
+        connection = object.__new__(ReplicationJSON2Connection)
+        connection.url = 'https://source.example.test'
+        connection._version = None
+        with patch('requests.get') as get:
+            get.return_value.json.return_value = {'version': '19.0', 'version_info': [19, 0]}
+            self.assertEqual(connection.get_server_version_info()['server_version_info'], [19, 0])
+            connection.get_server_version_info()
+            get.assert_called_once_with(connection.url + '/web/version', timeout=(5, 30), allow_redirects=False)
 
     def test_connection_server_version_failure_raises_clear_error(self):
-        connection = object.__new__(OdooConnectionSingleton)
-        connection._srv = 'https://odoo-source.example.com'
-        connection._headers = []
-        connection._server_version_info = None
-
-        with patch(
-            'odoo.addons.ab_odoo_connect.ab_odoo_connect.client.ServerProxy',
-        ) as server_proxy:
-            server_proxy.return_value.version.side_effect = RuntimeError('offline')
+        connection = object.__new__(ReplicationJSON2Connection)
+        connection.url = 'https://source.example.test'
+        connection._version = None
+        with patch('requests.get', side_effect=requests.ConnectionError()):
             with self.assertRaisesRegex(UserError, 'remote Odoo server version'):
                 connection.get_server_version_info()
 

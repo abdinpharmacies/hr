@@ -1,7 +1,4 @@
-from odoo import api, fields, models
-from odoo.tools.translate import _
-from odoo.exceptions import UserError
-from odoo.tools import config
+from odoo import models
 
 
 class OdooReplicationRun(models.AbstractModel):
@@ -10,13 +7,6 @@ class OdooReplicationRun(models.AbstractModel):
 
     def run_replication_schema(self):
         # Group (1)
-        from odoo.addons.ab_odoo_connect import OdooConnectionSingleton
-        connection = OdooConnectionSingleton(self.env)
-        if connection.is_gateway:
-            for policy in connection.get_policies():
-                if policy['need_replication']:
-                    self.replicate_model(policy['model'])
-            return
         self.replicate_model('res.partner')
         self.replicate_model('res.users', extra_fields={'groups_id': 'many2many'})
         self.add_res_company_rel_for_all_users()
