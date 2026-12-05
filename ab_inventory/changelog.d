@@ -1,3 +1,16 @@
+Current changes before commit:
+
+- Make Inventory Writer available to ERP integrations without native stock posting.
+
+Files changed:
+- ab_inventory/__manifest__.py
+- ab_inventory/changelog.d
+- ab_inventory/i18n/ar.po
+- ab_inventory/i18n/ar_001.po
+- ab_inventory/security/security_groups.xml
+
+Recent commit: 84a79a12a | Hossam Elsheikh | 2026-12-02 | ab_inventory/refactoring
+
 43af8349 | emadco88 | 2026-11-09 | migrate19 INIT
 
 - Added the migrate purchase inventory ledger and historical document references.

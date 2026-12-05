@@ -361,3 +361,64 @@ msgstr "لا يمكن تغيير معامل تحويل الدفعة المسجل
 #: code:addons/ab_inventory/models/ab_product_source_inherit.py:0
 msgid "A posted batch must be corrected through its source document."
 msgstr "يجب تصحيح الدفعة المُرحّلة من خلال مستندها الأصلي."
+
+#. module: ab_inventory
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__header_id
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_header__header_id
+msgid "Header"
+msgstr "الرأس"
+
+#. module: ab_inventory
+#: model:res.groups,name:ab_inventory.group_inventory_writer
+msgid "Inventory Writer"
+msgstr "كاتب المخزون"
+
+#. module: ab_inventory
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_header__line_ids
+#: model_terms:ir.ui.view,arch_db:ab_inventory.ab_inventory_header_view_form
+msgid "Lines"
+msgstr "السطور"
+
+#. module: ab_inventory
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__price
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_product_source_pending__price
+msgid "Price"
+msgstr "السعر"
+
+#. module: ab_inventory
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__product_id
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_product_source_pending__product_id
+msgid "Product"
+msgstr "الصنف"
+
+#. module: ab_inventory
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__qty
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_product_source_pending__qty
+msgid "Qty"
+msgstr "الكمية"
+
+#. module: ab_inventory
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__qty_in_source_unit
+msgid "Quantity"
+msgstr "الكمية"
+
+#. module: ab_inventory
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__source_id
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_product_source_pending__source_id
+msgid "Source"
+msgstr "المصدر"
+
+#. module: ab_inventory
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__status
+msgid "Status"
+msgstr "الحالة"
+
+#. module: ab_inventory
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_product_source__total_qty
+msgid "Total Qty"
+msgstr "إجمالي الكمية"
+
+#. module: ab_inventory
+#: model:ir.model,name:ab_inventory.model_res_users
+msgid "User"
+msgstr "المستخدم"
