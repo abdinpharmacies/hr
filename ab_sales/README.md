@@ -1,7 +1,9 @@
 # Branch Sales Receiver (Central)
 
 `ab_sales` on `dev-migrate19` receives branch invoices and returns. Install it
-on Central when needed. Its only direct dependency is `ab_central_sync`.
+on Central when needed. The Sales → Configuration menu opens Customers, Product
+Cards, Products, Stores, Replica Databases, and Promotion Programs using their
+existing views and access rights.
 Installing Central Sync alone provides inventory access, not sales receipt.
 
 1. Configure the replica, allowed sales stores, and API user in Central Sync.
@@ -9,7 +11,7 @@ Installing Central Sync alone provides inventory access, not sales receipt.
 3. When ready, enable **Receive branch sales** on the chosen replica. Its v4
    `connection` response now advertises `sales_receipt`. Disabling the switch
    rejects new submissions and retries; it does not delete existing invoices.
-4. Review **Branch Sales → Branch Invoices / Branch Returns**. Branch Sales
+4. Review **Sales → Branch Invoices / Branch Returns**. Branch Sales
    Readers see only their assigned inventory stores.
    Sales Managers see all stores.
 

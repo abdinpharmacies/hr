@@ -73,7 +73,7 @@
         <field name="res_model">ab_sales_return_header</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="sales_menu_root" name="Branch Sales" groups="group_sales_receiver_reader"
+    <menuitem id="sales_menu_root" name="Sales" groups="group_sales_receiver_reader"
               web_icon="ab_sales,static/description/icon.png" sequence="4"/>
     <menuitem id="ab_sales_header_menu" parent="sales_menu_root" action="ab_sales_header_action" sequence="10"/>
     <menuitem id="ab_sales_return_header_menu" parent="sales_menu_root" action="ab_sales_return_header_action" sequence="20"/>

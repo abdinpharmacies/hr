@@ -2046,8 +2046,8 @@ msgstr "مغلقة"
 
 #. module: ab_sales
 #: model:ir.ui.menu,name:ab_sales.config_sub_menu
-msgid "Configurations"
-msgstr "الإعدادات"
+#~ msgid "Configurations"
+#~ msgstr "الإعدادات"
 
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__cost
@@ -2980,8 +2980,8 @@ msgstr "مرتجعات الفروع"
 
 #. module: ab_sales
 #: model:ir.ui.menu,name:ab_sales.sales_menu_root
-msgid "Branch Sales"
-msgstr "مبيعات الفروع"
+#~ msgid "Branch Sales"
+#~ msgstr "مبيعات الفروع"
 
 #. module: ab_sales
 #: model:res.groups,name:ab_sales.group_sales_receiver_reader
@@ -3204,3 +3204,39 @@ msgstr "يوجد مستند مرتبط بسجل الاستلام هذا بالف
 #: model:ir.model,name:ab_sales.model_ab_central_sync_request
 msgid "Unified API Request"
 msgstr "طلب API موحد"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.config_sub_menu
+msgid "Configuration"
+msgstr "الإعدادات"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.ab_customer_action
+#: model:ir.ui.menu,name:ab_sales.ab_customer_menu
+msgid "Customers"
+msgstr "العملاء"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.ab_product_card_menu
+msgid "Product Cards"
+msgstr "بطاقات المنتجات"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.ab_product_menu
+msgid "Products"
+msgstr "المنتجات"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.ab_store_menu
+msgid "Stores"
+msgstr "المخازن"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.ab_replica_db_menu
+msgid "Replica Databases"
+msgstr "قواعد بيانات الفروع"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.ab_promo_program_menu
+msgid "Promotion Programs"
+msgstr "برامج العروض"

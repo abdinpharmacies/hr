@@ -1,13 +1,13 @@
 {
     "name": "Branch Sales Receiver",
     "summary": "Receive branch invoices and returns on Central",
-    "version": "19.0.4.0.1",
+    "version": "19.0.4.1.0",
     "license": "LGPL-3",
     "category": "AbdinSupplyChain",
     "author": "Abdin Pharmacies",
     "developer": "emadco88",
     "application": True,
-    "depends": ["ab_central_sync"],
+    "depends": ["ab_central_sync", "ab_customer", "ab_product", "ab_store", "ab_promo_program"],
     "excludes": [
         "ab_branch_api",
         "ab_central_sync_native",
@@ -29,6 +29,7 @@
         "security/rules_sales.xml",
         "security/ir.model.access.csv",
         "views/sales_receiver.xml",
+        "views/ab_sales_configuration.xml",
     ],
     "installable": True,
 }
