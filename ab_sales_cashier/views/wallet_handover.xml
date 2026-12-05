@@ -34,7 +34,6 @@
                     <field name="reconciled"/>
                 </group>
                 <footer>
-                    <button type="object" name="action_refresh" string="Download Wallets"/>
                     <button type="object" name="action_enable" string="Enable Online Handover" class="btn-primary"/>
                     <button special="cancel" string="Cancel"/>
                 </footer>

@@ -4,3 +4,4 @@ from . import native_inventory
 from . import wallet
 from . import split_payment
 from . import handover
+from . import wallet_replication

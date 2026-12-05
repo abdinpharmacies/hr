@@ -120,7 +120,7 @@ class Settlement(models.Model):
             self.env['ab_wallet']
             .sudo()
             .search(
-                fields.Domain('store_ids', 'in', store.ids)
+                self.env['ab_wallet']._eligible_store_domain(store)
                 & fields.Domain('allow_return' if return_header else 'allow_collection', '=', True)
             )
         )
@@ -163,23 +163,15 @@ class Cutover(models.TransientModel):
     historical_wallet_id = fields.Many2one('ab_wallet', string='Verified Historical Cash Wallet')
     reconciled = fields.Boolean(string='Prior collections reconciled and drawer opening is zero')
 
-    def action_refresh(self):
-        self.ensure_one()
-        if not self.env.user.has_group('base.group_system'):
-            raise AccessError(_('Administrator access required.'))
-        self.env['ab_sales_cashier_api']._refresh_wallets(self.store_id)
-        return dict(
-            type='ir.actions.act_window', res_model=self._name, res_id=self.id, view_mode='form', target='new'
-        )
-
     def action_enable(self):
         self.ensure_one()
         if not self.env.user.has_group('base.group_system') or not self.reconciled:
             raise AccessError(_('Confirm the reconciled drawer opening before cutover.'))
         store = self.store_id
         store._lock_stock_scope()
-        api_model = self.env['ab_sales_cashier_api']
-        api_model._refresh_wallets(store)
+        inventory = self.env['ab_sales_inventory']
+        if store not in inventory._offline_replica().allowed_sales_store_ids or not inventory._offline_client():
+            raise ValidationError(_('This store cannot switch handover workflows.'))
         if (
             not self.env['ab_sales_inventory']._offline_enabled()
             or not self.env['ab_sales_backend']._is_native(store.id)
@@ -189,7 +181,7 @@ class Cutover(models.TransientModel):
             raise ValidationError(_('This store cannot switch handover workflows.'))
         Wallet = self.env['ab_wallet'].sudo()
         if not Wallet.search_count(
-            fields.Domain('store_ids', 'in', store.ids) & fields.Domain('allow_collection', '=', True)
+            self.env['ab_wallet']._eligible_store_domain(store) & fields.Domain('allow_collection', '=', True)
         ):
             raise ValidationError(_('No collection wallets are configured.'))
         payments = self.env['ab_sales_native_payment'].sudo().search(fields.Domain('store_id', '=', store.id))
@@ -197,7 +189,7 @@ class Cutover(models.TransientModel):
             wallet = self.historical_wallet_id
             if (
                 not wallet.cash
-                or store not in wallet.store_ids
+                or not wallet.filtered_domain(Wallet._eligible_store_domain(store))
                 or (
                     'ab_sales_cash_event' in self.env
                     and self.env['ab_sales_cash_event']

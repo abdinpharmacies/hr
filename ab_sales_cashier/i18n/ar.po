@@ -1505,3 +1505,8 @@ msgstr "نتيجة التسليم السابق"
 #: code:addons/ab_sales_cashier/models/handover.py:0
 msgid "Use HTTPS for the Central cashier connection."
 msgstr "استخدم اتصال HTTPS الآمن للربط مع خزينة المركز."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__replication_source_id
+msgid "Source Wallet ID"
+msgstr "معرّف المحفظة في المصدر"

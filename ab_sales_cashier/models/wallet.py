@@ -34,7 +34,15 @@ class CashierWallet(models.Model):
     is_relay_account = fields.Boolean(string='Can Receive Handover Transfers')
     show_balance_to_cashier = fields.Boolean()
     store_ids = fields.Many2many('ab_store', 'ab_wallet_store_rel', 'wallet_id', 'store_id')
+    replication_source_id = fields.Integer(string='Source Wallet ID', readonly=True, copy=False)
     _unique_reference = models.Constraint('unique(reference)', 'Wallet references must be unique.')
+
+    @api.model
+    def _eligible_store_domain(self, store):
+        store.ensure_one()
+        # An old catalog cache with its last assignment removed is not a verified global wallet.
+        return (fields.Domain('active', '=', True) & fields.Domain('replication_source_id', '>', 0)
+                & (fields.Domain('store_ids', '=', False) | fields.Domain('store_ids', 'in', store.ids)))
 
     @api.constrains('reference', 'name')
     def _check_wallet_identity(self):

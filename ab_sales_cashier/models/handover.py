@@ -1,13 +1,9 @@
-import logging
 from urllib.parse import urlsplit
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import requests
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
-
-_logger = logging.getLogger(__name__)
-
 
 class HandoverAPI(models.TransientModel):
     _inherit = 'ab_sales_cashier_api'
@@ -67,43 +63,6 @@ class HandoverAPI(models.TransientModel):
         except (requests.RequestException, ValueError):
             raise UserError(_('Central is unavailable. Reopen handover to recover its status.')) from None
 
-    def _refresh_wallets(self, store):
-        store._lock_stock_scope()
-        cursor = self.env['ab_cashier_handover_cursor']._for_store(store)
-        if cursor:
-            cursor._check_destination()
-        result = self._central_wallet_request(store, 'wallets', {})
-        Wallet = self.env['ab_wallet'].sudo().with_context(active_test=False)
-        assigned = Wallet.search(fields.Domain('store_ids', 'in', store.ids))
-        incoming = result['wallets']
-        if not isinstance(incoming, list) or len({w['reference'] for w in incoming}) != len(incoming):
-            raise ValidationError(_('Invalid Central wallet catalog.'))
-        seen = Wallet.browse()
-        for w in incoming:
-            key = str(UUID(w['reference']))
-            row = Wallet.search(fields.Domain('reference', '=', key), limit=1)
-            vals = {
-                k: w[k]
-                for k in (
-                    'name',
-                    'cash',
-                    'allow_collection',
-                    'allow_return',
-                    'is_relay_account',
-                    'show_balance_to_cashier',
-                    'sequence',
-                )
-            }
-            vals.update(active=True, store_ids=[fields.Command.link(store.id)])
-            if row:
-                row.write(vals)
-            else:
-                row = Wallet.create(dict(vals, reference=key))
-            seen |= row
-        for row in assigned - seen:
-            row.write({'store_ids': [fields.Command.unlink(store.id)]})
-        return True
-
     @api.model
     def cashier_wallet_options(self, store_id, document_type, session_token=False, document_id=False):
         self._require_cashier_access()
@@ -116,7 +75,7 @@ class HandoverAPI(models.TransientModel):
             self.env['ab_wallet']
             .sudo()
             .search(
-                fields.Domain('store_ids', 'in', store.ids)
+                self.env['ab_wallet']._eligible_store_domain(store)
                 & fields.Domain('allow_return' if document_type == 'return' else 'allow_collection', '=', True)
             )
         )
@@ -273,19 +232,3 @@ class CloseWizard(models.TransientModel):
         if self.env['ab_cashier_handover_cursor']._for_store(self.store_id):
             raise UserError(_('Use online drawer handover for this store.'))
         return super().action_confirm_close()
-
-
-class WalletReplication(models.AbstractModel):
-    _inherit = 'ab_odoo_replication'
-
-    def replicate_model(self, model_name, *args, **kwargs):
-        result = super().replicate_model(model_name, *args, **kwargs)
-        if model_name == 'ab_store' and self.env.su:
-            stores = self.env['ab_sales_inventory']._offline_replica().allowed_sales_store_ids
-            for store in stores:
-                try:
-                    with self.env.cr.savepoint():
-                        self.env['ab_sales_cashier_api']._refresh_wallets(store)
-                except (UserError, ValueError, KeyError):
-                    _logger.warning('Cashier wallet catalog was not refreshed for store %s.', store.id)
-        return result
