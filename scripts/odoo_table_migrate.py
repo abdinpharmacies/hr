@@ -66,15 +66,14 @@ def table(name):
 
 
 def columns(c, name):
-    c.execute("""SELECT a.attname,a.attgenerated,a.attidentity,
-                        pg_catalog.format_type(a.atttypid,a.atttypmod)
+    c.execute("""SELECT a.attname,a.attgenerated,a.attnotnull AND NOT a.atthasdef AND a.attidentity=''
                  FROM pg_catalog.pg_class t JOIN pg_catalog.pg_namespace n ON n.oid=t.relnamespace
                  JOIN pg_catalog.pg_attribute a ON a.attrelid=t.oid
                  WHERE n.nspname='public' AND t.relname=%s AND t.relkind IN ('r','p')
                    AND a.attnum>0 AND NOT a.attisdropped ORDER BY a.attnum""", (name,))
     rows = c.fetchall()
     need(rows, f"No physical table public.{name} with columns.")
-    return {col: (generated, identity, typ) for col, generated, identity, typ in rows}
+    return {col: (generated, required) for col, generated, required in rows}
 
 
 def encode(obj):
@@ -131,8 +130,8 @@ def import_order(c, names):
         raise ValueError("Non-deferrable foreign-key cycle: " + " → ".join(exc.args[1])) from None
 
 
-def stage(c, f, digest, fields, stages):
-    for name, cols in fields.items():
+def stage(c, f, digest, fields, shared, stages):
+    for name, cols in shared.items():
         c.execute(Q("CREATE TEMP TABLE {} ON COMMIT DROP AS SELECT {} FROM {} WITH NO DATA").format(
             I(stages[name]), Q(",").join(map(I, cols)), table(name)))
     current, batch, first = None, [], True
@@ -156,7 +155,7 @@ def stage(c, f, digest, fields, stages):
         if current != name or len(batch) == 500:
             flush()
             current = name
-        batch.append(tuple(row[col] for col in fields[name]))
+        batch.append(tuple(row[col] for col in shared[name]))
     raise ValueError("Incomplete export.")
 
 
@@ -190,9 +189,16 @@ def push(c, db, names, path):
         need(set(names) == fields.keys(), "Select the same physical tables as the export.")
         dest = {n: columns(c, n) for n in names}
         empty(c, names)
+        shared = {}
         for n, cols in fields.items():
-            missing = set(cols) - dest[n].keys()
-            need(not missing, f"{n}: no destination column for {sorted(missing)}.")
+            skipped = [col for col in cols if col not in dest[n]]
+            if skipped:
+                print(f"{n}: skipping source-only columns: {', '.join(skipped)}")
+            missing = [col for col, (generated, required) in dest[n].items()
+                       if col not in cols and required and not generated]
+            need(not missing, f"{n}: required destination columns without defaults: {', '.join(missing)}.")
+            shared[n] = [col for col in cols if col in dest[n] and not dest[n][col][0]]
+            need(shared[n], f"{n}: no shared writable columns.")
         print(f"{header['database']} → {db}: " + ", ".join(names))
         action = ask("Action (validate/push)", "validate")
         need(action in ("validate", "push"), "Choose validate or push.")
@@ -201,13 +207,13 @@ def push(c, db, names, path):
             c.execute(Q("LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE NOWAIT").format(Q(",").join(map(table, sorted(names)))))
             empty(c, names)
         stages = {n: f"transfer_stage_{i}" for i, n in enumerate(names)}
-        stage(c, f, hashlib.sha256(line.encode()), fields, stages)
+        stage(c, f, hashlib.sha256(line.encode()), fields, shared, stages)
         order = import_order(c, names)
         if action == "validate":
             return "File, column conversions, import order and emptiness validated; destination unchanged."
         c.execute("SET CONSTRAINTS ALL DEFERRED")
         for name in order:
-            writable = [col for col in fields[name] if not dest[name][col][0]]
+            writable = shared[name]
             cols = Q(",").join(map(I, writable))
             c.execute(Q("INSERT INTO {} ({}) OVERRIDING SYSTEM VALUE SELECT {} FROM {}").format(
                 table(name), cols, cols, I(stages[name])))
