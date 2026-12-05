@@ -38,6 +38,7 @@ msgstr "العودة إلى القائمة"
 #. odoo-javascript
 #: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_close_wizard_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.disposition_form
 msgid "Cancel"
 msgstr "إلغاء"
 
@@ -120,6 +121,7 @@ msgstr "وقت الإغلاق"
 
 #. module: ab_sales_cashier
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_native_cash_close__company_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__company_id
 msgid "Company"
 msgstr "الشركة"
 
@@ -138,6 +140,13 @@ msgstr "المبلغ المجرد"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_close_wizard__create_uid
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_close_wizard_line__create_uid
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_native_cash_close__create_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_payment_receipt__create_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__create_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__create_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__create_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__create_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition__create_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition_wizard__create_uid
 msgid "Created by"
 msgstr "أنشئ بواسطة"
 
@@ -146,6 +155,13 @@ msgstr "أنشئ بواسطة"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_close_wizard__create_date
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_close_wizard_line__create_date
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_native_cash_close__create_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_payment_receipt__create_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__create_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__create_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__create_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__create_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition__create_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition_wizard__create_date
 msgid "Created on"
 msgstr "تاريخ الإنشاء"
 
@@ -162,6 +178,7 @@ msgstr "العميل:"
 
 #. module: ab_sales_cashier
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_native_cash_close__difference
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__difference
 msgid "Difference"
 msgstr "الفرق"
 
@@ -182,6 +199,14 @@ msgstr "اكتمل البحث. الطابعات المتاحة: %s."
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_close_wizard__display_name
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_close_wizard_line__display_name
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_native_cash_close__display_name
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_payment_receipt__display_name
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_central_sync_policy__display_name
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__display_name
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__display_name
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__display_name
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__display_name
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition__display_name
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition_wizard__display_name
 msgid "Display Name"
 msgstr "اسم العرض"
 
@@ -222,6 +247,7 @@ msgstr "Esc لإلغاء الاختيار"
 
 #. module: ab_sales_cashier
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_native_cash_close__expected_amount
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__expected_amount
 msgid "Expected Amount"
 msgstr "المبلغ المتوقع"
 
@@ -308,6 +334,14 @@ msgstr "الأعلى قيمة"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_close_wizard__id
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_close_wizard_line__id
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_native_cash_close__id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_payment_receipt__id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_central_sync_policy__id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition__id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition_wizard__id
 msgid "ID"
 msgstr "المعرف"
 
@@ -370,6 +404,13 @@ msgstr "آخر مزامنة:"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_close_wizard__write_uid
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_close_wizard_line__write_uid
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_native_cash_close__write_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_payment_receipt__write_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__write_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__write_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__write_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__write_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition__write_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition_wizard__write_uid
 msgid "Last Updated by"
 msgstr "آخر تحديث بواسطة"
 
@@ -378,6 +419,13 @@ msgstr "آخر تحديث بواسطة"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_close_wizard__write_date
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_close_wizard_line__write_date
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_native_cash_close__write_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_payment_receipt__write_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__write_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__write_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__write_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__write_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition__write_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition_wizard__write_date
 msgid "Last Updated on"
 msgstr "تاريخ آخر تحديث"
 
@@ -512,6 +560,7 @@ msgstr "طريقة الدفع:"
 #. module: ab_sales_cashier
 #. odoo-javascript
 #: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_wallet_transfer__approval__pending
 msgid "Pending"
 msgstr "قيد الانتظار"
 
@@ -775,6 +824,9 @@ msgstr "عنوانا IP للبداية والنهاية مطلوبان."
 #: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_close_wizard__store_id
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_native_cash_close__store_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__store_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__store_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__store_ids
 msgid "Store"
 msgstr "الفرع"
 
@@ -855,6 +907,9 @@ msgstr "الوحدة"
 #. odoo-javascript
 #: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_close_wizard_line__wallet_name
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_payment_receipt__wallet_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__wallet_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__wallet_id
 msgid "Wallet"
 msgstr "الخزينة"
 
@@ -908,3 +963,502 @@ msgstr "فاتورة جديدة وصلت"
 #: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
 msgid "↑ ↓ Navigate"
 msgstr "↑ ↓ للتنقل"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/wallet.py:0
+msgid "A wallet reference cannot change."
+msgstr "لا يمكن تغيير مرجع المحفظة."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__active
+msgid "Active"
+msgstr "نشط"
+
+#. module: ab_sales_cashier
+#: model:ir.model.constraint,message:ab_sales_cashier.constraint_ab_cashier_payment_receipt_receipt_unique
+msgid "Allocation already handed over."
+msgstr "تم تسليم هذا التخصيص بالفعل."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__allow_collection
+msgid "Allow Collection"
+msgstr "السماح بالتحصيل"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__allow_return
+msgid "Allow Return"
+msgstr "السماح بصرف المرتجعات"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_payment_receipt__amount
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__amount
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition__amount
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition_wizard__amount
+msgid "Amount"
+msgstr "المبلغ"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__approval
+msgid "Approval"
+msgstr "الموافقة"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_wallet_transfer_form
+msgid "Approve"
+msgstr "موافقة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_wallet_transfer__approval__approved
+msgid "Approved"
+msgstr "تمت الموافقة"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/wallet.py:0
+msgid "Archive the wallet instead of deleting it."
+msgstr "أرشف المحفظة بدلاً من حذفها."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition__bank_account_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition_wizard__bank_account_id
+msgid "Bank Account"
+msgstr "الحساب البنكي"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_wallet_disposition__kind__deposit
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_wallet_disposition_wizard__kind__deposit
+msgid "Bank Deposit"
+msgstr "إيداع بنكي"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__bill_count
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__bill_count
+msgid "Bill Count"
+msgstr "عدد الفواتير"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_cashier_payment_receipt
+msgid "Branch Payment Membership"
+msgstr "دفعات الفرع المشمولة في التسليم"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__is_relay_account
+msgid "Can Receive Handover Transfers"
+msgstr "تقبل التحويلات عند التسليم"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__carry_amount
+msgid "Carry Amount"
+msgstr "المبلغ المرحّل"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__cash
+msgid "Cash Wallet"
+msgstr "محفظة نقدية"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_sales_shift_header
+msgid "Cashier Handover"
+msgstr "تسليم الكاشير"
+
+#. module: ab_sales_cashier
+#: model:res.groups,name:ab_sales_cashier.group_handover_transport
+msgid "Cashier Handover API"
+msgstr "واجهة تسليم الكاشير"
+
+#. module: ab_sales_cashier
+#: model:ir.ui.menu,name:ab_sales_cashier.treasury_root
+msgid "Cashier Treasury"
+msgstr "خزينة الكاشير"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_wallet
+msgid "Cashier Wallet"
+msgstr "محفظة الكاشير"
+
+#. module: ab_sales_cashier
+#: model:ir.actions.act_window,name:ab_sales_cashier.wallet_action
+#: model:ir.ui.menu,name:ab_sales_cashier.wallet_menu
+#: model:ir.ui.menu,name:ab_sales_cashier.treasury_wallet_menu
+msgid "Cashier Wallets"
+msgstr "محافظ الكاشير"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__collected_amount
+msgid "Collected Amount"
+msgstr "المبلغ المحصّل"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.disposition_form
+msgid "Confirm"
+msgstr "تأكيد"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_shift_header__state__closed
+msgid "Confirmed"
+msgstr "تم التأكيد"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__confirmed_at
+msgid "Confirmed At"
+msgstr "وقت التأكيد"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_payment_receipt__currency_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__currency_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__currency_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__currency_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition__currency_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition_wizard__currency_id
+msgid "Currency"
+msgstr "العملة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__cutoff
+msgid "Cutoff"
+msgstr "مرجع حصر العمليات"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__declared_amount
+msgid "Declared Amount"
+msgstr "المبلغ المُقر به"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__disposition_ids
+msgid "Disposition"
+msgstr "عملية صرف أو إيداع"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_payment_receipt__document
+msgid "Document"
+msgstr "المستند"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_payment_receipt__document_anchor
+msgid "Document Anchor"
+msgstr "مؤشر تسليم المستند"
+
+#. module: ab_sales_cashier
+#: model:ir.model.constraint,message:ab_sales_cashier.constraint_ab_cashier_payment_receipt_document_wallet_unique
+msgid "Document wallet already handed over."
+msgstr "تم تسليم دفعة هذه المحفظة للمستند بالفعل."
+
+#. module: ab_sales_cashier
+#: model:ir.module.category,name:ab_sales_cashier.category_cashier_handover
+msgid "Drawer Handover"
+msgstr "تسليم الدرج"
+
+#. module: ab_sales_cashier
+#: model:ir.actions.act_window,name:ab_sales_cashier.ab_sales_shift_header_action
+#: model:ir.ui.menu,name:ab_sales_cashier.ab_sales_shift_header_menu
+msgid "Drawer Handovers"
+msgstr "تسليمات الدرج"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__employee_id
+msgid "Employee"
+msgstr "الموظف"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/wallet.py:0
+msgid "Enter a valid amount in the store currency."
+msgstr "أدخل مبلغاً صحيحاً بعملة الفرع."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_wallet_disposition__kind__expense
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_wallet_disposition_wizard__kind__expense
+msgid "Expense"
+msgstr "مصروف"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__former_store_ids
+msgid "Former Store"
+msgstr "الفرع السابق"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/handover.py:0
+msgid "Handover access denied."
+msgstr "لا توجد صلاحية للتسليم."
+
+#. module: ab_sales_cashier
+#: model:ir.model.constraint,message:ab_sales_cashier.constraint_ab_sales_shift_header_ref_unique
+msgid "Handover reference already exists."
+msgstr "مرجع التسليم موجود بالفعل."
+
+#. module: ab_sales_cashier
+#: model:res.groups,name:ab_sales_cashier.group_treasury_receiver
+msgid "Head Cashier"
+msgstr "رئيس الخزينة"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/handover.py:0
+msgid "Invalid or stale handover. Refresh the drawer and try again."
+msgstr "بيانات التسليم غير صالحة أو قديمة. حدّث الدرج وأعد المحاولة."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_payment_receipt__kind
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition__kind
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition_wizard__kind
+msgid "Kind"
+msgstr "النوع"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__line_ids
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__line_id
+msgid "Line"
+msgstr "البند"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__name
+msgid "Name"
+msgstr "الاسم"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__opened_at
+msgid "Opened At"
+msgstr "وقت الفتح"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__opening_amount
+msgid "Opening Amount"
+msgstr "الرصيد الافتتاحي"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_payment_receipt__origin
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__origin
+msgid "Origin"
+msgstr "المصدر"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition_wizard__bank_partner_id
+msgid "Partner"
+msgstr "الشريك"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_cashier_payment_receipt__kind__payment
+msgid "Payment"
+msgstr "دفعة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_shift_header__state__prepared
+msgid "Prepared"
+msgstr "جاهز للتسليم"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__previous_ref
+msgid "Previous Ref"
+msgstr "المرجع السابق"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__purpose
+msgid "Purpose"
+msgstr "الغرض"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_wallet_transfer_form
+msgid "Receive"
+msgstr "استلام"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__received_at
+msgid "Received At"
+msgstr "وقت الاستلام"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__received_by
+msgid "Received By"
+msgstr "استلم بواسطة"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_wallet_transfer_form
+msgid "Record Deposit or Expense"
+msgstr "تسجيل إيداع أو مصروف"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_wallet_disposition_wizard
+msgid "Record Treasury Disposition"
+msgstr "تسجيل حركة صرف أو إيداع بالخزينة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition__recorded_by
+msgid "Recorded By"
+msgstr "سجّل بواسطة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_payment_receipt__reference
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__reference
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__reference
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition__reference
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition_wizard__reference
+msgid "Reference"
+msgstr "المرجع"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_cashier_payment_receipt__kind__refund
+msgid "Refund"
+msgstr "رد مبلغ"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__refund_count
+msgid "Refund Count"
+msgstr "عدد المرتجعات"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__refunded_amount
+msgid "Refunded Amount"
+msgstr "المبلغ المردود"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_wallet_transfer_form
+msgid "Reject"
+msgstr "رفض"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_wallet_transfer__approval__rejected
+msgid "Rejected"
+msgstr "مرفوض"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__remaining
+msgid "Remaining"
+msgstr "المتبقي"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__reviewed_at
+msgid "Reviewed At"
+msgstr "وقت المراجعة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__reviewed_by
+msgid "Reviewed By"
+msgstr "راجعه"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__sequence
+msgid "Sequence"
+msgstr "الترتيب"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_central_sync_policy
+msgid "Shared API Model Policy"
+msgstr "سياسة النماذج المشتركة عبر الواجهة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_payment_receipt__shift_header_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__shift_header_id
+msgid "Shift Header"
+msgstr "سجل تسليم الوردية"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__show_balance_to_cashier
+msgid "Show Balance To Cashier"
+msgstr "إظهار الرصيد للكاشير"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__snapshot
+msgid "Snapshot"
+msgstr "لقطة البيانات"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_wallet_transfer__spent
+msgid "Spent"
+msgstr "المبلغ المنصرف"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__state
+msgid "State"
+msgstr "الحالة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.constraint,message:ab_sales_cashier.constraint_ab_sales_shift_header_successor_unique
+msgid "The drawer already has a following handover."
+msgstr "يوجد بالفعل تسليم تالٍ لهذا الدرج."
+
+#. module: ab_sales_cashier
+#: model:ir.model.constraint,message:ab_sales_cashier.constraint_ab_wallet_disposition_ref_unique
+msgid "This reference was already recorded."
+msgstr "تم تسجيل هذا المرجع بالفعل."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition__transfer_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition_wizard__transfer_id
+msgid "Transfer"
+msgstr "تحويل"
+
+#. module: ab_sales_cashier
+#: model:res.groups.privilege,name:ab_sales_cashier.privilege_cashier_handover
+msgid "Treasury Access"
+msgstr "صلاحيات الخزينة"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_wallet_disposition
+msgid "Treasury Disposition"
+msgstr "حركة صرف أو إيداع بالخزينة"
+
+#. module: ab_sales_cashier
+#: model:res.groups,name:ab_sales_cashier.group_treasury_finance
+msgid "Treasury Finance"
+msgstr "محاسبة الخزينة"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_sales_wallet_transfer
+msgid "Treasury Transfer"
+msgstr "تحويل إلى الخزينة"
+
+#. module: ab_sales_cashier
+#: model:ir.actions.act_window,name:ab_sales_cashier.ab_sales_wallet_transfer_action
+#: model:ir.ui.menu,name:ab_sales_cashier.ab_sales_wallet_transfer_menu
+msgid "Treasury Transfers"
+msgstr "تحويلات الخزينة"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/handover.py:0
+msgid "Treasury authorization required."
+msgstr "تتطلب العملية صلاحية الخزينة."
+
+#. module: ab_sales_cashier
+#: model:res.groups,name:ab_sales_cashier.group_wallet_config
+msgid "Wallet Configuration"
+msgstr "إعدادات المحافظ"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_sales_shift_line
+msgid "Wallet Declaration"
+msgstr "إقرار جرد المحفظة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_line__wallet_name
+msgid "Wallet Name"
+msgstr "اسم المحفظة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.constraint,message:ab_sales_cashier.constraint_ab_sales_shift_line_line_unique
+msgid "Wallet already declared."
+msgstr "تم تسجيل جرد هذه المحفظة بالفعل."
+
+#. module: ab_sales_cashier
+#: model:ir.model.constraint,message:ab_sales_cashier.constraint_ab_wallet_unique_reference
+msgid "Wallet references must be unique."
+msgstr "يجب ألا تتكرر مراجع المحافظ."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__receipt_ids
+msgid "Branch Payments"
+msgstr "دفعات الفرع"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/wallet.py:0
+msgid "Enter a wallet name and a valid wallet reference."
+msgstr "أدخل اسم المحفظة ومرجعاً صحيحاً لها."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/handover.py:0
+msgid "The cash classification cannot change after a wallet is assigned."
+msgstr "لا يمكن تغيير التصنيف النقدي للمحفظة بعد تعيينها لفرع."

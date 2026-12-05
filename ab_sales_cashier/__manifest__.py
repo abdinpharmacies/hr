@@ -1,22 +1,15 @@
 {
-    "name": "Abdin Sales Cashier",
-    "version": "19.0.1.0.2",
+    "name": "Abdin Cashier Treasury",
+    "version": "19.0.2.0.0",
     "license": "LGPL-3",
     "category": "AbdinSupplyChain",
-    "depends": ["ab_sales_inventory"],
+    "author": "Abdin Pharmacies",
+    "depends": ["ab_sales", "ab_hr", "ab_central_sync"],
     "data": [
+        "security/handover_groups.xml",
         "security/record_rules.xml",
         "security/ir.model.access.csv",
-        "views/cashier_action.xml",
-        "views/cashier_close_wizard.xml",
-        "views/native_inventory.xml",
+        "views/wallet_handover.xml",
     ],
-    "assets": {
-        "web.assets_backend": [
-            "ab_sales_cashier/static/src/cashier/**/*.js",
-            "ab_sales_cashier/static/src/cashier/**/*.xml",
-            "ab_sales_cashier/static/src/cashier/**/*.scss",
-        ],
-    },
     "installable": True,
 }
