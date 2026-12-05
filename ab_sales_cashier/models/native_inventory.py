@@ -119,7 +119,7 @@ class NativeCashier(models.TransientModel):
         if self.env['ab_sales_backend']._is_native(store.id):
             self.env['ab_sales_backend']._check_store(store.id, cashier=True)
             balance = self.env['ab_sales_native_cash_balance'].search([
-                ('store_id', '=', store.id), ('cashier_id', '=', self.env.uid)], limit=1)
+                ('store_id', '=', store.id), ('cashier_id', '=', self.env.uid), ('company_id', '=', self.env.company.id)], limit=1)
             return [{'id': store.id, 'name': _('Native Cash'), 'balance': balance.amount if balance else 0.0}]
         return super()._fetch_store_wallets_from_bconnect(store)
 
@@ -162,7 +162,7 @@ class NativeCashClose(models.Model):
     _order = 'id desc'
 
     store_id = fields.Many2one('ab_store', required=True, readonly=True, ondelete='restrict')
-    company_id = fields.Many2one(related='store_id.company_id', store=True)
+    company_id = fields.Many2one('res.company', required=True, readonly=True, default=lambda self: self.env.company)
     cashier_id = fields.Many2one('res.users', required=True, readonly=True)
     expected_amount = fields.Float(readonly=True, digits=(18, 4))
     counted_amount = fields.Float(readonly=True, digits=(18, 4))
@@ -208,14 +208,14 @@ class NativeCashCloseWizard(models.TransientModel):
             raise AccessError(_('Cashier counts must use the current user and store wallet.'))
         store._lock_stock_scope()
         balance = self.env['ab_sales_native_cash_balance'].search([
-            ('store_id', '=', store.id), ('cashier_id', '=', self.env.uid)], limit=1)
+            ('store_id', '=', store.id), ('cashier_id', '=', self.env.uid), ('company_id', '=', self.env.company.id)], limit=1)
         amount = self.line_ids.net_balance
         import math
         if not math.isfinite(amount):
             raise ValidationError(_('Enter a finite counted cash amount.'))
         expected = balance.amount if balance else 0.0
         super(NativeCashClose, self.env['ab_sales_native_cash_close'].sudo()).create({
-            'store_id': store.id, 'cashier_id': self.env.uid, 'expected_amount': expected,
+            'store_id': store.id, 'company_id': self.env.company.id, 'cashier_id': self.env.uid, 'expected_amount': expected,
             'counted_amount': amount, 'difference': amount - expected,
         })
         return {'type': 'ir.actions.act_window_close'}
