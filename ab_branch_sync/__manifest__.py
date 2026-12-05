@@ -13,10 +13,6 @@
              'ab_hr'],
  'external_dependencies': {'python': ['requests']},
  'assets': {'web.assets_backend': [
-     'ab_branch_sync/static/src/pos/purchase_receipt_dialog.js',
-     'ab_branch_sync/static/src/pos/purchase_receipt_dialog.xml',
-     'ab_branch_sync/static/src/pos/shortage_dialog.js',
-     'ab_branch_sync/static/src/pos/shortage_dialog.xml',
      'ab_branch_sync/static/src/pos/store_balances_dialog.js',
      'ab_branch_sync/static/src/pos/store_balances_dialog.xml',
      'ab_branch_sync/static/src/pos/central_status.js',

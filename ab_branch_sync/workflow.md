@@ -458,3 +458,7 @@ Pending native sales still require a system administrator and a reason for cance
 ## Branch POS stock lookup
 
 For `sales_stock`, Branch sends its configured `db_serial` and its existing origin with the Central Inventory Writer API key. Central scopes detailed stock to the matched active replica's active, sale-enabled Allowed Sales Stores. No personal Inventory Stores or Purchase receipt API user assignment is needed for this lookup.
+## Online receipt and shortage actions
+
+`ab_sales` owns the POS dialogs and calls the Central v3 endpoints directly when this addon is absent. With `ab_branch_sync` installed, the same actions retain its enrollment and connection checks. Neither path queues approvals offline. After an uncertain reply, refresh the receipt or check the original shortage request before retrying. Stock reads alone do not enable either write workflow.
+Without this journal addon, Branch Sales lists posted shortage lines locally. The cashier selects a live Central batch per partial issue. The selection is saved before sending; after an uncertain reply, reopen the report to check the same request. An acknowledgment updates the line's history; only matching movement evidence in a stock snapshot releases its reservation. Central `ab_central_sync` handles this without receiving bills or installing Central Sales. Central purchase receipts separately require `ab_purchase`. Existing transactional journal installations retain their native v3 flow.

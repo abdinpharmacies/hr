@@ -6,9 +6,9 @@ import {StoreBalanceBadge, StoreBalancesDialog} from "./store_balances_dialog";
 import {useService} from "@web/core/utils/hooks";
 import {_t} from "@web/core/l10n/translation";
 import "@ab_sales/pos/pos_action";
-import {PurchaseReceiptTag} from "./purchase_receipt_dialog";
+import {PurchaseReceiptTag} from "@ab_sales/pos/purchase_receipt_dialog";
 
-import {ShortageTag} from "./shortage_dialog";
+import {ShortageTag} from "@ab_sales/pos/shortage_dialog";
 
 const preparations = new Map();
 
@@ -150,6 +150,7 @@ export class BranchCentralStatus extends Component {
 const PosAction = registry.category("actions").get("ab_sales.pos");
 
 export class BranchSyncPosAction extends PosAction {
+    get showSalesOnlineTags() { return false; }
     static components = {...PosAction.components, BranchCentralStatus, StoreBalanceBadge};
 
     setup() {
