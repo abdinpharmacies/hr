@@ -15,5 +15,5 @@
     ],
     'assets': {'web.assets_backend': ['ab_sales_inventory/static/src/returns/native_return.js', 'ab_sales_inventory/static/src/returns/native_return.xml']},
     'installable': True,
-    'auto_install': True,
+    'auto_install': False,
 }

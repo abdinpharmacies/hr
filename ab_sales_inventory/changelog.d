@@ -1,3 +1,13 @@
+Current changes before commit:
+
+- Require explicit installation of native stock posting instead of automatically installing it alongside ERP sales.
+
+Files changed:
+- ab_sales_inventory/__manifest__.py
+- ab_sales_inventory/changelog.d
+
+Recent commit: ee30d446b | hager yasser | 2026-12-03 | ab_sales_inventory/FEAT:  support scoped cancellation replay
+
 3ed3a72cca49befa0caef26e0f53aa909d758558 | Hossam Elsheikh | 2026-12-03 | ab_sales_inventory/refactor
 
 - Align eligible stock, allocation quantities and sale pricing validation.
