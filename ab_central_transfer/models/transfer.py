@@ -3,7 +3,7 @@ from uuid import UUID
 
 from odoo import fields, models, _
 from odoo.exceptions import AccessError, ValidationError
-from odoo.addons.ab_central_sync.models.operation import digest
+from odoo.addons.ab_central_sync.models.gateway import fingerprint
 
 
 WRITES = {'request', 'dispatch', 'receive', 'decline', 'cancel'}
@@ -17,8 +17,7 @@ class Replica(models.Model):
     transfer_api_user_id = fields.Many2one('res.users', string='Transfer API user', copy=False,
                                             readonly=True, groups='base.group_system')
     _transfer_principal = models.UniqueIndex(
-        '(transfer_api_user_id) WHERE active AND transfer_api_user_id IS NOT NULL',
-        'Assign a dedicated transfer API user to each active replica.')
+        '(transfer_api_user_id) WHERE active AND transfer_api_user_id IS NOT NULL')
 
     def _inventory_api_user_domain(self, user):
         return super()._inventory_api_user_domain(user) | fields.Domain('transfer_api_user_id', '=', user.id)
@@ -97,14 +96,14 @@ class Transfer(models.Model):
     line_ids = fields.One2many('ab_central_transfer_line', 'document_id')
     revision = fields.Integer(default=1, required=True)
 
-    def _eligible(self, store):
-        configs = self.env['ab_store_native_ledger'].search([('store_id.company_id', '=', store.company_id.id)])
+    def _eligible(self, store, user):
+        configs = self.env['ab_store_native_ledger'].search([('store_id', 'in', (store | user.inventory_store_ids).ids)])
         ready = configs.filtered(lambda ledger: not ledger.rollout_id or ledger.rollout_id.state == 'ready')
         return ready.store_id.filtered(lambda s: s.active and s.allow_sale)
 
-    def _partners(self, store):
-        """Find other ready stores served by an active replica in the same company."""
-        eligible = self._eligible(store) - store
+    def _partners(self, store, user):
+        """Only stores assigned to the transfer writer can be peers."""
+        eligible = self._eligible(store, user) - store
         peers = self.env['ab_store']
         replicas = self.env['ab_replica_db'].search([
             ('active', '=', True), ('allowed_sales_store_ids', 'in', eligible.ids),
@@ -143,7 +142,7 @@ class Transfer(models.Model):
             # Earlier POS clients use the action and peer flags to render the popup.
             return {'store_id': store.id, 'roles': ['dispatch', 'receive', 'request'],
                     'peers': [{'id': peer.id, 'name': peer.display_name, 'dispatch': True,
-                               'request': True} for peer in self._partners(store)]}
+                               'request': True} for peer in self._partners(store, user)]}
         if action == 'list':
             tab = data['tab']
             shipments = fields.Domain('kind', '=', 'shipment') & fields.Domain('state', '!=', 'complete')
@@ -200,10 +199,10 @@ class Transfer(models.Model):
         if not isinstance(actor, str) or not actor.strip() or len(actor) > 256:
             raise ValueError()
         Event = self.env['ab_central_transfer_event']
-        fingerprint = digest([action, data, actor])
+        payload_hash = fingerprint([action, data, actor])
         existing = Event.search([('replica_id', '=', replica.id), ('store_id', '=', store.id), ('key', '=', key)], limit=1)
         if existing:
-            if existing.fingerprint != fingerprint:
+            if existing.fingerprint != payload_hash:
                 raise ValidationError(_('This confirmation was already used for different transfer details.'))
             return {'id': existing.document_id.id}
         doc = self._document(store, data['id']) if 'id' in data else self.browse()
@@ -212,15 +211,15 @@ class Transfer(models.Model):
         else:
             if action not in ('request', 'dispatch') or type(data.get('peer')) is not int:
                 raise ValueError()
-            peer = self._partners(store).filtered(lambda s: s.id == data['peer'])
+            peer = self._partners(store, user).filtered(lambda s: s.id == data['peer'])
             if len(peer) != 1 or peer == store:
                 raise ValidationError(_('Select a different eligible branch.'))
             sender, destination = (peer, store) if action == 'request' else (store, peer)
         if (store != (sender if action in ('dispatch', 'decline') else destination)
-                or sender == destination or sender.company_id != destination.company_id):
+                or sender == destination):
             raise AccessError('Unavailable')
         (sender | destination)._lock_stock_scope()
-        if (sender | destination) - self._eligible(store):
+        if (sender | destination) - self._eligible(store, user):
             raise ValidationError(_('Both branches must have an active native ledger.'))
         if doc:
             doc.lock_for_update()
@@ -229,7 +228,7 @@ class Transfer(models.Model):
                     or doc.kind != ('shipment' if action == 'receive' else 'request') or action == 'request'):
                 raise ValidationError(_('This transfer changed. Refresh and review the outstanding quantities.'))
         event = Event.create({'replica_id': replica.id, 'store_id': store.id, 'key': key, 'actor': actor,
-                              'api_user_id': user.id, 'fingerprint': fingerprint, 'operation': action})
+                              'api_user_id': user.id, 'fingerprint': payload_hash, 'operation': action})
         if action in ('cancel', 'decline'):
             doc.write({'state': 'cancelled' if action == 'cancel' else 'declined', 'revision': doc.revision + 1})
         else:
@@ -240,7 +239,7 @@ class Transfer(models.Model):
                 doc._receive(event, lines)
             else:
                 parent = doc
-                if action == 'dispatch' and destination not in self._partners(sender):
+                if action == 'dispatch' and destination not in self._partners(sender, user):
                     raise ValidationError(_('The destination is unavailable for receipt.'))
                 doc = self.create({'kind': 'request' if action == 'request' else 'shipment',
                                    'request_id': parent.id, 'sender_id': sender.id, 'destination_id': destination.id})

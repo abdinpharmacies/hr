@@ -36,6 +36,7 @@ class TransferTransport(http.Controller):
                     with Registry(database).cursor() as cr:
                         env = api.Environment(cr, SUPERUSER_ID, {})
                         if ('ab_central_transfer' not in env.registry or
+                                'ab_central_sync_operation' not in env.registry or
                                 env['ab_central_sync_operation']._param('role') != 'central'):
                             raise AccessError('Unavailable')
                         replicas = env['ab_replica_db']
@@ -58,7 +59,7 @@ class TransferTransport(http.Controller):
                         lang = body.get('lang')
                         service = env['ab_central_transfer'].with_context(
                             lang=lang if lang in dict(env['res.lang'].get_installed()) else 'en_US',
-                            allowed_company_ids=[store.company_id.id])
+                            allowed_company_ids=[user.company_id.id])
                         result = service._serve(store, replica, user, body)
                         return request.make_json_response({'store': store.code, 'result': result})
                 except (DeadlockDetected, SerializationFailure, UniqueViolation, LockError):

@@ -1,6 +1,18 @@
+Current changes before commit:
+
+- Restrict transfer peers to active ready stores assigned to the transfer writer. Validate store roles for both endpoints without store company ownership.
+
+Files changed:
+- ab_central_transfer/__manifest__.py
+- ab_central_transfer/changelog.d
+- ab_central_transfer/controllers/transfer.py
+- ab_central_transfer/models/transfer.py
+
+Recent commit: 745903d8a | Hossam Elsheikh | 2026-12-03 | ab_central_transfer/hide completed shipments from incoming and outgoing transfer lists
+
 # ab_central_transfer
 
-Current changes before commit:
+Previous recorded changes:
 
 - Hide fully received shipments from the Incoming and Outgoing lists before pagination. Partially received shipments stay visible until the final receipt.
 
