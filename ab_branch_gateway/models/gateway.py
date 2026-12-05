@@ -309,13 +309,3 @@ class BranchGatewaySnapshot(models.Model):
             self.local_id = record.id
 
 
-
-class BranchGatewayRetry(models.Model):
-    _inherit = 'ab_branch_sync_operation'
-
-    @api.model
-    def _param(self, key, default=False):
-        value = super()._param(key, default)
-        if key == 'api_key' and isinstance(value, str) and value.startswith('fernet:'):
-            return decrypt_secret(value)
-        return value

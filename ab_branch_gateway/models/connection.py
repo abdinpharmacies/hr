@@ -46,7 +46,7 @@ class GatewayConnectionParameters(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         records = super().create([self._gateway_secret_values(values) for values in vals_list])
-        if CONNECTION_KEYS.intersection(records.mapped('key')):
+        if CONNECTION_KEYS.intersection(records.mapped('key')) and hasattr(self, '_invalidate_branch_sync_connection'):
             self._invalidate_branch_sync_connection()
         return records
 
@@ -66,13 +66,13 @@ class GatewayConnectionParameters(models.Model):
         else:
             vals = self._gateway_secret_values(vals)
         result = super().write(vals)
-        if changed and previous != {key: self.sudo().get_param(key) for key in CONNECTION_KEYS}:
+        if changed and previous != {key: self.sudo().get_param(key) for key in CONNECTION_KEYS} and hasattr(self, '_invalidate_branch_sync_connection'):
             self._invalidate_branch_sync_connection()
         return result
 
     def unlink(self):
         changed = bool(CONNECTION_KEYS.intersection(self.mapped('key')))
         result = super().unlink()
-        if changed:
+        if changed and hasattr(self, '_invalidate_branch_sync_connection'):
             self._invalidate_branch_sync_connection()
         return result
