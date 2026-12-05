@@ -455,3 +455,6 @@ for this Central configuration screen improvement.
 ## Cancellation replay authorization
 
 Pending native sales still require a system administrator and a reason for cancellation on the branch. Central accepts the existing sale_cancel event through the authenticated Inventory Writer only within the server-owned replay scope for that sale's store. Ordinary writer calls and client-supplied context do not grant cancellation permission. The central cancellation retains the authenticated writer in its audit fields, and normal pending-state, collection and stock-reversal checks remain in force.
+## Branch POS stock lookup
+
+For `sales_stock`, Branch sends its configured `db_serial` and its existing origin with the Central Inventory Writer API key. Central scopes detailed stock to the matched active replica's active, sale-enabled Allowed Sales Stores. No personal Inventory Stores or Purchase receipt API user assignment is needed for this lookup.
