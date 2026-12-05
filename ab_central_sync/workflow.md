@@ -1,3 +1,22 @@
+## Inventory-only central installations
+
+Install `ab_central_sync` for replica enrollment and the v4 model API. Its only
+direct addon dependency is `ab_inventory`; `ab_store` supplies the replica.
+Assign the replica's sale-enabled stores and the writer's company and inventory
+stores before pairing. In a multi-company database, assign each store's company
+explicitly. The default policies expose products and branch-scoped inventory
+for reading. The v3 connection probe reports protocol 0 (no native ledger).
+
+V4 additionally advertises `sales_stock` and `sales_receipt` in the connection
+response. These actions work without Central Sales or native replay. Branches
+may send their pre-pairing backlog; receiving an invoice, payment, cancellation,
+return or refund only records a reporting copy. See [the API contract](API_SETUP.md#offline-sales).
+
+V3 POS replay, native stock snapshots, opening balances, shortages and purchase
+receipts require `ab_central_sync_native` and the transactional Sales stack.
+The passive Sales mirror is not that stack. `ab_central_sync_replication`
+installs automatically when both Central Sync and Odoo Replication are present.
+
 ## Approved local Central unit repair — 2026-12-03
 
 The local restoreDb unit cutover is complete. Original unit identifiers and

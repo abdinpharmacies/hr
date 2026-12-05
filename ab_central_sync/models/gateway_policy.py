@@ -225,12 +225,17 @@ class GatewayBinding(models.Model):
         authorized = self.env.context.get('model_api_authorized_store_ids')
         if authorized is not None:
             stores &= self.env['ab_store'].browse(authorized)
-        elif self.user_id.inventory_store_ids:
+        if self.user_id.inventory_store_ids:
             stores &= self.user_id.inventory_store_ids
-        stores = stores.filtered(lambda store: not store.sudo().native_ledger_origin
-                                 or store.sudo().native_ledger_origin == self.origin)
+        stores = self._filter_origin_stores(stores)
         if not stores:
             raise AccessError(_('Branch API access is unavailable.'))
+        return stores
+
+    def _filter_origin_stores(self, stores):
+        return stores
+
+    def _connection_stores(self, replica, user, origin, stores):
         return stores
 
     @api.model
@@ -261,8 +266,7 @@ class GatewayBinding(models.Model):
             raise AccessError(_('Branch API access is unavailable.'))
         replicas = self.env['ab_replica_db']
         replica, user, stores = replicas._authenticate_inventory_key(supplied, replica_serial)
-        replica, stores, info = replicas._inventory_connection(
-            user, replica_serial, origin, allow_legacy_ledger=True, authorized_stores=stores)
+        stores = self._connection_stores(replica, user, origin, stores)
         return self.with_context(model_api_authorized_store_ids=stores.ids)._for_branch(user, replica, origin)
 
 

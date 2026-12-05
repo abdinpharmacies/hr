@@ -2014,12 +2014,12 @@ msgid "The branch sale has an invalid Priced setting for product %s."
 msgstr "إعداد التسعير للصنف %s غير صالح في فاتورة الفرع."
 
 #. module: ab_central_sync
-<<<<<<< Updated upstream
 #. odoo-python
 #: code:addons/ab_central_sync/models/access.py:0
 msgid "Enter sales and returns at the branch POS."
 msgstr "سجّل المبيعات والمرتجعات في نقطة بيع الفرع."
-=======
+
+#. module: ab_central_sync
 #: model:ir.model.constraint,message:ab_central_sync.constraint_ab_central_sync_binding_fingerprint_unique
 msgid "A key can belong to only one branch."
 msgstr "يمكن ربط المفتاح بفرع واحد فقط."
@@ -2411,7 +2411,7 @@ msgstr "نوع الحقل غير مدعوم."
 
 #. module: ab_central_sync
 #. odoo-python
-#: code:addons/ab_central_sync/models/gateway_customer.py:0
+#: code:addons/ab_central_sync/models/gateway.py:0
 msgid "Updated through the branch API."
 msgstr "تم التحديث من خلال API الفرع."
 
@@ -2530,4 +2530,37 @@ msgstr "مفاتيح API للمستخدمين"
 #: model:ir.model.fields,field_description:ab_central_sync.field_ab_central_sync_policy__writable_candidate_ids
 msgid "Writable Candidate"
 msgstr "الحقول المتاحة للكتابة"
->>>>>>> Stashed changes
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/enrollment.py:0
+msgid "A store with inventory history cannot change its company."
+msgstr "لا يمكن تغيير شركة مخزن له حركات مخزون سابقة."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_store__company_id
+msgid "Company"
+msgstr "الشركة"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/enrollment.py:0
+msgid "Only administrators can assign a store company."
+msgstr "يمكن لمسؤولي النظام فقط تعيين شركة المخزن."
+
+#. module: ab_central_sync
+#: model:ir.model.fields,field_description:ab_central_sync.field_ab_replica_db__central_chain_totals
+msgid "Share other store totals"
+msgstr "مشاركة إجماليات أرصدة الفروع الأخرى"
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/branch_sales.py:0
+msgid "Store codes must be unique for synchronization."
+msgstr "يجب أن تكون أكواد المخازن فريدة للمزامنة."
+
+#. module: ab_central_sync
+#. odoo-python
+#: code:addons/ab_central_sync/models/branch_sales.py:0
+msgid "The stock unit conversion is unavailable."
+msgstr "تحويل وحدة المخزون غير متاح."

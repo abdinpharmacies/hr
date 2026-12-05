@@ -1,4 +1,4 @@
-from odoo import api, models
+from odoo import models
 from odoo.http import request
 
 
@@ -18,19 +18,3 @@ class GatewayCentralAPIKey(models.Model):
                         and not path.startswith(('/ab_central_sync/v3/', '/ab_central_sync/v4/'))):
                     return None
         return user_id
-
-
-class GatewayInventoryCredential(models.Model):
-    _inherit = 'ab_replica_db'
-
-    @api.model
-    def _inventory_connection(self, user, serial, origin, *args, **kwargs):
-        replica, stores, info = super()._inventory_connection(user, serial, origin, *args, **kwargs)
-        installation = self.env['ab_central_sync_binding']._for_branch(user, replica, origin)
-        stores &= installation._stores()
-        default = replica.default_sales_store_id & stores or stores[:1]
-        codes = stores.mapped('code')
-        info = dict(info, stores=codes, default_store=default.code,
-                    held_products={code: value for code, value in info.get('held_products', {}).items() if code in codes},
-                    cutover_serials={code: value for code, value in info.get('cutover_serials', {}).items() if code in codes})
-        return replica, stores, info

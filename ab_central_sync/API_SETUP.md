@@ -165,3 +165,35 @@ its original request ID returned one Central record; no JSON recovery file was
 created or modified. Doctor Need Replication remains false, so this request has
 no local Doctor copy. Backups, guarded tool and private evidence are retained
 under /tmp/central-uom-upgrade-20261203; preserve the directory outside Git.
+## Offline sales
+
+Use the existing authenticated `POST /ab_central_sync/v4/models/<action>` route
+with `Authorization: Bearer …`, `X-Odoo-Database`, `X-Branch-Replica`, and the
+branch database UUID in `origin`. The v4 `connection` response lists supported
+`sales_actions`. V3 inventory protocol 0 does not disable these v4 actions.
+
+- **`sales_stock`**: send `codes` (1–200 stable product codes), optionally
+  `store` (one authorized store code). Without `store`, get one consistent
+  snapshot across visible stores. Only the binding’s allowed stores include
+  batches, source IDs, expiry, price, cost and revision. To share *totals* for
+  other active sale-enabled stores in the same companies, a Settings user
+  enables **Share other store totals** on that replica. Other companies remain
+  excluded. `balance` is the nonexpired saved balance in the product's selling
+  unit; batch quantities and prices use the reference unit. A missing code is
+  not a confirmed zero. `allowed` and `visible` give the complete current scope,
+  including when requesting one store.
+- **`sales_receipt`**: send `event` containing version `1`, origin, store,
+  UUID `token`, positive branch `document` ID, `kind`, finite `amount`, and
+  `lines`. A sale or return includes positive line quantities and conversion
+  factors, local line IDs and product codes. Payments, cancellations and returns
+  reference the sale token via `parent`; refunds reference the return. Send the
+  original event unchanged after an uncertain response. Central returns the
+  same `reference` and `state: received` for an identical retry. A changed
+  payload or a second token for the same document event is rejected.
+
+Receipts appear as `branch_sales_report` in **Inventory → Central
+Synchronization → Unified API Requests**. They do not create a Central sale,
+payment, refund or stock movement. If a separately approved inventory workflow
+posts a movement with `header_ref = branch-sale/<sale event UUID>`, the next
+allowed-store snapshot includes its net reflected reference-unit quantity for
+that product and binding. A reporting receipt by itself never confirms stock.

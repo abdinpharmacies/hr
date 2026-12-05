@@ -1,4 +1,14 @@
 <odoo>
+    <record id="store_sync_company_form" model="ir.ui.view">
+        <field name="name">Store synchronization company</field>
+        <field name="model">ab_store</field>
+        <field name="inherit_id" ref="ab_store.store_view_form"/>
+        <field name="arch" type="xml">
+            <field name="code" position="after">
+                <field name="company_id" groups="base.group_system"/>
+            </field>
+        </field>
+    </record>
     <record id="replica_enrollment_form" model="ir.ui.view">
         <field name="name">Replica central enrollment</field>
         <field name="model">ab_replica_db</field>
@@ -7,6 +17,7 @@
             <xpath expr="//sheet" position="inside">
                 <group string="Central Synchronization" groups="base.group_system">
                     <field name="central_purchase_user_id"/>
+                    <field name="central_chain_totals"/>
                     <field name="central_last_seen"/>
                     <field name="central_backlog"/>
                     <field name="central_error"/>

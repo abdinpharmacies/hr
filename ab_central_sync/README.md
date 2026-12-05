@@ -1,3 +1,7 @@
+Install `ab_central_sync` for the inventory-only central API. See the
+[current installation and protocol notes](workflow.md#inventory-only-central-installations).
+The historical native POS setup below requires `ab_central_sync_native`.
+
 ## Current separate Model API — 2026-12-03
 
 Model operations now use /ab_central_sync/v4/models/<action>, sharing the existing

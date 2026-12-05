@@ -1,13 +1,14 @@
 import hashlib
 import json
 import math
+from contextvars import ContextVar
 from uuid import UUID
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .gateway_policy import SCALARS
-from .gateway_guard import GATEWAY_MODEL
+GATEWAY_MODEL = ContextVar('central_gateway_model', default=None)
 
 
 def fingerprint(value):
@@ -181,7 +182,9 @@ class GatewayOperation(models.Model):
                             raise AccessError(_('Target record access is unavailable.'))
                         actor = record.with_user(binding.user_id).sudo()
                         if policy.model_name == 'ab_customer':
-                            actor._central_gateway_write(values)
+                            actor.with_context(eplus_replication=True).write(values)
+                            actor.with_context(eplus_replication=False)._validate_fields(values)
+                            actor.message_post(body=_('Updated through the branch API.'))
                         else:
                             actor.write(values)
                 finally:
