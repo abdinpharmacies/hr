@@ -48,7 +48,7 @@ class AbdinSalesLines(models.Model):
     product_code = fields.Char(related='product_id.code', string='Code')
 
     header_id = fields.Many2one(
-        'ab_sales_header', required=True, ondelete='cascade'
+        'ab_sales_header', required=True, ondelete='cascade', index=True
     )
 
     # Json field نظيف – مفيش legacy strings
