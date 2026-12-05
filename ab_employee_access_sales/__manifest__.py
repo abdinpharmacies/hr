@@ -3,7 +3,7 @@
     "version": "19.0.1.1.2",
     "license": "LGPL-3",
     "category": "AbdinSupplyChain",
-    "summary": "Branch service-user POS with employee PIN, roles, shifts, and audit logs.",
+    "summary": "Employee sales roles and job mappings.",
     "depends": [
         "web",
         "ab_widgets",
@@ -14,28 +14,9 @@
     "data": [
         "security/security_groups.xml",
         "security/ir.model.access.csv",
-        "security/record_rules.xml",
-        "views/ab_employee_access_sales_job_role_mapping_views.xml",
         "views/pos_return_permissions.xml",
-        "views/menus.xml",
-        "data/employee_sales_access_cron.xml",
-        "views/ab_employee_access_sales_shift_views.xml",
-        "views/ab_employee_access_sales_pos_session_views.xml",
-        "views/ab_employee_access_sales_operation_log_views.xml",
-        "views/ab_store_views.xml",
-        "views/ab_sales_header_views.xml",
+        "views/ab_employee_access_sales_job_role_mapping_views.xml",
     ],
-    "assets": {
-        "web.assets_backend": [
-            "ab_employee_access_sales/static/src/pos/**/*.js",
-            "ab_employee_access_sales/static/src/pos/**/*.xml",
-            "ab_employee_access_sales/static/src/pos/**/*.scss",
-            "ab_employee_access_sales/static/src/sales_return/**/*.js",
-            "ab_employee_access_sales/static/src/sales_return/**/*.xml",
-            "ab_employee_access_sales/static/src/sales_return/**/*.scss",
-        ],
-    },
     "installable": True,
-    "auto_install": True,
     "application": False,
 }

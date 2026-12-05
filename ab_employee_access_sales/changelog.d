@@ -1,5 +1,42 @@
 Current changes before commit:
 
+- Keep job-to-role mapping and permission configuration without installing POS sessions, shifts or login workflows.
+
+Files changed:
+- ab_employee_access_sales/__manifest__.py
+- ab_employee_access_sales/changelog.d
+- ab_employee_access_sales/data/employee_sales_access_cron.xml
+- ab_employee_access_sales/models/__init__.py
+- ab_employee_access_sales/models/ab_employee_access.py
+- ab_employee_access_sales/models/ab_employee_access_sales_operation_log.py
+- ab_employee_access_sales/models/ab_employee_access_sales_pos_api.py
+- ab_employee_access_sales/models/ab_employee_access_sales_pos_session.py
+- ab_employee_access_sales/models/ab_employee_access_sales_shift.py
+- ab_employee_access_sales/models/ab_sales_header.py
+- ab_employee_access_sales/models/ab_sales_pos_api.py
+- ab_employee_access_sales/models/ab_sales_return_ui_api_inherit.py
+- ab_employee_access_sales/models/ab_store.py
+- ab_employee_access_sales/security/ir.model.access.csv
+- ab_employee_access_sales/security/record_rules.xml
+- ab_employee_access_sales/static/src/pos/ab_employee_access_sales_pos.js
+- ab_employee_access_sales/static/src/pos/ab_employee_access_sales_pos.scss
+- ab_employee_access_sales/static/src/pos/ab_employee_access_sales_pos_patch.js
+- ab_employee_access_sales/static/src/pos/ab_employee_access_sales_pos_templates.xml
+- ab_employee_access_sales/static/src/sales_return/ab_employee_access_sales_return.scss
+- ab_employee_access_sales/static/src/sales_return/ab_employee_access_sales_return_patch.js
+- ab_employee_access_sales/static/src/sales_return/ab_employee_access_sales_return_templates.xml
+- ab_employee_access_sales/views/ab_employee_access_sales_job_role_mapping_views.xml
+- ab_employee_access_sales/views/ab_employee_access_sales_operation_log_views.xml
+- ab_employee_access_sales/views/ab_employee_access_sales_pos_session_views.xml
+- ab_employee_access_sales/views/ab_employee_access_sales_shift_views.xml
+- ab_employee_access_sales/views/ab_sales_header_views.xml
+- ab_employee_access_sales/views/ab_store_views.xml
+- ab_employee_access_sales/views/menus.xml
+
+Recent commit: 21a18332d | Hossam Elsheikh | 2026-12-03 | ab_employee_access_sales/fix rules
+
+Current changes before commit:
+
 - Include the original View, Request, Dispatch and Receive Transfers settings in the POS role form when upgrading from the interim release.
 
 Files changed:
