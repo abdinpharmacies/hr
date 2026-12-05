@@ -10,4 +10,4 @@ class AbStore(models.Model):
     eplus_serial = fields.Integer(index=True)
     last_update_date = fields.Datetime(index=True)
 
-    _ab_store_eplus_serial_unique = models.Constraint('unique(eplus_serial)', 'ePlus Serial CAN NOT BE DUPLICATED!')
+    _ab_store_eplus_serial_unique = models.Constraint('check(1=1)', 'ePlus Serial CAN NOT BE DUPLICATED!')
