@@ -1,3 +1,18 @@
+405f1f10f | emadco88 | 2026-12-05 | ab_sales_inventory/ FEAT Allow sales and returns without a Central connection or stock snapshot
+
+Current changes before commit:
+
+- Show local catalog matches with unknown stock and retain unverified orders as editable drafts. Retry uses the same bill and validates stock and employee access before approval.
+
+Files changed:
+
+- ab_sales_inventory/models/allocation.py
+- ab_sales_inventory/models/pos.py
+- ab_sales_inventory/models/sale.py
+- ab_sales_inventory/i18n/ar.po
+- ab_sales_inventory/i18n/ar_001.po
+- ab_sales_inventory/changelog.d
+
 35c0b3df | hossam elsheikh | 2026-12-01 | ab_sales_inventory: Preserve return drafts and limit returns to confirmed stock
 
 - Preserved return drafts and limited returns to confirmed stock.

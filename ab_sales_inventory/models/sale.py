@@ -284,6 +284,7 @@ class NativeSale(models.Model):
                 'native_content_fingerprint': current_fingerprint,
                 'status': 'pending',
                 'push_state': 'success',
+                'push_message': False,
                 'submission_phase': 'idle',
                 **self._get_bill_customer_snapshot_vals(),
             })

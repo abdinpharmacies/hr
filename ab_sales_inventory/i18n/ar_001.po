@@ -1472,3 +1472,9 @@ msgid ""
 msgstr ""
 "يجب تفعيل صلاحية «إرسال مرتجعات المبيعات» في دور نقطة البيع أو في صلاحيات "
 "الموظف المخصصة."
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/allocation.py:0
+msgid "Pending stock confirmation for %s. Retry this order when stock is available."
+msgstr "بانتظار تأكيد مخزون الأصناف التالية: %s. أعد محاولة إرسال الطلب عند توفر المخزون."

@@ -2,6 +2,10 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 
 
+class StockConfirmationRequired(ValidationError):
+    """No authorized stock evidence for one or more lines of a branch draft."""
+
+
 class SalesStockAllocation(models.Model):
     _name = 'ab_sales_stock_allocation'
     _description = 'Sales Stock Allocation'
@@ -51,6 +55,13 @@ class SalesStockAllocation(models.Model):
         plans = []
         offline = self.env['ab_sales_inventory']._offline_stock(
             sale.store_id, sale.line_ids.product_id) if sale.sync_state else {}
+        if sale.sync_state:
+            unknown = sale.line_ids.product_id.filtered(lambda p: not p.is_service and not offline[p.id][0])
+            if unknown:
+                raise StockConfirmationRequired(_(
+                    "Pending stock confirmation for %s. Retry this order when stock is available.",
+                    ", ".join(p.display_name or p.code or str(p.id) for p in unknown),
+                ))
         for line in sale.line_ids.sorted('id'):
             service = bool(line.product_id.is_service)
             if service:

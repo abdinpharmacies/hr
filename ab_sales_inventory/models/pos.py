@@ -4,6 +4,7 @@ import uuid
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
+from .allocation import StockConfirmationRequired
 
 
 class NativeSalesPOS(models.TransientModel):
@@ -74,6 +75,11 @@ class NativeSalesPOS(models.TransientModel):
         return super().pos_submit(payload=payload)
 
     @api.model
+    def pos_retry(self, header_id=None, token=None, payload=None, pos_hr_session_token=None):
+        return super(NativeSalesPOS, self.with_context(native_pos_hr_token=pos_hr_session_token)).pos_retry(
+            header_id=header_id, token=token, payload=payload, pos_hr_session_token=pos_hr_session_token)
+
+    @api.model
     def pos_barcode_products(self, barcode=None, store_id=None):
         result = super().pos_barcode_products(barcode=barcode, store_id=store_id)
         if self.env['ab_sales_backend']._is_native(store_id):
@@ -110,7 +116,13 @@ class NativeSalesPOS(models.TransientModel):
         if not header.native_backend:
             return super()._pos_submit_response(header, apply_submit=apply_submit)
         if apply_submit:
-            return header.action_submit(request_token=header.pos_client_token)
+            try:
+                return header.action_submit(request_token=header.pos_client_token)
+            except StockConfirmationRequired as error:
+                if not self.env.context.get('_ab_sales_submission_ui_v1'):
+                    raise
+                header._write_submission_state({'push_message': str(error), 'submission_phase': 'idle'})
+                return dict(self._pos_submission_payload(header), awaiting_stock=True)
         header._validate_native_approval()
         return header._native_approval_result()
 
@@ -162,6 +174,7 @@ class NativeSalesPOS(models.TransientModel):
             return super().pos_refresh_pos_balances(store_id=store_id, product_ids=product_ids,
                                                   include_sync_metadata=include_sync_metadata)
         self.env['ab_sales_backend']._check_store(store_id)
+        include_sync_metadata = include_sync_metadata or self.env.context.get('native_catalog_stock_metadata')
         products = self.env['ab_product'].browse([int(pid) for pid in (product_ids or [])]).exists()
         products.check_access('read')
         store = self.env['ab_store'].browse(int(store_id))
@@ -293,6 +306,7 @@ class NativeSalesUI(models.TransientModel):
                        | fields.Domain('id', 'in', barcode_products))
         product_ids = []
         balances = {}
+        unknown = set()
         offset = 0
         stock_only = has_balance or has_pos_balance
         page_size = max(48, limit) if stock_only or price_bounds else limit
@@ -304,10 +318,16 @@ class NativeSalesUI(models.TransientModel):
             if price_bounds:
                 candidates = page.filtered(lambda p: self._product_price_matches(
                     {'default_price': p.default_price}, price_bounds))
-            page_balances = self.env['ab_sales_pos_api'].pos_refresh_pos_balances(sid, candidates.ids)
+            if self.env['ab_sales_inventory']._offline_enabled():
+                metadata = self.env['ab_sales_pos_api'].with_context(native_catalog_stock_metadata=True).pos_refresh_pos_balances(
+                    sid, candidates.ids)
+                unknown.update(pid for pid, item in metadata.items() if item.get('stock_unknown'))
+                page_balances = {pid: item['balance'] for pid, item in metadata.items()}
+            else:
+                page_balances = self.env['ab_sales_pos_api'].pos_refresh_pos_balances(sid, candidates.ids)
             balances.update(page_balances)
             if stock_only:
-                candidates = candidates.filtered(lambda p: page_balances.get(p.id, 0) > 0 or (query and p.is_service))
+                candidates = candidates.filtered(lambda p: p.id in unknown or page_balances.get(p.id, 0) > 0 or (query and p.is_service))
             product_ids.extend(candidates.ids[:limit - len(product_ids)])
             if len(page) < page_size:
                 break
@@ -320,6 +340,8 @@ class NativeSalesUI(models.TransientModel):
         for row in rows:
             product = by_id[row['id']]
             balance = balances.get(product.id, 0)
+            if product.id in unknown:
+                row.update(stock_unknown=True, pos_balance_unavailable=True)
             row.update(balance=balance, pos_balance=balance, has_balance=balance > 0,
                 has_pos_balance=balance > 0, uom_factor=product.uom_id.factor,
                 default_uom_factor=product.uom_id.factor, customer_order_count_3m=0,
