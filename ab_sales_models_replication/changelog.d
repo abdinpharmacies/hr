@@ -1,5 +1,17 @@
 Current changes before commit:
 
+- Remove obsolete pricing metadata and operational inventory/status cron jobs from the ERP scheduler; declare the promotion master dependency.
+
+Files changed:
+- ab_sales_models_replication/__manifest__.py
+- ab_sales_models_replication/ab_replicate_cron.csv
+- ab_sales_models_replication/changelog.d
+- ab_sales_models_replication/data/ab_odoo_replication_cron_jobs.xml
+
+Recent commit: 0687472d3 | emadco88 | 2026-11-11 | NEW INIT from dev-central19
+
+Current changes before commit:
+
 - Replicate canonical product units before product records.
 
 Files changed:

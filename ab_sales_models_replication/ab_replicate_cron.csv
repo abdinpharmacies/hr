@@ -47,7 +47,3 @@ model.replicate_model('ab_promo_program', limit=10000,replicate_all=True,
                      'store_ids':'many2many',
                      'replica_db_ids':'many2many'})
 # @formatter:on"
-5,ab_sales_inventory,ab_sales_inventory,2026-03-17 15:28:41,2,Hours,TRUE,model.btn_update_balance_total()
-5,ab_sales_inventory_per_pos,ab_sales_inventory,2026-03-17 13:53:32,4,Hours,TRUE,model.btn_update_balance_per_pos()
-5,ab_sales_inventory_default_sales_store,ab_sales_inventory,2026-03-17 13:53:32,15,Minutes,TRUE,model.btn_update_balance_default_sales_store()
-5,ab_sales_sync_status,ab_sales_header,2026-03-17 13:38:03,5,Minutes,TRUE,model.cron_update_status_from_store()
