@@ -82,7 +82,11 @@ class CentralOperation(models.Model):
     def _param(self, key, default=False):
         if key == 'role':
             return 'branch'
-        return self.env['ir.config_parameter'].sudo().get_param('ab_central_branch_connection.' + key, default)
+        value = self.env['ir.config_parameter'].sudo().get_param('ab_central_branch_connection.' + key, default)
+        if key == 'api_key' and isinstance(value, str) and value.startswith('fernet:'):
+            from odoo.addons.ab_odoo_connect.json2 import decrypt_secret
+            return decrypt_secret(value)
+        return value
 
     @api.model
     def _uses_central(self, store, role=None):

@@ -19,6 +19,12 @@ untouched. Earlier references below to file exports describe the old behavior.
 <<<<<<< Updated upstream
 # Inventory synchronization workflow
 
+An inventory-only central server runs `ab_central_sync` for enrollment and the
+v4 branch-scoped model API. Its v3 connection probe reports protocol 0: this is
+a valid connection, not an activated POS ledger. V3 stock snapshots, purchase
+receipts and sale replay require `ab_central_sync_native` on a central server
+with transactional Sales. The passive Sales mirror is not a replacement.
+
 ## Connect a fresh branch and sell
 
 1. Match the active replica on both databases. The branch Odoo configuration's `db_serial` selects the replica. Its serial and **Allowed Sales Stores** must agree with central by store code. Give the central API account **Inventory Writer** and access to the store's company.
