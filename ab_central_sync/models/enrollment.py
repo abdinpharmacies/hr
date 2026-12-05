@@ -3,6 +3,10 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError
 
 
+# Only the server-side stock route can opt into replica-only authorization.
+_STOCK_LOOKUP = object()
+
+
 class InventoryWriter(models.Model):
     _inherit = 'res.users'
 
@@ -17,7 +21,7 @@ class InventoryWriter(models.Model):
         replica.ensure_one()
         stores = replica._sync_stores().filtered(
             lambda store: replica.active and store.active and store.allow_sale)
-        if self.inventory_store_ids:
+        if self.env.context.get('_stock_lookup') is not _STOCK_LOOKUP and self.inventory_store_ids:
             stores &= self.inventory_store_ids
         if not stores:
             raise AccessError(_('The API user has no inventory access to this branch.'))
@@ -51,6 +55,8 @@ class Replica(models.Model):
         """Use the central assignment to identify the replica of an ordinary Odoo key."""
         self.ensure_one()
         stores = user._central_inventory_stores(self)
+        if self.env.context.get('_stock_lookup') is _STOCK_LOOKUP:
+            return stores
         if user.inventory_store_ids:
             return stores
         named = self.search(fields.Domain('active', '=', True) & self._inventory_api_user_domain(user), limit=2)

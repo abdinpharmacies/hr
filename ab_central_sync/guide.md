@@ -14,3 +14,6 @@ Central authenticates an active **Inventory Writer** using an Odoo API key. The 
 An ordinary key requires an explicit Inventory Stores assignment overlapping the selected replica or a unique designated API user assignment for purchases or transfers. An unassigned writer cannot discover a replica by company. If the writer serves several replicas, issue a separate key for each in Odoo's **Preferences → Account Security**. Enter `replica:<db_serial>` as the key description, for example `replica:29` for replica serial 29. Use the replica serial even when its store code differs. Issue the key as a central Inventory Writer with Settings access or existing authority for the replica's full sales-store list. The generated key authenticates only that replica's inventory endpoints. Revoking it or removing Inventory Writer access stops synchronization.
 
 The [workflow](workflow.md) covers purchase receipts, retries and previously activated snapshot stores.
+## Branch POS stock lookup
+
+`sales_stock` uses the Central Inventory Writer role and the active replica selected by the branch config's `db_serial`. Assign its sale-enabled stores on the replica only. For example, replica `78` can authorize store code `1` regardless of the writer's own Inventory Stores or purchase assignment. The assignment requirements below apply to other operations.

@@ -1,5 +1,7 @@
 # Separate Model API — current architecture
 
+For `sales_stock`, Central authenticates the API key as an active Central Inventory Writer and matches the branch's `db_serial` to an active replica. Stock detail is limited to that replica's active, sale-enabled **Allowed Sales Stores**. The writer's personal Inventory Stores and the designated Purchase receipt API user are not required for this read. Existing origin binding and explicitly configured totals-only visibility still apply.
+
 Inventory Sync retains /ab_central_sync/v3/<action>, its existing payloads,
 stock posting, offline sales, cashier-status ownership and recovery journal.
 The implementation verifies its source fingerprints and real business cycle.

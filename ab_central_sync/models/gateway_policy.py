@@ -2,6 +2,7 @@ from uuid import UUID
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
+from .enrollment import _STOCK_LOOKUP
 
 SCALARS = frozenset({'char', 'text', 'html', 'boolean', 'integer', 'float', 'monetary', 'date', 'datetime', 'selection'})
 FORBIDDEN = frozenset({'password', 'user_code', 'token', 'api_key', 'key', 'secret', 'create_uid', 'write_uid'})
@@ -225,12 +226,13 @@ class GatewayBinding(models.Model):
         authorized = self.env.context.get('model_api_authorized_store_ids')
         if authorized is not None:
             stores &= self.env['ab_store'].browse(authorized)
-        if self.user_id.inventory_store_ids:
-            stores &= self.user_id.inventory_store_ids
         stores = self._filter_origin_stores(stores)
         if not stores:
             raise AccessError(_('Branch API access is unavailable.'))
         return stores
+
+    def _authenticate_stock_lookup(self, supplied, origin, replica_serial):
+        return self.with_context(_stock_lookup=_STOCK_LOOKUP)._authenticate(supplied, origin, replica_serial)
 
     def _filter_origin_stores(self, stores):
         return stores

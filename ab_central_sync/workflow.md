@@ -3,7 +3,10 @@
 Install `ab_central_sync` for replica enrollment and the v4 model API. Its only
 direct addon dependency is `ab_inventory`; `ab_store` supplies the replica.
 Assign sale-enabled stores on the replica before pairing. The writer's explicit
-Inventory Stores, when set, further narrow access. Additional stores for totals
+Inventory Stores, when set, further narrow access for operations other than
+`sales_stock`. For a branch POS stock lookup, only the matched active replica’s
+sale-enabled Allowed Sales Stores determine detail access for an authenticated
+Central Inventory Writer; no personal or purchase-user assignment is required. Additional stores for totals
 are separate and never grant batch or transaction access. The default policies expose products and branch-scoped inventory
 for reading. The v3 connection probe reports protocol 0 (no native ledger).
 
