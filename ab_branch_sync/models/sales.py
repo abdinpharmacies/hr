@@ -136,11 +136,11 @@ class Return(models.Model):
 
     def _validate_invoice_return_window(self, sth_id, sec_insert_date=None):
         journal = self.env['ab_branch_sync_operation']
-        if journal._uses_central(self.store_id, 'branch') and self.native_origin_id:
+        if journal._uses_central(self.store_id, 'branch') and self.native_backend:
             parent = journal.sudo().with_context(active_test=False).search(
                 fields.Domain('direction', '=', 'out') & fields.Domain('kind', '=', 'sale')
                 & fields.Domain('store_id', '=', self.store_id.id)
-                & fields.Domain('document_id', '=', self.native_origin_id.id)
+                & fields.Domain('document_id', '=', self.origin_header_id)
                 & fields.Domain('origin', '=', self.env['ir.config_parameter'].sudo().get_param('database.uuid')), limit=1)
             if not parent:
                 raise ValidationError(_('Historical returns require a reviewed original transaction import.'))
@@ -148,15 +148,15 @@ class Return(models.Model):
 
 
     def action_set_pending(self):
-        pending = self.filtered(lambda rec: rec.native_origin_id and rec.status == 'prepending')
+        pending = self.filtered(lambda rec: rec.native_backend and rec.status == 'prepending')
         journal = self.env['ab_branch_sync_operation']
         for rec in pending:
-            journal._check_central_rejection(rec.native_origin_id, 'sale')
+            journal._check_central_rejection(rec._origin_sale(), 'sale')
         result = super().action_set_pending()
         if journal._param('role') == 'branch':
             for rec in pending:
                 journal._enqueue(rec, 'return', {'source_document': str(rec.id),
-                    'source_sale': str(rec.native_origin_id.id), 'net': rec.native_refund,
+                    'source_sale': str(rec.origin_header_id), 'net': rec.native_refund,
                     'lines': [{'source_line': str(line.native_origin_line_id.id), 'qty_str': line.qty_str,
                                'uom_factor': line.uom_id.factor} for line in rec.line_ids if line.qty > 0]})
         return result
@@ -221,7 +221,7 @@ class ShortageReturn(models.Model):
 
     def action_load_lines(self):
         self.ensure_one()
-        sale = self.native_origin_id
+        sale = self._origin_sale() if self.native_backend else False
         if sale and any(sale.line_ids.mapped('native_shortage_qty')):
             self.check_access('write')
             backend = self.env['ab_sales_backend']
