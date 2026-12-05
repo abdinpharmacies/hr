@@ -165,7 +165,10 @@ class NativeSalesPOS(models.TransientModel):
         products = self.env['ab_product'].browse([int(pid) for pid in (product_ids or [])]).exists()
         products.check_access('read')
         store = self.env['ab_store'].browse(int(store_id))
-        batches = self._native_product_batches(store, products)
+        cache = self.env['ab_sales_inventory']
+        offline = cache._offline_enabled()
+        facts = cache._offline_stock(store, products) if offline else {}
+        batches = {pid: pair[1] for pid, pair in facts.items()} if offline else self._native_product_batches(store, products)
         refreshed_at = fields.Datetime.to_string(fields.Datetime.now()) if include_sync_metadata else False
         result = {}
         for product in products:
@@ -176,6 +179,10 @@ class NativeSalesPOS(models.TransientModel):
                 result[product.id] = balance
                 continue
             metadata = {'balance': balance, 'last_sync_at': refreshed_at, 'refresh_success': True}
+            if offline:
+                snapshot = facts[product.id][0]
+                metadata.update(stock_unknown=not snapshot and not product.is_service,
+                                last_sync_at=snapshot.get('at'), refresh_success=bool(snapshot))
             if self.env.context.get('pos_line_inventory'):
                 inventory = {'data': self._native_display_rows(store, product, stock)}
                 metadata.update(inventory_json=inventory, is_priced=bool(product.is_priced), is_service=bool(product.is_service),
@@ -185,6 +192,8 @@ class NativeSalesPOS(models.TransientModel):
 
     @api.model
     def _native_product_batches(self, store, products):
+        if self.env['ab_sales_inventory']._offline_enabled():
+            return {pid: item[1] for pid, item in self.env['ab_sales_inventory']._offline_stock(store, products).items()}
         raise AccessError(_('This store is unavailable for native sales.'))
 
     @api.model

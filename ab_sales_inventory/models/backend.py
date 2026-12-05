@@ -14,6 +14,8 @@ class NativeSalesBackend(models.Model):
 
     @api.model
     def _is_native(self, store_id):
+        if store_id and self.env['ab_sales_inventory']._offline_enabled():
+            return True
         return bool(self.sudo().search([('store_id', '=', int(store_id or 0)),
                                         ('backend', '=', 'native')], limit=1))
 
@@ -40,6 +42,10 @@ class NativeSalesBackend(models.Model):
             if store not in user.inventory_store_ids:
                 raise AccessError(_('This store is unavailable for native sales.'))
         if not store or not store.allow_sale:
+            raise AccessError(_('This store is unavailable for native sales.'))
+        cache = self.env['ab_sales_inventory']
+        if cache._offline_enabled() and (store not in cache._offline_replica().allowed_sales_store_ids
+                or not store.active or store.company_id not in self.env.companies):
             raise AccessError(_('This store is unavailable for native sales.'))
         return store
 

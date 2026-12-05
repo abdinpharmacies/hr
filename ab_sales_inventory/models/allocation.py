@@ -36,6 +36,10 @@ class SalesStockAllocation(models.Model):
 
     @api.model
     def _source_rows(self, store, product):
+        inventory = self.env['ab_sales_inventory']
+        if inventory._offline_enabled():
+            self.env['ab_sales_backend']._check_store(store.id)
+            return inventory._offline_stock(store, product)[product.id][1]
         raise AccessError(_('This store is unavailable for native sales.'))
 
     @api.model
@@ -45,6 +49,8 @@ class SalesStockAllocation(models.Model):
         rows_by_product = {}
         prices_by_product = {}
         plans = []
+        offline = self.env['ab_sales_inventory']._offline_stock(
+            sale.store_id, sale.line_ids.product_id) if sale.sync_state else {}
         for line in sale.line_ids.sorted('id'):
             service = bool(line.product_id.is_service)
             if service:
@@ -54,7 +60,7 @@ class SalesStockAllocation(models.Model):
             qty_smallest = line.product_id._to_stock_quantity(line.qty, line.uom_id)
             factor = line.product_id._stock_unit_factor(line.uom_id)
             if line.product_id.id not in rows_by_product:
-                rows = sorted(self._source_rows(sale.store_id, line.product_id), key=lambda row: (
+                rows = sorted(offline[line.product_id.id][1] if sale.sync_state else self._source_rows(sale.store_id, line.product_id), key=lambda row: (
                     not bool(row['expiry']), row['expiry'], row['source_id']))
                 base_factor = float(line.product_id._stock_unit_factor(line.product_id.uom_id))
                 inventory = {'data': [{'price': row['price'] * base_factor, 'qty': row['qty'] / base_factor}
@@ -89,6 +95,7 @@ class SalesStockAllocation(models.Model):
                 'factor': float(factor),
                 'allocations': allocations,
                 'shortage': remaining,
+                'facts': offline.get(line.product_id.id, ({}, []))[0] if sale.sync_state else None,
             })
         return plans
 
@@ -97,7 +104,7 @@ class SalesStockAllocation(models.Model):
         missing = []
         for plan in plans:
             line = plan['line']
-            if not plan['shortage']:
+            if not plan['shortage'] or plan.get('facts') == {}:
                 continue
             if not line.unavailable_reason or (
                     line.unavailable_reason == 'other'
@@ -119,6 +126,25 @@ class SalesStockAllocation(models.Model):
 
     @api.model
     def _post_sale_plan(self, sale, plans):
+        if sale.sync_state:
+            for plan in plans:
+                facts = plan.get('facts') or {}
+                allocations = [dict(source_id=r['source_id'], qty=r['take'], price=r['price'], cost=r['cost'])
+                               for r in plan['allocations']]
+                line = plan['line']
+                if allocations:
+                    # Touch the cache row inside the approval transaction. Under
+                    # repeatable read a second till must retry on a stale snapshot.
+                    cache = self.env['ab_sales_inventory'].sudo().search([
+                        ('store_id', '=', sale.store_id.id), ('product_id', '=', line.product_id.id)])
+                    cache.ensure_one()
+                    cache.write({'inventory_batches_json': dict(facts, last_reservation=line.id)})
+                line._set_native_stock_snapshot(plan, allocations)
+                line.sudo().write({'stock_evidence_json': {
+                    'basis': 'service' if plan['service'] else 'snapshot' if facts else 'unknown',
+                    'central': facts.get('central'), 'at': facts.get('at'), 'revision': facts.get('revision'), 'requested': plan['qty'],
+                    'uncovered': plan['shortage'], 'allocations': allocations}})
+            return self.browse()
         raise AccessError(_('This store is unavailable for native sales.'))
 
     def _snapshot(self):
@@ -136,6 +162,13 @@ class SalesStockAllocation(models.Model):
 
     @api.model
     def _post_return(self, line, qty):
+        if line.header_id.sync_state:
+            original = line.native_origin_line_id
+            previous = self.env['ab_sales_return_line'].sudo().with_context(active_test=False).search([
+                ('native_origin_line_id', '=', original.id), ('header_id.native_posted', '=', True)])
+            if qty <= 0 or round(qty + sum(previous.mapped('native_stock_qty')), 8) > original._return_stock_limit():
+                raise ValidationError(_('The return exceeds the original sold quantity.'))
+            return self.browse()
         raise AccessError(_('This store is unavailable for native sales.'))
 
 

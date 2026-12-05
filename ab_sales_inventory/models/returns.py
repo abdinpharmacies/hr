@@ -17,7 +17,7 @@ class NativeReturn(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
-            if {'native_posted', 'native_refund'} & vals.keys():
+            if {'native_posted', 'native_refund', 'sync_state', 'sync_json', 'sync_next_retry_at'} & vals.keys():
                 raise AccessError(_('Native return values are maintained by posting.'))
             store_id = vals.get('store_id') or self._default_sales_store_id()
             if vals.get('native_origin_id') or self.env['ab_sales_backend']._is_native(store_id):
@@ -30,9 +30,14 @@ class NativeReturn(models.Model):
                     raise ValidationError(_('A native return requires its settled original invoice and allocations. Use historical review for missing originals.'))
                 if vals.get('status', 'prepending') != 'prepending':
                     raise AccessError(_('Native returns must start as drafts.'))
+                vals.update(sync_state='draft' if origin.sync_state else False, sync_next_retry_at=False)
         return super().create(vals_list)
 
     def write(self, vals):
+        if {'sync_state', 'sync_next_retry_at', 'sync_json'} & vals.keys():
+            if not self.env.su or set(vals) - {'sync_state', 'sync_next_retry_at', 'sync_json'}:
+                raise AccessError(_('Native return values are maintained by posting.'))
+            return super(NativeReturn, self._return_records()).write(vals)
         if {'native_origin_id', 'native_posted', 'native_refund'} & vals.keys():
             raise AccessError(_('Native return values are maintained by posting.'))
         for rec in self.filtered('native_origin_id'):
@@ -191,6 +196,8 @@ class NativeReturn(models.Model):
                     self.env['ab_sales_stock_allocation']._post_return(line, qty)
                 super(NativeReturnLine, line.sudo().with_context(self._return_records().env.context)).write({'native_stock_qty': qty})
             super(NativeReturn, self.sudo()._return_records()).write({'native_posted': True, 'native_refund': self._native_refund_amount()})
+            if self.sync_state:
+                self._offline_event('return', self.native_refund, origin.sudo().sync_json['events'][0]['payload']['token'])
         return True
 
     def action_push_to_eplus_return(self):
@@ -205,6 +212,7 @@ class NativeReturn(models.Model):
     def _native_settled(self):
         self.ensure_one()
         super(NativeReturn, self.sudo()._return_records()).write({'status': 'saved'})
+        self._offline_event('refund', -self.native_refund)
 
 
 class NativeReturnLine(models.Model):

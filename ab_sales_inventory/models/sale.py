@@ -30,9 +30,10 @@ class NativeSale(models.Model):
             'native_cancelled_by_id', 'native_cancelled_at',
         }
         for vals in vals_list:
-            if managed & vals.keys():
+            if (managed | {'sync_state', 'sync_json', 'sync_next_retry_at'}) & vals.keys():
                 raise AccessError(_('Native posting fields are managed by the sales workflow.'))
             vals = dict(vals)
+            vals.update(sync_state=False, sync_next_retry_at=False)
             store_id = vals.get('store_id') or self._default_sales_store_id()
             if self.env['ab_sales_backend']._is_native(store_id):
                 store = self.env['ab_sales_backend']._check_store(store_id)
@@ -41,6 +42,8 @@ class NativeSale(models.Model):
                 if vals.get('status', 'prepending') != 'prepending' or vals.get('eplus_serial'):
                     raise AccessError(_('Native sales must start as unposted documents.'))
                 vals['native_backend'] = True
+                if self.env['ab_sales_inventory']._offline_enabled():
+                    vals['sync_state'] = 'draft'
                 pos = self.env['ab_sales_pos_api']
                 if hasattr(pos, '_validate_pos_hr_payload'):
                     session = pos._validate_pos_hr_payload({
@@ -65,6 +68,10 @@ class NativeSale(models.Model):
         return super().create(prepared)
 
     def write(self, vals):
+        if {'sync_state', 'sync_next_retry_at', 'sync_json'} & vals.keys():
+            if not self.env.su or set(vals) - {'sync_state', 'sync_next_retry_at', 'sync_json'}:
+                raise AccessError(_('Native posting fields are managed by the sales workflow.'))
+            return super(NativeSale, self._submission_records()).write(vals)
         managed = {
             'native_backend', 'native_submitted', 'native_posted', 'native_totals',
             'native_approval_version', 'native_request_fingerprint', 'native_content_fingerprint', 'native_cancel_reason',
@@ -171,6 +178,16 @@ class NativeSale(models.Model):
     def _validate_native_stock_evidence(self):
         self.ensure_one()
         line_context = self.native_totals.get('line_context') or {}
+        if self.sync_state:
+            for line in self.line_ids:
+                ctx = line_context.get(str(line.id), {})
+                if ctx.get('is_service'):
+                    continue
+                allocated = sum(r['qty'] for r in (line.sudo().stock_evidence_json or {}).get('allocations', []))
+                if (not self._stock_qty_matches(allocated, ctx.get('deducted_qty'))
+                        or not self._stock_qty_matches(allocated + line.native_shortage_qty, ctx.get('stock_qty'))):
+                    raise ValidationError(_('The pending native invoice has incomplete stock allocations.'))
+            return True
         Allocation = self.env['ab_sales_stock_allocation'].sudo()
         Shortage = self.env['ab_sales_stock_shortage'].sudo()
         for line in self.line_ids:
@@ -270,6 +287,7 @@ class NativeSale(models.Model):
                 'submission_phase': 'idle',
                 **self._get_bill_customer_snapshot_vals(),
             })
+        self._offline_event('sale', totals['total_bill_net'])
         return self._native_approval_result()
 
     def action_push_to_eplus(self):
@@ -289,6 +307,7 @@ class NativeSale(models.Model):
         self.ensure_one()
         self._validate_native_approval()
         super(NativeSale, self.sudo()._submission_records()).write({'status': 'saved'})
+        self._offline_event('payment', self.native_totals['total_bill_net'])
 
     def action_cancel_native(self, reason):
         self.ensure_one()
@@ -341,6 +360,7 @@ class NativeSale(models.Model):
                 'native_cancelled_by_id': self.env.uid,
                 'native_cancelled_at': fields.Datetime.now(),
             })
+        self._offline_event('cancel', self.native_totals['total_bill_net'])
         return {
             'id': self.id,
             'invoice_number': 'N-%s' % self.id,
@@ -414,6 +434,8 @@ class NativeSaleLine(models.Model):
 
     def _return_stock_limit(self):
         self.ensure_one()
+        if self.header_id.sync_state:
+            return self.native_requested_stock_qty
         return self.native_stock_qty
 
     @api.model_create_multi
