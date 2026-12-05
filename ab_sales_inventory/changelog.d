@@ -1,3 +1,15 @@
+93bf87077 | emadco88 | 2026-12-05 | ab_sales_inventory/ FIX huge online queries for balance
+- Switched catalog search to scoped local stock snapshots.
+
+Current changes before commit:
+- Accept a reasoned shortage on Submit or Retry when stock is unknown. Allocate no unverified batches and retain the outstanding quantity for reconciliation.
+
+Files changed:
+- ab_sales_inventory/models/allocation.py
+- ab_sales_inventory/models/pos.py
+- ab_sales_inventory/models/sale.py
+- ab_sales_inventory/changelog.d
+
 488361bf3 | emadco88 | 2026-12-05 | ab_sales_inventory/ UPD Track shortage confirmations and guard returns and cancellations
 
 Current changes before commit:

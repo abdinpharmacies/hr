@@ -444,8 +444,10 @@ class NativeSaleLine(models.Model):
 
     def _write_shortage_evidence(self, **changes):
         self.ensure_one()
-        assert changes.keys() <= {'issues', 'issue_pending'}
+        assert changes.keys() <= {'issues', 'issue_pending', 'central'}
         record = self.sudo().with_context(self.header_id._submission_records().env.context)
+        if changes.get('central') and record.stock_evidence_json.get('central') not in (None, False, changes['central']):
+            raise AccessError(_('Stock allocations are managed by native approval.'))
         return super(NativeSaleLine, record).write({
             'stock_evidence_json': dict(record.stock_evidence_json, **changes)})
 

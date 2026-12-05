@@ -2,10 +2,6 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 
 
-class StockConfirmationRequired(ValidationError):
-    """No authorized stock evidence for one or more lines of a branch draft."""
-
-
 class SalesStockAllocation(models.Model):
     _name = 'ab_sales_stock_allocation'
     _description = 'Sales Stock Allocation'
@@ -55,13 +51,6 @@ class SalesStockAllocation(models.Model):
         plans = []
         offline = self.env['ab_sales_inventory']._offline_stock(
             sale.store_id, sale.line_ids.product_id, persist=True) if sale.sync_state else {}
-        if sale.sync_state:
-            unknown = sale.line_ids.product_id.filtered(lambda p: not p.is_service and not offline[p.id][0])
-            if unknown:
-                raise StockConfirmationRequired(_(
-                    "Pending stock confirmation for %s. Retry this order when stock is available.",
-                    ", ".join(p.display_name or p.code or str(p.id) for p in unknown),
-                ))
         for line in sale.line_ids.sorted('id'):
             service = bool(line.product_id.is_service)
             if service:
@@ -115,12 +104,12 @@ class SalesStockAllocation(models.Model):
         missing = []
         for plan in plans:
             line = plan['line']
-            if not plan['shortage'] or plan.get('facts') == {}:
+            if not plan['shortage']:
                 continue
             if not line.unavailable_reason or (
                     line.unavailable_reason == 'other'
                     and not (line.unavailable_reason_other or '').strip()):
-                missing.append(line.product_id.display_name)
+                missing.append(line.product_id.display_name or line.product_id.code or str(line.product_id.id))
         if missing:
             raise ValidationError(_(
                 "Products sold without matching stock require a reason. If reason is 'Other', details are required:\n%s"
@@ -153,7 +142,8 @@ class SalesStockAllocation(models.Model):
                 line._set_native_stock_snapshot(plan, allocations)
                 line.sudo().write({'stock_evidence_json': {
                     'basis': 'service' if plan['service'] else 'snapshot' if facts else 'unknown',
-                    'central': facts.get('central'), 'at': facts.get('at'), 'revision': facts.get('revision'), 'requested': plan['qty'],
+                    'central': facts.get('central') or (not plan['service'] and self.env['ab_sales_inventory']._known_stock_central()),
+                    'at': facts.get('at'), 'revision': facts.get('revision'), 'requested': plan['qty'],
                     'uncovered': plan['shortage'], 'allocations': allocations}})
             return self.browse()
         raise AccessError(_('This store is unavailable for native sales.'))

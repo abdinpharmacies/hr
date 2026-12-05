@@ -4,7 +4,6 @@ import uuid
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
-from .allocation import StockConfirmationRequired
 
 
 class NativeSalesPOS(models.TransientModel):
@@ -144,13 +143,7 @@ class NativeSalesPOS(models.TransientModel):
         if not header.native_backend:
             return super()._pos_submit_response(header, apply_submit=apply_submit)
         if apply_submit:
-            try:
-                return header.action_submit(request_token=header.pos_client_token)
-            except StockConfirmationRequired as error:
-                if not self.env.context.get('_ab_sales_submission_ui_v1'):
-                    raise
-                header._write_submission_state({'push_message': str(error), 'submission_phase': 'idle'})
-                return dict(self._pos_submission_payload(header), awaiting_stock=True)
+            return header.action_submit(request_token=header.pos_client_token)
         header._validate_native_approval()
         return header._native_approval_result()
 
