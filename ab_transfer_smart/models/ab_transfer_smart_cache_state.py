@@ -35,9 +35,8 @@ class AbTransferSmartCacheState(models.Model):
             if not any(user.has_group(group) for group in groups):
                 raise AccessError(_("You are not allowed to manage Smart Transfer snapshots."))
         stores.check_access("read")
-        for store in stores:
-            if "company_id" in store._fields and store.company_id and store.company_id not in self.env.companies:
-                raise AccessError(_("The branch is outside your allowed companies."))
+        if not self.env.is_system() and stores - user.inventory_store_ids:
+            raise AccessError(_("This branch is not assigned to you."))
 
     @api.model
     def _lock_branches(self, stores, initialize=False):

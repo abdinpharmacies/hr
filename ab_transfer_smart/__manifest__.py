@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 {
     "name": "AB Transfer Smart",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.1",
     "summary": "Smart automatic transfer calculation for AB transfers",
     "category": "Inventory",
     "depends": [
         "ab_transfer",
+        "ab_inventory",
         "ab_sales",
         "ab_eplus_connect",
         "report_xlsx",

@@ -1,5 +1,18 @@
 Current changes before commit:
 
+- Use assigned inventory stores for Smart Transfer snapshot access.
+
+Files changed:
+- ab_transfer_smart/__manifest__.py
+- ab_transfer_smart/changelog.d
+- ab_transfer_smart/i18n/ar.po
+- ab_transfer_smart/i18n/ar_001.po
+- ab_transfer_smart/models/ab_transfer_smart_cache_state.py
+
+Recent commit: 0687472d3 | emadco88 | 2026-11-11 | NEW INIT from dev-central19
+
+Previous recorded changes:
+
 - Remove an obsolete product action view that blocks product upgrades.
 
 Files changed:

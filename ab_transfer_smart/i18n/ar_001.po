@@ -2373,3 +2373,9 @@ msgstr "غير مسموح لك بإدارة لقطات التحويل الذكي
 #: code:addons/ab_transfer_smart/models/ab_transfer_smart_wizard.py:0
 msgid "Complete the calculation warnings for branch %s and retry generation."
 msgstr "أكمل معالجة تحذيرات الحساب لفرع %s ثم أعد محاولة إنشاء التحويلات."
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_smart_cache_state.py:0
+msgid "This branch is not assigned to you."
+msgstr "هذا الفرع غير مخصص لك."
