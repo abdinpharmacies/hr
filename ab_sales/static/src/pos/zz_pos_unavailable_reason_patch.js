@@ -40,7 +40,7 @@ if (PosAction) {
         },
 
         _lineStockShortfall(line, bill) {
-            if (line.is_service || !line.available_prices?.length) return 0;
+            if (line.is_service || line.stock_unknown || !line.available_prices?.length) return 0;
             const badge = line.available_prices.find(row => this._sameSalePrice(line.sell_price, row.price));
             const available = badge ? this._availableSaleQty(line, badge, bill) : 0;
             // Inventory is posted to eight decimal places in the reference unit.

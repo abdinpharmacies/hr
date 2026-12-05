@@ -1,13 +1,14 @@
 {
     'name': 'Abdin Sales',
-    'version': '19.0.2.0.0',
+    'version': '19.0.3.0.0',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'application': True,
     'depends': ['base', 'ab_customer', 'ab_contract', 'ab_product', 'ab_store',
-                'abdin_et', 'ab_widgets', 'ab_hr'],
+                'abdin_et', 'ab_widgets', 'ab_hr', 'ab_product_source', 'ab_odoo_connect'],
     'data': [
         'data/ir_cron.xml',
+        'data/offline_sales.xml',
         'data/pos_draft_limit.xml',
         'data/pos_draft_cleanup.xml',
         'security/groups_sales.xml',

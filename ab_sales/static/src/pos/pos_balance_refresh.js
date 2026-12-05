@@ -69,6 +69,7 @@ export async function refreshPosBalances(orm, rows, storeId, productKey, isCurre
             continue;
         }
         const metadata = balances?.[row[productKey]];
+        row.stock_unknown = metadata?.stock_unknown === true;
         const wasUnavailable = row.pos_balance_unavailable;
         if (Number.isFinite(metadata?.balance)) {
             row.pos_balance = metadata.balance;

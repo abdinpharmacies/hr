@@ -1,5 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <template id="branch_store_totals">
+        <div t-foreach="products" t-as="product">
+            <strong t-out="product.display_name"/>
+            <p t-if="not rows.get(product.id)">Stock not verified</p>
+            <table t-else="" class="table table-sm">
+                <thead><tr><th>Store</th><th>Balance</th><th>Last Sync</th></tr></thead>
+                <tbody><tr t-foreach="rows[product.id]" t-as="item">
+                    <td t-out="item[0].name"/><td t-out="item[1]"/><td t-out="item[2]"/>
+                </tr></tbody>
+            </table>
+        </div>
+    </template>
     <template id="product_store_balance_html">
         <div class="o_ab_sales_balance_html" style="max-height: 70vh; overflow: auto;">
             <t t-if="offline_mode">

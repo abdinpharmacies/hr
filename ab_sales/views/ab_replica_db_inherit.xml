@@ -8,6 +8,10 @@
             <field name="arch" type="xml">
                 <xpath expr="//field[@name='allowed_sales_store_ids']/ancestor::group[1]" position="after">
                     <notebook>
+                        <page string="Offline Sales" groups="base.group_system">
+                            <button name="action_sync_sales_reports" type="object"
+                                    string="Send pending sales reports" class="btn-primary"/>
+                        </page>
                         <page string="Invoice Exclusions"
                               name="invoice_exclusions">
                             <div class="alert alert-info" role="alert">

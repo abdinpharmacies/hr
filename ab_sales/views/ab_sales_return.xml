@@ -27,6 +27,7 @@
                         <button name="action_retry_return" type="object" string="Retry" class="btn-warning"
                                 invisible="status not in ('unknown', 'rejected')"/>
                         <field name="status" widget="statusbar" statusbar_visible="prepending,pending,unknown,rejected,saved"/>
+                        <field name="sync_state" widget="badge" invisible="not sync_state"/>
                         <!--
                                                 <button name="action_set_pending"
                                                         type="object"

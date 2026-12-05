@@ -11,6 +11,7 @@
                                 invisible="status not in ('prepending', 'unknown', 'rejected')"/>
                         <field name="submission_phase" invisible="True"/>
                         <field name="status" widget="statusbar" statusbar_visible="prepending,pending,saved"/>
+                        <field name="sync_state" widget="badge" invisible="not sync_state"/>
                         <button name="action_open_sales_return"
                                 type="object"
                                 string="Return"

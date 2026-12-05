@@ -1710,8 +1710,8 @@ class AbSalesPosAction extends Component {
 
     _defaultPosUiSettings() {
         return {
-            productHasBalanceOnly: true,
-            productHasPosBalanceOnly: true,
+            productHasBalanceOnly: false,
+            productHasPosBalanceOnly: false,
             productColumnPercent: POS_PRODUCT_COL_DEFAULT,
         };
     }

@@ -36,3 +36,5 @@ from . import ab_sales_header_backend
 from . import ab_sales_return_backend
 from . import ab_sales_inventory_backend
 from . import ab_sales_per_day_backend
+from . import offline_inventory
+from . import offline_sales

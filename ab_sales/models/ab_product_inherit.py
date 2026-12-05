@@ -321,6 +321,14 @@ class Product(models.Model):
         if not product_serials:
             return ""
 
+        cache = self.env['ab_sales_inventory']
+        if cache._offline_enabled():
+            self.env['ab_sales_header'].check_access('read')
+            products = self.search([('eplus_serial', 'in', product_serials)])
+            rows = cache._offline_fetch(products, chain=True)
+            return self.env['ir.qweb']._render('ab_sales.branch_store_totals', {
+                'products': products, 'rows': rows})
+
         stores = self.env['ab_store'].sudo().search([('allow_sale', '=', True)])
         store_eplus_serials = ','.join(map(str, stores.mapped('eplus_serial')))
 

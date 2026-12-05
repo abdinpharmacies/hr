@@ -17,8 +17,8 @@ class AbSalesPosSettingsDialog extends Component {
     setup() {
         const settings = this.props.settings || {};
         this.state = useState({
-            productHasBalanceOnly: settings.productHasBalanceOnly !== false,
-            productHasPosBalanceOnly: settings.productHasPosBalanceOnly !== false,
+            productHasBalanceOnly: settings.productHasBalanceOnly === true,
+            productHasPosBalanceOnly: settings.productHasPosBalanceOnly === true,
             enableProductSearchKeyboardMapping: settings.enableProductSearchKeyboardMapping !== false,
             enableAbMany2oneKeyboardMapping: settings.enableAbMany2oneKeyboardMapping !== false,
             saving: false,
