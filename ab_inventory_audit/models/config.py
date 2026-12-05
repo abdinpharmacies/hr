@@ -8,7 +8,7 @@ class AuditConfig(models.Model):
     _rec_name = 'store_id'
 
     store_id = fields.Many2one('ab_store', required=True, ondelete='restrict')
-    company_id = fields.Many2one(related='store_id.company_id', store=True)
+    company_id = fields.Many2one('res.company', required=True, readonly=True, default=lambda self: self.env.company)
     date_from = fields.Date(required=True, default=fields.Date.today)
     date_to = fields.Date()
     inventory_account_id = fields.Many2one('ab_accounting_account_guide', required=True, ondelete='restrict')

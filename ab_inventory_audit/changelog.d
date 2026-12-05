@@ -1,5 +1,17 @@
 Current changes before commit:
 
+- Use explicit branch assignments for inventory audits. Preserve the accounting company on each audit and configuration, and match them by store, company and date.
+
+Files changed:
+- ab_inventory_audit/__manifest__.py
+- ab_inventory_audit/changelog.d
+- ab_inventory_audit/models/audit.py
+- ab_inventory_audit/models/config.py
+
+Recent commit: 0687472d3 | emadco88 | 2026-11-11 | NEW INIT from dev-central19
+
+Previous recorded changes:
+
 - Count and value stock in canonical reference units, including fractional quantities.
 
 Files changed:

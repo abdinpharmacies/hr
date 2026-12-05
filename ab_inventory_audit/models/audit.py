@@ -18,7 +18,7 @@ class Audit(models.Model):
     name = fields.Char(required=True, default=lambda self: _('New Audit'))
     active = fields.Boolean(default=True)
     store_id = fields.Many2one('ab_store', required=True, index=True, ondelete='restrict')
-    company_id = fields.Many2one(related='store_id.company_id', store=True, index=True)
+    company_id = fields.Many2one('res.company', required=True, readonly=True, default=lambda self: self.env.company, index=True)
     scope = fields.Selection([('full', 'Full Branch'), ('partial', 'Selected Products')], required=True, default='partial')
     product_ids = fields.Many2many('ab_product', string='Selected Products')
     team_ids = fields.Many2many('res.users', string='Counters')
@@ -93,8 +93,8 @@ class Audit(models.Model):
     @api.model
     def _check_branch(self, store):
         store = store.exists()
-        if not store or store.company_id not in self.env.companies:
-            raise AccessError(_('Select a branch in an allowed company.'))
+        if not store:
+            raise AccessError(_('This branch is not assigned to you.'))
         if not self.env.user.has_group('base.group_system') and store not in self.env.user.inventory_store_ids:
             raise AccessError(_('This branch is not assigned to you.'))
         return store
@@ -324,7 +324,7 @@ class Audit(models.Model):
                 raise ValidationError(_('Resolve active count attempts before approval.'))
             today = fields.Date.context_today(self)
             configs = self.env['ab_inventory_audit_config'].search([
-                ('store_id', '=', self.store_id.id), ('date_from', '<=', today),
+                ('store_id', '=', self.store_id.id), ('company_id', '=', self.company_id.id), ('date_from', '<=', today),
                 '|', ('date_to', '=', False), ('date_to', '>=', today)], order='date_from desc, id desc')
             if not configs:
                 raise ValidationError(_('Configure audit accounting for this branch and date.'))
