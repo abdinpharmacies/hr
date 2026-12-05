@@ -1,137 +1,184 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <odoo>
-    <data>
-        <record id="ab_sales_header_rule_crud_not_saved" model="ir.rule">
-            <field name="name">Sales Header: CRUD not saved</field>
-            <field name="model_id" ref="model_ab_sales_header"/>
-            <field name="domain_force">[('status', 'not in', ['saved', 'pending', 'cancelled'])]</field>
-            <field name="groups" eval="[(4, ref('ab_sales.group_ab_sales_manager'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-        </record>
-
-        <record id="ab_sales_header_rule_ro_saved" model="ir.rule">
-            <field name="name">Sales Header: Readonly saved</field>
-            <field name="model_id" ref="model_ab_sales_header"/>
-            <field name="domain_force">[('status', 'in', ['saved', 'pending', 'cancelled'])]</field>
-            <field name="groups" eval="[(4, ref('ab_sales.group_ab_sales_manager'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="False"/>
-            <field name="perm_create" eval="False"/>
-            <field name="perm_unlink" eval="False"/>
-        </record>
-
-        <record id="ab_sales_line_rule_crud_not_saved" model="ir.rule">
-            <field name="name">Sales Line: CRUD not saved</field>
-            <field name="model_id" ref="model_ab_sales_line"/>
-            <field name="domain_force">[('header_id.status', 'not in', ['saved', 'pending', 'cancelled'])]</field>
-            <field name="groups" eval="[(4, ref('ab_sales.group_ab_sales_manager'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-        </record>
-
-        <record id="ab_sales_line_rule_ro_saved" model="ir.rule">
-            <field name="name">Sales Line: Readonly saved</field>
-            <field name="model_id" ref="model_ab_sales_line"/>
-            <field name="domain_force">[('header_id.status', 'in', ['saved', 'pending', 'cancelled'])]</field>
-            <field name="groups" eval="[(4, ref('ab_sales.group_ab_sales_manager'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="False"/>
-            <field name="perm_create" eval="False"/>
-            <field name="perm_unlink" eval="False"/>
-        </record>
-
-        <record id="ab_sales_header_rule_crud_not_saved_user" model="ir.rule">
-            <field name="name">Sales Header: CRUD not saved (user)</field>
-            <field name="model_id" ref="model_ab_sales_header"/>
-            <field name="domain_force">[('status', 'not in', ['saved', 'pending', 'cancelled'])]</field>
-            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-        </record>
-
-        <record id="ab_sales_header_rule_ro_saved_user" model="ir.rule">
-            <field name="name">Sales Header: Readonly saved (user)</field>
-            <field name="model_id" ref="model_ab_sales_header"/>
-            <field name="domain_force">[('status', 'in', ['saved', 'pending', 'cancelled'])]</field>
-            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="False"/>
-            <field name="perm_create" eval="False"/>
-            <field name="perm_unlink" eval="False"/>
-        </record>
-
-        <record id="ab_sales_line_rule_crud_not_saved_user" model="ir.rule">
-            <field name="name">Sales Line: CRUD not saved (user)</field>
-            <field name="model_id" ref="model_ab_sales_line"/>
-            <field name="domain_force">[('header_id.status', 'not in', ['saved', 'pending', 'cancelled'])]</field>
-            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-        </record>
-
-        <record id="ab_sales_line_rule_ro_saved_user" model="ir.rule">
-            <field name="name">Sales Line: Readonly saved (user)</field>
-            <field name="model_id" ref="model_ab_sales_line"/>
-            <field name="domain_force">[('header_id.status', 'in', ['saved', 'pending', 'cancelled'])]</field>
-            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="False"/>
-            <field name="perm_create" eval="False"/>
-            <field name="perm_unlink" eval="False"/>
-        </record>
-
-        <record id="ab_sales_pos_settings_rule_user_own" model="ir.rule">
-            <field name="name">POS Settings: user own records</field>
-            <field name="model_id" ref="model_ab_sales_pos_settings"/>
-            <field name="domain_force">[('user_id', '=', user.id)]</field>
-            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="False"/>
-        </record>
-
-        <record id="ab_sales_pos_settings_rule_system_all" model="ir.rule">
-            <field name="name">POS Settings: system full access</field>
-            <field name="model_id" ref="model_ab_sales_pos_settings"/>
-            <field name="domain_force">[(1, '=', 1)]</field>
-            <field name="groups" eval="[(4, ref('base.group_system'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-        </record>
-
-        <record id="ab_sales_pos_draft_cache_rule_user_own" model="ir.rule">
-            <field name="name">POS Draft Cache: user own records</field>
-            <field name="model_id" ref="model_ab_sales_pos_draft_cache"/>
-            <field name="domain_force">[('user_id', '=', user.id)]</field>
-            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="False"/>
-        </record>
-
-        <record id="ab_sales_pos_draft_cache_rule_system_all" model="ir.rule">
-            <field name="name">POS Draft Cache: system full access</field>
-            <field name="model_id" ref="model_ab_sales_pos_draft_cache"/>
-            <field name="domain_force">[(1, '=', 1)]</field>
-            <field name="groups" eval="[(4, ref('base.group_system'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="True"/>
-            <field name="perm_unlink" eval="True"/>
-        </record>
-
-    </data>
+    <record id="rule_ab_sales_header_store" model="ir.rule">
+        <field name="name">ab_sales_header: assigned stores</field>
+        <field name="model_id" ref="model_ab_sales_header"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales.group_ab_sales_manager') else [('store_id', 'in', user.inventory_store_ids.ids)]</field>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_header_writer_store" model="ir.rule">
+        <field name="name">ab_sales_header: writer stores</field>
+        <field name="model_id" ref="model_ab_sales_header"/>
+        <field name="domain_force">[('store_id', 'in', user.inventory_store_ids.ids)] if user.has_group('ab_inventory.group_inventory_writer') else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_line_store" model="ir.rule">
+        <field name="name">ab_sales_line: assigned stores</field>
+        <field name="model_id" ref="model_ab_sales_line"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales.group_ab_sales_manager') else [('header_id.store_id', 'in', user.inventory_store_ids.ids)]</field>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_line_writer_store" model="ir.rule">
+        <field name="name">ab_sales_line: writer stores</field>
+        <field name="model_id" ref="model_ab_sales_line"/>
+        <field name="domain_force">[('header_id.store_id', 'in', user.inventory_store_ids.ids)] if user.has_group('ab_inventory.group_inventory_writer') else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_return_header_store" model="ir.rule">
+        <field name="name">ab_sales_return_header: assigned stores</field>
+        <field name="model_id" ref="model_ab_sales_return_header"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales.group_ab_sales_manager') else [('store_id', 'in', user.inventory_store_ids.ids)]</field>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_return_header_writer_store" model="ir.rule">
+        <field name="name">ab_sales_return_header: writer stores</field>
+        <field name="model_id" ref="model_ab_sales_return_header"/>
+        <field name="domain_force">[('store_id', 'in', user.inventory_store_ids.ids)] if user.has_group('ab_inventory.group_inventory_writer') else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_return_line_store" model="ir.rule">
+        <field name="name">ab_sales_return_line: assigned stores</field>
+        <field name="model_id" ref="model_ab_sales_return_line"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales.group_ab_sales_manager') else [('header_id.store_id', 'in', user.inventory_store_ids.ids)]</field>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_return_line_writer_store" model="ir.rule">
+        <field name="name">ab_sales_return_line: writer stores</field>
+        <field name="model_id" ref="model_ab_sales_return_line"/>
+        <field name="domain_force">[('header_id.store_id', 'in', user.inventory_store_ids.ids)] if user.has_group('ab_inventory.group_inventory_writer') else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="rule_ab_product_priced_store" model="ir.rule">
+        <field name="name">ab_product_priced: assigned stores</field>
+        <field name="model_id" ref="model_ab_product_priced"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales.group_ab_sales_manager') else [('store_id', 'in', user.inventory_store_ids.ids)]</field>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_ab_product_priced_writer_store" model="ir.rule">
+        <field name="name">ab_product_priced: writer stores</field>
+        <field name="model_id" ref="model_ab_product_priced"/>
+        <field name="domain_force">[('store_id', 'in', user.inventory_store_ids.ids)] if user.has_group('ab_inventory.group_inventory_writer') else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_inventory_store" model="ir.rule">
+        <field name="name">ab_sales_inventory: assigned stores</field>
+        <field name="model_id" ref="model_ab_sales_inventory"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales.group_ab_sales_manager') else [('store_id', 'in', user.inventory_store_ids.ids)]</field>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_inventory_writer_store" model="ir.rule">
+        <field name="name">ab_sales_inventory: writer stores</field>
+        <field name="model_id" ref="model_ab_sales_inventory"/>
+        <field name="domain_force">[('store_id', 'in', user.inventory_store_ids.ids)] if user.has_group('ab_inventory.group_inventory_writer') else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_per_day_store" model="ir.rule">
+        <field name="name">ab_sales_per_day: assigned stores</field>
+        <field name="model_id" ref="model_ab_sales_per_day"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales.group_ab_sales_manager') else [('store_id', 'in', user.inventory_store_ids.ids)]</field>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_per_day_writer_store" model="ir.rule">
+        <field name="name">ab_sales_per_day: writer stores</field>
+        <field name="model_id" ref="model_ab_sales_per_day"/>
+        <field name="domain_force">[('store_id', 'in', user.inventory_store_ids.ids)] if user.has_group('ab_inventory.group_inventory_writer') else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_per_day_sync_state_store" model="ir.rule">
+        <field name="name">ab_sales_per_day_sync_state: assigned stores</field>
+        <field name="model_id" ref="model_ab_sales_per_day_sync_state"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales.group_ab_sales_manager') else [('store_id', 'in', user.inventory_store_ids.ids)]</field>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_per_day_sync_state_writer_store" model="ir.rule">
+        <field name="name">ab_sales_per_day_sync_state: writer stores</field>
+        <field name="model_id" ref="model_ab_sales_per_day_sync_state"/>
+        <field name="domain_force">[('store_id', 'in', user.inventory_store_ids.ids)] if user.has_group('ab_inventory.group_inventory_writer') else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="rule_ab_product_rank_store" model="ir.rule">
+        <field name="name">ab_product_rank: assigned stores</field>
+        <field name="model_id" ref="model_ab_product_rank"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales.group_ab_sales_manager') else [('store_id', 'in', user.inventory_store_ids.ids)]</field>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_ab_product_rank_writer_store" model="ir.rule">
+        <field name="name">ab_product_rank: writer stores</field>
+        <field name="model_id" ref="model_ab_product_rank"/>
+        <field name="domain_force">[('store_id', 'in', user.inventory_store_ids.ids)] if user.has_group('ab_inventory.group_inventory_writer') else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_pos_settings_store" model="ir.rule">
+        <field name="name">ab_sales_pos_settings: assigned stores</field>
+        <field name="model_id" ref="model_ab_sales_pos_settings"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else [('store_id', 'in', user.inventory_store_ids.ids)] if user.has_group('ab_inventory.group_inventory_writer') else [('store_id', 'in', user.inventory_store_ids.ids), ('user_id.login', '=', user.login)]</field>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_pos_settings_writer_store" model="ir.rule">
+        <field name="name">ab_sales_pos_settings: writer stores</field>
+        <field name="model_id" ref="model_ab_sales_pos_settings"/>
+        <field name="domain_force">[('store_id', 'in', user.inventory_store_ids.ids)] if user.has_group('ab_inventory.group_inventory_writer') else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_pos_draft_cache_store" model="ir.rule">
+        <field name="name">ab_sales_pos_draft_cache: assigned stores</field>
+        <field name="model_id" ref="model_ab_sales_pos_draft_cache"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else [('store_id', 'in', user.inventory_store_ids.ids)] if user.has_group('ab_inventory.group_inventory_writer') else [('store_id', 'in', user.inventory_store_ids.ids), ('user_id.login', '=', user.login)]</field>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_pos_draft_cache_writer_store" model="ir.rule">
+        <field name="name">ab_sales_pos_draft_cache: writer stores</field>
+        <field name="model_id" ref="model_ab_sales_pos_draft_cache"/>
+        <field name="domain_force">[('store_id', 'in', user.inventory_store_ids.ids)] if user.has_group('ab_inventory.group_inventory_writer') else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_pos_replication_turn_store" model="ir.rule">
+        <field name="name">ab_sales_pos_replication_turn: assigned stores</field>
+        <field name="model_id" ref="model_ab_sales_pos_replication_turn"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else [('store_id', 'in', user.inventory_store_ids.ids)] if user.has_group('ab_inventory.group_inventory_writer') else [('store_id', 'in', user.inventory_store_ids.ids), ('user_id.login', '=', user.login)]</field>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_ab_sales_pos_replication_turn_writer_store" model="ir.rule">
+        <field name="name">ab_sales_pos_replication_turn: writer stores</field>
+        <field name="model_id" ref="model_ab_sales_pos_replication_turn"/>
+        <field name="domain_force">[('store_id', 'in', user.inventory_store_ids.ids)] if user.has_group('ab_inventory.group_inventory_writer') else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="rule_ab_printer_store" model="ir.rule">
+        <field name="name">ab_printer: assigned stores</field>
+        <field name="model_id" ref="model_ab_printer"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales.group_ab_sales_manager') else [('store_id', 'in', user.inventory_store_ids.ids)]</field>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_ab_printer_writer_store" model="ir.rule">
+        <field name="name">ab_printer: writer stores</field>
+        <field name="model_id" ref="model_ab_printer"/>
+        <field name="domain_force">[('store_id', 'in', user.inventory_store_ids.ids)] if user.has_group('ab_inventory.group_inventory_writer') else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
 </odoo>

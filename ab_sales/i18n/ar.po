@@ -75,6 +75,7 @@ msgstr "العرض"
 #: code:addons/ab_sales/models/ab_sales_ui_api_bill_wizard_inherit.py:0
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__is_delivery
 msgid "Delivery"
 msgstr "توصيل"
 
@@ -187,6 +188,8 @@ msgstr "قبل الإرسال"
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_header__status__pending
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_per_day_sync_state_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
 msgid "Pending"
 msgstr "قيد الانتظار"
 #. module: ab_sales
@@ -196,6 +199,8 @@ msgstr "قيد الانتظار"
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_header__status__saved
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
 msgid "Saved"
 msgstr "محفوظ"
 #. module: ab_sales
@@ -359,6 +364,8 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__state
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__status
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_per_day_sync_state_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
 msgid "Status"
 msgstr "الحالة"
 #. module: ab_sales
@@ -1035,6 +1042,14 @@ msgstr "إنشاء"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__store_id
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_inventory_view_search
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_per_day_view_search
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__store_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__store_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__store_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__store_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__store_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__store_id
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
 msgid "Store"
 msgstr "الفرع"
 
@@ -1440,6 +1455,16 @@ msgstr "توجد مسودة محفوظة بالفعل بنفس رمز الفات
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_pos_draft_cache__state__active
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_printer_view_search
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_product_metadata_view_search
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__active
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__active
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__active
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__active
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__active
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__active
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__active
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__active
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__active
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__active
 msgid "Active"
 msgstr "نشطة"
 
@@ -1671,6 +1696,7 @@ msgstr "تاريخ الإنشاء"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_ui_api__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__display_name
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__display_name
 msgid "Display Name"
 msgstr "اسم العرض"
 
@@ -1701,6 +1727,7 @@ msgstr "اسم العرض"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_ui_api__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__id
 msgid "ID"
 msgstr "المعرّف"
 
@@ -1819,3 +1846,1093 @@ msgstr "علامات تسعير الأصناف"
 #: code:addons/ab_sales/static/src/pos/zz_pos_unavailable_reason_patch.js:0
 msgid "Stock or pricing changed. Review the bill and submit again."
 msgstr "تغيّر الرصيد أو سعر البيع. راجع الفاتورة ثم أعد إرسالها."
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_printer_positive_source_key
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_product_priced_positive_source_key
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_product_rank_positive_source_key
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_header_positive_source_key
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_inventory_positive_source_key
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_line_positive_source_key
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_mirror_mixin_positive_source_key
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_per_day_positive_source_key
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_per_day_sync_state_positive_source_key
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_draft_cache_positive_source_key
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_replication_turn_positive_source_key
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_settings_positive_source_key
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_return_header_positive_source_key
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_return_line_positive_source_key
+msgid "A mirror requires a positive source database and record ID."
+msgstr "يجب أن يكون معرّف قاعدة البيانات المصدر ومعرّف السجل رقمين موجبين."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/ab_sales_mirror_models.py:0
+msgid "A mirror's source, store and parent cannot change."
+msgstr "لا يمكن تغيير مصدر السجل المتزامن أو فرعه أو سجله الرئيسي."
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_mirror_mixin
+msgid "AB Sales Reporting Mirror Mixin"
+msgstr "خليط مرآة تقارير مبيعات عبدين"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__employee_id
+msgid "Actual Salesperson"
+msgstr "مندوب البيع الفعلي"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Address"
+msgstr "العنوان"
+
+#. module: ab_sales
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_printer__source_operation__archive
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_product_priced__source_operation__archive
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_product_rank__source_operation__archive
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__source_operation__archive
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_inventory__source_operation__archive
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_line__source_operation__archive
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_mirror_mixin__source_operation__archive
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_per_day__source_operation__archive
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_per_day_sync_state__source_operation__archive
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_pos_draft_cache__source_operation__archive
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_pos_replication_turn__source_operation__archive
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_pos_settings__source_operation__archive
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_header__source_operation__archive
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_line__source_operation__archive
+msgid "Archive"
+msgstr "أرشفة"
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/ab_sales_mirror_models.py:0
+msgid "Archive synchronized sales records instead of deleting them."
+msgstr "أرشف سجلات المبيعات المتزامنة بدلاً من حذفها."
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_line_view_search
+msgid "Archived"
+msgstr "مؤرشفة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__available_prices
+msgid "Available Prices"
+msgstr "الأسعار المتاحة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__balance
+msgid "Balance"
+msgstr "الرصيد"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__bill_customer_address
+msgid "Bill Customer Address"
+msgstr "عنوان عميل الفاتورة"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Bill Customer Data"
+msgstr "بيانات عميل الفاتورة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__bill_customer_name
+msgid "Bill Customer Name"
+msgstr "اسم عميل الفاتورة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__bill_customer_phone
+msgid "Bill Customer Phone"
+msgstr "هاتف عميل الفاتورة"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.ab_sales_header_action
+#: model:ir.ui.menu,name:ab_sales.ab_sales_header_menu
+#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_pos_draft_cache_sync_form
+msgid "Bills"
+msgstr "الفواتير"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__bills_json
+msgid "Bills JSON"
+msgstr "فواتير JSON"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_printer
+msgid "Branch Printer Configuration Mirror"
+msgstr "مرآة إعدادات طابعات الفرع"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_product_priced
+msgid "Branch Product Priced Mirror"
+msgstr "مرآة تسعير المنتج للفرع"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_product_rank
+msgid "Branch Product Ranking Mirror"
+msgstr "مرآة ترتيب المنتجات للفرع"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_header
+msgid "Branch Sales Header Mirror"
+msgstr "مرآة رأس مبيعات الفرع"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_inventory
+msgid "Branch Sales Inventory Mirror"
+msgstr "مرآة مخزون المبيعات للفرع"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_line
+msgid "Branch Sales Line Mirror"
+msgstr "مرآة سطر مبيعات الفرع"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_pos_draft_cache
+msgid "Branch Sales POS Draft Cache Mirror"
+msgstr "مرآة مسودات نقطة بيع المبيعات للفرع"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_pos_replication_turn
+msgid "Branch Sales POS Replication Turn Mirror"
+msgstr "مرآة دور تكرار نقطة بيع المبيعات للفرع"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_pos_settings
+msgid "Branch Sales POS Settings Mirror"
+msgstr "مرآة إعدادات نقطة بيع المبيعات للفرع"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_per_day
+msgid "Branch Sales Per Day Mirror"
+msgstr "مرآة مبيعات اليوم للفرع"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_per_day_sync_state
+msgid "Branch Sales Per Day Sync State Mirror"
+msgstr "مرآة حالة مزامنة مبيعات اليوم للفرع"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_return_header
+msgid "Branch Sales Return Header Mirror"
+msgstr "مرآة رأس مرتجع مبيعات الفرع"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_return_line
+msgid "Branch Sales Return Line Mirror"
+msgstr "مرآة سطر مرتجع مبيعات الفرع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__cache_key
+msgid "Cache Key"
+msgstr "مفتاح التخزين المؤقت"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__is_closed
+msgid "Closed"
+msgstr "مغلقة"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.config_sub_menu
+msgid "Configurations"
+msgstr "الإعدادات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__cost
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__cost
+msgid "Cost"
+msgstr "التكلفة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__cron_id
+msgid "Cron"
+msgstr "مهمة مجدولة"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Current Customer"
+msgstr "العميل الحالي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__customer_insurance_name
+msgid "Customer Insurance Name"
+msgstr "اسم تأمين العميل"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__customer_insurance_number
+msgid "Customer Insurance Number"
+msgstr "رقم تأمين العميل"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__customer_phone
+msgid "Customer Phone"
+msgstr "هاتف العميل"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__db_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__db_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__db_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__db_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__db_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__db_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__db_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__db_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__db_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__db_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__db_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__db_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__db_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__db_serial
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_line_view_search
+msgid "DB Serial"
+msgstr "مسلسل قاعدة البيانات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__is_default
+msgid "Default"
+msgstr "افتراضي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__default_price
+msgid "Default Price"
+msgstr "السعر الافتراضي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__employee_delivery_id
+msgid "Delivery Employee"
+msgstr "موظف التوصيل"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__description
+msgid "Description"
+msgstr "الوصف"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__itm_eplus_id
+msgid "E-Plus Item ID"
+msgstr "معرف الصنف في إي بلس"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__employee_scope_key
+msgid "Employee Scope Key"
+msgstr "مفتاح نطاق الموظف"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__error_message
+#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_per_day_sync_state_sync_form
+msgid "Error"
+msgstr "خطأ"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__event_uuid
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__event_uuid
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__event_uuid
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__event_uuid
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__event_uuid
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__event_uuid
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__event_uuid
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__event_uuid
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__event_uuid
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__event_uuid
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__event_uuid
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__event_uuid
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__event_uuid
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__event_uuid
+msgid "Event UUID"
+msgstr "معرف الحدث"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__extra_feed_lines
+msgid "Extra Feed Lines"
+msgstr "أسطر تغذية إضافية"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__f_transaction_id
+msgid "F-Transaction ID"
+msgstr "معرف الحركة المالية"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__finished_at
+msgid "Finished At"
+msgstr "وقت الانتهاء"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__payload_json
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__payload_json
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__payload_json
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__payload_json
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__payload_json
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__payload_json
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__payload_json
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__payload_json
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__payload_json
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__payload_json
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__payload_json
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__payload_json
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__payload_json
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__payload_json
+msgid "Full Source Payload"
+msgstr "حمولة المصدر الكاملة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__header_id
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_search
+msgid "Header"
+msgstr "الرأس"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__ip
+msgid "IP / Host"
+msgstr "IP / المضيف"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__inventory_json
+msgid "Inventory JSON"
+msgstr "بيانات المخزون JSON"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_line_sync_form
+msgid "Inventory Snapshot"
+msgstr "لقطة المخزون"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__invoice_address
+msgid "Invoice Address"
+msgstr "عنوان الفاتورة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__origin_header_id
+msgid "Invoice Number"
+msgstr "رقم الفاتورة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__itm_nexist
+msgid "Item Does Not Exist"
+msgstr "الصنف غير موجود"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__last_manual_run_at
+msgid "Last Manual Run At"
+msgstr "وقت آخر تشغيل يدوي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__last_order_date
+msgid "Last Order Date"
+msgstr "تاريخ آخر طلب"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__line_count
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__line_count
+msgid "Line Count"
+msgstr "عدد السطور"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__line_value
+msgid "Line Value"
+msgstr "قيمة السطر"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__line_ids
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
+msgid "Lines"
+msgstr "السطور"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__max_returnable_qty
+msgid "Max Returnable"
+msgstr "أقصى كمية مرتجعة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__max_returnable_source
+msgid "Max Returnable (Source)"
+msgstr "أقصى كمية مرتجعة (المصدر)"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_line_view_search
+msgid "Missing Item"
+msgstr "صنف غير موجود"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_search
+msgid "Missing Stock"
+msgstr "مخزون غير متوفر"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__name
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Name"
+msgstr "الاسم"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__net_amount
+msgid "Net Amount"
+msgstr "صافي القيمة"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "New Customer"
+msgstr "عميل جديد"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__new_customer_address
+msgid "New Customer Address"
+msgstr "عنوان العميل الجديد"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__new_customer_name
+msgid "New Customer Name"
+msgstr "اسم العميل الجديد"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__new_customer_phone
+msgid "New Customer Phone"
+msgstr "هاتف العميل الجديد"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__notes
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__notes
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__notes
+#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_product_priced_sync_form
+msgid "Notes"
+msgstr "ملاحظات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__order_count
+msgid "Order Count"
+msgstr "عدد الطلبات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__sale_line_id
+msgid "Original Line"
+msgstr "السطر الأصلي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__unavailable_reason_other
+msgid "Other Reason"
+msgstr "سبب آخر"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__pos_client_token
+msgid "POS Client Token"
+msgstr "رمز عميل نقطة البيع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__paper_size
+msgid "Paper Size"
+msgstr "حجم الورق"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__period_days
+msgid "Period Days"
+msgstr "أيام الفترة"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Phone"
+msgstr "الهاتف"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__port
+msgid "Port"
+msgstr "المنفذ"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
+msgid "Pre-Pending"
+msgstr "قبل الانتظار"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__price
+msgid "Price"
+msgstr "السعر"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__is_priced
+msgid "Priced"
+msgstr "مسعر"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__printer_name
+msgid "Printer / Share Name"
+msgstr "اسم الطابعة / المشاركة"
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_printer_uniq_branch_source
+msgid ""
+"Printer configuration mirror must be unique per branch and source record."
+msgstr "يجب أن تكون مرآة إعدادات الطابعات فريدة لكل فرع وسجل مصدر."
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.ab_printer_action
+#: model:ir.ui.menu,name:ab_sales.ab_printer_menu
+msgid "Printers"
+msgstr "الطابعات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__product_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__product_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__product_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__product_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__product_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__product_id
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_line_view_search
+msgid "Product"
+msgstr "الصنف"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__product_code
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__product_code
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__product_code
+msgid "Product Code"
+msgstr "كود الصنف"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__product_eplus_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__product_eplus_serial
+msgid "Product ePlus Serial"
+msgstr "مسلسل المنتج في إي بلس"
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_product_priced_uniq_branch_source
+msgid "Product priced mirror must be unique per branch and source record."
+msgstr "يجب أن تكون مرآة تسعير المنتج فريدة لكل فرع وسجل مصدر."
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_product_rank_uniq_branch_source
+msgid "Product ranking mirror must be unique per branch and source record."
+msgstr "يجب أن تكون مرآة ترتيب المنتجات فريدة لكل فرع وسجل مصدر."
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__products_not_exist
+msgid "Products Not Exist"
+msgstr "أصناف غير موجودة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__protocol
+msgid "Protocol"
+msgstr "البروتوكول"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+msgid "Push Error"
+msgstr "خطأ الإرسال"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__push_state
+msgid "Push State"
+msgstr "حالة الإرسال"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__qty_str
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__qty_str
+msgid "Qty"
+msgstr "الكمية"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__qty_to_return
+msgid "Qty to Return"
+msgstr "الكمية المطلوب إرجاعها"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__qty
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__qty
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Quantity"
+msgstr "الكمية"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__rank_scope
+msgid "Rank Scope"
+msgstr "نطاق الترتيب"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_per_day_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_product_priced_sync_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_product_rank_sync_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_line_sync_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_per_day_sync_state_sync_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_pos_draft_cache_sync_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_pos_replication_turn_sync_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_pos_settings_sync_form
+msgid "Raw Payload"
+msgstr "الحمولة الخام"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_printer_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_inventory_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_line_view_form
+msgid "Reporting Details"
+msgstr "تفاصيل التقارير"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.ab_sales_reports_menu
+msgid "Reports"
+msgstr "التقارير"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__header_id
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_line_view_search
+msgid "Return Header"
+msgstr "رأس المرتجع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__line_ids
+msgid "Return Lines"
+msgstr "سطور المرتجع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__rows_synced
+msgid "Rows Synced"
+msgstr "الصفوف المتزامنة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__sale_date
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__sale_date
+msgid "Sale Date"
+msgstr "تاريخ البيع"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_menu_root
+msgid "Sales"
+msgstr "المبيعات"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Sales Detail"
+msgstr "تفاصيل البيع"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.ab_sales_line_action
+#: model:ir.ui.menu,name:ab_sales.menu_ab_sales_line_sync
+msgid "Sales Details"
+msgstr "تفاصيل المبيعات"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.ab_sales_inventory_action
+#: model:ir.ui.menu,name:ab_sales.ab_sales_inventory_menu
+msgid "Sales Inventory"
+msgstr "مخزون المبيعات"
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_draft_cache_uniq_branch_source
+msgid ""
+"Sales POS draft cache mirror must be unique per branch and source record."
+msgstr "يجب أن تكون مرآة مسودات نقطة بيع المبيعات فريدة لكل فرع وسجل مصدر."
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_replication_turn_uniq_branch_source
+msgid ""
+"Sales POS replication turn mirror must be unique per branch and source "
+"record."
+msgstr "يجب أن تكون مرآة دور تكرار نقطة بيع المبيعات فريدة لكل فرع وسجل مصدر."
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_settings_uniq_branch_source
+msgid "Sales POS settings mirror must be unique per branch and source record."
+msgstr "يجب أن تكون مرآة إعدادات نقطة بيع المبيعات فريدة لكل فرع وسجل مصدر."
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.ab_sales_per_day_action
+#: model:ir.ui.menu,name:ab_sales.ab_sales_per_day_menu
+msgid "Sales Per Day"
+msgstr "المبيعات اليومية"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.ab_sales_per_day_action_state_sync
+#: model:ir.ui.menu,name:ab_sales.ab_sales_per_day_menu_state_sync
+msgid "Sales Per Day Sync States"
+msgstr "حالات مزامنة المبيعات اليومية"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__sales_qty
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_per_day_view_list
+msgid "Sales Quantity"
+msgstr "كمية المبيعات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__sales_return_id
+msgid "Sales Return ID"
+msgstr "معرف مرتجع المبيعات"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.ab_sales_return_line_action
+#: model:ir.ui.menu,name:ab_sales.ab_sales_return_line_menu
+msgid "Sales Return Lines"
+msgstr "بنود مرتجعات المبيعات"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.ab_sales_return_header_action
+#: model:ir.ui.menu,name:ab_sales.ab_sales_return_header_menu
+msgid "Sales Returns"
+msgstr "مرتجعات المبيعات"
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_header_uniq_branch_source
+msgid "Sales header mirror must be unique per branch and source record."
+msgstr "يجب أن تكون مرآة رأس المبيعات فريدة لكل فرع وسجل مصدر."
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_inventory_uniq_branch_source
+msgid "Sales inventory mirror must be unique per branch and source record."
+msgstr "يجب أن تكون مرآة مخزون المبيعات فريدة لكل فرع وسجل مصدر."
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_line_uniq_branch_source
+msgid "Sales line mirror must be unique per branch and source record."
+msgstr "يجب أن تكون مرآة سطر المبيعات فريدة لكل فرع وسجل مصدر."
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_per_day_uniq_branch_source
+msgid "Sales per day mirror must be unique per branch and source record."
+msgstr "يجب أن تكون مرآة مبيعات اليوم فريدة لكل فرع وسجل مصدر."
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_per_day_sync_state_uniq_branch_source
+msgid ""
+"Sales per day sync state mirror must be unique per branch and source record."
+msgstr "يجب أن تكون مرآة حالة مزامنة مبيعات اليوم فريدة لكل فرع وسجل مصدر."
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_return_header_uniq_branch_source
+msgid ""
+"Sales return header mirror must be unique per branch and source record."
+msgstr "يجب أن تكون مرآة رأس مرتجع المبيعات فريدة لكل فرع وسجل مصدر."
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_return_line_uniq_branch_source
+msgid "Sales return line mirror must be unique per branch and source record."
+msgstr "يجب أن تكون مرآة سطر مرتجع المبيعات فريدة لكل فرع وسجل مصدر."
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__score
+msgid "Score"
+msgstr "النقاط"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__selected_id
+msgid "Selected ID"
+msgstr "المعرف المحدد"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__sell_price
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__sell_price
+msgid "Sell Price"
+msgstr "سعر البيع"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_pos_settings_sync_form
+msgid "Settings"
+msgstr "الإعدادات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__settings_json
+msgid "Settings JSON"
+msgstr "إعدادات JSON"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__settings_version
+msgid "Settings Version"
+msgstr "إصدار الإعدادات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__qty_sold
+msgid "Sold Qty"
+msgstr "الكمية المباعة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__qty_sold_source
+msgid "Sold Qty (Source)"
+msgstr "الكمية المباعة (المصدر)"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Source"
+msgstr "المصدر"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__source_operation
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__source_operation
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__source_operation
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__source_operation
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__source_operation
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__source_operation
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__source_operation
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__source_operation
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__source_operation
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__source_operation
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__source_operation
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__source_operation
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__source_operation
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__source_operation
+msgid "Source Operation"
+msgstr "عملية المصدر"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__rec_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__rec_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__rec_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__rec_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__rec_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__rec_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__rec_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__rec_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__rec_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__rec_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__rec_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__rec_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__rec_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__rec_id
+msgid "Source Record ID"
+msgstr "معرف سجل المصدر"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__source_revision
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__source_revision
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__source_revision
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__source_revision
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__source_revision
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__source_revision
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__source_revision
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__source_revision
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__source_revision
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__source_revision
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__source_revision
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__source_revision
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__source_revision
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__source_revision
+msgid "Source Revision"
+msgstr "مراجعة المصدر"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__sync_at
+msgid "Source Synced At"
+msgstr "وقت مزامنة المصدر"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__source_itm_unit
+msgid "Source Unit"
+msgstr "وحدة المصدر"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__source_uom_factor
+msgid "Source UoM Factor"
+msgstr "معامل وحدة قياس المصدر"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__source_write_date
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__source_write_date
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__source_write_date
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__source_write_date
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__source_write_date
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__source_write_date
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__source_write_date
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__source_write_date
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__source_write_date
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__source_write_date
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__source_write_date
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__source_write_date
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__source_write_date
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__source_write_date
+msgid "Source Write Date"
+msgstr "تاريخ كتابة المصدر"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__started_at
+msgid "Started At"
+msgstr "وقت البدء"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_line_sync_form
+msgid "Stock Availability"
+msgstr "توفر المخزون"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__sto_eplus_serial
+msgid "Store ePlus Serial"
+msgstr "مسلسل الفرع في إي بلس"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__price_subtotal
+msgid "Subtotal"
+msgstr "الإجمالي الفرعي"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.action_ab_sales_pos_draft_cache_sync
+#: model:ir.ui.menu,name:ab_sales.menu_ab_sales_pos_draft_cache_sync
+msgid "Synced POS Draft Caches"
+msgstr "مسودات نقطة البيع المتزامنة"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.action_ab_sales_pos_replication_turn_sync
+#: model:ir.ui.menu,name:ab_sales.menu_ab_sales_pos_replication_turn_sync
+msgid "Synced POS Replication Turns"
+msgstr "أدوار تكرار نقطة البيع المتزامنة"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.action_ab_sales_pos_settings_sync
+#: model:ir.ui.menu,name:ab_sales.menu_ab_sales_pos_settings_sync
+msgid "Synced POS Settings"
+msgstr "إعدادات نقطة البيع المتزامنة"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.action_ab_product_priced_sync
+#: model:ir.ui.menu,name:ab_sales.menu_ab_product_priced_sync
+msgid "Synced Product Priced Flags"
+msgstr "علامات تسعير المنتج المتزامنة"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.action_ab_product_rank_sync
+#: model:ir.ui.menu,name:ab_sales.menu_ab_product_rank_sync
+msgid "Synced Product Rankings"
+msgstr "ترتيبات المنتجات المتزامنة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__synced_at
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__synced_at
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__synced_at
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__synced_at
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__synced_at
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__synced_at
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__synced_at
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__synced_at
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__synced_at
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__synced_at
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__synced_at
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__synced_at
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__synced_at
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__synced_at
+msgid "Synchronized At"
+msgstr "تمت المزامنة في"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__target_sell_price
+msgid "Target Sell Price"
+msgstr "سعر البيع المستهدف"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__price_tax
+msgid "Tax"
+msgstr "الضريبة"
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/ab_sales_mirror_models.py:0
+msgid "The line and header must have the same source database."
+msgstr "يجب أن ينتمي البند والمستند إلى قاعدة البيانات المصدر نفسها."
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__balance
+msgid "Total Balance"
+msgstr "إجمالي الرصيد"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__total_net_amount
+msgid "Total Net Amount"
+msgstr "إجمالي الصافي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__total_price
+msgid "Total Price"
+msgstr "إجمالي السعر"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__total_return_qty
+msgid "Total Qty"
+msgstr "إجمالي الكمية"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__qty_total
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__total_qty
+msgid "Total Quantity"
+msgstr "إجمالي الكمية"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__total_sales_net
+msgid "Total Sales Net"
+msgstr "صافي المبيعات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__total_return_value
+msgid "Total Value"
+msgstr "إجمالي القيمة"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Totals"
+msgstr "الإجماليات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__unavailable_reason
+msgid "Unavailable Reason"
+msgstr "سبب عدم التوفر"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__uom_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__uom_id
+msgid "UoM"
+msgstr "وحدة القياس"
+
+#. module: ab_sales
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_printer__source_operation__upsert
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_product_priced__source_operation__upsert
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_product_rank__source_operation__upsert
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__source_operation__upsert
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_inventory__source_operation__upsert
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_line__source_operation__upsert
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_mirror_mixin__source_operation__upsert
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_per_day__source_operation__upsert
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_per_day_sync_state__source_operation__upsert
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_pos_draft_cache__source_operation__upsert
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_pos_replication_turn__source_operation__upsert
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_pos_settings__source_operation__upsert
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_header__source_operation__upsert
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_line__source_operation__upsert
+msgid "Upsert"
+msgstr "إضافة أو تحديث"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__username
+msgid "Username"
+msgstr "اسم المستخدم"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__c_id
+msgid "c_id"
+msgstr "c_id"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__eplus_serial
+msgid "ePlus Serial"
+msgstr "مسلسل إي بلس"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__item_unit1_unit2
+msgid "itm_unit1_unit2"
+msgstr "itm_unit1_unit2"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__item_unit1_unit3
+msgid "itm_unit1_unit3"
+msgstr "itm_unit1_unit3"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__std_id
+msgid "std_id"
+msgstr "std_id"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__sth_id
+msgid "sth_id"
+msgstr "sth_id"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__sto_id
+msgid "sto_id"
+msgstr "sto_id"
