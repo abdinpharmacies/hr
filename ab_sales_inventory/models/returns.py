@@ -166,6 +166,8 @@ class NativeReturn(models.Model):
         self.check_access('read')
         origin = self.native_origin_id
         origin.lock_for_update(allow_referencing=True)
+        if any((line.stock_evidence_json or {}).get('issue_pending') for line in self.line_ids.native_origin_line_id.sudo()):
+            raise ValidationError(_('Check the pending stock issue before returning this line.'))
         self.lock_for_update(allow_referencing=True)
         self.invalidate_recordset()
         if self.native_posted:

@@ -1,3 +1,15 @@
+1f307a119 | emadco88 | 2026-12-05 | ab_sales_inventory/ FIX lock
+
+Current changes before commit:
+- Preserve approved sale evidence while recording shortage confirmations. Guard cancellation and returns against unresolved online stock issues.
+
+Files changed:
+- ab_sales_inventory/models/sale.py
+- ab_sales_inventory/models/returns.py
+- ab_sales_inventory/i18n/ar.po
+- ab_sales_inventory/i18n/ar_001.po
+- ab_sales_inventory/changelog.d
+
 0cffd9a72 | emadco88 | 2026-12-05 | ab_sales_inventory/ FIX sales on broken connection with central (sell whatever happens rule)
 
 Current changes before commit:

@@ -1478,3 +1478,17 @@ msgstr ""
 #: code:addons/ab_sales_inventory/models/allocation.py:0
 msgid "Pending stock confirmation for %s. Retry this order when stock is available."
 msgstr "بانتظار تأكيد مخزون الأصناف التالية: %s. أعد محاولة إرسال الطلب عند توفر المخزون."
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/sale.py:0
+msgid ""
+"A stock issue has been requested for this invoice. Review the issue before "
+"reversing stock."
+msgstr "طُلب صرف مخزون لهذه الفاتورة. راجع عملية الصرف قبل عكس حركة المخزون."
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/returns.py:0
+msgid "Check the pending stock issue before returning this line."
+msgstr "تحقق من طلب صرف المخزون المعلّق قبل إرجاع هذا الصنف."

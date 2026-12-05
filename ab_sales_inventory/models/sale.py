@@ -324,6 +324,9 @@ class NativeSale(models.Model):
             return {'id': self.id, 'invoice_number': 'N-%s' % self.id, 'status': self.status}
         if not self.native_backend or self.status != 'pending':
             raise ValidationError(_('Only pending native invoices can be cancelled.'))
+        if any((line.stock_evidence_json or {}).get('issues') or (line.stock_evidence_json or {}).get('issue_pending')
+               for line in self.line_ids.sudo()):
+            raise ValidationError(_('A stock issue has been requested for this invoice. Review the issue before reversing stock.'))
         self.store_id._lock_stock_scope()
         allocations = self.env['ab_sales_stock_allocation'].sudo().search([
             ('sale_line_id.header_id', '=', self.id),
@@ -438,6 +441,13 @@ class NativeSaleLine(models.Model):
         if self.header_id.sync_state:
             return self.native_requested_stock_qty
         return self.native_stock_qty
+
+    def _write_shortage_evidence(self, **changes):
+        self.ensure_one()
+        assert changes.keys() <= {'issues', 'issue_pending'}
+        record = self.sudo().with_context(self.header_id._submission_records().env.context)
+        return super(NativeSaleLine, record).write({
+            'stock_evidence_json': dict(record.stock_evidence_json, **changes)})
 
     @api.model_create_multi
     def create(self, vals_list):
