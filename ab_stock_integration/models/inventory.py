@@ -18,13 +18,6 @@ class InventoryProcess(models.AbstractModel):
             raise ValidationError(_("Native inventory requires the converted stock ledger and product units."))
 
     @api.model
-    def _check_store(self, store_id):
-        store = super()._check_store(store_id)
-        if (not self.env.context.get('ab_sales_branch_scope')
-                and store.company_id not in self.env.companies):
-            raise AccessError(_('The store must belong to an allowed company.'))
-        return store
-
     @api.model
     def _lock_stores(self, store_ids):
         stores = self.env['ab_store'].browse(sorted(set(store_ids)))._check_integration_scope()
@@ -38,7 +31,6 @@ class StockIntegrationLock(models.Model):
     _description = 'Local Stock Posting Lock'
 
     store_id = fields.Many2one('ab_store', required=True, readonly=True, ondelete='restrict')
-    company_id = fields.Many2one(related='store_id.company_id', store=True)
     revision = fields.Integer(readonly=True)
     _store_unique = models.Constraint('UNIQUE(store_id)', 'A store can have only one local stock lock.')
 
