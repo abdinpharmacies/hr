@@ -12,6 +12,8 @@ class ShiftSettlement(models.Model):
         drawer = self.env['ab_sales_cash_drawer']._for_store(store)
         if not drawer:
             return super()._settle_transaction(sale, return_header)
+        if drawer.company_id != sale.company_id:
+            raise AccessError(_('The drawer and invoice must belong to the same company.'))
         token = self.env.context.get('native_cashier_session_token')
         session = drawer._session(token)
         sale.check_access('read')

@@ -1323,3 +1323,9 @@ msgstr "المعالج"
 #~ msgstr ""
 #~ "أعدّ الخزينة وطرق الدفع أولاً. يتطلب تفعيل هذا الدرج استلام الوردية النقدية "
 #~ "قبل إرسال فواتير البيع."
+
+#. module: ab_sales_cash_shift
+#. odoo-python
+#: code:addons/ab_sales_cash_shift/models/integration.py:0
+msgid "The drawer and invoice must belong to the same company."
+msgstr "يجب أن يكون درج النقدية والفاتورة تابعين لنفس الشركة."

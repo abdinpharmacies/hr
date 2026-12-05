@@ -82,7 +82,7 @@ class CashTreasury(models.Model):
     code = fields.Char(required=True)
     active = fields.Boolean(default=True)
     store_id = fields.Many2one('ab_store', required=True, ondelete='restrict')
-    company_id = fields.Many2one(related='store_id.company_id', store=True)
+    company_id = fields.Many2one('res.company', required=True, readonly=True, default=lambda self: self.env.company)
     receiver_id = fields.Many2one('ab_hr_employee', string='Receiving Employee', required=True, ondelete='restrict')
     _code_unique = models.Constraint('UNIQUE(store_id, code)', 'Treasury codes must be unique within a branch.')
 
@@ -116,7 +116,7 @@ class CashDrawer(models.Model):
     _rec_name = 'store_id'
 
     store_id = fields.Many2one('ab_store', required=True, ondelete='restrict')
-    company_id = fields.Many2one(related='store_id.company_id', store=True)
+    company_id = fields.Many2one('res.company', required=True, readonly=True, default=lambda self: self.env.company)
     currency_id = fields.Many2one(related='company_id.currency_id')
     active = fields.Boolean(default=True)
     enabled = fields.Boolean(default=False)
@@ -127,7 +127,8 @@ class CashDrawer(models.Model):
     @api.constrains('store_id', 'treasury_id', 'method_ids', 'enabled')
     def _validate_configuration(self):
         for drawer in self:
-            if drawer.treasury_id.store_id != drawer.store_id or not drawer.treasury_id.active:
+            if (drawer.treasury_id.store_id != drawer.store_id or drawer.treasury_id.company_id != drawer.company_id
+                    or not drawer.treasury_id.active):
                 raise ValidationError(_('Choose an active treasury in the drawer branch.'))
             if not drawer.method_ids or any(method.company_id != drawer.company_id or not method.active for method in drawer.method_ids):
                 raise ValidationError(_('Choose active payment methods in the drawer company.'))

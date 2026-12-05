@@ -1,5 +1,19 @@
 Current changes before commit:
 
+- Preserve the treasury and drawer accounting company independently of the branch. Check drawer, treasury and invoice company consistency before handling cash.
+
+Files changed:
+- ab_sales_cash_shift/__manifest__.py
+- ab_sales_cash_shift/changelog.d
+- ab_sales_cash_shift/i18n/ar.po
+- ab_sales_cash_shift/i18n/ar_001.po
+- ab_sales_cash_shift/models/cash_shift.py
+- ab_sales_cash_shift/models/integration.py
+
+Recent commit: 0687472d3 | emadco88 | 2026-11-11 | NEW INIT from dev-central19
+
+Previous recorded changes:
+
 - Keep the original Cashier client action as the single operational screen and retain the old Shift Cashier action XML ID as an inactive compatibility alias.
 - Replace scheduled, acceptance-gated shifts with one employee-owned active wallet per branch, created with a zero opening balance by the first authorized collection when needed.
 - Close wallets by splitting counted cash between treasury delivery and the next cashier opening, while recording non-blocking shortages or surpluses and independent receipt confirmations.
