@@ -10,6 +10,7 @@ import tempfile
 from collections import Counter
 from contextlib import closing, contextmanager
 from functools import lru_cache
+from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
 
 import psycopg2
@@ -19,14 +20,8 @@ from psycopg2.extras import execute_values
 
 SCRIPT = Path(__file__).resolve()
 CACHE = SCRIPT.with_name(".odoo_table_migrate.cache.json")
-# Reviewed model -> (owning module, table, owned relation tables).
-MODELS = {
-    "ab_replica_db": ("ab_store", "ab_replica_db", {"ab_replica_db_store_rel"}),
-    "ab_employee_access": ("ab_employee_access", "ab_employee_access", {"ab_sales_hr_profile_store_rel"}),
-}
 # A business key is usable only when unique on BOTH sides. Otherwise require a shared XML ID.
 KEYS = {"res_users": "login", "ab_hr_employee": "accid", "ab_costcenter": "code", "ab_store": "code"}
-MODEL_NAMES = {"res_users": "res.users", "res_company": "res.company"}
 FORMAT = "odoo19-master-tables/1"
 BATCH = 500
 I = sql.Identifier
@@ -82,11 +77,10 @@ def settings():
     old = cache.get(mode, {})
     user = ask("PostgreSQL peer user", old.get("user", "odoo19"))
     db = ask("Database", old.get("db", ""))
-    names = ask("Models (space-separated)", old.get("models", " ".join(MODELS))).split()
+    names = ask("Models (space-separated)", old.get("models", "")).split()
     path = Path(ask("JSON file", old.get("json", "master_tables.json"))).expanduser().resolve()
     require(path not in (SCRIPT, CACHE) and path.suffix.lower() == ".json", "Choose a distinct .json file.")
-    require(names and len(set(names)) == len(names) and set(names) <= MODELS.keys(),
-            "Supported models: " + " ".join(MODELS))
+    require(names and len(set(names)) == len(names), "Enter one or more distinct Odoo model names.")
     require(db and user, "Database and peer user are required.")
     cache[mode] = dict(user=user, db=db, models=" ".join(names), json=str(path))
     with atomic_file(CACHE) as out:
@@ -101,51 +95,68 @@ def inspect(cur, models):
     require(version.startswith("19.0."), "Expected an Odoo 19 database.")
     tables = {}
     for model in models:
-        module, main, expected_links = MODELS[model]
-        require(scalar(cur, """SELECT EXISTS(SELECT FROM ir_module_module WHERE name=%s AND state='installed')
-                         AND EXISTS(SELECT FROM ir_model WHERE model=%s)""", (module, model)), f"Install {module} first.")
+        require(scalar(cur, "SELECT EXISTS(SELECT FROM ir_model WHERE model=%s)", (model,)),
+                f"Model {model} is not registered in this database.")
+        main = model.replace(".", "_")
+        require(model_name(cur, main) == model, f"Ambiguous table mapping for {model}.")
+        require(scalar(cur, """SELECT EXISTS(SELECT FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+                               WHERE n.nspname='public' AND c.relname=%s AND c.relkind='r')""", (main,)),
+                f"{model}: no ordinary table public.{main}; check for a custom _table or SQL view.")
+        physical = {r[0] for r in query(cur, """SELECT attname FROM pg_attribute WHERE attrelid=to_regclass(%s)
+                                              AND attnum>0 AND NOT attisdropped""", ("public." + main,))}
+        require("id" in physical, f"{model}: table has no id column.")
         fields = query(cur, """SELECT name,ttype,relation,relation_table,column1,column2,company_dependent
                                FROM ir_model_fields WHERE model=%s AND store ORDER BY name""", (model,))
         require(fields, f"No stored fields for {model}.")
         relations = {}
         foreign = {}
         for name, kind, target, link, left, right, dependent in fields:
-            require(not dependent and kind not in ("reference", "many2one_reference", "one2many", "binary"),
+            require(not dependent and kind not in ("reference", "many2one_reference"),
                     f"Unsupported dependent or externally stored field: {model}.{name}")
             if kind == "many2many":
-                require(link in expected_links and left != right, f"Unreviewed relation: {model}.{name}")
+                require(link and left and right and left != right and target, f"Incomplete relation metadata: {model}.{name}")
                 relations[link] = {left: main, right: target.replace(".", "_")}
             elif kind == "many2one":
                 foreign[name] = target.replace(".", "_")
-        require(relations.keys() == expected_links, f"Relation metadata differs for {model}.")
         for table, refs in [(main, foreign), *relations.items()]:
             cols = query(cur, """SELECT attname,format_type(atttypid,atttypmod),attnotnull,attgenerated,attidentity
                                   FROM pg_attribute WHERE attrelid=to_regclass(%s) AND attnum>0 AND NOT attisdropped
                                   ORDER BY attname""", ("public." + table,))
-            require(cols and all(not gen and not identity and re.fullmatch(
-                r"integer|bigint|boolean|text|character varying(?:\(\d+\))?|date|timestamp without time zone|"
-                r"double precision|real|numeric(?:\(\d+,\d+\))?|jsonb", typ)
-                for _, typ, _, gen, identity in cols), f"Unsupported or missing columns in {table}.")
+            require(cols, f"Missing table: {table}")
+            for col, typ, _, gen, ident in cols:
+                require(not gen and not ident and re.fullmatch(
+                    r"integer|bigint|boolean|text|bytea|character varying(?:\(\d+\))?|date|timestamp without time zone|"
+                    r"double precision|real|numeric(?:\(\d+,\d+\))?|jsonb", typ), f"Unsupported column: {table}.{col} ({typ}).")
             fks = query(cur, """SELECT a.attname,p.relname,n.nspname,b.attname,cardinality(c.conkey)
                 FROM pg_constraint c JOIN pg_class p ON p.oid=c.confrelid
                 JOIN pg_namespace n ON n.oid=p.relnamespace
                 JOIN pg_attribute a ON a.attrelid=c.conrelid AND a.attnum=c.conkey[1]
                 JOIN pg_attribute b ON b.attrelid=p.oid AND b.attnum=c.confkey[1]
                 WHERE c.conrelid=to_regclass(%s) AND c.contype='f'""", ("public." + table,))
-            require(all(ns == "public" and key == "id" and width == 1 for _, _, ns, key, width in fks)
-                    and {col: dest for col, dest, *_ in fks} == refs, f"Foreign keys differ from Odoo metadata: {table}")
+            for col, dest, ns, key, width in fks:
+                require(ns == "public" and key == "id" and width == 1 and refs.get(col) == dest,
+                        f"{table}.{col}: database references {ns}.{dest}.{key}; registry expects {refs.get(col)}.")
+            missing = refs.keys() - {r[0] for r in fks}
+            require(not missing, f"{table}: missing foreign key for {sorted(missing)}.")
             require(table == main or {r[0] for r in cols} == refs.keys(), f"Unsupported link columns: {table}")
             if table == main:
-                require({r[0] for r in cols} == {f[0] for f in fields if f[1] != "many2many"},
-                        f"Stored Odoo fields and database columns differ: {table}. Review the schema first.")
+                expected = {f[0] for f in fields if f[1] not in ("many2many", "one2many") and
+                            (f[1] != "binary" or f[0] in physical)}
+                require(physical == expected, f"{table}: unmatched registry fields or columns: {sorted(physical ^ expected)}")
             require(not scalar(cur, "SELECT EXISTS(SELECT FROM pg_trigger WHERE tgrelid=to_regclass(%s) AND NOT tgisinternal)",
                                ("public." + table,)), f"Review custom triggers on {table} first.")
-            tables[table] = dict(columns={name: [typ, nn] for name, typ, nn, _, _ in cols}, refs=refs, model=model)
+            spec = dict(columns={name: [typ, nn] for name, typ, nn, _, _ in cols}, refs=refs, model=model)
+            if table in tables:
+                require(table != main and tables[table]["refs"] == refs, f"Conflicting registry mappings for {table}.")
+            else:
+                tables[table] = spec
     return version, tables
 
 
-def model_name(table):
-    return MODEL_NAMES.get(table, table)
+def model_name(cur, table):
+    matches = query(cur, "SELECT model FROM ir_model WHERE replace(model,'.','_')=%s", (table,))
+    require(len(matches) == 1, f"No unambiguous registered model for table {table}.")
+    return matches[0][0]
 
 
 def xml_ids(cur, model, pk):
@@ -154,7 +165,7 @@ def xml_ids(cur, model, pk):
 
 
 def identity(cur, table, pk):
-    ids = xml_ids(cur, model_name(table), pk)
+    ids = xml_ids(cur, model_name(cur, table), pk)
     if ids:
         return ["xmlid", list(ids[0][:2])]
     key = KEYS.get(table)
@@ -169,12 +180,17 @@ def resolve(cur, table, key, value):
     if key == "xmlid":
         ids = query(cur, Q("""SELECT t.id FROM {} t JOIN ir_model_data d ON d.res_id=t.id
                                WHERE d.model=%s AND d.module=%s AND d.name=%s""").format(I(table)),
-                    (model_name(table), *json.loads(value)))
+                    (model_name(cur, table), *json.loads(value)))
     else:
         require(key == KEYS.get(table), f"Unexpected reference key for {table}.")
         ids = query(cur, Q("SELECT id FROM {} WHERE {}=%s LIMIT 2").format(I(table), I(key)), (json.loads(value),))
     require(len(ids) == 1, f"Missing or ambiguous {table}.{key} reference.")
     return ids[0][0]
+
+
+def staging(table):
+    # PostgreSQL truncates identifiers at 63 bytes; keep staging names distinct.
+    return "stage_" + hashlib.sha256(table.encode()).hexdigest()[:32]
 
 
 def counts(cur, tables):
@@ -190,12 +206,12 @@ def pull(conn, cur, db, models, path):
     version, tables = inspect(cur, models)
     sizes = counts(cur, tables)
     preview(tables, sizes)
-    require(not scalar(cur, "SELECT EXISTS(SELECT FROM ir_attachment WHERE res_model=ANY(%s))", (models,)),
-            "Selected records have attachments; a separate attachment migration is required.")
-    for model in models:
-        children = query(cur, """SELECT name,relation,relation_field FROM ir_model_fields
-                                 WHERE model=%s AND ttype='one2many'""", (model,))
-        require(not children, f"Review dependent child fields before exporting {model}: {[r[0] for r in children]}")
+    attached = query(cur, "SELECT DISTINCT res_model,res_field FROM ir_attachment WHERE res_model=ANY(%s)", (models,))
+    require(not attached, f"Separate attachment migration required for: {attached}")
+    children = query(cur, """SELECT model,name,relation FROM ir_model_fields WHERE model=ANY(%s)
+                          AND ttype='one2many' AND NOT (relation=ANY(%s)) ORDER BY model,name""", (models, models))
+    for parent, field, child in children:
+        print(f"  {parent}.{field}: child records in {child} are outside this selection.")
     if path.exists():
         require(ask(f"Replace {path}? Type REPLACE") == "REPLACE", "Cancelled.")
     header = dict(format=FORMAT, database=db, version=version, models=models, tables=tables, counts=sizes)
@@ -239,18 +255,22 @@ def seq_restart(cur, name, highest, apply):
             cur.execute(Q("ALTER SEQUENCE {} RESTART WITH %s").format(I(name)), (highest + 1,))
 
 
-def sequences(cur, models, apply):
-    for model in models:
-        seq = scalar(cur, """SELECT c.relname FROM pg_class c WHERE c.oid=pg_get_serial_sequence(%s,'id')::regclass""",
-                     ("public." + model,))
-        highest = scalar(cur, Q("SELECT max(id) FROM {}").format(I("stage_" + model)))
+def sequences(cur, tables, apply):
+    for model, spec in tables.items():
+        if "id" not in spec["columns"]:
+            continue
+        found = query(cur, """SELECT c.relname FROM pg_class c WHERE c.oid=pg_get_serial_sequence(%s,'id')::regclass""",
+                      ("public." + model,))
+        require(found, f"{model}.id has no owned record-ID sequence.")
+        seq = found[0][0]
+        highest = scalar(cur, Q("SELECT max(id) FROM {}").format(I(staging(model))))
         seq_restart(cur, seq, highest, apply)
-    if "ab_replica_db" in models:
+    if "ab_replica_db" in tables:
         configs = query(cur, """SELECT id,implementation,number_increment,coalesce(use_date_range,false) FROM ir_sequence
                                 WHERE code='ab_replica_db.db_serial' AND active""")
         require(len(configs) == 1 and configs[0][1:] == ("standard", 1, False),
                 "Expected one standard replica serial sequence without date ranges.")
-        highest = scalar(cur, "SELECT max(db_serial) FROM stage_ab_replica_db")
+        highest = scalar(cur, Q("SELECT max(db_serial) FROM {}").format(I(staging("ab_replica_db"))))
         seq_restart(cur, f"ir_sequence_{configs[0][0]:03d}", highest, apply)
 
 
@@ -263,7 +283,7 @@ def stage(cur, stream, digest, tables, sizes):
     def flush(table):
         if pending[table]:
             execute_values(cur, Q("INSERT INTO {} ({}) VALUES %s").format(
-                I("stage_" + table), Q(",").join(map(I, tables[table]["columns"]))), pending[table])
+                I(staging(table)), Q(",").join(map(I, tables[table]["columns"]))), pending[table])
             pending[table].clear()
         if ids:
             execute_values(cur, "INSERT INTO stage_xmlids VALUES %s", ids)
@@ -273,7 +293,7 @@ def stage(cur, stream, digest, tables, sizes):
                    res_id integer,noupdate boolean,PRIMARY KEY(module,name)) ON COMMIT DROP""")
     for table in tables:
         cur.execute(Q("CREATE TEMP TABLE {} (LIKE {} INCLUDING CONSTRAINTS INCLUDING INDEXES) ON COMMIT DROP")
-                    .format(I("stage_" + table), I(table)))
+                    .format(I(staging(table)), I(table)))
     first = True
     for line in stream:
         if line.startswith('],"sha256":'):
@@ -297,7 +317,7 @@ def stage(cur, stream, digest, tables, sizes):
             except Stop as exc:
                 raise Stop(f"{table}.{c} (source reference ID {row[c]}): {exc}") from None
         for module, name, noupdate in xmlids:
-            require(table in MODELS and isinstance(noupdate, bool), "Invalid record XML ID.")
+            require("id" in spec["columns"] and isinstance(noupdate, bool), "Invalid record XML ID.")
             ids.append((module, name, spec["model"], int(row["id"]), noupdate))
         pending[table].append(tuple(row[c] for c in spec["columns"]))
         seen[table] += 1
@@ -314,7 +334,7 @@ def stage(cur, stream, digest, tables, sizes):
             if dest in tables:
                 require(not scalar(cur, Q("""SELECT EXISTS(SELECT FROM {} s LEFT JOIN {} d ON d.id=s.{}
                             WHERE s.{} IS NOT NULL AND d.id IS NULL)""").format(
-                                I("stage_" + table), I("stage_" + dest), I(col), I(col))),
+                                I(staging(table)), I(staging(dest)), I(col), I(col))),
                         f"Broken internal reference: {table}.{col}")
     require(not scalar(cur, """SELECT EXISTS(SELECT FROM stage_xmlids s JOIN ir_model_data d USING(module,name))"""),
             "An exported XML ID already exists at the destination.")
@@ -328,7 +348,15 @@ def push(cur, db, models, path):
         require(header["format"] == FORMAT and header["models"] == models,
                 "Select the same models as the export, or pull a new subset.")
         version, tables = inspect(cur, models)
-        require(header["version"] == version and header["tables"] == tables, "Odoo version or table schema mismatch.")
+        require(header["version"] == version, f"Odoo version mismatch: export {header['version']}, destination {version}.")
+        exported = header["tables"]
+        require(exported.keys() == tables.keys(), f"Tables differ: {sorted(exported.keys() ^ tables.keys())}")
+        for t, spec in tables.items():
+            for section in ("columns", "refs"):
+                previous = exported[t][section]
+                different = [c for c in previous.keys() | spec[section].keys() if previous.get(c) != spec[section].get(c)]
+                require(not different, f"{t}: incompatible {section}: {sorted(different)}")
+            require(exported[t] == spec, f"Source and destination model mappings differ for {t}.")
         sizes = header["counts"]
         require(sizes.keys() == tables.keys() and all(type(v) is int and v >= 0 for v in sizes.values()),
                 "Invalid table counts.")
@@ -346,11 +374,16 @@ def push(cur, db, models, path):
         require(not scalar(cur, "SELECT EXISTS(SELECT FROM ir_attachment WHERE res_model=ANY(%s))", (models,)),
                 "Destination contains attachments for the selected models.")
         stage(cur, stream, hashlib.sha256(line.encode()), tables, sizes)
-        sequences(cur, models, action == "push")
+        try:
+            order = list(TopologicalSorter({t: (set(spec["refs"].values()) & tables.keys()) - {t}
+                                            for t, spec in tables.items()}).static_order())
+        except CycleError as exc:
+            raise Stop("Cyclic table dependencies: " + " → ".join(exc.args[1])) from None
+        sequences(cur, tables, action == "push")
         if action == "push":
-            for t in sorted(tables, key=lambda t: t not in MODELS):
+            for t in order:
                 columns = Q(",").join(map(I, tables[t]["columns"]))
-                cur.execute(Q("INSERT INTO {} ({}) SELECT {} FROM {}").format(I(t), columns, columns, I("stage_" + t)))
+                cur.execute(Q("INSERT INTO {} ({}) SELECT {} FROM {}").format(I(t), columns, columns, I(staging(t))))
                 require(cur.rowcount == sizes[t], f"Inserted count mismatch for {t}.")
             cur.execute("""INSERT INTO ir_model_data(module,name,model,res_id,noupdate)
                            SELECT module,name,model,res_id,noupdate FROM stage_xmlids""")
