@@ -13,7 +13,7 @@
                         </group>
                         <group>
                             <field name="close_time" readonly="1"/>
-                            <field name="employee_id" required="1"/>
+                            <field name="employee_id" required="1" readonly="context.get('native_cashier_session_token')" force_save="1"/>
                         </group>
                     </group>
 

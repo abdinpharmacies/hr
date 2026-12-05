@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 from odoo import api, fields, models, _
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 PARAM_STR = "?"
 
@@ -31,14 +31,6 @@ class AbSalesCashierCloseWizard(models.TransientModel):
         "ab_hr_employee",
         string="Cashier Employee",
         required=True,
-        domain=lambda self: [
-            "|",
-            ("user_id", "=", self.env.user.id),
-            "&",
-            ("user_id", "!=", False),
-            ("costcenter_id.eplus_serial", "!=", False),
-        ],
-        default=lambda self: self._default_employee_id(),
     )
     line_ids = fields.One2many(
         "ab_sales_cashier_close_wizard_line",
@@ -61,12 +53,21 @@ class AbSalesCashierCloseWizard(models.TransientModel):
             return default
 
     @api.model
-    def _default_employee_id(self):
-        employee = self.env["ab_hr_employee"].sudo().search(
-            [("user_id", "=", self.env.user.id)],
-            limit=1,
-        )
-        return employee.id or False
+    def _close_session_employee(self, store):
+        token = self.env.context.get("native_cashier_session_token")
+        if not token and not self.env["ab_sales_cashier_api"]._cashier_requires_pin_login():
+            return False
+        if not token:
+            raise AccessError(_("Cashier PIN login is required."))
+        session = self.env["ab_sales_backend"]._check_employee_session(store, "allow_cashier_screen", token=token)
+        if not session or session.store_id != store or not session.employee_id:
+            raise AccessError(_("Cashier PIN login is required."))
+        return session.employee_id
+
+    def _check_close_employee(self):
+        employee = self._close_session_employee(self.store_id)
+        if employee and employee != self.employee_id:
+            raise AccessError(_("Cashier PIN login is required."))
 
     @api.model
     def _employee_eplus_id(self, employee):
@@ -88,10 +89,9 @@ class AbSalesCashierCloseWizard(models.TransientModel):
             require_connection=True,
         )
         res["store_id"] = store.id
-        if not res.get("employee_id"):
-            employee_id = self._default_employee_id()
-            if employee_id:
-                res["employee_id"] = employee_id
+        employee = self._close_session_employee(store)
+        if employee:
+            res["employee_id"] = employee.id
 
         wallets = api_model._fetch_store_wallets_from_bconnect(store=store)
         res["line_ids"] = [
@@ -111,6 +111,7 @@ class AbSalesCashierCloseWizard(models.TransientModel):
         api_model = self.env["ab_sales_cashier_api"]
         api_model._require_cashier_access()
 
+        self._check_close_employee()
         if not self.employee_id:
             raise UserError(_("Please select cashier employee."))
 

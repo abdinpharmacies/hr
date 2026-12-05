@@ -72,6 +72,8 @@ msgstr "تسجيل دخول أمين الصندوق بالرقم السري غي
 
 #. module: ab_sales_cashier
 #. odoo-javascript
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/ab_sales_cashier_close_wizard.py:0
 #: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.js:0
 msgid "Cashier PIN login is required."
 msgstr "يلزم تسجيل دخول أمين الصندوق بالرقم السري."

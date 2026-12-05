@@ -197,14 +197,15 @@ class NativeCashCloseWizard(models.TransientModel):
             return super().action_confirm_close()
         store = self.env['ab_sales_backend']._check_store(self.store_id.id, cashier=True)
         token = self.env.context.get('native_cashier_session_token')
-        if not token and 'ab_employee_access_sales_pos_session' in self.env.registry:
+        if token or self.env['ab_sales_cashier_api']._cashier_requires_pin_login():
+            self._check_close_employee()
+        elif 'ab_employee_access_sales_pos_session' in self.env.registry:
             session = self.env['ab_employee_access_sales_pos_session'].sudo().search([
                 ('service_user_id', '=', self.env.uid), ('store_id', '=', store.id),
                 ('employee_id', '=', self.employee_id.id), ('state', '=', 'active')], limit=1)
             if not session or not self.native_cashier_pin or not session._get_pos_profile().check_pos_pin(self.native_cashier_pin):
                 raise AccessError(_('Enter the active cashier employee PIN to record the cash count.'))
-            token = session.session_token
-        self.env['ab_sales_backend']._check_employee_session(store, 'allow_cashier_screen', token=token)
+            self.env['ab_sales_backend']._check_employee_session(store, 'allow_cashier_screen', token=session.session_token)
         if self.user_id != self.env.user or len(self.line_ids) != 1 or self.line_ids.wallet_id != store.id:
             raise AccessError(_('Cashier counts must use the current user and store wallet.'))
         store._lock_stock_scope()
