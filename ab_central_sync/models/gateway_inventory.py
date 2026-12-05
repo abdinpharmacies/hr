@@ -16,7 +16,6 @@ class GatewayCentralAPIKey(models.Model):
                 path = request.httprequest.path.rstrip('/')
                 if (not path.startswith('/json/2/')
                         and path not in {
-                            '/ab_sales_cashier/v1/handover/wallets',
                             '/ab_sales_cashier/v1/handover/prepare',
                             '/ab_sales_cashier/v1/handover/confirm',
                             '/ab_sales_cashier/v1/handover/status',
