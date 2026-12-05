@@ -7,7 +7,7 @@
                 <button type="button"
                         class="btn p-0 border-0 bg-transparent d-inline-flex align-items-center gap-1 o_ab_sales_balance_btn ab_pos_line_btn_open_store_balance"
                         t-on-click.stop="() => line.product_id ? openStoresBalance({id: line.product_id}) : null"
-                        title="Balance">
+                        title="Stock by store">
                     <i style="cursor:pointer;"
                        class="ab_pos_line_btn_open_store_balance_icon"
                        t-attf-class="#{(((line.balance_total !== undefined &amp;&amp; line.balance_total !== null) ? line.balance_total : line.balance) || 0) > 0 ? 'fa fa-cubes text-success' : 'text-muted'}"
@@ -15,7 +15,7 @@
                     <span style="cursor:pointer;"
                           class="ab_pos_line_btn_open_store_balance_text"
                           t-attf-class="#{(((line.balance_total !== undefined &amp;&amp; line.balance_total !== null) ? line.balance_total : line.balance) || 0) > 0 ? 'fw-semibold text-success' : 'text-muted'}"
-                          t-esc="formatQty(((line.balance_total !== undefined &amp;&amp; line.balance_total !== null) ? line.balance_total : line.balance) || 0)"/>
+                          t-esc="line.stock_unknown ? '—' : formatQty(((line.balance_total !== undefined &amp;&amp; line.balance_total !== null) ? line.balance_total : line.balance) || 0)"/>
                 </button>
                 <span class="ab_pos_line_cell_code small text-muted text-center flex-grow-1 d-inline-flex align-items-center justify-content-center gap-1">
                     <i class="fa fa-barcode" aria-hidden="true"/>
@@ -25,8 +25,10 @@
                         class="btn p-0 border-0 bg-transparent d-inline-flex align-items-center gap-1 text-muted ab_pos_line_btn_refresh_pos_balance"
                         t-on-click.stop="() => refreshLinePosBalance(line)"
                         t-att-disabled="line.pos_balance_refreshing"
-                        title="Refresh balance from branch" aria-label="Refresh balance from branch">
-                    <span t-if="line.pos_balance_unavailable" class="ab_pos_line_btn_refresh_pos_balance_text text-danger fw-bold"
+                        title="Check live stock" aria-label="Check live stock">
+                    <small t-if="line.stock_cached" class="text-muted" t-att-title="line.pos_balance_last_sync_at">Cached</small>
+                    <span t-if="line.stock_unknown" class="text-muted">Unknown</span>
+                    <span t-elif="line.pos_balance_unavailable" class="ab_pos_line_btn_refresh_pos_balance_text text-danger fw-bold"
                           title="Balance refresh failed. Showing the previous balance."
                           t-esc="formatQty(line.pos_balance || 0)"/>
                     <span t-else="" class="ab_pos_line_btn_refresh_pos_balance_text" t-esc="formatQty(((line.pos_balance !== undefined &amp;&amp; line.pos_balance !== null) ? line.pos_balance : 0) || 0)"/>

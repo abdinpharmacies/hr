@@ -6,13 +6,13 @@ import {Component, onMounted, onWillStart, onWillUnmount, useEffect, useExternal
 import {Dialog} from "@web/core/dialog/dialog";
 import {ConfirmationDialog} from "@web/core/confirmation_dialog/confirmation_dialog";
 import {useService} from "@web/core/utils/hooks";
-import {FormViewDialog} from "@web/views/view_dialogs/form_view_dialog";
 import {session} from "@web/session";
 import {user} from "@web/core/user";
 import {ABMany2one} from "@ab_widgets/ab_many2one";
 import {bindPrinterActions, printerStateDefaults} from "./pos_printer";
 import {AbSalesPosBarcodeLinkDialog} from "./pos_barcode_link";
 import {refreshPosBalances} from "./pos_balance_refresh";
+import {StoreTotalsDialog} from "./store_totals_dialog";
 import {PurchaseReceiptTag} from "./purchase_receipt_dialog";
 import {ShortageTag} from "./shortage_dialog";
 
@@ -1225,18 +1225,16 @@ class AbSalesPosAction extends Component {
 
         onWillStart(async () => {
             await this.loadStores();
-            await this.loadPrinterSettings();
-            await this.loadCache();
-            await this.loadPosUiSettings();
+            await Promise.all([this.loadCache(), this.loadPosUiSettings()]);
         });
 
         onMounted(() => {
+            this.loadPrinterSettings();
             if (!this.state.selectedId && this.state.bills.length) {
                 this.state.selectedId = this.state.bills[0].id;
             }
             this._syncInputsForBill(this.currentBill);
             this.refreshPromotions(this.currentBill);
-            this.scheduleLinePosBalanceRefresh(this.currentBill);
             this.refreshStoreStatus(this.currentBill?.header?.store_id);
             this.refreshCustomerInsights(this.currentBill);
             this.searchProducts((this.state.productQuery || "").trim());
@@ -2867,7 +2865,16 @@ class AbSalesPosAction extends Component {
         bill.updated_at = new Date().toISOString();
         this.persistCache();
         this.schedulePromoRefresh(bill);
-        await this.refreshLineInventories(bill);
+        if (bill.lines.some(line => line.local_catalog)) {
+            for (const line of bill.lines) {
+                Object.assign(line, {stock_unknown: true, stock_cached: false, pos_balance_unavailable: true,
+                    pos_balance_last_sync_at: false, inventory_json: {}, inventory_table_html: "",
+                    available_prices: [], available_prices_base: []});
+            }
+            this.scheduleLinePosBalanceRefresh(bill);
+        } else {
+            await this.refreshLineInventories(bill);
+        }
         if (this.state.productResults && this.state.productResults.length) {
             this.schedulePosBalanceRefresh(this.state.productResults, bill.header.store_id);
         }
@@ -3150,7 +3157,11 @@ class AbSalesPosAction extends Component {
         try {
             const ctx = storeId ? {pos_store_id: storeId} : {};
             // First, fetch products as before
-            const productResults = await this.orm.call(
+            const key = JSON.stringify([storeId, query, customerPhone, this.state.productHasBalanceOnly,
+                this.state.productHasPosBalanceOnly, this.state.productItemType, this.state.productMinPrice,
+                this.state.productMaxPrice, this._posDraftSessionToken()]);
+            this._catalogRequests ??= new Map();
+            if (!this._catalogRequests.has(key)) this._catalogRequests.set(key, this.orm.call(
                 "ab_sales_ui_api",
                 "search_products",
                 [],
@@ -3166,7 +3177,8 @@ class AbSalesPosAction extends Component {
                     max_price: this.state.productMaxPrice,
                     context: ctx,
                 }
-            );
+            ).finally(() => this._catalogRequests.delete(key)));
+            const productResults = await this._catalogRequests.get(key);
 
             if (requestId !== this._productSearchRequestId) {
                 return;
@@ -3237,6 +3249,7 @@ class AbSalesPosAction extends Component {
             clearTimeout(this._posBalanceTimer);
         }
         const requestId = ++this._posBalanceRequestId;
+        if (!results?.length || results.some(row => row.local_catalog)) return;
         this._posBalanceTimer = setTimeout(() => {
             this._posBalanceTimer = null;
             this._refreshPosBalancesForResults(results, storeId, requestId);
@@ -3250,11 +3263,29 @@ class AbSalesPosAction extends Component {
             !this._balanceRefreshUnmounted && requestId === this._posBalanceRequestId &&
             searchId === this._productSearchRequestId && this.currentBill === bill &&
             bill?.header?.store_id === storeId && this.state.productResults === results,
-            {showAge: true, manual});
+            {showAge: true, manual, localOnly: !manual});
     }
 
-    refreshProductPosBalance(product) {
+    async refreshProductPosBalance(product) {
         if (product.pos_balance_refreshing) return;
+        if (product.local_catalog) {
+            const bill = this.currentBill;
+            const storeId = bill?.header?.store_id;
+            if (!storeId) return;
+            product.pos_balance_refreshing = true;
+            try {
+                const details = await this._readProductDetails(storeId, product.id);
+                if (this.currentBill !== bill || bill.header.store_id !== storeId || !this.state.productResults.includes(product)) return;
+                Object.assign(product, {balance: details.balance, pos_balance: details.pos_balance,
+                    stock_cached: details.stock_cached, stock_unknown: details.stock_unknown,
+                    pos_balance_unavailable: details.stock_unknown, pos_balance_last_sync_at: details.pos_balance_last_sync_at});
+            } catch (error) {
+                this.notification.add(this._getRpcErrorMessage(error), {type: "warning"});
+            } finally {
+                product.pos_balance_refreshing = false;
+            }
+            return;
+        }
         return this._refreshPosBalancesForResults(
             this.state.productResults, this.currentBill?.header?.store_id, this._posBalanceRequestId,
             [product], true);
@@ -3277,12 +3308,13 @@ class AbSalesPosAction extends Component {
         return refreshPosBalances(this.orm, target?.lines || [], storeId, "product_id", () =>
             !this._balanceRefreshUnmounted && requestId === this._linePosBalanceRequestId &&
             this.currentBill === target && target?.header?.store_id === storeId,
-            {isRowCurrent: (line) => target.lines.includes(line),
+            {localOnly: true, isRowCurrent: (line) => target.lines.includes(line),
                 onInventory: (line, details) => this._applyRefreshedLineInventory(line, details)});
     }
 
     refreshLinePosBalance(line) {
         if (line.pos_balance_refreshing) return;
+        if (line.local_catalog && this.billEditable(this.currentBill)) return this.loadLineDetails(line);
         const bill = this.currentBill;
         const storeId = bill?.header?.store_id;
         const requestId = this._linePosBalanceRequestId;
@@ -3440,7 +3472,7 @@ class AbSalesPosAction extends Component {
             this._recomputeLine(existing);
             this._recomputeBill(bill);
             this.schedulePromoRefresh(bill);
-            this.scheduleLinePosBalanceRefresh(bill);
+            this.loadLineDetails(existing);
             return existing;
         } else {
             const {uomId, uomName, uomCategoryId, uomFactor} = this._extractUomInfo(product);
@@ -3458,6 +3490,9 @@ class AbSalesPosAction extends Component {
                 balance_total: product.balance || 0,
                 pos_balance: product.pos_balance || 0,
                 pos_balance_unavailable: !!product.pos_balance_unavailable,
+                stock_unknown: !!product.stock_unknown,
+                stock_cached: !!product.stock_cached,
+                local_catalog: !!product.local_catalog,
                 cost: 0,
                 target_sell_price: 0,
                 net_amount: defaultPrice * qty,
@@ -3484,7 +3519,6 @@ class AbSalesPosAction extends Component {
             this.loadLineDetails(addedLine);
             this._recomputeBill(bill);
             this.schedulePromoRefresh(bill);
-            this.scheduleLinePosBalanceRefresh(bill);
             return addedLine;
         }
     }
@@ -4312,6 +4346,17 @@ class AbSalesPosAction extends Component {
         this.scheduleLinePosBalanceRefresh(target);
     }
 
+    _readProductDetails(storeId, productId) {
+        const key = JSON.stringify([storeId, productId, this._posDraftSessionToken()]);
+        this._detailsRequests ??= new Map();
+        if (!this._detailsRequests.has(key)) {
+            this._detailsRequests.set(key, this.orm.call("ab_sales_pos_api", "pos_product_details", [], {
+                store_id: storeId, product_id: productId,
+            }).finally(() => this._detailsRequests.delete(key)));
+        }
+        return this._detailsRequests.get(key);
+    }
+
     async loadLineDetails(line, options = {}) {
         const bill = this.currentBill;
         if (!this.billEditable(bill) || !bill.lines.includes(line)) return;
@@ -4322,14 +4367,18 @@ class AbSalesPosAction extends Component {
         line.loading_details = true;
         try {
             const previousInventory = line.inventory_json;
-            const details = await this.orm.call("ab_sales_pos_api", "pos_product_details", [], {
-                store_id: storeId,
-                product_id: line.product_id,
-            });
+            const details = await this._readProductDetails(storeId, line.product_id);
             if (!this.billEditable(bill) || this.currentBill !== bill ||
                 bill.header.store_id !== storeId || !bill.lines.includes(line)) return;
             // Keep the newer batch snapshot while still loading unit and display metadata.
             const newerInventory = line.inventory_json !== previousInventory;
+            if (!newerInventory && "stock_unknown" in details) {
+                line.stock_unknown = details.stock_unknown;
+                line.stock_cached = details.stock_cached;
+                line.pos_balance_unavailable = details.stock_unknown;
+                line.pos_balance_last_sync_at = details.pos_balance_last_sync_at;
+                line.inventory_json = details.inventory_json;
+            }
             if (!newerInventory) line.balance = details.balance || 0;
             const totalBalance = Number.isFinite(details?.total_balance)
                 ? details.total_balance
@@ -4491,15 +4540,7 @@ class AbSalesPosAction extends Component {
         if (!product?.id) {
             return;
         }
-        this.dialog.add(FormViewDialog, {
-            resModel: "ab_product_balance_wizard",
-            title: "Store Balances",
-            context: {
-                default_product_id: product.id,
-            },
-            readonly: true,
-            size: "lg",
-        });
+        this.dialog.add(StoreTotalsDialog, {productId: product.id, storeId: this.currentBill.header.store_id});
     }
 
     async openBillWizard() {

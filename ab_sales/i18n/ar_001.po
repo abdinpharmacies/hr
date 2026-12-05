@@ -343,6 +343,8 @@ msgstr "رجوع"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_product__balance
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__balance
 #: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_product_balance_wizard_form
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales.branch_store_totals
 msgid "Balance"
 msgstr "الرصيد"
 
@@ -2450,6 +2452,7 @@ msgstr "الطابعات"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__product_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__product_id
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_store_totals_snapshot__product_id
 msgid "Product"
 msgstr "المنتج"
 
@@ -2603,6 +2606,7 @@ msgstr "الكمية المطلوب إرجاعها"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__qty
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_tree
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
 msgid "Quantity"
 msgstr "الكمية"
 
@@ -3317,6 +3321,8 @@ msgstr "خطأ في الجرد"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__store_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__sto_eplus_serial
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__store_id
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales.branch_store_totals
 msgid "Store"
 msgstr "المخزن"
 
@@ -3331,6 +3337,8 @@ msgstr "المخزن %s غير مسموح به للمبيعات."
 #: model:ir.actions.act_window,name:ab_sales.action_ab_product_balance_wizard
 #: model:ir.model.fields,field_description:ab_sales.field_ab_product_balance_wizard__balance_html
 #: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_product_balance_wizard_form
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.js:0
 msgid "Store Balances"
 msgstr "أرصدة المخازن"
 
@@ -3959,6 +3967,8 @@ msgstr "إلى"
 #: code:addons/ab_sales/static/src/pos/pos_action.js:0
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__status__unknown
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_header__status__unknown
+#: code:addons/ab_sales/static/src/add_products/product_card.xml:0
+#: code:addons/ab_sales/static/src/pos/pos_action_sales_line_balance.xml:0
 msgid "Unknown"
 msgstr "غير مؤكد"
 #. module: ab_sales
@@ -5572,3 +5582,115 @@ msgstr "التحقق من التأكيد وإعادة المحاولة"
 #: code:addons/ab_sales/models/offline_inventory.py:0
 msgid "Central connection details do not match this branch."
 msgstr "لا تتطابق بيانات الاتصال بالنظام المركزي مع هذا الفرع."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/add_products/product_card.xml:0
+#: code:addons/ab_sales/static/src/pos/pos_action_sales_line_balance.xml:0
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+msgid "Cached"
+msgstr "من الذاكرة المؤقتة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__catalog_destination
+msgid "Catalog Destination"
+msgstr "وجهة أرصدة الكتالوج"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+msgid "Central denied access to store balances."
+msgstr "رفض النظام المركزي الوصول إلى أرصدة الفروع."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/add_products/product_card.xml:0
+#: code:addons/ab_sales/static/src/pos/pos_action_sales_line_balance.xml:0
+msgid "Check live stock"
+msgstr "تحقق من المخزون المباشر"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.js:0
+msgid "Could not load store balances."
+msgstr "تعذّر تحميل أرصدة الفروع."
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_store_totals_snapshot__destination
+msgid "Destination"
+msgstr "الوجهة"
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_store_totals_snapshot_unique_scope
+msgid "Duplicate store totals snapshot."
+msgstr "توجد نسخة محفوظة لهذه الأرصدة بالفعل."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/offline_inventory.py:0
+#: code:addons/ab_sales/models/store_totals.py:0
+msgid "Invalid central connection response."
+msgstr "استجابة الاتصال بالنظام المركزي غير صالحة."
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.branch_store_totals
+msgid "Last Sync"
+msgstr "آخر مزامنة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+msgid "Loading balances…"
+msgstr "جارٍ تحميل الأرصدة…"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+msgid "No cached balances available."
+msgstr "لا توجد أرصدة محفوظة."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+msgid "Product unknown on Central."
+msgstr "الصنف غير معروف في النظام المركزي."
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_store_totals_snapshot__report
+msgid "Report"
+msgstr "التقرير"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+msgid "Show zero-stock stores"
+msgstr "إظهار الفروع ذات الرصيد الصفري"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/add_products/product_card.xml:0
+#: code:addons/ab_sales/static/src/pos/pos_action_sales_line_balance.xml:0
+msgid "Stock by store"
+msgstr "المخزون حسب الفرع"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.branch_store_totals
+msgid "Stock not verified"
+msgstr "لم يتم التحقق من المخزون"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_store_totals_snapshot
+msgid "Store totals snapshot"
+msgstr "لقطة أرصدة الفروع"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+msgid "UTC"
+msgstr "بالتوقيت العالمي"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+msgid "Zero Stock"
+msgstr "رصيد صفري"

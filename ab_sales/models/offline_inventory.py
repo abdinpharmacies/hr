@@ -16,8 +16,14 @@ class OfflineInventory(models.Model):
     _inherit = 'ab_sales_inventory'
 
     inventory_batches_json = fields.Json(readonly=True, copy=False, groups='base.group_system')
+    catalog_destination = fields.Char(compute='_compute_catalog_destination', store=True, index=True, groups='base.group_system')
     _snapshot_store_product = models.UniqueIndex(
         '(store_id, product_id) WHERE inventory_batches_json IS NOT NULL AND product_id IS NOT NULL')
+
+    @api.depends('inventory_batches_json')
+    def _compute_catalog_destination(self):
+        for row in self:
+            row.catalog_destination = (row.inventory_batches_json or {}).get('destination')
 
     def _offline_replica(self):
         return self.env['ab_replica_db'].get_current_from_config()
@@ -39,7 +45,7 @@ class OfflineInventory(models.Model):
         cfg = connection_parameters(self.env)
         return sha256(json.dumps([cfg['origin'], cfg['url'], cfg['database'], self._offline_replica().db_serial]).encode()).hexdigest()
 
-    def _offline_fetch(self, products, selected=None, chain=False, allow_fallback=True, persist=True, skip_busy=False):
+    def _offline_fetch(self, products, selected=None, chain=False, allow_fallback=True, persist=True, skip_busy=False, warm=False):
         """Return the response itself when online. Only transport outages use cached facts."""
         replica = self._offline_replica()
         allowed = replica.allowed_sales_store_ids.filtered(lambda s: s.active and s.allow_sale)
@@ -90,7 +96,7 @@ class OfflineInventory(models.Model):
             if not selected:
                 return {}
             rows = cache.search([('product_id', 'in', products.ids), ('store_id', '=', selected.id)])
-            return {r.product_id.id: r.inventory_batches_json for r in rows
+            return {r.product_id.id: dict(r.inventory_batches_json, cached=True) for r in rows
                     if (r.inventory_batches_json or {}).get('destination') == destination
                     and (not denied or r.inventory_batches_json['at'] > denied)}
         if (response.get('origin') != client.origin or response.get('serial') != replica.db_serial
@@ -104,15 +110,18 @@ class OfflineInventory(models.Model):
         prior = json.loads(params.get_param(scope_key, '{}'))
         if prior.get('central') and prior['central'] != response['central']:
             raise AccessError(_('Central connection details do not match this branch.'))
-        if persist:
-            if skip_busy:
+        if persist or warm:
+            if skip_busy or warm:
                 # SKIP LOCKED may acquire some rows before raising. Roll those
                 # locks back and leave the catalog cursor on this page.
                 try:
                     with self.env.cr.savepoint(flush=False):
                         stores.lock_for_update(allow_referencing=True)
+                    persist = True
                 except LockError:
-                    return {}
+                    if not warm:
+                        return {}
+                    persist = False  # Use live facts even when another till holds the cache lock.
             else:
                 stores.lock_for_update(allow_referencing=True)
         server_detail_ids = (allowed & visible.filtered(lambda s: s.code in server_allowed)).ids
@@ -215,8 +224,8 @@ class OfflineInventory(models.Model):
             return self._refresh_offline_catalog()
         return super().btn_update_balance_total()
 
-    def _offline_stock(self, store, products, *, persist=False):
-        facts = self._offline_fetch(products, store, persist=persist)
+    def _offline_stock(self, store, products, *, persist=False, warm=False):
+        facts = self._offline_fetch(products, store, persist=persist, warm=warm)
         # Reporting acknowledgments are not inventory acknowledgments. Keep
         # reservations until the inventory authority explicitly reconciles them.
         lines = self.env['ab_sales_line'].sudo().with_context(active_test=False).search([

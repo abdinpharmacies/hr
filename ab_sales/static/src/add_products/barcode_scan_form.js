@@ -5,7 +5,7 @@ import { FormController } from "@web/views/form/form_controller";
 import { useChildRef, useService } from "@web/core/utils/hooks";
 import { Component, onMounted, useExternalListener, useRef, useState } from "@odoo/owl";
 import { Dialog } from "@web/core/dialog/dialog";
-import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
+import {StoreTotalsDialog} from "../pos/store_totals_dialog";
 
 const BARCODE_START_KEY = "F12";
 const BARCODE_END_KEY = "Enter";
@@ -50,6 +50,7 @@ class AbSalesBarcodeQtyDialog extends Component {
     static template = "ab_sales.BarcodeQtyDialog";
     static components = { Dialog };
     static props = {
+        storeId: {type: Number, optional: true},
         qty: Number,
         onConfirm: Function,
         onClose: Function,
@@ -129,15 +130,7 @@ class AbSalesBarcodeQtyDialog extends Component {
         if (!product?.id) {
             return;
         }
-        this.dialog.add(FormViewDialog, {
-            resModel: "ab_product_balance_wizard",
-            title: "Store Balances",
-            context: {
-                default_product_id: product.id,
-            },
-            readonly: true,
-            size: "lg",
-        });
+        this.dialog.add(StoreTotalsDialog, {productId: product.id, storeId: this.props.storeId});
     }
 }
 
@@ -381,6 +374,7 @@ patch(FormController.prototype, {
         }
         const currentQty = this._abSalesBarcodeParseQty(line.qty_str, line.qty);
         this._abSalesQtyDialogClose = this.abSalesBarcodeDialog.add(AbSalesBarcodeQtyDialog, {
+            storeId: this._abSalesBarcodeGetStoreId() || undefined,
             qty: currentQty,
             product: product || null,
             onConfirm: async (newQty) => {

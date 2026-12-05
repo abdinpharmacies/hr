@@ -40,3 +40,4 @@ from . import offline_inventory
 from . import offline_sales
 from . import purchase_receipt
 from . import local_shortage
+from . import store_totals

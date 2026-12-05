@@ -2,7 +2,7 @@
 
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
-import { FormViewDialog } from "@web/views/view_dialogs/form_view_dialog";
+import {StoreTotalsDialog} from "../pos/store_totals_dialog";
 import { Component, onMounted, onWillStart, onWillUnmount, useExternalListener, useRef, useState } from "@odoo/owl";
 
 import {refreshPosBalances} from "../pos/pos_balance_refresh";
@@ -407,15 +407,7 @@ class AbSalesAddProductsAction extends Component {
         if (!product?.id) {
             return;
         }
-        this.dialog.add(FormViewDialog, {
-            resModel: "ab_product_balance_wizard",
-            title: "Store Balances",
-            context: {
-                default_product_id: product.id,
-            },
-            readonly: true,
-            size: "lg",
-        });
+        this.dialog.add(StoreTotalsDialog, {productId: product.id, storeId: this.state.storeId || undefined});
     }
 
     async loadProducts(query) {
@@ -453,6 +445,7 @@ class AbSalesAddProductsAction extends Component {
             clearTimeout(this._posBalanceTimer);
         }
         const requestId = ++this._posBalanceRequestId;
+        if (!results?.length || results.some(row => row.local_catalog)) return;
         this._posBalanceTimer = setTimeout(() => {
             this._posBalanceTimer = null;
             this._refreshPosBalancesForResults(results, storeId, requestId);

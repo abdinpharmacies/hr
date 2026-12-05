@@ -24,13 +24,15 @@
                             <small class="text-truncate" t-esc="p.code || ''"/>
                         </div>
                         <div class="d-inline-flex align-items-center gap-1 text-muted ab_pos_product_card_pos_balance">
-                            <small t-if="p.pos_balance_unavailable"
+                            <small t-if="p.stock_unknown" class="text-muted">Unknown</small>
+                            <small t-elif="p.pos_balance_unavailable"
                                    class="ab_pos_product_card_pos_balance_text text-danger fw-bold"
                                    title="Balance refresh failed. Showing the previous balance."
                                    t-esc="formatQty(p.pos_balance || 0)"/>
                             <t t-elif="p.pos_balance !== undefined and p.pos_balance !== null">
                                 <small class="ab_pos_product_card_pos_balance_text" t-esc="formatQty(p.pos_balance)"/>
                             </t>
+                            <small t-if="p.stock_cached" class="text-muted" t-att-title="p.pos_balance_last_sync_at">Cached</small>
                             <i class="fa fa-shopping-cart ab_pos_product_card_pos_balance_icon" aria-hidden="true"
                                title="Balance"/>
                             <button t-if="onRefreshBalance" type="button"
@@ -38,7 +40,7 @@
                                     t-att-class="p.pos_balance_unavailable ? 'text-danger' : 'text-muted'"
                                     t-att-disabled="p.pos_balance_refreshing"
                                     t-on-click.stop="() => onRefreshBalance(p)"
-                                    title="Refresh balance from branch" aria-label="Refresh balance from branch">
+                                    title="Check live stock" aria-label="Check live stock">
                                 <i class="fa fa-refresh" t-att-class="p.pos_balance_refreshing ? 'fa-spin' : ''" aria-hidden="true"/>
                             </button>
                         </div>
@@ -83,10 +85,10 @@
                                     <button type="button"
                                             class="btn p-0 border-0 bg-transparent d-inline-flex align-items-center gap-1 o_ab_sales_balance_btn"
                                             t-on-click.stop="() => onOpenBalance ? onOpenBalance(p) : null"
-                                            title="Balance">
+                                            title="Stock by store">
                                 <span style="cursor:pointer;"
                                       t-attf-class="#{(p.balance || 0) > 0 ? 'fw-semibold text-success' : 'text-muted'}"
-                                      t-esc="formatQty(p.balance || 0)"/>
+                                      t-esc="p.stock_unknown ? '—' : formatQty(p.balance || 0)"/>
                                         <i style="cursor:pointer;"
                                            t-attf-class="#{(p.balance || 0) > 0 ? 'fa fa-cubes text-success' : 'fa fa-cubes text-muted'}"
                                            aria-hidden="true"/>

@@ -22,7 +22,7 @@ export function balanceAgeLabel(timestamp, now = Date.now()) {
     return days === 1 ? _t("since 1 day") : _t("since %s days", days);
 }
 
-export async function refreshPosBalances(orm, rows, storeId, productKey, isCurrent, {showAge = false, manual = false, isRowCurrent = () => true, onInventory = null} = {}) {
+export async function refreshPosBalances(orm, rows, storeId, productKey, isCurrent, {showAge = false, manual = false, localOnly = false, isRowCurrent = () => true, onInventory = null} = {}) {
     const targets = rows.filter((row) => Number.isInteger(row[productKey]) && row[productKey] > 0);
     if (!storeId || !targets.length || !isCurrent()) {
         return;
@@ -50,7 +50,7 @@ export async function refreshPosBalances(orm, rows, storeId, productKey, isCurre
             store_id: storeId,
             product_ids: [...new Set(productIds.values())],
             include_sync_metadata: true,
-            ...(onInventory && {context: {pos_line_inventory: true}}),
+            context: {pos_line_inventory: !!onInventory, pos_catalog_only: localOnly},
         });
     } catch {
         // Network/RPC failures have the same display meaning as unavailable SQL.
@@ -69,7 +69,10 @@ export async function refreshPosBalances(orm, rows, storeId, productKey, isCurre
             continue;
         }
         const metadata = balances?.[row[productKey]];
-        row.stock_unknown = metadata?.stock_unknown === true;
+        if (metadata) {
+            row.stock_unknown = metadata.stock_unknown === true;
+            row.stock_cached = metadata.stock_cached === true;
+        }
         const wasUnavailable = row.pos_balance_unavailable;
         if (Number.isFinite(metadata?.balance)) {
             row.pos_balance = metadata.balance;
