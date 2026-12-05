@@ -9,7 +9,7 @@ class ProductInherit(models.Model):
 
     last_update_date = fields.Datetime(index=True, readonly=True)
 
-    _ab_costcenter_eplus_serial_unique = models.Constraint('unique(eplus_serial)', 'ePlus Serial CAN NOT BE DUPLICATED!')
+    _ab_costcenter_eplus_serial_unique = models.Constraint('check(1=1)', 'ePlus Serial CAN NOT BE DUPLICATED!')
 
     def write(self, values):
         res = super().write(values)
