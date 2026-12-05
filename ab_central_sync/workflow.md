@@ -7,10 +7,12 @@ stores before pairing. In a multi-company database, assign each store's company
 explicitly. The default policies expose products and branch-scoped inventory
 for reading. The v3 connection probe reports protocol 0 (no native ledger).
 
-V4 additionally advertises `sales_stock` and `sales_receipt` in the connection
-response. These actions work without Central Sales or native replay. Branches
+V4 advertises `sales_stock` without Central Sales. It advertises `sales_receipt`
+only when the optional `ab_sales` receiver is installed and **Receive branch
+sales** is enabled for the authenticated replica. Branches
 may send their pre-pairing backlog; receiving an invoice, payment, cancellation,
-return or refund only records a reporting copy. See [the API contract](API_SETUP.md#offline-sales).
+return or refund stores the read-only document and its journal acknowledgment
+without posting stock or cash. See [the API contract](API_SETUP.md#offline-sales).
 
 V3 POS replay, native stock snapshots, opening balances, shortages and purchase
 receipts require `ab_central_sync_native` and the transactional Sales stack.

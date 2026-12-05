@@ -1,6 +1,5 @@
 """Read-only branch stock and idempotent reporting copies (never ledger posting)."""
 import math
-from uuid import UUID
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
@@ -21,14 +20,12 @@ class BranchSalesGateway(models.Model):
     def _execute(self, binding, action, body):
         if action == 'connection':
             result = super()._execute(binding, action, body)
-            return dict(result, sales_actions=['sales_stock', 'sales_receipt'])
-        if action not in ('sales_stock', 'sales_receipt'):
+            return dict(result, sales_actions=['sales_stock'])
+        if action != 'sales_stock':
             return super()._execute(binding, action, body)
         if body.get('origin') != binding.origin:
             raise AccessError(_('Branch API access is unavailable.'))
         stores = binding._stores()
-        if action == 'sales_receipt':
-            return self._branch_sales_receipt(binding, stores, body)
         return self._branch_sales_stock(binding, stores, body)
 
     def _branch_sales_stock(self, binding, stores, body):
@@ -100,46 +97,3 @@ class BranchSalesGateway(models.Model):
                 source.basis_physical_per_box, source.basis_box_factor, source.basis_unit_factor)):
             raise ValidationError(_('The stock unit conversion is unavailable.'))
         return pieces * source.basis_box_factor / source.basis_physical_per_box
-
-    def _branch_sales_receipt(self, binding, stores, body):
-        event = body.get('event')
-        if not isinstance(event, dict) or event.get('store') not in stores.mapped('code'):
-            raise AccessError(_('Branch API access is unavailable.'))
-        kind = event.get('kind')
-        if (event.get('origin') != binding.origin or event.get('version') != 1
-                or kind not in ('sale', 'payment', 'cancel', 'return', 'refund')
-                or type(event.get('document')) is not int or event['document'] <= 0
-                or not isinstance(event.get('lines'), list) or len(event['lines']) > 2000
-                or type(event.get('amount')) not in (float, int) or not math.isfinite(event['amount'])):
-            raise ValidationError(_('Invalid requested fields.'))
-        if kind in ('sale', 'return'):
-            if not event['lines'] or any(not isinstance(row, dict) or type(row.get('line')) is not int
-                    or not isinstance(row.get('product'), str) or not row['product']
-                    or any(type(row.get(k)) not in (float, int) or not math.isfinite(row[k]) or row[k] <= 0
-                           for k in ('qty', 'factor')) for row in event['lines']):
-                raise ValidationError(_('Invalid requested fields.'))
-        token = str(UUID(event['token']))
-        key = f"{event['store']}:{kind}:{event['document']}"
-        domain = fields.Domain('binding_id', '=', binding.id)
-        previous = self.search(domain & fields.Domain('request_id', '=', token), limit=1)
-        digest = fingerprint(event)
-        if previous:
-            if previous.model_name != 'branch_sales_report' or previous.payload_hash != digest:
-                raise ValidationError(_('Invalid target reference.'))
-        else:
-            if self.search_count(domain & fields.Domain('model_name', '=', 'branch_sales_report')
-                                 & fields.Domain('source_reference', '=', key), limit=1):
-                raise ValidationError(_('Invalid target reference.'))
-            parent = event.get('parent')
-            if kind != 'sale':
-                required = {'payment': 'sale', 'cancel': 'sale', 'return': 'sale', 'refund': 'return'}[kind]
-                receipt = self.search(domain & fields.Domain('request_id', '=', str(UUID(parent)))
-                                      & fields.Domain('model_name', '=', 'branch_sales_report'), limit=1)
-                if not receipt or receipt.snapshot['store'] != event['store'] or receipt.snapshot['kind'] != required:
-                    raise ValidationError(_('Invalid target reference.'))
-                if kind != 'return' and receipt.snapshot['document'] != event['document']:
-                    raise ValidationError(_('Invalid target reference.'))
-            previous = self.create({'binding_id': binding.id, 'request_id': token,
-                'source_reference': key, 'model_name': 'branch_sales_report',
-                'payload_hash': digest, 'snapshot': event, 'state': 'completed'})
-        return {'token': token, 'reference': previous.id, 'state': 'received'}

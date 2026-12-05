@@ -182,18 +182,23 @@ branch database UUID in `origin`. The v4 `connection` response lists supported
   unit; batch quantities and prices use the reference unit. A missing code is
   not a confirmed zero. `allowed` and `visible` give the complete current scope,
   including when requesting one store.
-- **`sales_receipt`**: send `event` containing version `1`, origin, store,
+- **`sales_receipt`** (optional `ab_sales` receiver): receipt is unavailable
+  until the receiver is installed and **Receive branch sales** is enabled on
+  this replica. Only then does `connection` advertise the action. Send `event` containing version `1`, origin, store,
   UUID `token`, positive branch `document` ID, `kind`, finite `amount`, and
   `lines`. A sale or return includes positive line quantities and conversion
-  factors, local line IDs and product codes. Payments, cancellations and returns
+  factors, unit names, local line IDs and product codes. Sale lines include
+  `price`; return lines include `original_line` from the original invoice.
+  Payments, cancellations and returns
   reference the sale token via `parent`; refunds reference the return. Send the
   original event unchanged after an uncertain response. Central returns the
   same `reference` and `state: received` for an identical retry. A changed
   payload or a second token for the same document event is rejected.
 
 Receipts appear as `branch_sales_report` in **Inventory → Central
-Synchronization → Unified API Requests**. They do not create a Central sale,
-payment, refund or stock movement. If a separately approved inventory workflow
+Synchronization → Unified API Requests**. The receiver saves the branch invoice
+or return with its lines in the same transaction. These read-only documents
+do not post cash or stock movements. If a separately approved inventory workflow
 posts a movement with `header_ref = branch-sale/<sale event UUID>`, the next
 allowed-store snapshot includes its net reflected reference-unit quantity for
 that product and binding. A reporting receipt by itself never confirms stock.
