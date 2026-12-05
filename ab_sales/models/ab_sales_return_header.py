@@ -36,9 +36,10 @@ class AbdinSalesReturnHeader(models.Model):
     _rec_name = 'id'
     _order = 'id desc'
 
-    # Original invoice number in B-Connect (sales_trans_h.sth_id).
-    origin_header_id = fields.Integer(
+    origin_header_id = fields.Integer(string="Original Sale ID", index=True)
+    origin_eplus_serial = fields.Integer(
         string="Invoice Number",
+        readonly=True,
         default=False,
         help="Original invoice STH ID in B-Connect (sales_trans_h.sth_id).",
     )
@@ -127,6 +128,14 @@ class AbdinSalesReturnHeader(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        vals_list = [dict(vals) for vals in vals_list]
+        for vals in vals_list:
+            origin = vals.get('origin_header_id', self.env.context.get('default_origin_header_id'))
+            vals['origin_eplus_serial'] = False
+            if origin:
+                sale = self.env['ab_sales_header'].browse(origin).exists()
+                sale.check_access('read')
+                vals['origin_eplus_serial'] = sale.eplus_serial or False
         if not self._return_internal():
             for vals in vals_list:
                 if (vals.get('return_client_token') or vals.get('sales_return_id')
@@ -136,6 +145,12 @@ class AbdinSalesReturnHeader(models.Model):
         return super().create(vals_list)
 
     def write(self, vals):
+        if 'origin_eplus_serial' in vals:
+            raise UserError(_('Return submission identity and state cannot be changed manually.'))
+        if 'origin_header_id' in vals:
+            sale = self.env['ab_sales_header'].browse(vals['origin_header_id']).exists()
+            sale.check_access('read')
+            vals = dict(vals, origin_eplus_serial=sale.eplus_serial or False)
         if not self._return_internal():
             self._check_return_edit()
             protected = {'return_client_token', 'sales_return_id', 'f_transaction_id',
@@ -143,12 +158,25 @@ class AbdinSalesReturnHeader(models.Model):
             if protected.intersection(vals):
                 raise UserError(_('Return submission identity and state cannot be changed manually.'))
             for rec in self:
-                if rec.return_client_token and (
+                if (rec.return_client_token or rec.status != 'prepending' or rec.line_ids) and (
                     ('store_id' in vals and vals['store_id'] != rec.store_id.id)
                     or ('origin_header_id' in vals and vals['origin_header_id'] != rec.origin_header_id)
                 ):
                     raise UserError(_('Return submission identity and state cannot be changed manually.'))
         return super().write(vals)
+
+    @api.constrains('origin_header_id', 'store_id')
+    def _check_origin_sale_store(self):
+        for rec in self:
+            if rec.origin_header_id and not rec._origin_sale():
+                raise ValidationError(_('Return invoice does not match the store.'))
+
+    def _origin_sale(self):
+        self.ensure_one()
+        return self.env['ab_sales_header'].search(
+            fields.Domain('id', '=', self.origin_header_id) & fields.Domain('store_id', '=', self.store_id.id),
+            limit=1,
+        ) if self.origin_header_id else self.env['ab_sales_header']
 
     def copy(self, default=None):
         if any(rec.return_client_token or rec.status != 'prepending' for rec in self):
@@ -167,16 +195,16 @@ class AbdinSalesReturnHeader(models.Model):
         self._lock_return()
         self._check_return_store()
         # One session lock per branch/source invoice; it survives durable commits.
-        key = 'ab_sales_return:%s:%s' % (self.store_id.id, self.origin_header_id)
+        key = 'ab_sales_return:%s:%s' % (self.store_id.id, self.origin_eplus_serial)
         with self.env.registry.cursor() as lock_cr:
             lock_cr.execute('SELECT pg_try_advisory_lock(hashtextextended(%s, 0))', (key,))
             if not lock_cr.fetchone()[0]:
                 raise UserError(_('This return is being submitted by another process. Please retry in a moment.'))
             try:
                 lock_cr.execute(
-                    "SELECT id FROM ab_sales_return_header WHERE store_id = %s AND origin_header_id = %s "
+                    "SELECT id FROM ab_sales_return_header WHERE store_id = %s AND origin_eplus_serial = %s "
                     "AND status = 'unknown' AND id != %s LIMIT 1",
-                    (self.store_id.id, self.origin_header_id, self.id),
+                    (self.store_id.id, self.origin_eplus_serial, self.id),
                 )
                 if lock_cr.fetchone():
                     raise UserError(_('Resolve the Unknown return for this invoice before submitting another return.'))
@@ -224,7 +252,7 @@ class AbdinSalesReturnHeader(models.Model):
             (sr_id, int(self.sto_eplus_serial)),
         )
         payments = cur.fetchall()
-        if (len(payments) != 1 or int(payments[0][0]) != int(self.origin_header_id)
+        if (len(payments) != 1 or int(payments[0][0]) != int(self.origin_eplus_serial)
                 or not math.isclose(float(payments[0][1] or 0), -float(value or 0), abs_tol=0.05)):
             raise UserError(_('The E-Plus return recovery records are inconsistent. Contact support.'))
         return {'sales_return_id': sr_id, 'f_transaction_id': int(fh_id)}
@@ -243,7 +271,7 @@ class AbdinSalesReturnHeader(models.Model):
     def _return_financial_note(self, sr_id):
         # Preserve the established E-Plus business note, including its Arabic wording.
         return ' مرتجع بيع على فاتورة رقم %s %s%s]' % (
-            self.origin_header_id, self._return_marker_prefix(), int(sr_id),
+            self.origin_eplus_serial, self._return_marker_prefix(), int(sr_id),
         )
 
     def action_retry_return(self):
@@ -339,14 +367,7 @@ class AbdinSalesReturnHeader(models.Model):
             return
 
         allowed_days = max(1, int((replica_db.return_allowed_days if replica_db else 14) or 14))
-        source_header = self.env['ab_sales_header'].sudo().search(
-            [
-                ('eplus_serial', '=', int(sth_id)),
-                ('store_id', '=', self.store_id.id),
-            ],
-            order='id desc',
-            limit=1,
-        )
+        source_header = self._origin_sale()
 
         now_date = fields.Datetime.context_timestamp(self, fields.Datetime.now()).date()
         if sec_insert_date:
@@ -459,16 +480,15 @@ class AbdinSalesReturnHeader(models.Model):
         if not self._return_internal():
             self._check_return_edit()
         self._check_return_store()
-        if not self.origin_header_id:
+        if not self.origin_eplus_serial:
             raise UserError(_("Please enter sth_id (Original Invoice) first."))
         if not self.store_id or not self.store_id.ip1:
             raise UserError(_("Please select a Store with IP before loading invoice."))
-        if self.line_ids and self.line_ids[0].sth_id != self.origin_header_id:
+        if self.line_ids and self.line_ids[0].sth_id != self.origin_eplus_serial:
             raise UserError(_("You try to call another Invoice, Please clear the old one!"))
 
         ReturnLine = self.env['ab_sales_return_line'].sudo()
         Product = self.env['ab_product'].sudo()
-        SalesHeader = self.env['ab_sales_header'].sudo()
         Uom = self.env['ab_product_uom'].sudo()
 
         if cur is None:
@@ -478,7 +498,7 @@ class AbdinSalesReturnHeader(models.Model):
             cur = conn.cursor()
 
         eplus_lines = []
-        sth_id = int(self.origin_header_id or 0)
+        sth_id = int(self.origin_eplus_serial or 0)
 
         try:
             cur.execute(
@@ -522,14 +542,7 @@ class AbdinSalesReturnHeader(models.Model):
                     if itm_id
                 }
 
-            source_header = SalesHeader.search(
-                [
-                    ('eplus_serial', '=', sth_id),
-                    ('store_id', '=', self.store_id.id),
-                ],
-                order='id desc',
-                limit=1,
-            )
+            source_header = self._origin_sale()
             source_uom_by_item = {}
             if source_header:
                 for source_line in source_header.line_ids:
@@ -643,7 +656,7 @@ class AbdinSalesReturnHeader(models.Model):
                 raise UserError(_('This return cannot be submitted in its current status.'))
             if not self.env['ab_replica_db'].sudo().get_current_from_config():
                 raise UserError(_('This is not Replica DB'))
-            if not self.origin_header_id:
+            if not self.origin_eplus_serial:
                 raise UserError(_('Please enter sth_id (Original Invoice) first.'))
             if self.status != 'unknown':
                 self._validate_return()
@@ -666,7 +679,7 @@ class AbdinSalesReturnHeader(models.Model):
                 cur = conn.cursor()
                 cur.execute(
                     'SELECT sth_id FROM sales_trans_h WITH (UPDLOCK, HOLDLOCK) WHERE sth_id = ? AND sto_id = ?',
-                    (int(rec.origin_header_id), int(rec.sto_eplus_serial)),
+                    (int(rec.origin_eplus_serial), int(rec.sto_eplus_serial)),
                 )
                 if not cur.fetchone():
                     raise UserError(_('Source invoice was not found in the selected branch.'))
@@ -724,7 +737,7 @@ class AbdinSalesReturnHeader(models.Model):
             for line in self.line_ids
         )
         total_return_qty_source = 0.0
-        sth_id = int(self.origin_header_id)
+        sth_id = int(self.origin_eplus_serial)
         invoice_status = self._get_invoice_status(cur, sth_id)
         if invoice_status == 'Not Exist':
             raise UserError(_("Invoice does not Exist"))
@@ -1147,7 +1160,7 @@ class AbdinSalesReturnHeader(models.Model):
         total_source = 0.0
         selected_keys = set()
         for line in self.line_ids:
-            if line.sth_id != self.origin_header_id or line.sto_id != self.sto_eplus_serial:
+            if line.sth_id != self.origin_eplus_serial or line.sto_id != self.sto_eplus_serial:
                 raise UserError(_('Return lines must belong to the selected invoice and branch.'))
             qty_selected = float(line.qty or 0.0)
             if qty_selected < 0:

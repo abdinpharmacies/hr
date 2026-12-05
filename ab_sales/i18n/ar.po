@@ -2400,3 +2400,30 @@ msgstr "بالتوقيت العالمي"
 #: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
 msgid "Zero Stock"
 msgstr "رصيد صفري"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__origin_header_id
+msgid "Original Sale ID"
+msgstr "معرّف فاتورة البيع الأصلية"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_return_header.py:0
+msgid "Return invoice does not match the store."
+msgstr "فاتورة المرتجع لا تخص هذا الفرع."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_header.py:0
+msgid "A sale referenced by a return cannot be deleted."
+msgstr "لا يمكن حذف فاتورة بيع مرتبطة بمرتجع."
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__origin_eplus_serial
+msgid "Invoice Number"
+msgstr "رقم الفاتورة"
+
+#. module: ab_sales
+#: model:ir.model.fields,help:ab_sales.field_ab_sales_return_header__origin_eplus_serial
+msgid "Original invoice STH ID in B-Connect (sales_trans_h.sth_id)."
+msgstr "معرف STH للفاتورة الأصلية في B-Connect (sales_trans_h.sth_id)."

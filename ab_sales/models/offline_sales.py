@@ -117,7 +117,7 @@ class SalesHeader(models.Model):
             return
         for name in ('ab_sales_header', 'ab_sales_return_header'):
             for doc in self.env[name].sudo().with_context(active_test=False).search(domain, order='id', limit=50):
-                if name == 'ab_sales_return_header' and doc.native_origin_id.sync_state != 'received':
+                if name == 'ab_sales_return_header' and doc._origin_sale().sync_state != 'received':
                     continue
                 doc._offline_send(client, destination)
                 if self.env.context.get('cron_id') and not self.env['ir.cron']._commit_progress(1):

@@ -24,7 +24,7 @@ class AbSalesReturnHeaderReplicationTransInherit(models.Model):
             return
 
         store_id = int(self.sto_eplus_serial or 0)
-        sth_id = int(self.origin_header_id or 0)
+        sth_id = int(self.origin_eplus_serial or 0)
         emp_id = int(emp_id or self.env["ab_sales_header"]._get_eplus_emp_id() or 0)
         if not store_id or not sth_id or not emp_id:
             raise UserError(_("Missing required values to insert Replication_Trans rows."))

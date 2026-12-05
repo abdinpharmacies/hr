@@ -442,6 +442,13 @@ class AbdinSalesHeader(models.Model):
         _("POS submit token must be unique."),
     )
 
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_return_origin(self):
+        if self.env['ab_sales_return_header'].sudo().search_count(
+            fields.Domain('origin_header_id', 'in', self.ids), limit=1,
+        ):
+            raise UserError(_('A sale referenced by a return cannot be deleted.'))
+
     def _compute_notice_header_ids(self):
         self = self.sudo()
         ReturnHeader = self.env['ab_sales_return_header']
@@ -450,7 +457,7 @@ class AbdinSalesHeader(models.Model):
                 rec.notice_header_ids = ReturnHeader.browse()
                 continue
             rec.notice_header_ids = ReturnHeader.search(
-                [('origin_header_id', '=', int(rec.eplus_serial))],
+                [('origin_header_id', '=', rec.id), ('store_id', '=', rec.store_id.id)],
                 order='id desc',
             )
 
@@ -638,7 +645,7 @@ class AbdinSalesHeader(models.Model):
             raise UserError(_("Please Submit this invoice first."))
 
         ReturnHeader = self.env['ab_sales_return_header']
-        domain = fields.Domain('origin_header_id', '=', int(self.eplus_serial)) & fields.Domain('store_id', '=', self.store_id.id)
+        domain = fields.Domain('origin_header_id', '=', self.id) & fields.Domain('store_id', '=', self.store_id.id)
         return_header = ReturnHeader.search(domain & fields.Domain('status', '=', 'unknown'), order='id desc', limit=1)
         if return_header:
             return {'type': 'ir.actions.act_window', 'res_model': 'ab_sales_return_header',
@@ -648,7 +655,7 @@ class AbdinSalesHeader(models.Model):
         if not return_header:
             return_header = ReturnHeader.create({
                 'store_id': self.store_id.id,
-                'origin_header_id': int(self.eplus_serial),
+                'origin_header_id': self.id,
             })
         return return_header.with_context(curr_target='new').action_load_lines()
 

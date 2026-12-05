@@ -216,7 +216,7 @@ class SalesHeaderBackend(models.Model):
                     cur.execute('''SELECT r.sr_id FROM sales_return r WITH (READCOMMITTEDLOCK)
                         JOIN sales_trans_h h WITH (READCOMMITTEDLOCK) ON h.sth_id=r.sth_id
                         WHERE r.sr_id=? AND r.sth_id=? AND h.sto_id=?''',
-                        (evidence['sales_return_id'], int(header.origin_header_id), int(header.store_id.eplus_serial)))
+                        (evidence['sales_return_id'], int(header.origin_eplus_serial), int(header.store_id.eplus_serial)))
                     returns = cur.fetchall()
                     cur.execute('''SELECT fh_id FROM F_Transaction_Header WITH (READCOMMITTEDLOCK)
                         WHERE fh_id=? AND fh_sto_id=? AND fh_trans_type=1 AND fh_trans_type2=2''',

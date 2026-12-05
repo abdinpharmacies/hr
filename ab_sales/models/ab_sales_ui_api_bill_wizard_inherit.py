@@ -188,12 +188,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
     @api.model
     def _bill_wizard_return_source_header(self, return_header):
-        if not return_header or not return_header.origin_header_id:
+        if not isinstance(return_header, models.BaseModel):
             return self.env["ab_sales_header"]
-        domain = [("eplus_serial", "=", int(return_header.origin_header_id))]
-        if return_header.store_id:
-            domain.append(("store_id", "=", return_header.store_id.id))
-        return self.env["ab_sales_header"].sudo().search(domain, order="id desc", limit=1)
+        return return_header._origin_sale() if return_header else self.env["ab_sales_header"]
 
     @api.model
     def _bill_wizard_header_customer_parts(self, header, record_type="sale"):
@@ -310,14 +307,13 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
     @api.model
     def _bill_wizard_sale_return_headers(self, header):
-        if not getattr(header, "eplus_serial", False):
+        if not header.id or not header.store_id:
             return self.env["ab_sales_return_header"]
         domain = [
-            ("origin_header_id", "=", int(header.eplus_serial)),
+            ("origin_header_id", "=", header.id),
+            ("store_id", "=", header.store_id.id),
             ("status", "in", ["pending", "saved"]),
         ]
-        if getattr(header, "store_id", False) and header.store_id.eplus_serial:
-            domain.append(("sto_eplus_serial", "=", header.store_id.eplus_serial))
         return self.env["ab_sales_return_header"].search(domain)
 
     @api.model
@@ -495,7 +491,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     @api.model
     def _bill_wizard_header_serial_text(self, header, record_type="sale"):
         if record_type == "return":
-            return str(header.origin_header_id or header.id or "")
+            return str(getattr(header, "origin_eplus_serial", False) or header.origin_header_id or header.id or "")
         return str(header.eplus_serial or header.id or "")
 
     @api.model
@@ -1245,7 +1241,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         )
         if record_type == "return":
             payload_id = -int(header.id)
-            eplus_serial = int(header.origin_header_id or 0)
+            eplus_serial = int(header.origin_eplus_serial or header.origin_header_id or 0)
             number_of_products = int(len(header.line_ids))
             total_price = float(header.total_return_value or 0.0)
             total_net_amount = float(header.total_return_value or 0.0)
@@ -1327,11 +1323,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                     | fields.Domain("customer_id.delivery_phone", "=ilike", customer_like)
             )
             source_headers = self.env["ab_sales_header"].search(list(source_domain), limit=1200)
-            serials = [int(s) for s in source_headers.mapped("eplus_serial") if s]
-            if not serials:
-                domain &= fields.Domain("id", "=", 0)
-            else:
-                domain &= fields.Domain("origin_header_id", "in", serials)
+            domain &= fields.Domain("origin_header_id", "in", source_headers.ids)
 
         eplus_serial = str(eplus_serial or "").strip()
         if eplus_serial:
@@ -1339,7 +1331,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             if not eplus_serial.isdigit():
                 domain &= fields.Domain("id", "=", 0)
             else:
-                domain &= fields.Domain("origin_header_id", "=", int(eplus_serial))
+                domain &= fields.Domain("origin_eplus_serial", "=", int(eplus_serial))
 
         start_date = False
         end_date = False

@@ -164,7 +164,7 @@
                             </page>
                             <page string="Returns" invisible="not eplus_serial">
                                 <field name="notice_header_ids" readonly="1"
-                                       context="{'default_store_id': store_id, 'default_origin_header_id': eplus_serial}">
+                                       context="{'default_store_id': store_id, 'default_origin_header_id': id}">
                                     <list create="0" delete="0">
                                         <field name="origin_header_id"/>
                                         <field name="store_id"/>

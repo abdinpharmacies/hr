@@ -9,6 +9,7 @@
                 <list string="Sales Returns" multi_edit="1">
                     <field name="store_id" optional="show"/>
                     <field name="origin_header_id" optional="show"/>
+                    <field name="origin_eplus_serial" optional="show"/>
                     <field name="status" optional="show"/>
                     <field name="total_return_value" optional="show"/>
                     <field name="total_sales_net" optional="show"/>
@@ -61,6 +62,7 @@
                             <group>
                                 <field name="store_id" readonly="return_client_token or status == 'saved'"/>
                                 <field name="origin_header_id" readonly="return_client_token or status == 'saved'"/>
+                                <field name="origin_eplus_serial" invisible="not origin_eplus_serial"/>
                                 <button name="action_load_lines"
                                         type="object"
                                         string="Load Lines"
@@ -142,6 +144,7 @@
             <field name="arch" type="xml">
                 <search string="Sales Return Search">
                     <field name="origin_header_id"/>
+                    <field name="origin_eplus_serial"/>
                     <field name="store_id"/>
                     <field name="status"/>
                 </search>

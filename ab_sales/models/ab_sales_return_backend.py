@@ -22,7 +22,7 @@ class SalesReturnBackend(models.Model):
     def _get_invoice_status(self, cur, sth_id):
         if not current_request(self):
             return super()._get_invoice_status(cur, sth_id)
-        if request_store(self) != self.store_id or int(sth_id) != self.origin_header_id:
+        if request_store(self) != self.store_id or int(sth_id) != self.origin_eplus_serial:
             raise AccessError(_('Return invoice does not match the request.'))
         cur.execute(
             "SELECT sth_flag, sto_id FROM sales_trans_h WHERE sth_id=? AND sto_id=?",
@@ -46,19 +46,19 @@ class SalesReturnBackend(models.Model):
         header = self
         store = self.store_id
         store.check_access('read')
-        if not self.origin_header_id:
+        if not self.origin_eplus_serial:
             raise UserError(_("Please enter sth_id (Original Invoice) first."))
         header.check_access('write')
         header.line_ids.check_access('write')
         if any(
-                line.sth_id != header.origin_header_id or line.sto_id != store.eplus_serial
+                line.sth_id != header.origin_eplus_serial or line.sto_id != store.eplus_serial
                 for line in header.line_ids):
             raise AccessError(_('Return invoice does not match the request.'))
         if header.status == 'saved':
             raise UserError(_('Saved returns cannot be modified.'))
         if not store or not self._get_store_server(store):
             raise UserError(_('The selected store has no E-Plus server address.'))
-        invoice = int(header.origin_header_id)
+        invoice = int(header.origin_eplus_serial)
         # Committed reads: no NOLOCK for returnable quantities. The existing
         # posting transaction revalidates the invoice and available quantities.
         cursor = cur if cur is not None else self.get_connection().cursor()
@@ -88,9 +88,7 @@ class SalesReturnBackend(models.Model):
         for product in products:
             by_product.setdefault(product.eplus_serial, self.env['ab_product'])
             by_product[product.eplus_serial] |= product
-        source_header = self.env['ab_sales_header'].search(
-            fields.Domain('eplus_serial', '=', invoice) & fields.Domain('store_id', '=', store.id),
-            order='id desc', limit=1)
+        source_header = header._origin_sale()
         source_header.line_ids.check_access('read')
         preferred = {}
         for line in source_header.line_ids:
@@ -196,7 +194,7 @@ class SalesReturnBackend(models.Model):
                 cur.execute('SET TRANSACTION ISOLATION LEVEL READ COMMITTED')
                 cur.execute(
                     'SELECT sth_id FROM sales_trans_h WITH (UPDLOCK, HOLDLOCK) WHERE sth_id = ? AND sto_id = ?',
-                    (int(header.origin_header_id), int(header.sto_eplus_serial)))
+                    (int(header.origin_eplus_serial), int(header.sto_eplus_serial)))
                 if not cur.fetchone():
                     raise AccessError(_('Return invoice does not match the request.'))
                 recovered = header._find_committed_return(cur)
@@ -280,7 +278,7 @@ class ReturnCursor:
         if request_store(header) != header.store_id:
             raise AccessError(header.env._('The SQL store does not match the authorized API store.'))
         normalized = ' '.join(sql.lower().split())
-        invoice, store = int(header.origin_header_id), int(header.sto_eplus_serial)
+        invoice, store = int(header.origin_eplus_serial), int(header.sto_eplus_serial)
         if normalized in self._legacy_reads:
             if tuple(params) != (invoice,):
                 raise AccessError(header.env._('Return invoice does not match the request.'))
