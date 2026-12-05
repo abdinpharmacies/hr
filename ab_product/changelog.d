@@ -1,3 +1,13 @@
+Current changes before commit:
+
+- Fix duplicate unit-of-measure access XML IDs found during clean installation; reserve maintenance for Settings users.
+
+Files changed:
+- ab_product/changelog.d
+- ab_product/security/ir.model.access.csv
+
+Recent commit: 8f154f6e8 | hossam elsheikh | 2026-12-01 | ab_product: Replace legacy ab_uom with ab_product_uom
+
 # ab_product
 
 43af8349 | emadco88 | 2026-11-09 | migrate19 INIT
