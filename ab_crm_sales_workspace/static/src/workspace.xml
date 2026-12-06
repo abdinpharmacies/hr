@@ -14,11 +14,17 @@
                 <p t-if="!state.inbox.length">No conversations yet.</p>
                 <div t-foreach="state.inbox" t-as="item" t-key="item.group_key" class="ab_inbox_customer">
                 <button t-att-data-conversation-id="item.id" t-att-data-target-uuid="item.website_target?.uuid" class="ab_conversation" t-att-data-channel="this.selectedProvider(item)" t-att-class="{'selected': !!this.selectedStream(item)}" t-on-click="() => this.selectCustomer(item)" t-att-disabled="state.busy">
-                    <strong><bdi t-esc="item.name"/></strong>
-                    <span class="ab_channels"><i t-foreach="item.channels" t-as="provider" t-key="provider" class="fa" t-att-class="this.icon(provider) + (this.selectedStream(item)?.provider === provider ? ' source-' + provider : '')" t-att-title="provider" t-att-aria-label="provider"/></span>
-                    <t t-set="unreadStreams" t-value="this.unreadStreams(item)"/>
-                    <t t-if="unreadStreams.length"><span t-foreach="unreadStreams" t-as="stream" t-key="'unread-' + stream.id" class="ab_inbox_unread" t-att-data-channel="stream.provider" t-att-title="(stream.label || this.channelLabel(stream.provider)) + ' · ' + stream.unread" t-att-aria-label="(stream.label || this.channelLabel(stream.provider)) + ': ' + stream.unread" t-esc="stream.unread"/></t>
-                    <span t-elif="item.unread" class="ab_inbox_unread" t-att-data-channel="item.provider" t-att-title="this.channelLabel(item.provider) + ' · ' + item.unread" t-att-aria-label="this.channelLabel(item.provider) + ': ' + item.unread" t-esc="item.unread"/>
+                    <span class="ab_conversation_header">
+                        <span class="ab_conversation_identity">
+                            <strong class="ab_conversation_name" t-att-title="item.name"><bdi t-esc="item.name"/></strong>
+                            <t t-set="unreadStreams" t-value="this.unreadStreams(item)"/>
+                            <span t-if="unreadStreams.length || item.unread" class="ab_conversation_badges">
+                                <t t-if="unreadStreams.length"><span t-foreach="unreadStreams" t-as="stream" t-key="'unread-' + stream.id" class="ab_inbox_unread" t-att-data-channel="stream.provider" t-att-title="(stream.label || this.channelLabel(stream.provider)) + ' · ' + stream.unread" t-att-aria-label="(stream.label || this.channelLabel(stream.provider)) + ': ' + stream.unread" t-esc="stream.unread"/></t>
+                                <span t-elif="item.unread" class="ab_inbox_unread" t-att-data-channel="item.provider" t-att-title="this.channelLabel(item.provider) + ' · ' + item.unread" t-att-aria-label="this.channelLabel(item.provider) + ': ' + item.unread" t-esc="item.unread"/>
+                            </span>
+                        </span>
+                        <span class="ab_channels"><i t-foreach="item.channels" t-as="provider" t-key="provider" class="fa" t-att-class="this.icon(provider) + (this.selectedStream(item)?.provider === provider ? ' source-' + provider : '')" t-att-title="provider" t-att-aria-label="provider"/></span>
+                    </span>
                     <small t-if="item.website_target_label" t-esc="item.website_target_label"/><small t-esc="item.preview || noMessagesLabel"/>
                 </button>
                 </div>
