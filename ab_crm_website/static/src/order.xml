@@ -30,8 +30,8 @@
     <xpath expr="//button[hasclass('ab_channel_button')]/i" position="replace">
         <t t-if="group.provider === 'website'">
             <t t-set="websiteOriginKind" t-value="state.replyTo?.website_origin_kind || state.detail.website_header_origin_kind || 'livechat'"/>
-            <img t-if="websiteOriginKind === 'order'" class="ab_website_header_icon" src="/ab_crm_website/static/src/img/callcenter_support.png" alt="Order chat"/>
-            <img t-else="" class="ab_website_header_icon" src="/ab_crm_website/static/src/img/abdin_bot.jpg" alt="Floating chat"/>
+            <i t-if="websiteOriginKind === 'order'" class="fa fa-shopping-cart" aria-label="Order chat"/>
+            <i t-else="" class="fa fa-comments" aria-label="Floating chat"/>
         </t>
         <i t-else="" class="fa" t-att-class="this.icon(group.provider)"/>
     </xpath>
