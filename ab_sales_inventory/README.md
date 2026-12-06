@@ -2,7 +2,7 @@
 
 This branch Odoo 19 addon connects the existing sales/POS/cashier screens to
 central stock snapshots through `ab_branch_sync`. Each store has an explicit backend configuration; the default
-continues to use the existing E-Plus backend. Native stores operate without a
+continues to use the existing external sales backend. Native stores operate without a
 SQL Server connection. Historical legacy invoices retain their original backend.
 
 Administrators configure the backend before creating native documents. Operators

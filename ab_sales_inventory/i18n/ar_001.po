@@ -1493,3 +1493,30 @@ msgstr "طُلب صرف مخزون لهذه الفاتورة. راجع عملي�
 #: code:addons/ab_sales_inventory/models/returns.py:0
 msgid "Check the pending stock issue before returning this line."
 msgstr "تحقق من طلب صرف المخزون المعلّق قبل إرجاع هذا الصنف."
+
+#. module: ab_sales_inventory
+#: model:ir.model,name:ab_sales_inventory.model_ab_sales_return_header
+msgid "External Sales Return Header"
+msgstr "رأس مرتجع المبيعات الخارجي"
+
+#. module: ab_sales_inventory
+#: model:ir.model,name:ab_sales_inventory.model_ab_sales_return_line
+msgid "External Sales Return Line"
+msgstr "بند مرتجع المبيعات الخارجي"
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields.selection,name:ab_sales_inventory.selection__ab_sales_backend__backend__legacy
+msgid "External Sales System"
+msgstr "نظام المبيعات الخارجي"
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/returns.py:0
+msgid "Native returns cannot connect to the external sales system."
+msgstr "لا يمكن للمرتجعات المحلية الاتصال بنظام المبيعات الخارجي."
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/sale.py:0
+msgid "Native sales cannot connect to the external sales system."
+msgstr "لا يمكن للمبيعات المحلية الاتصال بنظام المبيعات الخارجي."

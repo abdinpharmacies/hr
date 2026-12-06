@@ -1,9 +1,21 @@
 Current changes before commit:
 
-- Provide a settlement extension point so enabled split-wallet drawers retain the original settlement and refund protections without updating the old user-wide balance. Other native stores keep the existing balance workflow.
+- Name the external sales backend explicitly in backend selection and validation messages.
 
 Files changed:
+- ab_sales_inventory/README.md
+- ab_sales_inventory/changelog.d
+- ab_sales_inventory/i18n/ar.po
+- ab_sales_inventory/i18n/ar_001.po
+- ab_sales_inventory/models/backend.py
+- ab_sales_inventory/models/returns.py
+- ab_sales_inventory/models/sale.py
 
+1a84f8344 | emadco88 | 2026-12-05 | ab_sales_inventory/ FIX for ab_sales_cashier
+
+- ab_sales_inventory/ FIX for ab_sales_cashier.
+
+Files changed:
 - ab_sales_inventory/__manifest__.py
 - ab_sales_inventory/changelog.d
 - ab_sales_inventory/models/backend.py

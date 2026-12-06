@@ -67,7 +67,7 @@ class NativeReturn(models.Model):
 
     def get_connection(self):
         if self.filtered('native_backend') or any(self.env['ab_sales_backend']._is_native(r.store_id.id) for r in self):
-            raise AccessError(_('Native returns cannot connect to E-Plus.'))
+            raise AccessError(_('Native returns cannot connect to the external sales system.'))
         return super().get_connection()
 
     def _promo_return_get_source_header(self):
