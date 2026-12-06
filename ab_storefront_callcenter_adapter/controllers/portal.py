@@ -35,34 +35,6 @@ class BackendOrder(http.Controller):
                  '/storefront-callcenter/backend-order/<string:source_uuid>/<string:order_uuid>'],
                 type='http', auth='user', methods=['GET'])
     def open_backend_order(self, source_uuid, order_uuid):
-        orders = self._find_backend_order(source_uuid, order_uuid)
-        response = request.redirect('/odoo/ecommerce-orders/' + str(orders.id))
-        response.headers['Cache-Control'] = 'private, no-store'
-        response.headers['Referrer-Policy'] = 'no-referrer'
-        return response
-
-    @http.route(['/odoo/storefront-callcenter/backend-product/<string:source_uuid>/<string:order_uuid>/<string:serial>',
-                 '/storefront-callcenter/backend-product/<string:source_uuid>/<string:order_uuid>/<string:serial>'],
-                type='http', auth='user', methods=['GET'])
-    def open_backend_product(self, source_uuid, order_uuid, serial):
-        order = self._find_backend_order(source_uuid, order_uuid)
-        if not serial.isascii() or not serial.isdecimal() or not serial.strip('0'):
-            raise NotFound()
-        try:
-            products = order.order_line.filtered(
-                lambda line: not line.display_type and not line.is_delivery
-            ).product_id.ab_product_id.filtered(lambda product: str(product.eplus_serial) == serial)
-            products.check_access('read')
-        except AccessError:
-            raise NotFound() from None
-        if len(products) != 1:
-            raise NotFound()
-        response = request.redirect('/odoo/ecommerce-abdin-products/' + str(products.id))
-        response.headers['Cache-Control'] = 'private, no-store'
-        response.headers['Referrer-Policy'] = 'no-referrer'
-        return response
-
-    def _find_backend_order(self, source_uuid, order_uuid):
         if not request.env.user.has_group('base.group_user'):
             raise Forbidden()
         try:
@@ -79,4 +51,7 @@ class BackendOrder(http.Controller):
             raise NotFound() from None
         if len(orders) != 1:
             raise NotFound()
-        return orders
+        response = request.redirect('/odoo/ecommerce-orders/' + str(orders.id))
+        response.headers['Cache-Control'] = 'private, no-store'
+        response.headers['Referrer-Policy'] = 'no-referrer'
+        return response

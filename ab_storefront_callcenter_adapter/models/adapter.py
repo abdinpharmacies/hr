@@ -308,6 +308,7 @@ class Order(models.Model):
             lines.append(
                 {
                     'serial': str(product.eplus_serial) if product.eplus_serial else '',
+                    'backend_product_id': product.id if product and not line.is_delivery else None,
                     'unit': line.product_uom_id.sudo().ab_callcenter_code or '',
                     'unit_name': line.product_uom_id.name or '',
                     'name': line.name,

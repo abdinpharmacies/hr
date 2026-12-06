@@ -1,6 +1,6 @@
 {
     'name': 'Storefront Callcenter Adapter',
-    'version': '19.0.1.5.5',
+    'version': '19.0.1.5.6',
     'license': 'LGPL-3',
     'category': 'Sales',
     'author': 'Abdin Pharmacies',
