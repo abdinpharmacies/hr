@@ -19,7 +19,8 @@
     .ab_conversation_header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: .5rem; }
     .ab_conversation_identity { min-width: 0; }
     .ab_conversation_name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .ab_conversation_badges { display: flex; flex-wrap: wrap; gap: .3rem; margin-block-start: .3rem; }
+    .ab_conversation_indicators { display: grid; align-content: start; }
+    .ab_conversation_badges { width: 0; min-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .3rem; margin-block-start: .3rem; }
     .ab_conversation_badges .ab_inbox_unread { margin-inline-start: 0; }
     .ab_channels { display: inline-flex; flex-wrap: nowrap; gap: .5rem; margin-inline: 0; color: #707070; justify-self: end; font-size: 24px; line-height: 1; }
     .ab_channels > * { flex-shrink: 0; }

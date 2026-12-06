@@ -17,15 +17,17 @@
                     <span class="ab_conversation_header">
                         <span class="ab_conversation_identity">
                             <strong class="ab_conversation_name" t-att-title="item.name"><bdi t-esc="item.name"/></strong>
+                            <small t-if="item.website_target_label" t-esc="item.website_target_label"/><small t-esc="item.preview || noMessagesLabel"/>
+                        </span>
+                        <span class="ab_conversation_indicators">
+                            <span class="ab_channels"><i t-foreach="item.channels" t-as="provider" t-key="provider" class="fa" t-att-class="this.icon(provider) + (this.selectedStream(item)?.provider === provider ? ' source-' + provider : '')" t-att-title="provider" t-att-aria-label="provider"/></span>
                             <t t-set="unreadStreams" t-value="this.unreadStreams(item)"/>
                             <span t-if="unreadStreams.length || item.unread" class="ab_conversation_badges">
                                 <t t-if="unreadStreams.length"><span t-foreach="unreadStreams" t-as="stream" t-key="'unread-' + stream.id" class="ab_inbox_unread" t-att-data-channel="stream.provider" t-att-title="(stream.label || this.channelLabel(stream.provider)) + ' · ' + stream.unread" t-att-aria-label="(stream.label || this.channelLabel(stream.provider)) + ': ' + stream.unread" t-esc="stream.unread"/></t>
                                 <span t-elif="item.unread" class="ab_inbox_unread" t-att-data-channel="item.provider" t-att-title="this.channelLabel(item.provider) + ' · ' + item.unread" t-att-aria-label="this.channelLabel(item.provider) + ': ' + item.unread" t-esc="item.unread"/>
                             </span>
                         </span>
-                        <span class="ab_channels"><i t-foreach="item.channels" t-as="provider" t-key="provider" class="fa" t-att-class="this.icon(provider) + (this.selectedStream(item)?.provider === provider ? ' source-' + provider : '')" t-att-title="provider" t-att-aria-label="provider"/></span>
                     </span>
-                    <small t-if="item.website_target_label" t-esc="item.website_target_label"/><small t-esc="item.preview || noMessagesLabel"/>
                 </button>
                 </div>
                 <button t-if="state.inboxHasMore" class="btn btn-light" t-on-click="olderConversations" t-att-disabled="state.busy">Older conversations</button>
