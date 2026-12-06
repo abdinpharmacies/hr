@@ -6,15 +6,14 @@ import {user} from "@web/core/user";
 import {_t} from "@web/core/l10n/translation";
 
 export function groupNotificationItems(items) {
-    const groups = new Map();
-    for (const item of items) {
-        const key = item.alert_key;
-        if (!groups.has(key)) groups.set(key, {key, name: item.name, conversations: [], count: 0});
-        const group = groups.get(key);
-        group.conversations.push(item);
-        group.count += item.count;
-    }
-    return [...groups.values()];
+    const conversations = [...new Map(items.map(item => [item.alert_key, item])).values()]
+        .sort((left, right) => right.latest_message_id - left.latest_message_id || left.alert_key.localeCompare(right.alert_key));
+    if (!conversations.length) return [];
+    return [{
+        key: "all-channels",
+        conversations,
+        count: conversations.reduce((total, item) => total + item.unread_count, 0),
+    }];
 }
 
 registry.category("services").add("ab_chatter_session", {
@@ -153,14 +152,13 @@ registry.category("services").add("ab_chatter_session", {
                         const conversations = group.conversations.map(item => ({
                             ...item, message_ids: [...item.message_ids],
                         }));
-                        const unreadCount = conversations.reduce((count, item) => count + item.unread_count, 0);
-                        const text = _t("You have %s unread messages", unreadCount);
+                        const text = _t("You have %s unread messages and order updates", group.count);
                         alert.close = notification.add(text, {
                             type: "info", sticky: true, className: "ab_chatter_notification",
-                            buttons: conversations.map(item => ({
+                            buttons: [{
                                 name: _t("Open"),
-                                onClick: () => service.open(item, token),
-                            })),
+                                onClick: () => service.open(conversations[0], token),
+                            }],
                             onClose: () => {
                                 if (alert.silent) return;
                                 if (alerts.get(alertKey) === alert) alerts.delete(alertKey);

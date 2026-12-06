@@ -4389,3 +4389,9 @@ msgstr "اختر فرعًا قبل البحث عن عميل."
 #: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.saved_reply_form
 msgid "en or ar"
 msgstr "en أو ar"
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/session_service.js:0
+msgid "You have %s unread messages and order updates"
+msgstr "لديك %s من الرسائل وتحديثات الطلبات غير المقروءة"
