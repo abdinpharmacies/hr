@@ -1,6 +1,6 @@
 {
     'name': 'Website Sales Chatter',
-    'version': '19.0.1.18.15',
+    'version': '19.0.1.18.16',
     'license': 'LGPL-3',
     'category': 'Sales',
     'author': 'Abdin Pharmacies',

@@ -65,12 +65,19 @@ class Order(models.Model):
 
     def _display_snapshot(self, snapshot):
         result = super()._display_snapshot(snapshot)
-        order_url = self._backend_order_url()
+        origin = self.account_id.website_backend_url
+        known_products = {}
+        for line in (self.snapshot or {}).get('lines', []):
+            product_id = line.get('backend_product_id')
+            if type(product_id) is int and product_id > 0 and line.get('serial') and not line.get('is_delivery'):
+                known_products.setdefault(line['serial'], set()).add(product_id)
         for line in result.get('lines', []):
-            serial = line.get('serial', '')
-            valid_serial = isinstance(serial, str) and serial.isascii() and serial.isdecimal() and bool(serial.strip('0'))
+            product_id = line.get('backend_product_id')
+            if product_id is None:
+                candidates = known_products.get(line.get('serial'), set())
+                product_id = next(iter(candidates)) if len(candidates) == 1 else None
             line['backend_product_url'] = (
-                order_url.replace('/backend-order/', '/backend-product/') + '/' + serial
-                if order_url and valid_serial and not line.get('is_delivery') else False
+                origin.rstrip('/') + '/odoo/ecommerce-abdin-products/' + str(product_id)
+                if origin and type(product_id) is int and product_id > 0 and not line.get('is_delivery') else False
             )
         return result

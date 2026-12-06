@@ -153,6 +153,9 @@ def validate(event):
             not isinstance(line.get(k), str) for k in ("serial", "unit", "name")
         ):
             raise ValueError("Invalid website mapping")
+        product_id = line.get("backend_product_id")
+        if product_id is not None and (type(product_id) is not int or product_id <= 0):
+            raise ValueError("Invalid website product identifier")
         if "unit_name" in line and (
             not isinstance(line["unit_name"], str) or len(line["unit_name"]) > 10000
         ):
