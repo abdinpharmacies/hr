@@ -1,6 +1,6 @@
 # Standalone CRM access
 
-Human access is controlled by CRM/OMS Staff or Manager. The existing Sales Operations Agent group continues to imply Staff. Chatter is under CRM/OMS and still requires an employee PIN. Both browser and linked employee users must be active internal CRM users in the current company. Dedicated integration users cannot log in to Chatter.
+Human access is controlled by CRM/OMS Staff or Manager. The existing Sales Operations Agent group continues to imply Staff. Chatter is under Sales beside POS and still requires an employee PIN. Both browser and linked employee users must be active internal CRM users in the current company. Dedicated integration users cannot log in to Chatter. Saved-reply management remains under CRM / OMS → Inbox → Saved replies.
 
 Routing branches and channel/account identifiers remain intact. Authorized Staff, Intake Replica and Intake Store are retired. Messaging and history do not require sales-store access. Store-dependent lookup uses existing sales and employee permissions, and asks for a store when multiple choices exist. Actual POS handoff still validates its own session, employee, user and permitted store.
 
