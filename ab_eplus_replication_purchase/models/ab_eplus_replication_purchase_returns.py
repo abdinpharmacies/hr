@@ -18,7 +18,7 @@ class AbPurchaseNoticeLine(models.Model):
     _name = 'ab_purchase_notice_line'
     _inherit = 'ab_purchase_notice_line'
 
-    product_eplus_serial = fields.Integer(related='product_id.eplus_serial', string='Product ePlus Serial')
+    product_eplus_serial = fields.Integer(related='product_id.eplus_serial', string='External Product Reference')
 
 
 class ReplicationPurchaseLine(models.AbstractModel):

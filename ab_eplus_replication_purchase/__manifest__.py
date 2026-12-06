@@ -1,7 +1,7 @@
 {
     'external_dependencies': {'python': ['pandas']},
     'version': '19.0.1.0.0',
-    'name': 'ePlus Odoo Replication Purchase',
+    'name': 'External Purchase Replication',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'application': True,
