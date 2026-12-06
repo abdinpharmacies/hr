@@ -1,6 +1,6 @@
 Current changes before commit:
 
-- Schedule wallet replication after stores and replica scope.
+- Replicate cashier accounts after store assignments in normal and full scheduled groups.
 
 Files changed:
 - ab_sales_models_replication/__manifest__.py
@@ -8,11 +8,12 @@ Files changed:
 - ab_sales_models_replication/changelog.d
 - ab_sales_models_replication/data/ab_odoo_replication_cron_jobs.xml
 
-3376bfb6d | hossam elsheikh | 2026-11-08 | refactor(ab_sales_models_replication): retire legacy unit replication jobs
+b82ab6dc5 | emadco88 | 2026-12-06 | ab_sales_models_replication: schedule wallets after stores and replica assignments
 
-- refactor(ab_sales_models_replication): retire legacy unit replication jobs.
+- Scheduled wallet replication after stores and replica assignments.
 
 Files changed:
+- ab_sales_models_replication/__manifest__.py
 - ab_sales_models_replication/ab_replicate_cron.csv
 - ab_sales_models_replication/changelog.d
 - ab_sales_models_replication/data/ab_odoo_replication_cron_jobs.xml
