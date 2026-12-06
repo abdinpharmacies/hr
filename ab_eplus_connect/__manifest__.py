@@ -1,9 +1,9 @@
 {
     'external_dependencies': {'python': ['cryptography']},
-    'name': 'ab_eplus_connect',
+    'name': 'External Sales Database Connector',
     'version': '19.0.13.0.1',
-    'summary': 'Connect to eplus db',
-    'description': 'Connect to eplus db',
+    'summary': 'Connect to the external sales database',
+    'description': 'Connect to the external sales database',
     'category': 'abdin',
     'author': 'emadco88@gmail.com',
     'website': 'https://www.abdinpharmacies.com',
