@@ -1,15 +1,17 @@
 <odoo>
     <record id="wallet_list" model="ir.ui.view">
-        <field name="name">ab_wallet.wallet_list</field>
-        <field name="model">ab_wallet</field>
+        <field name="name">ab_sales_cashier_account.wallet_list</field>
+        <field name="model">ab_sales_cashier_account</field>
         <field name="arch" type="xml">
             <list editable="bottom">
                 <field name="sequence"/>
+                <field name="code"/>
                 <field name="name"/>
-                <field name="cash"/>
+                <field name="account_type"/>
+                <field name="is_cash"/>
                 <field name="allow_collection"/>
-                <field name="allow_return"/>
-                <field name="is_relay_account"/>
+                <field name="allow_refund"/>
+                <field name="notes" optional="hide"/>
                 <field name="show_balance_to_cashier"/>
                 <field name="store_ids" widget="many2many_tags"/>
                 <field name="active" optional="hide"/>
@@ -17,14 +19,14 @@
         </field>
     </record>
     <record id="wallet_action" model="ir.actions.act_window">
-        <field name="name">Cashier Wallets</field>
-        <field name="res_model">ab_wallet</field>
+        <field name="name">Cashier Accounts</field>
+        <field name="res_model">ab_sales_cashier_account</field>
         <field name="view_mode">list</field>
         <field name="target">current</field>
     </record>
-    <menuitem id="wallet_menu" name="Cashier Wallets" action="wallet_action" parent="ab_sales.config_sub_menu" groups="base.group_system,ab_sales_cashier.group_wallet_config"/>
+    <menuitem id="wallet_menu" name="Cashier Accounts" action="wallet_action" parent="ab_sales.config_sub_menu" groups="base.group_system,ab_sales_cashier.group_wallet_config"/>
     <menuitem id="treasury_root" name="Cashier Treasury" groups="ab_sales_cashier.group_wallet_config,ab_sales_cashier.group_treasury_receiver,ab_sales_cashier.group_treasury_finance,base.group_system"/>
-    <menuitem id="treasury_wallet_menu" name="Cashier Wallets" action="wallet_action" parent="treasury_root" groups="ab_sales_cashier.group_wallet_config,base.group_system"/>
+    <menuitem id="treasury_wallet_menu" name="Cashier Accounts" action="wallet_action" parent="treasury_root" groups="ab_sales_cashier.group_wallet_config,base.group_system"/>
     <record id="ab_sales_shift_header_list" model="ir.ui.view">
         <field name="name">ab_sales_shift_header.ab_sales_shift_header_list</field>
         <field name="model">ab_sales_shift_header</field>

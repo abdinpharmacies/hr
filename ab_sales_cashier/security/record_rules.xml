@@ -29,4 +29,19 @@
         <field name="model_id" ref="model_ab_wallet"/>
         <field name="domain_force">[(1,'=',1)] if user.has_group('base.group_system') or user.has_group('ab_sales_cashier.group_wallet_config') else (['|','|',('store_ids','=',False),('store_ids','in',user.inventory_store_ids.ids),('former_store_ids','in',user.inventory_store_ids.ids)] if user.inventory_store_ids else [(0,'=',1)])</field>
     </record>
+    <record id="rule_ab_sales_cashier_account_scope" model="ir.rule">
+        <field name="name">ab_sales_cashier_account store scope</field>
+        <field name="model_id" ref="model_ab_sales_cashier_account"/>
+        <field name="domain_force">[(1,'=',1)] if user.has_group('base.group_system') or user.has_group('ab_sales_cashier.group_wallet_config') else (['|',('store_ids','=',False),('store_ids','in',user.inventory_store_ids.ids)] if user.inventory_store_ids else [(0,'=',1)])</field>
+    </record>
+    <record id="rule_ab_sales_cashier_header_scope" model="ir.rule">
+        <field name="name">ab_sales_cashier_header store scope</field>
+        <field name="model_id" ref="model_ab_sales_cashier_header"/>
+        <field name="domain_force">[(1,'=',1)] if user.has_group('base.group_system') else [('store_id','in',user.inventory_store_ids.ids)]</field>
+    </record>
+    <record id="rule_ab_sales_cashier_line_scope" model="ir.rule">
+        <field name="name">ab_sales_cashier_line store scope</field>
+        <field name="model_id" ref="model_ab_sales_cashier_line"/>
+        <field name="domain_force">[(1,'=',1)] if user.has_group('base.group_system') else [('store_id','in',user.inventory_store_ids.ids)]</field>
+    </record>
 </odoo>

@@ -501,6 +501,9 @@ class TreasuryGatewayPolicy(models.Model):
 
     def _is_api_model(self, name):
         return name not in {
+            'ab_sales_cashier_header',
+            'ab_sales_cashier_line',
+            'ab_sales_cashier_account',
             'ab_wallet',
             'ab_sales_shift_header',
             'ab_sales_shift_line',

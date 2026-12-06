@@ -4,7 +4,6 @@ from odoo import SUPERUSER_ID, api, http
 from odoo.exceptions import AccessError, LockError, UserError
 from odoo.http import request
 from odoo.modules.registry import Registry
-from ..models.handover import ReceiptsPending
 
 
 class HandoverController(http.Controller):
@@ -19,7 +18,7 @@ class HandoverController(http.Controller):
     def handover(self, action):
         req = request.httprequest
         db = req.headers.get('X-Odoo-Database')
-        if not db or not http.db_filter([db]) or action not in ('prepare', 'confirm', 'status'):
+        if not db or not http.db_filter([db]) or action != 'confirm':
             return request.make_json_response({'error': 'unavailable'}, status=404)
         if not req.content_length or req.content_length > 2_000_000:
             return request.make_json_response({'error': 'size'}, status=413)
@@ -41,18 +40,12 @@ class HandoverController(http.Controller):
                 )
                 if len(store) != 1:
                     raise AccessError('forbidden')
-                result = (
-                    env['ab_sales_shift_header']
-                    .with_company(binding.user_id.company_id)
-                    ._dispatch(binding, store, action, body)
-                )
+                result = env['ab_sales_cashier_header']._receive_summary(binding, store, body)
                 cr.commit()
             return request.make_json_response(result)
         except AccessError:
             return request.make_json_response({'error': 'forbidden'}, status=403)
         except (SerializationFailure, DeadlockDetected, UniqueViolation, LockError):
             return request.make_json_response({'error': 'retry'}, status=409)
-        except ReceiptsPending:
-            return request.make_json_response({'error': 'receipts_pending'}, status=425)
         except (ValueError, KeyError, TypeError, AttributeError, UserError):
             return request.make_json_response({'error': 'invalid_or_stale'}, status=422)
