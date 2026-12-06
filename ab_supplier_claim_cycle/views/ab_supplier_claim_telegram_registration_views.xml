@@ -24,7 +24,7 @@
         <field name="model">ab_supplier_claim_telegram_registration</field>
         <field name="arch" type="xml">
             <list string="Telegram Management" class="scc-list-view">
-                <field name="eplus_code" string="E-Plus Code" optional="show"/>
+                <field name="eplus_code" string="External Code" optional="show"/>
                 <field name="employee_id" string="Employee"/>
                 <field name="work_phone" string="Work Phone" optional="show"/>
                 <field name="department_id" string="Department" optional="hide"/>
@@ -63,7 +63,7 @@
                                             invisible="telegram_connected"/>
                                 </div>
                                 <div class="scc-supplier-sub">
-                                    <field name="eplus_code" string="E-Plus Code" class="o_inline_modifier"/>
+                                    <field name="eplus_code" string="External Code" class="o_inline_modifier"/>
                                     <t> • </t>
                                     <field name="job_id" class="o_inline_modifier"/>
                                 </div>
@@ -190,7 +190,7 @@
         <field name="model">ab_supplier_claim_telegram_registration</field>
         <field name="arch" type="xml">
             <search>
-                <field name="eplus_code" string="E-Plus Code"/>
+                <field name="eplus_code" string="External Code"/>
                 <field name="telegram_chat_id"/>
                 <field name="telegram_username"/>
                 <field name="manager_department"/>

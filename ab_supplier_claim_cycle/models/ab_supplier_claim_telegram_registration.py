@@ -10,7 +10,7 @@ class AbSupplierClaimTelegramRegistration(models.Model):
 
     employee_id = fields.Many2one('ab_hr_employee', string='Employee', required=True)
     eplus_code = fields.Char(
-        string='E-Plus Code',
+        string='External Code',
         compute='_compute_eplus_code', inverse='_inverse_eplus_code',
         store=True, compute_sudo=True, prefetch=False)
     employee_name = fields.Char(string='Employee Name', related='employee_id.name', store=False)
@@ -85,7 +85,7 @@ class AbSupplierClaimTelegramRegistration(models.Model):
             return {'error': 'HR module not available'}
         employee = Employee.search([('accid', '=', str(eplus_code).strip())], limit=1)
         if not employee:
-            return {'error': 'Employee not found with this E-Plus code'}
+            return {'error': _('Employee not found with this external code')}
         existing_chat = self.sudo().search([('telegram_chat_id', '=', str(chat_id))], limit=1)
         if existing_chat:
             return {'error': 'Telegram account already linked.'}
