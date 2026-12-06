@@ -79,11 +79,13 @@ class AbStorefrontCatalog(AbEcommerceStorefrontShop):
                 "website_sale.filter_products_price"
             )
         try:
+            environ["ab_storefront_catalog_prices"] = {}
             response = super().shop(
                 page=page, category=category, search=search, min_price=min_price,
                 max_price=max_price, tags=tags, **post,
             )
         finally:
+            environ.pop("ab_storefront_catalog_prices", None)
             more_pages = environ.pop("ab_storefront_bounded_more", False)
             environ.pop("ab_storefront_bounded_catalog", None)
             environ.pop("ab_storefront_cached_price", None)

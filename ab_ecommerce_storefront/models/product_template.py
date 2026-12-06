@@ -1,6 +1,8 @@
 import re
+from copy import deepcopy
 
 from odoo import _, api, fields, models
+from odoo.http import request
 
 
 _UNIT_LABELS = {
@@ -104,6 +106,13 @@ class ProductTemplate(models.Model):
         return result
 
     def _get_sales_prices(self, website):
+        cache = request.httprequest.environ.get("ab_storefront_catalog_prices") if request else None
+        cache = cache if isinstance(cache, dict) else None
+        if cache is not None:
+            scope = (self.env, website.env, website.id, request.pricelist.id, request.fiscal_position.id)
+            cached_prices = cache.get(scope, {})
+            if all(product_id in cached_prices for product_id in self.ids):
+                return {product_id: deepcopy(cached_prices[product_id]) for product_id in self.ids}
         prices = super()._get_sales_prices(website)
         offers = website._ab_storefront_offer_details(self)
         for product_id, values in prices.items():
@@ -112,6 +121,8 @@ class ProductTemplate(models.Model):
             if discount:
                 values["base_price"] = values["price_reduce"]
                 values["price_reduce"] *= 1 - discount / 100
+        if cache is not None:
+            cache.setdefault(scope, {}).update(deepcopy(prices))
         return prices
 
     def _get_additionnal_combination_info(self, product_or_template, quantity, uom, date, website):

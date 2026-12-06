@@ -4,7 +4,7 @@ from unittest.mock import patch
 from lxml import html
 from werkzeug.test import EnvironBuilder
 
-from odoo import fields
+from odoo import Command, fields
 from odoo.exceptions import AccessError
 from odoo.http import Request, Response, root
 from odoo.tests import tagged
@@ -357,6 +357,87 @@ class TestStorefrontCatalogCache(TransactionCase):
         self.assertNotIn(products[2], shown)
         self.assertIn(products[3], shown)
         self.assertIn(products[4], shown)
+
+    def test_discount_pages_reuse_prices_and_keep_live_request_boundaries(self):
+        products = self.env["product.template"].create([
+            {
+                "name": f"Price reuse fixture {index:03d}", "type": "service",
+                "sale_ok": True, "is_published": True, "website_id": self.website.id,
+                "list_price": 100, "compare_list_price": 120,
+            }
+            for index in range((self.website.shop_ppg or 21) + 3)
+        ])
+        original = type(self.website)._ab_storefront_offer_details
+        calls = []
+
+        def offer_details(website, candidates):
+            calls.append(candidates.ids)
+            return original(website, candidates)
+
+        params = {"search": "Price reuse fixture", "deal": "discount"}
+        for language in ("en_US", "ar_001"):
+            with patch.object(type(self.website), "_ab_storefront_offer_details", offer_details):
+                response = self.render(params=params, lang=language)
+            self.assertEqual(len(calls), 1)
+            self.assertEqual(set(calls.pop()), set(products.ids))
+            self.assertEqual(response.qcontext["search_count"], len(products))
+            document = html.fromstring(response.get_data())
+            scope = document.xpath("//*[@id='products_grid']/@data-ab-catalog-scope")[0]
+            headers = {"X-Ab-Catalog-Page": "1", "X-Ab-Catalog-Scope": scope}
+            with patch.object(type(self.website), "_ab_storefront_offer_details", offer_details):
+                partial = self.render(params=params, lang=language, headers=headers)
+            self.assertEqual(len(calls), 1)
+            calls.clear()
+            self.assertEqual(
+                html.fromstring(partial.get_json()["grid"]).xpath("//input[@name='product_id']/@value"),
+                document.xpath("//input[@name='product_id']/@value"),
+            )
+            shown = response.qcontext["products"][0]
+            before = response.qcontext["get_product_prices"](shown)["price_reduce"]
+            shown.with_env(self.env).list_price = 90 if before != 90 else 80
+            refreshed = self.render(params=params, lang=language)
+            after = refreshed.qcontext["get_product_prices"](shown)["price_reduce"]
+            self.assertNotEqual(before, after)
+
+    def test_catalog_price_reuse_is_cleared_on_failure(self):
+        with MockRequest(self.public.env, website=self.public) as req:
+            req.httprequest = EnvironBuilder(path="/shop/category").get_request()
+            with patch.object(
+                AbEcommerceStorefrontShop, "shop", side_effect=ValueError("catalog failure"),
+            ), self.assertRaises(ValueError):
+                AbStorefrontCatalog.shop.__wrapped__(AbStorefrontCatalog(), search="fixture")
+            self.assertNotIn("ab_storefront_catalog_prices", req.httprequest.environ)
+
+    def test_catalog_price_reuse_separates_pricelists_and_copies_results(self):
+        product = self.env["product.template"].create({
+            "name": "Scoped price fixture", "type": "service", "sale_ok": True,
+            "is_published": True, "website_id": self.website.id, "list_price": 100,
+        }).with_env(self.public.env)
+        pricelist = self.env["product.pricelist"].create({
+            "name": "Scoped catalog price", "currency_id": self.website.currency_id.id,
+            "item_ids": [Command.create({
+                "applied_on": "1_product", "product_tmpl_id": product.id,
+                "compute_price": "fixed", "fixed_price": 50,
+            })],
+        })
+        with MockRequest(self.public.env, website=self.public) as req:
+            req.httprequest = EnvironBuilder(path="/shop/category").get_request()
+            req.pricelist = self.env.ref(
+                "ab_ecommerce_storefront.pricelist_storefront_standard",
+            ).with_env(self.public.env)
+            req.httprequest.environ["ab_storefront_catalog_prices"] = {}
+            first = product._get_sales_prices(self.public)
+            original_price = first[product.id]["price_reduce"]
+            first[product.id]["price_reduce"] = -1
+            first[product.id]["ab_offer"]["fixture"] = True
+            repeated = product._get_sales_prices(self.public)
+            self.assertEqual(repeated[product.id]["price_reduce"], original_price)
+            self.assertNotIn("fixture", repeated[product.id]["ab_offer"])
+            req.pricelist = pricelist.with_env(self.public.env)
+            changed = product._get_sales_prices(self.public)
+            self.assertNotEqual(changed[product.id]["price_reduce"], original_price)
+            del req.httprequest.environ["ab_storefront_catalog_prices"]
+            self.assertEqual(changed, product._get_sales_prices(self.public))
 
     def test_live_prices_are_not_cached_and_shop_cards_skip_stock(self):
         product = self.env["product.template"].create({
