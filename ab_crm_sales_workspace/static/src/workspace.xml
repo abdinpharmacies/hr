@@ -34,7 +34,7 @@
             <section class="ab_chat" t-att-data-channel="state.detail?.provider || 'telegram'" aria-label="Messages">
                 <t t-if="state.detail">
                     <div class="ab_chat_header" t-att-class="{'ab_search_open': state.searchOpen}">
-                        <div class="ab_contact_heading"><div class="ab_contact_title"><h3><bdi t-esc="state.detail.name"/></h3></div><small t-if="state.detail.contact?.display_phone || state.detail.display_phone"><bdi dir="ltr" t-esc="state.detail.contact?.display_phone || state.detail.display_phone"/></small></div>
+                        <div class="ab_contact_heading"><div class="ab_contact_title"><h3><bdi t-esc="contactHeaderName"/></h3></div><small t-if="state.detail.contact?.display_phone || state.detail.display_phone"><bdi dir="ltr" t-esc="state.detail.contact?.display_phone || state.detail.display_phone"/></small></div>
                         <nav class="ab_channel_navigation" aria-label="Contacted channels">
                             <div t-foreach="channelGroups" t-as="group" t-key="group.provider" class="position-relative ab_channel_group">
                                 <button class="ab_channel_button" t-att-data-channel="group.provider" t-att-class="{'active': group.provider === state.detail.provider}" t-att-title="this.channelLabel(group.provider)" t-att-aria-label="this.channelLabel(group.provider)" t-att-aria-expanded="state.channelChooser === group.provider ? 'true' : 'false'" t-att-disabled="state.busy" t-on-click="() => this.openChannel(group)"><i class="fa" t-att-class="this.icon(group.provider)"/><span class="ab_channel_led" aria-hidden="true"/></button>

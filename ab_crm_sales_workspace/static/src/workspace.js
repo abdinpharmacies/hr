@@ -505,6 +505,17 @@ export class SalesWorkspace extends Component {
     unreadStreams(item) {
         return (item.streams || []).filter(stream => stream.unread);
     }
+    get contactHeaderName() {
+        const detail = this.state.detail;
+        const name = detail?.name || "";
+        if (!(detail?.contact?.display_phone || detail?.display_phone)) return name;
+        const separator = name.lastIndexOf(" · ");
+        if (separator <= 0) return name;
+        const normalize = value => String(value || "").replace(/[\s()+.\-]/g, "");
+        const suffix = normalize(name.slice(separator + 3));
+        const phones = [detail.contact?.display_phone, detail.display_phone, detail.contact?.phone, detail.phone];
+        return suffix && phones.some(phone => normalize(phone) === suffix) ? name.slice(0, separator) : name;
+    }
     get channelGroups() {
         const groups = new Map();
         for (const stream of this.state.detail?.streams || []) {
