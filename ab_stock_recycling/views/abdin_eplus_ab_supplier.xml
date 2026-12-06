@@ -5,7 +5,7 @@
             <field name="name">abdin_eplus_ab_supplier_view_tree</field>
             <field name="model">ab_product_company</field>
             <field name="arch" type="xml">
-                <list string="abdin_eplus_ab_supplier_tree">
+                <list string="External Suppliers">
                     <field name="name" optional="show"/>
                 </list>
             </field>
@@ -15,7 +15,7 @@
             <field name="name">abdin_eplus_ab_supplier_view_form</field>
             <field name="model">ab_product_company</field>
             <field name="arch" type="xml">
-                <form string="abdin_eplus_ab_supplier_form">
+                <form string="External Suppliers">
                     <sheet>
                         <group>
                             <field name="name"/>
@@ -28,7 +28,7 @@
             <field name="name">abdin_eplus_ab_supplier_view_search</field>
             <field name="model">ab_product_company</field>
             <field name="arch" type="xml">
-                <search string="abdin_eplus_ab_supplier_search">
+                <search string="External Suppliers">
                     <field name="name"/>
                 </search>
             </field>
@@ -37,7 +37,7 @@
             <field name="name">abdin_eplus_ab_supplier_view_pivot</field>
             <field name="model">ab_product_company</field>
             <field name="arch" type="xml">
-                <pivot string="abdin_eplus_ab_supplier_pivot">
+                <pivot string="External Suppliers">
                 </pivot>
             </field>
         </record>
