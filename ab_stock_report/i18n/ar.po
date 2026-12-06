@@ -673,3 +673,25 @@ msgstr "يتم تحديث هذا الفرع بالفعل للمنتج المحد
 #. module: ab_stock_report
 msgid "A direct balance update is already pending or running for this product."
 msgstr "يوجد تحديث رصيد مباشر قيد الانتظار أو التشغيل لهذا المنتج بالفعل."
+
+#. module: ab_stock_report
+#: model:ir.model.fields,field_description:ab_stock_report.field_ab_stock_report_cache_line__product_eplus_serial
+#: model:ir.model.fields,field_description:ab_stock_report.field_ab_stock_report_refresh_job__product_eplus_serial
+#: model:ir.model.fields,field_description:ab_stock_report.field_ab_stock_report_store_balance_cache__product_eplus_serial
+#: model:ir.model.fields,field_description:ab_stock_report.field_ab_stock_report_store_balance_job__product_eplus_serial
+#: model:ir.model.fields,field_description:ab_stock_report.field_ab_stock_report_wizard__product_eplus_serial
+msgid "External Reference"
+msgstr "المرجع الخارجي"
+
+#. module: ab_stock_report
+#: model:ir.model.fields,field_description:ab_stock_report.field_ab_stock_report_store_balance_cache__store_eplus_serial
+msgid "External Store Reference"
+msgstr "مرجع المتجر الخارجي"
+
+#. module: ab_stock_report
+#. odoo-python
+#: code:addons/ab_stock_report/models/ab_stock_report.py:0
+#: code:addons/ab_stock_report/models/ab_stock_report_cache.py:0
+#: code:addons/ab_stock_report/models/ab_stock_report_store_balance.py:0
+msgid "This product is not linked to an external item reference."
+msgstr "هذا الصنف غير مرتبط بمرجع صنف خارجي."

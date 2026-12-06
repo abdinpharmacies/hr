@@ -55,7 +55,7 @@ class AbStockReportCacheLine(models.Model):
         index=True,
     )
     product_eplus_serial = fields.Integer(
-        string="EPlus Serial",
+        string="External Reference",
         required=True,
         index=True,
     )
@@ -144,7 +144,7 @@ class AbStockReportCacheLine(models.Model):
         else:
             product_rec = self.env["ab_product"]
         if not product_rec:
-            raise UserError(_("This product is not linked to an EPlus item serial."))
+            raise UserError(_("This product is not linked to an external item reference."))
         return product_rec
 
     @api.model
@@ -215,7 +215,7 @@ class AbStockReportCacheLine(models.Model):
         product_rec = self._resolve_product(product)
         limit_value = self._normalize_limit(limit)
         if not product_rec.eplus_serial:
-            raise UserError(_("This product is not linked to an EPlus item serial."))
+            raise UserError(_("This product is not linked to an external item reference."))
 
         cache_generated_at = fields.Datetime.now()
         movement_groups = [movement_group] if movement_group else ["sale", "purchase", "transfer"]
@@ -824,7 +824,7 @@ class AbStockReportRefreshJob(models.Model):
         index=True,
     )
     product_eplus_serial = fields.Integer(
-        string="EPlus Serial",
+        string="External Reference",
         required=True,
         index=True,
     )
