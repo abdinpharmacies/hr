@@ -622,6 +622,26 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertFalse(run.error_message)
         self.assertEqual(run.item_count,1)
 
+    def test_receipt_search_boundary_second_replay(self):
+        run = self.run_day('receipt')
+        prefix = run.report_date.isoformat()
+        left = prefix + 'T14:58:07.500Z'
+        right = prefix + 'T15:03:44.999Z'
+        run.checkpoint = {'windows': [{'start': left, 'end': right}]}
+        spill = self.item(run, 'neighbour', prefix + 'T14:58:07.250Z')
+        wanted = self.item(run, 'wanted', left)
+        pages = [self.receipt_page([spill], 1), self.receipt_page([spill, wanted], 2)]
+        with patch.object(type(run), '_request', side_effect=pages) as request:
+            self.assertTrue(run._attempt())
+            self.assertTrue(run.checkpoint['windows'][0]['whole_seconds'])
+            self.assertTrue(run._attempt())
+        self.assertEqual(request.call_args.kwargs['params']['DateTimeReceivedFrom'],
+                         prefix + 'T14:58:07.000Z')
+        self.assertEqual(run.item_count, 1)
+        self.assertEqual(run.checkpoint['covered_until'], prefix + 'T15:03:45.000Z')
+        rows = self.env['ab_tax_eta_archive_receipt'].search([('config_id', '=', self.config.id)])
+        self.assertEqual(rows.uuid, 'wanted')
+
     def test_search_lock_shared_between_connections(self):
         run=self.run_day('receipt')
         other_config=self.config.copy({'name':'Same credentials'})

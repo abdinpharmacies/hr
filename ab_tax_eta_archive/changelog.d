@@ -1,5 +1,12 @@
 Current changes before commit:
 
+- Recover fractional receipt search boundaries by replaying the affected window and archiving only receipts within its original bounds.
+
+Files changed: __manifest__.py, models/eta_retrieval.py, changelog.d.
+
+aa7ada6f - yahyazakaria22 - 2026-12-06
+fix: speed up ETA receipt retrieval and wake waiting exports
+
 - Continue paginated receipt searches within the worker's time budget and wake waiting daily files when submission coverage advances.
 - Exclude receipts and invoices inside the safety delay before selecting a detail batch. Reduce redundant reads and scheduler lookups.
 

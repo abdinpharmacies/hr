@@ -317,6 +317,13 @@ class EtaRetrieval(models.Model):
                 params = {'Direction': 'Submitted' if self.direction == 'sent' else 'Received',
                           'DateTimeReceivedFrom': api_stamp(left), 'DateTimeReceivedTo': api_inclusive_end(right),
                           'SortBy': 'DateTimeReceived', 'SortDir': 'Asc'}
+                # If ETA returned a neighbouring fraction of a boundary second,
+                # replay from page one with explicit whole-second query bounds.
+                query_left = left.replace(microsecond=0)
+                query_end = min(right.replace(microsecond=0) + timedelta(seconds=1), cutoff)
+                if win.get('whole_seconds'):
+                    params.update(DateTimeReceivedFrom=api_stamp(query_left),
+                                  DateTimeReceivedTo=api_inclusive_end(query_end - TICK))
                 try:
                     payload, size = self._request_receipt_page(
                         api_url, headers, params, page_no, page_size)
@@ -387,8 +394,15 @@ class EtaRetrieval(models.Model):
         for item in page:
             values = model._eta_values(item, self.direction, self.config_id)
             timestamp = datetime.fromisoformat(item['dateTimeReceived'].replace('Z', '+00:00'))
-            if not left <= timestamp < right + TICK:
+            inside = left <= timestamp < right + TICK
+            if not inside and (self.kind != 'receipt' or not query_left <= timestamp < query_end):
+                _logger.warning('ETA %s search returned received_at=%s outside window=%s/%s',
+                                self.kind, timestamp.isoformat(), win['start'], win['end'])
                 raise ValidationError(_('ETA returned a document outside the requested Cairo date.'))
+            if not inside and not win.get('whole_seconds'):
+                windows[0] = {'start': win['start'], 'end': win['end'], 'whole_seconds': True}
+                self.checkpoint = checkpoint
+                return None
             uuid = values['uuid']
             if uuid in values_by_uuid or (self.kind == 'receipt' and uuid in seen):
                 if self.kind == 'receipt':
@@ -397,7 +411,10 @@ class EtaRetrieval(models.Model):
                         _('ETA returned duplicate document UUIDs for one retrieval.'))
                     return None
                 raise ValidationError(_('ETA returned duplicate document UUIDs for one retrieval.'))
-            values_by_uuid[uuid] = values
+            if self.kind == 'receipt':
+                seen.add(uuid)
+            if inside:
+                values_by_uuid[uuid] = values
         existing = model.search(fields.Domain([('config_id', '=', self.config_id.id),
                                  ('direction', '=', self.direction),
                                  ('uuid', 'in', list(values_by_uuid))])) if values_by_uuid else model
@@ -414,10 +431,11 @@ class EtaRetrieval(models.Model):
         win['count'] = win.get('count', 0) + len(page)
         win['page'] = win.get('page', 1) + 1
         if self.kind == 'receipt':
-            win['uuids'] = sorted(seen | set(values_by_uuid))
+            win['uuids'] = sorted(seen)
+            win['spill'] = win.get('spill', 0) + len(page) - len(values_by_uuid)
         if finished:
             if self.kind == 'receipt':
-                self._record_receipt_segment_done(left, right, win['count'], False, False)
+                self._record_receipt_segment_done(left, right, win['count'] - win['spill'], False, False)
             checkpoint['covered_until'] = api_stamp(right + TICK)
             windows.pop(0)
         if self.kind == 'receipt':
