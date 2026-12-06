@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 {
-    'name': "ab_eplus link between odoo and BConnect",
+    'name': "External System Integration",
     'category': 'Abdin',
     'version': '19.0.0.1',
     'license': 'LGPL-3',

@@ -19,3 +19,18 @@ msgstr "معالج نقاط التوصيل المنزلي"
 #: model:ir.ui.menu,name:ab_eplus.ab_hr_menu_generate_employees
 msgid "Get Employees From BConnect"
 msgstr "تحديث بيانات الموظفين من بي كونكت"
+
+#. module: ab_eplus
+#: model:ir.model,name:ab_eplus.model_ab_eplus_replicate_employees
+msgid "External Employee Replication"
+msgstr "نسخ بيانات الموظفين من النظام الخارجي"
+
+#. module: ab_eplus
+#: model:ir.module.module,shortdesc:base.module_ab_eplus
+msgid "External System Integration"
+msgstr "التكامل مع النظام الخارجي"
+
+#. module: ab_eplus
+#: model:res.groups,name:ab_eplus.group_pay_vendor
+msgid "Pay Vendor in External System"
+msgstr "الدفع للمورد في النظام الخارجي"

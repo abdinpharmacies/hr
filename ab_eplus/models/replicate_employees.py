@@ -7,7 +7,7 @@ PARAM_STR = "%s"
 
 class ReplicateEmployee(models.TransientModel):
     _name = 'ab_eplus.replicate_employees'
-    _description = 'ab_eplus.replicate_employees'
+    _description = 'External Employee Replication'
     _inherit = 'ab_eplus_connect'
 
     def generate_employees(self, replicate_all=False):
