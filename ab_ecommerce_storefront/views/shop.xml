@@ -283,7 +283,7 @@
             <t t-set="ab_card_prices" t-value="{product.id: get_product_prices(product)}"/>
             <t t-set="ab_card_offer_product_ids" t-value="[]"/>
             <t t-set="ab_card_wishlist_product_ids"
-               t-value="request.env['product.wishlist'].current().product_id.ids"/>
+               t-value="ab_shop_wishlist_product_ids if ab_shop_wishlist_product_ids is not None else request.env['product.wishlist'].current().product_id.ids"/>
             <t t-set="ab_card_is_wishlisted_override"
                t-value="ab_shop_variant and ab_shop_variant.id in ab_card_wishlist_product_ids"/>
             <t t-set="ab_card_history_actions" t-value="False"/>

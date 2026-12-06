@@ -8,7 +8,7 @@ from odoo import Command, fields
 from odoo.exceptions import AccessError
 from odoo.http import Request, Response, root
 from odoo.tests import tagged
-from odoo.tests.common import HttpCase, TransactionCase
+from odoo.tests.common import HttpCase, TransactionCase, new_test_user
 from odoo.addons.website_sale.tests.common import MockRequest
 
 from ..controllers.catalog import AbStorefrontCatalog
@@ -132,13 +132,13 @@ class TestStorefrontCatalogCache(TransactionCase):
             raise ValueError("rollback")
         self.assertEqual(before, self.public._ab_storefront_category_rows())
 
-    def render(self, page=0, headers=None, params=None, pricelist_id=None, path=None, price_range_mode=None, lang="en_US", query_string=None, price_range_source="/shop/category"):
+    def render(self, page=0, headers=None, params=None, pricelist_id=None, path=None, price_range_mode=None, lang="en_US", query_string=None, price_range_source="/shop/category", user=None, wishlist_ids=None):
         params = params or {}
         path = path or (
             "/ab/storefront/catalog/price-range" if price_range_mode else
             "/shop" if not page else f"/shop/page/{page}"
         )
-        website = self.public.with_context(lang=lang)
+        website = (self.public.with_user(user) if user else self.public).with_context(lang=lang)
         env = website.env
         with MockRequest(
             env, website=website, path=path, context=env.context, routing=False,
@@ -150,6 +150,7 @@ class TestStorefrontCatalogCache(TransactionCase):
             req.httprequest.app = root
             req.params = params.copy()
             req.session["force_website_id"] = False
+            req.session["wishlist_ids"] = wishlist_ids or []
             req.session.sid = "0" * 64
             req.is_frontend = True
             req.is_frontend_multilang = True
@@ -167,6 +168,83 @@ class TestStorefrontCatalogCache(TransactionCase):
                 response.flatten()
                 return response
             return AbStorefrontCatalog.shop.__wrapped__(AbStorefrontCatalog(), page=page, **params)
+
+    def test_guest_wishlist_is_shared_by_cards_and_refreshed_between_requests(self):
+        products = self.env["product.template"].create([
+            {
+                "name": f"Card wishlist fixture {index}", "type": "service",
+                "sale_ok": True, "is_published": True, "website_id": self.website.id,
+                "list_price": 100,
+            }
+            for index in range(3)
+        ])
+        wish = self.env["product.wishlist"].create({
+            "product_id": products[0].product_variant_id.id, "website_id": self.website.id,
+        })
+        params = {"search": "Card wishlist fixture"}
+        for language in ("en_US", "ar_001"):
+            response = self.render(params=params, wishlist_ids=wish.ids, lang=language)
+            grid = html.fromstring(response.get_data()).xpath("//*[@id='products_grid']")[0]
+            self.assertEqual(len(grid.xpath(".//button[@data-action='o_wishlist']")), 3)
+            self.assertEqual(grid.xpath(".//button[@aria-pressed='true']/@data-product-product-id"), [str(wish.product_id.id)])
+            wishlist_type = type(self.public.env["product.wishlist"])
+            original = wishlist_type.current
+            with patch.object(wishlist_type, "current", autospec=True, side_effect=original) as current:
+                partial = self.render(
+                    params=params, wishlist_ids=wish.ids, lang=language,
+                    headers={"X-Ab-Catalog-Page": "1", "X-Ab-Catalog-Scope": grid.get("data-ab-catalog-scope")},
+                )
+                self.assertEqual(current.call_count, 1)
+            self.assertEqual(html.tostring(grid, with_tail=False), html.tostring(html.fromstring(partial.get_json()["grid"]), with_tail=False))
+        wish.active = False
+        refreshed = html.fromstring(self.render(params=params, wishlist_ids=wish.ids).get_data())
+        self.assertFalse(refreshed.xpath("//*[@id='products_grid']//button[@aria-pressed='true']"))
+        with self.assertRaises(AccessError):
+            wish.with_user(self.website.user_id).read(["product_id"])
+
+    def test_portal_wishlist_preserves_owner_website_and_publication_filters(self):
+        users = [
+            new_test_user(self.env, login=f"catalog-wishlist-{index}", groups="base.group_portal", context={"no_reset_password": True})
+            for index in range(2)
+        ]
+        products = self.env["product.template"].create([
+            {
+                "name": f"Portal wishlist fixture {index}", "type": "service", "sale_ok": True,
+                "is_published": index != 3, "website_id": self.website.id, "list_price": 100,
+            }
+            for index in range(4)
+        ])
+        other_website = self.env["website"].create({"name": "Wishlist other website", "company_id": self.website.company_id.id})
+        wishes = self.env["product.wishlist"].create([
+            {"product_id": product.product_variant_id.id, "partner_id": user.partner_id.id, "website_id": website.id}
+            for product, user, website in (
+                (products[0], users[0], self.website), (products[1], users[1], self.website),
+                (products[2], users[0], other_website), (products[3], users[0], self.website),
+            )
+        ])
+        for user, product in zip(users, products):
+            response = self.render(params={"search": "Portal wishlist fixture"}, user=user)
+            document = html.fromstring(response.get_data())
+            self.assertEqual(response.qcontext["ab_shop_wishlist_product_ids"], {product.product_variant_id.id})
+            self.assertEqual(document.xpath("//*[@id='products_grid']//button[@aria-pressed='true']/@data-product-product-id"), [str(product.product_variant_id.id)])
+        with self.assertRaises(AccessError):
+            wishes[1].with_user(users[0]).read(["product_id"])
+
+    def test_card_wishlist_fallback_matches_empty_shared_membership(self):
+        params = {"search": "A product that does not exist"}
+        empty = self.render(params=params)
+        self.assertEqual(empty.qcontext["ab_shop_wishlist_product_ids"], set())
+        shared = html.fromstring(self.render().get_data()).xpath("//*[@id='products_grid']")[0]
+        original = AbEcommerceStorefrontShop._get_additional_shop_values
+
+        def without_shared_wishlist(controller, values, **kwargs):
+            result = original(controller, values, **kwargs)
+            result.pop("ab_shop_wishlist_product_ids")
+            return result
+
+        with patch.object(AbEcommerceStorefrontShop, "_get_additional_shop_values", without_shared_wishlist):
+            fallback = html.fromstring(self.render().get_data()).xpath("//*[@id='products_grid']")[0]
+        self.assertEqual(html.tostring(shared), html.tostring(fallback))
 
     def test_bounded_category_pages_match_native_order(self):
         page_size = self.website.shop_ppg or 21

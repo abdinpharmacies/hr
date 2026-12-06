@@ -65,6 +65,9 @@ class AbEcommerceStorefrontShop(WebsiteSale):
         products = values['products']
         products.fetch(['public_categ_ids'])
         products.public_categ_ids.fetch(['name'])
+        result['ab_shop_wishlist_product_ids'] = set(
+            request.env['product.wishlist'].current().product_id.ids
+        ) if products else set()
         cached_price = bool(request.httprequest.environ.get("ab_storefront_cached_price"))
         result["ab_lazy_price_filter"] = False
         result.update(self._ab_storefront_price_range_values(values, cached=cached_price))
