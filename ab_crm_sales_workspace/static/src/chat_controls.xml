@@ -5,7 +5,7 @@
         <div t-if="state.detail.website_targets" t-att-data-target-uuid="state.detail.website_target.uuid" class="ab_website_chat_controls">
             <span class="ab_website_chat_indicator">
                 <i class="fa ab_website_header_icon" t-att-class="state.detail.website_target.kind === 'order' ? 'fa-shopping-cart' : 'fa-comments'" aria-hidden="true"/>
-                <span t-if="state.detail.website_target.kind === 'livechat'">Support</span><span t-else="">Orders</span>
+                <span t-if="state.detail.website_target.kind === 'livechat'" class="visually-hidden">Support</span><span t-else="" class="visually-hidden">Orders</span>
             </span>
         </div>
     </xpath>
