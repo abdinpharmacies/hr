@@ -719,6 +719,28 @@ class EtaArchiveTests(unittest.TestCase):
         rows = self.env['ab_tax_eta_archive_receipt'].search([('config_id', '=', self.config.id)])
         self.assertEqual(rows.uuid, 'wanted')
 
+    def test_whole_second_window_recovers_using_enclosing_hour(self):
+        run = self.run_day('receipt')
+        day = run.report_date.isoformat()
+        left, right = day + 'T15:02:51.000Z', day + 'T15:03:01.999Z'
+        run.checkpoint = {'manual_rescan': True, 'windows': [{'start': left, 'end': right}]}
+        spill = self.item(run, 'outside', day + 'T15:11:00.000Z')
+        inside = self.item(run, 'inside', left)
+        pages = [self.receipt_page([spill], 1), self.receipt_page([inside], 2, 2),
+                 self.receipt_page([spill], 2, 2)]
+        with patch.object(type(run), '_request', side_effect=pages) as request:
+            self.assertTrue(run._attempt())
+            self.assertEqual(run.checkpoint['windows'][0]['replay_unit'], 'hour')
+            self.assertTrue(run._attempt())
+            self.assertTrue(run._attempt())
+        params = request.call_args.kwargs['params']
+        self.assertEqual(params['DateTimeReceivedFrom'], day + 'T15:00:00.000Z')
+        self.assertEqual(params['DateTimeReceivedTo'], day + 'T15:59:59.9999999Z')
+        self.assertEqual(params['PageNo'], 2)
+        self.assertEqual(run.checkpoint['covered_until'], day + 'T15:03:02.000Z')
+        self.assertEqual((run.item_count, run.segment_ids.item_count), (1, 1))
+        self.assertFalse(run.error_message)
+
     def test_search_lock_shared_between_connections(self):
         run=self.run_day('receipt')
         other_config=self.config.copy({'name':'Same credentials'})

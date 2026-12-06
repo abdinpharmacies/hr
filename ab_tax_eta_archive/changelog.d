@@ -1,5 +1,12 @@
 Current changes before commit:
 
+- Recover a narrow receipt search that returns a timestamp outside its boundary seconds. Verify the enclosing query and save only receipts within the original window.
+
+Files changed: __manifest__.py, models/eta_retrieval.py, changelog.d.
+
+9eea2bb4 - yahyazakaria22 - 2026-12-06
+fix: report ETA retry progress and count archived receipts
+
 - Recount saved submission-day UUIDs during manual actions and package imports. Show the checkpoint on retry and advance up to three receipt pages per click.
 
 Files changed: __manifest__.py, models/eta_retrieval.py, models/eta_package.py, changelog.d.

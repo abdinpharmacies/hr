@@ -291,6 +291,15 @@ class EtaRetrieval(models.Model):
 
     def _repartition_receipt_window(self, checkpoint, left, right, message, observed_total=None):
         """Retain saved rows and the abandoned page checkpoint; replay child ranges."""
+        win = checkpoint['windows'][0]
+        if win.get('replay_unit'):
+            # Pagination belongs to the wider query. Start it afresh after
+            # backoff instead of splitting the logical interval again.
+            checkpoint['windows'][0] = {'start': win['start'], 'end': win['end'],
+                                        'replay_unit': win['replay_unit']}
+            self.write({'checkpoint': checkpoint, 'last_error': message,
+                        'next_attempt_at': fields.Datetime.now() + timedelta(minutes=5)})
+            return
         if right - left < TICK:
             win = checkpoint['windows'][0]
             if win.get('page', 1) > 1:
@@ -405,7 +414,13 @@ class EtaRetrieval(models.Model):
                 # replay from page one with explicit whole-second query bounds.
                 query_left = left.replace(microsecond=0)
                 query_end = min(right.replace(microsecond=0) + timedelta(seconds=1), cutoff)
-                if win.get('whole_seconds'):
+                if win.get('replay_unit') == 'hour':
+                    query_left = max(start, left.replace(minute=0, second=0, microsecond=0))
+                    query_end = min(end, right.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1))
+                elif win.get('replay_unit') == 'minute':
+                    query_left = max(start, left.replace(second=0, microsecond=0))
+                    query_end = min(end, right.replace(second=0, microsecond=0) + timedelta(minutes=1))
+                if win.get('whole_seconds') or win.get('replay_unit'):
                     params.update(DateTimeReceivedFrom=api_stamp(query_left),
                                   DateTimeReceivedTo=api_inclusive_end(query_end - TICK))
                 try:
@@ -467,6 +482,15 @@ class EtaRetrieval(models.Model):
                 return None
             page, finished = [], True
         except EtaSearchLimit:
+            if win.get('replay_unit'):
+                # The enclosing hour is too large. Replay the smallest whole-minute
+                # range containing the logical interval before trying finer splits.
+                if win['replay_unit'] == 'hour':
+                    windows[0] = {'start': win['start'], 'end': win['end'],
+                                  'replay_unit': 'minute'}
+                    self.checkpoint = checkpoint
+                    return None
+                # Fall back to narrower child searches on the original range.
             windows[:1] = _receipt_child_windows(left, right, win)
             self.checkpoint = checkpoint
             return None
@@ -481,8 +505,16 @@ class EtaRetrieval(models.Model):
             if not inside and (self.kind != 'receipt' or not query_left <= timestamp < query_end):
                 _logger.warning('ETA %s search returned received_at=%s outside window=%s/%s',
                                 self.kind, timestamp.isoformat(), win['start'], win['end'])
-                raise ValidationError(_('ETA returned a document outside the requested Cairo date.'))
-            if not inside and not win.get('whole_seconds'):
+                hour_start = left.replace(minute=0, second=0, microsecond=0)
+                if (self.kind == 'receipt' and not win.get('replay_unit')
+                        and right < hour_start + timedelta(hours=1)
+                        and start <= timestamp < end):
+                    windows[0] = {'start': win['start'], 'end': win['end'], 'replay_unit': 'hour'}
+                    self.checkpoint = checkpoint
+                    return None
+                raise ValidationError('%s received_at=%s' % (
+                    _('ETA returned a document outside the requested Cairo date.'), timestamp.isoformat()))
+            if not inside and not (win.get('whole_seconds') or win.get('replay_unit')):
                 windows[0] = {'start': win['start'], 'end': win['end'], 'whole_seconds': True}
                 self.checkpoint = checkpoint
                 return None
