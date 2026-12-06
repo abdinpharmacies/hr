@@ -141,3 +141,8 @@ msgstr "مركز التكلفة"
 #: model:ir.model.fields,field_description:ab_costcenter.field_ab_costcenter__active
 msgid "Active"
 msgstr "نشط"
+
+#. module: ab_costcenter
+#: model:ir.model.fields,field_description:ab_costcenter.field_ab_costcenter__eplus_serial
+msgid "External Reference"
+msgstr "المرجع الخارجي"

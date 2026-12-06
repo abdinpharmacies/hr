@@ -1,12 +1,18 @@
 Current changes before commit:
 
-- Retain name, code, code-list search, work email, and archive status in the core cost-center model. Preserve separate E-Plus synchronization metadata.
-- Remove the second-authentication abstract model and obsolete cost-center view fields.
-- Preserve existing Arabic translations and cover retained labels for both supported Arabic codes.
-- Preserve cost-center archive/unarchive behavior and existing Accounting checks. Verify compatibility with the reduced HR model and Customer inheritance.
+- Use external reference terminology in labels or validation messages, with both Arabic locales supported.
 
 Files changed:
+- ab_costcenter/changelog.d
+- ab_costcenter/i18n/ar.po
+- ab_costcenter/i18n/ar_001.po
+- ab_costcenter/models/ab_costcenter_eplus_inherit.py
 
+f83dcf1eb | Hossam Elsheikh | 2026-11-23 | ab_costcenter: simplify fields and preserve archiving
+
+- ab_costcenter: simplify fields and preserve archiving.
+
+Files changed:
 - ab_costcenter/changelog.d
 - ab_costcenter/i18n/ar.po
 - ab_costcenter/i18n/ar_001.po
