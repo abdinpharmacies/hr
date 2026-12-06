@@ -21,7 +21,7 @@
     .ab_conversation_name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ab_conversation_badges { display: flex; flex-wrap: wrap; gap: .3rem; margin-block-start: .3rem; }
     .ab_conversation_badges .ab_inbox_unread { margin-inline-start: 0; }
-    .ab_channels { display: inline-flex; flex-wrap: nowrap; gap: .5rem; margin-inline: 0; color: #707070; justify-self: end; }
+    .ab_channels { display: inline-flex; flex-wrap: nowrap; gap: .5rem; margin-inline: 0; color: #707070; justify-self: end; font-size: 24px; line-height: 1; }
     .ab_channels > * { flex-shrink: 0; }
     .ab_inbox_unread { display: inline-flex; align-items: center; justify-content: center; min-width: 1.4rem; height: 1.35rem; padding: 0 .35rem; margin-inline-start: .3rem; border: 1px solid currentColor; border-radius: 999px; color: #3b4960; background: #eef1f5; font-size: .72rem; font-weight: 700; line-height: 1; vertical-align: middle; }
     .ab_inbox_unread[data-channel="whatsapp"] { color: #128c7e; background: #e5f5ec; }
@@ -162,7 +162,7 @@
     .ab_channel_button {
         position: relative; width: 38px; height: 38px; padding: 0; border-radius: 50%;
         border: 1px solid transparent; background: transparent; color: #268dbd; font-size: 23px;
-        i { opacity: .4; transition: opacity .16s ease; }
+        i { font-size: 28px; opacity: .4; transition: opacity .16s ease; }
         &[data-channel='whatsapp'] { color: #239b68; }
         &:hover, &:focus-visible { background: #f0f4f7; i { opacity: .85; } }
         &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

@@ -614,7 +614,7 @@ export class SalesWorkspace extends Component {
         });
     }
     channelLabel(provider) { return {telegram: _t("Telegram"), whatsapp: _t("WhatsApp"), website: _t("Website"), application: _t("Application")}[provider] || provider; }
-    icon(provider) { return {telegram: "fa-telegram", whatsapp: "fa-whatsapp", website: "fa-globe", application: "fa-mobile"}[provider] || "fa-phone"; }
+    icon(provider) { return {telegram: "fa-telegram", whatsapp: "fa-whatsapp", website: "fa-comments", application: "fa-mobile"}[provider] || "fa-phone"; }
     stateLabel(value) {
         return {draft: _t("Draft"), accepted: _t("Accepted"), closed: _t("Closed"), cancelled: _t("Cancelled"),
             queued: _t("Queued"), leased: _t("Queued"), received: _t("Queued"), delivered: _t("Delivered"), read: _t("Read"), review: _t("Delivery review"), sent: _t("Sent"), approved: _t("Approved"), unknown: _t("Sending / review"), failed: _t("Failed")}[value] || value;
