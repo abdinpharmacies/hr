@@ -1,5 +1,12 @@
 Current changes before commit:
 
+- Show receipt and package window timestamps in Cairo time with seconds and the UTC offset. Use the same submission-day boundaries for search and historical packages.
+
+Files changed: __manifest__.py, models/eta_package.py, views/eta_views.xml, static/src/js/eta_window_datetime.js, static/src/xml/eta_dashboard.xml, changelog.d.
+
+ba15bc0e - yahyazakaria22 - 2026-12-06
+fix: continue full-day receipt retrieval and backfill missed receipts
+
 - Continue other receipt windows while an unstable window waits for retry. Finish only after every window through the next Cairo midnight is covered.
 - Recheck the full recent search period daily and request fresh packages on scheduled historical rechecks, retaining earlier package rounds.
 

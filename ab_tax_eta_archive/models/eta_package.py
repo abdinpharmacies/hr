@@ -3,17 +3,16 @@ import json
 import logging
 import time
 import zipfile
-from datetime import datetime, time as day_time, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
-import pytz
 import requests
 
 from odoo import fields, models, _
 from odoo.exceptions import ValidationError
 from .eta_export import _detail_values
 from .eta_sync import EtaHttpError, EtaSearchLimit, EtaSearchNoResult
-from .eta_policy import TICK, api_inclusive_end, split_interval
+from .eta_policy import TICK, api_inclusive_end, day_bounds, split_interval
 from .eta_document import update_eta_document
 from .eta_sync import EtaRequestDeferred
 
@@ -142,10 +141,8 @@ class EtaPackageSync(models.Model):
 
     def _retrieve_historical_receipts(self):
         self.ensure_one()
-        cairo = pytz.timezone('Africa/Cairo')
-        start = cairo.localize(datetime.combine(self.report_date, day_time.min)).astimezone(timezone.utc)
-        end = cairo.localize(datetime.combine(self.report_date + timedelta(days=1),
-                                              day_time.min)).astimezone(timezone.utc) - timedelta(milliseconds=1)
+        start, next_midnight = day_bounds(self.report_date)
+        end = next_midnight - TICK
         packages = self.env['ab_tax_eta_archive_package']
         latest = packages.search([('sync_id', '=', self.id)], order='retrieval_round desc', limit=1)
         round_no = latest.retrieval_round or 1

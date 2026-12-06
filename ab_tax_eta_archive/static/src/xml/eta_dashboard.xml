@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
+    <t t-name="ab_tax_eta_archive.WindowDateTime">
+        <span class="text-nowrap" dir="ltr" t-esc="formattedValue"/>
+    </t>
     <t t-name="ab_tax_eta_archive.Dashboard" owl="1">
         <div class="ab_eta_dashboard">
             <div class="ab_eta_dashboard__inner">
