@@ -56,7 +56,7 @@ class AbSalesPerDay(models.Model):
         ondelete="cascade",
     )
     product_eplus_serial = fields.Integer(
-        string="Product EPlus Serial",
+        string="External Product Reference",
         required=True,
         index=True,
     )

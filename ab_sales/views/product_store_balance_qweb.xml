@@ -18,7 +18,7 @@
                 <div class="alert alert-warning d-flex align-items-center gap-2 mb-2" role="alert">
                     <i class="fa fa-exclamation-triangle" aria-hidden="true"/>
                     <div>
-                        Showing balances from offline data (ab_sales_inventory). Live E-Plus connection is unavailable.
+                        Showing balances from offline data (ab_sales_inventory). Live external sales connection is unavailable.
                     </div>
                 </div>
             </t>
@@ -26,7 +26,7 @@
                 <div class="alert alert-success d-flex align-items-center gap-2 mb-2" role="alert">
                     <i class="fa fa-check-circle" aria-hidden="true"/>
                     <div>
-                        Showing balances from online data. Live E-Plus connection is available.
+                        Showing balances from online data. Live external sales connection is available.
                     </div>
                 </div>
             </t>

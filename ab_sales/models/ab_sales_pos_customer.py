@@ -247,7 +247,7 @@ class AbSalesPosCustomerApi(models.TransientModel):
         )
         row = cur.fetchone()
         if not row:
-            raise ValidationError(_(f"No spare customers in eplus store db {store_eplus_serial}! Contact support."))
+            raise ValidationError(_("No spare customers in external store database %s. Contact support.", store_eplus_serial))
         return int(row[0]) if row[0] else None
 
     @staticmethod

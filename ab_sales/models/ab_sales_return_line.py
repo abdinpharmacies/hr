@@ -23,7 +23,7 @@ def _to_native(v):
 
 class AbdinSalesReturnLine(models.Model):
     _name = 'ab_sales_return_line'
-    _description = 'E-Plus Sales Return Line'
+    _description = 'External Sales Return Line'
     _inherit = ['ab_product_qty']
     _order = 'id'
 
@@ -136,12 +136,12 @@ class AbdinSalesReturnLine(models.Model):
 
     # ظ…ظپط§طھظٹط­ ط§ظ„ط±ط¨ط· ظ…ط¹ E-Plus
     itm_eplus_id = fields.Integer(
-        string="E-Plus Item ID (itm_id)",
-        help="Item ID in E-Plus (item_catalog.itm_id).", readonly=True,
+        string="External Item ID (itm_id)",
+        help="Item ID in the external sales system (item_catalog.itm_id).", readonly=True,
     )
     sth_id = fields.Integer(
         string="sth_id",
-        help="Original sales_trans_h.sth_id (E-Plus header ID).",
+        help="Original sales_trans_h.sth_id (external header ID).",
         readonly=True,
     )
     sto_id = fields.Integer(

@@ -180,7 +180,7 @@
                                         type="button"
                                         t-on-click="pushToEplus"
                                         t-att-disabled="state.busy || !state.record.can_push">
-                                    <t t-if="state.record.can_retry">Retry</t><t t-else="">Push to E-Plus</t>
+                                    <t t-if="state.record.can_retry">Retry</t><t t-else="">Send to external sales system</t>
                                 </button>
                             </div>
                         </div>

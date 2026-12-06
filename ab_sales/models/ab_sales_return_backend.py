@@ -57,7 +57,7 @@ class SalesReturnBackend(models.Model):
         if header.status == 'saved':
             raise UserError(_('Saved returns cannot be modified.'))
         if not store or not self._get_store_server(store):
-            raise UserError(_('The selected store has no E-Plus server address.'))
+            raise UserError(_('The selected store has no external sales server address.'))
         invoice = int(header.origin_eplus_serial)
         # Committed reads: no NOLOCK for returnable quantities. The existing
         # posting transaction revalidates the invoice and available quantities.
@@ -161,7 +161,7 @@ class SalesReturnBackend(models.Model):
         """Validate branch and status by committed read; no ORM changes."""
         server = selected_server(self, store)
         if not server:
-            raise UserError(_('The branch E-Plus server is not configured.'))
+            raise UserError(_('The branch external sales server is not configured.'))
         with self.connect_eplus(server=server, autocommit=False, charset='UTF-8', param_str='?', propagate_error=True) as conn:
             cur = conn.cursor()
             cur.execute('SELECT sth_id, sth_flag, sec_insert_date FROM sales_trans_h WHERE sth_id = ? AND sto_id = ?',

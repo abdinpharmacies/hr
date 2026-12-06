@@ -27,7 +27,7 @@
                     </header>
                     <sheet>
                         <div class="alert alert-warning" role="status" invisible="status != 'unknown'">
-                            This invoice is locked until its E-Plus submission is resolved. Use Retry.
+                            This invoice is locked until its external submission is resolved. Use Retry.
                         </div>
                         <div class="alert alert-info" role="status" invisible="submission_phase == 'idle'">
                             Submission is in progress. Editing is temporarily disabled.

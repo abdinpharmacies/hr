@@ -9,7 +9,7 @@ class AbReplicaDb(models.Model):
 
     invoices_text = fields.Text(
         string='Excluded Invoice Numbers',
-        help='Invoice ePlus serials excluded from the return-window days check. Use one invoice per line.',
+        help='External invoice references excluded from the return-window days check. Use one invoice per line.',
     )
 
     @api.model

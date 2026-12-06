@@ -31,7 +31,7 @@ class SalesInventoryBackend(models.Model):
         result = []
         for serial, price, qty, factor in rows:
             if not factor or float(factor) <= 0 or not all(math.isfinite(float(v or 0)) for v in (price, qty, factor)):
-                raise UserError(_('Invalid product unit conversion in E-Plus.'))
+                raise UserError(_('Invalid product unit conversion in the external sales system.'))
             result.append({'product_eplus_serial': int(serial), 'store_eplus_serial': int(store.eplus_serial),
                            'balance': max(0.0, float(qty)), 'default_price': float(price or 0)})
         return result

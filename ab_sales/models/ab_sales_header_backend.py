@@ -17,7 +17,7 @@ class SalesHeaderBackend(models.Model):
         store.ensure_one()
         store.check_access('read')
         if not store.active or not store.allow_sale or store.eplus_serial <= 0:
-            raise UserError(_('An active sales store with an E-Plus serial is required.'))
+            raise UserError(_('An active sales store with an external reference is required.'))
         serials = sorted({int(serial) for serial in product_serials if int(serial) > 0})
         if not serials:
             return []
@@ -27,7 +27,7 @@ class SalesHeaderBackend(models.Model):
         server = self._get_store_server(store)
         if crx is None:
             if not server:
-                raise UserError(_('The selected store has no E-Plus server address.'))
+                raise UserError(_('The selected store has no external sales server address.'))
             # Match the existing get_connection() lifetime: the connector owns
             # the connection. API scopes close their own pool at request exit.
             with self.connect_eplus(server=server, autocommit=False, charset='UTF-8', param_str='?', propagate_error=True) as connection:
@@ -56,10 +56,10 @@ class SalesHeaderBackend(models.Model):
                     raise AccessError(_('Stock rows do not belong to the selected store and products.'))
                 qty = values['qty']
                 if qty is None or not math.isfinite(float(qty)) or float(qty) <= 0:
-                    raise UserError(_('Invalid product unit conversion in E-Plus.'))
+                    raise UserError(_('Invalid product unit conversion in the external sales system.'))
                 numeric = {name: float(values[name] or 0) for name in ('price', 'qty_in_small_unit', 'qty', 'cost')}
                 if not all(math.isfinite(value) for value in numeric.values()):
-                    raise UserError(_('E-Plus returned invalid stock values.'))
+                    raise UserError(_('The external sales system returned invalid stock values.'))
                 data.append({**numeric, 'source_id': int(values['source_id']),
                              'product_eplus_serial': int(values['product_eplus_serial']),
                              'store_eplus_serial': int(values['store_eplus_serial']),

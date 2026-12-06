@@ -48,7 +48,7 @@ class InventoryEplus(models.Model):
     _inherit = ['ab_sales_external_connector']
     _description = 'ab_sales_inventory'
 
-    product_eplus_serial = fields.Integer(index=True)
+    product_eplus_serial = fields.Integer(string="External Product Reference", index=True)
     product_id = fields.Many2one('ab_product', index=True, readonly=True)
     product_code = fields.Char(index=True, readonly=True)
     store_id = fields.Many2one('ab_store', index=True)
@@ -433,7 +433,7 @@ class InventoryEplus(models.Model):
         store_eplus_serial = self._store_eplus_serial(store)
         if not store_eplus_serial:
             _logger.warning(
-                "Inventory default-store sync skipped: %s has no E-Plus serial.",
+                "Inventory default-store sync skipped: %s has no external reference.",
                 store.display_name,
             )
             return

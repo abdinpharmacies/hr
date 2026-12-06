@@ -242,7 +242,7 @@ class AbSalesReturnUiApiAction extends Component {
             await this.load();
             if (this.state.checking) return;
         }
-        await this._runAction("push_to_eplus", "Failed to push return to E-Plus.", {}, "Return pushed to E-Plus.");
+        await this._runAction("push_to_eplus", _t("Failed to push return to the external sales system."), {}, _t("Return pushed to the external sales system."));
     }
 
     _findLine(lineId) {

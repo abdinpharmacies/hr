@@ -15,7 +15,7 @@ class AbSalesExternalConnector(models.AbstractModel):
         model_name = 'ab_sales_eplus_legacy.connector'
         if model_name not in self.env.registry:
             raise UserError(_(
-                'Legacy E-Plus operations are unavailable. Install the optional Sales E-Plus Legacy module.'
+                'External sales operations are unavailable. Install the optional legacy sales connector (ab_sales_eplus_legacy).'
             ))
         return self.env[model_name].with_context(self.env.context)
 

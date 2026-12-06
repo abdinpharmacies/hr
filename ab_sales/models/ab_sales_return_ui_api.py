@@ -138,7 +138,7 @@ class AbSalesReturnUiApi(models.TransientModel):
         if not sale_header.store_id:
             raise UserError(_("Please select a Store first."))
         if not sale_header.eplus_serial:
-            raise UserError(_("This bill has no ePlus serial."))
+            raise UserError(_("This bill has no external reference."))
         try:
             action = sale_header.action_open_sales_return()
         except AccessError:

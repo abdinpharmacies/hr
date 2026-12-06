@@ -339,7 +339,7 @@ class Product(models.Model):
         try:
             with self.connect_eplus(param_str=PARAM_STR, charset='CP1256') as conn:
                 if not self.is_connection_valid(conn):
-                    raise UserError(_("EPlus connection is not valid."))
+                    raise UserError(_("External sales connection is not valid."))
                 with conn.cursor() as crx:
                     sql = f"""
                         SELECT
@@ -359,7 +359,7 @@ class Product(models.Model):
                     rows = crx.fetchall()  # [(prod_serial, store_serial, store_area, qty)]
         except Exception as ex:
             _logger.warning(
-                "EPlus connection unavailable for store balances; falling back to ab_sales_inventory: %s",
+                "external sales connection unavailable for store balances; falling back to ab_sales_inventory: %s",
                 ex,
             )
             rows = self._get_stores_balance_rows_from_inventory(product_serials, stores)

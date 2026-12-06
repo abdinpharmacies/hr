@@ -131,15 +131,15 @@ class AbSalesPosBalanceRefresh(models.TransientModel):
                     crx.execute(price_sql, tuple(serials))
                     for row in crx.fetchall():
                         if len(row) != 2 or isinstance(row[0], bool) or int(row[0]) != row[0]:
-                            raise ValueError("Invalid E-Plus row")
+                            raise ValueError("Invalid External Sales System row")
                         prod_serial = int(row[0])
                         price = float(row[1])
                         if (prod_serial != row[0] or prod_serial not in balances_by_serial or prod_serial in prices_by_serial
                                 or not math.isfinite(price) or price < 0):
-                            raise ValueError("Invalid E-Plus price result")
+                            raise ValueError("Invalid External Sales System price result")
                         prices_by_serial[prod_serial] = price
                     if set(prices_by_serial) != set(serials):
-                        raise ValueError("Incomplete E-Plus price result")
+                        raise ValueError("Incomplete External Sales System price result")
 
                     sql = f"""
                         SELECT
@@ -161,12 +161,12 @@ class AbSalesPosBalanceRefresh(models.TransientModel):
                     seen = set()
                     for row in rows:
                         if len(row) != 2 or isinstance(row[0], bool) or int(row[0]) != row[0]:
-                            raise ValueError("Invalid E-Plus row")
+                            raise ValueError("Invalid External Sales System row")
                         prod_serial = int(row[0])
                         balance = float(row[1])
                         if (prod_serial != row[0] or prod_serial not in balances_by_serial or prod_serial in seen
                                 or not math.isfinite(balance) or balance < 0):
-                            raise ValueError("Invalid E-Plus stock result")
+                            raise ValueError("Invalid External Sales System stock result")
                         seen.add(prod_serial)
                         balances_by_serial[prod_serial] = balance
                     if include_sync_metadata:

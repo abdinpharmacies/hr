@@ -108,7 +108,7 @@ class AbSalesReturnHeaderReplicationTransInherit(models.Model):
             except Exception as rollback_ex:
                 _logger.warning(repr(rollback_ex))
             raise UserError(
-                _("E-Plus return was saved, but Replication_Trans insert failed: %s") % repr(ex)
+                _("The external return was saved, but the replication log could not be written: %s") % repr(ex)
             )
 
         finally:

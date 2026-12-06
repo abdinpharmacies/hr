@@ -56,9 +56,9 @@ def pin_server(model, store, server):
     if scope.server is None:
         server = (server or '').strip()
         if not server:
-            raise UserError(model.env._('The selected store has no E-Plus server address.'))
+            raise UserError(model.env._('The selected store has no external sales server address.'))
         if not model.is_port_open(server, port=1433):
-            raise UserError(model.env._('The selected store E-Plus endpoint is unreachable.'))
+            raise UserError(model.env._('The external sales endpoint for this store is unreachable.'))
         scope.server = server
     return scope.server
 
@@ -229,7 +229,7 @@ class SalesPosBackend(models.TransientModel):
         store = request_store(self)
         serial = values.get('eplus_serial')
         if type(serial) is not int or serial <= 0:
-            raise UserError(self.env._('A valid customer E-Plus reference is required.'))
+            raise UserError(self.env._('A valid external customer reference is required.'))
         self._backend_lock_customer(serial)
         if not values.get('active') or not (values.get('name') or '').strip():
             raise UserError(self.env._('The branch customer is inactive or incomplete. Review the customer before using it.'))

@@ -2427,3 +2427,336 @@ msgstr "رقم الفاتورة"
 #: model:ir.model.fields,help:ab_sales.field_ab_sales_return_header__origin_eplus_serial
 msgid "Original invoice STH ID in B-Connect (sales_trans_h.sth_id)."
 msgstr "معرف STH للفاتورة الأصلية في B-Connect (sales_trans_h.sth_id)."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_header.py:0
+#: code:addons/ab_sales/models/ab_sales_pos_api.py:0
+msgid "A product on this line has no external reference."
+msgstr "لا يوجد مرجع خارجي لصنف في هذا البند."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_pos_backend.py:0
+msgid "A valid external customer reference is required."
+msgstr "يلزم مرجع خارجي صالح للعميل."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_header_backend.py:0
+msgid "An active sales store with an external reference is required."
+msgstr "يلزم متجر مبيعات نشط له مرجع خارجي."
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
+msgid ""
+"Are you sure you want to send this return to the external sales system?"
+msgstr "هل تريد إرسال هذا المرتجع إلى نظام المبيعات الخارجي؟"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_header.py:0
+msgid "Connection to the external sales system failed."
+msgstr "تعذر الاتصال بنظام المبيعات الخارجي."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_return_header.py:0
+msgid ""
+"Could not retrieve %s from the external sales system (@@IDENTITY is NULL)."
+msgstr "تعذر استرداد %s من نظام المبيعات الخارجي (قيمة ‎@@IDENTITY فارغة)."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_header.py:0
+msgid "Employee has no external reference. Contact support."
+msgstr "ليس للموظف مرجع خارجي. تواصل مع الدعم."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "External Employee"
+msgstr "الموظف في النظام الخارجي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__itm_eplus_id
+msgid "External Item ID (itm_id)"
+msgstr "معرّف الصنف الخارجي (itm_id)"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__product_eplus_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory_report__product_eplus_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__product_eplus_serial
+msgid "External Product Reference"
+msgstr "مرجع الصنف الخارجي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__eplus_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__invoice_number
+msgid "External Reference"
+msgstr "المرجع الخارجي"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/bill_wizard/bill_wizard_action.xml:0
+msgid "External Reference (Exact)"
+msgstr "المرجع الخارجي (تطابق تام)"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_return_header
+msgid "External Sales Return Header"
+msgstr "رأس مرتجع المبيعات الخارجي"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_return_line
+msgid "External Sales Return Line"
+msgstr "بند مرتجع المبيعات الخارجي"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_return_header.py:0
+msgid ""
+"External financial notes cannot preserve the return recovery marker. Contact"
+" support."
+msgstr ""
+"لا يمكن حفظ علامة استعادة المرتجع في الملاحظات المالية الخارجية. تواصل مع "
+"الدعم."
+
+#. module: ab_sales
+#: model:ir.model.fields,help:ab_sales.field_ab_replica_db__invoices_text
+msgid ""
+"External invoice references excluded from the return-window days check. Use "
+"one invoice per line."
+msgstr ""
+"مراجع الفواتير الخارجية المستثناة من التحقق من مهلة الإرجاع. أدخل فاتورة "
+"واحدة في كل سطر."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_product_inherit.py:0
+msgid "External sales connection is not valid."
+msgstr "الاتصال بنظام المبيعات الخارجي غير صالح."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/external_connector.py:0
+msgid ""
+"External sales operations are unavailable. Install the optional legacy sales"
+" connector (ab_sales_eplus_legacy)."
+msgstr ""
+"عمليات المبيعات الخارجية غير متاحة. ثبّت إضافة الاتصال الاختيارية لنظام "
+"المبيعات السابق (ab_sales_eplus_legacy)."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_pos_api.py:0
+msgid ""
+"External submission needs attention. Reload POS and use Retry on the "
+"original invoice."
+msgstr ""
+"يلزم التحقق من الإرسال الخارجي. أعد تحميل نقطة البيع واستخدم إعادة المحاولة "
+"على الفاتورة الأصلية."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.js:0
+msgid "Failed to push return to the external sales system."
+msgstr "تعذر إرسال المرتجع إلى نظام المبيعات الخارجي."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_header_backend.py:0
+#: code:addons/ab_sales/models/ab_sales_inventory_backend.py:0
+msgid "Invalid product unit conversion in the external sales system."
+msgstr "تحويل وحدة الصنف غير صالح في نظام المبيعات الخارجي."
+
+#. module: ab_sales
+#: model:ir.model.fields,help:ab_sales.field_ab_sales_return_line__itm_eplus_id
+msgid "Item ID in the external sales system (item_catalog.itm_id)."
+msgstr "معرّف الصنف في نظام المبيعات الخارجي (item_catalog.itm_id)."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_header.py:0
+msgid ""
+"Multiple external invoices match this bill. Contact support; the bill "
+"remains locked."
+msgstr ""
+"توجد عدة فواتير خارجية تطابق هذه الفاتورة. تواصل مع الدعم؛ ستبقى الفاتورة "
+"مقفلة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_return_header.py:0
+msgid "Multiple external returns match this token. Contact support."
+msgstr "توجد عدة مرتجعات خارجية تطابق هذا الرمز. تواصل مع الدعم."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_pos_customer.py:0
+msgid "No spare customers in external store database %s. Contact support."
+msgstr ""
+"لا توجد حسابات عملاء احتياطية في قاعدة بيانات المتجر الخارجي %s. تواصل مع "
+"الدعم."
+
+#. module: ab_sales
+#: model:ir.model.fields,help:ab_sales.field_ab_sales_return_line__sth_id
+msgid "Original sales_trans_h.sth_id (external header ID)."
+msgstr "قيمة sales_trans_h.sth_id الأصلية (معرّف رأس الفاتورة الخارجي)."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_return_header.py:0
+msgid "Pushed return to the external sales system successfully (sr_id=%s)."
+msgstr "تم إرسال المرتجع إلى نظام المبيعات الخارجي بنجاح (sr_id=%s)."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_header.py:0
+msgid "Pushed to the external sales system successfully (sth_id=%s)."
+msgstr "تم الإرسال إلى نظام المبيعات الخارجي بنجاح (sth_id=%s)."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_header.py:0
+msgid "Recovered external invoice (sth_id=%s)."
+msgstr "تمت استعادة الفاتورة الخارجية (sth_id=%s)."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_return_header.py:0
+msgid "Recovered external return (sr_id=%s)."
+msgstr "تمت استعادة المرتجع الخارجي (sr_id=%s)."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.js:0
+msgid "Return pushed to the external sales system."
+msgstr "تم إرسال المرتجع إلى نظام المبيعات الخارجي."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/return_form_buttons.xml:0
+#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
+msgid "Send to external sales system"
+msgstr "إرسال إلى نظام المبيعات الخارجي"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.product_store_balance_html
+msgid ""
+"Showing balances from offline data (ab_sales_inventory). Live external sales"
+" connection is unavailable."
+msgstr ""
+"تُعرض الأرصدة من البيانات المحلية (ab_sales_inventory). الاتصال المباشر "
+"بنظام المبيعات الخارجي غير متاح."
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.product_store_balance_html
+msgid ""
+"Showing balances from online data. Live external sales connection is "
+"available."
+msgstr ""
+"تُعرض الأرصدة من البيانات المباشرة. الاتصال بنظام المبيعات الخارجي متاح."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_header.py:0
+#: code:addons/ab_sales/models/ab_sales_return_header.py:0
+msgid "Store is required and must have an external reference."
+msgstr "يجب تحديد متجر له مرجع خارجي."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_return_backend.py:0
+msgid "The branch external sales server is not configured."
+msgstr "لم يُضبط خادم المبيعات الخارجي للفرع."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_return_header.py:0
+msgid "The external return recovery marker is invalid. Contact support."
+msgstr "علامة استعادة المرتجع الخارجي غير صالحة. تواصل مع الدعم."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_return_header.py:0
+msgid ""
+"The external return recovery records are inconsistent. Contact support."
+msgstr "سجلات استعادة المرتجع الخارجي غير متطابقة. تواصل مع الدعم."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_return_header_replication_trans_inherit.py:0
+msgid ""
+"The external return was saved, but the replication log could not be written:"
+" %s"
+msgstr "تم حفظ المرتجع الخارجي، ولكن تعذرت الكتابة في سجل النسخ: %s"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_pos_backend.py:0
+msgid "The external sales endpoint for this store is unreachable."
+msgstr "تعذر الوصول إلى خدمة المبيعات الخارجية لهذا المتجر."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_header_backend.py:0
+msgid "The external sales system returned invalid stock values."
+msgstr "أعاد نظام المبيعات الخارجي أرصدة مخزون غير صالحة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_header.py:0
+msgid ""
+"The previous push was interrupted. Use Retry to check its external result."
+msgstr ""
+"انقطع الإرسال السابق. استخدم إعادة المحاولة للتحقق من النتيجة في النظام "
+"الخارجي."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_line.py:0
+msgid ""
+"The selected store does not match the external database store.\n"
+"External database store: %s\n"
+"with serial %s"
+msgstr ""
+"المتجر المحدد لا يطابق متجر قاعدة البيانات الخارجية.\n"
+"متجر قاعدة البيانات الخارجية: %s\n"
+"بالرقم المسلسل %s"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_header_backend.py:0
+#: code:addons/ab_sales/models/ab_sales_pos_backend.py:0
+#: code:addons/ab_sales/models/ab_sales_return_backend.py:0
+msgid "The selected store has no external sales server address."
+msgstr "لم يُضبط عنوان خادم المبيعات الخارجي للمتجر المحدد."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_return_ui_api.py:0
+msgid "This bill has no external reference."
+msgstr "لا يوجد مرجع خارجي لهذه الفاتورة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_header.py:0
+msgid ""
+"This invoice already has an external reference. Use recovery instead of "
+"submitting again."
+msgstr ""
+"لهذه الفاتورة مرجع خارجي بالفعل. استخدم الاستعادة بدلًا من إرسالها مرة أخرى."
+
+#. module: ab_sales
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_header.py:0
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid ""
+"This invoice is locked until its external submission is resolved. Use Retry."
+msgstr ""
+"هذه الفاتورة مقفلة حتى يتم التحقق من إرسالها إلى النظام الخارجي. استخدم "
+"إعادة المحاولة."

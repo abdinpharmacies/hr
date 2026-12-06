@@ -305,8 +305,8 @@ class AbdinSalesLines(models.Model):
 
             if store_eplus_serial != odoo_eplus_serial:
                 raise UserError(_(
-                    "Current sell store is not equal ePlus DB store!\n"
-                    "ePlus DB store is %s\n"
+                    "The selected store does not match the external database store.\n"
+                    "External database store: %s\n"
                     "with serial %s"
                 ) % (store_eplus_name, store_eplus_serial))
             crx = conn.cursor(as_dict=True)

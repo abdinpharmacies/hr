@@ -103,7 +103,7 @@
                                t-on-keydown="onFilterKeydown"/>
                     </div>
                     <div class="o_ab_sales_bill_wizard_filter o_ab_sales_bill_wizard_filter_serial">
-                        <label class="form-label mb-1">ePlus Serial (Exact)</label>
+                        <label class="form-label mb-1">External Reference (Exact)</label>
                         <input class="form-control form-control-sm"
                                type="text"
                                placeholder="Exact serial"

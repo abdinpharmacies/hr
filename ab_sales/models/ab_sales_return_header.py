@@ -13,7 +13,7 @@ import logging
 
 _logger = logging.getLogger(__name__)
 
-PARAM_STR = '?'  # Parameter placeholder used in E-Plus SQL.
+PARAM_STR = '?'  # Parameter placeholder used in the external sales system SQL.
 _RETURN_WORKFLOW = object()
 
 
@@ -31,7 +31,7 @@ def _to_native(v):
 
 class AbdinSalesReturnHeader(models.Model):
     _name = 'ab_sales_return_header'
-    _description = 'E-Plus Sales Return Header'
+    _description = 'External Sales Return Header'
     _inherit = ['mail.thread', 'mail.activity.mixin', 'ab_sales_external_connector']
     _rec_name = 'id'
     _order = 'id desc'
@@ -116,7 +116,7 @@ class AbdinSalesReturnHeader(models.Model):
         allowed = self.env['ab_sales_header']._get_allowed_store_ids()
         for rec in self:
             if not rec.store_id or not rec.sto_eplus_serial:
-                raise UserError(_('Store is required and must have an E-Plus serial.'))
+                raise UserError(_('Store is required and must have an external reference.'))
             if allowed and rec.store_id.id not in allowed:
                 raise UserError(_('Store %s is not allowed for sales.') % rec.store_id.display_name)
 
@@ -237,13 +237,13 @@ class AbdinSalesReturnHeader(models.Model):
         )
         rows = cur.fetchall()
         if len(rows) > 1:
-            raise UserError(_('Multiple E-Plus returns match this token. Contact support.'))
+            raise UserError(_('Multiple external returns match this token. Contact support.'))
         if not rows:
             return False
         fh_id, note, value = rows[0]
         match = re.search(re.escape(self._return_marker_prefix()) + r'(\d+)\]', note or '')
         if not match:
-            raise UserError(_('The E-Plus return recovery marker is invalid. Contact support.'))
+            raise UserError(_('The external return recovery marker is invalid. Contact support.'))
         sr_id = int(match.group(1))
         cur.execute(
             'SELECT sr.sth_id, p.srp_value FROM sales_return sr '
@@ -254,7 +254,7 @@ class AbdinSalesReturnHeader(models.Model):
         payments = cur.fetchall()
         if (len(payments) != 1 or int(payments[0][0]) != int(self.origin_eplus_serial)
                 or not math.isclose(float(payments[0][1] or 0), -float(value or 0), abs_tol=0.05)):
-            raise UserError(_('The E-Plus return recovery records are inconsistent. Contact support.'))
+            raise UserError(_('The external return recovery records are inconsistent. Contact support.'))
         return {'sales_return_id': sr_id, 'f_transaction_id': int(fh_id)}
 
     def _validate_return_note_capacity(self, cur):
@@ -266,7 +266,7 @@ class AbdinSalesReturnHeader(models.Model):
         # IDs are SQL Server BIGINT at most; reserve twenty digits for sr_id.
         note = self._return_financial_note(9999999999999999999)
         if not row or row[1] not in ('nvarchar', 'nchar', 'ntext', 'varchar', 'char', 'text') or (row[0] not in (-1, None) and int(row[0]) < (len(note.encode('utf-8')) if row[1] in ('varchar', 'char') else len(note))):
-            raise UserError(_('E-Plus financial notes cannot preserve the return recovery marker. Contact support.'))
+            raise UserError(_('External financial notes cannot preserve the return recovery marker. Contact support.'))
 
     def _return_financial_note(self, sr_id):
         # Preserve the established E-Plus business note, including its Arabic wording.
@@ -315,7 +315,7 @@ class AbdinSalesReturnHeader(models.Model):
         row = cur.fetchone()
         if row and row[0] is not None:
             return int(row[0])
-        raise UserError(_("Could not retrieve %s from E-Plus (@@IDENTITY is NULL).") % label)
+        raise UserError(_("Could not retrieve %s from the external sales system (@@IDENTITY is NULL).") % label)
 
     @api.depends('line_ids.qty', 'line_ids.sell_price', 'line_ids.max_returnable_qty', 'total_sales_net')
     def _compute_totals(self):
@@ -687,7 +687,7 @@ class AbdinSalesReturnHeader(models.Model):
                 if recovered:
                     conn.rollback()
                     rec.write({**recovered, 'status': 'saved', 'replication_posted': True,
-                               'push_message': _('Recovered E-Plus return (sr_id=%s).') % recovered['sales_return_id']})
+                               'push_message': _('Recovered external return (sr_id=%s).') % recovered['sales_return_id']})
                     self.env.cr.commit()
                     _logger.info('Recovered return %s, branch %s, sr_id %s', self.id, self.sto_eplus_serial, recovered['sales_return_id'])
                     return True
@@ -702,7 +702,7 @@ class AbdinSalesReturnHeader(models.Model):
                 commit_started = True
                 conn.commit()
                 rec.write({**ids, 'status': 'saved', 'replication_posted': True,
-                           'push_message': _('Pushed return to E-Plus successfully (sr_id=%s).') % ids['sales_return_id']})
+                           'push_message': _('Pushed return to the external sales system successfully (sr_id=%s).') % ids['sales_return_id']})
                 self.env.cr.commit()
                 _logger.info('Posted return %s, branch %s, sr_id %s, fh_id %s', self.id, self.sto_eplus_serial, ids['sales_return_id'], ids['f_transaction_id'])
                 return True

@@ -606,7 +606,7 @@ class AbSalesPosApi(models.TransientModel):
         if header.status not in ("pending", "saved") and not self.env.context.get("_ab_sales_submission_ui_v1"):
             # An older POS treats every non-action response as success and drops
             # the bill. Force its existing error path to retain the original token.
-            raise UserError(_("E-Plus submission needs attention. Reload POS and use Retry on the original invoice."))
+            raise UserError(_("External submission needs attention. Reload POS and use Retry on the original invoice."))
         response = self._pos_submission_payload(header)
         if header.status == "unknown" or not apply_submit:
             # Existing HR extension writes post-submit metadata when `id` is
@@ -767,7 +767,7 @@ class AbSalesPosApi(models.TransientModel):
             vals = {name: value for name, value in line.items() if name in allowed_line_fields}
             product_id = int(vals.get("product_id") or 0)
             if product_id not in by_id:
-                raise UserError(_("Line with missing product E-Plus serial."))
+                raise UserError(_("A product on this line has no external reference."))
             vals.update({"header_id": header.id, "qty_str": vals.get("qty_str") or "1"})
             vals["uom_id"] = self._pos_line_uom_id(by_id[product_id], vals.get("uom_id"))
             self._pos_fill_inventory_json_for_price_validation(header, vals)

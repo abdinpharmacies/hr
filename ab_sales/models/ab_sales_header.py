@@ -353,7 +353,7 @@ class AbdinSalesHeader(models.Model):
     )
 
     invoice_address_datalist = fields.Char(compute='_compute_invoice_address_datalist', compute_sudo=True, )
-    eplus_serial = fields.Integer(readonly=True, copy=False, string="ePlus Serial")
+    eplus_serial = fields.Integer(readonly=True, copy=False, string="External Reference")
     push_state = fields.Selection(
         [('none', 'None'), ('success', 'Success'), ('error', 'Error')],
         default='none', readonly=True, copy=False
@@ -892,7 +892,7 @@ class AbdinSalesHeader(models.Model):
             salesperson = self.pos_hr_employee_id
         emp_code = self._get_eplus_emp_id(employee=salesperson)
         if not emp_code:
-            raise UserError(_("Employee has no E-Plus serial. Contact support."))
+            raise UserError(_("Employee has no external reference. Contact support."))
         return emp_code
 
     @api.model
@@ -1001,12 +1001,12 @@ class AbdinSalesHeader(models.Model):
         if self.status not in ('prepending', 'rejected', 'unknown'):
             raise UserError(_("This invoice cannot be submitted in its current status."))
         if not self.store_id or not self.store_id.eplus_serial:
-            raise UserError(_("Store is required and must have an E-Plus serial."))
+            raise UserError(_("Store is required and must have an external reference."))
         if not self.line_ids:
             raise UserError(_("No lines to send."))
         for line in self.line_ids:
             if not line.product_id or not line.product_id.eplus_serial:
-                raise UserError(_("Line with missing product E-Plus serial."))
+                raise UserError(_("A product on this line has no external reference."))
             if line.qty <= 0:
                 raise UserError(_("Invalid quantity in a line (<= 0)."))
 
@@ -1072,7 +1072,7 @@ class AbdinSalesHeader(models.Model):
         if self.submission_phase == 'pushing' and self.status not in ('pending', 'saved'):
             vals.update({
                 "status": "unknown", "push_state": "error",
-                "push_message": _("The previous push was interrupted. Use Retry to check its E-Plus result."),
+                "push_message": _("The previous push was interrupted. Use Retry to check its external result."),
             })
         self._write_submission_state(vals)
 
@@ -1122,7 +1122,7 @@ class AbdinSalesHeader(models.Model):
             if rec.submission_phase != 'idle':
                 raise UserError(_("Submission is in progress. Editing is temporarily disabled."))
             if rec.status == 'unknown':
-                raise UserError(_("This invoice is locked until its E-Plus submission is resolved. Use Retry."))
+                raise UserError(_("This invoice is locked until its external submission is resolved. Use Retry."))
             if rec.status in ('pending', 'saved'):
                 raise UserError(_("Submitted invoices cannot be edited."))
 
@@ -1160,7 +1160,7 @@ class AbdinSalesHeader(models.Model):
         )
         rows = cur.fetchall()
         if len(rows) > 1:
-            raise _AmbiguousEPlusInvoice(_("Multiple E-Plus invoices match this bill. Contact support; the bill remains locked."))
+            raise _AmbiguousEPlusInvoice(_("Multiple external invoices match this bill. Contact support; the bill remains locked."))
         return int(rows[0][0]) if rows else False
 
     def _maybe_delay_push_after_remote_commit(self):
@@ -1213,7 +1213,7 @@ class AbdinSalesHeader(models.Model):
                 rec._validate_new_customer()
             conn = rec._get_submission_connection()
             if not conn:
-                raise UserError(_("Connection to E-Plus failed."))
+                raise UserError(_("Connection to the external sales system failed."))
             cur = conn.cursor()
             sth_id = rec._find_committed_eplus_invoice(cur)
             if sth_id:
@@ -1222,7 +1222,7 @@ class AbdinSalesHeader(models.Model):
                 conn.rollback()
                 rec.write({
                     "eplus_serial": sth_id, "status": "pending", "push_state": "success", "submission_phase": "idle",
-                    "push_message": _("Recovered E-Plus invoice (sth_id=%s).") % sth_id,
+                    "push_message": _("Recovered external invoice (sth_id=%s).") % sth_id,
                     **rec._get_bill_customer_snapshot_vals(),
                 })
                 self.env.cr.commit()
@@ -1270,7 +1270,7 @@ class AbdinSalesHeader(models.Model):
             rec._maybe_delay_push_after_remote_commit()
             rec.write({
                 "eplus_serial": sth_id, "status": "pending", "push_state": "success", "submission_phase": "idle",
-                "push_message": _("Pushed to E-Plus successfully (sth_id=%s).") % sth_id,
+                "push_message": _("Pushed to the external sales system successfully (sth_id=%s).") % sth_id,
                 **snapshot_vals,
             })
             self.env.cr.commit()
@@ -1316,7 +1316,7 @@ class AbdinSalesHeader(models.Model):
         pooled = self.get_connection()
         if hasattr(pooled, '_reconnect_cb'):
             if not pooled._reconnect_cb:
-                raise UserError(_("Connection to E-Plus failed."))
+                raise UserError(_("Connection to the external sales system failed."))
             return self._clone_external_connection(pooled)
         return pooled
 
@@ -1367,7 +1367,7 @@ class AbdinSalesHeader(models.Model):
         self.ensure_one()
         rec = self
         if rec.eplus_serial:
-            raise UserError(_("This invoice already has an E-Plus serial. Use recovery instead of submitting again."))
+            raise UserError(_("This invoice already has an external reference. Use recovery instead of submitting again."))
 
         no_of_items = int(totals['no_of_items'])
         total_bill = totals['total_bill']

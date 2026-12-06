@@ -13,7 +13,7 @@ class AbSalesInventoryReport(models.Model):
     _rec_name = "product_code"
 
     product_eplus_serial = fields.Integer(
-        string="Product ePlus Serial",
+        string="External Product Reference",
         readonly=True,
     )
     product_codes_search = fields.Char(
