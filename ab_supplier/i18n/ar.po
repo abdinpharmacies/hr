@@ -94,7 +94,7 @@ msgstr "نسبة الخصم"
 #: model:ir.model.fields,field_description:ab_supplier.field_ab_supplier_payment_type__display_name
 #: model:ir.model.fields,field_description:ab_supplier.field_ab_supplier_schedule_note__display_name
 msgid "Display Name"
-msgstr "المسمي علي برنامج الاي بلاس"
+msgstr "اسم العرض"
 
 #. module: ab_supplier
 #: model:ir.model.fields,field_description:ab_supplier.field_ab_supplier__end_date
@@ -288,3 +288,13 @@ msgstr "مثال: شركة ابن سينا فارما"
 #: model_terms:ir.ui.view,arch_db:ab_supplier.ab_supplier_Form
 msgid "supplier Name"
 msgstr "اسم المورد"
+
+#. module: ab_supplier
+#: model:ir.model.fields,field_description:ab_supplier.field_ab_supplier__eplus_serial
+msgid "External Reference"
+msgstr "المرجع الخارجي"
+
+#. module: ab_supplier
+#: model:ir.model.constraint,message:ab_supplier.constraint_ab_supplier_ab_supplier_eplus_serial_unique
+msgid "The external reference must be unique."
+msgstr "يجب أن يكون المرجع الخارجي فريدًا."
