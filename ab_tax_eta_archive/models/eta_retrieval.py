@@ -10,6 +10,7 @@ import requests
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
+from odoo.tools.misc import format_datetime
 
 from .eta_policy import CAIRO, TICK, api_stamp, api_inclusive_end, day_bounds, split_interval
 from .eta_document import update_eta_document
@@ -122,10 +123,43 @@ class EtaRetrieval(models.Model):
                 self.env['ir.cron']._commit_progress(remaining=int(bool(ready)))
 
     def _cron_attempt(self, run):
+        deadline = time.monotonic() + 25
         with requests.Session() as session:
-            result = run.with_context(eta_request_session=session,
-                                      eta_retrieval_deadline=time.monotonic() + 25)._attempt()
+            run = run.with_context(eta_request_session=session, eta_retrieval_deadline=deadline)
+            result = run._attempt()
+            # Keep the synchronous form action bounded and leave the next
+            # checkpoint for cron if ETA has more pages.
+            for _ in range(2):
+                if (not result or run.kind != 'receipt' or not (run.checkpoint or {}).get('windows')
+                        or time.monotonic() + 2 >= deadline):
+                    break
+                result = run._attempt()
         return result is not False, result is not False
+
+    def _saved_submission_count(self):
+        self.ensure_one()
+        start, end = day_bounds(self.report_date)
+        return self.env['ab_tax_eta_archive_' + self.kind].search_count(fields.Domain([
+            ('config_id', '=', self.config_id.id), ('direction', '=', self.direction),
+            ('received_at', '>=', start.replace(tzinfo=None)),
+            ('received_at', '<', end.replace(tzinfo=None)),
+        ]))
+
+    def _manual_result(self, message=None):
+        self.ensure_one()
+        labels = self.fields_get(['state', 'item_count', 'next_attempt_at'], ['string', 'selection'])
+        state = dict(labels['state']['selection'])[self.state]
+        lines = [message] if message else []
+        lines.append(f"{state} · {labels['item_count']['string']}: {self.item_count}")
+        if (self.checkpoint or {}).get('windows'):
+            lines.append(self._checkpoint_label())
+        if self.next_attempt_at and self.next_attempt_at > fields.Datetime.now():
+            lines.append(f"{labels['next_attempt_at']['string']}: {format_datetime(self.env, self.next_attempt_at)}")
+        if self.error_message:
+            lines.append(self.error_message)
+        return {'type': 'ir.actions.client', 'tag': 'display_notification',
+                'params': {'message': '\n'.join(lines), 'type': 'warning' if self.error_message else 'info',
+                           'sticky': True, 'next': {'type': 'ir.actions.client', 'tag': 'reload'}}}
 
     def action_fetch_day_again(self):
         self.ensure_one()
@@ -146,14 +180,18 @@ class EtaRetrieval(models.Model):
                         'state': 'partial', 'completed_at': False, 'error_message': False,
                         'next_receipt_window_at': start.replace(tzinfo=None)})
         self.env.ref('ab_tax_eta_archive.cron_eta_sync_receipts')._trigger()
-        return {'type': 'ir.actions.client', 'tag': 'display_notification',
-                'params': {'message': _('The receipt day is queued for a full search.'),
-                           'type': 'info', 'next': {'type': 'ir.actions.client', 'tag': 'reload'}}}
+        self.item_count = self._saved_submission_count()
+        return self._manual_result(_('The receipt day is queued for a full search.'))
 
     def action_retry(self):
         self.check_access('write')
         for run in self:
-            self._cron_attempt(run)
+            if len(self) == 1 and not run.try_lock_for_update():
+                raise UserError(_('Retrieval is busy. Try again after the current step.'))
+            self._cron_attempt(run.with_context(eta_manual_retry=len(self) == 1))
+        if len(self) == 1:
+            self.item_count = self._saved_submission_count()
+            return self._manual_result()
 
     def _attempt(self, auth_cache=None):
         self.ensure_one()
@@ -163,6 +201,8 @@ class EtaRetrieval(models.Model):
         # cron requests share this lock; backend death releases it automatically.
         with eta_task_lock(self.env, -self.id) as acquired:
             if not acquired:
+                if self.env.context.get('eta_manual_retry'):
+                    raise UserError(_('Retrieval is busy. Try again after the current step.'))
                 return False
             try:
                 with self.env.cr.savepoint():
@@ -487,11 +527,7 @@ class EtaRetrieval(models.Model):
             self.next_receipt_window_at = (
                 datetime.fromisoformat(windows[0]['start'].replace('Z', '+00:00'))
                 if windows else right + TICK).replace(tzinfo=None)
-        self.write({'checkpoint': checkpoint, 'item_count': model.search_count(fields.Domain([
-            ('config_id', '=', self.config_id.id), ('direction', '=', self.direction),
-            ('received_at', '>=', start.replace(tzinfo=None)),
-            ('received_at', '<', full_end.replace(tzinfo=None)),
-        ]))})
+        self.write({'checkpoint': checkpoint, 'item_count': self._saved_submission_count()})
         _logger.info('ETA page saved config=%s kind=%s direction=%s day=%s window=%s/%s '
                      'page=%s rows=%s saved=%s finished=%s elapsed=%.3fs', self.config_id.id, self.kind,
                      self.direction, self.report_date, win['start'], win['end'],

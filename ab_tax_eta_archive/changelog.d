@@ -1,5 +1,12 @@
 Current changes before commit:
 
+- Recount saved submission-day UUIDs during manual actions and package imports. Show the checkpoint on retry and advance up to three receipt pages per click.
+
+Files changed: __manifest__.py, models/eta_retrieval.py, models/eta_package.py, changelog.d.
+
+98c95385 - yahyazakaria22 - 2026-12-06
+fix: prioritize manual ETA receipt replays before backlog setup
+
 - Give an eligible Fetch Day Again request a turn before historical queue setup and ordinary receipt work.
 
 Files changed: __manifest__.py, models/eta_retrieval.py, changelog.d.

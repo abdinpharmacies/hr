@@ -157,11 +157,7 @@ class EtaPackageSync(models.Model):
         if not part:
             # Old saved payloads may contain repeated UUIDs; offsets are API
             # items consumed, whereas the retrieval count is unique stored rows.
-            count = self.env['ab_tax_eta_archive_receipt'].search_count([
-                ('config_id', '=', self.config_id.id), ('direction', '=', self.direction),
-                ('received_at', '>=', start.replace(tzinfo=None)),
-                ('received_at', '<', (end + TICK).replace(tzinfo=None))])
-            return count, set()
+            return self._saved_submission_count(), set()
         if part.payload_json:
             items = json.loads(part.payload_json)
             if not isinstance(items, list):
@@ -202,7 +198,7 @@ class EtaPackageSync(models.Model):
             part.write({'import_offset': offset, 'imported': offset >= len(items),
                         'state': 'done' if offset >= len(items) else 'importing',
                         'item_count': len(items)})
-            self.item_count = sum(parts.mapped('import_offset'))
+            self.item_count = self._saved_submission_count()
             _logger.info('ETA historical package import: connection=%s day=%s direction=%s '
                          'package=%s saved=%s total=%s', self.config_id.id, self.report_date,
                          self.direction, part.package_id, offset, len(items))

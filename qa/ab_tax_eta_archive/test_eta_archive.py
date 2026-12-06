@@ -155,6 +155,27 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertEqual(request.call_count, 1)
         self.assertEqual((run.state, run.item_count, run.manual_replay_pending), ('done', 1, False))
 
+    def test_manual_buttons_recount_saved_rows_and_report_page_progress(self):
+        run = self.run_day('receipt')
+        model = self.env['ab_tax_eta_archive_receipt']
+        saved = self.item(run, 'saved')
+        model.create([model._eta_values(saved, 'sent', self.config),
+                      model._eta_values(saved, 'received', self.config)])
+        run.item_count = 19
+        action = run.action_fetch_day_again()
+        self.assertEqual(run.item_count, 1)
+        self.assertIn('Item Count: 1', action['params']['message'])
+        items = [saved] + [self.item(run, str(n)) for n in range(300)]
+        pages = [self.receipt_page(items[offset:offset + 100], 301, 4)
+                 for offset in (0, 100, 200, 300)]
+        with patch.object(type(run), '_request', side_effect=pages) as request:
+            action = run.action_retry()
+            self.assertEqual(request.call_count, 3)
+            self.assertIn('page=4', action['params']['message'])
+            self.assertEqual(run.item_count, 300)
+            run.action_retry()
+        self.assertEqual((run.item_count, run.state), (301, 'done'))
+
     def test_receipt_pages_resume_without_probe(self):
         run = self.run_day('receipt')
         with patch.object(type(run), '_request', side_effect=[
