@@ -97,6 +97,34 @@ class NativeCashier(models.TransientModel):
         return super()._matched_return_domain(store)
 
     @api.model
+    def _fetch_pending_return_headers_from_odoo(self, store, limit):
+        if not self.env['ab_sales_backend']._is_native(store.id):
+            return super()._fetch_pending_return_headers_from_odoo(store, limit)
+        self.env['ab_sales_backend']._check_store(store.id, cashier=True)
+        originals = self.env['ab_sales_header']._search(
+            fields.Domain('store_id', '=', store.id) & fields.Domain('native_backend', '=', True)
+            & fields.Domain('native_posted', '=', True) & fields.Domain('native_submitted', '=', True)
+            & fields.Domain('status', '=', 'saved'))
+        domain = (fields.Domain('store_id', '=', store.id) & fields.Domain('status', '=', 'pending')
+                  & fields.Domain('native_backend', '=', True) & fields.Domain('native_posted', '=', True)
+                  & fields.Domain('origin_header_id', 'in', originals))
+        return self.env['ab_sales_return_header'].search(domain, order='create_date desc, id desc', limit=int(limit))
+
+    @api.model
+    def _journal_refund_header(self, store, return_id):
+        record = self._get_cashier_return_header(store, return_id)
+        if not record:
+            raise ValidationError(_('Return not found for this store.'))
+        if not record.native_backend:
+            raise ValidationError(_('This historical return cannot be refunded through the cashier journal.'))
+        if not record.native_posted:
+            raise ValidationError(_('Post the inventory return before issuing its refund.'))
+        original = record._origin_sale()
+        if not (original.native_backend and original.native_submitted and original.native_posted and original.status == 'saved'):
+            raise ValidationError(_('The original invoice must be settled before issuing a refund.'))
+        return record
+
+    @api.model
     def _get_cashier_return_header(self, store, return_id, pending_only=False):
         if self.env['ab_sales_backend']._is_native(store.id):
             domain = self._matched_return_domain(store) & fields.Domain('id', '=', int(return_id))
@@ -137,11 +165,7 @@ class NativeCashier(models.TransientModel):
         if not self.env['ab_sales_backend']._is_native(store.id):
             return super()._save_pending_return_in_odoo(store, return_id)
         self.env['ab_sales_backend']._check_store(store.id, cashier=True)
-        header = self._get_cashier_return_header(store, return_id)
-        if not header:
-            return 'not_found', '', 0.0
-        if not header.native_backend:
-            raise ValidationError(_('This E-Plus return cannot be paid from the native cash wallet.'))
+        header = self._journal_refund_header(store, return_id)
         with self.env.cr.savepoint():
             payment_id, created = self.env['ab_sales_cashier_header']._settle(header._origin_sale(), header)
         return ('saved' if created else 'already_saved'), 'saved', header.native_refund

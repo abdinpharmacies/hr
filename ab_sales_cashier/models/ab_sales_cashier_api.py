@@ -179,7 +179,7 @@ class AbSalesCashierApi(models.TransientModel):
             if not store_server:
                 raise UserError(_("Store %s has no IP configured.") % (store.display_name,))
             if not store.eplus_serial:
-                raise UserError(_("Store %s has no eplus serial configured.") % (store.display_name,))
+                raise UserError(_("Store %s has no external reference configured.") % (store.display_name,))
         return store
 
     @api.model

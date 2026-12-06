@@ -71,16 +71,10 @@ class HandoverAPI(models.TransientModel):
         self._wallet_session(store, session_token)
         if document_type == 'handover':
             return {'split': True}
-        wallets = self.env['ab_sales_cashier_account']._operation_wallets(store, refund=document_type == 'return')
-        self.env['ab_cashier_handover_cursor']._journal_cursor(store)
-        balances = self._balances(store)
-        result = dict(split=True, wallets=[dict(id=w.id, name=w.name, cash=w.is_cash,
-                      **({'balance': float(balances.get(w, 0))} if w.show_balance_to_cashier else {})) for w in wallets])
+        result = dict(split=True)
         if document_id:
             if document_type == 'return':
-                record = self._get_cashier_return_header(store, document_id)
-                if not record or not record.native_backend:
-                    raise ValidationError(_('This E-Plus return cannot be paid from the native cash wallet.'))
+                record = self._journal_refund_header(store, document_id)
                 total = record.native_refund
             else:
                 record = self._get_cashier_sale_header_from_odoo(store, document_id)
@@ -88,6 +82,12 @@ class HandoverAPI(models.TransientModel):
                     raise ValidationError(_('Invoice not found.'))
                 total = record.native_totals['total_bill_net']
             result['due'] = (store.company_id.currency_id or self.env.company.currency_id).round(total)
+        wallets = self.env['ab_sales_cashier_account']._operation_wallets(store, refund=document_type == 'return')
+        self.env['ab_cashier_handover_cursor']._journal_cursor(store)
+        balances = self._balances(store)
+        result['wallets'] = [dict(id=w.id, name=w.name, cash=w.is_cash,
+                            **({'balance': float(balances.get(w, 0))} if w.show_balance_to_cashier else {}))
+                            for w in wallets]
         return result
 
     @api.model

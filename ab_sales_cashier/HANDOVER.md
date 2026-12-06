@@ -1,6 +1,6 @@
 # Branch cashier journal
 
-Upgrade `ab_sales_cashier` on both sides; do not uninstall a cashier with history. Finish any previously prepared legacy handover before switching protocols. The old wallet, settlement and close records are retained as historical data. E-Plus remains separate.
+Upgrade `ab_sales_cashier` on both sides; do not uninstall a cashier with history. Finish any previously prepared legacy handover before switching protocols. The old wallet, settlement and close records are retained as historical data. The external sales backend remains separate. The native cashier lists posted returns against settled original invoices; historical returns remain available for review and cannot be refunded through the cashier journal.
 
 1. On Central configure **Cashier Accounts**, their store assignments and permissions. Kinds: cash, wallet, treasury, Short/Over. Cash and wallet are the only payment tenders. Set up exactly one applicable Short/Over account for each store that can have a variance. Empty store assignments mean every authorized store. Do not reassign or archive accounts needed by an outstanding handover until the acknowledgement arrives.
 2. Replicate stores and the replica assignments, then run `model.replicate_model('ab_sales_cashier_account', extra_fields={'store_ids':'many2many'})`. This uses the replication connection; handover delivery uses the existing enrolled Central connection. Update old scheduled-action text when convenient; existing wallet cron calls are redirected to accounts.

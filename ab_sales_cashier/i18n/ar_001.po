@@ -2208,3 +2208,36 @@ msgstr "إجمالي التحويلات يتجاوز المبلغ المعلن."
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
 msgid "counted"
 msgstr "تم جردها"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/native_inventory.py:0
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
+msgid "Post the inventory return before issuing its refund."
+msgstr "رحّل المرتجع المخزني قبل رد قيمته."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/native_inventory.py:0
+msgid "Return not found for this store."
+msgstr "لم يُعثر على المرتجع في هذا المتجر."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/ab_sales_cashier_api.py:0
+msgid "Store %s has no external reference configured."
+msgstr "لم يُضبط المرجع الخارجي للمتجر %s."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/native_inventory.py:0
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
+msgid "This historical return cannot be refunded through the cashier journal."
+msgstr "لا يمكن رد قيمة هذا المرتجع التاريخي من خلال يومية الكاشير."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
+#: code:addons/ab_sales_cashier/models/native_inventory.py:0
+msgid "The original invoice must be settled before issuing a refund."
+msgstr "يجب تسوية الفاتورة الأصلية قبل رد قيمتها."

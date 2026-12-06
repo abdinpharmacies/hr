@@ -97,12 +97,14 @@ class JournalSettlement(models.Model):
         if document.status != 'pending' or not sale.native_backend or not sale.native_submitted:
             raise ValidationError(_('Only submitted pending native documents can be settled.'))
         if return_header:
-            if (
-                not return_header.native_posted
-                or return_header.origin_header_id != sale.id
-                or return_header.store_id != store
-            ):
+            if not return_header.native_backend:
+                raise ValidationError(_('This historical return cannot be refunded through the cashier journal.'))
+            if not return_header.native_posted:
+                raise ValidationError(_('Post the inventory return before issuing its refund.'))
+            if return_header.origin_header_id != sale.id or return_header.store_id != store:
                 raise ValidationError(_('The refund and original invoice must belong to the same store.'))
+            if not sale.native_posted or sale.status != 'saved':
+                raise ValidationError(_('The original invoice must be settled before issuing a refund.'))
         else:
             sale._validate_native_approval()
         accounts = self.env['ab_sales_cashier_account']._operation_wallets(store, bool(return_header))
