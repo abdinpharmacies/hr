@@ -559,11 +559,15 @@ class Website(models.Model):
             lambda current: current.active and current.offer_type in ("gift", "second_half", "mix_discount", "sheet")
         ):
             if offer.offer_type in ("mix_discount", "sheet"):
-                available = offer._qualifying_products().exists().filtered(lambda item: (
+                qualifying_products = offer._qualifying_products()
+                matching_templates = qualifying_products.product_tmpl_id & candidates
+                if not matching_templates:
+                    continue
+                available = qualifying_products.exists().filtered(lambda item: (
                     item._is_add_to_cart_allowed() and not item._is_sold_out()
                     and offer._remaining_product_offer_units(item) > 0
                 )).sorted(lambda item: (item.name, item.id))
-                for product in offer._qualifying_products().product_tmpl_id & candidates:
+                for product in matching_templates:
                     primary = product.product_variant_id
                     if primary not in available:
                         continue

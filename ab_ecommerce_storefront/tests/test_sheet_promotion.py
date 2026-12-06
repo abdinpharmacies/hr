@@ -465,6 +465,50 @@ class TestSheetPromotion(TransactionCase):
         self.assertEqual(len(order.order_line.ab_storefront_price_offer_id), 1)
         self.assertEqual(order.amount_total, 750)
 
+    def test_group_cards_skip_stock_checks_for_unrelated_products(self):
+        self.products[2:].product_tmpl_id.write({
+            'is_published': True, 'website_id': self.website.id,
+        })
+        website = self.website.with_user(self.website.user_id).with_context(
+            website_id=self.website.id, allowed_company_ids=self.company.ids,
+        )
+        fake_request = SimpleNamespace(
+            env=website.env, website=website, cart=None, pricelist=self.pricelist,
+            fiscal_position=self.env['account.fiscal.position'],
+        )
+        for offer_type in ('sheet', 'mix_discount'):
+            with self.subTest(offer_type=offer_type):
+                offer = self.group_offer(offer_type=offer_type, buy_qty=2, gift_qty=1,
+                                         second_discount_rate='50')
+                with patch('odoo.addons.ab_ecommerce_storefront.models.website.request', fake_request), \
+                        patch.object(type(self.products), '_is_sold_out') as stock_check:
+                    details = website._ab_storefront_offer_details(
+                        self.products[2:].with_env(website.env).product_tmpl_id,
+                    )
+                self.assertFalse(details)
+                stock_check.assert_not_called()
+                offer.active = False
+
+    def test_group_cards_keep_collection_members_outside_the_page(self):
+        products = self.products
+        fake_request = SimpleNamespace(
+            env=self.env, website=self.website, cart=None, pricelist=self.pricelist,
+            fiscal_position=self.env['account.fiscal.position'],
+        )
+        for offer_type in ('sheet', 'mix_discount'):
+            with self.subTest(offer_type=offer_type):
+                offer = self.group_offer(products, offer_type=offer_type, buy_qty=2,
+                                         gift_qty=1, second_discount_rate='50')
+                with patch('odoo.addons.ab_ecommerce_storefront.models.website.request', fake_request), \
+                        patch.object(type(products), '_is_add_to_cart_allowed', return_value=True), \
+                        patch.object(type(products), '_is_sold_out', return_value=False):
+                    details = self.website._ab_storefront_offer_details(products[:1].product_tmpl_id)
+                self.assertEqual(set(details), set(products[:1].product_tmpl_id.ids))
+                card = details[products[0].product_tmpl_id.id]
+                self.assertEqual(card['offer_id'], offer.id)
+                self.assertEqual({item['id'] for item in card['collection_products']}, set(products[1:].ids))
+                offer.active = False
+
     def test_all_group_cards_show_the_other_products_and_picker(self):
         fourth = self.products[0].copy({'name': 'Sheet D'})
         products = self.products | fourth
