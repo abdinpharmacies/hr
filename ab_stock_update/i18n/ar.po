@@ -629,3 +629,41 @@ msgstr "الصفوف المحدثة"
 #: code:addons/ab_stock_update/models/ab_stock_update_run.py:0
 msgid "Updated the retained main row from branch stock."
 msgstr "تم تحديث الصف المحتفظ به في المركز الرئيسي من مخزون الفرع."
+
+#. module: ab_stock_update
+#: model:ir.model.fields,field_description:ab_stock_update.field_ab_stock_update_run__sto_id
+msgid "External Store ID"
+msgstr "معرّف المتجر الخارجي"
+
+#. module: ab_stock_update
+#. odoo-python
+#: code:addons/ab_stock_update/models/ab_stock_update_run.py:0
+msgid "External Store ID %(sto_id)s does not have sto_ip1 configured."
+msgstr "لم يُضبط عنوان sto_ip1 للمتجر ذي المعرّف الخارجي %(sto_id)s."
+
+#. module: ab_stock_update
+#. odoo-python
+#: code:addons/ab_stock_update/models/ab_stock_update_run.py:0
+msgid "External Store ID %(sto_id)s must match exactly one main Store row."
+msgstr ""
+"يجب أن يتطابق معرّف المتجر الخارجي %(sto_id)s مع سجل متجر رئيسي واحد فقط."
+
+#. module: ab_stock_update
+#. odoo-python
+#: code:addons/ab_stock_update/models/ab_store.py:0
+msgid "External reference %(sto_id)s is assigned to more than one Odoo store."
+msgstr "المرجع الخارجي %(sto_id)s مرتبط بأكثر من متجر في أودو."
+
+#. module: ab_stock_update
+#. odoo-python
+#: code:addons/ab_stock_update/models/ab_stock_update_run.py:0
+msgid ""
+"The external reference for the Odoo store changed before preview. Create a "
+"new run."
+msgstr "تغيّر المرجع الخارجي لمتجر أودو قبل المعاينة. أنشئ عملية تشغيل جديدة."
+
+#. module: ab_stock_update
+#. odoo-python
+#: code:addons/ab_stock_update/models/ab_store.py:0
+msgid "The store must have a valid external reference before updating stock."
+msgstr "يجب ضبط مرجع خارجي صالح للمتجر قبل تحديث المخزون."

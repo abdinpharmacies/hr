@@ -147,7 +147,7 @@ class AbStockUpdateRun(models.Model):
         readonly=True,
         ondelete="restrict",
     )
-    sto_id = fields.Integer(string="EPlus Store ID", required=True, readonly=True, index=True)
+    sto_id = fields.Integer(string="External Store ID", required=True, readonly=True, index=True)
     branch_ip = fields.Char(string="Branch IP", readonly=True)
     requested_by_id = fields.Many2one(
         "res.users",
@@ -308,13 +308,13 @@ class AbStockUpdateRun(models.Model):
         )
         if len(rows) != 1:
             raise ValidationError(
-                _("EPlus Store ID %(sto_id)s must match exactly one main Store row.")
+                _("External Store ID %(sto_id)s must match exactly one main Store row.")
                 % {"sto_id": sto_id}
             )
         branch_ip = (rows[0].get("sto_ip1") or "").strip()
         if not branch_ip:
             raise ValidationError(
-                _("EPlus Store ID %(sto_id)s does not have sto_ip1 configured.")
+                _("External Store ID %(sto_id)s does not have sto_ip1 configured.")
                 % {"sto_id": sto_id}
             )
         try:
@@ -465,7 +465,7 @@ class AbStockUpdateRun(models.Model):
             raise UserError(_("Only draft stock update runs can be previewed."))
         if int(self.store_id.eplus_serial or 0) != self.sto_id:
             raise ValidationError(
-                _("The Odoo store EPlus Serial changed before preview. Create a new run.")
+                _("The external reference for the Odoo store changed before preview. Create a new run.")
             )
 
         with self.connect_eplus(

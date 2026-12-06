@@ -12,13 +12,13 @@ class AbStore(models.Model):
 
         sto_id = int(self.eplus_serial or 0)
         if sto_id <= 0:
-            raise UserError(_("The store must have a valid EPlus Serial before updating stock."))
+            raise UserError(_("The store must have a valid external reference before updating stock."))
         if self.with_context(active_test=False).search_count(
             [("eplus_serial", "=", sto_id), ("id", "!=", self.id)],
             limit=1,
         ):
             raise UserError(
-                _("EPlus Serial %(sto_id)s is assigned to more than one Odoo store.")
+                _("External reference %(sto_id)s is assigned to more than one Odoo store.")
                 % {"sto_id": sto_id}
             )
 
