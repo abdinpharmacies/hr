@@ -21649,3 +21649,13 @@ msgid ""
 "The stopped task was cancelled. Uploaded images and saved results are kept. "
 "Resume pending work when ready."
 msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_product__ab_image_1920
+msgid "Product Image"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_product__ab_pending_image_1920
+msgid "Pending Product Image"
+msgstr ""

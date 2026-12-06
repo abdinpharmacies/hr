@@ -23464,3 +23464,13 @@ msgid ""
 msgstr ""
 "تم إلغاء المهمة المتوقفة. تم الاحتفاظ بالصور المرفوعة والنتائج المحفوظة. "
 "يمكنك استكمال العمل المتبقي عندما تكون جاهزًا."
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_product__ab_image_1920
+msgid "Product Image"
+msgstr "صورة المنتج"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_product__ab_pending_image_1920
+msgid "Pending Product Image"
+msgstr "صورة المنتج قبل المزامنة"

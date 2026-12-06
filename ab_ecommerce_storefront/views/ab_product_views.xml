@@ -1,5 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <record id="ab_product_form_view_storefront_image" model="ir.ui.view">
+        <field name="name">ab.product.form.storefront.image</field>
+        <field name="model">ab_product</field>
+        <field name="inherit_id" ref="ab_product.ab_product_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[hasclass('oe_title')]" position="before">
+                <field name="ab_pending_image_1920" widget="image" class="oe_avatar"
+                       invisible="website_product_tmpl_id"
+                       options="{'zoom': True}"/>
+                <field name="ab_image_1920" widget="image" class="oe_avatar"
+                       invisible="not website_product_tmpl_id"
+                       options="{'zoom': True}"/>
+            </xpath>
+        </field>
+    </record>
+
     <record id="ab_product_search_view_storefront_image" model="ir.ui.view">
         <field name="name">ab.product.search.storefront.image</field>
         <field name="model">ab_product</field>
