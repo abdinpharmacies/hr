@@ -39,3 +39,13 @@ msgstr "اسم مركز التكلفة"
 #: model:ir.model.fields,field_description:ab_costcenter.field_ab_costcenter__tel_no
 msgid "Tel No"
 msgstr "رقم التواصل"
+
+#. module: ab_costcenter
+#: model:ir.model.fields,field_description:ab_costcenter.field_ab_costcenter__eplus_serial
+msgid "External Reference"
+msgstr "المرجع الخارجي"
+
+#. module: ab_costcenter
+#: model:ir.model.constraint,message:ab_costcenter.constraint_ab_costcenter_ab_costcenter_eplus_serial_unique
+msgid "The external reference must be unique."
+msgstr "يجب أن يكون المرجع الخارجي فريدًا."
