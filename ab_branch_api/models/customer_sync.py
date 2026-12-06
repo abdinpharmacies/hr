@@ -12,7 +12,7 @@ class BranchCustomerSync(models.AbstractModel):
             return False
         serial = ref['eplus_serial']
         if type(serial) is not int or serial <= 0:
-            raise UserError(self.env._('A valid customer E-Plus reference is required.'))
+            raise UserError(self.env._('A valid external customer reference is required.'))
         return serial
 
     def _lock_customer_reference(self, serial):

@@ -1254,3 +1254,46 @@ msgstr ""
 #: code:addons/ab_branch_api/models/source_identity.py:0
 msgid "Invalid source database UUID metadata."
 msgstr "بيانات معرّف UUID لقاعدة بيانات المصدر غير صالحة."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/sale_validation.py:0
+msgid "A product on this line has no external reference."
+msgstr "لا يوجد مرجع خارجي لصنف في هذا البند."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/customer_sync.py:0
+msgid "A valid external customer reference is required."
+msgstr "يلزم مرجع خارجي صالح للعميل."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/branch_api.py:0
+msgid ""
+"An unambiguous active sales store is required for this external reference."
+msgstr "يجب أن يشير هذا المرجع الخارجي إلى متجر مبيعات نشط واحد فقط."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/branch_api.py:0
+msgid "The external store reference must be a positive integer."
+msgstr "يجب أن يكون مرجع المتجر الخارجي عددًا صحيحًا موجبًا."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/branch_api.py:0
+msgid ""
+"The return employee has no external mapping on this branch. Configure the "
+"external reference on the employee cost center before retrying."
+msgstr ""
+"موظف المرتجع غير مرتبط بالنظام الخارجي في هذا الفرع. اضبط المرجع الخارجي "
+"لمركز تكلفة الموظف قبل إعادة المحاولة."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/branch_api.py:0
+msgid ""
+"The selected customer has no external reference. Synchronize customers "
+"before submitting."
+msgstr "لا يوجد مرجع خارجي للعميل المحدد. زامن بيانات العملاء قبل الإرسال."

@@ -83,7 +83,7 @@ selections and invalid defaults fail without choosing another store.
 
 Every resolved store must belong to the replica **Allowed Sales Stores** and pass
 caller read access. An empty allowed list rejects store-specific operations.
-Odoo IDs may differ across installations; the selected E-Plus serial must agree.
+Odoo IDs may differ across installations; the selected external reference must agree.
 
 | Method | Additional arguments | Requires a resolved store |
 |---|---|---|
@@ -104,7 +104,7 @@ certify an available SQL connection or authorization for an unspecified store.
 Capabilities/status, stock envelopes, sale/return results and operation status
 include DB and resolved store identity. Stock rows include both identifiers;
 return lines retain `sto_id` and `sth_id`. Product search retains its list result.
-Callcenter always sends its connection store's E-Plus serial, and validates both
+Callcenter always sends its connection store's external reference, and validates both
 identities even for empty stock/return responses. No new connection field is used.
 
 ## Reuse branch sales workflows
@@ -146,7 +146,7 @@ A draft return requires an explicit `employee_ref`, normally
 ownership precede employee validation; employee validation precedes external
 invoice loading and reservation. Resolve exactly one branch HR employee,
 including archived matches for ambiguity checks. Employee and cost center must
-be active; the cost center E-Plus serial must be positive. Posting uses that
+be active; the cost center external reference must be positive. Posting uses that
 employee, never a substituted API-key owner.
 
 Tokens belong to one user, store and operation kind. Completed identical requests
@@ -164,7 +164,7 @@ Existing recorded outcomes are returned with their authorized request identity.
 
 No hooks, migrations, new models, synchronization jobs or external synchronization
 at installation are introduced. Verification uses the development database and
-mocked external operations; live E-Plus posting is not part of the test run.
+mocked external operations; posting to the live external sales system is not part of the test run.
 See `BRANCH_API_BACKEND_INDEPENDENCE_PLAN.md` for ownership and validation details.
 
 The versioned sections below describe historical releases; the current backend
@@ -199,7 +199,7 @@ and record rules are rechecked on every detail, notes, and print request.
 Bill filters: `product_query`, `product_serials`, `customer_query`, `date_start`,
 `date_end`, `eplus_serial`, `document_type`, and `status`. All three statuses
 (draft, pending, saved) are included by default, restricted to call-center-created
-headers. E-Plus-only invoices are not included. Customer matching on returns stays within the selected branch.
+headers. Invoices found only in the external sales system are not included. Customer matching on returns stays within the selected branch.
 
 Snapshots are user/store/kind scoped and expire after one hour. The existing
 Odoo transient cleanup removes old storage; there is no new cron. Continue with
@@ -229,7 +229,7 @@ Unknown tokens, other users/stores, returns, uncertain operations, archived or
 inaccessible orders are omitted. No operation is created or replayed by this read.
 
 The service reads current branch Odoo status for draft/saved sales and checks
-E-Plus only for the selected pending sales' invoice IDs. Missing E-Plus rows are
+the external sales system only for the selected pending sales' invoice IDs. Missing external records are
 omitted and must not clear, archive, or complete the client's previous status.
 This API does not enumerate all branch invoices or replace the branch's normal
 status job. Bill browsing continues through the separate search/detail endpoints.
@@ -270,7 +270,7 @@ Validation uses isolated Odoo databases and mocked external connections only.
 
 ## Automatic bill recovery (19.0.5.3.0)
 
-Callcenter continues to use JSON-2 API methods only. It never queries E-Plus.
+Callcenter continues to use JSON-2 API methods only. It never queries the external sales system.
 `submit_sale` and `submit_return` reconcile an interrupted attempt before allowing
 another post with the same token and payload. `reconcile_operation(db_serial,
 token, store_eplus_serial=...)` checks an operation without posting anything.
@@ -357,13 +357,13 @@ This correction requires no callcenter code change or additional user privileges
 
 `submit_sale` creates the branch Odoo invoice as `prepending` and immediately
 runs the normal branch `action_submit()` workflow. Only that workflow may post
-to E-Plus and promote the invoice to `pending` with a positive E-Plus serial,
+to the external sales system and promote the invoice to `pending` with a positive external reference,
 which makes it visible to cashier. The callcenter sends no transport choice.
 
 Callcenter users do not have to select a branch delivery employee. When a
 callcenter delivery invoice has no explicit courier, the branch submission uses
-the same E-Plus employee already resolved and validated as the invoice salesperson
-to satisfy the branch E-Plus delivery record. An explicit delivery employee still
+the same external employee already resolved and validated as the invoice salesperson
+to satisfy the external delivery record on the branch. An explicit delivery employee still
 takes precedence. A failed post retains the branch draft and original request
 token for reconciliation and safe retry. Authentication, payload hashing,
 branch/store isolation, permissions, and completed-result replay remain intact.
@@ -384,7 +384,7 @@ version 1; endpoint URLs and authentication are unchanged.
 `token`, `request_revision`, `branch_header_id`, `eplus_serial`, `status`,
 `message`, `can_edit`, `can_retry`, and the existing database/store identity.
 Unknown means the outcome cannot be confirmed; Rejected means a safe business
-rejection. Only Pending/Saved with positive branch and E-Plus identifiers is a
+rejection. Only Pending/Saved with positive branch and external identifiers is a
 successful submission.
 
 Unknown retries must use the exact original token, revision, target and payload.
@@ -400,7 +400,7 @@ locks protect operations across PostgreSQL commits. Promo/contract preparation,
 permissions, UoM resolution and branch stock filters still run normally.
 
 `get_sale_statuses` observes owned tokens only. Unknown records may be reconciled
-against the existing committed branch invoice marker; this reads E-Plus and
+against the existing committed branch invoice marker; this reads the external sales system and
 never creates a sale or consumes stock. Missing, ambiguous, incomplete or
 unavailable evidence leaves the outcome Unknown. Return posting/recovery keeps
 its existing protocol.
