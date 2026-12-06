@@ -185,3 +185,124 @@ class TestDashboard(TransactionCase):
         self.assertEqual(result['metrics']['uncertain'], 1)
         self.assertEqual(len(self.api.get_details('uncertain', filters)['rows']), 1)
         self.assertEqual(operation.write_date, before)
+
+    def test_channel_health_manual_and_cached_scope(self):
+        from unittest.mock import patch
+        account, conversation, order, session, service = self.website()
+        with patch.object(type(account), '_dashboard_diagnostics', return_value={
+                'connection': 'online', 'sending': 'ready', 'receiving': 'ready'}) as probe:
+            account.write({'service_url': 'http://127.0.0.1:5088', 'service_connection_key': 'diagnostic-test'})
+            result = self.api.test_channel_connections(self.filters)
+            self.assertEqual(probe.call_count, 1)
+            self.assertEqual(result['accounts'][0]['connection'], 'online')
+            self.assertEqual(result['accounts'][0]['sending'], 'disabled')
+            cached = self.api.with_user(self.agent).get_overview(self.filters)['channel_health']
+            self.assertEqual(probe.call_count, 1)
+            self.assertFalse(cached['can_test'])
+            self.assertNotIn('service_connection_key', str(cached))
+            self.assertNotIn('diagnostic-test', str(cached))
+            with self.assertRaises(AccessError):
+                self.api.with_user(self.agent).test_channel_connections(self.filters)
+            with self.assertRaises(AccessError):
+                self.api.with_user(service).test_channel_connections(self.filters)
+            self.assertEqual(probe.call_count, 1)
+
+    def test_channel_health_diagnostics_and_failures(self):
+        import json
+        import requests
+        from unittest.mock import MagicMock, patch
+        account, conversation, order, session, service = self.website()
+        account.write({'service_url': 'http://127.0.0.1:5088', 'service_connection_key': 'diagnostic-test'})
+        payload = {'service': 'fastecommerce', 'accounts': {account.code: {
+            'provider': 'website', 'provider_account': account.provider_account}},
+            'loops': {'delivery': {'healthy': True, 'failures': 0}},
+            'reception': {account.code: {'enabled': True, 'reception': 'disabled'}},
+            'capabilities': {account.code: {'sending_enabled': True, 'receiving_enabled': True, 'reception': 'exchange'}}}
+        response = MagicMock()
+        response.status_code = 200
+        response.__enter__.return_value = response
+        with patch('odoo.addons.ab_crm_dashboard.models.channel_health.requests.Session') as factory:
+            client = factory.return_value.__enter__.return_value
+            client.get.return_value = response
+            response.iter_content.side_effect = lambda size: [json.dumps(payload).encode()]
+            self.assertEqual(account._dashboard_diagnostics(), {
+                'connection': 'online', 'sending': 'ready', 'receiving': 'ready'})
+            self.assertFalse(client.trust_env)
+            self.assertFalse(client.get.call_args.kwargs['allow_redirects'])
+            payload['capabilities'][account.code]['sending_enabled'] = False
+            self.assertEqual(account._dashboard_diagnostics()['sending'], 'disabled')
+            payload.pop('capabilities')
+            self.assertEqual(account._dashboard_diagnostics()['sending'], 'unknown')
+            self.assertEqual(account._dashboard_diagnostics()['receiving'], 'unknown')
+            payload['accounts'][account.code]['provider_account'] = 'wrong'
+            self.assertEqual(account._dashboard_diagnostics()['connection'], 'attention')
+            response.status_code = 503
+            self.assertEqual(account._dashboard_diagnostics()['connection'], 'offline')
+            response.status_code = 403
+            self.assertEqual(account._dashboard_diagnostics()['connection'], 'attention')
+            response.status_code = 200
+            response.iter_content.side_effect = lambda size: [b'x' * 65537]
+            account._refresh_dashboard_health()
+            self.assertEqual(account.dashboard_health['connection'], 'attention')
+            client.get.side_effect = requests.ConnectionError('private diagnostic detail')
+            account._refresh_dashboard_health()
+            self.assertEqual(account.dashboard_health, {'connection': 'offline'})
+
+    def test_channel_health_stale_and_unconfigured(self):
+        from datetime import timedelta
+        account, conversation, order, session, service = self.website()
+        self.api.test_channel_connections(self.filters)
+        self.assertEqual(account.dashboard_health, {'connection': 'unconfigured'})
+        account.write({'dashboard_health': {'connection': 'online', 'sending': 'ready', 'receiving': 'ready'},
+                       'dashboard_checked_at': fields.Datetime.now() - timedelta(minutes=21)})
+        row = self.api.get_overview(self.filters)['channel_health']['accounts'][0]
+        self.assertTrue(row['stale'])
+        self.assertEqual(row['connection'], 'unknown')
+        cron = self.env.ref('ab_crm_dashboard.cron_channel_health')
+        self.assertEqual((cron.interval_number, cron.interval_type), (15, 'minutes'))
+
+    def test_channel_health_rejects_foreign_scope(self):
+        from unittest.mock import patch
+        company = self.env['res.company'].create({'name': 'Health forbidden company'})
+        branch = self.env['ab_crm_branch'].create({'name': 'Health forbidden', 'code': str(uuid4()), 'company_id': company.id})
+        with patch('odoo.addons.ab_crm_dashboard.models.channel_health.requests.Session') as client:
+            with self.assertRaises(AccessError):
+                self.api.with_user(self.agent).test_channel_connections({'branch_id': branch.id})
+            client.assert_not_called()
+
+    def test_channel_health_cron_checks_each_company(self):
+        account, conversation, order, session, service = self.website()
+        company = self.env['res.company'].create({'name': 'Health second company'})
+        service.company_ids = [Command.link(company.id)]
+        scope = {'company_id': company.id}
+        branch = self.env['ab_crm_branch'].with_company(company).create(dict(scope, name='Health second', code=str(uuid4())))
+        scope['branch_id'] = branch.id
+        channel = self.env['ab_crm_channel'].with_company(company).create(dict(scope, name='Health second', code=str(uuid4()), provider='website'))
+        other = self.env['ab_crm_messaging_account'].with_company(company).create(dict(scope, name='Health second', code=str(uuid4()),
+            provider='website', provider_account=str(uuid4()), channel_id=channel.id, service_user_id=service.id))
+        self.env['ab_crm_messaging_account']._cron_dashboard_health()
+        self.assertTrue(account.dashboard_checked_at)
+        self.assertTrue(other.dashboard_checked_at)
+        self.assertEqual(other.dashboard_health, {'connection': 'unconfigured'})
+
+    def test_channel_health_detects_stuck_outgoing_queue(self):
+        from datetime import timedelta
+        account, conversation, order, session, service = self.website()
+        account.write({'enabled': True, 'outgoing_enabled': True, 'legacy_worker_disabled': True,
+                       'dashboard_health': {'connection': 'online', 'sending': 'ready', 'receiving': 'ready'},
+                       'dashboard_checked_at': fields.Datetime.now()})
+        self.conversation = conversation
+        message = self.message('out', website_order_id=order.id)
+        mutation = _MUTATION.set(True)
+        try:
+            operation = self.env['ab_crm_messaging_operation'].create(dict(self.scope, account_id=account.id,
+                message_id=message.id, body='Queued health evidence', destination='website', approved_by=self.env.uid,
+                approved_at=fields.Datetime.now(), state='queued'))
+        finally:
+            _MUTATION.reset(mutation)
+        self.env.cr.execute('UPDATE ab_crm_messaging_operation SET create_date = %s WHERE id = %s',
+                            [fields.Datetime.now() - timedelta(minutes=16), operation.id])
+        row = self.api.get_overview(self.filters)['channel_health']['accounts'][0]
+        self.assertEqual(row['sending'], 'attention')
+        self.assertEqual(row['queued'], 1)
+        self.assertEqual(row['receiving'], 'ready')

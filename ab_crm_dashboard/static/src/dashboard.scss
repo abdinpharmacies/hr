@@ -8,6 +8,14 @@
     h2 { font-size: 17px; margin-block-end: 16px; }
     .ab_dashboard_filters { display: flex; gap: 16px; flex-wrap: wrap; margin-block-end: 20px; label { min-width: 160px; } }
     .ab_dashboard_metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+    .ab_dashboard_health { margin-block-end: 24px; }
+    .ab_dashboard_health_header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-block-end: 16px; h2 { margin-block-end: 6px; } p { margin: 0; } }
+    .ab_dashboard_health_grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; h3 { font-size: 16px; } dl { display: grid; grid-template-columns: 1fr auto; gap: 8px; } dt { font-weight: 500; } dd { margin: 0; } }
+    @media (max-width: 900px) { .ab_dashboard_health_grid { grid-template-columns: 1fr; } }
+    .ab_health_status { display: inline-block; border-radius: 4px; padding: 2px 8px; background: var(--o-gray-200, #e9ecef); color: var(--o-gray-900, #212529); }
+    .ab_health_online, .ab_health_ready { background: #d1e7dd; color: #0f5132; }
+    .ab_health_offline { background: #f8d7da; color: #842029; }
+    .ab_health_attention, .ab_health_unknown, .ab_health_unconfigured { background: #fff3cd; color: #664d03; }
     .ab_dashboard_card { border: 1px solid var(--border-color, #dee2e6); border-radius: 12px; background: var(--o-view-background-color, white); padding: 20px; min-width: 0; }
     .ab_metric { text-align: start; color: inherit; display: flex; flex-direction: column; gap: 12px; strong { font-size: 32px; line-height: 1.2; } &:hover { border-color: var(--primary, #71639e); } }
     .ab_failed strong { color: var(--danger, #b42318); }

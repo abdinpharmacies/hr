@@ -429,3 +429,160 @@ msgstr "%s: %s واردة، %s صادرة"
 #: code:addons/ab_crm_dashboard/models/dashboard.py:0
 msgid "CRM / OMS access is required."
 msgstr "يلزم الحصول على صلاحية إدارة علاقات العملاء والطلبات."
+
+#. module: ab_crm_dashboard
+#: model:ir.actions.server,name:ab_crm_dashboard.cron_channel_health_ir_actions_server
+msgid "CRM channel connection checks"
+msgstr "فحوصات اتصال قنوات إدارة العملاء"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.xml:0
+msgid "Channel connections"
+msgstr "اتصالات القنوات"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.xml:0
+msgid ""
+"Checked automatically every 15 minutes. Tests do not send customer messages."
+msgstr "يتم الفحص تلقائياً كل 15 دقيقة. لا ترسل الاختبارات رسائل للعملاء."
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.xml:0
+msgid "Connection"
+msgstr "الاتصال"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.xml:0
+msgid "Could not test connections. Previous results may be out of date."
+msgstr "تعذر اختبار الاتصالات. قد تكون النتائج السابقة قديمة."
+
+#. module: ab_crm_dashboard
+#: model:ir.model.fields,field_description:ab_crm_dashboard.field_ab_crm_messaging_account__dashboard_checked_at
+msgid "Dashboard Checked At"
+msgstr "وقت فحص لوحة المعلومات"
+
+#. module: ab_crm_dashboard
+#: model:ir.model.fields,field_description:ab_crm_dashboard.field_ab_crm_messaging_account__dashboard_health
+msgid "Dashboard Health"
+msgstr "حالة الاتصال في لوحة المعلومات"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.js:0
+msgid "Disabled"
+msgstr "معطّل"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.xml:0
+msgid "Last checked:"
+msgstr "آخر فحص:"
+
+#. module: ab_crm_dashboard
+#: model:ir.model,name:ab_crm_dashboard.model_ab_crm_messaging_account
+msgid "Messaging Account"
+msgstr "حساب المراسلة"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.js:0
+msgid "Needs attention"
+msgstr "يحتاج إلى متابعة"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.xml:0
+msgid "No messaging accounts in this selection."
+msgstr "لا توجد حسابات مراسلة ضمن هذا الاختيار."
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.xml:0
+msgid "Not checked yet"
+msgstr "لم يتم الفحص بعد"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.js:0
+msgid "Not configured"
+msgstr "غير مُعدّ"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.js:0
+msgid "Not verified"
+msgstr "لم يتم التحقق"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.js:0
+msgid "Offline"
+msgstr "غير متصل"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.js:0
+msgid "Online"
+msgstr "متصل"
+
+#. module: ab_crm_dashboard
+#. odoo-python
+#: code:addons/ab_crm_dashboard/models/channel_health.py:0
+msgid "Only CRM managers can test channel connections."
+msgstr "يمكن لمديري إدارة العملاء فقط اختبار اتصالات القنوات."
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.xml:0
+msgid "Queued / in progress"
+msgstr "في الانتظار / قيد التنفيذ"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.js:0
+msgid "Ready"
+msgstr "جاهز"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.xml:0
+msgid ""
+"Ready means the channel worker is healthy and enabled. It does not confirm "
+"delivery or external webhook reachability."
+msgstr ""
+"جاهز تعني أن خدمة القناة تعمل ومفعّلة. لا يؤكد ذلك تسليم الرسائل أو إمكانية "
+"الوصول إلى رابط استقبال الأحداث من الخارج."
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.xml:0
+msgid "Receiving"
+msgstr "الاستقبال"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.xml:0
+msgid "Sending"
+msgstr "الإرسال"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.xml:0
+msgid "Test connections"
+msgstr "اختبار الاتصالات"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.xml:0
+msgid "Testing connections…"
+msgstr "جارٍ اختبار الاتصالات…"
+
+#. module: ab_crm_dashboard
+#. odoo-javascript
+#: code:addons/ab_crm_dashboard/static/src/dashboard.xml:0
+msgid "· Stale result"
+msgstr "· نتيجة قديمة"

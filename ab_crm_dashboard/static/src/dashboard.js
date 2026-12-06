@@ -75,7 +75,7 @@ export class Dashboard extends Component {
         this.dialog = useService("dialog");
         this.labels = metricLabels();
         this.state = useState({ filters: { range: "7", branch_id: false, channel_id: false }, data: null,
-            loading: false, error: false });
+            loading: false, error: false, healthTesting: false, healthError: false });
         this.generation = 0;
         this.visible = () => { if (!document.hidden) this.refresh(); };
         onMounted(() => {
@@ -92,7 +92,7 @@ export class Dashboard extends Component {
 
     async refresh() {
         if (this.destroyed || document.hidden) return;
-        if (this.state.loading) { this.pending = true; return; }
+        if (this.state.loading || this.state.healthTesting) { this.pending = true; return; }
         this.state.loading = true;
         const generation = this.generation;
         const filters = { ...this.state.filters };
@@ -118,6 +118,32 @@ export class Dashboard extends Component {
         if (name === "branch_id") this.state.filters.channel_id = false;
         this.generation++;
         this.refresh();
+    }
+
+    async testConnections() {
+        if (this.state.loading || this.state.healthTesting || this.destroyed) return;
+        this.state.healthTesting = true;
+        this.state.healthError = false;
+        const generation = this.generation;
+        try {
+            const result = await this.orm.call("ab_crm_dashboard_api", "test_channel_connections", [], {
+                filters: { ...this.state.filters },
+            });
+            if (!this.destroyed && generation === this.generation) this.state.data.channel_health = result;
+        } catch {
+            if (!this.destroyed && generation === this.generation) this.state.healthError = true;
+        } finally {
+            if (!this.destroyed) {
+                this.state.healthTesting = false;
+                if (this.pending) { this.pending = false; this.refresh(); }
+            }
+        }
+    }
+
+    healthLabel(status) {
+        return ({ online: _t("Online"), offline: _t("Offline"), ready: _t("Ready"),
+            disabled: _t("Disabled"), attention: _t("Needs attention"),
+            unconfigured: _t("Not configured"), unknown: _t("Not verified") })[status] || _t("Not verified");
     }
 
     details(metric, extra = {}) {
