@@ -89,16 +89,25 @@ registry.category("services").add("ab_chatter_session", {
                 await feedback.call(orm, "ab_crm_chatter_api", "acknowledge_alert", [], {token, conversation_id: item.conversation_id, message_ids: [...item.message_ids], target: item.website_target || null});
                 if (session?.token === token) service.unreadChanged(true, [item.conversation_id]);
             },
-            async open(item, token) {
-                if (session?.token !== token) return;
+            async open(items, token) {
+                const requestCompany = user.activeCompany.id;
+                const current = () => session?.token === token && requestCompany === user.activeCompany.id;
+                if (!current()) return false;
                 try {
-                    if (service.focusHandler) {
-                        await service.focusHandler(item, token);
-                    } else {
-                        await action.doAction("ab_crm_sales_workspace.action_workspace", {additionalContext: {chatter_conversation_id: item.conversation_id, chatter_alert: item}});
+                    await action.doAction("ab_crm_sales_workspace.action_workspace");
+                    for (const item of items) {
+                        if (!current()) return false;
+                        await feedback.call(orm, "ab_crm_chatter_api", "acknowledge_alert", [], {
+                            token, conversation_id: item.conversation_id,
+                            message_ids: [...item.message_ids], target: item.website_target || null,
+                        });
                     }
+                    if (!current()) return false;
+                    service.unreadChanged();
+                    return true;
                 } catch (error) {
                     feedback.report(error);
+                    return false;
                 }
             },
             async poll(conversationIds = null) {
@@ -157,7 +166,16 @@ registry.category("services").add("ab_chatter_session", {
                             type: "info", sticky: true, className: "ab_chatter_notification",
                             buttons: [{
                                 name: _t("Open"),
-                                onClick: () => service.open(conversations[0], token),
+                                onClick: async () => {
+                                    if (alert.opening) return;
+                                    alert.opening = true;
+                                    try {
+                                        if (await service.open(conversations, token)) {
+                                            dismissed.set(alertKey, signature);
+                                            if (alerts.get(alertKey) === alert) hide(alertKey);
+                                        }
+                                    } finally { alert.opening = false; }
+                                },
                             }],
                             onClose: () => {
                                 if (alert.silent) return;
