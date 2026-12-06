@@ -1,3 +1,33 @@
+Current changes before commit:
+
+- Clarify external system references in the addon’s user-facing terminology. Includes Arabic translations.
+
+Files changed:
+- ab_sales_promo_report/changelog.d
+- ab_sales_promo_report/i18n/ar.po
+- ab_sales_promo_report/i18n/ar_001.po
+- ab_sales_promo_report/models/ab_sales_promo_report.py
+
+0687472d3 | emadco88 | 2026-11-11 | NEW INIT from dev-central19
+
+- NEW INIT from dev-central19.
+
+Files changed:
+- ab_sales_promo_report/__init__.py
+- ab_sales_promo_report/__manifest__.py
+- ab_sales_promo_report/changelog.d
+- ab_sales_promo_report/i18n/ar.po
+- ab_sales_promo_report/i18n/ar_001.po
+- ab_sales_promo_report/models/__init__.py
+- ab_sales_promo_report/models/ab_sales_promo_report.py
+- ab_sales_promo_report/security/ir.model.access.csv
+- ab_sales_promo_report/security/record_rules.xml
+- ab_sales_promo_report/security/security_groups.xml
+- ab_sales_promo_report/tests/__init__.py
+- ab_sales_promo_report/tests/test_sales_promo_report.py
+- ab_sales_promo_report/views/ab_sales_promo_report_views.xml
+- ab_sales_promo_report/views/menus.xml
+
 ## c20d7abf - hager yasser - 2026-09-22
 
 Original commit subject: ab_sales_promo_report/FEAT(#20092): Add a Dedicated Sales Promo Reports Access Group

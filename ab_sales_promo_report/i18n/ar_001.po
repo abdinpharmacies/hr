@@ -114,3 +114,23 @@ msgstr ""
 "أعاد BConnect عدد %s من السطور، لكن لم يجتز أي عرض التحقق من التطبيق "
 "للمنتجات المحددة في التقرير. راجع ربط المنتجات والفروع، وتواريخ العروض، "
 "وشروط الشراء، والتعويض المسجل على الفاتورة."
+
+#. module: ab_sales_promo_report
+#: model:ir.model.fields,field_description:ab_sales_promo_report.field_ab_sales_promo_report_wizard__exclude_store_eplus_serial
+msgid "Excluded External Store Reference"
+msgstr "مرجع المتجر الخارجي المستبعد"
+
+#. module: ab_sales_promo_report
+#: model:ir.model.fields,field_description:ab_sales_promo_report.field_ab_sales_promo_report_line__invoice_eplus_serial
+msgid "External Invoice Reference"
+msgstr "مرجع الفاتورة الخارجي"
+
+#. module: ab_sales_promo_report
+#: model:ir.model.fields,field_description:ab_sales_promo_report.field_ab_sales_promo_report_line__product_eplus_serial
+msgid "External Product Reference"
+msgstr "مرجع الصنف الخارجي"
+
+#. module: ab_sales_promo_report
+#: model:ir.model.fields,field_description:ab_sales_promo_report.field_ab_sales_promo_report_line__store_eplus_serial
+msgid "External Store Reference"
+msgstr "مرجع المتجر الخارجي"
