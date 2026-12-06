@@ -48,7 +48,7 @@ class NativeSalesBackend(models.Model):
     _rec_name = 'store_id'
 
     store_id = fields.Many2one('ab_store', required=True, ondelete='restrict')
-    backend = fields.Selection([('legacy', 'E-Plus'), ('native', 'Native Inventory')],
+    backend = fields.Selection([('legacy', 'External Sales System'), ('native', 'Native Inventory')],
                                required=True, default='legacy')
     _store_unique = models.Constraint('UNIQUE(store_id)', 'Each store has one sales backend.')
 

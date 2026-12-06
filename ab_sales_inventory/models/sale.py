@@ -96,7 +96,7 @@ class NativeSale(models.Model):
 
     def get_connection(self):
         if self.filtered('native_backend') or any(self.env['ab_sales_backend']._is_native(rec.store_id.id) for rec in self):
-            raise AccessError(_('Native sales cannot connect to E-Plus.'))
+            raise AccessError(_('Native sales cannot connect to the external sales system.'))
         return super().get_connection()
 
     @api.onchange('store_id')

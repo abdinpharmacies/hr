@@ -1565,3 +1565,20 @@ msgstr ""
 #: code:addons/ab_sales_inventory/models/backend.py:0
 msgid "The invoice must belong to the current company."
 msgstr "يجب أن تكون الفاتورة تابعة للشركة الحالية."
+
+#. module: ab_sales_inventory
+#: model:ir.model.fields.selection,name:ab_sales_inventory.selection__ab_sales_backend__backend__legacy
+msgid "External Sales System"
+msgstr "نظام المبيعات الخارجي"
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/returns.py:0
+msgid "Native returns cannot connect to the external sales system."
+msgstr "لا يمكن للمرتجعات المحلية الاتصال بنظام المبيعات الخارجي."
+
+#. module: ab_sales_inventory
+#. odoo-python
+#: code:addons/ab_sales_inventory/models/sale.py:0
+msgid "Native sales cannot connect to the external sales system."
+msgstr "لا يمكن للمبيعات المحلية الاتصال بنظام المبيعات الخارجي."

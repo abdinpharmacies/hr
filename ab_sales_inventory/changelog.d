@@ -1,5 +1,32 @@
 Current changes before commit:
 
+- Clarify external system references in the addon’s user-facing terminology. Includes Arabic translations.
+
+Files changed:
+- ab_sales_inventory/README.md
+- ab_sales_inventory/changelog.d
+- ab_sales_inventory/i18n/ar.po
+- ab_sales_inventory/i18n/ar_001.po
+- ab_sales_inventory/models/backend.py
+- ab_sales_inventory/models/returns.py
+- ab_sales_inventory/models/sale.py
+
+6ae9725cd | emadco88 | 2026-12-05 | ab_sales_inventory/ Preserve invoice company on payments, returns and cashier balances
+
+- ab_sales_inventory/ Preserve invoice company on payments, returns and cashier balances.
+
+Files changed:
+- ab_sales_inventory/__manifest__.py
+- ab_sales_inventory/changelog.d
+- ab_sales_inventory/i18n/ar.po
+- ab_sales_inventory/i18n/ar_001.po
+- ab_sales_inventory/models/allocation.py
+- ab_sales_inventory/models/backend.py
+- ab_sales_inventory/models/returns.py
+- ab_sales_inventory/security/record_rules.xml
+
+Earlier development notes:
+
 - Preserve the company on payments, returns and cashier balances. Match cash balances by cashier, store and invoice company; authorize shortage reviews by store.
 
 Files changed:
