@@ -334,6 +334,17 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertEqual(run.checkpoint['windows'][0]['start'], b['start'])
         self.assertEqual(len(run.segment_ids), 1)
 
+    def test_receipt_cron_finishes_two_search_pages_in_one_slice(self):
+        run = self.run_day('receipt')
+        pages = [self.receipt_page([self.item(run, n) for n in range(100)], 101, 2),
+                 self.receipt_page([self.item(run, 100)], 101, 2)]
+        with patch.object(type(self.sync), '_ensure_run_days', return_value=True), \
+             patch.object(type(self.sync), '_request', side_effect=pages) as request:
+            self.sync._cron_sync('receipt')
+        self.assertEqual([call.kwargs['params']['PageNo'] for call in request.call_args_list], [1, 2])
+        self.assertEqual(run.item_count, 101)
+        self.assertEqual(run.state, 'done')
+
     def test_current_day_no_manual_or_scheduled_request(self):
         run = self.run_day(age=0)
         with patch.object(type(run), '_request') as request:

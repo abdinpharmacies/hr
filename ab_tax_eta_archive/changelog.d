@@ -1,8 +1,16 @@
 Current changes before commit:
 
+- Continue paginated receipt searches within the worker's time budget and wake waiting daily files when submission coverage advances.
+- Exclude receipts and invoices inside the safety delay before selecting a detail batch. Reduce redundant reads and scheduler lookups.
+
+Files changed: __manifest__.py, models/eta_retrieval.py, models/eta_export.py, changelog.d.
+
+165a259e - yahyazakaria22 - 2026-12-02
+feat: queue a full search for a recent receipt day
+
 - Managers can queue a full search for one recent receipt submission day, preserving archived UUIDs and the previous checkpoint during replay. Repeated clicks keep the active replay position.
 
-Files changed: __manifest__.py, models/eta_retrieval.py, views/eta_views.xml, i18n/ar.po, i18n/ar_001.po, changelog.d and receipt integration QA.
+Files changed: __manifest__.py, models/eta_retrieval.py, views/eta_views.xml, i18n/ar.po, i18n/ar_001.po, changelog.d.
 
 ec9d1a89 - yahyazakaria22 - 2026-12-02
 fix: recover incomplete ETA receipt pagination

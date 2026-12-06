@@ -3,6 +3,7 @@ import copy
 import json
 import logging
 import time
+from collections import deque
 from datetime import datetime, timedelta, timezone
 
 import requests
@@ -68,11 +69,15 @@ class EtaRetrieval(models.Model):
                  fields.Domain('last_run_at', '<', now - timedelta(days=30))),
                 order='last_run_at asc NULLS FIRST, report_date, config_id, direction', limit=200)
             with requests.Session() as session:
-                for run in runs:
+                pending = deque(runs)
+                while pending:
                     if time.monotonic() + 2 >= deadline:
                         return
-                    run.with_context(eta_request_session=session,
-                                     eta_retrieval_deadline=deadline)._attempt()
+                    run = pending.popleft()
+                    advanced = run.with_context(eta_request_session=session,
+                                                eta_retrieval_deadline=deadline)._attempt()
+                    if advanced and kind == 'receipt' and (run.checkpoint or {}).get('windows'):
+                        pending.append(run)
                     if self.env.context.get('cron_id'):
                         if not self.env['ir.cron']._commit_progress(1, remaining=1):
                             return
@@ -169,6 +174,16 @@ class EtaRetrieval(models.Model):
         if result is not None:
             model = self.env['ab_tax_eta_archive_' + self.kind]
             start, end = day_bounds(self.report_date)
+            exports = self.env['ab_tax_eta_archive_export']
+            category = self.direction + '_' + self.kind
+            waiting = exports.search(fields.Domain([
+                ('config_id', '=', self.config_id.id), ('category', '=', category),
+                ('report_date', '>=', self.report_date - timedelta(days=3)),
+                ('report_date', '<=', self.report_date), ('generation_state', '=', 'waiting'),
+            ]))
+            if waiting:
+                waiting.write({'generation_requested': True, 'generation_retry_at': False})
+                exports._wake_cron('cron_eta_prepare_files')
             for issue_day, in model._read_group(fields.Domain([
                     ('config_id', '=', self.config_id.id), ('direction', '=', self.direction),
                     ('received_at', '>=', start.replace(tzinfo=None)),

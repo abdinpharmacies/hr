@@ -1,6 +1,6 @@
 {
     'name': 'ETA Tax Archive',
-    'version': '19.0.1.1.7',
+    'version': '19.0.1.1.8',
     'license': 'LGPL-3',
     'category': 'Accounting',
     'author': 'Abdin Pharmacies',

@@ -531,7 +531,8 @@ class EtaExport(models.Model):
             return
         model = self.env['ab_tax_eta_archive_' + kind]
         selected_batch = model.search(
-            domain & fields.Domain('report_date', '=', work_day) & fields.Domain('config_id', '=', config_id),
+            domain & fields.Domain('report_date', '=', work_day) & fields.Domain('config_id', '=', config_id)
+            & fields.Domain('received_at', '<', config._retrieval_cutoff().replace(tzinfo=None)),
             order=ETA_DETAIL_ROW_ORDER, limit=ETA_DETAIL_BATCH_SIZE)
         progress_offset = 0
         if selected_batch:
@@ -911,7 +912,7 @@ class EtaExport(models.Model):
         if record_ids is not None:
             missing_domain.append(('id', 'in', record_ids))
         missing = model.search_fetch(
-            missing_domain, ['uuid', 'detail_json', 'total', 'currency'],
+            missing_domain, ['uuid', 'detail_json'],
             order=ETA_DETAIL_ROW_ORDER, limit=batch_size)
         if not missing:
             return 0
@@ -956,7 +957,7 @@ class EtaExport(models.Model):
             record = model.browse(record_id)
             if deadline is not None and time.monotonic() + 1 >= deadline:
                 break
-            record.fetch(['uuid', 'detail_json', 'total', 'currency'])
+            record.fetch(['uuid', 'detail_json'])
             if record.detail_json:
                 continue
             path = ('api/v1.0/documents' if kind == 'invoice' else 'api/v1/receipts')
@@ -1005,7 +1006,6 @@ class EtaExport(models.Model):
                                   ready=ready, elapsed=time.monotonic() - batch_started_at)
         if ready:
             self._queue_generation(config, report_date, kind, direction)
-            self._wake_cron('cron_eta_prepare_files')
         return processed
 
     @api.model
