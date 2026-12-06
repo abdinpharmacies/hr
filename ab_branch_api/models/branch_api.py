@@ -84,12 +84,12 @@ class BranchApi(models.AbstractModel):
         else:
             default = False
         if type(store_eplus_serial) is not int or store_eplus_serial <= 0:
-            raise UserError(_('Store E-Plus serial must be a positive integer.'))
+            raise UserError(_('The external store reference must be a positive integer.'))
         store = self.env['ab_store'].sudo().search(
             fields.Domain('eplus_serial', '=', store_eplus_serial)
             & fields.Domain('active', '=', True) & fields.Domain('allow_sale', '=', True), limit=2)
         if len(store) != 1 or (default and store != default):
-            raise UserError(_('An unambiguous active sales store is required for this E-Plus serial.'))
+            raise UserError(_('An unambiguous active sales store is required for this external reference.'))
         if replica.allowed_sales_store_ids and store not in replica.allowed_sales_store_ids:
             raise AccessError(_('The selected store is not in the replica Allowed Sales Stores.'))
         # Metadata lookup is privileged; business records retain the caller's environment.
@@ -365,7 +365,7 @@ class BranchApi(models.AbstractModel):
         if not employee.active or not costcenter or not costcenter.active:
             raise UserError(_('The return employee and employee cost center must be active on this branch.'))
         if costcenter.eplus_serial <= 0:
-            raise UserError(_('The return employee has no valid E-Plus mapping on this branch. Configure the employee cost center E-Plus serial before retrying.'))
+            raise UserError(_('The return employee has no external mapping on this branch. Configure the external reference on the employee cost center before retrying.'))
         return employee
 
     @api.model
@@ -444,7 +444,7 @@ class BranchApi(models.AbstractModel):
         if values.get('customer_id'):
             customer = self.env['ab_customer'].browse(values['customer_id'])
             if not customer.eplus_serial:
-                raise UserError(_('The selected customer has no E-Plus reference. Synchronize customers before submitting.'))
+                raise UserError(_('The selected customer has no external reference. Synchronize customers before submitting.'))
         if header:
             header.check_access('write')
             header.line_ids.check_access('write')

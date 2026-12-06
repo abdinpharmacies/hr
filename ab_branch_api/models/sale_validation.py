@@ -22,7 +22,7 @@ class ApiSaleValidation(models.Model):
         products.check_access('read')
         serials = sorted(set(products.mapped('eplus_serial')))
         if any(not serial for serial in serials):
-            raise UserError(_('Line with missing product E-Plus serial.'))
+            raise UserError(_('A product on this line has no external reference.'))
         balances = {}
         self.env['ab_branch_api']._business_permissions('sale')
         inventory = self.env['ab_sales_inventory']
