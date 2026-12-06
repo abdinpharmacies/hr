@@ -1,6 +1,6 @@
 {
     "name": "Abdin Sales Cashier",
-    "version": "19.0.2.2.0",
+    "version": "19.0.3.0.0",
     "license": "LGPL-3",
     "category": "AbdinSupplyChain",
     "depends": ["ab_sales_inventory", "ab_hr", "ab_odoo_replication"],
@@ -11,6 +11,7 @@
         "views/cashier_close_wizard.xml",
         "views/native_inventory.xml",
         "views/wallet_handover.xml",
+        "views/journal.xml",
     ],
     "assets": {
         "web.assets_backend": [

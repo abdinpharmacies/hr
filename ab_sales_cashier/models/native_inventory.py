@@ -129,7 +129,7 @@ class NativeCashier(models.TransientModel):
         if not header:
             return 'not_found', '', 0.0
         with self.env.cr.savepoint():
-            payment_id, created = self.env['ab_sales_native_payment']._settle(header)
+            payment_id, created = self.env['ab_sales_cashier_header']._settle(header)
         return ('saved' if created else 'already_saved'), 'saved', header.native_totals['total_bill_net']
 
     @api.model
@@ -143,7 +143,7 @@ class NativeCashier(models.TransientModel):
         if not header.native_backend:
             raise ValidationError(_('This E-Plus return cannot be paid from the native cash wallet.'))
         with self.env.cr.savepoint():
-            payment_id, created = self.env['ab_sales_native_payment']._settle(header._origin_sale(), header)
+            payment_id, created = self.env['ab_sales_cashier_header']._settle(header._origin_sale(), header)
         return ('saved' if created else 'already_saved'), 'saved', header.native_refund
 
     @api.model

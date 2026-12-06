@@ -5,3 +5,5 @@ from . import wallet
 from . import split_payment
 from . import handover
 from . import wallet_replication
+from . import journal
+from . import journal_workflow

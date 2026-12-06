@@ -68,27 +68,6 @@ class DrawerControl(models.Model):
     def _for_store(self, store):
         return self.sudo().search(fields.Domain('store_id', '=', store.id), limit=1)
 
-    @api.model
-    def _online_drawer(self, store):
-        # Callers have checked the cashier session for this store.
-        store._lock_stock_scope()
-        inventory = self.env['ab_sales_inventory']
-        replica = inventory._offline_replica()
-        if not inventory._offline_enabled() or not replica.active or store not in replica.allowed_sales_store_ids:
-            raise AccessError(_('Store is not enrolled for this branch.'))
-        cursor = self._for_store(store)
-        if cursor:
-            cursor._check_destination()
-            return cursor
-        if not inventory._offline_client():
-            raise ValidationError(_('Configure the Central connection first.'))
-        domain = fields.Domain('store_id', '=', store.id)
-        if (self.env['ab_sales_native_payment'].sudo().search_count(domain, limit=1)
-                or self.env['ab_sales_native_cash_balance'].sudo().search_count(domain & fields.Domain('amount', '!=', 0), limit=1)
-                or ('ab_sales_cash_drawer' in self.env and self.env['ab_sales_cash_drawer']._for_store(store))):
-            raise ValidationError(_('Reconcile the previous drawer before starting online handover for this store.'))
-        return self.sudo().create(dict(store_id=store.id, destination=inventory._offline_destination()))
-
     def _lock(self):
         self.ensure_one()
         self._check_destination()
@@ -106,57 +85,9 @@ class Settlement(models.Model):
 
     balance_after = fields.Float(groups='ab_sales.group_ab_sales_manager,base.group_system')
 
-    def _record_legacy_drawer_amount(self, store, amount):
-        return False
-
     def _settle_transaction(self, sale, return_header=False):
-        store = sale.store_id
-        session = self.env['ab_sales_cashier_api']._wallet_session(
-            store, self.env.context.get('native_cashier_session_token')
-        )
-        cursor = self.env['ab_cashier_handover_cursor']._online_drawer(store)
-        cursor._lock()
-        if cursor.employee_id and cursor.employee_id != session.employee_id:
-            raise AccessError(_('The drawer must be handed over by its current cashier.'))
-        document = return_header or sale
-        document.check_access('read')
-        key = ('refund:' if return_header else 'payment:') + str(document.id)
-        if self.sudo().search_count(fields.Domain('operation_key', '=', key), limit=1):
-            return super()._settle_transaction(sale, return_header)
-        wallets = self.env['ab_wallet']._operation_wallets(store, refund=bool(return_header))
-        rows = self.env.context.get('cashier_allocations')
-        if not isinstance(rows, list) or len(rows) > 200:
-            raise ValidationError(_('Enter the wallet allocation for this bill.'))
-        currency = store.company_id.currency_id or self.env.company.currency_id
-        due = money(
-            currency.round(return_header.native_refund if return_header else sale.native_totals['total_bill_net']),
-            currency,
-        )
-        amounts = {}
-        for row in rows:
-            if (
-                not isinstance(row, dict)
-                or type(row.get('wallet_id')) is not int
-                or row['wallet_id'] not in wallets.ids
-                or row['wallet_id'] in amounts
-            ):
-                raise ValidationError(_('Invalid wallet allocation.'))
-            value = money(row.get('amount'), currency)
-            if value <= 0:
-                raise ValidationError(_('Invalid wallet allocation.'))
-            amounts[row['wallet_id']] = value
-        if sum(amounts.values()) != due:
-            raise ValidationError(_('Wallet amounts must equal the bill total.'))
-        payment, created = super()._settle_transaction(sale, return_header)
-        if created:
-            self.env['ab_sales_payment'].sudo().create(
-                [
-                    dict(payment_id=payment, wallet_id=w, amount=-v if return_header else v)
-                    for w, v in amounts.items()
-                ]
-            )
-            cursor.employee_id = session.employee_id
-        return payment, created
+        # Other native settlement entry points also use the cashier journal.
+        return self.env['ab_sales_cashier_header']._settle(sale, return_header)
 
 
 class CashBalance(models.Model):
@@ -173,46 +104,7 @@ class Cutover(models.TransientModel):
 
     def action_enable(self):
         self.ensure_one()
-        if not self.env.user.has_group('base.group_system') or not self.reconciled:
-            raise AccessError(_('Confirm the reconciled drawer opening before cutover.'))
-        store = self.store_id
-        store._lock_stock_scope()
-        inventory = self.env['ab_sales_inventory']
-        if store not in inventory._offline_replica().allowed_sales_store_ids or not inventory._offline_client():
-            raise ValidationError(_('This store cannot switch handover workflows.'))
-        if (
-            not self.env['ab_sales_inventory']._offline_enabled()
-            or not self.env['ab_sales_backend']._is_native(store.id)
-            or self.env['ab_cashier_handover_cursor']._for_store(store)
-            or ('ab_sales_cash_drawer' in self.env and self.env['ab_sales_cash_drawer']._for_store(store))
-        ):
-            raise ValidationError(_('This store cannot switch handover workflows.'))
-        Wallet = self.env['ab_wallet'].sudo()
-        if not Wallet.search_count(
-            self.env['ab_wallet']._eligible_store_domain(store) & fields.Domain('allow_collection', '=', True)
-        ):
-            raise ValidationError(_('No collection wallets are configured.'))
-        payments = self.env['ab_sales_native_payment'].sudo().search(fields.Domain('store_id', '=', store.id))
-        if payments:
-            wallet = self.historical_wallet_id
-            if (
-                not wallet.cash
-                or not wallet.filtered_domain(Wallet._eligible_store_domain(store))
-                or (
-                    'ab_sales_cash_event' in self.env
-                    and self.env['ab_sales_cash_event']
-                    .sudo()
-                    .search_count(fields.Domain('payment_id', 'in', payments.ids), limit=1)
-                )
-            ):
-                raise ValidationError(_('Historical payment methods must be verified before cutover.'))
-            self.env['ab_sales_payment'].sudo().create(
-                [dict(payment_id=p.id, wallet_id=wallet.id, amount=p.amount, historical=True) for p in payments]
-            )
-        self.env['ab_cashier_handover_cursor'].sudo().create(
-            dict(store_id=store.id, destination=self.env['ab_sales_inventory']._offline_destination())
-        )
-        return {'type': 'ir.actions.act_window_close'}
+        raise ValidationError(_('Use a cashier journal opening instead.'))
 
 
 class Store(models.Model):

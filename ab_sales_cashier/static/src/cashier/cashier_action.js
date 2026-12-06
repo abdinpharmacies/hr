@@ -746,9 +746,15 @@ class AbSalesCashierAction extends Component {
             if (options.split) {
                 const prepared = await this.orm.call("ab_sales_cashier_api", "cashier_prepare_handover", [], context);
                 this.dialog.add(HandoverDialog, {prepared,
-                    previous: () => this.orm.call("ab_sales_cashier_api", "cashier_last_handover", [], context),
-                    confirm: declarations => this.orm.call("ab_sales_cashier_api",
-                    "cashier_confirm_handover", [], {...context, reference:prepared.reference, cutoff:prepared.cutoff, declarations})});
+                    previous: () => this.orm.call("ab_sales_cashier_api", "cashier_confirm_handover", [],
+                        {...context, reference: prepared.previous}),
+                    confirm: async (declarations, notes, draft) => {
+                    await this.orm.call("ab_sales_cashier_api", "cashier_stage_handover", [],
+                        {...context, reference:prepared.reference, cutoff:prepared.cutoff, declarations, notes, draft});
+                    if (draft) return;
+                    return this.orm.call("ab_sales_cashier_api", "cashier_confirm_handover", [],
+                        {...context, reference:prepared.reference});
+                }});
                 return;
             }
         } catch (err) { this.notification.add(this._rpcError(err, _t("Failed to open handover.")), {type:"danger"}); return; }

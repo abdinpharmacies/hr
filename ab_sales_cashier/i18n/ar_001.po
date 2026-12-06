@@ -147,6 +147,11 @@ msgstr "المبلغ المجرد"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_wallet_cutover__create_uid
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__create_uid
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__create_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__create_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard__create_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard_line__create_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__create_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__create_uid
 msgid "Created by"
 msgstr "أنشئ بواسطة"
 
@@ -159,6 +164,11 @@ msgstr "أنشئ بواسطة"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_wallet_cutover__create_date
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__create_date
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__create_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__create_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard__create_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard_line__create_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__create_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__create_date
 msgid "Created on"
 msgstr "تاريخ الإنشاء"
 
@@ -203,6 +213,11 @@ msgstr "اكتمل البحث. الطابعات المتاحة: %s."
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__display_name
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_store__display_name
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__display_name
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__display_name
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard__display_name
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard_line__display_name
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__display_name
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__display_name
 msgid "Display Name"
 msgstr "اسم العرض"
 
@@ -337,6 +352,11 @@ msgstr "الأعلى قيمة"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__id
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_store__id
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard__id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard_line__id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__id
 msgid "ID"
 msgstr "المعرف"
 
@@ -404,6 +424,11 @@ msgstr "آخر مزامنة:"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_wallet_cutover__write_uid
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__write_uid
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__write_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__write_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard__write_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard_line__write_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__write_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__write_uid
 msgid "Last Updated by"
 msgstr "آخر تحديث بواسطة"
 
@@ -416,6 +441,11 @@ msgstr "آخر تحديث بواسطة"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_wallet_cutover__write_date
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__write_date
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__write_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__write_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard__write_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard_line__write_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__write_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__write_date
 msgid "Last Updated on"
 msgstr "تاريخ آخر تحديث"
 
@@ -818,6 +848,10 @@ msgstr "عنوانا IP للبداية والنهاية مطلوبان."
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_wallet_cutover__store_id
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__store_id
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__store_ids
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__store_ids
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard__store_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__store_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__store_id
 msgid "Store"
 msgstr "الفرع"
 
@@ -867,6 +901,7 @@ msgstr "لم تعد هذه الفاتورة معلقة. حدّث التفاصي�
 #. module: ab_sales_cashier
 #. odoo-javascript
 #: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_line_list
 msgid "Total"
 msgstr "الإجمالي"
 
@@ -900,6 +935,7 @@ msgstr "الوحدة"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_close_wizard_line__wallet_name
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__wallet_id
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_account__account_type__wallet
 msgid "Wallet"
 msgstr "الخزينة"
 
@@ -927,6 +963,7 @@ msgstr "الخزينة مطلوبة."
 
 #. module: ab_sales_cashier
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_close_wizard_line__wizard_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard_line__wizard_id
 msgid "Wizard"
 msgstr "المعالج"
 
@@ -969,6 +1006,7 @@ msgstr "لا يمكن تغيير مرجع المحفظة."
 
 #. module: ab_sales_cashier
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__active
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__active
 msgid "Active"
 msgstr "نشط"
 
@@ -1003,6 +1041,7 @@ msgstr "يجب ألا تتكرر مراجع تخصيص الدفعات."
 
 #. module: ab_sales_cashier
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__allow_collection
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__allow_collection
 msgid "Allow Collection"
 msgstr "السماح بالتحصيل"
 
@@ -1016,6 +1055,8 @@ msgstr "السماح بصرف المرتجعات"
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_native_cash_balance__amount
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__amount
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard_line__amount
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__amount
 msgid "Amount"
 msgstr "المبلغ"
 
@@ -1100,6 +1141,7 @@ msgstr "المركز غير متاح. أعد فتح شاشة التسليم لل
 #. module: ab_sales_cashier
 #. odoo-python
 #: code:addons/ab_sales_cashier/models/handover.py:0
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
 msgid "Configure the Central connection first."
 msgstr "اضبط الاتصال بالمركز أولاً."
 
@@ -1157,6 +1199,8 @@ msgstr "يتضمن الدرج دفعات لكاشير آخر."
 #. module: ab_sales_cashier
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_handover_cursor__employee_id
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__employee_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard__employee_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__employee_id
 msgid "Employee"
 msgstr "الموظف"
 
@@ -1175,6 +1219,7 @@ msgstr "تفعيل التسليم عبر المركز"
 #. module: ab_sales_cashier
 #. odoo-javascript
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
 msgid "Enter a counted amount for each wallet."
 msgstr "أدخل المبلغ الذي تم جرده لكل محفظة."
 
@@ -1187,6 +1232,7 @@ msgstr "أدخل مبلغاً صحيحاً بعملة الفرع."
 #. module: ab_sales_cashier
 #. odoo-python
 #: code:addons/ab_sales_cashier/models/split_payment.py:0
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
 msgid "Enter the wallet allocation for this bill."
 msgstr "أدخل توزيع قيمة الفاتورة على المحافظ."
 
@@ -1235,6 +1281,7 @@ msgstr "توزيع الدفعات غير مكتمل."
 #. module: ab_sales_cashier
 #. odoo-python
 #: code:addons/ab_sales_cashier/models/handover.py:0
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
 msgid "Invalid Central handover response."
 msgstr "استجابة المركز للتسليم غير صالحة."
 
@@ -1247,6 +1294,8 @@ msgstr "قائمة المحافظ الواردة من المركز غير صال
 #. module: ab_sales_cashier
 #. odoo-python
 #: code:addons/ab_sales_cashier/models/split_payment.py:0
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
 msgid "Invalid wallet allocation."
 msgstr "توزيع المحافظ غير صالح."
 
@@ -1258,6 +1307,7 @@ msgstr "اترك النقد المتبقي في درج هذا الفرع للك�
 
 #. module: ab_sales_cashier
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__name
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__name
 msgid "Name"
 msgstr "الاسم"
 
@@ -1286,6 +1336,8 @@ msgstr "الزيادة / العجز"
 
 #. module: ab_sales_cashier
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__payment_id
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__entry_type__payment
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_line__line_type__payment
 msgid "Payment"
 msgstr "دفعة"
 
@@ -1314,12 +1366,15 @@ msgstr "الغرض"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_handover_cursor__reference
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__reference
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__reference
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__reference
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__reference
 msgid "Reference"
 msgstr "المرجع"
 
 #. module: ab_sales_cashier
 #. odoo-python
 #: code:addons/ab_sales_cashier/models/handover.py:0
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
 msgid "Refresh the drawer before confirming."
 msgstr "حدّث الدرج قبل التأكيد."
 
@@ -1343,6 +1398,7 @@ msgstr "أعد فتح شاشة التسليم لتحديث البيانات أو
 
 #. module: ab_sales_cashier
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__return_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__return_id
 msgid "Return"
 msgstr "مرتجع"
 
@@ -1353,6 +1409,7 @@ msgstr "رقم المراجعة"
 
 #. module: ab_sales_cashier
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__sale_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__sale_id
 msgid "Sale"
 msgstr "بيع"
 
@@ -1364,6 +1421,8 @@ msgstr "حفظ الدفعة"
 
 #. module: ab_sales_cashier
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__sequence
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__sequence
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__sequence
 msgid "Sequence"
 msgstr "الترتيب"
 
@@ -1374,6 +1433,7 @@ msgstr "مرجع تسليم الوردية"
 
 #. module: ab_sales_cashier
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__show_balance_to_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__show_balance_to_cashier
 msgid "Show Balance To Cashier"
 msgstr "إظهار الرصيد للكاشير"
 
@@ -1386,6 +1446,7 @@ msgstr "سجّل الدخول في شاشة الكاشير لهذا الفرع."
 #. module: ab_sales_cashier
 #. odoo-python
 #: code:addons/ab_sales_cashier/models/handover.py:0
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
 msgid "Store is not enrolled for this branch."
 msgstr "المتجر غير مسجل ضمن صلاحيات هذا الفرع."
 
@@ -1400,6 +1461,7 @@ msgstr "يجب أن تطابق وجهة الدرج المركز المسجّل �
 #. odoo-python
 #: code:addons/ab_sales_cashier/models/handover.py:0
 #: code:addons/ab_sales_cashier/models/split_payment.py:0
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
 msgid "The drawer must be handed over by its current cashier."
 msgstr "يجب أن يسلّم الكاشير الحالي الدرج."
 
@@ -1411,6 +1473,7 @@ msgstr "تم تفعيل هذا الدرج بالفعل."
 #. module: ab_sales_cashier
 #. odoo-python
 #: code:addons/ab_sales_cashier/models/split_payment.py:0
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
 msgid "This store cannot switch handover workflows."
 msgstr "لا يمكن تبديل نظام التسليم لهذا الفرع."
 
@@ -1441,6 +1504,7 @@ msgstr "المحفظة النقدية المعتمدة للدفعات الساب
 #. odoo-python
 #: code:addons/ab_sales_cashier/models/split_payment.py:0
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
 msgid "Wallet amounts must equal the bill total."
 msgstr "يجب أن يساوي مجموع مبالغ المحافظ إجمالي الفاتورة."
 
@@ -1476,6 +1540,7 @@ msgstr "أدخل اسم المحفظة ومرجعاً صحيحاً لها."
 #. module: ab_sales_cashier
 #. odoo-python
 #: code:addons/ab_sales_cashier/models/handover.py:0
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
 msgid "Handover access denied."
 msgstr "لا توجد صلاحية للتسليم."
 
@@ -1527,12 +1592,14 @@ msgstr "لا توجد محافظ نشطة في هذا الفرع. اضبط ال�
 #. module: ab_sales_cashier
 #. odoo-python
 #: code:addons/ab_sales_cashier/models/wallet.py:0
+#: code:addons/ab_sales_cashier/models/journal.py:0
 msgid "No wallet is available for this store for collections."
 msgstr "لا توجد محفظة متاحة للتحصيل في هذا المتجر."
 
 #. module: ab_sales_cashier
 #. odoo-python
 #: code:addons/ab_sales_cashier/models/wallet.py:0
+#: code:addons/ab_sales_cashier/models/journal.py:0
 msgid "No wallet is available for this store for refunds."
 msgstr "لا توجد محفظة متاحة لرد المدفوعات في هذا المتجر."
 
@@ -1550,3 +1617,416 @@ msgid ""
 "Reconcile the previous drawer before starting online handover for this "
 "store."
 msgstr "قم بتسوية درج النقدية السابق قبل بدء التسليم عبر الإنترنت لهذا المتجر."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
+msgid "A collected invoice cannot be cancelled. Use the return workflow."
+msgstr "لا يمكن إلغاء فاتورة محصّلة. استخدم إجراءات المرتجع."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard_line__account_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__account_id
+msgid "Account"
+msgstr "الحساب"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__account_type
+msgid "Account Type"
+msgstr "نوع الحساب"
+
+#. module: ab_sales_cashier
+#: model:ir.model.constraint,message:ab_sales_cashier.constraint_ab_sales_cashier_account_code_unique
+msgid "Account code must be unique."
+msgstr "يجب أن يكون رمز الحساب فريدًا."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal.py:0
+msgid "Account reference cannot change."
+msgstr "لا يمكن تغيير مرجع الحساب."
+
+#. module: ab_sales_cashier
+#: model:ir.model.constraint,message:ab_sales_cashier.constraint_ab_sales_cashier_account_reference_unique
+msgid "Account reference must be unique."
+msgstr "يجب أن يكون مرجع الحساب فريدًا."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__allow_refund
+msgid "Allow Refund"
+msgstr "السماح برد المدفوعات"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal.py:0
+msgid "Archive the account instead of deleting it."
+msgstr "أرشف الحساب بدلاً من حذفه."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_native_payment__balance_after
+msgid "Balance After"
+msgstr "الرصيد بعد العملية"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_account__account_type__cash
+msgid "Cash"
+msgstr "نقدي"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_sales_cashier_account
+msgid "Cashier Account"
+msgstr "حساب الكاشير"
+
+#. module: ab_sales_cashier
+#: model:ir.actions.act_window,name:ab_sales_cashier.wallet_action
+#: model:ir.ui.menu,name:ab_sales_cashier.wallet_menu
+msgid "Cashier Accounts"
+msgstr "حسابات الكاشير"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_sales_cashier_handover_wizard_line
+msgid "Cashier Handover Input"
+msgstr "بيانات تسليم الكاشير"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_sales_cashier_handover_wizard
+msgid "Cashier Handover Record"
+msgstr "سجل تسليم الكاشير"
+
+#. module: ab_sales_cashier
+#: model:ir.actions.act_window,name:ab_sales_cashier.ab_sales_cashier_header_action
+#: model:ir.ui.menu,name:ab_sales_cashier.ab_sales_cashier_header_menu
+msgid "Cashier Journal Entries"
+msgstr "قيود يومية الكاشير"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_sales_cashier_header
+msgid "Cashier Journal Entry"
+msgstr "قيد يومية الكاشير"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_sales_cashier_line
+msgid "Cashier Journal Line"
+msgstr "بند قيد الكاشير"
+
+#. module: ab_sales_cashier
+#: model:ir.actions.act_window,name:ab_sales_cashier.ab_sales_cashier_line_action
+#: model:ir.ui.menu,name:ab_sales_cashier.ab_sales_cashier_line_menu
+msgid "Cashier Journal Lines"
+msgstr "بنود يومية الكاشير"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__code
+msgid "Code"
+msgstr "الرمز"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
+msgid "Complete the pending handover before posting another payment."
+msgstr "أكمل التسليم المعلّق قبل ترحيل دفعة أخرى."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
+msgid "Configure exactly one Short/Over account for this store."
+msgstr "اضبط حساب عجز وزيادة واحدًا فقط لهذا المتجر."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_handover_wizard_line__row_type__count
+msgid "Count"
+msgstr "جرد"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard_line__count_entered
+msgid "Count Entered"
+msgstr "تم إدخال مبلغ الجرد"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__cutoff_entry_serial
+msgid "Cutoff Entry Serial"
+msgstr "رقم آخر قيد مشمول"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__state__draft
+msgid "Draft"
+msgstr "مسودة"
+
+#. module: ab_sales_cashier
+#: model:ir.actions.act_window,name:ab_sales_cashier.journal_opening_action
+#: model:ir.ui.menu,name:ab_sales_cashier.journal_opening_menu
+msgid "Drawer Records and Openings"
+msgstr "سجلات الدرج والأرصدة الافتتاحية"
+
+#. module: ab_sales_cashier
+#: model:ir.model.constraint,message:ab_sales_cashier.constraint_ab_sales_cashier_header_ref_unique
+msgid "Duplicate cashier entry."
+msgstr "قيد الكاشير مكرر."
+
+#. module: ab_sales_cashier
+#: model:ir.model.constraint,message:ab_sales_cashier.constraint_ab_sales_cashier_handover_wizard_header_unique
+msgid "Duplicate handover record."
+msgstr "سجل التسليم مكرر."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal.py:0
+msgid "Enter a valid amount with at most two decimal places."
+msgstr "أدخل مبلغًا صالحًا لا يتجاوز منزلتين عشريتين."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
+msgid "Enter a verified opening for each selected account."
+msgstr "أدخل رصيدًا افتتاحيًا متحققًا منه لكل حساب محدد."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__entry_serial
+msgid "Entry Serial"
+msgstr "رقم القيد المسلسل"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__entry_type
+msgid "Entry Type"
+msgstr "نوع القيد"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__handover_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__handover_id
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__entry_type__handover
+msgid "Handover"
+msgstr "التسليم"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_line__line_type__handover_total
+msgid "Handover Total"
+msgstr "صافي حركة التسليم"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard__header_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__header_id
+msgid "Header"
+msgstr "رأس القيد"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal.py:0
+msgid "Invalid account reference."
+msgstr "مرجع الحساب غير صالح."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal.py:0
+msgid "Invalid handover membership."
+msgstr "لا يمكن إدراج هذا القيد في التسليم."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__is_cash
+msgid "Is Cash"
+msgstr "حساب نقدي"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal.py:0
+msgid "Journal entries cannot be deleted."
+msgstr "لا يمكن حذف قيود اليومية."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_handover_cursor__last_entry_serial
+msgid "Last Entry Serial"
+msgstr "رقم آخر قيد"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard__line_ids
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__line_ids
+msgid "Line"
+msgstr "البند"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__line_type
+msgid "Line Type"
+msgstr "نوع البند"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_sales_native_cash_balance
+msgid "Native Cashier Balance"
+msgstr "رصيد الكاشير المحلي"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_sales_native_payment
+msgid "Native Sale Payment or Refund"
+msgstr "تحصيل أو رد مدفوعات البيع المحلي"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__notes
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard__notes
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard_line__notes
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__notes
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__notes
+msgid "Notes"
+msgstr "ملاحظات"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
+msgid "Only submitted pending native documents can be settled."
+msgstr "لا يمكن تسوية إلا المستندات المحلية المقدّمة والمعلّقة."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__entry_type__opening
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_line__line_type__opening
+msgid "Opening"
+msgstr "رصيد افتتاحي"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
+msgid "Opening balances can only be posted before the first journal entry."
+msgstr "لا يمكن ترحيل الأرصدة الافتتاحية إلا قبل أول قيد يومية."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__origin_uuid
+msgid "Origin Uuid"
+msgstr "معرّف قاعدة المصدر"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__pair_reference
+msgid "Pair Reference"
+msgstr "مرجع القيد المقابل"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__payment_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__payment_date
+msgid "Payment Date"
+msgstr "تاريخ الدفع"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_handover_cursor__pending_handover_id
+msgid "Pending Handover"
+msgstr "التسليم المعلّق"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.journal_opening_form
+msgid "Post Verified Opening"
+msgstr "ترحيل الرصيد الافتتاحي المتحقق منه"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
+msgid "Post the verified migration opening for this store first."
+msgstr "رحّل أولاً أرصدة الانتقال الافتتاحية المتحقق منها لهذا المتجر."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__state__posted
+msgid "Posted"
+msgstr "مرحّل"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__posted_at
+msgid "Posted At"
+msgstr "وقت الترحيل"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__posted_by
+msgid "Posted By"
+msgstr "رحّله"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal.py:0
+msgid "Posted journal entries cannot be changed."
+msgstr "لا يمكن تغيير قيود اليومية المرحّلة."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_handover_cursor__previous_handover_ref
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__previous_handover_ref
+msgid "Previous Handover Ref"
+msgstr "مرجع التسليم السابق"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__entry_type__refund
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_line__line_type__refund
+msgid "Refund"
+msgstr "رد مدفوعات"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
+msgid "Resolve the pending legacy handover before starting the journal."
+msgstr "أكمل تسوية التسليم السابق المعلّق قبل بدء اليومية."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard_line__row_type
+msgid "Row Type"
+msgstr "نوع السطر"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Save Draft"
+msgstr "حفظ المسودة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_handover_cursor__shift_serial
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard__shift_serial
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__shift_serial
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__shift_serial
+msgid "Shift Serial"
+msgstr "رقم الوردية المسلسل"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_account__account_type__short_over
+msgid "Short/Over"
+msgstr "عجز / زيادة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__state
+msgid "State"
+msgstr "الحالة"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
+msgid "The refund and original invoice must belong to the same store."
+msgstr "يجب أن يكون رد المدفوعات والفاتورة الأصلية للمتجر نفسه."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_handover_wizard_line__to_account_id
+msgid "To Account"
+msgstr "إلى حساب"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_handover_wizard_line__row_type__transfer
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_line__line_type__transfer
+msgid "Transfer"
+msgstr "تحويل"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_account__account_type__treasury
+msgid "Treasury"
+msgstr "الخزينة"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/split_payment.py:0
+msgid "Use a cashier journal opening instead."
+msgstr "استخدم قيدًا افتتاحيًا في يومية الكاشير بدلاً من ذلك."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_line__line_type__variance
+msgid "Variance"
+msgstr "فرق الجرد"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_odoo_replication
+msgid "ab_odoo_replication"
+msgstr "نسخ البيانات"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_sales_header
+msgid "ab_sales_header"
+msgstr "رأس فاتورة البيع"

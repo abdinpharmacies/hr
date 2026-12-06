@@ -26,12 +26,13 @@ export class AllocationDialog extends Component {
 export class HandoverDialog extends Component {
     static template = 'ab_sales_cashier.HandoverDialog';
     static components = { Dialog };
-    static props = { prepared: Object, confirm: Function, close: Function, previous: {type:Function, optional:true} };
+    static props = { prepared: Object, confirm: Function, close: Function, previous: Function };
     setup() {
         const p = this.props.prepared;
-        this.state = useState({ rows: p.lines.map(w => ({...w, amount:'', transfers:[], carry:false})),
-            result: p.state === 'closed' ? p.lines : null, busy:false, error:'' });
         this.nextId = 1;
+        this.state = useState({rows: p.lines.map(w => ({...w, amount:w.amount == null ? '' : w.amount.toFixed(2),
+            transfers:(w.transfers || []).map(t => ({...t,id:this.nextId++}))})), notes:p.notes || '',
+            result: p.state === 'closed' ? p.lines : null, busy:false, error:'' });
     }
     add(row) { row.transfers.push({ id:this.nextId++, wallet:'', amount:'', purpose:'' }); }
     async previous() {
@@ -41,22 +42,26 @@ export class HandoverDialog extends Component {
         finally { this.state.busy = false; }
     }
     remove(row, t) { row.transfers.splice(row.transfers.indexOf(t), 1); }
-    async submit() {
+    async submit(draft = false) {
         if (this.state.busy) return;
         const data = {};
         for (const r of this.state.rows) {
-            if (r.amount === '' || !Number.isFinite(Number(r.amount)) || (r.cash && Number(r.amount)<0)) {
+            if ((!draft && r.amount === '') || !Number.isFinite(Number(r.amount)) || (r.cash && Number(r.amount)<0)) {
                 this.state.error = _t('Enter a counted amount for each wallet.'); return;
             }
             const transfers = r.transfers.map(t => ({wallet:t.wallet, amount:String(t.amount), purpose:t.purpose.trim()}));
             const remainder = Number(r.amount) - transfers.reduce((v,t) => v + Number(t.amount),0);
-            if (transfers.some(t => !t.wallet || !t.purpose || !(Number(t.amount)>0)) || (r.cash && (remainder < -0.000001 || (remainder > 0.000001 && !r.carry)))) {
-                this.state.error = _t('Assign transfers and confirm the remaining cash stays in this drawer.'); return;
+            if (transfers.some(t => !t.wallet || !(Number(t.amount)>0)) || (!draft && transfers.length && remainder < -0.000001)) {
+                this.state.error = _t('Invalid wallet allocation.'); return;
             }
-            data[r.wallet] = {amount:String(r.amount), transfers, carry_to_drawer:r.carry};
+            data[r.wallet] = {amount:String(r.amount), transfers};
         }
         this.state.busy = true; this.state.error = '';
-        try { this.state.result = (await this.props.confirm(data)).lines; }
+        try {
+            const result = await this.props.confirm(data, this.state.notes, draft);
+            if (draft) this.props.close();
+            else this.state.result = result.lines;
+        }
         catch (err) { this.state.error = err?.data?.message || _t('Reopen handover to refresh or recover the confirmation.'); }
         finally { this.state.busy = false; }
     }
