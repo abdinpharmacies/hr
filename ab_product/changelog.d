@@ -1,9 +1,19 @@
 Current changes before commit:
 
-- Retire legacy unit models and show canonical product UoM categories and units.
+- Use external reference terminology in labels or validation messages, with both Arabic locales supported.
 
 Files changed:
+- ab_product/changelog.d
+- ab_product/i18n/ar.po
+- ab_product/i18n/ar_001.po
+- ab_product/models/ab_product_barcode.py
+- ab_product/models/eplus_product_inherit.py
 
+13facca07 | hossam elsheikh | 2026-11-08 | refactor(ab_product): replace legacy UoM models with product units
+
+- refactor(ab_product): replace legacy UoM models with product units.
+
+Files changed:
 - ab_product/__manifest__.py
 - ab_product/changelog.d
 - ab_product/data/uom_type.xml

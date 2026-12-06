@@ -16,3 +16,15 @@ msgstr "يجب أن يكون لجميع المنتجات في البطاقة ف�
 #: code:addons/ab_product/models/ab_product_uom.py:0
 msgid "Select active units from the same product unit category."
 msgstr "اختر وحدات نشطة من فئة وحدة قياس المنتج نفسها."
+
+#. module: ab_product
+#: model:ir.model.fields,field_description:ab_product.field_ab_product__eplus_create_date
+msgid "External Creation Date"
+msgstr "تاريخ الإنشاء في النظام الخارجي"
+
+#. module: ab_product
+#: model:ir.model.fields,field_description:ab_product.field_ab_product__eplus_serial
+#: model:ir.model.fields,field_description:ab_product.field_ab_product_barcode__eplus_serial
+#: model:ir.model.fields,field_description:ab_product.field_ab_product_card__eplus_serial
+msgid "External Reference"
+msgstr "المرجع الخارجي"
