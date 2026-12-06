@@ -2,7 +2,7 @@
 <odoo noupdate="1">
     <data>
         <record id="eplus_repl_cron" model="ir.cron" forcecreate="True">
-            <field name="name">ePlus Replication Cron</field>
+            <field name="name">External Data Replication</field>
             <field name="active">False</field>
             <!--            <field name="user_id" ref="base.user_root"/>-->
             <field name="interval_number">2</field>
@@ -17,7 +17,7 @@
         </record>
 
         <record id="eplus_repl_tables_cron" model="ir.cron" forcecreate="True">
-            <field name="name">ePlus Tables Replication Cron</field>
+            <field name="name">External Table Replication</field>
             <field name="active">False</field>
             <!--            <field name="user_id" ref="base.user_root"/>-->
             <field name="interval_number">2</field>
@@ -31,7 +31,7 @@
             <field name="code">model.replicate_tables()</field>
         </record>
         <record id="eplus_repl_purchase_cron" model="ir.cron" forcecreate="True">
-            <field name="name">ePlus Purchase Replication Cron</field>
+            <field name="name">External Purchase Replication</field>
             <field name="active">False</field>
             <!--            <field name="user_id" ref="base.user_root"/>-->
             <field name="interval_number">2</field>

@@ -145,7 +145,7 @@ class ClsReplicatAll(models.TransientModel, ExtraVars):
             # self.replicate_delivery_points_data()
 
         except Exception as e:
-            raise UserError(f"Replicate ePlus Error:\n {repr(e)}")
+            raise UserError(self.env._("External data replication failed: %s", repr(e)))
         finally:
             end = time.perf_counter()
             pass

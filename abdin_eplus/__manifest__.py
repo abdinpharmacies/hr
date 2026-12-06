@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 
 {
-    'name': "abdin_eplus",
+    'name': "External Sales Data",
     'license': 'LGPL-3',
 
     'summary': """

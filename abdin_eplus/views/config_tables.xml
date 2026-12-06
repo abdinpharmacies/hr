@@ -46,7 +46,7 @@
             <field name="name">abdin_eplus.store_view_search</field>
             <field name="model">abdin_eplus.store</field>
             <field name="arch" type="xml">
-                <search string="abdin_eplus.store_search">
+                <search string="External Stores">
                     <field name="region"/>
                     <field name="sto_name_ar"/>
                 </search>
@@ -148,7 +148,7 @@
             <field name="name">abdin_eplus.item_catalog_view_search</field>
             <field name="model">abdin_eplus.item_catalog</field>
             <field name="arch" type="xml">
-                <search string="abdin_eplus.item_catalog_search">
+                <search string="External Item Catalog">
                     <field name="itm_name_ar"/>
                     <field name="supplier_id"/>
                     <field name="itm_code"/>
@@ -162,7 +162,7 @@
             <field name="name">abdin_eplus.item_catalog_view_form</field>
             <field name="model">abdin_eplus.item_catalog</field>
             <field name="arch" type="xml">
-                <form string="abdin_eplus.item_catalog_form">
+                <form string="External Item Catalog">
                     <sheet>
                         <group>
                             <field name="itm_id"/>

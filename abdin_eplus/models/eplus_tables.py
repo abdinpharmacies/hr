@@ -10,7 +10,7 @@ from .extra_funcs import Many2oneUnconstraint
 
 class Customer(models.Model):
     _name = 'abdin_eplus.customer'
-    _description = 'abdin_eplus Customer'
+    _description = 'External Customer'
     _rec_name = 'cust_name_ar'
     _order = 'tup desc'
     cust_id = fields.Integer(readonly=True, index=True)
@@ -49,7 +49,7 @@ class Customer(models.Model):
 
 class CustomerContract(models.Model):
     _name = 'abdin_eplus.customer_contracts'
-    _description = 'abdin_eplus Customer Contract'
+    _description = 'External Customer Contract'
     _rec_name = 'cc_name'
     _order = 'tup desc'
     cc_id = fields.Integer(readonly=True, index=True)
@@ -62,7 +62,7 @@ class CustomerContract(models.Model):
 
 class StoreTransH(models.Model):
     _name = 'abdin_eplus.store_trans_h'
-    _description = 'abdin_eplus Employees'
+    _description = 'External Store Transfers'
 
     stnh_id = fields.Integer(readonly=True, index=True)
     stnh_f_sto_id = fields.Integer(readonly=True, index=True)
@@ -84,7 +84,7 @@ class StoreTransH(models.Model):
 
 class Employee(models.Model):
     _name = 'abdin_eplus.employee'
-    _description = 'abdin_eplus Employees'
+    _description = 'External Employees'
     _rec_name = 'e_name'
     _order = 'tup desc'
 
@@ -104,7 +104,7 @@ select pth_id,itm_id,qnty,bonus,itm_back_qty,itm_back_bonus,itm_cost,sec_insert_
 
 class PurchaseBillDetail(models.Model):
     _name = 'abdin_eplus.pur_trans_d'
-    _description = 'abdin_eplus pur_trans_d'
+    _description = 'External Purchase Lines'
     _rec_name = 'pth_id'
     _order = 'tup desc'
     serial = fields.Integer()
@@ -122,7 +122,7 @@ class PurchaseBillDetail(models.Model):
 
 class PurchaseBill(models.Model):
     _name = 'abdin_eplus.pur_trans_h'
-    _description = 'abdin_eplus pur_trans_h'
+    _description = 'External Purchase Invoices'
     _rec_name = 'pth_id'
     _order = 'tup desc'
 
@@ -141,7 +141,7 @@ class PurchaseBill(models.Model):
 
 class RSalesTransH(models.Model):
     _name = 'abdin_eplus.r_sales_trans_h'
-    _description = 'abdin_eplus sales header branches'
+    _description = 'External Branch Sales Invoices'
     _rec_name = 'sth_id'
     _order = 'sec_insert_date_h desc'
 
@@ -181,7 +181,7 @@ class RSalesTransH(models.Model):
 
 class Store(models.Model):
     _name = 'abdin_eplus.store'
-    _description = 'abdin_eplus Store'
+    _description = 'External Store'
     _rec_name = 'sto_name_ar'
     _order = 'sto_id asc'
     sto_id = fields.Integer(index=True, readonly=True, )
@@ -225,7 +225,7 @@ class Store(models.Model):
 
 class ItemCatalog(models.Model):
     _name = 'abdin_eplus.item_catalog'
-    _description = 'abdin_eplus Item_Catalog'
+    _description = 'External Item Catalog'
     _rec_name = 'itm_name_ar'
     _order = 'tup desc'
 
@@ -286,7 +286,7 @@ class ItemCatalog(models.Model):
 
 class Vendor(models.Model):
     _name = 'abdin_eplus.vendor'
-    _description = 'abdin_eplus Vendor'
+    _description = 'External Vendors'
 
     _rec_name = 'ven_name_ar'
     _order = 'tup desc'

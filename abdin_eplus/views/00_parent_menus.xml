@@ -2,7 +2,7 @@
 <odoo>
     <data>
 
-        <menuitem name="ePlus"
+        <menuitem name="External Sales System"
                   id="abdin_eplus.menu_root"
                   web_icon="abdin_eplus,static/description/icon.png"
                   groups="abdin_eplus.group_abdin_eplus_user"/>

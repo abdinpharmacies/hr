@@ -6,7 +6,7 @@
             <field name="name">abdin_eplus.store_trans_h_view_tree</field>
             <field name="model">abdin_eplus.store_trans_h</field>
             <field name="arch" type="xml">
-                <list string="abdin_eplus.store_trans_h_tree">
+                <list string="External Store Transfers">
                     <field name="stnh_id" optional="show"/>
                     <field name="stnh_f_sto_id" optional="show"/>
                     <field name="stnh_t_sto_id" optional="show"/>
@@ -29,7 +29,7 @@
             <field name="name">abdin_eplus.store_trans_h_view_form</field>
             <field name="model">abdin_eplus.store_trans_h</field>
             <field name="arch" type="xml">
-                <form string="abdin_eplus.store_trans_h_form">
+                <form string="External Store Transfers">
                     <sheet>
                         <group col="4">
                             <field name="stnh_id"/>
@@ -56,7 +56,7 @@
             <field name="name">abdin_eplus.store_trans_h_view_search</field>
             <field name="model">abdin_eplus.store_trans_h</field>
             <field name="arch" type="xml">
-                <search string="abdin_eplus.store_trans_h_search">
+                <search string="External Store Transfers">
                     <field name="stnh_id"/>
                     <field name="stnh_f_sto_id"/>
                     <field name="stnh_t_sto_id"/>
@@ -77,14 +77,14 @@
             <field name="name">abdin_eplus.store_trans_h_view_pivot</field>
             <field name="model">abdin_eplus.store_trans_h</field>
             <field name="arch" type="xml">
-                <pivot string="abdin_eplus.store_trans_h_pivot">
+                <pivot string="External Store Transfers">
                 </pivot>
             </field>
         </record>
 
 
         <record id="abdin_eplus.store_trans_h_action" model="ir.actions.act_window">
-            <field name="name">Abdin eplus.store trans h</field>
+            <field name="name">External Store Transfers</field>
             <field name="type">ir.actions.act_window</field>
             <field name="res_model">abdin_eplus.store_trans_h</field>
             <field name="view_mode">list,form,pivot</field>

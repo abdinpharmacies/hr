@@ -98,7 +98,7 @@
         </record>
 
 
-        <menuitem name="Sales from ePlus" id="abdin_eplus.r_sales_trans_h_menu" parent="abdin_eplus.sales_menu"
+        <menuitem name="External Sales" id="abdin_eplus.r_sales_trans_h_menu" parent="abdin_eplus.sales_menu"
                   action="r_sales_trans_h_action_window" sequence="10"/>
 
 

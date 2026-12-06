@@ -409,3 +409,129 @@ msgstr "التحويلات"
 #: model:ir.ui.menu,name:abdin_eplus.abdin_eplus_vendor_menu
 msgid "vendors"
 msgstr "الموردين"
+
+#. module: abdin_eplus
+#: model:ir.model,name:abdin_eplus.model_abdin_eplus_r_sales_trans_h
+msgid "External Branch Sales Invoices"
+msgstr "فواتير مبيعات الفروع الخارجية"
+
+#. module: abdin_eplus
+#: model:ir.model,name:abdin_eplus.model_abdin_eplus_customer
+msgid "External Customer"
+msgstr "العميل الخارجي"
+
+#. module: abdin_eplus
+#: model:ir.model,name:abdin_eplus.model_abdin_eplus_customer_contracts
+msgid "External Customer Contract"
+msgstr "عقد العميل الخارجي"
+
+#. module: abdin_eplus
+#: model:ir.actions.server,name:abdin_eplus.eplus_repl_cron_ir_actions_server
+#: model:ir.cron,name:abdin_eplus.eplus_repl_cron
+msgid "External Data Replication"
+msgstr "نسخ البيانات الخارجية"
+
+#. module: abdin_eplus
+#: model:ir.model,name:abdin_eplus.model_abdin_eplus_employee
+msgid "External Employees"
+msgstr "الموظفون في النظام الخارجي"
+
+#. module: abdin_eplus
+#: model:ir.model,name:abdin_eplus.model_abdin_eplus_item_catalog
+#: model_terms:ir.ui.view,arch_db:abdin_eplus.item_catalog_view_form
+#: model_terms:ir.ui.view,arch_db:abdin_eplus.item_catalog_view_search
+#: model_terms:ir.ui.view,arch_db:abdin_eplus.abdin_eplus.item_catalog_view_search
+#: model_terms:ir.ui.view,arch_db:abdin_eplus.abdin_eplus.item_catalog_view_form
+msgid "External Item Catalog"
+msgstr "دليل الأصناف الخارجي"
+
+#. module: abdin_eplus
+#: model:ir.model,name:abdin_eplus.model_abdin_eplus_pur_trans_h
+msgid "External Purchase Invoices"
+msgstr "فواتير المشتريات الخارجية"
+
+#. module: abdin_eplus
+#: model:ir.model,name:abdin_eplus.model_abdin_eplus_pur_trans_d
+msgid "External Purchase Lines"
+msgstr "بنود المشتريات الخارجية"
+
+#. module: abdin_eplus
+#: model:ir.actions.server,name:abdin_eplus.eplus_repl_purchase_cron_ir_actions_server
+#: model:ir.cron,name:abdin_eplus.eplus_repl_purchase_cron
+msgid "External Purchase Replication"
+msgstr "نسخ بيانات المشتريات الخارجية"
+
+#. module: abdin_eplus
+#: model:ir.model,name:abdin_eplus.model_abdin_eplus_ab_region
+msgid "External Regions"
+msgstr "المناطق الخارجية"
+
+#. module: abdin_eplus
+#: model:ir.ui.menu,name:abdin_eplus.r_sales_trans_h_menu
+msgid "External Sales"
+msgstr "المبيعات الخارجية"
+
+#. module: abdin_eplus
+#: model:ir.module.module,shortdesc:base.module_abdin_eplus
+msgid "External Sales Data"
+msgstr "بيانات المبيعات الخارجية"
+
+#. module: abdin_eplus
+#: model:ir.ui.menu,name:abdin_eplus.menu_root
+msgid "External Sales System"
+msgstr "نظام المبيعات الخارجي"
+
+#. module: abdin_eplus
+#: model:ir.model,name:abdin_eplus.model_abdin_eplus_store
+msgid "External Store"
+msgstr "المتجر الخارجي"
+
+#. module: abdin_eplus
+#: model:ir.actions.act_window,name:abdin_eplus.store_trans_h_action
+#: model:ir.model,name:abdin_eplus.model_abdin_eplus_store_trans_h
+#: model_terms:ir.ui.view,arch_db:abdin_eplus.store_trans_h_view_form
+#: model_terms:ir.ui.view,arch_db:abdin_eplus.store_trans_h_view_pivot
+#: model_terms:ir.ui.view,arch_db:abdin_eplus.store_trans_h_view_search
+#: model_terms:ir.ui.view,arch_db:abdin_eplus.store_trans_h_view_tree
+#: model_terms:ir.ui.view,arch_db:abdin_eplus.abdin_eplus.store_trans_h_view_tree
+#: model_terms:ir.ui.view,arch_db:abdin_eplus.abdin_eplus.store_trans_h_view_form
+#: model_terms:ir.ui.view,arch_db:abdin_eplus.abdin_eplus.store_trans_h_view_search
+#: model_terms:ir.ui.view,arch_db:abdin_eplus.abdin_eplus.store_trans_h_view_pivot
+#: model:ir.actions.act_window,name:abdin_eplus.abdin_eplus.store_trans_h_action
+msgid "External Store Transfers"
+msgstr "تحويلات المتاجر الخارجية"
+
+#. module: abdin_eplus
+#: model_terms:ir.ui.view,arch_db:abdin_eplus.store_view_search
+#: model_terms:ir.ui.view,arch_db:abdin_eplus.abdin_eplus.store_view_search
+msgid "External Stores"
+msgstr "المتاجر الخارجية"
+
+#. module: abdin_eplus
+#: model:ir.model,name:abdin_eplus.model_abdin_eplus_ab_supplier
+msgid "External Suppliers"
+msgstr "الموردون الخارجيون"
+
+#. module: abdin_eplus
+#: model:ir.module.category,description:abdin_eplus.module_category_abdin_eplus
+#: model:ir.module.category,name:abdin_eplus.module_category_abdin_eplus
+#: model:res.groups.privilege,name:abdin_eplus.privilege_module_category_abdin_eplus
+msgid "External System Access"
+msgstr "صلاحيات النظام الخارجي"
+
+#. module: abdin_eplus
+#: model:ir.actions.server,name:abdin_eplus.eplus_repl_tables_cron_ir_actions_server
+#: model:ir.cron,name:abdin_eplus.eplus_repl_tables_cron
+msgid "External Table Replication"
+msgstr "نسخ الجداول الخارجية"
+
+#. module: abdin_eplus
+#: model:ir.model,name:abdin_eplus.model_abdin_eplus_vendor
+msgid "External Vendors"
+msgstr "الموردون الخارجيون"
+
+#. module: abdin_eplus
+#. odoo-python
+#: code:addons/abdin_eplus/models/eplus_replication.py:0
+msgid "External data replication failed: %s"
+msgstr "تعذر نسخ البيانات الخارجية: %s"
