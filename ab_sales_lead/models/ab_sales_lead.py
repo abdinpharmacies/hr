@@ -214,7 +214,7 @@ class AbSalesLead(models.Model):
                 "rows": [],
                 "total_balance": 0.0,
                 "total_last_30_days_sales": 0.0,
-                "message": _("This product has no ePlus serial."),
+                "message": _("This product has no external reference."),
             }
 
         today = fields.Date.context_today(self)
