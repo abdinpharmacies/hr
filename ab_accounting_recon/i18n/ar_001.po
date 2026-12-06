@@ -4,6 +4,7 @@
 #
 msgid ""
 msgstr ""
+"Language: ar_001\n"
 "Project-Id-Version: Odoo Server 13.0-20221003\n"
 "Report-Msgid-Bugs-To: \n"
 "POT-Creation-Date: 2023-02-07 14:10+0000\n"
@@ -21,7 +22,7 @@ msgstr ""
 msgid ""
 "\n"
 "- Moves have been Posted before."
-msgstr "تم رفع الحركات من قبل"
+msgstr "\n- تم ترحيل الحركات من قبل."
 
 #. module: ab_accounting
 #: code:addons/ab_accounting/models/account_header.py:0
@@ -29,7 +30,7 @@ msgstr "تم رفع الحركات من قبل"
 msgid ""
 "\n"
 "- No moves to add."
-msgstr "لا توجد حركات لرفعها"
+msgstr "\n- لا توجد حركات لإضافتها."
 
 #. module: ab_accounting
 #: model_terms:ir.ui.view,arch_db:ab_accounting.template_account_statement_report
@@ -72,7 +73,7 @@ msgid ""
 "<span class='h4 text-success'>%s</span> lines updated  \n"
 "        <span class='h4 text-success'>successfully</span>  \n"
 "        by user <span class='h4 font-italic text-muted'>%s</span>"
-msgstr "<span class='h4 text-success'>%s</span> طر تم تحديثهمlines updated  س"
+msgstr "تم تحديث <span class='h4 text-success'>%s</span> سطر بنجاح بواسطة المستخدم <span class='h4 font-italic text-muted'>%s</span>"
 
 #. module: ab_accounting
 #: model:ir.model.constraint,message:ab_accounting.constraint_ab_accounting_account_auth_ab_accounting_account_auth_user_account_unique
@@ -1451,3 +1452,8 @@ msgstr "حقول التقرير"
 #: model_terms:ir.ui.view,arch_db:ab_accounting.user_auth_form
 msgid "⚠ Forbidden Stores ⚠"
 msgstr "⚠فروع ممنوعة ⚠"
+
+#. module: ab_accounting_recon
+#: model:ir.model.fields.selection,name:ab_accounting_recon.selection__ab_accounting_recon_header__find_by__eplus_serial
+msgid "External Reference"
+msgstr "المرجع الخارجي"

@@ -79,7 +79,7 @@ class AccountingReconHeader(models.Model):
     find_by = fields.Selection(
         selection=[
             ('doc_code_and_value', 'Document Code And Value'),
-            ('eplus_serial', 'e-Plus Serial'),
+            ('eplus_serial', 'External Reference'),
         ], default='doc_code_and_value')
 
     excel_text = fields.Text()
