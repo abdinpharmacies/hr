@@ -3127,3 +3127,8 @@ msgstr "مسار التسلسل الهرمي"
 #: model_terms:ir.ui.view,arch_db:ab_hr.ab_hr_employee_view_search
 msgid "Working"
 msgstr "يعمل"
+
+#. module: ab_hr
+#: model:ir.model.fields,field_description:ab_hr.field_ab_hr_employee__accid
+msgid "External Code"
+msgstr "الرمز الخارجي"

@@ -13,7 +13,7 @@ class Employee(models.Model):
     name = fields.Char(required=True)
     english_name = fields.Char()
     costcenter_id = fields.Many2one('ab_costcenter', string='Cost Center', index=True)
-    accid = fields.Char(string='ePlus Code', index=True)
+    accid = fields.Char(string='External Code', index=True)
     barcode = fields.Char()
     work_email = fields.Char()
     parent_id = fields.Many2one('ab_hr_employee', string='Manager', index=True, ondelete='restrict')

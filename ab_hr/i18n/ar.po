@@ -330,3 +330,8 @@ msgstr "يعمل"
 #: model:ir.model.fields,field_description:ab_hr.field_ab_hr_employee__accid
 msgid "ePlus Code"
 msgstr "كود الموظف"
+
+#. module: ab_hr
+#: model:ir.model.fields,field_description:ab_hr.field_ab_hr_employee__accid
+msgid "External Code"
+msgstr "الرمز الخارجي"
