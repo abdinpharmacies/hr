@@ -1,5 +1,13 @@
 Current changes before commit:
 
+- Make Fetch Day Again add missing receipt UUIDs while preserving stored summaries and details for existing receipts across retries.
+- Split unstable receipt searches at whole seconds when possible. Restart stale final-millisecond pagination after a five-minute delay.
+
+Files changed: __manifest__.py, models/eta_retrieval.py, models/eta_package.py, changelog.d.
+
+0eb03531 - yahyazakaria22 - 2026-12-06
+fix: recover fractional ETA receipt search boundaries
+
 - Recover fractional receipt search boundaries by replaying the affected window and archiving only receipts within its original bounds.
 
 Files changed: __manifest__.py, models/eta_retrieval.py, changelog.d.

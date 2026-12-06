@@ -119,6 +119,31 @@ class EtaArchiveTests(unittest.TestCase):
             run._attempt()
         self.assertEqual((run.state, run.item_count), ('done', 2))
 
+    def test_manual_search_retains_saved_receipts_and_details_after_failure(self):
+        run = self.run_day('receipt')
+        model = self.env['ab_tax_eta_archive_receipt']
+        original = dict(self.item(run, 'existing'), issuerName='Archived issuer')
+        absent = self.item(run, 'absent-from-replay')
+        saved = model.create([model._eta_values(item, 'sent', self.config)
+                              for item in (original, absent)])
+        saved.write({'detail_json': '{"total":10,"taxes":{}}',
+                     'detail_raw_json': '{"receipt":{"totalAmount":10}}'})
+        columns = ['raw_json', 'detail_json', 'detail_raw_json', 'issuer_name', 'write_date']
+        before = saved.read(columns)
+        run.action_fetch_day_again()
+        pages = [self.receipt_page([self.item(run, 'existing')], 2),
+                 UserError('temporary failure'), self.receipt_page([self.item(run, 'new')], 2)]
+        with patch.object(type(run), '_request', side_effect=pages) as request:
+            self.assertTrue(run._attempt())
+            checkpoint = copy.deepcopy(run.checkpoint)
+            self.assertFalse(run._attempt())
+            run.action_fetch_day_again()
+            self.assertEqual(run.checkpoint, checkpoint)
+            self.assertTrue(run._attempt())
+        self.assertEqual([c.kwargs['params']['PageNo'] for c in request.call_args_list], [1, 2, 2])
+        self.assertEqual(saved.read(columns), before)
+        self.assertEqual((run.state, run.item_count), ('done', 3))
+
     def test_receipt_pages_resume_without_probe(self):
         run = self.run_day('receipt')
         with patch.object(type(run), '_request', side_effect=[
@@ -284,17 +309,37 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertEqual(len(run.checkpoint['windows']), 2)
         self.assertFalse(run.completed_at)
 
-    def test_inconsistent_millisecond_preserves_checkpoint_and_reports_failure(self):
+    def test_inconsistent_millisecond_restarts_pagination_after_backoff(self):
         run = self.run_day('receipt')
         stamp = api_stamp(day_bounds(run.report_date)[0])
         original = {'basis': 'received', 'windows': [
             {'start': stamp, 'end': stamp, 'page': 2, 'count': 1, 'total': 2}]}
         run.checkpoint = original
         with patch.object(type(run), '_request', return_value=self.receipt_page([], 3)):
-            self.assertFalse(run._attempt())
-        self.assertEqual(run.checkpoint, original)
-        self.assertIn('one millisecond', run.error_message)
+            self.assertTrue(run._attempt())
+        self.assertEqual(run.checkpoint['windows'], [{'start': stamp, 'end': stamp}])
+        self.assertGreater(run.next_attempt_at, fields.Datetime.now())
         self.assertNotEqual(run.state, 'done')
+        run.next_attempt_at = False
+        with patch.object(type(run), '_request', return_value=self.receipt_page(
+                [self.item(run, n, stamp) for n in range(3)], 3)) as request:
+            self.assertTrue(run._attempt())
+        self.assertEqual(request.call_args.kwargs['params']['PageNo'], 1)
+        self.assertEqual(run.item_count, 3)
+
+    def test_count_change_after_whole_second_replay(self):
+        run = self.run_day('receipt')
+        day = run.report_date.isoformat()
+        left, right = day + 'T14:58:07.500Z', day + 'T15:03:44.999Z'
+        run.checkpoint = {'windows': [{'start': left, 'end': right, 'whole_seconds': True,
+                                      'page': 2, 'count': 100, 'total': 150}]}
+        with patch.object(type(run), '_request', return_value=self.receipt_page([], 151)):
+            self.assertTrue(run._attempt())
+        first, second = run.checkpoint['windows']
+        self.assertTrue(first['whole_seconds'] and second['whole_seconds'])
+        self.assertTrue(second['start'].endswith('.000Z'))
+        self.assertTrue(first['end'].endswith('.999Z'))
+        self.assertEqual((first['start'], second['end']), (left, right))
 
     def test_last_fifteen_sent_receipt_days_recover_existing_page_two_checkpoints(self):
         model = self.env['ab_tax_eta_archive_receipt']

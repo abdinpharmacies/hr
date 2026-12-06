@@ -192,10 +192,10 @@ class EtaPackageSync(models.Model):
             by_uuid = {record.uuid: record for record in existing}
             creates = []
             for uuid, values in values_by_uuid.items():
-                if uuid in by_uuid:
-                    update_eta_document(by_uuid[uuid], values)
-                else:
+                if uuid not in by_uuid:
                     creates.append(values)
+                elif not (self.checkpoint or {}).get('manual_rescan'):
+                    update_eta_document(by_uuid[uuid], values)
             if creates:
                 model.create(creates)
             offset = part.import_offset + len(page)

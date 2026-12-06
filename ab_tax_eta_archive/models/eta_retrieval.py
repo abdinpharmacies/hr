@@ -20,6 +20,24 @@ from .eta_sync import (EtaRequestDeferred, EtaSearchLimit, EtaSearchNoResult,
 _logger = logging.getLogger(__name__)
 
 
+def _receipt_child_windows(left, right, parent):
+    first, second = split_interval(left, right)
+    # Place the cut between seconds whenever possible so the two API
+    # queries address distinct seconds even if ETA rounds a filter.
+    boundary = second[0].replace(microsecond=0)
+    if boundary <= left:
+        boundary += timedelta(seconds=1)
+    if left < boundary <= right:
+        first, second = (left, boundary - TICK), (boundary, right)
+        replay_mode = {'whole_seconds': True} if parent.get('whole_seconds') else {}
+    else:
+        # Both children occupy one second. Widening them here would
+        # immediately request the identical parent result set twice.
+        replay_mode = {}
+    return [dict(start=api_stamp(a), end=api_stamp(b), **replay_mode)
+            for a, b in (first, second)]
+
+
 class EtaRetrieval(models.Model):
     _inherit = 'ab_tax_eta_archive_sync'
 
@@ -216,8 +234,14 @@ class EtaRetrieval(models.Model):
     def _repartition_receipt_window(self, checkpoint, left, right, message, observed_total=None):
         """Retain saved rows and the abandoned page checkpoint; replay child ranges."""
         if right - left < TICK:
-            # There is no smaller supported range. Keep this checkpoint intact
-            # and report the inconsistency instead of pretending it is empty.
+            win = checkpoint['windows'][0]
+            if win.get('page', 1) > 1:
+                # Saved UUIDs remain archived. A stale page-two count can never
+                # recover by comparing the same page to the old total again.
+                checkpoint['windows'][0] = {'start': win['start'], 'end': win['end']}
+                self.write({'checkpoint': checkpoint, 'last_error': message,
+                            'next_attempt_at': fields.Datetime.now() + timedelta(minutes=5)})
+                return
             raise ValidationError(_(
                 'ETA receipt results remain inconsistent within one millisecond. Retry this retrieval after ETA stabilizes.'))
         windows = checkpoint['windows']
@@ -225,12 +249,11 @@ class EtaRetrieval(models.Model):
         # Archived UUIDs remain in document rows; do not duplicate thousands of
         # IDs at every split depth in the diagnostic history.
         parent['saved_uuid_count'] = len(parent.pop('uuids', []))
-        first, second = split_interval(left, right)
         checkpoint.setdefault('repartitions', []).append({
             'checkpoint': parent, 'reason': message, 'observed_total': observed_total,
             'at': fields.Datetime.to_string(fields.Datetime.now()),
         })
-        windows[:1] = [{'start': api_stamp(a), 'end': api_stamp(b)} for a, b in (first, second)]
+        windows[:1] = _receipt_child_windows(left, right, parent)
         # This replaces only the inconsistent window, not prior coverage or
         # other queued windows. Upserts retain UUID idempotency during replay.
         self.write({'checkpoint': checkpoint, 'last_error': message,
@@ -253,7 +276,10 @@ class EtaRetrieval(models.Model):
             # Do not start a historical package until its entire day is eligible.
             if full_end > cutoff:
                 return None
-            return self._retrieve_historical_receipts()
+            result = self._retrieve_historical_receipts()
+            if result is not None and self.checkpoint:
+                self.checkpoint = False
+            return result
 
         checkpoint = copy.deepcopy(self.checkpoint or {})
         checkpoint['basis'] = 'received'
@@ -383,8 +409,7 @@ class EtaRetrieval(models.Model):
                 return None
             page, finished = [], True
         except EtaSearchLimit:
-            first, second = split_interval(left, right)
-            windows[:1] = [{'start': api_stamp(a), 'end': api_stamp(b)} for a, b in (first, second)]
+            windows[:1] = _receipt_child_windows(left, right, win)
             self.checkpoint = checkpoint
             return None
 
@@ -422,10 +447,12 @@ class EtaRetrieval(models.Model):
         creates = []
         for uuid, values in values_by_uuid.items():
             row = by_uuid.get(uuid)
-            if row:
-                update_eta_document(row, values)
-            else:
+            if not row:
                 creates.append(values)
+            elif not checkpoint.get('manual_rescan'):
+                # Fetch Day Again fills archive gaps. A search summary may
+                # omit fields already saved from a previous fetch or package.
+                update_eta_document(row, values)
         if creates:
             model.create(creates)
         win['count'] = win.get('count', 0) + len(page)
