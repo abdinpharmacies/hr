@@ -2579,3 +2579,17 @@ msgstr "🚨 <b>تنبيه تصعيد المطالبة</b>"
 #: model_terms:ir.ui.view,arch_db:ab_supplier_claim_cycle.claim_error_wizard_form
 msgid "Please review the details below"
 msgstr "يرجى مراجعة التفاصيل أدناه"
+
+#. module: ab_supplier_claim_cycle
+#: model:ir.model.fields,field_description:ab_supplier_claim_cycle.field_ab_supplier_claim_telegram_registration__eplus_code
+#: model_terms:ir.ui.view,arch_db:ab_supplier_claim_cycle.view_ab_supplier_claim_telegram_registration_form
+#: model_terms:ir.ui.view,arch_db:ab_supplier_claim_cycle.view_ab_supplier_claim_telegram_registration_list
+#: model_terms:ir.ui.view,arch_db:ab_supplier_claim_cycle.view_ab_supplier_claim_telegram_registration_search
+msgid "External Code"
+msgstr "الرمز الخارجي"
+
+#. module: ab_supplier_claim_cycle
+#. odoo-python
+#: code:addons/ab_supplier_claim_cycle/models/ab_supplier_claim_telegram_registration.py:0
+msgid "Employee not found with this external code"
+msgstr "لم يُعثر على موظف بهذا الرمز الخارجي"
