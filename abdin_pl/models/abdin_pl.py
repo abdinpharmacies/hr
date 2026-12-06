@@ -30,7 +30,7 @@ class ClsSalesJE(models.Model):
     branch = fields.Char()
     with_account = fields.Char()
     explain = fields.Text()
-    data_source = fields.Selection([('eplus', 'ePlus'), ('je', 'JE'), ], index=True)
+    data_source = fields.Selection([('eplus', 'External Sales System'), ('je', 'JE'), ], index=True)
 
     # @api.model
     # def fields_view_get(self, view_id=None, view_type='list', toolbar=False, submenu=False):
