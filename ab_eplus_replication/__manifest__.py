@@ -1,6 +1,6 @@
 {
     'version': '19.0.1.0.0',
-    'name': 'ab_eplus_replication',
+    'name': 'External Data Replication',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'application': True,

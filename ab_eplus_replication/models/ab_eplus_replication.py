@@ -59,7 +59,7 @@ def _is_new_value(record, field, new_value):
 
 class Replication(models.AbstractModel):
     _name = 'ab_eplus_replication'
-    _description = 'ab_eplus_replication'
+    _description = 'External Data Replication'
     _inherit = 'ab_eplus_connect'
 
     METHODS_MAP = METHODS_MAP
