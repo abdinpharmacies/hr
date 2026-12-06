@@ -183,3 +183,13 @@ msgstr "مدة السماح بالمرتجع بالأيام"
 #: model_terms:ir.ui.view,arch_db:ab_store.ab_replica_db_view_form
 msgid "Sales Stores"
 msgstr "مخازن البيع"
+
+#. module: ab_store
+#: model:ir.model.fields,field_description:ab_store.field_ab_store__eplus_serial
+msgid "External Reference"
+msgstr "المرجع الخارجي"
+
+#. module: ab_store
+#: model:ir.model.constraint,message:ab_store.constraint_ab_store_ab_store_eplus_serial_unique
+msgid "The external reference must be unique."
+msgstr "يجب أن يكون المرجع الخارجي فريدًا."
