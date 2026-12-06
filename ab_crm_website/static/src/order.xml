@@ -12,8 +12,8 @@
             </dl>
             <p t-if="message.website_order.display_notes" class="ab_website_customer_note" t-esc="message.website_order.display_notes"/>
             <div class="ab_website_table_scroll">
-                <table class="ab_website_invoice_table"><thead><tr><th>Product</th><th>Quantity</th><th>Price</th><th>Discount</th><th>Total</th></tr></thead>
-                    <tbody><tr t-foreach="message.website_order.lines" t-as="line" t-key="line_index"><td t-esc="line.name"/><td t-esc="line.quantity"/><td t-esc="line.price"/><td><t t-esc="line.discount"/>%</td><td t-esc="line.total"/></tr></tbody>
+                <table class="ab_website_invoice_table"><thead><tr><th>Product</th><th>Quantity</th><th>Price</th><th>Discount</th><th>Total</th><th class="ab_website_product_review">Review</th></tr></thead>
+                    <tbody><tr t-foreach="message.website_order.lines" t-as="line" t-key="line_index"><td t-esc="line.name"/><td t-esc="line.quantity"/><td t-esc="line.price"/><td><t t-esc="line.discount"/>%</td><td t-esc="line.total"/><td class="ab_website_product_review"><a t-if="line.backend_product_url" class="btn btn-sm btn-outline-primary" t-att-href="line.backend_product_url" target="_blank" rel="noopener noreferrer" title="View product information" aria-label="View product information"><i class="fa fa-eye" aria-hidden="true"/></a><span t-else="" class="text-muted" title="Product review unavailable" aria-label="Product review unavailable"><i class="fa fa-eye" aria-hidden="true"/></span></td></tr></tbody>
                 </table>
             </div>
             <p class="ab_website_invoice_total"><span>Total: </span><t t-esc="message.website_order.total"/> <t t-esc="message.website_order.currency"/></p>

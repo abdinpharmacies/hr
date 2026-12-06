@@ -62,3 +62,15 @@ class Order(models.Model):
             return False
         return (origin.rstrip('/') + '/odoo/storefront-callcenter/backend-order/'
                 + self.account_id.provider_account + '/' + self.order_uuid)
+
+    def _display_snapshot(self, snapshot):
+        result = super()._display_snapshot(snapshot)
+        order_url = self._backend_order_url()
+        for line in result.get('lines', []):
+            serial = line.get('serial', '')
+            valid_serial = isinstance(serial, str) and serial.isascii() and serial.isdecimal() and bool(serial.strip('0'))
+            line['backend_product_url'] = (
+                order_url.replace('/backend-order/', '/backend-product/') + '/' + serial
+                if order_url and valid_serial and not line.get('is_delivery') else False
+            )
+        return result

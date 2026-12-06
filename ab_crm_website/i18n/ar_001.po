@@ -264,6 +264,8 @@ msgid "Resolve website product and unit mappings before preparing POS."
 msgstr "راجع روابط منتجات الموقع ووحداتها قبل التجهيز في نقطة البيع."
 
 #. module: ab_crm_website
+#. odoo-javascript
+#: code:addons/ab_crm_website/static/src/order.xml:0
 #: model:ir.model.fields.selection,name:ab_crm_website.selection__ab_crm_website_order__progress__review
 msgid "Review"
 msgstr "للمراجعة"
@@ -1116,3 +1118,15 @@ msgstr "المحادثة مشغولة. يرجى المحاولة مرة أخرى
 #: model:ir.model,name:ab_crm_website.model_ab_crm_workspace_summary
 msgid "Chatter Read Summary"
 msgstr "ملخص قراءة المحادثة"
+
+#. module: ab_crm_website
+#. odoo-javascript
+#: code:addons/ab_crm_website/static/src/order.xml:0
+msgid "View product information"
+msgstr "عرض معلومات المنتج"
+
+#. module: ab_crm_website
+#. odoo-javascript
+#: code:addons/ab_crm_website/static/src/order.xml:0
+msgid "Product review unavailable"
+msgstr "مراجعة المنتج غير متاحة"
