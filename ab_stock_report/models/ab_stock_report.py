@@ -57,7 +57,7 @@ class AbStockReportProduct(models.Model):
     def action_open_stock_movements_report(self):
         self.ensure_one()
         if not self.eplus_serial:
-            raise UserError(_("This product is not linked to an EPlus item serial."))
+            raise UserError(_("This product is not linked to an external item reference."))
 
         wizard = self.env["ab_stock_report_wizard"].create({
             "product_id": self.id,
@@ -88,7 +88,7 @@ class AbStockReportWizard(models.TransientModel):
         ondelete="cascade",
     )
     product_eplus_serial = fields.Integer(
-        string="EPlus Serial",
+        string="External Reference",
         related="product_id.eplus_serial",
         readonly=True,
     )

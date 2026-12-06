@@ -38,9 +38,9 @@ class AbStockReportStoreBalanceCache(models.Model):
     _order = "store_id, id"
 
     product_id = fields.Many2one("ab_product", string="Product", required=True, ondelete="cascade", index=True)
-    product_eplus_serial = fields.Integer(string="EPlus Serial", required=True, index=True)
+    product_eplus_serial = fields.Integer(string="External Reference", required=True, index=True)
     store_id = fields.Many2one("ab_store", string="Store", required=True, ondelete="cascade", index=True)
-    store_eplus_serial = fields.Integer(string="Store EPlus Serial", required=True, index=True)
+    store_eplus_serial = fields.Integer(string="External Store Reference", required=True, index=True)
     main_balance = fields.Float(string="Main Server Balance", digits=(16, 4))
     direct_balance = fields.Float(string="Direct Store Balance", digits=(16, 4))
     difference = fields.Float(string="Difference", compute="_compute_difference", store=True, digits=(16, 4))
@@ -130,7 +130,7 @@ class AbStockReportStoreBalanceCache(models.Model):
     def refresh_main_server(self, product):
         product_rec = self.env["ab_stock_report_cache_line"]._resolve_product(product)
         if not product_rec.eplus_serial:
-            raise UserError(_("This product is not linked to an EPlus item serial."))
+            raise UserError(_("This product is not linked to an external item reference."))
 
         rows = self._get_or_create_rows(product_rec)
         store_serials = [int(store.eplus_serial) for store in rows.store_id if store.eplus_serial]
@@ -316,7 +316,7 @@ class AbStockReportStoreBalanceJob(models.Model):
     _order = "requested_at desc, id desc"
 
     product_id = fields.Many2one("ab_product", string="Product", required=True, ondelete="cascade", index=True)
-    product_eplus_serial = fields.Integer(string="EPlus Serial", required=True, index=True)
+    product_eplus_serial = fields.Integer(string="External Reference", required=True, index=True)
     state = fields.Selection(BULK_STATE_SELECTION, string="State", default="pending", required=True, index=True)
     target_store_ids = fields.Many2many(
         "ab_store",
@@ -339,7 +339,7 @@ class AbStockReportStoreBalanceJob(models.Model):
     def enqueue_for_product(self, product):
         product_rec = self.env["ab_stock_report_cache_line"]._resolve_product(product)
         if not product_rec.eplus_serial:
-            raise UserError(_("This product is not linked to an EPlus item serial."))
+            raise UserError(_("This product is not linked to an external item reference."))
         active = self.sudo().search([
             ("product_id", "=", product_rec.id),
             ("state", "in", ("pending", "running", "cancel_requested")),
