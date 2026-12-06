@@ -1,6 +1,6 @@
 {
     'name': 'CRM / OMS Overview',
-    'version': '19.0.1.1.0',
+    'version': '19.0.1.1.1',
     'license': 'LGPL-3',
     'category': 'Sales',
     'author': 'Abdin Pharmacies',

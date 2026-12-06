@@ -227,6 +227,14 @@ class TestDashboard(TransactionCase):
             response.iter_content.side_effect = lambda size: [json.dumps(payload).encode()]
             self.assertEqual(account._dashboard_diagnostics(), {
                 'connection': 'online', 'sending': 'ready', 'receiving': 'ready'})
+            payload['reception'][account.code]['backlog_age_seconds'] = 259945
+            self.assertEqual(account._dashboard_diagnostics()['receiving'], 'ready')
+            payload['loops']['delivery']['healthy'] = False
+            self.assertEqual(account._dashboard_diagnostics()['receiving'], 'attention')
+            payload['loops']['delivery']['healthy'] = True
+            payload['capabilities'][account.code]['receiving_enabled'] = False
+            self.assertEqual(account._dashboard_diagnostics()['receiving'], 'disabled')
+            payload['capabilities'][account.code]['receiving_enabled'] = True
             self.assertFalse(client.trust_env)
             self.assertFalse(client.get.call_args.kwargs['allow_redirects'])
             payload['capabilities'][account.code]['sending_enabled'] = False

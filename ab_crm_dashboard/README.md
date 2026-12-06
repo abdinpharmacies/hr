@@ -82,8 +82,10 @@ No existing account identity response format is changed.
 
 **Online** verifies the protected endpoint and account identity. **Ready** checks
 worker health and enablement; Telegram polling also requires a fresh heartbeat.
-Incoming backlog older than 15 minutes or outgoing operations waiting over 15
-minutes produce **Needs attention**. Readiness does not prove provider acceptance,
+Receiving reports connection and receiver readiness independently of incoming
+message/order backlog age. Outgoing operations waiting over 15 minutes still
+produce **Needs attention** for Sending. Delivery outcomes remain in the existing
+failed/uncertain delivery indicators. Readiness does not prove provider acceptance,
 customer delivery, external webhook routing, or remote Website authentication.
 Authentication/mapping/malformed diagnostic failures are **Needs attention**;
 unreachable/unready services are **Offline**. Manual tests never retry queued

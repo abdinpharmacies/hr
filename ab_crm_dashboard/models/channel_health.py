@@ -51,7 +51,6 @@ class MessagingAccount(models.Model):
         sending = ('disabled' if capabilities.get('sending_enabled') is False else
                    ('ready' if delivery_ready else 'attention')
                    if capabilities.get('sending_enabled') is True else 'unknown')
-        backlog = reception.get('backlog_age_seconds')
         receiving = 'ready' if delivery_ready else 'attention'
         mode = capabilities.get('reception', reception.get('reception'))
         if capabilities.get('receiving_enabled') is False:
@@ -66,8 +65,6 @@ class MessagingAccount(models.Model):
             receiving = 'disabled'
         elif mode not in ('webhook', 'exchange'):
             receiving = 'unknown'
-        if isinstance(backlog, (int, float)) and backlog > 900 and receiving == 'ready':
-            receiving = 'attention'
         return {'connection': 'online', 'sending': sending,
                 'receiving': receiving}
 
