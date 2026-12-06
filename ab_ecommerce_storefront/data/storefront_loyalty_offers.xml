@@ -35,6 +35,9 @@
     </function>
 
     <data noupdate="1">
+        <record id="loyalty_program_ewallet_topup" model="loyalty.program" forcecreate="0"/>
+        <record id="loyalty_rule_ewallet_topup" model="loyalty.rule" forcecreate="0"/>
+        <record id="loyalty_reward_ewallet_topup" model="loyalty.reward" forcecreate="0"/>
         <record id="loyalty_program_personal_care_discount" model="loyalty.program" forcecreate="0">
             <field name="active" eval="False"/>
             <field name="name">Website Personal Care 12% Off</field>
@@ -136,11 +139,6 @@
             ref('loyalty.gift_card_program', False),
             ref('ab_ecommerce_storefront.loyalty_program_ewallet_topup', False),
         ] if program_id], {'active': False}]"/>
-    <function model="loyalty.program" name="unlink"
-              eval="[[program_id for program_id in [
-            ref('loyalty.gift_card_program', False),
-            ref('ab_ecommerce_storefront.loyalty_program_ewallet_topup', False),
-        ] if program_id]]"/>
     <function model="product.template" name="write"
               eval="[[
             ref('loyalty.gift_card_product_50_product_template'),
