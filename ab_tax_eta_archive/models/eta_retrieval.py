@@ -177,7 +177,9 @@ class EtaRetrieval(models.Model):
         if not previous.get('manual_rescan'):
             start, _end = day_bounds(self.report_date)
             self.write({'checkpoint': {'basis': 'received', 'manual_rescan': True,
+                                       'hourly': bool(not self.search_round and self.last_run_at),
                                        'covered_until': api_stamp(start), 'previous': previous},
+                        'search_round': self.search_round + 1,
                         'state': 'partial', 'completed_at': False, 'error_message': False,
                         'next_receipt_window_at': start.replace(tzinfo=None)})
         self.env.ref('ab_tax_eta_archive.cron_eta_sync_receipts')._trigger()
@@ -350,19 +352,34 @@ class EtaRetrieval(models.Model):
             return result
 
         checkpoint = copy.deepcopy(self.checkpoint or {})
+        if self.kind == 'receipt':
+            if not self.search_round and self.last_run_at and self.state in ('partial', 'error'):
+                # Historical segments can overlap across attempts. Recheck this
+                # day from midnight and fill missing UUIDs without rewriting details.
+                checkpoint = {'previous': checkpoint, 'manual_rescan': True,
+                              'hourly': True, 'covered_until': api_stamp(start)}
+            if not self.search_round or (self.state == 'done' and not checkpoint):
+                self.search_round += 1
         checkpoint['basis'] = 'received'
         windows = checkpoint.setdefault('windows', [])
         covered = (datetime.fromisoformat(checkpoint['covered_until'].replace('Z', '+00:00'))
                    if checkpoint.get('covered_until') else None)
         covered = covered.replace(tzinfo=timezone.utc) if covered else start
-        if (not self.checkpoint and self.state != 'done' and self.kind == 'receipt'
+        if (not self.checkpoint and not checkpoint.get('hourly') and self.state != 'done' and self.kind == 'receipt'
                 and self.next_receipt_window_at):
             legacy = json.loads(self.receipt_issue_dates_json or '{}')
             resume_at = self.next_receipt_window_at.replace(tzinfo=timezone.utc)
             if isinstance(legacy, dict) and legacy.get('basis') == 'received' and start <= resume_at < end:
                 covered = resume_at
         if not windows and covered < end:
-            windows.append({'start': api_stamp(covered), 'end': api_stamp(end - TICK)})
+            if checkpoint.get('hourly'):
+                cursor = covered
+                while cursor < end:
+                    following = min(cursor + timedelta(hours=1), end)
+                    windows.append({'start': api_stamp(cursor), 'end': api_stamp(following - TICK)})
+                    cursor = following
+            else:
+                windows.append({'start': api_stamp(covered), 'end': api_stamp(end - TICK)})
         if not windows:
             return (self.item_count, set()) if covered >= full_end else None
         win = windows[0]

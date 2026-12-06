@@ -123,8 +123,16 @@ class EtaSync(models.Model):
     receipt_issue_dates_json = fields.Text(readonly=True)
     # Historical receipt requests and their resumable import checkpoints.
     package_ids = fields.One2many('ab_tax_eta_archive_package', 'sync_id', readonly=True)
-    segment_ids = fields.One2many('ab_tax_eta_archive_segment', 'sync_id',
-                                  string='Receipt Segments', readonly=True)
+    search_round = fields.Integer(readonly=True, copy=False)
+    segment_history_ids = fields.One2many('ab_tax_eta_archive_segment', 'sync_id', readonly=True)
+    segment_ids = fields.One2many('ab_tax_eta_archive_segment', compute='_compute_segment_ids',
+                                  string='Receipt Segments')
+
+    @api.depends('search_round', 'segment_history_ids.search_round')
+    def _compute_segment_ids(self):
+        for run in self:
+            run.segment_ids = run.segment_history_ids.filtered(
+                lambda segment: segment.search_round == run.search_round)
 
     _unique_stream_day = models.Constraint(
         'UNIQUE(config_id, report_date, kind, direction)',
@@ -193,6 +201,7 @@ class EtaSync(models.Model):
     def _record_receipt_segment_done(self, start, end, count, last_uuid, last_at):
         values = {
             'sync_id': self.id,
+            'search_round': self.search_round,
             'start_at': start.replace(tzinfo=None),
             'end_at': end.replace(tzinfo=None),
             'state': 'done', 'item_count': count,
@@ -204,6 +213,7 @@ class EtaSync(models.Model):
         segments = self.env['ab_tax_eta_archive_segment']
         existing = segments.search([
             ('sync_id', '=', self.id),
+            ('search_round', '=', self.search_round),
             ('start_at', '=', values['start_at']),
             ('end_at', '=', values['end_at']),
         ], limit=1)
@@ -433,6 +443,7 @@ class EtaReceiptSegment(models.Model):
     _order = 'start_at, id'
 
     sync_id = fields.Many2one('ab_tax_eta_archive_sync', required=True, ondelete='restrict')
+    search_round = fields.Integer(default=0, required=True, readonly=True)
     start_at = fields.Datetime(required=True, readonly=True)
     end_at = fields.Datetime(required=True, readonly=True)
     state = fields.Selection([('done', 'Done'), ('error', 'Error'),
@@ -445,5 +456,5 @@ class EtaReceiptSegment(models.Model):
     last_run_at = fields.Datetime(readonly=True)
 
     _unique_segment = models.Constraint(
-        'UNIQUE(sync_id, start_at, end_at)',
+        'UNIQUE(sync_id, search_round, start_at, end_at)',
         'Only one ETA receipt segment is allowed per time window.')

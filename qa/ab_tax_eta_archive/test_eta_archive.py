@@ -176,6 +176,42 @@ class EtaArchiveTests(unittest.TestCase):
             run.action_retry()
         self.assertEqual((run.item_count, run.state), (301, 'done'))
 
+    def test_upgraded_partial_day_fills_early_and_late_gaps_in_its_own_segments(self):
+        run = self.run_day('receipt')
+        start, end = day_bounds(run.report_date)
+        missing_early = self.item(run, 'early', api_stamp(start))
+        original = self.item(run, 'existing', api_stamp(start))
+        missing_late = self.item(run, 'late', api_stamp(end - TICK))
+        model = self.env['ab_tax_eta_archive_receipt']
+        row = model.create(model._eta_values(original, 'sent', self.config))
+        row.detail_json = '{"total":10,"taxes":{}}'
+        run._record_receipt_segment_done(start, start + timedelta(hours=1) - TICK, 1, False, False)
+        old = run.segment_ids
+        run.write({'state': 'partial', 'last_run_at': fields.Datetime.now(),
+                   'checkpoint': {'covered_until': api_stamp(start + timedelta(hours=2))}})
+        ranges = []
+
+        def search_page(method, url, **kwargs):
+            params = kwargs['params']
+            left = datetime.fromisoformat(params['DateTimeReceivedFrom'].replace('Z', '+00:00'))
+            right = min(left + timedelta(hours=1), end)
+            self.assertEqual(params['DateTimeReceivedTo'], api_inclusive_end(right - TICK))
+            ranges.append(left)
+            items = ([original, missing_early] if left == start else
+                     [missing_late] if right == end else [])
+            return self.receipt_page(items, len(items))
+
+        with patch.object(type(run), '_request', side_effect=search_page):
+            for hour in range(int((end - start).total_seconds() // 3600)):
+                self.assertNotEqual(run.state, 'done')
+                self.assertTrue(run._attempt())
+                self.assertEqual(ranges[-1], start + timedelta(hours=hour))
+        self.assertEqual((run.state, run.item_count), ('done', 3))
+        self.assertEqual(row.detail_json, '{"total":10,"taxes":{}}')
+        self.assertNotIn(old, run.segment_ids)
+        self.assertIn(old, run.segment_history_ids)
+        self.assertEqual(len(run.segment_ids), len(ranges))
+
     def test_receipt_pages_resume_without_probe(self):
         run = self.run_day('receipt')
         with patch.object(type(run), '_request', side_effect=[

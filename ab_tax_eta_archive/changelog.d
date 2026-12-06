@@ -1,5 +1,13 @@
 Current changes before commit:
 
+- Recheck pre-upgrade partial receipt days in hourly submission windows, preserving existing UUIDs and adding missed receipts.
+- Show only segments from the current search round on the retrieval form and retain previous rounds separately.
+
+Files changed: __manifest__.py, models/eta_sync.py, models/eta_retrieval.py, changelog.d.
+
+9a384955 - yahyazakaria22 - 2026-12-06
+fix: display ETA retrieval windows in Cairo time
+
 - Show receipt and package window timestamps in Cairo time with seconds and the UTC offset. Use the same submission-day boundaries for search and historical packages.
 
 Files changed: __manifest__.py, models/eta_package.py, views/eta_views.xml, static/src/js/eta_window_datetime.js, static/src/xml/eta_dashboard.xml, changelog.d.
