@@ -1,3 +1,24 @@
+Current changes before commit:
+
+- Use external reference terminology in labels or validation messages, with both Arabic locales supported.
+
+Files changed:
+- ab_sales_promo_report/changelog.d
+- ab_sales_promo_report/i18n/ar.po
+- ab_sales_promo_report/i18n/ar_001.po
+- ab_sales_promo_report/models/ab_sales_promo_report.py
+
+145c75ffe | hager yasser | 2026-10-15 | ab_sales_promo_report/FIX(#21072):  Applied Promotion Items Report
+
+- ab_sales_promo_report/FIX(#21072):  Applied Promotion Items Report.
+
+Files changed:
+- ab_sales_promo_report/changelog.d
+- ab_sales_promo_report/i18n/ar.po
+- ab_sales_promo_report/i18n/ar_001.po
+- ab_sales_promo_report/models/ab_sales_promo_report.py
+- ab_sales_promo_report/views/ab_sales_promo_report_views.xml
+
 ## c20d7abf - hager yasser - 2026-09-22
 
 Original commit subject: ab_sales_promo_report/FEAT(#20092): Add a Dedicated Sales Promo Reports Access Group
