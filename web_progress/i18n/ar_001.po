@@ -262,3 +262,8 @@ msgstr "جارٍ ترحيل الإشعارات إلى المخزون"
 #: code:addons/web_progress/static/src/js/explicit_progress.js:0
 msgid "Submitting purchases to inventory"
 msgstr "جارٍ ترحيل المشتريات إلى المخزون"
+
+#. module: web_progress
+#: model:ir.actions.client,name:web_progress.action_replication_progress
+msgid "Replicate External Data"
+msgstr "نسخ البيانات الخارجية"

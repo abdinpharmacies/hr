@@ -12,7 +12,7 @@ Each iterator has its own ID and count. A new tab picks up an operation on its
 next event; there is no discovery poll. Entries expire after one minute of
 silence and reappear on the next update. Disappearance is not proof of success.
 
-The existing **Replicate ePlus** menu is the supported automatic-window
+The existing **Replicate External Data** menu is the supported automatic-window
 entry point. Its launch token exists only in the initiating tab until the
 server action settles. A short action does not flash a window. Minimize
 applies to the entire launch; Open in the dropdown reopens a phase.

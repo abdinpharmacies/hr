@@ -1,4 +1,33 @@
 Current changes before commit:
+
+- Rename the replication action to Replicate External Data and align its user guide. Includes Arabic translations.
+
+Files changed:
+- web_progress/README.rst
+- web_progress/changelog.d
+- web_progress/i18n/ar.po
+- web_progress/i18n/ar_001.po
+- web_progress/views/progress_action.xml
+
+f230e5724 | emadco88 | 2026-11-30 | web_progress/ UPD minimize and maximize progressbar
+
+- web_progress/ UPD minimize and maximize progressbar.
+
+Files changed:
+- web_progress/README.rst
+- web_progress/__manifest__.py
+- web_progress/changelog.d
+- web_progress/i18n/ar.po
+- web_progress/i18n/ar_001.po
+- web_progress/models/__init__.py
+- web_progress/models/ir_ui_menu.py
+- web_progress/models/web_progress.py
+- web_progress/static/src/js/explicit_progress.js
+- web_progress/static/src/scss/explicit_progress.scss
+- web_progress/static/src/xml/explicit_progress.xml
+- web_progress/views/progress_action.xml
+
+Earlier development notes:
 - Replace the corner card with an owner-scoped Progress dropdown and an optional centered phase window.
 - Tag only the Replicate ePlus menu launch; keep other tabs and scheduled jobs dropdown-only.
 - Show translated, allowlisted titles and owner names, and preserve minimization across phases.
