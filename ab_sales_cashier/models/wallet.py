@@ -44,6 +44,19 @@ class CashierWallet(models.Model):
         return (fields.Domain('active', '=', True) & fields.Domain('replication_source_id', '>', 0)
                 & (fields.Domain('store_ids', '=', False) | fields.Domain('store_ids', 'in', store.ids)))
 
+    @api.model
+    def _operation_wallets(self, store, refund=False):
+        Wallet = self.sudo().with_context(active_test=True)
+        wallets = Wallet.search(self._eligible_store_domain(store) &
+                                fields.Domain('allow_return' if refund else 'allow_collection', '=', True))
+        if not wallets:
+            if not Wallet.search_count([], limit=1):
+                raise ValidationError(_('No active wallets are available on this branch. Configure wallets on Central and run wallet replication.'))
+            if refund:
+                raise ValidationError(_('No wallet is available for this store for refunds.'))
+            raise ValidationError(_('No wallet is available for this store for collections.'))
+        return wallets
+
     @api.constrains('reference', 'name')
     def _check_wallet_identity(self):
         for wallet in self:

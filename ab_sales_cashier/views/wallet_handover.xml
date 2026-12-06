@@ -34,17 +34,17 @@
                     <field name="reconciled"/>
                 </group>
                 <footer>
-                    <button type="object" name="action_enable" string="Enable Online Handover" class="btn-primary"/>
+                    <button type="object" name="action_enable" string="Confirm Reconciliation" class="btn-primary"/>
                     <button special="cancel" string="Cancel"/>
                 </footer>
             </form>
         </field>
     </record>
     <record id="cutover_action" model="ir.actions.act_window">
-        <field name="name">Enable Online Drawer Handover</field>
+        <field name="name">Reconcile Historical Drawer</field>
         <field name="res_model">ab_cashier_wallet_cutover</field>
         <field name="view_mode">form</field>
         <field name="target">new</field>
     </record>
-    <menuitem id="cutover_menu" name="Enable Online Drawer Handover" action="cutover_action" parent="ab_sales.config_sub_menu" groups="base.group_system"/>
+    <menuitem id="cutover_menu" name="Reconcile Historical Drawer" action="cutover_action" parent="ab_sales.config_sub_menu" groups="base.group_system"/>
 </odoo>

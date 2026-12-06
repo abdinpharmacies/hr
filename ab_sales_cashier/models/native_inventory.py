@@ -117,11 +117,7 @@ class NativeCashier(models.TransientModel):
     def _fetch_store_wallets_from_bconnect(self, store):
         if self.env['ab_sales_backend']._is_native(store.id):
             self.env['ab_sales_backend']._check_store(store.id, cashier=True)
-            if self.env['ab_cashier_handover_cursor']._for_store(store):
-                return []
-            balance = self.env['ab_sales_native_cash_balance'].search([
-                ('store_id', '=', store.id), ('cashier_id', '=', self.env.uid)], limit=1)
-            return [{'id': store.id, 'name': _('Native Cash'), 'balance': balance.sudo().amount if balance else 0.0}]
+            return []  # Native cashiers use cashier_wallet_options and split allocations.
         return super()._fetch_store_wallets_from_bconnect(store)
 
     @api.model
@@ -129,8 +125,6 @@ class NativeCashier(models.TransientModel):
         if not self.env['ab_sales_backend']._is_native(store.id):
             return super()._save_pending_invoice_in_bconnect(store, invoice_id, wallet_id, session=session)
         self.env['ab_sales_backend']._check_store(store.id, cashier=True)
-        if not self.env['ab_cashier_handover_cursor']._for_store(store) and int(wallet_id or 0) != store.id:
-            raise ValidationError(_('Select this store\'s native cash wallet.'))
         header = self._get_cashier_sale_header_from_odoo(store, invoice_id)
         if not header:
             return 'not_found', '', 0.0
@@ -195,31 +189,6 @@ class NativeCashCloseWizard(models.TransientModel):
 
     def action_confirm_close(self):
         self.ensure_one()
-        if not self.env['ab_sales_backend']._is_native(self.store_id.id):
-            return super().action_confirm_close()
-        store = self.env['ab_sales_backend']._check_store(self.store_id.id, cashier=True)
-        token = self.env.context.get('native_cashier_session_token')
-        if token or self.env['ab_sales_cashier_api']._cashier_requires_pin_login():
-            self._check_close_employee()
-        elif 'ab_employee_access_sales_pos_session' in self.env.registry:
-            session = self.env['ab_employee_access_sales_pos_session'].sudo().search([
-                ('service_user_id', '=', self.env.uid), ('store_id', '=', store.id),
-                ('employee_id', '=', self.employee_id.id), ('state', '=', 'active')], limit=1)
-            if not session or not self.native_cashier_pin or not session._get_pos_profile().check_pos_pin(self.native_cashier_pin):
-                raise AccessError(_('Enter the active cashier employee PIN to record the cash count.'))
-            self.env['ab_sales_backend']._check_employee_session(store, 'allow_cashier_screen', token=session.session_token)
-        if self.user_id != self.env.user or len(self.line_ids) != 1 or self.line_ids.wallet_id != store.id:
-            raise AccessError(_('Cashier counts must use the current user and store wallet.'))
-        store._lock_stock_scope()
-        balance = self.env['ab_sales_native_cash_balance'].search([
-            ('store_id', '=', store.id), ('cashier_id', '=', self.env.uid)], limit=1)
-        amount = self.line_ids.net_balance
-        import math
-        if not math.isfinite(amount):
-            raise ValidationError(_('Enter a finite counted cash amount.'))
-        expected = balance.sudo().amount if balance else 0.0
-        super(NativeCashClose, self.env['ab_sales_native_cash_close'].sudo()).create({
-            'store_id': store.id, 'cashier_id': self.env.uid, 'expected_amount': expected,
-            'counted_amount': amount, 'difference': amount - expected,
-        })
-        return {'type': 'ir.actions.act_window_close'}
+        if self.env['ab_sales_backend']._is_native(self.store_id.id):
+            raise ValidationError(_('Use online drawer handover for this store.'))
+        return super().action_confirm_close()

@@ -19,8 +19,9 @@
 
                     <field name="line_ids" nolabel="1">
                         <list create="false" delete="false" editable="bottom">
-                            <field name="wallet_name" readonly="1"/>
-                            <field name="opening_balance" readonly="1"/>
+                            <field name="wallet_id" column_invisible="True" force_save="1"/>
+                            <field name="wallet_name" readonly="1" force_save="1"/>
+                            <field name="opening_balance" readonly="1" force_save="1"/>
                             <field name="net_balance"/>
                         </list>
                     </field>

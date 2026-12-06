@@ -1510,3 +1510,43 @@ msgstr "استخدم اتصال HTTPS الآمن للربط مع خزينة ال
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet__replication_source_id
 msgid "Source Wallet ID"
 msgstr "معرّف المحفظة في المصدر"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.cutover_form
+msgid "Confirm Reconciliation"
+msgstr "تأكيد التسوية"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/wallet.py:0
+msgid ""
+"No active wallets are available on this branch. Configure wallets on Central"
+" and run wallet replication."
+msgstr "لا توجد محافظ نشطة في هذا الفرع. اضبط المحافظ في النظام المركزي ثم شغّل نسخ المحافظ."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/wallet.py:0
+msgid "No wallet is available for this store for collections."
+msgstr "لا توجد محفظة متاحة للتحصيل في هذا المتجر."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/wallet.py:0
+msgid "No wallet is available for this store for refunds."
+msgstr "لا توجد محفظة متاحة لرد المدفوعات في هذا المتجر."
+
+#. module: ab_sales_cashier
+#: model:ir.actions.act_window,name:ab_sales_cashier.cutover_action
+#: model:ir.model,name:ab_sales_cashier.model_ab_cashier_wallet_cutover
+#: model:ir.ui.menu,name:ab_sales_cashier.cutover_menu
+msgid "Reconcile Historical Drawer"
+msgstr "تسوية درج النقدية السابق"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/split_payment.py:0
+msgid ""
+"Reconcile the previous drawer before starting online handover for this "
+"store."
+msgstr "قم بتسوية درج النقدية السابق قبل بدء التسليم عبر الإنترنت لهذا المتجر."

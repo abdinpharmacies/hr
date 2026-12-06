@@ -5,7 +5,6 @@ import {registry} from "@web/core/registry";
 import {Component, onMounted, onWillStart, onWillUnmount, useExternalListener, useState} from "@odoo/owl";
 import {Dialog} from "@web/core/dialog/dialog";
 import {useService} from "@web/core/utils/hooks";
-import {FormViewDialog} from "@web/views/view_dialogs/form_view_dialog";
 import {ABMany2one} from "@ab_widgets/ab_many2one";
 import {session} from "@web/session";
 import {AbSalesBillWizardPrintDialog} from "@ab_sales/bill_wizard/print_dialog";
@@ -743,7 +742,7 @@ class AbSalesCashierAction extends Component {
         }
         const context = {store_id:selectedStoreId, session_token:this.state.sessionToken || false};
         try {
-            const options = await this.orm.call("ab_sales_cashier_api", "cashier_wallet_options", [], {...context, document_type:"sale"});
+            const options = await this.orm.call("ab_sales_cashier_api", "cashier_wallet_options", [], {...context, document_type:"handover"});
             if (options.split) {
                 const prepared = await this.orm.call("ab_sales_cashier_api", "cashier_prepare_handover", [], context);
                 this.dialog.add(HandoverDialog, {prepared,
@@ -753,14 +752,16 @@ class AbSalesCashierAction extends Component {
                 return;
             }
         } catch (err) { this.notification.add(this._rpcError(err, _t("Failed to open handover.")), {type:"danger"}); return; }
-        this.dialog.add(FormViewDialog, {
-            resModel: "ab_sales_cashier_close_wizard",
-            title: _t("Close Cashier"),
+        return this.action.doAction({
+            type: "ir.actions.act_window",
+            res_model: "ab_sales_cashier_close_wizard",
+            views: [[false, "form"]],
+            target: "new",
+            name: _t("Close Cashier"),
             context: {
                 default_store_id: selectedStoreId,
                 native_cashier_session_token: this.state.sessionToken || false,
             },
-            size: "lg",
         });
     }
 

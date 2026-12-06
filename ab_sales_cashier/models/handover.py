@@ -67,18 +67,13 @@ class HandoverAPI(models.TransientModel):
     def cashier_wallet_options(self, store_id, document_type, session_token=False, document_id=False):
         self._require_cashier_access()
         store = self._coerce_store(store_id=store_id, required=True)
-        cursor = self.env['ab_cashier_handover_cursor']._for_store(store)
-        if not cursor:
+        if not self.env['ab_sales_backend']._is_native(store.id):
             return {'split': False}
         self._wallet_session(store, session_token)
-        wallets = (
-            self.env['ab_wallet']
-            .sudo()
-            .search(
-                self.env['ab_wallet']._eligible_store_domain(store)
-                & fields.Domain('allow_return' if document_type == 'return' else 'allow_collection', '=', True)
-            )
-        )
+        if document_type == 'handover':
+            return {'split': True}
+        wallets = self.env['ab_wallet']._operation_wallets(store, refund=document_type == 'return')
+        self.env['ab_cashier_handover_cursor']._online_drawer(store)
         result = dict(split=True, wallets=[{'id': w.id, 'name': w.name, 'cash': w.cash} for w in wallets])
         if document_id:
             if document_type == 'return':
@@ -117,9 +112,7 @@ class HandoverAPI(models.TransientModel):
     def _handover_state(self, store_id, token):
         store = self._coerce_store(store_id=store_id, required=True)
         session = self._wallet_session(store, token)
-        cursor = self.env['ab_cashier_handover_cursor']._for_store(store)
-        if not cursor or cursor.destination != self.env['ab_sales_inventory']._offline_destination():
-            raise AccessError(_('The drawer destination must match its enrolled Central.'))
+        cursor = self.env['ab_cashier_handover_cursor']._online_drawer(store)
         cursor._lock()
         if cursor.employee_id and cursor.employee_id != session.employee_id:
             raise AccessError(_('The drawer must be handed over by its current cashier.'))
@@ -222,13 +215,3 @@ class HandoverAPI(models.TransientModel):
         if result.get('state') != 'closed':
             raise ValidationError(_('Invalid Central handover response.'))
         return self._acknowledge(store, cursor, result)
-
-
-class CloseWizard(models.TransientModel):
-    _inherit = 'ab_sales_cashier_close_wizard'
-
-    def action_confirm_close(self):
-        self.ensure_one()
-        if self.env['ab_cashier_handover_cursor']._for_store(self.store_id):
-            raise UserError(_('Use online drawer handover for this store.'))
-        return super().action_confirm_close()

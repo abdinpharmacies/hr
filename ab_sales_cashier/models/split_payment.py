@@ -68,6 +68,27 @@ class DrawerControl(models.Model):
     def _for_store(self, store):
         return self.sudo().search(fields.Domain('store_id', '=', store.id), limit=1)
 
+    @api.model
+    def _online_drawer(self, store):
+        # Callers have checked the cashier session for this store.
+        store._lock_stock_scope()
+        inventory = self.env['ab_sales_inventory']
+        replica = inventory._offline_replica()
+        if not inventory._offline_enabled() or not replica.active or store not in replica.allowed_sales_store_ids:
+            raise AccessError(_('Store is not enrolled for this branch.'))
+        cursor = self._for_store(store)
+        if cursor:
+            cursor._check_destination()
+            return cursor
+        if not inventory._offline_client():
+            raise ValidationError(_('Configure the Central connection first.'))
+        domain = fields.Domain('store_id', '=', store.id)
+        if (self.env['ab_sales_native_payment'].sudo().search_count(domain, limit=1)
+                or self.env['ab_sales_native_cash_balance'].sudo().search_count(domain & fields.Domain('amount', '!=', 0), limit=1)
+                or ('ab_sales_cash_drawer' in self.env and self.env['ab_sales_cash_drawer']._for_store(store))):
+            raise ValidationError(_('Reconcile the previous drawer before starting online handover for this store.'))
+        return self.sudo().create(dict(store_id=store.id, destination=inventory._offline_destination()))
+
     def _lock(self):
         self.ensure_one()
         self._check_destination()
@@ -86,21 +107,15 @@ class Settlement(models.Model):
     balance_after = fields.Float(groups='ab_sales.group_ab_sales_manager,base.group_system')
 
     def _record_legacy_drawer_amount(self, store, amount):
-        if self.env['ab_cashier_handover_cursor']._for_store(store):
-            return False
-        return super()._record_legacy_drawer_amount(store, amount)
+        return False
 
     def _settle_transaction(self, sale, return_header=False):
         store = sale.store_id
-        # Serialize even the legacy path with the cutover that imports its last payment.
-        store._lock_stock_scope()
-        cursor = self.env['ab_cashier_handover_cursor']._for_store(store)
-        if not cursor:
-            return super()._settle_transaction(sale, return_header)
-        cursor._lock()
         session = self.env['ab_sales_cashier_api']._wallet_session(
             store, self.env.context.get('native_cashier_session_token')
         )
+        cursor = self.env['ab_cashier_handover_cursor']._online_drawer(store)
+        cursor._lock()
         if cursor.employee_id and cursor.employee_id != session.employee_id:
             raise AccessError(_('The drawer must be handed over by its current cashier.'))
         document = return_header or sale
@@ -108,6 +123,7 @@ class Settlement(models.Model):
         key = ('refund:' if return_header else 'payment:') + str(document.id)
         if self.sudo().search_count(fields.Domain('operation_key', '=', key), limit=1):
             return super()._settle_transaction(sale, return_header)
+        wallets = self.env['ab_wallet']._operation_wallets(store, refund=bool(return_header))
         rows = self.env.context.get('cashier_allocations')
         if not isinstance(rows, list) or len(rows) > 200:
             raise ValidationError(_('Enter the wallet allocation for this bill.'))
@@ -115,14 +131,6 @@ class Settlement(models.Model):
         due = money(
             currency.round(return_header.native_refund if return_header else sale.native_totals['total_bill_net']),
             currency,
-        )
-        wallets = (
-            self.env['ab_wallet']
-            .sudo()
-            .search(
-                self.env['ab_wallet']._eligible_store_domain(store)
-                & fields.Domain('allow_return' if return_header else 'allow_collection', '=', True)
-            )
         )
         amounts = {}
         for row in rows:
@@ -158,7 +166,7 @@ class CashBalance(models.Model):
 
 class Cutover(models.TransientModel):
     _name = 'ab_cashier_wallet_cutover'
-    _description = 'Enable Online Drawer Handover'
+    _description = 'Reconcile Historical Drawer'
     store_id = fields.Many2one('ab_store', required=True)
     historical_wallet_id = fields.Many2one('ab_wallet', string='Verified Historical Cash Wallet')
     reconciled = fields.Boolean(string='Prior collections reconciled and drawer opening is zero')
