@@ -2008,7 +2008,9 @@ msgid "Transfer"
 msgstr "تحويل"
 
 #. module: ab_sales_cashier
+#. odoo-javascript
 #: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_account__account_type__treasury
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
 msgid "Treasury"
 msgstr "الخزينة"
 
@@ -2146,3 +2148,63 @@ msgstr "المتبقي للرد"
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
 msgid "Tab or ↑ ↓ to move between accounts"
 msgstr "استخدم Tab أو ↑ ↓ للتنقل بين الحسابات"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "After transfers:"
+msgstr "المتبقي بعد التحويلات:"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Back to count"
+msgstr "العودة إلى الجرد"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+msgid "Check the count and transfers for each account."
+msgstr "راجع مبالغ الجرد والتحويل لكل حساب."
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+msgid "Choose a treasury account and enter a positive transfer amount."
+msgstr "اختر حساب الخزينة وأدخل مبلغ تحويل أكبر من الصفر."
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Count each account before transfers"
+msgstr "اجرد كل حساب قبل التحويلات"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Enter the actual balance. Enter 0 if the account is empty."
+msgstr "أدخل الرصيد الفعلي. أدخل صفرًا إذا كان الحساب فارغًا."
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Handover notes (optional)"
+msgstr "ملاحظات التسليم (اختياري)"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Notes (optional)"
+msgstr "ملاحظات (اختياري)"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Transfers exceed the declared amount."
+msgstr "إجمالي التحويلات يتجاوز المبلغ المعلن."
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "counted"
+msgstr "تم جردها"

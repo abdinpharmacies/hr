@@ -1,5 +1,5 @@
 /** @odoo-module **/
-import { Component, onMounted, useRef, useState } from '@odoo/owl';
+import { Component, onMounted, useEffect, useRef, useState } from '@odoo/owl';
 import { Dialog } from '@web/core/dialog/dialog';
 import { _t } from '@web/core/l10n/translation';
 
@@ -88,29 +88,72 @@ export class HandoverDialog extends Component {
         this.nextId = 1;
         this.state = useState({rows: p.lines.map(w => ({...w, amount:w.amount == null ? '' : w.amount.toFixed(2),
             transfers:(w.transfers || []).map(t => ({...t,id:this.nextId++}))})), notes:p.notes || '',
-            result: p.state === 'closed' ? p.lines : null, busy:false, error:'' });
+            result: p.state === 'closed' ? p.lines : null, previousResult:false, busy:false, error:'' });
+        this.form = useRef('handoverForm');
+        useEffect(id => {
+            if (id) this.form.el?.querySelector(`[data-transfer="${id}"]`)?.focus();
+        }, () => [this.state.focusTransfer]);
+        useEffect(previous => {
+            if (!previous) this.focusCount();
+        }, () => [this.state.previousResult]);
     }
-    add(row) { row.transfers.push({ id:this.nextId++, wallet:'', amount:'', purpose:'' }); }
+    focusCount() {
+        const inputs = [...(this.form.el?.querySelectorAll('.ab_count_input') || [])];
+        (inputs.find(input => !input.value) || inputs[0])?.focus();
+    }
+    countKey(ev) {
+        if (ev.isComposing || !['ArrowUp','ArrowDown','Enter'].includes(ev.key)) return;
+        ev.preventDefault();
+        const inputs = [...this.form.el.querySelectorAll('.ab_count_input')];
+        inputs[inputs.indexOf(ev.target) + (ev.key === 'ArrowUp' ? -1 : 1)]?.focus();
+    }
+    rowInfo(row) {
+        const text = String(row.amount).trim();
+        const negative = text.startsWith('-') && !row.cash;
+        const counted = (negative ? -1 : 1) * cents(negative ? text.slice(1) || '?' : text);
+        const amounts = row.transfers.map(t => cents(String(t.amount)));
+        const transferred = amounts.reduce((a,b) => a+b, 0);
+        const entered = text !== '' && Number.isSafeInteger(counted);
+        let error = '';
+        if (text && !entered) error = _t('Enter a valid amount with at most two decimal places.');
+        else if (row.transfers.some((t,i) => !t.wallet || !(amounts[i] > 0)) || !Number.isSafeInteger(transferred))
+            error = _t('Choose a treasury account and enter a positive transfer amount.');
+        const excess = entered && row.transfers.length > 0 && transferred > counted;
+        return {entered, counted, transferred, amounts, error, excess};
+    }
+    get countedRows() { return this.state.rows.filter(r => this.rowInfo(r).entered).length; }
+    get ready() {
+        return this.state.rows.length && this.state.rows.every(r => {
+            const i = this.rowInfo(r);
+            return i.entered && !i.error && !i.excess;
+        });
+    }
+    add(row) {
+        const id = this.nextId++;
+        row.transfers.push({ id, wallet:'', amount:'', purpose:'' });
+        this.state.focusTransfer = id;
+    }
     async previous() {
         this.state.busy = true;
-        try { this.state.result = (await this.props.previous()).lines; }
+        try { this.state.error = ''; this.state.result = (await this.props.previous()).lines; this.state.previousResult = true; }
         catch (err) { this.state.error = err?.data?.message || _t('Failed to open handover.'); }
         finally { this.state.busy = false; }
     }
     remove(row, t) { row.transfers.splice(row.transfers.indexOf(t), 1); }
+    resume() {
+        this.state.result = null;
+        this.state.previousResult = false;
+    }
     async submit(draft = false) {
         if (this.state.busy) return;
         const data = {};
         for (const r of this.state.rows) {
-            if ((!draft && r.amount === '') || !Number.isFinite(Number(r.amount)) || (r.cash && Number(r.amount)<0)) {
-                this.state.error = _t('Enter a counted amount for each wallet.'); return;
+            const i = this.rowInfo(r);
+            if (i.error || (!draft && (!i.entered || i.excess))) {
+                this.state.error = i.error || _t('Check the count and transfers for each account.'); return;
             }
-            const transfers = r.transfers.map(t => ({wallet:t.wallet, amount:String(t.amount), purpose:t.purpose.trim()}));
-            const remainder = Number(r.amount) - transfers.reduce((v,t) => v + Number(t.amount),0);
-            if (transfers.some(t => !t.wallet || !(Number(t.amount)>0)) || (!draft && transfers.length && remainder < -0.000001)) {
-                this.state.error = _t('Invalid wallet allocation.'); return;
-            }
-            data[r.wallet] = {amount:String(r.amount), transfers};
+            data[r.wallet] = {amount:i.entered ? (i.counted/100).toFixed(2) : '',
+                transfers:r.transfers.map((t,n) => ({wallet:t.wallet, amount:(i.amounts[n]/100).toFixed(2), purpose:t.purpose.trim()}))};
         }
         this.state.busy = true; this.state.error = '';
         try {

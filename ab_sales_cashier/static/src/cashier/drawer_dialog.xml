@@ -35,58 +35,53 @@
         </Dialog>
     </t>
     <t t-name="ab_sales_cashier.HandoverDialog">
-        <Dialog title.translate="Drawer Handover" size="'lg'">
+        <Dialog title.translate="Drawer Handover" size="'lg'" contentClass="'ab_cashier_handover'">
             <t t-if="state.result">
-                <h5>Handover confirmed</h5>
-                <table class="table">
-                    <thead>
-                        <tr>
-                            <th>Wallet</th>
-                            <th>Expected</th>
-                            <th>Declared</th>
-                            <th>Short/Over</th>
-                            <th>Remaining in drawer</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr t-foreach="state.result" t-as="r" t-key="r.wallet">
-                            <td t-esc="r.name"/>
-                            <td t-esc="r.expected.toFixed(2)"/>
-                            <td t-esc="r.declared.toFixed(2)"/>
-                            <td t-esc="r.difference.toFixed(2)"/>
-                            <td t-esc="r.carry.toFixed(2)"/>
-                        </tr>
-                    </tbody>
-                </table>
+                <div class="ab_ho_banner ab_ho_done" role="status"><i class="fa fa-check-circle" aria-hidden="true"/>
+                    <strong t-if="state.previousResult">Previous handover result</strong><strong t-else="">Handover confirmed</strong>
+                </div>
+                <div class="table-responsive"><table class="table ab_ho_receipt">
+                    <thead><tr><th>Wallet</th><th>Expected</th><th>Declared</th><th>Short/Over</th><th>Remaining in drawer</th></tr></thead>
+                    <tbody><tr t-foreach="state.result" t-as="r" t-key="r.wallet"><th><bdi t-esc="r.name"/></th>
+                        <td><bdi t-esc="r.expected.toFixed(2)"/></td><td><bdi t-esc="r.declared.toFixed(2)"/></td>
+                        <td t-att-class="r.difference ? 'fw-bold' : ''"><bdi dir="ltr" t-esc="(r.difference > 0 ? '+' : '') + r.difference.toFixed(2)"/></td>
+                        <td><bdi t-esc="r.carry.toFixed(2)"/></td></tr></tbody>
+                </table></div>
             </t>
-            <t t-else="">
-                <section t-foreach="state.rows" t-as="r" t-key="r.wallet" class="border-bottom pb-2 mb-3">
-                    <strong t-esc="r.name"/>
-                    <label class="d-block">Declared amount <input type="number" step="any" t-model="r.amount"/>
-                    </label>
-                    <t>
-                        <div t-foreach="r.transfers" t-as="t" t-key="t.id" class="d-flex gap-2 mt-1">
-                            <select aria-label="Transfer to wallet" t-model="t.wallet">
-                                <option value="">Transfer to wallet</option>
-                                <t t-foreach="props.prepared.relays" t-as="w" t-key="w.wallet">
-                                    <option t-if="w.wallet !== r.wallet" t-att-value="w.wallet" t-esc="w.name"/>
-                                </t>
-                            </select>
-                            <input type="number" step="any" min="0" placeholder="Amount" t-model="t.amount"/>
-                            <input placeholder="Purpose" maxlength="250" t-model="t.purpose"/>
-                            <button class="btn btn-link" t-on-click="() =&gt; this.remove(r,t)">Remove</button>
-                        </div>
-                        <button t-if="props.prepared.relays.length" class="btn btn-link" t-on-click="() =&gt; this.add(r)">Add transfer</button>
-                    </t>
+            <fieldset t-else="" t-ref="handoverForm" t-att-disabled="state.busy" class="ab_ho_form" t-on-input="() => this.state.error = ''">
+                <div class="ab_ho_banner">
+                    <div><strong>Count each account before transfers</strong>
+                        <small>Enter the actual balance. Enter 0 if the account is empty.</small></div>
+                    <span class="ab_ho_progress" role="status"><bdi><t t-esc="countedRows"/> / <t t-esc="state.rows.length"/></bdi> <span>counted</span></span>
+                </div>
+                <section t-foreach="state.rows" t-as="r" t-key="r.wallet" class="ab_ho_card">
+                    <t t-set="i" t-value="rowInfo(r)"/>
+                    <div class="ab_ho_main">
+                        <div class="ab_ho_account"><i t-att-class="r.cash ? 'fa fa-money' : 'fa fa-credit-card'" aria-hidden="true"/><strong><bdi t-esc="r.name"/></strong></div>
+                        <label>Declared amount<input class="form-control ab_count_input" dir="ltr" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" t-model="r.amount" t-on-focus="ev => ev.target.select()" t-on-keydown="countKey"/></label>
+                    </div>
+                    <div t-foreach="r.transfers" t-as="t" t-key="t.id" class="ab_ho_transfer">
+                        <label>Treasury<select class="form-select" t-att-data-transfer="t.id" t-model="t.wallet"><option value="">Transfer to wallet</option>
+                            <option t-foreach="props.prepared.relays" t-as="w" t-key="w.wallet" t-att-value="w.wallet" t-esc="w.name"/></select></label>
+                        <label>Amount<input class="form-control" dir="ltr" type="text" inputmode="decimal" placeholder="0.00" t-model="t.amount"/></label>
+                        <label>Notes (optional)<input class="form-control" maxlength="250" t-model="t.purpose"/></label>
+                        <button class="btn btn-link" t-on-click="() => this.remove(r,t)">Remove</button>
+                    </div>
+                    <div class="ab_ho_tools">
+                        <button t-if="props.prepared.relays.length" class="btn btn-sm btn-outline-secondary" t-on-click="() => this.add(r)"><i class="fa fa-plus" aria-hidden="true"/> Add transfer</button>
+                        <span t-if="r.transfers.length &amp;&amp; i.entered &amp;&amp; !i.error">After transfers: <bdi dir="ltr" t-esc="((i.counted-i.transferred)/100).toFixed(2)"/></span>
+                    </div>
+                    <small t-if="i.error" class="text-danger" t-esc="i.error"/><small t-elif="i.excess" class="text-danger">Transfers exceed the declared amount.</small>
                 </section>
-                <label>Notes <input maxlength="250" t-model="state.notes"/></label>
-            </t>
-            <p t-if="state.error" class="text-danger" t-esc="state.error"/>
+                <label class="ab_ho_notes">Handover notes (optional)<input class="form-control" maxlength="250" t-model="state.notes"/></label>
+            </fieldset>
+            <p t-if="state.error" role="alert" class="alert alert-danger mt-3 mb-0" t-esc="state.error"/>
             <t t-set-slot="footer">
-                <button t-if="!state.result" class="btn btn-primary" t-att-disabled="state.busy" t-on-click="() => this.submit(false)">Confirm Handover</button>
+                <button t-if="!state.result" class="btn btn-primary" t-att-disabled="state.busy || !ready" t-on-click="() => this.submit(false)">Confirm Handover</button>
                 <button t-if="!state.result" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="() => this.submit(true)">Save Draft</button>
-                <button t-if="props.prepared.previous &amp;&amp; !state.result" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="previous">Previous handover result</button>
-                <button class="btn btn-secondary" t-on-click="props.close">Close</button>
+                <button t-if="props.prepared.previous &amp;&amp; !state.result" class="btn btn-link" t-att-disabled="state.busy" t-on-click="previous">Previous handover result</button>
+                <button t-if="state.previousResult" class="btn btn-primary" t-on-click="resume">Back to count</button>
+                <button class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="props.close">Close</button>
             </t>
         </Dialog>
     </t>

@@ -1197,7 +1197,7 @@ class AbSalesCashierAction extends Component {
     }
 
     onKeyDown(ev) {
-        if (ev.target.closest?.(".ab_cashier_tender") || document.querySelector(".ab_cashier_tender")) return;
+        if (document.querySelector(".ab_cashier_tender, .ab_cashier_handover")) return;
         const key = ev.key;
         const keyLower = (key || "").toLowerCase();
         const isCtrlPrint = ev.ctrlKey && keyLower === "p";
