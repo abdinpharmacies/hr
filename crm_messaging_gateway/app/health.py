@@ -1,6 +1,17 @@
 import time
 
 
+def channel_capabilities(config):
+    return {
+        code: {
+            'sending_enabled': bool(config.sending_enabled and account.enabled and account.sending_enabled),
+            'receiving_enabled': bool(account.enabled and (account.provider == 'website' or account.reception != 'disabled')),
+            'reception': 'exchange' if account.provider == 'website' else account.reception,
+        }
+        for code, account in config.accounts.items()
+    }
+
+
 def age_seconds(value, now):
     if value is None:
         return None

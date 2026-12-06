@@ -64,7 +64,7 @@ def create_app(config=None, store=None, lifespan=None, loop_health=None):
             with store.connect(transaction=False) if hasattr(store, 'path') else store.connect() as conn:
                 pending = conn.execute("SELECT count(*) AS count,MIN(created_at) AS oldest FROM incoming_event WHERE state NOT IN ('done','ignored')").fetchone()
                 review = conn.execute("SELECT count(*) AS count FROM outgoing_operation WHERE outcome->>'status'='review'").fetchone()['count']
-                from .health import age_seconds, reception_health
+                from .health import age_seconds, channel_capabilities, reception_health
                 polling = conn.execute('SELECT provider_account,updated_at FROM telegram_polling').fetchall()
                 backlog = conn.execute("SELECT account,MIN(created_at) AS oldest FROM incoming_event WHERE state NOT IN ('done','ignored') GROUP BY account").fetchall()
             return {'service': config.service,
@@ -73,7 +73,8 @@ def create_app(config=None, store=None, lifespan=None, loop_health=None):
                     'oldest_pending_seconds': age_seconds(pending['oldest'], time.time()),
                     'outgoing_review': review,
                     'disk_free_bytes': shutil.disk_usage(store.path.parent).free if hasattr(store, 'path') else None,
-                    'reception': reception_health(config, polling, backlog)}
+                    'reception': reception_health(config, polling, backlog),
+                    'capabilities': channel_capabilities(config)}
         except Exception:
             raise HTTPException(503, 'Diagnostics unavailable') from None
 
