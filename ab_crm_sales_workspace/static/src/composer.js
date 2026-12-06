@@ -45,7 +45,7 @@ export class LocationDialog extends Component {
                     this.state.query = row.name;
                     this.preview(row.id);
                 },
-            })) : [{label: _t("No reviewed branches available.")}];
+            })) : [{label: _t("No active branches available.")}];
         } catch (error) {
             if (sequence === this.sequence && !this.destroyed) this.state.error = feedbackError(this, error);
             return [];

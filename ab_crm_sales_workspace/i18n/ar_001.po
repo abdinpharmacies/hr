@@ -4157,6 +4157,7 @@ msgstr "أرشفة المحادثات المحددة"
 #. odoo-javascript
 #: code:addons/ab_crm_sales_workspace/static/src/chat_controls.xml:0
 #: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_website_target_preference__archived
+#: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.branch_location_search
 #: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.saved_reply_form
 #: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.saved_reply_search
 msgid "Archived"
@@ -4395,3 +4396,21 @@ msgstr "en أو ar"
 #: code:addons/ab_crm_sales_workspace/static/src/session_service.js:0
 msgid "You have %s unread messages and order updates"
 msgstr "لديك %s من الرسائل وتحديثات الطلبات غير المقروءة"
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/branch_location.py:0
+msgid "Branch revision is managed automatically."
+msgstr "تتم إدارة نسخة بيانات الفرع تلقائيًا."
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/branch_location.py:0
+msgid "Select an authorized active branch."
+msgstr "اختر فرعًا نشطًا مصرحًا لك بالوصول إليه."
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/composer.js:0
+msgid "No active branches available."
+msgstr "لا توجد فروع نشطة متاحة."

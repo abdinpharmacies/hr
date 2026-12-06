@@ -14,7 +14,6 @@
                     <t t-if="state.preview">
                         <LocationCard location="state.preview" provider="state.preview.provider || 'telegram'"/>
                         <pre t-if="state.includeDetails" class="ab_branch_details" dir="auto" t-esc="state.preview.details"/>
-                        <p t-if="state.preview.public_phones"><span>Verified public phones</span>: <bdi dir="ltr" t-esc="state.preview.public_phones"/></p>
                         <p t-if="state.preview.hotline"><span>Shared hotline</span>: <bdi dir="ltr" t-esc="state.preview.hotline"/></p>
                     </t>
                 </fieldset>
