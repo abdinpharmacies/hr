@@ -45,9 +45,16 @@ class EtaRetrieval(models.Model):
                              ondelete={'partial': 'set default'})
     checkpoint = fields.Json(readonly=True, copy=False,
                              groups='ab_tax_eta_archive.group_eta_manager')
+    manual_replay_pending = fields.Boolean(compute='_compute_manual_replay_pending',
+                                           store=True, prefetch=False)
     last_error = fields.Text(readonly=True, copy=False)
     completed_at = fields.Datetime(readonly=True, copy=False)
     next_attempt_at = fields.Datetime(readonly=True, copy=False)
+
+    @api.depends('checkpoint')
+    def _compute_manual_replay_pending(self):
+        for run in self:
+            run.manual_replay_pending = bool((run.checkpoint or {}).get('manual_rescan'))
 
     @api.model
     def _cron_sync(self, kind='invoice'):
@@ -61,13 +68,6 @@ class EtaRetrieval(models.Model):
             deadline = min(time.monotonic() + 25,
                            self.env.context.get('cron_end_time', float('inf')) - 2)
             configs = self.env['ab_tax_eta_archive_config'].search(fields.Domain('active', '=', True))
-            for config in configs:
-                latest = min(today - timedelta(days=1),
-                             config._retrieval_cutoff().astimezone(CAIRO).date())
-                if config.start_date > latest:
-                    continue
-                if not self._ensure_run_days(config, latest, kind=kind):
-                    return
             # One page per turn, globally least-recently attempted. A large day,
             # preparing package, or first connection cannot monopolize the slice.
             now = fields.Datetime.now()
@@ -75,7 +75,7 @@ class EtaRetrieval(models.Model):
                       fields.Domain('report_date', '>=', config.start_date) for config in configs]
             if not scopes:
                 return
-            runs = self.search(
+            eligible = (
                 fields.Domain.OR(scopes) & fields.Domain('kind', '=', kind) &
                 fields.Domain('report_date', '<', today) &
                 (fields.Domain('next_attempt_at', '=', False) | fields.Domain('next_attempt_at', '<=', now)) &
@@ -84,9 +84,26 @@ class EtaRetrieval(models.Model):
                 (fields.Domain('state', '!=', 'done') | fields.Domain('last_run_at', '=', False) |
                  (fields.Domain('report_date', '>=', today - timedelta(days=14)) &
                   fields.Domain('last_run_at', '<', day_bounds(today)[0].replace(tzinfo=None))) |
-                 fields.Domain('last_run_at', '<', now - timedelta(days=30))),
-                order='last_run_at asc NULLS FIRST, report_date, config_id, direction', limit=200)
+                 fields.Domain('last_run_at', '<', now - timedelta(days=30))))
+            order = 'last_run_at asc NULLS FIRST, report_date, config_id, direction'
             with requests.Session() as session:
+                replay = self.browse()
+                replay_advanced = False
+                if kind == 'receipt':
+                    replay = self.search(eligible & fields.Domain('manual_replay_pending', '=', True),
+                                         order=order, limit=1)
+                    if replay and time.monotonic() + 2 < deadline:
+                        replay_advanced = replay.with_context(eta_request_session=session,
+                                                              eta_retrieval_deadline=deadline)._attempt()
+                        if self.env.context.get('cron_id') and not self.env['ir.cron']._commit_progress(
+                                int(bool(replay_advanced)), remaining=1):
+                            return
+                for config in configs:
+                    latest = min(today - timedelta(days=1),
+                                 config._retrieval_cutoff().astimezone(CAIRO).date())
+                    if config.start_date <= latest and not self._ensure_run_days(config, latest, kind=kind):
+                        return
+                runs = self.search(eligible, order=order, limit=200)
                 pending = deque(runs)
                 while pending:
                     if time.monotonic() + 2 >= deadline:
@@ -100,8 +117,9 @@ class EtaRetrieval(models.Model):
                         if not self.env['ir.cron']._commit_progress(1, remaining=1):
                             return
             if self.env.context.get('cron_id'):
-                # The regular interval resumes partial work, without a tight loop.
-                self.env['ir.cron']._commit_progress(remaining=0)
+                ready = (replay_advanced and replay.manual_replay_pending and not replay.next_attempt_at
+                         and not replay.error_message and bool((replay.checkpoint or {}).get('windows')))
+                self.env['ir.cron']._commit_progress(remaining=int(bool(ready)))
 
     def _cron_attempt(self, run):
         with requests.Session() as session:

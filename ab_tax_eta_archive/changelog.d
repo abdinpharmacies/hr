@@ -1,5 +1,12 @@
 Current changes before commit:
 
+- Give an eligible Fetch Day Again request a turn before historical queue setup and ordinary receipt work.
+
+Files changed: __manifest__.py, models/eta_retrieval.py, changelog.d.
+
+7494a41d - yahyazakaria22 - 2026-12-06
+fix: preserve archived receipts during replay and recover unstable searches
+
 - Make Fetch Day Again add missing receipt UUIDs while preserving stored summaries and details for existing receipts across retries.
 - Split unstable receipt searches at whole seconds when possible. Restart stale final-millisecond pagination after a five-minute delay.
 

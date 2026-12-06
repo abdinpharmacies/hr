@@ -144,6 +144,17 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertEqual(saved.read(columns), before)
         self.assertEqual((run.state, run.item_count), ('done', 3))
 
+    def test_manual_receipt_replay_advances_before_backlog_setup(self):
+        self.run_day('receipt', age=14)
+        run = self.run_day('receipt', age=12)
+        run.action_fetch_day_again()
+        with patch.object(type(self.sync), '_ensure_run_days', return_value=False), \
+             patch.object(type(self.sync), '_request', return_value=self.receipt_page(
+                 [self.item(run, 'priority-receipt')], 1)) as request:
+            self.sync._cron_sync('receipt')
+        self.assertEqual(request.call_count, 1)
+        self.assertEqual((run.state, run.item_count, run.manual_replay_pending), ('done', 1, False))
+
     def test_receipt_pages_resume_without_probe(self):
         run = self.run_day('receipt')
         with patch.object(type(run), '_request', side_effect=[
