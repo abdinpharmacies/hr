@@ -11,6 +11,6 @@ class AbdinProductBarcode(models.Model):
                                    column2='product_id',
                                    column1='barcode_id')
 
-    eplus_serial = fields.Integer(index=True)
+    eplus_serial = fields.Integer(string="External Reference", index=True)
 
     last_update_date = fields.Datetime(index=True)

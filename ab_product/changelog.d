@@ -1,5 +1,24 @@
 Current changes before commit:
 
+- Clarify external system references in the addon’s user-facing terminology. Includes Arabic translations.
+
+Files changed:
+- ab_product/changelog.d
+- ab_product/i18n/ar.po
+- ab_product/i18n/ar_001.po
+- ab_product/models/ab_product_barcode.py
+- ab_product/models/eplus_product_inherit.py
+
+0c990f02e | emadco88 | 2026-12-05 | ab_product/ UPD Fix duplicate UoM access IDs and restrict unit maintenance to administrators
+
+- ab_product/ UPD Fix duplicate UoM access IDs and restrict unit maintenance to administrators.
+
+Files changed:
+- ab_product/changelog.d
+- ab_product/security/ir.model.access.csv
+
+Earlier development notes:
+
 - Fix duplicate unit-of-measure access XML IDs found during clean installation; reserve maintenance for Settings users.
 
 Files changed:
