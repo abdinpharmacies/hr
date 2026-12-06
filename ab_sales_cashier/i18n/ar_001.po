@@ -1770,7 +1770,9 @@ msgstr "سجل التسليم مكرر."
 
 #. module: ab_sales_cashier
 #. odoo-python
+#. odoo-javascript
 #: code:addons/ab_sales_cashier/models/journal.py:0
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
 msgid "Enter a valid amount with at most two decimal places."
 msgstr "أدخل مبلغًا صالحًا لا يتجاوز منزلتين عشريتين."
 
@@ -2030,3 +2032,117 @@ msgstr "نسخ البيانات"
 #: model:ir.model,name:ab_sales_cashier.model_ab_sales_header
 msgid "ab_sales_header"
 msgstr "رأس فاتورة البيع"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Amount received"
+msgstr "المبلغ المستلم"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Amount to refund"
+msgstr "المبلغ المراد رده"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Balance"
+msgstr "الرصيد"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Bill total"
+msgstr "إجمالي الفاتورة"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+msgid "Change to give"
+msgstr "الباقي للعميل"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+msgid "Collect Payment"
+msgstr "تحصيل الفاتورة"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Customer paid"
+msgstr "دفع العميل"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+msgid "Electronic overpayment"
+msgstr "المبلغ الإلكتروني زائد"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+msgid "Issue Refund"
+msgstr "رد مبلغ للعميل"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+msgid "Over refund"
+msgstr "المبلغ المردود زائد"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+msgid "Paid in full"
+msgstr "تم سداد المبلغ بالكامل"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Payment account"
+msgstr "حساب الدفع"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Refund allocated"
+msgstr "المبلغ المخصص للرد"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+msgid "Refund fully allocated"
+msgstr "تم تخصيص مبلغ الرد بالكامل"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Refund total"
+msgstr "إجمالي المرتجع"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Save Refund"
+msgstr "حفظ رد المبلغ"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+msgid "Still to collect"
+msgstr "المتبقي للتحصيل"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+msgid "Still to refund"
+msgstr "المتبقي للرد"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Tab or ↑ ↓ to move between accounts"
+msgstr "استخدم Tab أو ↑ ↓ للتنقل بين الحسابات"

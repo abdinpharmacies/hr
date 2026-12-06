@@ -1047,7 +1047,8 @@ class AbSalesCashierAction extends Component {
         if (options.split) {
             if (!options.wallets.length) { this.notification.add(_t("No eligible wallets for this bill."), {type:"warning"}); return; }
             allocations = await new Promise(resolve => this.dialog.add(AllocationDialog, {wallets:options.wallets,
-                due:Math.abs(options.due), finish:resolve}, {onClose:() => resolve(null)}));
+                due:Math.abs(options.due), refund:snapshot.documentType === "return",
+                number:String(snapshot.invoiceNumber || snapshot.id), finish:resolve}, {onClose:() => resolve(null)}));
             if (!allocations) return;
         } else if (snapshot.documentType === "sale") {
             walletId = await this.chooseWalletForSave();
@@ -1196,6 +1197,7 @@ class AbSalesCashierAction extends Component {
     }
 
     onKeyDown(ev) {
+        if (ev.target.closest?.(".ab_cashier_tender") || document.querySelector(".ab_cashier_tender")) return;
         const key = ev.key;
         const keyLower = (key || "").toLowerCase();
         const isCtrlPrint = ev.ctrlKey && keyLower === "p";

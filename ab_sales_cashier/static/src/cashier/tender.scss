@@ -1,0 +1,30 @@
+.ab_cashier_tender {
+    .ab_ticket, .ab_column_heads, .ab_balance, .ab_hint { color: var(--body-color, #526270); }
+    .ab_ticket { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+    .ab_summary {
+        display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: .6rem; margin-bottom: 1.5rem;
+        > div { background: var(--o-gray-100, #f2f5f7); border-radius: .65rem; padding: .85rem; }
+        span { display: block; font-weight: 500; }
+        strong { display: inline-block; font-size: clamp(1.15rem, 3vw, 1.85rem); }
+        .ab_attention { background: #fff3d6; color: #684500; }
+        .ab_ready { background: #def3eb; color: #125640; }
+    }
+    .ab_accounts { border: 1px solid var(--border-color, #ccd5db); border-radius: .65rem; overflow: hidden; }
+    .ab_account_row {
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(4rem, .45fr) minmax(6rem, .65fr);
+        align-items: center; gap: .75rem; padding: .7rem 1rem; margin: 0;
+        + .ab_account_row { border-top: 1px solid var(--border-color, #ccd5db); }
+        &:focus-within { box-shadow: inset 0 0 0 2px var(--primary, #29647a); }
+        input { font-size: 1.15rem; text-align: right; }
+    }
+    .ab_column_heads { background: var(--o-gray-100, #f2f5f7); font-size: .85rem; }
+    .ab_account_name { display: flex; align-items: center; gap: .6rem; overflow-wrap: anywhere; }
+    .ab_summary, input, .ab_balance { font-variant-numeric: tabular-nums; }
+    .ab_hint { display: block; margin-top: .65rem; }
+    @media (max-width: 480px) {
+        .ab_summary { gap: .3rem; }
+        .ab_summary > div, .ab_account_row { padding: .5rem; }
+        .ab_account_row { gap: .4rem; }
+    }
+}

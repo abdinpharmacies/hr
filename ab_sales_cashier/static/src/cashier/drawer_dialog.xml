@@ -1,16 +1,35 @@
 <templates xml:space="preserve">
     <t t-name="ab_sales_cashier.AllocationDialog">
-        <Dialog title.translate="Allocate Payment" size="'md'">
-            <p>Bill total: <strong t-esc="props.due"/>
-            </p>
-            <label t-foreach="state.rows" t-as="row" t-key="row.id" class="d-flex align-items-center justify-content-between mb-2">
-                <span t-esc="row.name"/>
-                <span t-if="row.balance !== undefined" t-esc="row.balance.toFixed(2)"/>
-                <input aria-label="Allocated amount" type="number" min="0" step="any" t-model="row.amount"/>
-            </label>
-            <div t-if="state.error" class="text-danger" t-esc="state.error"/>
+        <Dialog title="title" size="'lg'" contentClass="'ab_cashier_tender'">
+            <t t-set="result" t-value="tender"/>
+            <div class="ab_ticket"><i class="fa fa-file-text-o" aria-hidden="true"/> <bdi>#<t t-esc="props.number"/></bdi></div>
+            <div class="ab_summary">
+                <div><span t-if="props.refund">Refund total</span><span t-else="">Bill total</span>
+                    <strong dir="ltr" t-esc="props.due.toFixed(2)"/></div>
+                <div><span t-if="props.refund">Refund allocated</span><span t-else="">Customer paid</span>
+                    <strong dir="ltr" t-esc="result.total === undefined ? '—' : (result.total / 100).toFixed(2)"/></div>
+                <div role="status" aria-live="polite" aria-atomic="true" t-att-class="result.allocations ? 'ab_ready' : 'ab_attention'">
+                    <span t-esc="statusLabel"/>
+                    <strong dir="ltr" t-esc="result.difference === undefined ? '—' : (result.difference > 0 ? '+' : '') + (result.difference / 100).toFixed(2)"/>
+                </div>
+            </div>
+            <div class="ab_accounts" t-ref="accounts" t-on-keydown="move">
+                <div class="ab_account_row ab_column_heads">
+                    <span>Payment account</span><span>Balance</span>
+                    <span t-if="props.refund">Amount to refund</span><span t-else="">Amount received</span>
+                </div>
+                <label t-foreach="state.rows" t-as="row" t-key="row.id" class="ab_account_row">
+                    <span class="ab_account_name"><i t-att-class="row.cash ? 'fa fa-money' : 'fa fa-credit-card'" aria-hidden="true"/>
+                        <bdi t-esc="row.name"/></span>
+                    <bdi class="ab_balance" t-esc="row.balance !== undefined ? row.balance.toFixed(2) : '—'"/>
+                    <input class="form-control" type="text" inputmode="decimal" dir="ltr" autocomplete="off"
+                        placeholder="0.00" t-att-aria-label="row.name" t-model="row.amount" t-on-focus="ev => ev.target.select()"/>
+                </label>
+            </div>
+            <small class="ab_hint">Tab or ↑ ↓ to move between accounts</small>
             <t t-set-slot="footer">
-                <button class="btn btn-primary" t-on-click="save">Save Payment</button>
+                <button class="btn btn-primary" t-att-disabled="!tender.allocations" t-on-click="save">
+                    <t t-if="props.refund">Save Refund</t><t t-else="">Save Payment</t></button>
                 <button class="btn btn-secondary" t-on-click="props.close">Cancel</button>
             </t>
         </Dialog>
