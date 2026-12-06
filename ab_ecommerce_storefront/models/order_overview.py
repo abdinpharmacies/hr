@@ -33,7 +33,8 @@ class SaleOrderOverview(models.Model):
             "all": operational,
             "new": operational & fields.Domain("ab_call_center_status", "in", ("received", "confirmed")),
             "unpaid": base & fields.Domain("state", "=", "sent"),
-            "processing": operational & fields.Domain("ab_call_center_status", "=", "preparing"),
+            "processing": operational
+            & fields.Domain("ab_call_center_status", "in", ("preparing", "warehouse_done")),
             "assigned": operational
             & fields.Domain("user_id", "!=", False)
             & fields.Domain("ab_call_center_status", "in", ("received", "confirmed", "preparing")),

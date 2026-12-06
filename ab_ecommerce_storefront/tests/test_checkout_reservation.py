@@ -214,6 +214,35 @@ class TestStorefrontReservations(TransactionCase):
         self.assertNotIn(order, self.env["sale.order"].search(domains["new"]))
         self.assertIn(order, self.env["sale.order"].search(domains["processing"]))
 
+    def test_warehouse_completed_order_stays_processing_until_delivered(self):
+        order = self.cart()
+        order._cart_add(self.product.id, 1)
+        order.action_confirm()
+        orders = self.env["sale.order"]
+        initial_count = orders.get_ab_order_overview()["counts"]["processing"]
+
+        order.picking_ids.move_line_ids.write({"picked": True})
+        order.picking_ids.button_validate()
+
+        self.assertEqual(order.ab_call_center_status, "warehouse_done")
+        self.assertFalse(order._ab_call_center_last_mile_state())
+        self.assertEqual(orders.get_ab_order_overview()["counts"]["processing"], initial_count + 1)
+        action = orders.action_ab_order_overview_bucket("processing")
+        self.assertIn(order, orders.search(action["domain"]))
+
+        order.action_ab_mark_delivered()
+
+        self.assertEqual(order.ab_call_center_status, "delivered")
+        self.assertNotIn(order, orders.search(action["domain"]))
+        self.assertEqual(orders.get_ab_order_overview()["counts"]["processing"], initial_count)
+
+    def test_public_cannot_access_processing_overview(self):
+        orders = self.env["sale.order"].with_user(self.env.ref("base.public_user"))
+        with self.assertRaises(AccessError):
+            orders.get_ab_order_overview()
+        with self.assertRaises(AccessError):
+            orders.action_ab_order_overview_bucket("processing")
+
     def test_failed_eplus_sync_does_not_authorize_checkout(self):
         self.link_eplus_stock()
         self.completed_eplus_sync()
