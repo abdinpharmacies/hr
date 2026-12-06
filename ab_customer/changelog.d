@@ -1,9 +1,19 @@
 Current changes before commit:
 
-- Remove Customer inheritance of the retired cost-center second-authentication model. Preserve Customer messaging and E-Plus metadata.
+- Use external reference terminology in labels or validation messages, with both Arabic locales supported.
 
 Files changed:
+- ab_customer/changelog.d
+- ab_customer/i18n/ar.po
+- ab_customer/i18n/ar_001.po
+- ab_customer/models/ab_customer_inherit.py
+- ab_customer/views/ab_customer.xml
 
+b2e2758bf | Hossam Elsheikh | 2026-11-23 | - ab_customer: remove retired cost-center authentication inheritance
+
+- - ab_customer: remove retired cost-center authentication inheritance.
+
+Files changed:
 - ab_customer/changelog.d
 - ab_customer/models/ab_customer_inherit.py
 

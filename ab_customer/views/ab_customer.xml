@@ -85,7 +85,7 @@
                                         </strong>
                                         <strong>
                                             <div class="h4 text-dark">
-                                                <field name="eplus_serial" placeholder="ePlus Serial"/>
+                                                <field name="eplus_serial" placeholder="External Reference"/>
                                             </div>
                                         </strong>
                                     </div>
