@@ -1238,3 +1238,7 @@ msgstr "إغلاق"
 #: model_terms:ir.ui.view,arch_db:ab_crm_messaging.view_account_form
 msgid "https://channel.example.com"
 msgstr "https://channel.example.com"
+#. module: ab_crm_messaging
+#: model:ir.ui.menu,name:ab_crm_messaging.menu_channel_list
+msgid "Channel list"
+msgstr "قائمة القنوات"

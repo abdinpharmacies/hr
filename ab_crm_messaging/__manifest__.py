@@ -1,6 +1,6 @@
 {
     'name': 'CRM Messaging',
-    'version': '19.0.1.12.6',
+    'version': '19.0.1.12.7',
     'license': 'LGPL-3',
     'category': 'Customer Operations',
     'author': 'Abdin Pharmacies',
