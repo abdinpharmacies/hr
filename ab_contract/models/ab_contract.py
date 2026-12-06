@@ -21,11 +21,11 @@ class CustomerContracts(models.Model):
     special_import_product_discount = fields.Float()
     investment_product_discount = fields.Float()
     other_product_discount = fields.Float()
-    eplus_serial = fields.Integer(index=True)
+    eplus_serial = fields.Integer(string="External Reference", index=True)
     last_update_date = fields.Datetime(index=True)
-    eplus_create_date = fields.Datetime(index=True)
-    eplus_cust_code = fields.Char(readonly=True)
-    eplus_cust_id = fields.Char(readonly=True)
+    eplus_create_date = fields.Datetime(string="External Creation Date", index=True)
+    eplus_cust_code = fields.Char(string="External Customer Code", readonly=True)
+    eplus_cust_id = fields.Char(string="External Customer ID", readonly=True)
     allowed_store_ids = fields.Many2many(
         "ab_store",
         "ab_contract_allowed_store_rel",

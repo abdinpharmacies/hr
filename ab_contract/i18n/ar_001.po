@@ -1,0 +1,27 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Language: ar_001\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. module: ab_contract
+#: model:ir.model.fields,field_description:ab_contract.field_ab_contract__eplus_create_date
+msgid "External Creation Date"
+msgstr "تاريخ الإنشاء في النظام الخارجي"
+
+#. module: ab_contract
+#: model:ir.model.fields,field_description:ab_contract.field_ab_contract__eplus_cust_code
+msgid "External Customer Code"
+msgstr "رمز العميل الخارجي"
+
+#. module: ab_contract
+#: model:ir.model.fields,field_description:ab_contract.field_ab_contract__eplus_cust_id
+msgid "External Customer ID"
+msgstr "معرّف العميل الخارجي"
+
+#. module: ab_contract
+#: model:ir.model.fields,field_description:ab_contract.field_ab_contract__eplus_serial
+msgid "External Reference"
+msgstr "المرجع الخارجي"
