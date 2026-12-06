@@ -322,7 +322,7 @@ class SalesDashboardSnapshot(models.Model):
             raise UserError(_("The selected store was not found."))
         if any(not store.eplus_serial for store in stores):
             missing = ", ".join(stores.filtered(lambda store: not store.eplus_serial).mapped("display_name"))
-            raise UserError(_("These stores have no E-Plus serial: %s") % missing)
+            raise UserError(_("These stores have no external reference: %s") % missing)
 
         store_eplus_ids = [int(store.eplus_serial) for store in stores]
         refresh_data = self.env["ab.sales.dashboard.service"].fetch_refresh_data(
@@ -2110,7 +2110,7 @@ class SalesDashboardUserLine(models.Model):
     _order = "total_sales desc, id"
 
     snapshot_id = fields.Many2one("ab.sales.dashboard.snapshot", required=True, ondelete="cascade", index=True)
-    employee_eplus_id = fields.Integer(readonly=True, index=True)
+    employee_eplus_id = fields.Integer(string="External Employee ID", readonly=True, index=True)
     employee_name = fields.Char(readonly=True)
     invoice_count = fields.Integer(readonly=True)
     total_sales = fields.Float(readonly=True)
@@ -2134,8 +2134,8 @@ class SalesDashboardItemLine(models.Model):
     _order = "sale_times desc, sold_qty desc, id"
 
     snapshot_id = fields.Many2one("ab.sales.dashboard.snapshot", required=True, ondelete="cascade", index=True)
-    eplus_item_id = fields.Integer(readonly=True, index=True)
-    eplus_item_code = fields.Char(readonly=True, index=True)
+    eplus_item_id = fields.Integer(string="External Item ID", readonly=True, index=True)
+    eplus_item_code = fields.Char(string="External Item Code", readonly=True, index=True)
     product_id = fields.Many2one("ab_product", readonly=True, index=True)
     item_name = fields.Char(readonly=True)
     sale_times = fields.Integer(readonly=True)
@@ -2303,7 +2303,7 @@ class SalesDashboardDailyStoreFact(models.Model):
 
     report_date = fields.Date(required=True, readonly=True, index=True)
     store_id = fields.Many2one("ab_store", readonly=True, index=True)
-    store_eplus_id = fields.Integer(required=True, readonly=True, index=True)
+    store_eplus_id = fields.Integer(string="External Store ID", required=True, readonly=True, index=True)
     total_sales = fields.Float(readonly=True)
     invoice_count = fields.Integer(readonly=True)
     medicine_sales = fields.Float(readonly=True)
@@ -2314,7 +2314,7 @@ class SalesDashboardDailyStoreFact(models.Model):
 
     _uniq_daily_store = models.Constraint(
         "UNIQUE(report_date, store_eplus_id)",
-        "Daily store facts must be unique per date and E-Plus store.",
+        "Daily store facts must be unique per date and external store.",
     )
 
 
@@ -2325,7 +2325,7 @@ class SalesDashboardDailyCollectionFact(models.Model):
 
     report_date = fields.Date(required=True, readonly=True, index=True)
     store_id = fields.Many2one("ab_store", readonly=True, index=True)
-    store_eplus_id = fields.Integer(required=True, readonly=True, index=True)
+    store_eplus_id = fields.Integer(string="External Store ID", required=True, readonly=True, index=True)
     category = fields.Selection([
         ("cash", "Cash"),
         ("delivery", "Delivery"),
@@ -2337,7 +2337,7 @@ class SalesDashboardDailyCollectionFact(models.Model):
 
     _uniq_daily_collection = models.Constraint(
         "UNIQUE(report_date, store_eplus_id, category)",
-        "Daily collection facts must be unique per date, E-Plus store, and category.",
+        "Daily collection facts must be unique per date, external store, and category.",
     )
 
 
@@ -2348,8 +2348,8 @@ class SalesDashboardDailyUserFact(models.Model):
 
     report_date = fields.Date(required=True, readonly=True, index=True)
     store_id = fields.Many2one("ab_store", readonly=True, index=True)
-    store_eplus_id = fields.Integer(required=True, readonly=True, index=True)
-    employee_eplus_id = fields.Integer(required=True, readonly=True, index=True)
+    store_eplus_id = fields.Integer(string="External Store ID", required=True, readonly=True, index=True)
+    employee_eplus_id = fields.Integer(string="External Employee ID", required=True, readonly=True, index=True)
     employee_name = fields.Char(readonly=True)
     invoice_count = fields.Integer(readonly=True)
     total_sales = fields.Float(readonly=True)
@@ -2357,7 +2357,7 @@ class SalesDashboardDailyUserFact(models.Model):
 
     _uniq_daily_user = models.Constraint(
         "UNIQUE(report_date, store_eplus_id, employee_eplus_id)",
-        "Daily user facts must be unique per date, E-Plus store, and employee.",
+        "Daily user facts must be unique per date, external store, and employee.",
     )
 
 
@@ -2368,8 +2368,8 @@ class SalesDashboardDailyItemFact(models.Model):
 
     report_date = fields.Date(required=True, readonly=True, index=True)
     store_id = fields.Many2one("ab_store", readonly=True, index=True)
-    store_eplus_id = fields.Integer(required=True, readonly=True, index=True)
-    item_eplus_id = fields.Integer(required=True, readonly=True, index=True)
+    store_eplus_id = fields.Integer(string="External Store ID", required=True, readonly=True, index=True)
+    item_eplus_id = fields.Integer(string="External Item ID", required=True, readonly=True, index=True)
     item_code = fields.Char(readonly=True, index=True)
     product_id = fields.Many2one("ab_product", readonly=True, index=True)
     item_name = fields.Char(readonly=True)
@@ -2385,7 +2385,7 @@ class SalesDashboardDailyItemFact(models.Model):
 
     _uniq_daily_item = models.Constraint(
         "UNIQUE(report_date, store_eplus_id, item_eplus_id)",
-        "Daily item facts must be unique per date, E-Plus store, and E-Plus item.",
+        "Daily item facts must be unique per date, external store, and external item.",
     )
 
 
@@ -2396,7 +2396,7 @@ class SalesDashboardFactCoverage(models.Model):
 
     report_date = fields.Date(required=True, readonly=True, index=True)
     store_id = fields.Many2one("ab_store", readonly=True, index=True)
-    store_eplus_id = fields.Integer(required=True, readonly=True, index=True)
+    store_eplus_id = fields.Integer(string="External Store ID", required=True, readonly=True, index=True)
     fact_type = fields.Selection([
         ("store", "Store"),
         ("collection", "Collection"),
@@ -2411,7 +2411,7 @@ class SalesDashboardFactCoverage(models.Model):
 
     _uniq_fact_coverage = models.Constraint(
         "UNIQUE(report_date, store_eplus_id, fact_type)",
-        "Fact coverage must be unique per date, E-Plus store, and fact type.",
+        "Fact coverage must be unique per date, external store, and fact type.",
     )
 
 
@@ -2423,8 +2423,8 @@ class SalesDashboardProductSalesReport(models.Model):
 
     report_date = fields.Date(readonly=True, index=True)
     store_id = fields.Many2one("ab_store", readonly=True, index=True)
-    store_eplus_id = fields.Integer(readonly=True, index=True)
-    item_eplus_id = fields.Integer(readonly=True, index=True)
+    store_eplus_id = fields.Integer(string="External Store ID", readonly=True, index=True)
+    item_eplus_id = fields.Integer(string="External Item ID", readonly=True, index=True)
     item_code = fields.Char(readonly=True, index=True)
     product_id = fields.Many2one("ab_product", readonly=True, index=True)
     product_name = fields.Char(readonly=True)
@@ -2476,7 +2476,7 @@ class SalesDashboardSyncCoverage(models.Model):
 
     report_date = fields.Date(required=True, readonly=True, index=True)
     store_id = fields.Many2one("ab_store", readonly=True, index=True)
-    store_eplus_id = fields.Integer(required=True, readonly=True, index=True)
+    store_eplus_id = fields.Integer(string="External Store ID", required=True, readonly=True, index=True)
     sync_state = fields.Selection([
         ("synced", "Synced"),
         ("failed", "Failed"),
@@ -2485,5 +2485,5 @@ class SalesDashboardSyncCoverage(models.Model):
 
     _uniq_sync_coverage = models.Constraint(
         "UNIQUE(report_date, store_eplus_id)",
-        "Sync coverage must be unique per date and E-Plus store.",
+        "Sync coverage must be unique per date and external store.",
     )

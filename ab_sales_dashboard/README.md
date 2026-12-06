@@ -1,8 +1,8 @@
 # Sales Dashboard
 
 `ab_sales_dashboard` is the management reporting dashboard for sales data read from
-E-Plus / BConnect. The module is designed to show management reviewed reports in
-Odoo while keeping E-Plus / BConnect as the source of truth for legacy sales and
+the external sales database (BConnect). The module is designed to show management reviewed reports in
+Odoo while keeping the external sales database (BConnect) as the source of truth for legacy sales and
 stock facts.
 
 The module currently uses `ab_eplus_connect` to read BConnect through Microsoft
@@ -15,7 +15,7 @@ RTL OWL client action.
 - Accurate sales, invoice, collection, employee, customer, medicine, and stock
   report values.
 - Bounded memory usage on the production Odoo server.
-- Read-only access to E-Plus / BConnect.
+- Read-only access to the external sales database (BConnect).
 - No replication of raw reporting rows into Odoo unless needed for bounded
   snapshots, cache, or reviewed report history.
 
@@ -45,7 +45,7 @@ Primary reference file:
 e-plus-db.md
 ```
 
-The reference was generated from the configured BConnect / E-Plus SQL Server
+The reference was generated from the configured external SQL Server
 database named `genius`. It documents the discovered schema and confirms that the
 key product and stock path is:
 
@@ -56,7 +56,7 @@ Item_Catalog -> Item_Class_Store -> Store
 Important schema facts from the reference:
 
 - The SQL Server database contains 238 user tables and 3460 columns.
-- Current custom addons reference 29 E-Plus tables in SQL contexts.
+- Current custom addons reference 29 external tables in SQL contexts.
 - Broad production `COUNT(*)` scans were intentionally avoided.
 - Product names may be stored in encrypted fields such as
   `itm_name_ar_encrypt` and `itm_name_en_encrypt`; do not assume plain product
@@ -82,7 +82,7 @@ Important schema facts from the reference:
 | `F_Transaction_Header` | Finance/cash impact of sales and returns. |
 | `F_Cash_Store` | Store cash/finance impact. |
 | `sales_deliv_info` | Delivery/customer contact snapshot. |
-| `employee` | E-Plus employee lookup. |
+| `employee` | External employee lookup. |
 | `Replication_Trans` | Replication queue/transaction table for stock and transaction propagation. |
 
 ## Metadata Validation Notes
@@ -134,7 +134,7 @@ OWL dashboard action
   -> ab.sales.dashboard.snapshot.get_dashboard_data()
   -> latest Odoo snapshot for the selected filters
 
-Refresh from E-Plus
+Refresh from the external sales system
   -> ab.sales.dashboard.snapshot.refresh_dashboard_data()
   -> ab.sales.dashboard.service.fetch_dashboard_data()
   -> aggregated BConnect SQL queries
@@ -171,7 +171,7 @@ AND h.sec_insert_date < @date_to
   `r_sales_trans_d`.
 - For live invoice status, returns, and returnable quantities, use
   `sales_trans_h` and `sales_trans_d`.
-- Quantities must respect E-Plus unit conversion:
+- Quantities must respect external unit conversion:
 
 ```sql
 CASE d.itm_unit
@@ -211,7 +211,7 @@ Recommended initial limits:
 
 ## BConnect Base Query Pack
 
-These queries are the baseline E-Plus query pack for future dashboard and report
+These queries are the baseline external sales query pack for future dashboard and report
 development. They must remain parameterized. Do not concatenate user input into
 SQL.
 
@@ -535,7 +535,7 @@ present.
 ### Top Sold Items With Current Balance
 
 Product names should preferably come from Odoo `ab_product` by `eplus_serial`
-because E-Plus plain name columns may not be reliable.
+because external plain name columns may not be reliable.
 
 ```sql
 SELECT TOP (20)
@@ -622,8 +622,8 @@ Recommended performance improvement:
 - Select the latest `TOP (20)` invoices from `#invoice_base` first.
 - Join details only for those invoices.
 - This avoids aggregating all invoice details for the full reporting period.
-- Resolve `item_pairs` to Odoo `ab_product.name` by E-Plus `itm_id` /
-  `eplus_serial`; fall back to the E-Plus item code only when no Odoo product
+- Resolve `item_pairs` to Odoo `ab_product.name` by external `itm_id` /
+  `eplus_serial`; fall back to the external item code only when no Odoo product
   mapping exists.
 
 ## Store Scope And Security
@@ -694,5 +694,5 @@ critical operations, the consistency requirement must be explicitly reviewed.
 
 ## Read-Only Rule
 
-This module must not write to E-Plus / BConnect. It may only read source data and
+This module must not write to the external sales database (BConnect). It may only read source data and
 store reviewed report snapshots inside Odoo PostgreSQL.

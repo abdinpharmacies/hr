@@ -15,7 +15,7 @@ _logger = logging.getLogger(__name__)
 class SalesDashboardService(models.AbstractModel):
     _name = "ab.sales.dashboard.service"
     _inherit = ["ab_eplus_connect", "ab.sales.dashboard.config.mixin"]
-    _description = "Sales Dashboard E-Plus Service"
+    _description = "External Sales Dashboard Service"
 
     @api.model
     def fetch_dashboard_data(self, date_from, date_to, store_eplus_ids=None):
