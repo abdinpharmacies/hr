@@ -3,7 +3,7 @@ from time import monotonic
 
 from odoo import fields, http
 from odoo.http import request
-from odoo.tools import SQL, float_round
+from odoo.tools import SQL, float_round, lazy
 
 from odoo.addons.website_sale.controllers.main import WebsiteSale
 
@@ -77,7 +77,7 @@ class AbEcommerceStorefrontShop(WebsiteSale):
         result['ab_shop_need'] = request.env['product.tag'].search(
             fields.Domain('ab_shop_need_key', '=', need_key), limit=1
         ) if need_key else request.env['product.tag']
-        result['ab_storefront_brands'] = self._ab_storefront_brands(values)
+        result['ab_storefront_brands'] = lazy(self._ab_storefront_brands, values)
         result['ab_storefront_brand_id'] = self._ab_storefront_brand_id()
         deals = self._ab_storefront_deals()
         selected_deals = set(deals)

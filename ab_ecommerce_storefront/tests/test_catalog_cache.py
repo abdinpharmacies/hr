@@ -368,12 +368,49 @@ class TestStorefrontCatalogCache(TransactionCase):
         ), patch.object(
             type(self.public), "_ab_storefront_header_need_menu",
             side_effect=AssertionError("Partial response rendered need filters"),
+        ), patch.object(
+            AbEcommerceStorefrontShop, "_ab_storefront_brands",
+            side_effect=AssertionError("Partial response prepared unused brands"),
         ):
             response = self.render(headers={"X-Ab-Catalog-Page": "1", "X-Ab-Catalog-Scope": scope})
         grid = html.fromstring(response.get_json()["grid"])
         self.assertEqual(grid.get("id"), "products_grid")
         self.assertTrue(grid.xpath(".//input[@name='product_id']"))
         self.assertTrue(grid.xpath(".//*[@id='o_wsale_pager']//a"))
+
+    def test_full_brand_filters_are_prepared_once_and_refreshed(self):
+        brand = self.env["ab_product_company"].create({"name": "Catalog filter brand"})
+        product = self.env["product.template"].create({
+            "name": "Brand filter fixture", "type": "service", "sale_ok": True,
+            "is_published": True, "website_id": self.website.id,
+            "ab_sheet_brand_id": brand.id, "list_price": 100,
+        })
+        original = AbEcommerceStorefrontShop._ab_storefront_brands
+        for language in ("en_US", "ar_001"):
+            with patch.object(
+                AbEcommerceStorefrontShop, "_ab_storefront_brands",
+                autospec=True, side_effect=original,
+            ) as prepare:
+                response = self.render(params={"search": "Brand filter fixture"}, lang=language)
+                prepare.assert_called_once()
+            self.assertEqual(list(response.qcontext["ab_storefront_brands"]), [{"id": brand.id, "name": brand.name}])
+            self.assertIn(brand.name, response.get_data(as_text=True))
+            document = html.fromstring(response.get_data())
+            grid = document.xpath("//*[@id='products_grid']")[0]
+            with patch.object(
+                AbEcommerceStorefrontShop, "_ab_storefront_brands",
+                side_effect=AssertionError("Partial response prepared unused filtered brands"),
+            ):
+                partial = self.render(params={"search": "Brand filter fixture"}, lang=language, headers={
+                    "X-Ab-Catalog-Page": "1", "X-Ab-Catalog-Scope": grid.get("data-ab-catalog-scope"),
+                })
+            self.assertEqual(html.tostring(grid, with_tail=False), html.tostring(html.fromstring(partial.get_json()["grid"]), with_tail=False))
+        brand.name = "Renamed catalog filter brand"
+        refreshed = self.render(params={"search": "Brand filter fixture"})
+        self.assertEqual(list(refreshed.qcontext["ab_storefront_brands"]), [{"id": brand.id, "name": brand.name}])
+        product.is_published = False
+        hidden = self.render(params={"search": "Brand filter fixture"})
+        self.assertFalse(hidden.qcontext["ab_storefront_brands"])
 
     def test_grid_capture_preserves_escaped_product_content(self):
         name = 'Grid capture fixture <script>alert(1)</script> "quoted" & text'
