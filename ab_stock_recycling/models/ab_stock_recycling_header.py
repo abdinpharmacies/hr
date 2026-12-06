@@ -406,7 +406,7 @@ class StockRecycling(models.Model):
         # get a list of
         items_tuple = self._get_eplus_serial_tuple(self.collection_ids.mapped('item_id'))
         if not items_tuple:
-            raise ValidationError(_("There are no stock lines with ePlus product serials."))
+            raise ValidationError(_("There are no stock lines with external product references."))
         store_ids = tuple(str(serial) for serial in self._get_eplus_serial_tuple(self.store_ids))
         store_ids_str = ",".join(store_ids)
         and_store_ids_str = f" and store_id in ({store_ids_str}) " if store_ids else ''

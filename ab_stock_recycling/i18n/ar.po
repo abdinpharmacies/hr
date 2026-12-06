@@ -1,0 +1,30 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. module: ab_stock_recycling
+#: model_terms:ir.ui.view,arch_db:ab_stock_recycling.abdin_eplus_ab_region_view_tree
+#: model_terms:ir.ui.view,arch_db:ab_stock_recycling.abdin_eplus_ab_region_view_form
+#: model_terms:ir.ui.view,arch_db:ab_stock_recycling.abdin_eplus_ab_region_view_search
+#: model_terms:ir.ui.view,arch_db:ab_stock_recycling.abdin_eplus_ab_region_view_pivot
+#: model:ir.actions.act_window,name:ab_stock_recycling.abdin_eplus_ab_region_action
+msgid "External Regions"
+msgstr "المناطق الخارجية"
+
+#. module: ab_stock_recycling
+#: model_terms:ir.ui.view,arch_db:ab_stock_recycling.abdin_eplus_ab_supplier_view_form
+#: model_terms:ir.ui.view,arch_db:ab_stock_recycling.abdin_eplus_ab_supplier_view_pivot
+#: model_terms:ir.ui.view,arch_db:ab_stock_recycling.abdin_eplus_ab_supplier_view_search
+#: model_terms:ir.ui.view,arch_db:ab_stock_recycling.abdin_eplus_ab_supplier_view_tree
+msgid "External Suppliers"
+msgstr "الموردون الخارجيون"
+
+#. module: ab_stock_recycling
+#. odoo-python
+#: code:addons/ab_stock_recycling/models/ab_stock_recycling_header.py:0
+msgid "There are no stock lines with external product references."
+msgstr "لا توجد بنود مخزون لها مراجع أصناف خارجية."
