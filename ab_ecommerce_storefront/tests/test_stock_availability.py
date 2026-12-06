@@ -1,5 +1,7 @@
 from unittest.mock import MagicMock, patch
 
+from lxml import html
+
 from odoo import Command
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
@@ -324,6 +326,36 @@ class TestStorefrontStockAvailability(TransactionCase):
                 self.product.product_tmpl_id, self.website,
             )
         self.assertFalse(visible)
+
+    def test_recommendation_card_with_archived_variant_cannot_quick_add(self):
+        template = self.product.product_tmpl_id
+        self.product.active = False
+        self.env.invalidate_all()
+        self.assertTrue(template.active)
+        website = self.website.with_user(self.website.user_id).with_context(
+            website_id=self.website.id, allowed_company_ids=self.company.ids,
+        )
+        product = template.with_env(website.env)
+        self.assertFalse(product.product_variant_id)
+        self.assertEqual(product._get_first_possible_variant_id(), self.product.id)
+        for language in ("en_US", "ar_001"):
+            localized_website = website.with_context(lang=language)
+            with MockRequest(localized_website.env, website=localized_website) as request:
+                request.csrf_token = lambda *args, **kwargs: "card-test-token"
+                self.assertFalse(self.product.with_env(localized_website.env)._is_add_to_cart_allowed())
+                rendered = localized_website.env["ir.ui.view"]._render_template(
+                    "ab_ecommerce_storefront.product_recommendation_card", {
+                        "website": localized_website,
+                        "ab_recommendation_product": product.with_context(lang=language),
+                        "ab_recommendation_variant": self.product.sudo(),
+                        "ab_recommendation_prices": {product.id: {"price_reduce": 10, "base_price": 10}},
+                        "ab_recommendation_wishlist_product_ids": [],
+                    },
+                )
+            document = html.fromstring(str(rendered))
+            self.assertTrue(document.xpath("//form[contains(@class, 'ab-storefront-product-card-unavailable')]"))
+            self.assertFalse(document.xpath("//*[contains(@class, 'ab-storefront-card-purchase-buttons')]"))
+            self.assertFalse(document.xpath("//input[@name='add_qty']"))
 
     def test_other_warehouse_stock_is_not_available(self):
         other = self.env["stock.warehouse"].create({

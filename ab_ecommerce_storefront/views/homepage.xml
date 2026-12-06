@@ -42,7 +42,7 @@
         <t t-set="ab_card_variant" t-value="ab_card_variants.get(product.id)"/>
         <t t-set="ab_card_price" t-value="ab_card_prices.get(product.id, {})"/>
         <t t-set="ab_card_is_wishlisted" t-value="ab_card_is_wishlisted_override"/>
-        <t t-set="ab_card_is_sold_out" t-value="ab_card_variant and not ab_card_skip_stock_check and ab_card_variant._is_sold_out()"/>
+        <t t-set="ab_card_is_sold_out" t-value="ab_card_variant and (not ab_card_variant.active or (not ab_card_skip_stock_check and ab_card_variant._is_sold_out()))"/>
         <t t-set="ab_card_data" t-value="product._ab_storefront_card_data(ab_card_price)"/>
         <t t-set="ab_card_options" t-value="ab_card_data['purchase_options']"/>
         <t t-set="ab_card_default_option" t-value="ab_card_options[0]"/>
