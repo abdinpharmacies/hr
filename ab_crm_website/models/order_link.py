@@ -66,18 +66,23 @@ class Order(models.Model):
     def _display_snapshot(self, snapshot):
         result = super()._display_snapshot(snapshot)
         origin = self.account_id.website_backend_url
-        known_products = {}
-        for line in (self.snapshot or {}).get('lines', []):
-            product_id = line.get('backend_product_id')
-            if type(product_id) is int and product_id > 0 and line.get('serial') and not line.get('is_delivery'):
-                known_products.setdefault(line['serial'], set()).add(product_id)
+        serials = {
+            int(line['serial']) for line in result.get('lines', [])
+            if isinstance(line.get('serial'), str) and line['serial'].isascii()
+            and line['serial'].isdecimal() and len(line['serial']) <= 10
+            and 0 < int(line['serial']) <= 2147483647 and not line.get('is_delivery')
+        }
+        products = self.env['ab_product'].with_context(active_test=False).search([
+            ('eplus_serial', 'in', list(serials)),
+        ]) if origin and serials else self.env['ab_product']
+        product_ids = {}
+        for product in products:
+            serial = str(product.eplus_serial)
+            product_ids[serial] = False if serial in product_ids else product.id
         for line in result.get('lines', []):
-            product_id = line.get('backend_product_id')
-            if product_id is None:
-                candidates = known_products.get(line.get('serial'), set())
-                product_id = next(iter(candidates)) if len(candidates) == 1 else None
+            product_id = product_ids.get(line.get('serial'))
             line['backend_product_url'] = (
                 origin.rstrip('/') + '/odoo/ecommerce-abdin-products/' + str(product_id)
-                if origin and type(product_id) is int and product_id > 0 and not line.get('is_delivery') else False
+                if origin and product_id and not line.get('is_delivery') else False
             )
         return result
