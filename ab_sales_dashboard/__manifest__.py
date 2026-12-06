@@ -1,6 +1,6 @@
 {
     "name": "Sales Dashboard",
-    "description": "Management sales dashboard backed by BConnect / E-Plus reporting data.",
+    "description": "Management sales dashboard using external sales data.",
     "version": "19.0.1.0.0",
     "license": "LGPL-3",
     "category": "AbdinSupplyChain",

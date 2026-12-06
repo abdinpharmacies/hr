@@ -369,7 +369,7 @@ class SalesDashboardSyncState(models.Model):
             raise UserError(_("The selected store was not found."))
         if any(not store.eplus_serial for store in stores):
             missing = ", ".join(stores.filtered(lambda store: not store.eplus_serial).mapped("display_name"))
-            raise UserError(_("These stores have no E-Plus serial: %s") % missing)
+            raise UserError(_("These stores have no external reference: %s") % missing)
         return {
             "store_id": stores[:1].id if len(stores) == 1 else False,
             "store_filter_key": Snapshot._store_filter_key(stores),

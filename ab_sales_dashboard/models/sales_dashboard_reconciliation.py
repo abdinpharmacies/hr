@@ -150,10 +150,10 @@ class SalesDashboardReconciliationJob(models.Model):
                 ("eplus_serial", "!=", False),
             ], order="eplus_serial")
         if not stores:
-            raise UserError(_("No E-Plus stores are available for reconciliation."))
+            raise UserError(_("No external stores are available for reconciliation."))
         missing = stores.filtered(lambda store: not store.eplus_serial)
         if missing:
-            raise UserError(_("These stores have no E-Plus serial: %s") % ", ".join(missing.mapped("display_name")))
+            raise UserError(_("These stores have no external reference: %s") % ", ".join(missing.mapped("display_name")))
         return stores
 
     def _store_eplus_ids(self, stores):

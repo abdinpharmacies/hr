@@ -967,9 +967,8 @@ msgstr "الصنف"
 #. module: ab_sales_dashboard
 #: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_daily_item_fact__item_code
 #: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_product_sales_report__item_code
-#, fuzzy
 msgid "Item Code"
-msgstr "كود صنف E-Plus"
+msgstr "رمز الصنف"
 
 #. module: ab_sales_dashboard
 #: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_invoice_line__item_count
@@ -1863,9 +1862,8 @@ msgstr "وصف فلتر الفرع"
 
 #. module: ab_sales_dashboard
 #: model_terms:ir.ui.view,arch_db:ab_sales_dashboard.view_ab_sales_dashboard_report_telemetry_search
-#, fuzzy
 msgid "Store Scope"
-msgstr "فرع E-Plus"
+msgstr "نطاق المتاجر"
 
 #. module: ab_sales_dashboard
 #: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_report_telemetry__store_scope_bucket
@@ -2182,3 +2180,111 @@ msgstr "عن متوسط الفترة السابقة"
 
 #~ msgid "Apply"
 #~ msgstr "تطبيق"
+
+#. module: ab_sales_dashboard
+#: model:ir.model.constraint,message:ab_sales_dashboard.constraint_ab_sales_dashboard_daily_collection_fact_uniq_daily_collection
+msgid ""
+"Daily collection facts must be unique per date, external store, and "
+"category."
+msgstr ""
+"يجب ألا تتكرر بيانات التحصيل اليومي لنفس التاريخ والمتجر الخارجي والفئة."
+
+#. module: ab_sales_dashboard
+#: model:ir.model.constraint,message:ab_sales_dashboard.constraint_ab_sales_dashboard_daily_item_fact_uniq_daily_item
+msgid ""
+"Daily item facts must be unique per date, external store, and external item."
+msgstr ""
+"يجب ألا تتكرر بيانات الصنف اليومية لنفس التاريخ والمتجر الخارجي والصنف "
+"الخارجي."
+
+#. module: ab_sales_dashboard
+#: model:ir.model.constraint,message:ab_sales_dashboard.constraint_ab_sales_dashboard_daily_store_fact_uniq_daily_store
+msgid "Daily store facts must be unique per date and external store."
+msgstr "يجب ألا تتكرر بيانات المتجر اليومية لنفس التاريخ والمتجر الخارجي."
+
+#. module: ab_sales_dashboard
+#: model:ir.model.constraint,message:ab_sales_dashboard.constraint_ab_sales_dashboard_daily_user_fact_uniq_daily_user
+msgid ""
+"Daily user facts must be unique per date, external store, and employee."
+msgstr ""
+"يجب ألا تتكرر بيانات المستخدم اليومية لنفس التاريخ والمتجر الخارجي والموظف."
+
+#. module: ab_sales_dashboard
+#: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_daily_user_fact__employee_eplus_id
+#: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_user_line__employee_eplus_id
+msgid "External Employee ID"
+msgstr "معرّف الموظف الخارجي"
+
+#. module: ab_sales_dashboard
+#: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_item_line__eplus_item_code
+msgid "External Item Code"
+msgstr "رمز الصنف الخارجي"
+
+#. module: ab_sales_dashboard
+#: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_daily_item_fact__item_eplus_id
+#: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_item_line__eplus_item_id
+#: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_product_sales_report__item_eplus_id
+msgid "External Item ID"
+msgstr "معرّف الصنف الخارجي"
+
+#. module: ab_sales_dashboard
+#: model:ir.model,name:ab_sales_dashboard.model_ab_sales_dashboard_service
+msgid "External Sales Dashboard Service"
+msgstr "خدمة لوحة المبيعات الخارجية"
+
+#. module: ab_sales_dashboard
+#: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_daily_collection_fact__store_eplus_id
+#: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_daily_item_fact__store_eplus_id
+#: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_daily_store_fact__store_eplus_id
+#: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_daily_user_fact__store_eplus_id
+#: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_fact_coverage__store_eplus_id
+#: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_product_sales_report__store_eplus_id
+#: model:ir.model.fields,field_description:ab_sales_dashboard.field_ab_sales_dashboard_sync_coverage__store_eplus_id
+msgid "External Store ID"
+msgstr "معرّف المتجر الخارجي"
+
+#. module: ab_sales_dashboard
+#: model:ir.model.constraint,message:ab_sales_dashboard.constraint_ab_sales_dashboard_fact_coverage_uniq_fact_coverage
+msgid "Fact coverage must be unique per date, external store, and fact type."
+msgstr ""
+"يجب ألا تتكرر تغطية البيانات لنفس التاريخ والمتجر الخارجي ونوع البيانات."
+
+#. module: ab_sales_dashboard
+#. odoo-python
+#: code:addons/ab_sales_dashboard/models/sales_dashboard_reconciliation.py:0
+msgid "No external stores are available for reconciliation."
+msgstr "لا توجد متاجر خارجية متاحة للمطابقة."
+
+#. module: ab_sales_dashboard
+#. odoo-javascript
+#: code:addons/ab_sales_dashboard/static/src/js/sales_dashboard_action.js:0
+msgid "Refresh from the external sales system"
+msgstr "تحديث من نظام المبيعات الخارجي"
+
+#. module: ab_sales_dashboard
+#. odoo-javascript
+#: code:addons/ab_sales_dashboard/static/src/js/sales_dashboard_action.js:0
+msgid ""
+"Report data unavailable for this range. Run shorter external data refreshes "
+"first to build daily facts."
+msgstr ""
+"لا تتوفر بيانات تقرير لهذه الفترة. حدّث البيانات الخارجية لفترات أقصر أولًا "
+"لتجميع البيانات اليومية."
+
+#. module: ab_sales_dashboard
+#: model:ir.model.constraint,message:ab_sales_dashboard.constraint_ab_sales_dashboard_sync_coverage_uniq_sync_coverage
+msgid "Sync coverage must be unique per date and external store."
+msgstr "يجب ألا تتكرر تغطية المزامنة لنفس التاريخ والمتجر الخارجي."
+
+#. module: ab_sales_dashboard
+#. odoo-python
+#: code:addons/ab_sales_dashboard/models/sales_dashboard_reconciliation.py:0
+#: code:addons/ab_sales_dashboard/models/sales_dashboard_snapshot.py:0
+#: code:addons/ab_sales_dashboard/models/sales_dashboard_sync_wizard.py:0
+msgid "These stores have no external reference: %s"
+msgstr "ليس لهذه المتاجر مرجع خارجي: %s"
+
+#. module: ab_sales_dashboard
+#: model:ir.module.module,description:base.module_ab_sales_dashboard
+msgid "Management sales dashboard using external sales data."
+msgstr "لوحة إدارة المبيعات باستخدام بيانات المبيعات الخارجية."
