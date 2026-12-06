@@ -1,34 +1,65 @@
 .ab_crm_dashboard {
+    --ab-ink: #172554;
+    --ab-muted: #56647d;
+    --ab-border: #d8e0ef;
+    --ab-blue: #315bea;
+    --ab-violet: #7652df;
     overflow: auto;
     height: 100%;
-    padding: 24px;
-    background: var(--o-view-background-color, #f8f9fa);
-    .ab_dashboard_header { display: flex; justify-content: space-between; gap: 16px; align-items: center; margin-block-end: 20px; flex-wrap: wrap; }
-    h1 { font-size: 24px; margin: 0; }
-    h2 { font-size: 17px; margin-block-end: 16px; }
-    .ab_dashboard_filters { display: flex; gap: 16px; flex-wrap: wrap; margin-block-end: 20px; label { min-width: 160px; } }
-    .ab_dashboard_metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-    .ab_dashboard_health { margin-block-end: 24px; }
-    .ab_dashboard_health_header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-block-end: 16px; h2 { margin-block-end: 6px; } p { margin: 0; } }
-    .ab_dashboard_health_grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; h3 { font-size: 16px; } dl { display: grid; grid-template-columns: 1fr auto; gap: 8px; } dt { font-weight: 500; } dd { margin: 0; } }
-    @media (max-width: 900px) { .ab_dashboard_health_grid { grid-template-columns: 1fr; } }
-    .ab_health_status { display: inline-block; border-radius: 4px; padding: 2px 8px; background: var(--o-gray-200, #e9ecef); color: var(--o-gray-900, #212529); }
-    .ab_health_online, .ab_health_ready { background: #d1e7dd; color: #0f5132; }
-    .ab_health_offline { background: #f8d7da; color: #842029; }
-    .ab_health_attention, .ab_health_unknown, .ab_health_unconfigured { background: #fff3cd; color: #664d03; }
-    .ab_dashboard_card { border: 1px solid var(--border-color, #dee2e6); border-radius: 12px; background: var(--o-view-background-color, white); padding: 20px; min-width: 0; }
-    .ab_metric { text-align: start; color: inherit; display: flex; flex-direction: column; gap: 12px; strong { font-size: 32px; line-height: 1.2; } &:hover { border-color: var(--primary, #71639e); } }
-    .ab_failed strong { color: var(--danger, #b42318); }
-    .ab_uncertain strong { color: #946200; }
-    .ab_dashboard_note { margin-block: 16px; }
-    .ab_dashboard_sections { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; }
+    color: var(--ab-ink);
+    background: #f1f4fa;
+    font-size: 14px;
+    scrollbar-color: #6875d8 #e9eef9;
+    *, *::before, *::after { box-sizing: border-box; }
+    .text-muted { color: var(--ab-muted) !important; }
+    h1, h2, h3 { color: inherit; font-weight: 650; }
+    h1 { font-size: clamp(28px, 3vw, 39px); margin: 0; letter-spacing: -.5px; }
+    h2 { font-size: 21px; margin-block-end: 12px; }
+    .ab_dashboard_header { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; min-height: 164px; padding: 32px #{"max(5%, 24px)"}; color: white; background: radial-gradient(ellipse at 85% 20%, #4747af 0, transparent 50%), linear-gradient(120deg, #101f43, #25366e); }
+    .ab_dashboard_brand { display: flex; align-items: center; gap: 18px; }
+    .ab_dashboard_brand_mark { display: grid; place-items: center; width: 58px; height: 58px; border: 1px solid #ffffff40; border-radius: 17px; background: linear-gradient(135deg, var(--ab-blue), var(--ab-violet)); box-shadow: 0 7px 18px #0002; font-size: 26px; }
+    .ab_dashboard_header_actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; .text-muted { color: #d1dcf4 !important; } .btn-primary { background: #ffffff15; border-color: #ffffff5c; color: white; } .btn-primary:hover { background: #ffffff25; } }
+    .ab_dashboard_content { max-width: 1440px; margin-inline: auto; padding: 28px #{"max(3%, 24px)"} 48px; }
+    .btn { border-radius: 10px; min-height: 40px; font-size: 13px; font-weight: 600; }
+    .btn-outline-primary { color: var(--ab-blue); border-color: #b3c4fb; &:hover { background: #edf1ff; } }
+    .btn-outline-secondary { color: var(--ab-ink); border-color: var(--ab-border); &:hover { background: #edf1ff; } }
+    .btn-link { color: var(--ab-blue); }
+    .ab_dashboard_filters { display: flex; align-items: end; gap: 16px; flex-wrap: wrap; margin-block-end: 24px; padding: 20px; border: 1px solid var(--ab-border); border-radius: 16px; background: white; box-shadow: 0 3px 12px #2239640a; label { flex: 1 1 160px; min-width: 0; font-size: 12px; font-weight: 600; color: var(--ab-muted); } .form-select, .form-control { margin-block-start: 8px; min-height: 42px; border-radius: 9px; border-color: var(--ab-border); color: var(--ab-ink); background-color: #f8faff; } }
+    .ab_dashboard_metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .ab_dashboard_card { border: 1px solid var(--ab-border); border-radius: 16px; background: white; padding: 22px; min-width: 0; box-shadow: 0 3px 12px #2239640a; }
+    .ab_metric { position: relative; text-align: start; color: inherit; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 178px; transition: transform 200ms, box-shadow 200ms, border-color 200ms; strong { font-size: 30px; line-height: 1.2; font-variant-numeric: tabular-nums; } &:hover { transform: translateY(-3px); border-color: #9ab1fa; box-shadow: 0 16px 36px #22396413; } }
+    .ab_metric_icon, .ab_health_icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 11px; background: #edf1ff; color: var(--ab-blue); font-size: 19px; flex-shrink: 0; }
+    .ab_metric_icon { margin-block-end: 4px; }
+    .ab_metric_label { font-size: 13px; font-weight: 600; padding-inline-end: 18px; }
+    .ab_metric_arrow { position: absolute; inset-inline-end: 22px; bottom: 24px; color: var(--ab-blue); font-size: 20px; }
+    &:dir(rtl) .ab_metric_arrow { transform: scaleX(-1); }
+    .ab_metric_active .ab_metric_icon, .ab_metric_orders .ab_metric_icon { color: var(--ab-violet); background: #f1ebff; }
+    .ab_metric_incoming .ab_metric_icon { color: #08785c; background: #ddf5eb; }
+    .ab_metric_failed .ab_metric_icon { color: #ad3048; background: #ffe9ed; }
+    .ab_metric_failed strong { color: #ad3048; }
+    .ab_metric_uncertain .ab_metric_icon { color: #946000; background: #fff1dc; }
+    .ab_metric_uncertain strong { color: #946000; }
+    .ab_dashboard_note { margin-block: 16px 28px; font-size: 12px; }
+    .ab_dashboard_health { margin-block-end: 28px; }
+    .ab_dashboard_health_header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-block-end: 16px; h2 { margin-block-end: 6px; } p { margin: 0; font-size: 13px; } }
+    .ab_dashboard_health_grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; h3 { font-size: 16px; margin-block: 14px 6px; overflow-wrap: anywhere; } dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 8px; padding-block: 16px; border-block: 1px solid #edf1f7; } dt { font-weight: 500; } dd { margin: 0; text-align: end; } p { font-size: 12px; overflow-wrap: anywhere; } }
+    .ab_health_card[data-provider="whatsapp"] .ab_health_icon { color: #08785c; background: #ddf5eb; }
+    .ab_health_card[data-provider="website"] .ab_health_icon { color: var(--ab-violet); background: #f1ebff; }
+    .ab_health_status { display: inline-block; border-radius: 20px; padding: 4px 10px; font-size: 12px; font-weight: 600; background: #edf1f7; color: var(--ab-muted); }
+    .ab_health_online, .ab_health_ready { background: #ddf5eb; color: #08785c; }
+    .ab_health_offline { background: #ffe9ed; color: #a42e46; }
+    .ab_health_attention, .ab_health_unknown, .ab_health_unconfigured { background: #fff1dc; color: #805319; }
+    .ab_dashboard_sections { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
     .ab_dashboard_chart { max-height: 320px; overflow: auto; }
-    .ab_chart_row { display: flex; align-items: center; gap: 12px; padding-block: 8px; width: 100%; border: 0; background: transparent; color: inherit; text-align: start; > span:first-child { min-width: 90px; } > span:last-child { min-width: 60px; text-align: end; } }
-    .ab_chart_track { flex: 1; background: rgba(113, 99, 158, .08); border-radius: 4px; height: 12px; overflow: hidden; }
-    .ab_chart_fill { display: block; height: 100%; background: var(--primary, #71639e); }
-    button:focus-visible { outline: 3px solid var(--primary, #71639e); outline-offset: 3px; }
+    .ab_chart_row { display: flex; align-items: center; gap: 12px; padding-block: 12px; width: 100%; border: 0; border-radius: 8px; background: transparent; color: inherit; text-align: start; font-size: 12px; > span:first-child { min-width: 76px; } > span:last-child { min-width: 48px; text-align: end; font-variant-numeric: tabular-nums; } &:hover { background: #f8faff; } }
+    .ab_chart_track { flex: 1; background: #edf1ff; border-radius: 20px; height: 10px; overflow: hidden; }
+    .ab_chart_fill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(110deg, var(--ab-blue), var(--ab-violet)); }
+    button:focus-visible { outline: 3px solid #8aa6ff; outline-offset: 3px; }
+    button:disabled { opacity: .55; cursor: not-allowed; }
+    @media (max-width: 1100px) { .ab_dashboard_health_grid { grid-template-columns: 1fr; } }
     @media (max-width: 900px) { .ab_dashboard_metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ab_dashboard_sections { grid-template-columns: 1fr; } }
-    @media (max-width: 480px) { padding: 12px; .ab_dashboard_filters label { width: 100%; } .ab_dashboard_card { padding: 14px; } }
+    @media (max-width: 480px) { .ab_dashboard_header { padding: 24px 16px; } .ab_dashboard_content { padding: 20px 12px 32px; } .ab_dashboard_filters { padding: 16px; } .ab_dashboard_filters label { flex-basis: 100%; } .ab_dashboard_card { padding: 16px; } .ab_dashboard_metrics { gap: 10px; } .ab_metric { min-height: 168px; } .ab_metric strong { font-size: 26px; } .ab_metric_arrow { inset-inline-end: 14px; bottom: 18px; } }
+    @media (prefers-reduced-motion: reduce) { .ab_metric { transition: none; &:hover { transform: none; } } }
 }
 .ab_crm_dashboard .ab_dashboard_row, .ab_dashboard_drawer .ab_dashboard_row {
     display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; padding-block: 12px;

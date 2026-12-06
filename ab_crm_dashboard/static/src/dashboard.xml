@@ -2,12 +2,13 @@
     <t t-name="ab_crm_dashboard.Overview">
         <div class="ab_crm_dashboard" t-att-aria-busy="state.loading || state.healthTesting ? 'true' : 'false'">
             <header class="ab_dashboard_header">
-                <h1>Overview</h1>
-                <div class="d-flex align-items-center gap-3">
+                <div class="ab_dashboard_brand"><span class="ab_dashboard_brand_mark" aria-hidden="true"><i class="fa fa-comments"/></span><h1>Overview</h1></div>
+                <div class="ab_dashboard_header_actions">
                     <span t-if="state.data" class="text-muted"><t t-if="state.error">Last successful update</t><t t-else="">Updated</t> <t t-esc="timestamp(state.data.updated_at)"/></span>
-                    <button class="btn btn-primary" t-on-click="refresh" t-att-disabled="state.loading">Refresh</button>
+                    <button class="btn btn-primary" t-on-click="refresh" t-att-disabled="state.loading"><i class="fa fa-refresh" aria-hidden="true"/> Refresh</button>
                 </div>
             </header>
+            <div class="ab_dashboard_content">
             <div class="ab_dashboard_filters">
                 <label>Date range<select class="form-select" t-att-value="state.filters.range" t-on-change="ev => this.changeFilter('range', ev)"><option value="1">Today</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="custom">Custom</option></select></label>
                 <t t-if="state.filters.range === 'custom'">
@@ -20,6 +21,12 @@
             <div t-if="state.error" class="alert alert-warning" role="alert">Could not refresh the overview. Previous results may be out of date. <button class="btn btn-link" t-on-click="refresh" t-att-disabled="state.loading">Retry</button></div>
             <p t-if="state.loading" role="status">Loading overview…</p>
             <t t-if="state.data">
+                <section class="ab_dashboard_metrics" aria-label="Overview metrics">
+                    <button t-foreach="metricKeys" t-as="metric" t-key="metric" t-att-class="'ab_dashboard_card ab_metric ab_metric_' + metric" t-on-click="() => this.details(metric)">
+                        <span class="ab_metric_icon" aria-hidden="true"><i t-att-class="'fa ' + metricIcons[metric]"/></span><strong t-esc="state.data.metrics[metric]"/><span class="ab_metric_label" t-esc="labels[metric]"/><i class="fa fa-angle-right ab_metric_arrow" aria-hidden="true"/>
+                    </button>
+                </section>
+                <p class="text-muted ab_dashboard_note">Outgoing counts do not confirm delivery. Delivery issues show current state regardless of date range.</p>
                 <section class="ab_dashboard_health" aria-label="Channel connections">
                     <div class="ab_dashboard_health_header">
                         <div><h2>Channel connections</h2><p class="text-muted">Checked automatically every 15 minutes. Tests do not send customer messages.</p></div>
@@ -28,8 +35,8 @@
                     <p t-if="state.healthError" class="alert alert-warning" role="alert">Could not test connections. Previous results may be out of date.</p>
                     <p t-if="!state.data.channel_health?.accounts.length" class="text-muted">No messaging accounts in this selection.</p>
                     <div class="ab_dashboard_health_grid">
-                        <article t-foreach="state.data.channel_health?.accounts || []" t-as="account" t-key="account.id" class="ab_dashboard_card">
-                            <h3 t-esc="account.name"/><p class="text-muted"><t t-esc="providerLabel(account.provider)"/> · <t t-esc="account.branch"/></p>
+                        <article t-foreach="state.data.channel_health?.accounts || []" t-as="account" t-key="account.id" class="ab_dashboard_card ab_health_card" t-att-data-provider="account.provider">
+                            <span class="ab_health_icon" aria-hidden="true"><i t-att-class="'fa ' + (account.provider === 'telegram' ? 'fa-telegram' : account.provider === 'whatsapp' ? 'fa-whatsapp' : 'fa-globe')"/></span><h3 t-esc="account.name"/><p class="text-muted"><t t-esc="providerLabel(account.provider)"/> · <t t-esc="account.branch"/></p>
                             <dl>
                                 <dt>Connection</dt><dd><span t-att-class="'ab_health_status ab_health_' + account.connection" t-esc="healthLabel(account.connection)"/></dd>
                                 <dt>Sending</dt><dd><span t-att-class="'ab_health_status ab_health_' + account.sending" t-esc="healthLabel(account.sending)"/></dd>
@@ -41,12 +48,6 @@
                     </div>
                     <p class="text-muted mt-2">Ready means the channel worker is healthy and enabled. It does not confirm delivery or external webhook reachability.</p>
                 </section>
-                <section class="ab_dashboard_metrics" aria-label="Overview metrics">
-                    <button t-foreach="metricKeys" t-as="metric" t-key="metric" t-att-class="'ab_dashboard_card ab_metric ' + (metric === 'failed' ? 'ab_failed' : metric === 'uncertain' ? 'ab_uncertain' : '')" t-on-click="() => this.details(metric)">
-                        <span t-esc="labels[metric]"/><strong t-esc="state.data.metrics[metric]"/>
-                    </button>
-                </section>
-                <p class="text-muted ab_dashboard_note">Outgoing counts do not confirm delivery. Delivery issues show current state regardless of date range.</p>
                 <div class="ab_dashboard_sections">
                     <section class="ab_dashboard_card"><h2>Message activity over time</h2>
                         <p class="text-muted">Incoming and outgoing messages by local calendar day.</p>
@@ -78,6 +79,7 @@
                     </section>
                 </div>
             </t>
+            </div>
         </div>
     </t>
     <t t-name="ab_crm_dashboard.Details">

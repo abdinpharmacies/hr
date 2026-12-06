@@ -74,6 +74,8 @@ export class Dashboard extends Component {
         this.action = useService("action");
         this.dialog = useService("dialog");
         this.labels = metricLabels();
+        this.metricIcons = { active: "fa-comments", incoming: "fa-arrow-circle-down", outgoing: "fa-paper-plane",
+            orders: "fa-shopping-bag", failed: "fa-exclamation-circle", uncertain: "fa-clock-o" };
         this.state = useState({ filters: { range: "7", branch_id: false, channel_id: false }, data: null,
             loading: false, error: false, healthTesting: false, healthError: false });
         this.generation = 0;
