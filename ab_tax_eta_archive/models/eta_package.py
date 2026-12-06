@@ -147,10 +147,17 @@ class EtaPackageSync(models.Model):
         end = cairo.localize(datetime.combine(self.report_date + timedelta(days=1),
                                               day_time.min)).astimezone(timezone.utc) - timedelta(milliseconds=1)
         packages = self.env['ab_tax_eta_archive_package']
-        parts = packages.search([('sync_id', '=', self.id)])
+        latest = packages.search([('sync_id', '=', self.id)], order='retrieval_round desc', limit=1)
+        round_no = latest.retrieval_round or 1
+        if latest and self.state == 'done':
+            # Reconcile this day against fresh ETA data while retaining earlier
+            # package payloads and archived UUIDs for audit.
+            round_no += 1
+        parts = packages.search([('sync_id', '=', self.id), ('retrieval_round', '=', round_no)])
         if not parts:
             packages.create({'sync_id': self.id, 'start_at': start.replace(tzinfo=None),
-                             'end_at': end.replace(tzinfo=None), 'full_details': True})
+                             'end_at': end.replace(tzinfo=None), 'full_details': True,
+                             'retrieval_round': round_no})
             return None
         part = parts.filtered(lambda row: row.state != 'split' and not row.imported).sorted(
             'start_at', reverse=True)[:1]
@@ -223,7 +230,8 @@ class EtaPackageSync(models.Model):
             except EtaSearchLimit:
                 first, second = split_interval(part.start_at, part.end_at)
                 packages.create([{'sync_id': self.id, 'start_at': left, 'end_at': right,
-                                  'full_details': True} for left, right in (first, second)])
+                                  'full_details': True, 'retrieval_round': round_no}
+                                 for left, right in (first, second)])
                 part.state = 'split'
             except EtaSearchNoResult:
                 part.write({'state': 'done', 'imported': True, 'item_count': 0})

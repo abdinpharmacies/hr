@@ -1,5 +1,13 @@
 Current changes before commit:
 
+- Continue other receipt windows while an unstable window waits for retry. Finish only after every window through the next Cairo midnight is covered.
+- Recheck the full recent search period daily and request fresh packages on scheduled historical rechecks, retaining earlier package rounds.
+
+Files changed: __manifest__.py, models/eta_retrieval.py, models/eta_package.py, models/eta_sync.py, changelog.d.
+
+205fdc1c - yahyazakaria22 - 2026-12-06
+fix: recover narrow ETA receipt searches using the enclosing hour
+
 - Recover a narrow receipt search that returns a timestamp outside its boundary seconds. Verify the enclosing query and save only receipts within the original window.
 
 Files changed: __manifest__.py, models/eta_retrieval.py, changelog.d.

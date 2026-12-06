@@ -83,7 +83,8 @@ class EtaRetrieval(models.Model):
                 (fields.Domain('error_message', '=', False) | fields.Domain('last_run_at', '=', False) |
                  fields.Domain('last_run_at', '<=', now - timedelta(minutes=5))) &
                 (fields.Domain('state', '!=', 'done') | fields.Domain('last_run_at', '=', False) |
-                 (fields.Domain('report_date', '>=', today - timedelta(days=14)) &
+                 (fields.Domain('report_date', '>=', today - timedelta(
+                     days=ETA_RECEIPT_SEARCH_DAYS if kind == 'receipt' else 14)) &
                   fields.Domain('last_run_at', '<', day_bounds(today)[0].replace(tzinfo=None))) |
                  fields.Domain('last_run_at', '<', now - timedelta(days=30))))
             order = 'last_run_at asc NULLS FIRST, report_date, config_id, direction'
@@ -292,23 +293,23 @@ class EtaRetrieval(models.Model):
     def _repartition_receipt_window(self, checkpoint, left, right, message, observed_total=None):
         """Retain saved rows and the abandoned page checkpoint; replay child ranges."""
         win = checkpoint['windows'][0]
-        if win.get('replay_unit'):
-            # Pagination belongs to the wider query. Start it afresh after
-            # backoff instead of splitting the logical interval again.
-            checkpoint['windows'][0] = {'start': win['start'], 'end': win['end'],
-                                        'replay_unit': win['replay_unit']}
+        if win.get('replay_unit') or (right - left < TICK and
+                                      (win.get('page', 1) > 1 or len(checkpoint['windows']) > 1)):
+            windows = checkpoint['windows']
+            retry = {key: win[key] for key in ('start', 'end', 'replay_unit') if key in win}
+            due = fields.Datetime.now() + timedelta(minutes=5)
+            if len(windows) > 1:
+                retry['retry_after'] = fields.Datetime.to_string(due)
+                checkpoint.setdefault('last_window_end', max(w['end'] for w in windows))
+            windows.pop(0)
+            windows.append(retry)
+            windows.sort(key=lambda w: w.get('retry_after', ''))
             self.write({'checkpoint': checkpoint, 'last_error': message,
-                        'next_attempt_at': fields.Datetime.now() + timedelta(minutes=5)})
+                        'next_receipt_window_at': datetime.fromisoformat(
+                            windows[0]['start'].replace('Z', '+00:00')).replace(tzinfo=None),
+                        'next_attempt_at': windows[0].get('retry_after') if len(windows) > 1 else due})
             return
         if right - left < TICK:
-            win = checkpoint['windows'][0]
-            if win.get('page', 1) > 1:
-                # Saved UUIDs remain archived. A stale page-two count can never
-                # recover by comparing the same page to the old total again.
-                checkpoint['windows'][0] = {'start': win['start'], 'end': win['end']}
-                self.write({'checkpoint': checkpoint, 'last_error': message,
-                            'next_attempt_at': fields.Datetime.now() + timedelta(minutes=5)})
-                return
             raise ValidationError(_(
                 'ETA receipt results remain inconsistent within one millisecond. Retry this retrieval after ETA stabilizes.'))
         windows = checkpoint['windows']
@@ -365,6 +366,10 @@ class EtaRetrieval(models.Model):
         if not windows:
             return (self.item_count, set()) if covered >= full_end else None
         win = windows[0]
+        retry_after = win.pop('retry_after', None)
+        if retry_after and fields.Datetime.to_datetime(retry_after) > fields.Datetime.now():
+            self.next_attempt_at = retry_after
+            return None
         left = datetime.fromisoformat(win['start'].replace('Z', '+00:00'))
         right = datetime.fromisoformat(win['end'].replace('Z', '+00:00'))
         # A changed safety setting must never allow an old checkpoint past cutoff.
@@ -553,19 +558,25 @@ class EtaRetrieval(models.Model):
         if finished:
             if self.kind == 'receipt':
                 self._record_receipt_segment_done(left, right, win['count'] - win['spill'], False, False)
-            checkpoint['covered_until'] = api_stamp(right + TICK)
             windows.pop(0)
+            covered_end = right + TICK
+            if checkpoint.get('last_window_end'):
+                covered_end = datetime.fromisoformat(
+                    checkpoint['last_window_end'].replace('Z', '+00:00')) + TICK
+            checkpoint['covered_until'] = min(w['start'] for w in windows) if windows else api_stamp(covered_end)
+            if not windows:
+                checkpoint.pop('last_window_end', None)
         if self.kind == 'receipt':
             self.next_receipt_window_at = (
                 datetime.fromisoformat(windows[0]['start'].replace('Z', '+00:00'))
-                if windows else right + TICK).replace(tzinfo=None)
+                if windows else covered_end).replace(tzinfo=None)
         self.write({'checkpoint': checkpoint, 'item_count': self._saved_submission_count()})
         _logger.info('ETA page saved config=%s kind=%s direction=%s day=%s window=%s/%s '
                      'page=%s rows=%s saved=%s finished=%s elapsed=%.3fs', self.config_id.id, self.kind,
                      self.direction, self.report_date, win['start'], win['end'],
                      win['page'] - 1, len(page), self.item_count, finished,
                      time.monotonic() - page_started)
-        if not windows and right + TICK >= full_end:
+        if not windows and covered_end >= full_end:
             # A later explicit retry starts a fresh idempotent reconciliation.
             self.checkpoint = False
             return self.item_count, set()

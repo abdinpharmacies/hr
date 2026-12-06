@@ -373,6 +373,30 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertTrue(first['end'].endswith('.999Z'))
         self.assertEqual((first['start'], second['end']), (left, right))
 
+    def test_early_replay_cooldown_allows_late_receipts_before_closing_day(self):
+        run = self.run_day('receipt')
+        start, end = day_bounds(run.report_date)
+        split = start + timedelta(hours=2, minutes=3)
+        run.checkpoint = {'covered_until': api_stamp(start), 'windows': [
+            {'start': api_stamp(start), 'end': api_stamp(split - TICK), 'page': 2,
+             'total': 200, 'count': 100, 'replay_unit': 'hour'},
+            {'start': api_stamp(split), 'end': api_stamp(end - TICK)}]}
+        last = self.item(run, 'late', api_stamp(end - TICK))
+        first = self.item(run, 'early', api_stamp(start))
+        with patch.object(type(run), '_request', side_effect=[
+                self.receipt_page([], 199), self.receipt_page([last], 1),
+                self.receipt_page([first], 1)]) as request:
+            self.assertTrue(run._attempt())
+            self.assertFalse(run.next_attempt_at)
+            self.assertTrue(run._attempt())
+            self.assertEqual((run.state, run.item_count), ('partial', 1))
+            self.assertEqual(run.checkpoint['covered_until'], api_stamp(start))
+            due = fields.Datetime.to_datetime(run.checkpoint['windows'][0]['retry_after'])
+            with patch.object(fields.Datetime, 'now', return_value=due + timedelta(seconds=1)):
+                self.assertTrue(run._attempt())
+            self.assertEqual(request.call_count, 3)
+        self.assertEqual((run.state, run.item_count), ('done', 2))
+
     def test_last_fifteen_sent_receipt_days_recover_existing_page_two_checkpoints(self):
         model = self.env['ab_tax_eta_archive_receipt']
         for age in range(1, 16):
@@ -505,6 +529,21 @@ class EtaArchiveTests(unittest.TestCase):
         run._attempt()
         self.assertEqual(run.state,'done')
         self.assertEqual(run.item_count,201)
+
+    def test_completed_historical_day_requests_fresh_package_round(self):
+        run = self.run_day('receipt', age=45)
+        run._attempt()
+        original = run.package_ids
+        original.write({'imported': True, 'state': 'done', 'payload_json': '[]'})
+        run._attempt()
+        self.assertEqual(run.state, 'done')
+        self.assertTrue(run._attempt())
+        self.assertEqual(run.state, 'partial')
+        fresh = run.package_ids - original
+        self.assertEqual((fresh.retrieval_round, fresh.start_at, fresh.end_at),
+                         (2, original.start_at, original.end_at))
+        self.assertEqual(original.payload_json, '[]')
+        self.assertFalse(fresh.imported)
 
     def test_package_split_and_end_not_extended(self):
         from odoo.addons.ab_tax_eta_archive.models.eta_sync import EtaSearchLimit

@@ -416,13 +416,14 @@ class EtaReceiptPackage(models.Model):
     start_at = fields.Datetime(required=True)
     end_at = fields.Datetime(required=True)
     package_id = fields.Char(readonly=True)
+    retrieval_round = fields.Integer(default=1, required=True, readonly=True)
     state = fields.Selection([('pending', 'Pending'), ('split', 'Split'), ('done', 'Done')],
                              required=True, default='pending')
     item_count = fields.Integer(readonly=True)
     payload_json = fields.Text(readonly=True, groups='ab_tax_eta_archive.group_eta_manager')
 
     _unique_window = models.Constraint(
-        'UNIQUE(sync_id, start_at, end_at)',
+        'UNIQUE(sync_id, retrieval_round, start_at, end_at)',
         'Only one ETA package request is allowed per time window.')
 
 
