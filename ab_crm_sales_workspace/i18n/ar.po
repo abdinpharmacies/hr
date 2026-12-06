@@ -137,6 +137,7 @@ msgstr "لا يمكن حذف سجلات التدقيق."
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_pos_handoff__branch_id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_workspace_change__branch_id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_workspace_summary__branch_id
+#: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.saved_reply_search
 msgid "Branch"
 msgstr "الفرع"
 
@@ -254,6 +255,7 @@ msgstr "مغلق"
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_pos_handoff__company_id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_workspace_change__company_id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_workspace_summary__company_id
+#: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.saved_reply_search
 msgid "Company"
 msgstr "الشركة"
 
@@ -2076,6 +2078,7 @@ msgstr "تعديلات غير محفوظة"
 #. module: ab_crm_sales_workspace
 #. odoo-javascript
 #: code:addons/ab_crm_sales_workspace/static/src/templates.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.saved_reply_form
 msgid "Use {{customer}} and {{phone}} placeholders"
 msgstr "استخدم المتغيرين {{customer}} و{{phone}}"
 
@@ -2820,6 +2823,8 @@ msgstr "نتائج أقدم"
 #: code:addons/ab_crm_sales_workspace/static/src/templates.xml:0
 #: code:addons/ab_crm_sales_workspace/static/src/templates.js:0
 #: code:addons/ab_crm_sales_workspace/static/src/workspace.xml:0
+#: model:ir.actions.act_window,name:ab_crm_sales_workspace.action_saved_replies
+#: model:ir.ui.menu,name:ab_crm_sales_workspace.menu_saved_replies
 msgid "Saved replies"
 msgstr "الردود المحفوظة"
 
@@ -3524,6 +3529,7 @@ msgstr "استيراد تاريخي · غير موثّق"
 
 #. module: ab_crm_sales_workspace
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_saved_reply__language_code
+#: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.saved_reply_search
 msgid "Language"
 msgstr "اللغة"
 
@@ -4151,6 +4157,8 @@ msgstr "أرشفة المحادثات المحددة"
 #. odoo-javascript
 #: code:addons/ab_crm_sales_workspace/static/src/chat_controls.xml:0
 #: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_website_target_preference__archived
+#: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.saved_reply_form
+#: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.saved_reply_search
 msgid "Archived"
 msgstr "المؤرشفة"
 
@@ -4376,3 +4384,8 @@ msgstr "اختر موظفًا مخولًا لإدارة علاقات العمل�
 #: code:addons/ab_crm_sales_workspace/models/pos_handoff.py:0
 msgid "Select a store before looking up a customer."
 msgstr "اختر فرعًا قبل البحث عن عميل."
+
+#. module: ab_crm_sales_workspace
+#: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.saved_reply_form
+msgid "en or ar"
+msgstr "en أو ar"

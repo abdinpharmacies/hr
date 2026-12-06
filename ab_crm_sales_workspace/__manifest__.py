@@ -1,6 +1,6 @@
 {
     'name': 'Sales Chatter',
-    'version': '19.0.1.44.18',
+    'version': '19.0.1.44.19',
     'license': 'LGPL-3',
     'category': 'Sales',
     'author': 'Abdin Pharmacies',
@@ -25,6 +25,7 @@
         'security/record_rules.xml',
         'security/ir.model.access.csv',
         'views/views.xml',
+        'views/saved_reply.xml',
         'views/telegram_setup.xml',
         'views/branch_location.xml',
         'data/read_index_cron.xml',

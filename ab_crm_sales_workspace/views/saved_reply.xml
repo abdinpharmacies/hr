@@ -1,0 +1,63 @@
+<odoo>
+    <record id="saved_reply_list" model="ir.ui.view">
+        <field name="name">ab_crm_saved_reply.list</field>
+        <field name="model">ab_crm_saved_reply</field>
+        <field name="arch" type="xml">
+            <list delete="0" default_order="name">
+                <field name="name"/>
+                <field name="language_code"/>
+                <field name="branch_id"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="active" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="saved_reply_form" model="ir.ui.view">
+        <field name="name">ab_crm_saved_reply.form</field>
+        <field name="model">ab_crm_saved_reply</field>
+        <field name="arch" type="xml">
+            <form delete="0">
+                <sheet>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="language_code" placeholder="en or ar"/>
+                            <field name="active" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="company_id"/>
+                            <field name="branch_id" domain="[('company_id', '=', company_id)]" options="{'no_create': True}"/>
+                        </group>
+                    </group>
+                    <field name="body" placeholder="Use {{customer}} and {{phone}} placeholders"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="saved_reply_search" model="ir.ui.view">
+        <field name="name">ab_crm_saved_reply.search</field>
+        <field name="model">ab_crm_saved_reply</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" filter_domain="['|', ('name', 'ilike', self), ('body', 'ilike', self)]"/>
+                <field name="branch_id"/>
+                <field name="language_code"/>
+                <separator/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+                <group>
+                    <filter name="group_branch" string="Branch" context="{'group_by': 'branch_id'}"/>
+                    <filter name="group_language" string="Language" context="{'group_by': 'language_code'}"/>
+                    <filter name="group_company" string="Company" context="{'group_by': 'company_id'}" groups="base.group_multi_company"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="action_saved_replies" model="ir.actions.act_window">
+        <field name="name">Saved replies</field>
+        <field name="res_model">ab_crm_saved_reply</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="saved_reply_search"/>
+    </record>
+    <menuitem id="menu_saved_replies" name="Saved replies" parent="ab_crm_core.menu_ab_crm_conversation" action="action_saved_replies" sequence="30" groups="ab_crm_core.group_manager,base.group_system"/>
+</odoo>
