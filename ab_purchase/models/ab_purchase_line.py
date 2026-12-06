@@ -29,13 +29,13 @@ class AbdinPurchaseDetails(models.Model):
     header_status = fields.Selection(related='header_id.status')
 
     # eplus fields
-    eplus_serial = fields.Integer(index=True, readonly=True)
-    eplus_serial_header = fields.Integer(related='header_id.eplus_serial', string='ePlus Serial Header')
+    eplus_serial = fields.Integer(string="External Reference", index=True, readonly=True)
+    eplus_serial_header = fields.Integer(related='header_id.eplus_serial', string='External Header Reference')
 
     last_update_date = fields.Datetime(index=True, readonly=True)
 
     disc_tax_no_effect_value = fields.Float(default=0.0)
-    _ab_purchase_line_eplus_serial_unique = models.Constraint('unique(eplus_serial)', 'ePlus Serial CAN NOT BE DUPLICATED!')
+    _ab_purchase_line_eplus_serial_unique = models.Constraint('unique(eplus_serial)', 'The external reference must be unique.')
 
     purchase_unit_category_id = fields.Many2one(related='product_id.uom_category_id')
 

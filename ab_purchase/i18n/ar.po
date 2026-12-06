@@ -311,3 +311,89 @@ msgid ""
 "Set a positive conversion factor for %(unit)s on %(product)s before "
 "purchasing."
 msgstr "حدّد معامل تحويل موجبًا للوحدة %(unit)s للصنف %(product)s قبل الشراء."
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__eplus_serial_calc
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__eplus_serial_calc
+msgid "Calculated External Reference"
+msgstr "المرجع الخارجي المحسوب"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__eplus_g_header_serial
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__eplus_g_header_serial
+msgid "External Goods Notice Header Reference"
+msgstr "مرجع رأس إشعار البضاعة الخارجي"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__eplus_serial_g_return
+msgid "External Goods Return Reference"
+msgstr "مرجع مرتجع البضاعة الخارجي"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__eplus_serial_header
+msgid "External Header Reference"
+msgstr "مرجع رأس المستند الخارجي"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__eplus_total_disc_on_inv
+msgid "External Invoice Discount Total"
+msgstr "إجمالي خصم الفاتورة في النظام الخارجي"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_je_header__je_eplus_serial
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_je_line__je_eplus_serial
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_recon_header__je_eplus_serial
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__je_eplus_serial
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__je_eplus_serial
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__je_eplus_serial
+msgid "External Journal Entry Reference"
+msgstr "مرجع القيد المحاسبي الخارجي"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__pur_eplus_serial
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__pur_eplus_serial
+msgid "External Purchase Reference"
+msgstr "مرجع الشراء الخارجي"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_je_line_qry__eplus_serial
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__eplus_serial
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__eplus_serial
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__eplus_serial
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_claim__find_by__eplus_serial
+msgid "External Reference"
+msgstr "المرجع الخارجي"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__eplus_serial_search
+msgid "External Reference Search"
+msgstr "البحث بالمرجع الخارجي"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_purchase_claim.py:0
+msgid "External reference %(ref)s belongs to claim %(claim)s."
+msgstr "المرجع الخارجي %(ref)s مرتبط بالمطالبة %(claim)s."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_purchase_claim.py:0
+msgid ""
+"External reference %(ref)s does not belong to this supplier: %(supplier)s."
+msgstr "المرجع الخارجي %(ref)s لا يخص هذا المورد: %(supplier)s."
+
+#. module: ab_purchase
+#: model:ir.model.constraint,message:ab_purchase.constraint_ab_purchase_notice_line_eplus_serial_g_return_unique
+msgid "The external goods notice reference must be unique."
+msgstr "يجب أن يكون المرجع الخارجي لإشعار البضاعة فريدًا."
+
+#. module: ab_purchase
+#: model:ir.model.constraint,message:ab_purchase.constraint_ab_purchase_notice_line_eplus_serial_unique
+msgid "The external notice reference must be unique."
+msgstr "يجب أن يكون المرجع الخارجي للإشعار فريدًا."
+
+#. module: ab_purchase
+#: model:ir.model.constraint,message:ab_purchase.constraint_ab_purchase_header_ab_purchase_header_eplus_serial_unique
+#: model:ir.model.constraint,message:ab_purchase.constraint_ab_purchase_line_ab_purchase_line_eplus_serial_unique
+msgid "The external reference must be unique."
+msgstr "يجب أن يكون المرجع الخارجي فريدًا."

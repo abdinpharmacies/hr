@@ -6,7 +6,7 @@ class AbAccountingJeHeader(models.Model):
     _name = 'ab_accounting_je_header'
     _inherit = ['ab_accounting_je_header']
 
-    je_eplus_serial = fields.Integer(compute='_compute_pur_eplus_serial',
+    je_eplus_serial = fields.Integer(string="External Journal Entry Reference", compute='_compute_pur_eplus_serial',
                                      search='_search_pur_eplus_serial',
                                      compute_sudo=True)
 
@@ -41,7 +41,7 @@ class AbAccountingJeLine(models.Model):
     _name = 'ab_accounting_je_line'
     _inherit = ['ab_accounting_je_line', 'abdin_et.extra_tools']
 
-    je_eplus_serial = fields.Integer(related='header_id.je_eplus_serial')
+    je_eplus_serial = fields.Integer(string="External Journal Entry Reference", related='header_id.je_eplus_serial')
     auto_link_claim = fields.Boolean(default=True)
     claim_id = fields.Many2one('ab_purchase_claim', index=True, readonly=True)
 
@@ -144,5 +144,5 @@ class AbAccountingJeLineQry(models.Model):
     _name = 'ab_accounting_je_line_qry'
     _inherit = 'ab_accounting_je_line_qry'
 
-    eplus_serial = fields.Integer(related='header_id.je_eplus_serial')
+    eplus_serial = fields.Integer(string="External Reference", related='header_id.je_eplus_serial')
     claim_id = fields.Many2one(related='je_line_id.claim_id')

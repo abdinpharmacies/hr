@@ -114,9 +114,9 @@ class AbdinPurchaseHeader(models.Model):
     line_ids = fields.One2many(comodel_name="ab_purchase_line", inverse_name="header_id", required=True)
 
     # eplus fields
-    eplus_serial = fields.Integer(index=True, readonly=True)
+    eplus_serial = fields.Integer(string="External Reference", index=True, readonly=True)
 
-    eplus_total_disc_on_inv = fields.Float(digits=(10, 2), default=0, readonly=True)
+    eplus_total_disc_on_inv = fields.Float(string="External Invoice Discount Total", digits=(10, 2), default=0, readonly=True)
 
     last_update_date = fields.Datetime(index=True, readonly=True)
 
@@ -131,7 +131,7 @@ class AbdinPurchaseHeader(models.Model):
             rec.total_extra_discount = (sum(rec.line_ids.mapped('disc_tax_no_effect_value'))
                                         + rec.eplus_total_disc_on_inv)
 
-    _ab_purchase_header_eplus_serial_unique = models.Constraint('unique(eplus_serial)', 'ePlus Serial CAN NOT BE DUPLICATED!')
+    _ab_purchase_header_eplus_serial_unique = models.Constraint('unique(eplus_serial)', 'The external reference must be unique.')
 
     @api.constrains("doc_code")
     def constrains_ab_purchase_header(self):

@@ -21,9 +21,9 @@ class PurchaseNoticeHeader(models.Model):
     purchase_header_id = fields.Many2one('ab_purchase_header', string='Invoice')
     pur_eplus_serial = fields.Integer(
         related='purchase_header_id.eplus_serial',
-        string='Pur ePlus Serial'
+        string='External Purchase Reference'
     )
-    eplus_serial_calc = fields.Integer(
+    eplus_serial_calc = fields.Integer(string="Calculated External Reference",
         compute='_compute_eplus_serial_calc',
         search='_search_eplus_serial_calc',
     )
@@ -34,7 +34,7 @@ class PurchaseNoticeHeader(models.Model):
     doc_date = fields.Date(default=lambda self: datetime.date.today())
     doc_code = fields.Char(required=True, default='0000000000')
     invoice_number = fields.Char(related='purchase_header_id.doc_code', string='Invoice Number')
-    eplus_g_header_serial = fields.Integer()
+    eplus_g_header_serial = fields.Integer(string="External Goods Notice Header Reference")
     # @todo: activate 'Debit Notice'
     #    1. only on invoice(s)
     #    2. show all product_source_lines of invoice(s)

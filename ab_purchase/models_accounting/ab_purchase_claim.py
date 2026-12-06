@@ -60,7 +60,7 @@ class SupplierClaim(models.Model):
     find_by = fields.Selection(
         selection=[
             ('doc_code_and_value', 'Document Code And Value'),
-            ('eplus_serial', 'e-Plus Serial'),
+            ('eplus_serial', 'External Reference'),
         ], default='doc_code_and_value')
 
     excel_text = fields.Text()
@@ -87,7 +87,7 @@ class SupplierClaim(models.Model):
     user_id = fields.Many2one('res.users', readonly=True, default=lambda self: self.env.user.id)
     invoice_number_search = fields.Char(compute='_compute_invoice_number_search',
                                         search='_search_invoice_number_search')
-    eplus_serial_search = fields.Char(compute='_compute_eplus_serial_search',
+    eplus_serial_search = fields.Char(string="External Reference Search", compute='_compute_eplus_serial_search',
                                       search='_search_eplus_serial_search')
 
     def _compute_invoice_number_search(self):
@@ -243,10 +243,10 @@ class SupplierClaim(models.Model):
         err_list = []
         for line in je_lines:
             if line.claim_id and line.claim_id.id != self.id:
-                err = f"e-Plus Serial: {line.je_eplus_serial} - In other Claims {line.claim_id.description}"
+                err = _("External reference %(ref)s belongs to claim %(claim)s.", ref=line.je_eplus_serial, claim=line.claim_id.description)
                 err_list.append(err)
             if line.costcenter_id.id != self.costcenter_id.id:
-                err = f"e-Plus Serial: {line.je_eplus_serial} - Not for this Supplier {line.costcenter_id.name}"
+                err = _("External reference %(ref)s does not belong to this supplier: %(supplier)s.", ref=line.je_eplus_serial, supplier=line.costcenter_id.name)
                 err_list.append(err)
         if err_list:
             raise ValidationError(_("INVOICES HAVE ERRORS.\n" + "\n".join(err_list)))

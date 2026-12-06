@@ -34,9 +34,9 @@ class PurchaseNoticeLine(models.Model):
     source_id_domain = fields.Char(compute='_compute_source_id_domain')
 
     # eplus fields
-    eplus_serial = fields.Integer(index=True, readonly=True)
+    eplus_serial = fields.Integer(string="External Reference", index=True, readonly=True)
 
-    eplus_serial_g_return = fields.Integer(index=True, readonly=True)
+    eplus_serial_g_return = fields.Integer(string="External Goods Return Reference", index=True, readonly=True)
 
     last_update_date = fields.Datetime(index=True, readonly=True)
 
@@ -45,19 +45,19 @@ class PurchaseNoticeLine(models.Model):
     costcenter_id = fields.Many2one(related='supplier_id.costcenter_id')
     je_header_id = fields.Many2one(related='header_id.je_header_id')
     doc_code = fields.Char(related='header_id.doc_code')
-    eplus_g_header_serial = fields.Integer(related='header_id.eplus_g_header_serial')
-    eplus_serial_calc = fields.Integer(related='header_id.eplus_serial_calc')
+    eplus_g_header_serial = fields.Integer(string="External Goods Notice Header Reference", related='header_id.eplus_g_header_serial')
+    eplus_serial_calc = fields.Integer(string="Calculated External Reference", related='header_id.eplus_serial_calc')
     je_line_ids = fields.One2many(related='header_id.line_ids')
     related_claim_id = fields.Many2one(related='header_id.related_claim_id')
     purchase_header_id = fields.Many2one(related='header_id.purchase_header_id')
     invoice_number = fields.Char(related='purchase_header_id.doc_code', string='Invoice Number')
     pur_eplus_serial = fields.Integer(
         related='purchase_header_id.eplus_serial',
-        string='Pur ePlus Serial'
+        string='External Purchase Reference'
     )
 
-    _eplus_serial_unique = models.Constraint('unique(eplus_serial)', 'ePlus Serial For Notice CAN NOT BE DUPLICATED!')
-    _eplus_serial_g_return_unique = models.Constraint('unique(eplus_serial_g_return)', 'ePlus Serial For G.Notice CAN NOT BE DUPLICATED!')
+    _eplus_serial_unique = models.Constraint('unique(eplus_serial)', 'The external notice reference must be unique.')
+    _eplus_serial_g_return_unique = models.Constraint('unique(eplus_serial_g_return)', 'The external goods notice reference must be unique.')
 
     def _get_source_id_domain(self):
         pending = self.env['ab_product_source_pending'].search([])
