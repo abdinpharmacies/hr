@@ -56,7 +56,14 @@ export class AllocationDialog extends Component {
             default: return this.props.refund ? _t('Refund fully allocated') : _t('Paid in full');
         }
     }
-    move(ev) {
+    onAmountKeyDown(ev) {
+        if (ev.isComposing || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return;
+        if (ev.key === 'Enter') {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (!ev.repeat) this.save();
+            return;
+        }
         if (!['ArrowDown','ArrowUp'].includes(ev.key)) return;
         ev.preventDefault();
         const inputs = [...this.accounts.el.querySelectorAll('input')];
@@ -64,8 +71,10 @@ export class AllocationDialog extends Component {
         inputs[next]?.focus();
     }
     save() {
-        if (!this.tender.allocations) return;
-        this.props.finish(this.tender.allocations);
+        const {allocations} = this.tender;
+        if (this.submitted || !allocations) return;
+        this.submitted = true;
+        this.props.finish(allocations);
         this.props.close();
     }
 }

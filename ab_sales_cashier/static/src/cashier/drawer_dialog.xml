@@ -13,7 +13,7 @@
                     <strong dir="ltr" t-esc="result.difference === undefined ? '—' : (result.difference > 0 ? '+' : '') + (result.difference / 100).toFixed(2)"/>
                 </div>
             </div>
-            <div class="ab_accounts" t-ref="accounts" t-on-keydown="move">
+            <div class="ab_accounts" t-ref="accounts" t-on-keydown="onAmountKeyDown">
                 <div class="ab_account_row ab_column_heads">
                     <span>Payment account</span><span>Balance</span>
                     <span t-if="props.refund">Amount to refund</span><span t-else="">Amount received</span>

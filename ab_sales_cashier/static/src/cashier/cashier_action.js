@@ -1218,7 +1218,7 @@ class AbSalesCashierAction extends Component {
         }
         if (key === "Enter") {
             ev.preventDefault();
-            this.openHighlightedInvoice();
+            if (!ev.repeat) this.openHighlightedInvoice();
             return;
         }
         if (key === "F10") {
