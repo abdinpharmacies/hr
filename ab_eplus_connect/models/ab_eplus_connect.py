@@ -73,7 +73,7 @@ _logger = logging.getLogger(__name__)
 
 class EPlusConnect(models.AbstractModel):
     _name = 'ab_eplus_connect'
-    _description = 'ab_eplus_connect'
+    _description = 'External Sales Database Connector'
 
     # Connection pool to store connections by user
     _connection_pool = {}
