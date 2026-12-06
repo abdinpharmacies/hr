@@ -1767,3 +1767,9 @@ msgstr "الخزينة"
 #: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_line__line_type__variance
 msgid "Variance"
 msgstr "فرق الجرد"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/ab_sales_cashier_api.py:0
+msgid "Store %s has no external reference configured."
+msgstr "لم يُضبط المرجع الخارجي للمتجر %s."
