@@ -103,7 +103,9 @@ class ChatterAPI(models.AbstractModel):
             raise AccessError(_('A staff Odoo login is required for Sales Chatter.'))
         if not user.has_group('ab_crm_core.group_user'):
             raise AccessError(_('CRM / OMS access is required.'))
-        if user.has_group('ab_crm_core.group_service'):
+        if user.has_group('ab_crm_core.group_service') and not user.has_group(
+            'base.group_system'
+        ):
             raise AccessError(_('A staff Odoo login is required for Sales Chatter.'))
 
     def _eligible(self, profile):
@@ -116,7 +118,11 @@ class ChatterAPI(models.AbstractModel):
             and user.active
             and not user.share
             and user.has_group('ab_crm_core.group_user')
-            and not user.has_group('ab_crm_core.group_service')
+            and not user.has_group('ab_crm_messaging.group_service')
+            and (
+                not user.has_group('ab_crm_core.group_service')
+                or user.has_group('base.group_system')
+            )
             and self.env.company in user.company_ids
         )
 

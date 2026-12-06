@@ -2,6 +2,8 @@
 
 Human access is controlled by CRM/OMS Staff or Manager. The existing Sales Operations Agent group continues to imply Staff. Chatter is under Sales beside POS and still requires an employee PIN. Both browser and linked employee users must be active internal CRM users in the current company. Dedicated integration users cannot log in to Chatter. Saved-reply management remains under CRM / OMS → Inbox → Saved replies.
 
+System administrators retain the legacy exception for the generic CRM service role, including employee-linked administrator users. Dedicated Messaging Service Accounts remain blocked even with administrator membership; non-admin generic service users remain blocked. Active internal-user, allowed-company, CRM Staff and PIN/session checks still apply.
+
 Routing branches and channel/account identifiers remain intact. Authorized Staff, Intake Replica and Intake Store are retired. Messaging and history do not require sales-store access. Store-dependent lookup uses existing sales and employee permissions, and asks for a store when multiple choices exist. Actual POS handoff still validates its own session, employee, user and permitted store.
 
 The 19.0.1.44.18 pre-upgrade migration marks only the obsolete replica field metadata as nonstored before Odoo removes that metadata. This prevents automatic deletion of the legacy column. Ship this bounded production migration with the runtime package. No legacy relation rows or columns are manually dropped.
