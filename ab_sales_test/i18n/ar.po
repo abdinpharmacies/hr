@@ -1,4 +1,4 @@
-﻿# Translation of Odoo Server.
+# Translation of Odoo Server.
 # This file contains the translation of the following modules:
 # 	* ab_sales_test
 #
@@ -635,3 +635,9 @@ msgstr "inputs.promo.rule_min_qty غير موجود لسيناريو عرض أر
 #: code:addons/ab_sales_test/services/test_runner.py:0
 msgid "inputs.promo.rule_min_qty must be at least 2 for cheapest-product promos."
 msgstr "يجب أن يكون inputs.promo.rule_min_qty على الأقل 2 لعروض أرخص صنف."
+
+#. module: ab_sales_test
+#. odoo-python
+#: code:addons/ab_sales_test/services/fake_eplus.py:0
+msgid "Unsupported test query for the external sales database: %s"
+msgstr "استعلام اختباري غير مدعوم لقاعدة بيانات المبيعات الخارجية: %s"

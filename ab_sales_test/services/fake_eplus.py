@@ -164,7 +164,7 @@ class FakeEplusCursor:
             self.connection.misc_ops.append(("promo_marker", params))
             return
 
-        raise UnsupportedFakeEplusSQL(_("Unsupported fake E-Plus SQL: %s") % sql)
+        raise UnsupportedFakeEplusSQL(_("Unsupported test query for the external sales database: %s") % sql)
 
     def _set_rows(self, rows):
         self._result = rows
