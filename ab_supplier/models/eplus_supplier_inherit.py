@@ -6,10 +6,10 @@ class Supplier(models.Model):
     _inherit = 'ab_supplier'
     """Add eplus_serial to keep data clean when removing this module in the future"""
 
-    eplus_serial = fields.Integer(index=True)
+    eplus_serial = fields.Integer(string="External Reference", index=True)
     last_update_date = fields.Datetime(index=True)
 
     _ab_supplier_eplus_serial_unique = models.Constraint(
         'UNIQUE(eplus_serial)',
-        'ePlus Serial CAN NOT BE DUPLICATED!',
+        'The external reference must be unique.',
     )
