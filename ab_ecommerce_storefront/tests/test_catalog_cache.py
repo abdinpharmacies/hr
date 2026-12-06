@@ -357,6 +357,75 @@ class TestStorefrontCatalogCache(TransactionCase):
         self.assertTrue(grid.xpath("//*[contains(@class,'ab-storefront-sale-price')]/text()"))
         self.assertTrue(grid.xpath("//input[@name='csrf_token']/@value"))
 
+    def test_partial_render_skips_regions_outside_the_grid(self):
+        document = html.fromstring(self.render().get_data())
+        self.assertTrue(document.xpath("//*[@id='products_grid_before']"))
+        self.assertTrue(document.xpath("//*[@id='o_wsale_offcanvas']"))
+        scope = document.xpath("//*[@id='products_grid']/@data-ab-catalog-scope")[0]
+        with patch.object(
+            type(self.public), "_ab_storefront_category_tree",
+            side_effect=AssertionError("Partial response rendered category navigation"),
+        ), patch.object(
+            type(self.public), "_ab_storefront_header_need_menu",
+            side_effect=AssertionError("Partial response rendered need filters"),
+        ):
+            response = self.render(headers={"X-Ab-Catalog-Page": "1", "X-Ab-Catalog-Scope": scope})
+        grid = html.fromstring(response.get_json()["grid"])
+        self.assertEqual(grid.get("id"), "products_grid")
+        self.assertTrue(grid.xpath(".//input[@name='product_id']"))
+        self.assertTrue(grid.xpath(".//*[@id='o_wsale_pager']//a"))
+
+    def test_grid_capture_preserves_escaped_product_content(self):
+        name = 'Grid capture fixture <script>alert(1)</script> "quoted" & text'
+        self.env["product.template"].create({
+            "name": name, "type": "service", "sale_ok": True, "is_published": True,
+            "website_id": self.website.id, "list_price": 100,
+        })
+        for language in ("en_US", "ar_001"):
+            params = {"search": "Grid capture fixture"}
+            document = html.fromstring(self.render(params=params, lang=language).get_data())
+            grid = document.xpath("//*[@id='products_grid']")[0]
+            partial = self.render(params=params, lang=language, headers={
+                "X-Ab-Catalog-Page": "1", "X-Ab-Catalog-Scope": grid.get("data-ab-catalog-scope"),
+            })
+            for rendered in (grid, html.fromstring(partial.get_json()["grid"])):
+                self.assertFalse(rendered.xpath(".//script"))
+                self.assertEqual("".join(rendered.xpath(".//h3[@data-ab-catalog-static='name']//a//text()")).strip(), name)
+                self.assertEqual(rendered.xpath(".//a[@data-ab-catalog-static='media']/@title"), [name])
+
+    def test_cached_grid_restores_exact_rendered_content(self):
+        grid = html.fromstring(self.render().get_data()).xpath("//*[@id='products_grid']")[0]
+        cached = {
+            element.get("data-ab-catalog-key"): html.tostring(element, with_tail=False)
+            for element in grid.xpath(".//*[@data-ab-catalog-key]")
+        }
+        response = self.render(headers={
+            "X-Ab-Catalog-Page": "1", "X-Ab-Catalog-Scope": grid.get("data-ab-catalog-scope"),
+            "X-Ab-Catalog-Known": ",".join(cached),
+        })
+        restored = html.fromstring(response.get_json()["grid"])
+        placeholders = restored.xpath(".//*[@data-ab-catalog-cached]")
+        self.assertEqual(len(placeholders), len(grid.xpath(".//*[@data-ab-catalog-key]")))
+        for placeholder in placeholders:
+            element = html.fromstring(cached[placeholder.get("data-ab-catalog-key")])
+            element.tail = placeholder.tail
+            placeholder.getparent().replace(placeholder, element)
+        self.assertEqual(html.tostring(grid, with_tail=False), html.tostring(restored, with_tail=False))
+
+    def test_partial_render_without_capture_requests_full_reload(self):
+        document = html.fromstring(self.render().get_data())
+        scope = document.xpath("//*[@id='products_grid']/@data-ab-catalog-scope")[0]
+        original = Response._wrapped__.render
+
+        def render_without_capture(response):
+            response.qcontext.pop("ab_catalog_prepare_grid", None)
+            return original(response)
+
+        with patch.object(Response._wrapped__, "render", render_without_capture):
+            response = self.render(headers={"X-Ab-Catalog-Page": "1", "X-Ab-Catalog-Scope": scope})
+        self.assertEqual(response.get_json(), {"reload": True})
+        self.assertIn("no-store", response.headers["Cache-Control"])
+
     def test_forged_context_and_invalid_cache_headers(self):
         mismatch = self.render(headers={"X-Ab-Catalog-Page": "1", "X-Ab-Catalog-Scope": "another customer"})
         self.assertEqual(mismatch.get_json(), {"reload": True})

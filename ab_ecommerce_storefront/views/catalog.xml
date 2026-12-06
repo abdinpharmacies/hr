@@ -9,5 +9,24 @@
         <xpath expr="//t[@t-call='website.layout']" position="attributes">
             <attribute name="t-call">ab_ecommerce_storefront.catalog_fragment_layout</attribute>
         </xpath>
+        <xpath expr="//aside[@id='products_grid_before']" position="attributes">
+            <attribute name="t-if">False</attribute>
+        </xpath>
+        <xpath expr="//t[@t-call='website_sale.o_wsale_offcanvas']" position="attributes">
+            <attribute name="t-if">False</attribute>
+        </xpath>
+        <xpath expr="//section[hasclass('ab-storefront-shop-hero')]" position="attributes">
+            <attribute name="t-if">False</attribute>
+        </xpath>
+        <xpath expr="//t[@t-call='ab_ecommerce_storefront.browsing_history_rail']" position="attributes">
+            <attribute name="t-if">False</attribute>
+        </xpath>
+        <xpath expr="//div[@id='o_wsale_search_modal']" position="attributes">
+            <attribute name="t-if">False</attribute>
+        </xpath>
+        <xpath expr="//div[@id='products_grid']" position="replace">
+            <t t-set="ab_catalog_grid_html">$0</t>
+            <t t-out="ab_catalog_prepare_grid(ab_catalog_grid_html) if ab_catalog_prepare_grid else ab_catalog_grid_html"/>
+        </xpath>
     </template>
 </odoo>

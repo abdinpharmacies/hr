@@ -2,6 +2,7 @@ import hashlib
 import re
 
 from lxml import etree, html
+from markupsafe import Markup
 
 from odoo import http
 from odoo.http import request
@@ -99,29 +100,41 @@ class AbStorefrontCatalog(AbEcommerceStorefrontShop):
             return request.make_json_response(
                 {"reload": True}, headers={"Cache-Control": "private, no-store"},
             )
+        known = set(known_header.split(',')) if partial else set()
+
+        def decorate_grid(grid):
+            grid.set("data-ab-catalog-scope", scope)
+            for element in grid.xpath(".//*[@data-ab-catalog-static]"):
+                key = hashlib.sha256(etree.tostring(element, method="html", with_tail=False)).hexdigest()[:24]
+                element.set("data-ab-catalog-key", key)
+                if key in known:
+                    for child in list(element):
+                        element.remove(child)
+                    element.text = None
+                    element.set("data-ab-catalog-cached", "1")
+
         if partial:
+            rendered_grid = {}
+
+            def prepare_grid(content):
+                grid = html.fromstring(str(content))
+                decorate_grid(grid)
+                rendered_grid["html"] = Markup(etree.tostring(grid, method="html", encoding="unicode", with_tail=False))
+                return rendered_grid["html"]
+
+            response.qcontext["ab_catalog_prepare_grid"] = prepare_grid
             response.template = "ab_ecommerce_storefront.catalog_page"
         response.flatten()
+        if partial:
+            return request.make_json_response({
+                "scope": scope,
+                "grid": rendered_grid["html"],
+            } if rendered_grid else {"reload": True}, headers={"Cache-Control": "private, no-store", "Vary": "X-Ab-Catalog-Page"})
         document = html.fromstring(response.get_data(as_text=True))
         grids = document.xpath("//*[@id='products_grid']")
         if not grids:
             return response
-        grid = grids[0]
-        grid.set("data-ab-catalog-scope", scope)
-        known = set(known_header.split(',')) if partial else set()
-        for element in grid.xpath(".//*[@data-ab-catalog-static]"):
-            key = hashlib.sha256(etree.tostring(element, method="html", with_tail=False)).hexdigest()[:24]
-            element.set("data-ab-catalog-key", key)
-            if key in known:
-                for child in list(element):
-                    element.remove(child)
-                element.text = None
-                element.set("data-ab-catalog-cached", "1")
-        if partial:
-            return request.make_json_response({
-                "scope": scope,
-                "grid": etree.tostring(grid, method="html", encoding="unicode", with_tail=False),
-            }, headers={"Cache-Control": "private, no-store", "Vary": "X-Ab-Catalog-Page"})
+        decorate_grid(grids[0])
         response.set_data(etree.tostring(document, method="html", encoding="unicode", doctype="<!DOCTYPE html>"))
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["Vary"] = ", ".join(filter(None, (response.headers.get("Vary"), "X-Ab-Catalog-Page")))
