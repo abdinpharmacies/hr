@@ -3278,3 +3278,18 @@ msgstr "يجب أن يكون مكان العمل تابعاً لأحد الفر�
 #: code:addons/ab_hr/models/costcenter.py:0
 msgid "HR Basic Data users cannot export ID numbers or birth dates."
 msgstr "لا يمكن لمستخدمي دور البيانات الأساسية للموارد البشرية تصدير أرقام الهوية أو تواريخ الميلاد."
+
+#. module: ab_hr
+#: model:ir.model.fields,field_description:ab_hr.field_ab_hr_emp_doc_status__accid
+#: model:ir.model.fields,field_description:ab_hr.field_ab_hr_emp_history__accid
+#: model:ir.model.fields,field_description:ab_hr.field_ab_hr_employee__accid
+#: model:ir.model.fields,field_description:ab_hr.field_ab_hr_history_report__accid
+#: model:ir.model.fields,field_description:ab_hr.field_ab_hr_insurance_info__accid
+#: model:ir.model.fields,field_description:ab_hr.field_ab_hr_job_wizard__accid
+msgid "External Code"
+msgstr "الرمز الخارجي"
+
+#. module: ab_hr
+#: model:ir.model.fields,field_description:ab_hr.field_ab_hr_employee__bc_id
+msgid "External ID"
+msgstr "المعرّف الخارجي"

@@ -1,3 +1,21 @@
+Current changes before commit:
+
+- Clarify external system references in the addon’s user-facing terminology. Includes Arabic translations.
+
+Files changed:
+- ab_hr/changelog.d
+- ab_hr/i18n/ar.po
+- ab_hr/i18n/ar_001.po
+- ab_hr/models/ab_hr_employee.py
+
+c9dace569 | Hossam Elsheikh | 2026-12-01 | ab_hr: Remove duplicate employee access rules
+
+- ab_hr: Remove duplicate employee access rules.
+
+Files changed:
+- ab_hr/changelog.d
+- ab_hr/security/ir.model.access.csv
+
 # HR changes
 
 ## fc442c47 | Hossam Elsheikh | 2026-11-22 | ab_hr: refresh employee department after transfers

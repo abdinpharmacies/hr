@@ -38,10 +38,10 @@ class Employees(models.Model):
     cc_id = fields.Many2one('ab_costcenter')
 
     parent_department_id = fields.Many2one(related='department_id.parent_id', string='Superior Department')
-    accid = fields.Char(related='costcenter_id.code', string='ePlus Code')
+    accid = fields.Char(related='costcenter_id.code', string='External Code')
     barcode = fields.Char(string="Badge ID", help="ID used for employee identification.",
                           groups="base.group_user", copy=False)
-    bc_id = fields.Integer(related='costcenter_id.bc_id', string='ePlus ID')
+    bc_id = fields.Integer(related='costcenter_id.bc_id', string='External ID')
 
     work_phone = fields.Char(groups='ab_hr.group_ab_hr_secretary',
                              compute='_compute_costcenter_info', compute_sudo=True,
