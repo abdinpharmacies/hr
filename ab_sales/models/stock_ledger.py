@@ -568,7 +568,11 @@ class StockSalePOS(models.TransientModel):
             return super()._available_prices_from_inventory(product, inventory_json)
         prices = defaultdict(float)
         for row in inventory_json['data']:
-            prices[round(row['price'], 8)] += row['qty']
+            if row['qty'] > 0:
+                prices[round(row['price'], 8)] += row['qty']
+        if not prices:
+            # A catalog price is valid on the draft, but is not a stock allocation.
+            return [dict(price=product.default_price, qty=0.0, is_default=True, badge_key='default')]
         return [dict(price=price, qty=prices[price], is_default=index == 0, badge_key=f'price-{price}')
                 for index, price in enumerate(sorted(prices))]
 
