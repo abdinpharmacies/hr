@@ -1,2 +1,0 @@
-from . import ab_employee_access_sales_role
-from . import ab_employee_access_sales_job_role_mapping
