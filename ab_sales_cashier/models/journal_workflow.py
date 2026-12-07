@@ -50,7 +50,7 @@ class Cursor(models.Model):
             .sudo()
             .create(
                 dict(
-                    origin_uuid=self.env['ir.config_parameter'].sudo().get_param('database.uuid'),
+                    origin_uuid=self.env['ab_sales_inventory']._sales_journal_origin(),
                     shift_serial=self.shift_serial,
                     store_id=self.store_id.id,
                     entry_type=kind,
