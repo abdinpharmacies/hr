@@ -6,16 +6,12 @@ Database reference for erp19. [Open the searchable HTML edition](central-schema.
 
 | Database · source revision (custom addons) | UTC capture | Installed modules | Metadata models / fields | Runtime models / fields | Tables / views | SQL columns |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>erp19</code> · <code>dev-migrate19@7facbc01d0</code> | 2026-12-07T11:02:20+00:00 | 84 | 425 / 6843 | 424 / 6837 | 481 / 9 | 4902 |
+| <code>erp19</code> · <code>dev-migrate19@7facbc01d0</code> | 2026-12-07T11:02:20+00:00 | 84 | 425 / 6843 | 424 / 6837 | 458 / 8 | 4656 |
 
 ## Tables without a confirmed addon owner
 
-The 7 December 2026 audit found 41 permanent tables in `erp19` without a confirmed local addon owner. At inspection, 12 contained rows and 29 were empty. PostgreSQL recorded incoming foreign keys or dependent views for 9 of these tables. [Read the table-by-table review](central-unresolved-tables.md).
+After the 7 December 2026 cleanup, 18 reviewed tables remain in `erp19` without a confirmed local addon owner. At reinspection, 8 contained rows and 10 were empty. PostgreSQL records incoming foreign keys or dependent views for 3 of these tables. [Read the table-by-table review](central-unresolved-tables.md).
 
-The following entries were present in the earlier snapshot and are now documented as historical.
-
-- <a id="table-public.ab_sales_stock_allocation"></a>[`public.ab_sales_stock_allocation`](central-unresolved-tables.md#review-public-ab-sales-stock-allocation)
-- <a id="table-public.ab_sales_stock_reversal"></a>[`public.ab_sales_stock_reversal`](central-unresolved-tables.md#review-public-ab-sales-stock-reversal)
 
 <a id="section-method"></a><a id="method"></a>
 ## Evidence and interpretation
@@ -171,11 +167,9 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_archive_doc_type</code>](#table-public.ab_archive_doc_type) | Table | [<code>ab_archive</code>](#module-ab_archive) / [<code>ab_archive_doc_type</code>](#model-ab_archive_doc_type) | Represents archive doc type. |
 | [<code>public.ab_cashier_payment_receipt</code>](#table-public.ab_cashier_payment_receipt) | Table | [<code>ab_sales_cashier</code>](#module-ab_sales_cashier) / [<code>ab_cashier_payment_receipt</code>](#model-ab_cashier_payment_receipt) | Represents Branch Payment Membership. Fields include Amount, Document, Document Anchor, Kind. |
 | [<code>public.ab_central_sync_operation</code>](#table-public.ab_central_sync_operation) | Table | Unresolved | Tracks store-scoped sync operations, their tokens, document references, direction, payload, attempts, state and reconciliation evidence. |
-| [<code>public.ab_central_sync_sale_reconciliation</code>](#table-public.ab_central_sync_sale_reconciliation) | Table | Unresolved | Holds a rejected operation, a posted central sale and the reason selected in the historical reconciliation wizard. Confirmation called the operation’s reconciliation method. |
 | [<code>public.ab_contract</code>](#table-public.ab_contract) | Table | [<code>ab_contract</code>](#module-ab_contract) / [<code>ab_contract</code>](#model-ab_contract) | Represents contract terms and related business records. |
 | [<code>public.ab_contract_allowed_store_rel</code>](#table-public.ab_contract_allowed_store_rel) | Table | [<code>ab_contract</code>](#module-ab_contract) | Stores many-to-many associations for ab_contract.allowed_store_ids. |
 | [<code>public.ab_contract_product_origin</code>](#table-public.ab_contract_product_origin) | Table | Unresolved | Associates a contract with a product card and a discount percentage. The branch model checks that the rule is compatible with the contract’s promotion settings. |
-| [<code>public.ab_contracts</code>](#table-public.ab_contracts) | Table | Unresolved | Holds named contract entries. The only business column is <code>name</code>. The current Odoo contract model maps to <code>public.ab_contract</code>. The relationship between the two tables is unknown. |
 | [<code>public.ab_costcenter</code>](#table-public.ab_costcenter) | Table | [<code>ab_costcenter</code>](#module-ab_costcenter) / [<code>ab_costcenter</code>](#model-ab_costcenter) | Identifies the cost centers assigned to accounting and operational records. |
 | [<code>public.ab_costcenter_deduction_forbidden</code>](#table-public.ab_costcenter_deduction_forbidden) | Table | [<code>ab_accounting</code>](#module-ab_accounting) / [<code>ab_costcenter_deduction_forbidden</code>](#model-ab_costcenter_deduction_forbidden) | Represents costcenter deduction forbidden. Fields include Costcenter. |
 | [<code>public.ab_costcenter_deduction_month_prevented</code>](#table-public.ab_costcenter_deduction_month_prevented) | Table | [<code>ab_accounting</code>](#module-ab_accounting) / [<code>ab_costcenter_deduction_month_prevented</code>](#model-ab_costcenter_deduction_month_prevented) | Represents costcenter deduction month prevented. Fields include Costcenter, Till Month. |
@@ -202,12 +196,8 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_due_salaries_qry</code>](#table-public.ab_due_salaries_qry) | View | [<code>ab_hr_payroll</code>](#module-ab_hr_payroll) / [<code>ab_due_salaries_qry</code>](#model-ab_due_salaries_qry) | Projects salary amounts due from journal headers and the journal-line reporting view. |
 | [<code>public.ab_due_salaries_wizard</code>](#table-public.ab_due_salaries_wizard) | Table | [<code>ab_accounting</code>](#module-ab_accounting) / [<code>ab_due_salaries_wizard</code>](#model-ab_due_salaries_wizard) | Holds temporary inputs or results for due salaries wizard. Fields include Costcenter Codes, Till Month, User. |
 | [<code>public.ab_employee_access</code>](#table-public.ab_employee_access) | Table | [<code>ab_employee_access</code>](#module-ab_employee_access) / [<code>ab_employee_access</code>](#model-ab_employee_access) | Represents Employee Access Profile. Fields include Costcenter, Employee, Pos Allow Cancel, Pos Allow Cashier Screen. |
-| [<code>public.ab_employee_access_sales_job_role_mapping</code>](#table-public.ab_employee_access_sales_job_role_mapping) | Table | Unresolved | Maps an employee’s HR job to a sales role for POS access. |
-| [<code>public.ab_employee_access_sales_operation_log</code>](#table-public.ab_employee_access_sales_operation_log) | Table | Unresolved | Records POS actions with the employee, role, device, store, session, shift, operation status and time. |
-| [<code>public.ab_employee_access_sales_pos_api</code>](#table-public.ab_employee_access_sales_pos_api) | Table | Unresolved | Backed the transient service used for employee access operations at the POS. The central table has only identity and audit columns. |
 | [<code>public.ab_employee_access_sales_pos_session</code>](#table-public.ab_employee_access_sales_pos_session) | Table | Unresolved | Holds employee POS login sessions, device and store scope, lifecycle timestamps and links to shifts. |
 | [<code>public.ab_employee_access_sales_role</code>](#table-public.ab_employee_access_sales_role) | Table | [<code>ab_employee_access</code>](#module-ab_employee_access) / [<code>ab_employee_access_sales_role</code>](#model-ab_employee_access_sales_role) | Represents Sales HR POS Role. Fields include Allow Cashier Screen, Allow Pos Screen, Allow Return Screen, Idle Lock Seconds. |
-| [<code>public.ab_employee_access_sales_shift</code>](#table-public.ab_employee_access_sales_shift) | Table | Unresolved | Groups employee POS activity into a shift with its store, role, device and open/close times. |
 | [<code>public.ab_eplus_replicate_employees</code>](#table-public.ab_eplus_replicate_employees) | Table | [<code>ab_eplus</code>](#module-ab_eplus) / [<code>ab_eplus.replicate_employees</code>](#model-ab_eplus.replicate_employees) | Holds temporary inputs or results for External Employee Replication. |
 | [<code>public.ab_fixed_asset_assets_inventory</code>](#table-public.ab_fixed_asset_assets_inventory) | Table | [<code>ab_fixed_asset</code>](#module-ab_fixed_asset) / [<code>ab_fixed_asset_assets_inventory</code>](#model-ab_fixed_asset_assets_inventory) | Represents Assets Final Level. Fields include Asset Source, Asset Type, Old Value, Costcenter. |
 | [<code>public.ab_fixed_asset_final_level</code>](#table-public.ab_fixed_asset_final_level) | Table | [<code>ab_fixed_asset</code>](#module-ab_fixed_asset) / [<code>ab_fixed_asset_final_level</code>](#model-ab_fixed_asset_final_level) | Represents Assets Final Level. Fields include Second Level, Standards. |
@@ -273,9 +263,7 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_odoo_replication_override</code>](#table-public.ab_odoo_replication_override) | Table | [<code>ab_odoo_replication</code>](#module-ab_odoo_replication) / [<code>ab_odoo_replication_override</code>](#model-ab_odoo_replication_override) | Represents Odoo Replication Model Override. Fields include Allow Replication Create, Allow Replication Unlink, Groups Allowed to Create, Control Server Bypass. |
 | [<code>public.ab_odoo_replication_override_write_rule</code>](#table-public.ab_odoo_replication_override_write_rule) | Table | [<code>ab_odoo_replication</code>](#module-ab_odoo_replication) / [<code>ab_odoo_replication_override_write_rule</code>](#model-ab_odoo_replication_override_write_rule) | Represents Odoo Replication Writable Fields by Group. Fields include Writable Fields, Group, Model Name, Override. |
 | [<code>public.ab_odoo_sync_upload_source</code>](#table-public.ab_odoo_sync_upload_source) | Table | Unresolved | Lists the model names eligible for upload and whether each entry is active. These rows configure what to upload. The queued operations live elsewhere. |
-| [<code>public.ab_printer</code>](#table-public.ab_printer) | Table | Unresolved | Stores receipt-printer configuration, including network target, protocol, paper settings and the default printer. |
 | [<code>public.ab_product</code>](#table-public.ab_product) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_product</code>](#model-ab_product) | Maintains the item master, product codes, unit category and pricing defaults. |
-| [<code>public.ab_product_balance_wizard</code>](#table-public.ab_product_balance_wizard) | Table | Unresolved | Holds the product selected for a store-balance lookup. In the branch implementation the wizard computes its display from the selected product. |
 | [<code>public.ab_product_barcode</code>](#table-public.ab_product_barcode) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_product_barcode</code>](#model-ab_product_barcode) | Represents Abdin Product Barcode. Fields include Eplus Serial, Last Update Date, Product. |
 | [<code>public.ab_product_barcode_rel</code>](#table-public.ab_product_barcode_rel) | Table | [<code>ab_product</code>](#module-ab_product) | Stores many-to-many associations for ab_product.barcode_ids, ab_product_barcode.product_ids. |
 | [<code>public.ab_product_card</code>](#table-public.ab_product_card) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_product_card</code>](#model-ab_product_card) | Represents Abdin Product Card. Fields include Allow Discount, Allow Print Name, Allow Purchase, Allow Sale. |
@@ -283,11 +271,8 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_product_card_sci_group_rel</code>](#table-public.ab_product_card_sci_group_rel) | Table | [<code>ab_product</code>](#module-ab_product) | Stores many-to-many associations for ab_product_card.scientific_groups_ids. |
 | [<code>public.ab_product_company</code>](#table-public.ab_product_company) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_product_company</code>](#model-ab_product_company) | Represents Abdin Product Company. Fields include Address, Code, Last Update Date, Telephone. |
 | [<code>public.ab_product_group</code>](#table-public.ab_product_group) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_product_group</code>](#model-ab_product_group) | Represents Abdin Product Group. Fields include Child, Code, Last Update Date, Parent. |
-| [<code>public.ab_product_metadata</code>](#table-public.ab_product_metadata) | Table | Unresolved | Stores a product’s pricing flag and notes. The branch implementation requires a product, enforces one metadata row per product and resolves imports by product code. |
 | [<code>public.ab_product_origin</code>](#table-public.ab_product_origin) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_product_origin</code>](#model-ab_product_origin) | Represents Abdin Product Origin. |
-| [<code>public.ab_product_priced</code>](#table-public.ab_product_priced) | Table | Unresolved | Stores product pricing flags, product codes and notes. The branch class permits a row without a product link. |
 | [<code>public.ab_product_product_tag</code>](#table-public.ab_product_product_tag) | Table | [<code>ab_product</code>](#module-ab_product) | Stores many-to-many associations for ab_product.tag_ids, ab_product_tag.product_ids. |
-| [<code>public.ab_product_rank</code>](#table-public.ab_product_rank) | Table | Unresolved | Caches sales rankings, including store or customer scope, order count, quantity, score and last order date. |
 | [<code>public.ab_product_source</code>](#table-public.ab_product_source) | Table | [<code>ab_product_source</code>](#module-ab_product_source) / [<code>ab_product_source</code>](#model-ab_product_source) | Identifies a product batch and its purchase unit, expiry, price and cost for stock and purchasing records. |
 | [<code>public.ab_product_source_pending</code>](#table-public.ab_product_source_pending) | View | [<code>ab_inventory</code>](#module-ab_inventory) / [<code>ab_product_source_pending</code>](#model-ab_product_source_pending) | Projects pending product-source information from stock movements and their batches. |
 | [<code>public.ab_product_source_tax_rel</code>](#table-public.ab_product_source_tax_rel) | Table | [<code>ab_product_source</code>](#module-ab_product_source) | Stores many-to-many associations for ab_product_source.taxes_ids. |
@@ -329,30 +314,17 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_sales_header</code>](#table-public.ab_sales_header) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_sales_header</code>](#model-ab_sales_header) | Stores the central reporting copy of a branch sales invoice. |
 | [<code>public.ab_sales_hr_profile_store_rel</code>](#table-public.ab_sales_hr_profile_store_rel) | Table | [<code>ab_employee_access</code>](#module-ab_employee_access) | Stores many-to-many associations for ab_employee_access.pos_allowed_store_ids. |
 | [<code>public.ab_sales_inventory</code>](#table-public.ab_sales_inventory) | Table | Unresolved | Stores the last synchronized stock balance and price for a product at a store. Its central SQL view still reads this table. |
-| [<code>public.ab_sales_inventory_report</code>](#table-public.ab_sales_inventory_report) | View | Unresolved | Reports sales inventory by store. |
 | [<code>public.ab_sales_line</code>](#table-public.ab_sales_line) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_sales_line</code>](#model-ab_sales_line) | Records item quantities, units and prices on a received branch invoice. |
-| [<code>public.ab_sales_native_cancel_wizard</code>](#table-public.ab_sales_native_cancel_wizard) | Table | Unresolved | Holds a pending native invoice and the reason entered in the cancellation dialog. |
 | [<code>public.ab_sales_native_cash_balance</code>](#table-public.ab_sales_native_cash_balance) | Table | Unresolved | Stores a native cash balance per store, company and cashier. |
 | [<code>public.ab_sales_native_payment</code>](#table-public.ab_sales_native_payment) | Table | Unresolved | Stores native payments and refunds with their operation keys, documents, cashiers, amounts and resulting balances. |
 | [<code>public.ab_sales_per_day</code>](#table-public.ab_sales_per_day) | Table | Unresolved | Stores daily sales quantities by store and product, including the external item identifier and last synchronization time. |
-| [<code>public.ab_sales_per_day_sync_state</code>](#table-public.ab_sales_per_day_sync_state) | Table | Unresolved | Tracks each daily aggregation run, its completion state, synchronized row count, timestamps and error details. |
-| [<code>public.ab_sales_per_day_sync_wizard</code>](#table-public.ab_sales_per_day_sync_wizard) | Table | Unresolved | Stores the date range and the option to refresh already synchronized days for a daily-sales backfill. Its historical Odoo class is transient. |
 | [<code>public.ab_sales_pos_api</code>](#table-public.ab_sales_pos_api) | Table | Unresolved | Backed the transient service that handles POS requests in the branch application. The central table contains only Odoo identity and audit columns. |
-| [<code>public.ab_sales_pos_draft_cache</code>](#table-public.ab_sales_pos_draft_cache) | Table | Unresolved | Stores a recoverable POS bill payload with its client token, store, user, employee, revision and state. |
-| [<code>public.ab_sales_pos_draft_scope</code>](#table-public.ab_sales_pos_draft_scope) | Table | Unresolved | Stores a revision per user and employee scope for managing POS draft capacity. |
-| [<code>public.ab_sales_pos_replication_turn</code>](#table-public.ab_sales_pos_replication_turn) | Table | Unresolved | Tracks when a user last requested a manual POS replication run for a scheduled job. |
-| [<code>public.ab_sales_pos_settings</code>](#table-public.ab_sales_pos_settings) | Table | Unresolved | Stores a user’s versioned POS settings and the time they were last synchronized. |
 | [<code>public.ab_sales_return_header</code>](#table-public.ab_sales_return_header) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_sales_return_header</code>](#model-ab_sales_return_header) | Groups returned sale lines and links them to the originating sale. |
 | [<code>public.ab_sales_return_line</code>](#table-public.ab_sales_return_line) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_sales_return_line</code>](#model-ab_sales_return_line) | Represents Received branch return line. Fields include Branch unit factor, Header, Product Code, Quantity. |
-| [<code>public.ab_sales_return_ui_api</code>](#table-public.ab_sales_return_ui_api) | Table | Unresolved | Backed a transient service for return-screen actions. The central table contains only identity and audit columns. |
 | [<code>public.ab_sales_shift_header</code>](#table-public.ab_sales_shift_header) | Table | [<code>ab_sales_cashier</code>](#module-ab_sales_cashier) / [<code>ab_sales_shift_header</code>](#model-ab_sales_shift_header) | Represents Cashier Handover. Fields include Bill Count, Company, Confirmed At, Currency. |
 | [<code>public.ab_sales_shift_line</code>](#table-public.ab_sales_shift_line) | Table | [<code>ab_sales_cashier</code>](#module-ab_sales_cashier) / [<code>ab_sales_shift_line</code>](#model-ab_sales_shift_line) | Represents Wallet Declaration. Fields include Bill Count, Carry Amount, Collected Amount, Declared Amount. |
-| [<code>public.ab_sales_shortage_review</code>](#table-public.ab_sales_shortage_review) | Table | Unresolved | Holds a shortage review session, the verified batch, the quantity proposed for resolution and the verification note. |
-| [<code>public.ab_sales_stock_shortage</code>](#table-public.ab_sales_stock_shortage) | Table | Unresolved | Records the quantity sold, the amount actually deducted, the shortfall, its reason and resolution state for a sales line. |
 | [<code>public.ab_sales_sync_request</code>](#table-public.ab_sales_sync_request) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_sales_sync_request</code>](#model-ab_sales_sync_request) | Represents Branch sales stock request. Fields include Payload Hash, Replica, Request, Result. |
 | [<code>public.ab_sales_ui_api</code>](#table-public.ab_sales_ui_api) | Table | Unresolved | Backed the transient POS UI service, including receipt printing and printer preference methods used by cashier clients. Central has only identity and audit columns. |
-| [<code>public.ab_sales_unavailable_wizard</code>](#table-public.ab_sales_unavailable_wizard) | Table | Unresolved | Groups the items on a sale that exceed available stock. In the branch implementation, confirmation copies reasons to the sale lines and submits the sale. The branch class is persistent. |
-| [<code>public.ab_sales_unavailable_wizard_line</code>](#table-public.ab_sales_unavailable_wizard_line) | Table | Unresolved | Stores the sale line, reason and optional explanation when a sale line exceeds available stock. The branch class is persistent. |
 | [<code>public.ab_sales_wallet_transfer</code>](#table-public.ab_sales_wallet_transfer) | Table | [<code>ab_sales_cashier</code>](#module-ab_sales_cashier) / [<code>ab_sales_wallet_transfer</code>](#model-ab_sales_wallet_transfer) | Represents Treasury Transfer. Fields include Amount, Approval, Disposition, Line. |
 | [<code>public.ab_scientific_group</code>](#table-public.ab_scientific_group) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_scientific_group</code>](#model-ab_scientific_group) | Represents Abdin scientific group. Fields include Code, Last Update Date. |
 | [<code>public.ab_stock_integration_lock</code>](#table-public.ab_stock_integration_lock) | Table | [<code>ab_stock_integration</code>](#module-ab_stock_integration) / [<code>ab_stock_integration_lock</code>](#model-ab_stock_integration_lock) | Represents Local Stock Posting Lock. Fields include Revision, Store. |
@@ -14258,25 +14230,6 @@ Populated at inspection. [Ownership, dependencies and refactoring impact](centra
 | <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
 | <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
 
-<a id="table-public.ab_central_sync_sale_reconciliation"></a>
-### <code>public.ab_central_sync_sale_reconciliation</code>
-
-**Central · Table** — Holds a rejected operation, a posted central sale and the reason selected in the historical reconciliation wizard. Confirmation called the operation’s reconciliation method.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-central-sync-sale-reconciliation).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>operation_id</code> | <code>integer</code> | No | <code>public.ab_central_sync_operation.id</code> | SQL only · Rejected Operation |
-| <code>sale_id</code> | <code>integer</code> | No | — | SQL only · Posted Central Sale |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>reason</code> | <code>text</code> | No | — | SQL only · Reconciliation Reason |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
 <a id="table-public.ab_contract"></a>
 ### <code>public.ab_contract</code>
 
@@ -14341,23 +14294,6 @@ Empty at inspection. [Ownership, dependencies and refactoring impact](central-un
 | <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
 | <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
 | <code>discount</code> | <code>double precision</code> | Yes | — | SQL only · Discount % |
-
-<a id="table-public.ab_contracts"></a>
-### <code>public.ab_contracts</code>
-
-**Central · Table** — Holds named contract entries. The only business column is <code>name</code>. The current Odoo contract model maps to <code>public.ab_contract</code>. The relationship between the two tables is unknown.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-contracts).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>name</code> | <code>character varying</code> | Yes | — | SQL only · Name |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
 
 <a id="table-public.ab_costcenter"></a>
 ### <code>public.ab_costcenter</code>
@@ -14895,72 +14831,6 @@ Model: [<code>ab_employee_access</code>](#model-ab_employee_access)
 | <code>pos_discount_percent_limit</code> | <code>double precision</code> | Yes | — | [<code>ab_employee_access.pos_discount_percent_limit</code>](#field-ab_employee_access~pos_discount_percent_limit) · Pos Discount Percent Limit |
 | <code>pos_discount_percent_with_manager_limit</code> | <code>double precision</code> | Yes | — | [<code>ab_employee_access.pos_discount_percent_with_manager_limit</code>](#field-ab_employee_access~pos_discount_percent_with_manager_limit) · Pos Discount Percent With Manager Limit |
 
-<a id="table-public.ab_employee_access_sales_job_role_mapping"></a>
-### <code>public.ab_employee_access_sales_job_role_mapping</code>
-
-**Central · Table** — Maps an employee’s HR job to a sales role for POS access.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-employee-access-sales-job-role-mapping).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>job_id</code> | <code>integer</code> | No | <code>public.ab_hr_job.id</code> | SQL only · Job |
-| <code>role_id</code> | <code>integer</code> | No | — | SQL only · Sales Role |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
-<a id="table-public.ab_employee_access_sales_operation_log"></a>
-### <code>public.ab_employee_access_sales_operation_log</code>
-
-**Central · Table** — Records POS actions with the employee, role, device, store, session, shift, operation status and time.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-employee-access-sales-operation-log).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>session_id</code> | <code>integer</code> | Yes | <code>public.ab_employee_access_sales_pos_session.id</code> | SQL only · Session |
-| <code>shift_id</code> | <code>integer</code> | Yes | <code>public.ab_employee_access_sales_shift.id</code> | SQL only · Shift |
-| <code>store_id</code> | <code>integer</code> | Yes | <code>public.ab_store.id</code> | SQL only · Store |
-| <code>service_user_id</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Service User |
-| <code>employee_id</code> | <code>integer</code> | No | <code>public.ab_hr_employee.id</code> | SQL only · Employee |
-| <code>profile_id</code> | <code>integer</code> | Yes | — | SQL only · Profile |
-| <code>manager_employee_id</code> | <code>integer</code> | Yes | <code>public.ab_hr_employee.id</code> | SQL only · Manager Employee |
-| <code>role_id</code> | <code>integer</code> | Yes | — | SQL only · Role |
-| <code>header_id</code> | <code>integer</code> | Yes | — | SQL only · Header |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>operation_type</code> | <code>character varying</code> | No | — | SQL only · Operation Type |
-| <code>operation_status</code> | <code>character varying</code> | No | — | SQL only · Operation Status |
-| <code>device_uid</code> | <code>character varying</code> | Yes | — | SQL only · Device Uid |
-| <code>device_name</code> | <code>character varying</code> | Yes | — | SQL only · Device Name |
-| <code>device_ip</code> | <code>character varying</code> | Yes | — | SQL only · Device Ip |
-| <code>details_json</code> | <code>text</code> | Yes | — | SQL only · Details Json |
-| <code>operation_at</code> | <code>timestamp without time zone</code> | No | — | SQL only · Operation At |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
-<a id="table-public.ab_employee_access_sales_pos_api"></a>
-### <code>public.ab_employee_access_sales_pos_api</code>
-
-**Central · Table** — Backed the transient service used for employee access operations at the POS. The central table has only identity and audit columns.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-employee-access-sales-pos-api).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
 <a id="table-public.ab_employee_access_sales_pos_session"></a>
 ### <code>public.ab_employee_access_sales_pos_session</code>
 
@@ -14975,7 +14845,7 @@ Populated at inspection. [Ownership, dependencies and refactoring impact](centra
 | <code>employee_id</code> | <code>integer</code> | No | <code>public.ab_hr_employee.id</code> | SQL only · Employee |
 | <code>profile_id</code> | <code>integer</code> | Yes | — | SQL only · Profile |
 | <code>role_id</code> | <code>integer</code> | Yes | — | SQL only · Role |
-| <code>shift_id</code> | <code>integer</code> | Yes | <code>public.ab_employee_access_sales_shift.id</code> | SQL only · Shift |
+| <code>shift_id</code> | <code>integer</code> | Yes | — | SQL only · Shift |
 | <code>service_user_id</code> | <code>integer</code> | No | <code>public.res_users.id</code> | SQL only · Service User |
 | <code>store_id</code> | <code>integer</code> | No | <code>public.ab_store.id</code> | SQL only · Store |
 | <code>unlock_count</code> | <code>integer</code> | Yes | — | SQL only · Unlock Count |
@@ -15017,34 +14887,6 @@ Model: [<code>ab_employee_access_sales_role</code>](#model-ab_employee_access_sa
 | <code>allow_return_screen</code> | <code>boolean</code> | Yes | — | [<code>ab_employee_access_sales_role.allow_return_screen</code>](#field-ab_employee_access_sales_role~allow_return_screen) · Allow Return Screen |
 | <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | [<code>ab_employee_access_sales_role.create_date</code>](#field-ab_employee_access_sales_role~create_date) · Created on |
 | <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | [<code>ab_employee_access_sales_role.write_date</code>](#field-ab_employee_access_sales_role~write_date) · Last Updated on |
-
-<a id="table-public.ab_employee_access_sales_shift"></a>
-### <code>public.ab_employee_access_sales_shift</code>
-
-**Central · Table** — Groups employee POS activity into a shift with its store, role, device and open/close times.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-employee-access-sales-shift).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>employee_id</code> | <code>integer</code> | No | <code>public.ab_hr_employee.id</code> | SQL only · Employee |
-| <code>role_id</code> | <code>integer</code> | Yes | — | SQL only · Role |
-| <code>service_user_id</code> | <code>integer</code> | No | <code>public.res_users.id</code> | SQL only · Service User |
-| <code>store_id</code> | <code>integer</code> | No | <code>public.ab_store.id</code> | SQL only · Store |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>name</code> | <code>character varying</code> | Yes | — | SQL only · Name |
-| <code>state</code> | <code>character varying</code> | No | — | SQL only · State |
-| <code>device_uid</code> | <code>character varying</code> | No | — | SQL only · Device Uid |
-| <code>device_name</code> | <code>character varying</code> | Yes | — | SQL only · Device Name |
-| <code>close_reason</code> | <code>character varying</code> | Yes | — | SQL only · Close Reason |
-| <code>start_at</code> | <code>timestamp without time zone</code> | No | — | SQL only · Start At |
-| <code>last_activity_at</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Activity At |
-| <code>end_at</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · End At |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
 
 <a id="table-public.ab_eplus_replicate_employees"></a>
 ### <code>public.ab_eplus_replicate_employees</code>
@@ -16421,34 +16263,6 @@ Populated at inspection. [Ownership, dependencies and refactoring impact](centra
 | <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
 | <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
 
-<a id="table-public.ab_printer"></a>
-### <code>public.ab_printer</code>
-
-**Central · Table** — Stores receipt-printer configuration, including network target, protocol, paper settings and the default printer.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-printer).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>port</code> | <code>integer</code> | Yes | — | SQL only · Port |
-| <code>extra_feed_lines</code> | <code>integer</code> | Yes | — | SQL only · Extra Feed Lines |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>name</code> | <code>character varying</code> | No | — | SQL only · Name |
-| <code>ip</code> | <code>character varying</code> | Yes | — | SQL only · IP / Host |
-| <code>username</code> | <code>character varying</code> | Yes | — | SQL only · Username |
-| <code>password</code> | <code>character varying</code> | Yes | — | SQL only · Password |
-| <code>printer_name</code> | <code>character varying</code> | No | — | SQL only · Printer / Share Name |
-| <code>protocol</code> | <code>character varying</code> | No | — | SQL only · Protocol |
-| <code>paper_size</code> | <code>character varying</code> | No | — | SQL only · Paper Size |
-| <code>notes</code> | <code>text</code> | Yes | — | SQL only · Notes |
-| <code>active</code> | <code>boolean</code> | Yes | — | SQL only · Active |
-| <code>is_default</code> | <code>boolean</code> | Yes | — | SQL only · Default |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
 <a id="table-public.ab_product"></a>
 ### <code>public.ab_product</code>
 
@@ -16485,23 +16299,6 @@ Model: [<code>ab_product</code>](#model-ab_product)
 | <code>last_update_date</code> | <code>timestamp without time zone</code> | Yes | — | [<code>ab_product.last_update_date</code>](#field-ab_product~last_update_date) · Last Update Date |
 | <code>eplus_create_date</code> | <code>timestamp without time zone</code> | Yes | — | [<code>ab_product.eplus_create_date</code>](#field-ab_product~eplus_create_date) · Eplus Create Date |
 | <code>is_priced</code> | <code>boolean</code> | Yes | — | [<code>ab_product.is_priced</code>](#field-ab_product~is_priced) · Is Priced |
-
-<a id="table-public.ab_product_balance_wizard"></a>
-### <code>public.ab_product_balance_wizard</code>
-
-**Central · Table** — Holds the product selected for a store-balance lookup. In the branch implementation the wizard computes its display from the selected product.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-product-balance-wizard).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>product_id</code> | <code>integer</code> | Yes | <code>public.ab_product.id</code> | SQL only · Product |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
 
 <a id="table-public.ab_product_barcode"></a>
 ### <code>public.ab_product_barcode</code>
@@ -16644,27 +16441,6 @@ Model: [<code>ab_product_group</code>](#model-ab_product_group)
 | <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | [<code>ab_product_group.create_date</code>](#field-ab_product_group~create_date) · Created on |
 | <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | [<code>ab_product_group.write_date</code>](#field-ab_product_group~write_date) · Last Updated on |
 
-<a id="table-public.ab_product_metadata"></a>
-### <code>public.ab_product_metadata</code>
-
-**Central · Table** — Stores a product’s pricing flag and notes. The branch implementation requires a product, enforces one metadata row per product and resolves imports by product code.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-product-metadata).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>product_id</code> | <code>integer</code> | No | <code>public.ab_product.id</code> | SQL only · Product |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>product_code</code> | <code>character varying</code> | Yes | — | SQL only · Product Code |
-| <code>notes</code> | <code>character varying</code> | Yes | — | SQL only · Notes |
-| <code>is_priced</code> | <code>boolean</code> | Yes | — | SQL only · Is Priced |
-| <code>active</code> | <code>boolean</code> | Yes | — | SQL only · Active |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
 <a id="table-public.ab_product_origin"></a>
 ### <code>public.ab_product_origin</code>
 
@@ -16683,27 +16459,6 @@ Model: [<code>ab_product_origin</code>](#model-ab_product_origin)
 | <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | [<code>ab_product_origin.create_date</code>](#field-ab_product_origin~create_date) · Created on |
 | <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | [<code>ab_product_origin.write_date</code>](#field-ab_product_origin~write_date) · Last Updated on |
 
-<a id="table-public.ab_product_priced"></a>
-### <code>public.ab_product_priced</code>
-
-**Central · Table** — Stores product pricing flags, product codes and notes. The branch class permits a row without a product link.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-product-priced).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>product_id</code> | <code>integer</code> | Yes | <code>public.ab_product.id</code> | SQL only · Product |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>product_code</code> | <code>character varying</code> | Yes | — | SQL only · Product Code |
-| <code>notes</code> | <code>character varying</code> | Yes | — | SQL only · Notes |
-| <code>is_priced</code> | <code>boolean</code> | Yes | — | SQL only · Is Priced |
-| <code>active</code> | <code>boolean</code> | Yes | — | SQL only · Active |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
 <a id="table-public.ab_product_product_tag"></a>
 ### <code>public.ab_product_product_tag</code>
 
@@ -16716,31 +16471,6 @@ Relation fields: [<code>ab_product.tag_ids</code>](#field-ab_product~tag_ids), [
 | --- | --- | --- | --- | --- |
 | <code>tag_id</code> | <code>integer</code> | No | <code>public.ab_product_tag.id</code> | SQL only |
 | <code>product_id</code> | <code>integer</code> | No | <code>public.ab_product.id</code> | SQL only |
-
-<a id="table-public.ab_product_rank"></a>
-### <code>public.ab_product_rank</code>
-
-**Central · Table** — Caches sales rankings, including store or customer scope, order count, quantity, score and last order date.
-
-Populated at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-product-rank).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>product_id</code> | <code>integer</code> | No | <code>public.ab_product.id</code> | SQL only · Product |
-| <code>store_id</code> | <code>integer</code> | No | <code>public.ab_store.id</code> | SQL only · Store |
-| <code>period_days</code> | <code>integer</code> | No | — | SQL only · Period Days |
-| <code>order_count</code> | <code>integer</code> | Yes | — | SQL only · Order Count |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>customer_phone</code> | <code>character varying</code> | Yes | — | SQL only · Customer Phone |
-| <code>rank_scope</code> | <code>character varying</code> | No | — | SQL only · Rank Scope |
-| <code>last_order_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Order Date |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-| <code>qty_total</code> | <code>double precision</code> | Yes | — | SQL only · Qty Total |
-| <code>score</code> | <code>double precision</code> | Yes | — | SQL only · Score |
 
 <a id="table-public.ab_product_source"></a>
 ### <code>public.ab_product_source</code>
@@ -17595,25 +17325,6 @@ Empty at inspection. [Ownership, dependencies and refactoring impact](central-un
 | <code>balance</code> | <code>double precision</code> | Yes | — | SQL only · Balance |
 | <code>default_price</code> | <code>double precision</code> | Yes | — | SQL only · Default Price |
 
-<a id="table-public.ab_sales_inventory_report"></a>
-### <code>public.ab_sales_inventory_report</code>
-
-**Central · View** — Reports sales inventory by store.
-
-View reads: [<code>public.ab_sales_inventory</code>](#table-public.ab_sales_inventory), [<code>public.ab_store</code>](#table-public.ab_store)
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | Yes | — | SQL only |
-| <code>product_eplus_serial</code> | <code>integer</code> | Yes | — | SQL only |
-| <code>product_code</code> | <code>character varying</code> | Yes | — | SQL only |
-| <code>product_id</code> | <code>integer</code> | Yes | — | SQL only |
-| <code>store_code</code> | <code>character varying</code> | Yes | — | SQL only |
-| <code>store_id</code> | <code>integer</code> | Yes | — | SQL only |
-| <code>balance</code> | <code>double precision</code> | Yes | — | SQL only |
-| <code>default_price</code> | <code>double precision</code> | Yes | — | SQL only |
-
 <a id="table-public.ab_sales_line"></a>
 ### <code>public.ab_sales_line</code>
 
@@ -17636,24 +17347,6 @@ Model: [<code>ab_sales_line</code>](#model-ab_sales_line)
 | <code>sell_price</code> | <code>numeric</code> | Yes | — | [<code>ab_sales_line.sell_price</code>](#field-ab_sales_line~sell_price) · Branch sale price |
 | <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | [<code>ab_sales_line.create_date</code>](#field-ab_sales_line~create_date) · Created on |
 | <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | [<code>ab_sales_line.write_date</code>](#field-ab_sales_line~write_date) · Last Updated on |
-
-<a id="table-public.ab_sales_native_cancel_wizard"></a>
-### <code>public.ab_sales_native_cancel_wizard</code>
-
-**Central · Table** — Holds a pending native invoice and the reason entered in the cancellation dialog.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-native-cancel-wizard).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>sale_id</code> | <code>integer</code> | No | — | SQL only · Sale |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>reason</code> | <code>text</code> | No | — | SQL only · Reason |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
 
 <a id="table-public.ab_sales_native_cash_balance"></a>
 ### <code>public.ab_sales_native_cash_balance</code>
@@ -17723,47 +17416,6 @@ Empty at inspection. [Ownership, dependencies and refactoring impact](central-un
 | <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
 | <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
 
-<a id="table-public.ab_sales_per_day_sync_state"></a>
-### <code>public.ab_sales_per_day_sync_state</code>
-
-**Central · Table** — Tracks each daily aggregation run, its completion state, synchronized row count, timestamps and error details.
-
-Populated at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-per-day-sync-state).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>rows_synced</code> | <code>integer</code> | Yes | — | SQL only · Rows Synced |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>state</code> | <code>character varying</code> | No | — | SQL only · Status |
-| <code>sale_date</code> | <code>date</code> | No | — | SQL only · Sale Date |
-| <code>error_message</code> | <code>text</code> | Yes | — | SQL only · Error |
-| <code>started_at</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Started At |
-| <code>finished_at</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Finished At |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
-<a id="table-public.ab_sales_per_day_sync_wizard"></a>
-### <code>public.ab_sales_per_day_sync_wizard</code>
-
-**Central · Table** — Stores the date range and the option to refresh already synchronized days for a daily-sales backfill. Its historical Odoo class is transient.
-
-Populated at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-per-day-sync-wizard).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>date_from</code> | <code>date</code> | No | — | SQL only · Date From |
-| <code>date_to</code> | <code>date</code> | No | — | SQL only · Date To |
-| <code>force_resync</code> | <code>boolean</code> | Yes | — | SQL only · Refresh Done Days |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
 <a id="table-public.ab_sales_pos_api"></a>
 ### <code>public.ab_sales_pos_api</code>
 
@@ -17777,88 +17429,6 @@ Empty at inspection. [Ownership, dependencies and refactoring impact](central-un
 | <code>id</code> | <code>integer</code> | No | — | SQL only |
 | <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
 | <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
-<a id="table-public.ab_sales_pos_draft_cache"></a>
-### <code>public.ab_sales_pos_draft_cache</code>
-
-**Central · Table** — Stores a recoverable POS bill payload with its client token, store, user, employee, revision and state.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-pos-draft-cache).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>user_id</code> | <code>integer</code> | No | <code>public.res_users.id</code> | SQL only · User |
-| <code>employee_id</code> | <code>integer</code> | Yes | <code>public.ab_hr_employee.id</code> | SQL only · Employee |
-| <code>store_id</code> | <code>integer</code> | No | <code>public.ab_store.id</code> | SQL only · Store |
-| <code>revision</code> | <code>integer</code> | No | — | SQL only · Revision |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>pos_client_token</code> | <code>character varying</code> | No | — | SQL only · Pos Client Token |
-| <code>state</code> | <code>character varying</code> | No | — | SQL only · State |
-| <code>bill_json</code> | <code>jsonb</code> | Yes | — | SQL only · Bill Json |
-| <code>last_synced_at</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Synced At |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
-<a id="table-public.ab_sales_pos_draft_scope"></a>
-### <code>public.ab_sales_pos_draft_scope</code>
-
-**Central · Table** — Stores a revision per user and employee scope for managing POS draft capacity.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-pos-draft-scope).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>user_id</code> | <code>integer</code> | No | <code>public.res_users.id</code> | SQL only · User |
-| <code>employee_key</code> | <code>integer</code> | No | — | SQL only · Employee Key |
-| <code>revision</code> | <code>integer</code> | Yes | — | SQL only · Revision |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
-<a id="table-public.ab_sales_pos_replication_turn"></a>
-### <code>public.ab_sales_pos_replication_turn</code>
-
-**Central · Table** — Tracks when a user last requested a manual POS replication run for a scheduled job.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-pos-replication-turn).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>user_id</code> | <code>integer</code> | No | <code>public.res_users.id</code> | SQL only · User |
-| <code>cron_id</code> | <code>integer</code> | No | <code>public.ir_cron.id</code> | SQL only · Cron |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>last_manual_run_at</code> | <code>timestamp without time zone</code> | No | — | SQL only · Last Manual Run At |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
-<a id="table-public.ab_sales_pos_settings"></a>
-### <code>public.ab_sales_pos_settings</code>
-
-**Central · Table** — Stores a user’s versioned POS settings and the time they were last synchronized.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-pos-settings).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>user_id</code> | <code>integer</code> | No | <code>public.res_users.id</code> | SQL only · User |
-| <code>settings_version</code> | <code>integer</code> | Yes | — | SQL only · Settings Version |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>settings_json</code> | <code>jsonb</code> | Yes | — | SQL only · Settings Json |
-| <code>last_synced_at</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Synced At |
 | <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
 | <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
 
@@ -17908,22 +17478,6 @@ Model: [<code>ab_sales_return_line</code>](#model-ab_sales_return_line)
 | <code>factor</code> | <code>numeric</code> | No | — | [<code>ab_sales_return_line.factor</code>](#field-ab_sales_return_line~factor) · Branch unit factor |
 | <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | [<code>ab_sales_return_line.create_date</code>](#field-ab_sales_return_line~create_date) · Created on |
 | <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | [<code>ab_sales_return_line.write_date</code>](#field-ab_sales_return_line~write_date) · Last Updated on |
-
-<a id="table-public.ab_sales_return_ui_api"></a>
-### <code>public.ab_sales_return_ui_api</code>
-
-**Central · Table** — Backed a transient service for return-screen actions. The central table contains only identity and audit columns.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-return-ui-api).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Create Date |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
 
 <a id="table-public.ab_sales_shift_header"></a>
 ### <code>public.ab_sales_shift_header</code>
@@ -17982,61 +17536,6 @@ Model: [<code>ab_sales_shift_line</code>](#model-ab_sales_shift_line)
 | <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | [<code>ab_sales_shift_line.create_date</code>](#field-ab_sales_shift_line~create_date) · Created on |
 | <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | [<code>ab_sales_shift_line.write_date</code>](#field-ab_sales_shift_line~write_date) · Last Updated on |
 
-<a id="table-public.ab_sales_shortage_review"></a>
-### <code>public.ab_sales_shortage_review</code>
-
-**Central · Table** — Holds a shortage review session, the verified batch, the quantity proposed for resolution and the verification note.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-shortage-review).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>shortage_id</code> | <code>integer</code> | No | <code>public.ab_sales_stock_shortage.id</code> | SQL only · Shortage |
-| <code>source_id</code> | <code>integer</code> | Yes | <code>public.ab_product_source.id</code> | SQL only · Verified batch |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>note</code> | <code>character varying</code> | Yes | — | SQL only · Physical verification |
-| <code>reviewed_qty</code> | <code>numeric</code> | Yes | — | SQL only · Reviewed Qty |
-| <code>quantity</code> | <code>numeric</code> | Yes | — | SQL only · Quantity to resolve |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
-<a id="table-public.ab_sales_stock_shortage"></a>
-### <code>public.ab_sales_stock_shortage</code>
-
-**Central · Table** — Records the quantity sold, the amount actually deducted, the shortfall, its reason and resolution state for a sales line.
-
-Populated at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-stock-shortage).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>sale_id</code> | <code>integer</code> | No | — | SQL only · Sale |
-| <code>sale_line_id</code> | <code>integer</code> | No | — | SQL only · Sale Line |
-| <code>store_id</code> | <code>integer</code> | No | <code>public.ab_store.id</code> | SQL only · Store |
-| <code>employee_id</code> | <code>integer</code> | Yes | <code>public.ab_hr_employee.id</code> | SQL only · Employee |
-| <code>product_id</code> | <code>integer</code> | No | <code>public.ab_product.id</code> | SQL only · Product |
-| <code>uom_id</code> | <code>integer</code> | No | <code>public.ab_product_uom.id</code> | SQL only · Uom |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>reason</code> | <code>character varying</code> | No | — | SQL only · Reason |
-| <code>reason_details</code> | <code>character varying</code> | Yes | — | SQL only · Reason Details |
-| <code>state</code> | <code>character varying</code> | No | — | SQL only · State |
-| <code>unit_factor</code> | <code>numeric</code> | No | — | SQL only · Unit Factor |
-| <code>sold_qty</code> | <code>numeric</code> | No | — | SQL only · Sold Qty |
-| <code>deducted_qty</code> | <code>numeric</code> | No | — | SQL only · Deducted Qty |
-| <code>shortage_qty</code> | <code>numeric</code> | No | — | SQL only · Shortage Qty |
-| <code>sold_qty_smallest</code> | <code>numeric</code> | No | — | SQL only · Sold Qty Smallest |
-| <code>deducted_qty_smallest</code> | <code>numeric</code> | No | — | SQL only · Deducted Qty Smallest |
-| <code>shortage_qty_smallest</code> | <code>numeric</code> | No | — | SQL only · Shortage Qty Smallest |
-| <code>unit_price</code> | <code>numeric</code> | No | — | SQL only · Unit Price |
-| <code>resolved_stock_qty</code> | <code>numeric</code> | Yes | — | SQL only · Resolved in stock units |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
 <a id="table-public.ab_sales_sync_request"></a>
 ### <code>public.ab_sales_sync_request</code>
 
@@ -18073,43 +17572,6 @@ Empty at inspection. [Ownership, dependencies and refactoring impact](central-un
 | <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
 | <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
 | <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Create Date |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
-<a id="table-public.ab_sales_unavailable_wizard"></a>
-### <code>public.ab_sales_unavailable_wizard</code>
-
-**Central · Table** — Groups the items on a sale that exceed available stock. In the branch implementation, confirmation copies reasons to the sale lines and submits the sale. The branch class is persistent.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-unavailable-wizard).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>header_id</code> | <code>integer</code> | No | — | SQL only · Sale |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
-<a id="table-public.ab_sales_unavailable_wizard_line"></a>
-### <code>public.ab_sales_unavailable_wizard_line</code>
-
-**Central · Table** — Stores the sale line, reason and optional explanation when a sale line exceeds available stock. The branch class is persistent.
-
-Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-unavailable-wizard-line).
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>wizard_id</code> | <code>integer</code> | No | <code>public.ab_sales_unavailable_wizard.id</code> | SQL only · Wizard |
-| <code>line_id</code> | <code>integer</code> | Yes | — | SQL only · Sale Line |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>unavailable_reason</code> | <code>character varying</code> | Yes | — | SQL only · Reason |
-| <code>unavailable_reason_other</code> | <code>character varying</code> | Yes | — | SQL only · Other (details) |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
 | <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
 
 <a id="table-public.ab_sales_wallet_transfer"></a>

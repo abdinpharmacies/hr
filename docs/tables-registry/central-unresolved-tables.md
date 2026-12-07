@@ -1,8 +1,8 @@
 # Central tables without a confirmed addon owner
 
-The 7 December 2026 audit found 41 permanent tables in `erp19` without a confirmed local addon owner. At inspection, 12 contained rows and 29 were empty. PostgreSQL recorded incoming foreign keys or dependent views for 9 of these tables.
+After the 7 December 2026 cleanup, 18 reviewed tables remain in `erp19` without a confirmed local addon owner. At reinspection, 8 contained rows and 10 were empty. PostgreSQL records incoming foreign keys or dependent views for 3 of these tables.
 
-The central sales inventory view reads `ab_sales_inventory`. The CSV replication checkpoint and accounting repair ledger both contain records. Two tables from the 08:32 UTC snapshot, `ab_sales_stock_allocation` and `ab_sales_stock_reversal`, were absent by 11:02 UTC. All three historical unit fields in `ab_product` still contain references to `ab_uom`, which itself references `ab_uom_type`.
+The CSV replication checkpoint and accounting repair ledger both contain records. All three historical unit fields in `ab_product` still contain references to `ab_uom`, which itself references `ab_uom_type`.
 
 [Schema registry](central-schema.md) · [Interactive ownership review](central-schema.html#ownership)
 
@@ -16,43 +16,18 @@ Incoming FKs count constraints that reference the table. The last column counts 
 |---|---|---:|---:|
 | [`csv_replication.checkpoint`](#review-csv-replication-checkpoint) | Populated | 0 | 0 |
 | [`database_repairs.completed`](#review-database-repairs-completed) | Populated | 0 | 0 |
-| [`public.ab_central_sync_operation`](#review-public-ab-central-sync-operation) | Populated | 1 | 0 |
-| [`public.ab_central_sync_sale_reconciliation`](#review-public-ab-central-sync-sale-reconciliation) | Empty | 0 | 0 |
+| [`public.ab_central_sync_operation`](#review-public-ab-central-sync-operation) | Populated | 0 | 0 |
 | [`public.ab_contract_product_origin`](#review-public-ab-contract-product-origin) | Empty | 0 | 0 |
-| [`public.ab_contracts`](#review-public-ab-contracts) | Empty | 0 | 0 |
-| [`public.ab_employee_access_sales_job_role_mapping`](#review-public-ab-employee-access-sales-job-role-mapping) | Empty | 0 | 0 |
-| [`public.ab_employee_access_sales_operation_log`](#review-public-ab-employee-access-sales-operation-log) | Empty | 0 | 0 |
-| [`public.ab_employee_access_sales_pos_api`](#review-public-ab-employee-access-sales-pos-api) | Empty | 0 | 0 |
-| [`public.ab_employee_access_sales_pos_session`](#review-public-ab-employee-access-sales-pos-session) | Populated | 1 | 0 |
-| [`public.ab_employee_access_sales_shift`](#review-public-ab-employee-access-sales-shift) | Empty | 2 | 0 |
+| [`public.ab_employee_access_sales_pos_session`](#review-public-ab-employee-access-sales-pos-session) | Populated | 0 | 0 |
 | [`public.ab_inventory_rollout`](#review-public-ab-inventory-rollout) | Empty | 1 | 0 |
 | [`public.ab_odoo_sync_upload_source`](#review-public-ab-odoo-sync-upload-source) | Populated | 0 | 0 |
-| [`public.ab_printer`](#review-public-ab-printer) | Empty | 0 | 0 |
-| [`public.ab_product_balance_wizard`](#review-public-ab-product-balance-wizard) | Empty | 0 | 0 |
-| [`public.ab_product_metadata`](#review-public-ab-product-metadata) | Empty | 0 | 0 |
-| [`public.ab_product_priced`](#review-public-ab-product-priced) | Empty | 0 | 0 |
-| [`public.ab_product_rank`](#review-public-ab-product-rank) | Populated | 0 | 0 |
 | [`public.ab_sales_backend`](#review-public-ab-sales-backend) | Populated | 0 | 0 |
-| [`public.ab_sales_inventory`](#review-public-ab-sales-inventory) | Empty | 0 | 1 |
-| [`public.ab_sales_native_cancel_wizard`](#review-public-ab-sales-native-cancel-wizard) | Empty | 0 | 0 |
+| [`public.ab_sales_inventory`](#review-public-ab-sales-inventory) | Empty | 0 | 0 |
 | [`public.ab_sales_native_cash_balance`](#review-public-ab-sales-native-cash-balance) | Empty | 0 | 0 |
 | [`public.ab_sales_native_payment`](#review-public-ab-sales-native-payment) | Empty | 0 | 0 |
 | [`public.ab_sales_per_day`](#review-public-ab-sales-per-day) | Empty | 0 | 0 |
-| [`public.ab_sales_per_day_sync_state`](#review-public-ab-sales-per-day-sync-state) | Populated | 0 | 0 |
-| [`public.ab_sales_per_day_sync_wizard`](#review-public-ab-sales-per-day-sync-wizard) | Populated | 0 | 0 |
 | [`public.ab_sales_pos_api`](#review-public-ab-sales-pos-api) | Empty | 0 | 0 |
-| [`public.ab_sales_pos_draft_cache`](#review-public-ab-sales-pos-draft-cache) | Empty | 0 | 0 |
-| [`public.ab_sales_pos_draft_scope`](#review-public-ab-sales-pos-draft-scope) | Empty | 0 | 0 |
-| [`public.ab_sales_pos_replication_turn`](#review-public-ab-sales-pos-replication-turn) | Empty | 0 | 0 |
-| [`public.ab_sales_pos_settings`](#review-public-ab-sales-pos-settings) | Empty | 0 | 0 |
-| [`public.ab_sales_return_ui_api`](#review-public-ab-sales-return-ui-api) | Empty | 0 | 0 |
-| [`public.ab_sales_shortage_review`](#review-public-ab-sales-shortage-review) | Empty | 0 | 0 |
-| [`public.ab_sales_stock_allocation`](#review-public-ab-sales-stock-allocation) | Absent | — | — |
-| [`public.ab_sales_stock_reversal`](#review-public-ab-sales-stock-reversal) | Absent | — | — |
-| [`public.ab_sales_stock_shortage`](#review-public-ab-sales-stock-shortage) | Populated | 1 | 0 |
 | [`public.ab_sales_ui_api`](#review-public-ab-sales-ui-api) | Empty | 0 | 0 |
-| [`public.ab_sales_unavailable_wizard`](#review-public-ab-sales-unavailable-wizard) | Empty | 1 | 0 |
-| [`public.ab_sales_unavailable_wizard_line`](#review-public-ab-sales-unavailable-wizard-line) | Empty | 0 | 0 |
 | [`public.ab_store_native_ledger`](#review-public-ab-store-native-ledger) | Empty | 0 | 0 |
 | [`public.ab_store_native_package`](#review-public-ab-store-native-package) | Empty | 0 | 0 |
 | [`public.ab_uom`](#review-public-ab-uom) | Populated | 3 | 0 |
@@ -65,6 +40,7 @@ Incoming FKs count constraints that reference the table. The last column counts 
 - The index counts incoming foreign keys and directly dependent PostgreSQL views, including self-references. Empty tables can still support a view. External dependencies can block an ordinary table drop. A 0 / 0 entry still needs review for application, script and audit use.
 - Source checks covered literal names in tracked custom addon and tool code. No user triggers were attached to the reviewed tables. No stored window action or UI view targeted the exact public model names. External consumers, generated SQL and indirect calls may escape these checks.
 - Central’s installed cashier addon imports wallet, handover, journal and journal-receiver models. References in older cashier API and native-inventory files establish historical paths. The deployed list of models is in `ab_sales_cashier/models/__init__.py:1`.
+- Physical object names, row presence and dependencies were rechecked after cleanup on 7 December 2026. Odoo model and source declarations retain the earlier capture described above.
 
 <a id="review-csv-replication-checkpoint"></a>
 
@@ -99,24 +75,11 @@ Stores one receipt per repair run and operation. The JSON record documents the r
 Tracks store-scoped sync operations, their tokens, document references, direction, payload, attempts, state and reconciliation evidence.
 
 - **Ownership evidence.** An earlier revision of `ab_central_sync_native` declares this model at `1d302b49:ab_central_sync_native/models/operation.py:20`. The model is missing from the central registry.
-- **Database evidence.** Populated. Incoming FK from `ab_central_sync_sale_reconciliation.operation_id`. Columns include `store_id`, `serial`, `attempts`, `document_id`, `resolved_by_id`, `token`.
+- **Database evidence.** Populated. No incoming FK or dependent view found. Columns include `store_id`, `serial`, `attempts`, `document_id`, `resolved_by_id`, `token`.
 - **Source references.** The seed finalizer asks this model for the central role. Old cashier code guards its lookup with a registry check. Neither reference proves a running central queue worker. `tools/finalize_inventory_seed.py:20`, `ab_sales_cashier/models/ab_sales_cashier_api.py:27`.
 - **Refactoring impact.** Central has operation records. Preserve replay and reconciliation evidence and reconcile outstanding operations with their destination documents before any queue retirement.
 
 [Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_central_sync_operation)
-
-<a id="review-public-ab-central-sync-sale-reconciliation"></a>
-
-### `public.ab_central_sync_sale_reconciliation`
-
-Holds a rejected operation, a posted central sale and the reason selected in the historical reconciliation wizard. Confirmation called the operation’s reconciliation method.
-
-- **Ownership evidence.** An earlier revision of `ab_central_sync_native` declares this model at `1d302b49:ab_central_sync_native/wizard/sale_reconciliation.py:5`. The model is missing from the central registry.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Columns include `operation_id`, `sale_id`, `reason`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Retiring this table removes the old wizard’s working storage. Check the reconciliation workflow and preserve its parent operation history separately.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_central_sync_sale_reconciliation)
 
 <a id="review-public-ab-contract-product-origin"></a>
 
@@ -131,58 +94,6 @@ Associates a contract with a product card and a discount percentage. The branch 
 
 [Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_contract_product_origin)
 
-<a id="review-public-ab-contracts"></a>
-
-### `public.ab_contracts`
-
-Holds named contract entries. The only business column is `name`. The current Odoo contract model maps to `public.ab_contract`. The relationship between the two tables is unknown.
-
-- **Ownership evidence.** Neither deployment maps the plural name. The saved metadata, deployed name search and sampled addon history provide no declaration for it. Its original creator remains unknown.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Columns include `name`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Removing the plural table would remove the named lookup if an older import still targets it. Check legacy contract imports and their table aliases before retiring it.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_contracts)
-
-<a id="review-public-ab-employee-access-sales-job-role-mapping"></a>
-
-### `public.ab_employee_access_sales_job_role_mapping`
-
-Maps an employee’s HR job to a sales role for POS access.
-
-- **Ownership evidence.** Branch maps this table to the persistent model `ab_employee_access_sales_job_role_mapping` in `ab_employee_access_sales`. The addon is outside the installed set on central. Branch declaration at `ab_employee_access_sales/models/ab_employee_access_sales_job_role_mapping.py:4`.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Columns include `job_id`, `role_id`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Removal would prevent a legacy access import from restoring job-to-role mappings to this table. Verify where central provisioning takes its role assignments.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_employee_access_sales_job_role_mapping)
-
-<a id="review-public-ab-employee-access-sales-operation-log"></a>
-
-### `public.ab_employee_access_sales_operation_log`
-
-Records POS actions with the employee, role, device, store, session, shift, operation status and time.
-
-- **Ownership evidence.** Branch maps this table to the persistent model `ab_employee_access_sales_operation_log` in `ab_employee_access_sales`. The addon is outside the installed set on central. Branch declaration at `ab_employee_access_sales/models/ab_employee_access_sales_operation_log.py:4`.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Columns include `session_id`, `shift_id`, `store_id`, `service_user_id`, `employee_id`, `profile_id`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** An audit export may expect this table even when it contains no rows. Check the source of POS access history and retain any archived central logs.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_employee_access_sales_operation_log)
-
-<a id="review-public-ab-employee-access-sales-pos-api"></a>
-
-### `public.ab_employee_access_sales_pos_api`
-
-Backed the transient service used for employee access operations at the POS. The central table has only identity and audit columns.
-
-- **Ownership evidence.** Branch maps this table to the transient model `ab_employee_access_sales_pos_api` in `ab_employee_access_sales`. The addon is outside the installed set on central. Branch declaration at `ab_employee_access_sales/models/ab_employee_access_sales_pos_api.py:8`.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Only identity and audit columns.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** There are no employee credentials or session records in the observed table columns. Check older POS clients or service tests that still address this API model.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_employee_access_sales_pos_api)
-
 <a id="review-public-ab-employee-access-sales-pos-session"></a>
 
 ### `public.ab_employee_access_sales_pos_session`
@@ -190,24 +101,11 @@ Backed the transient service used for employee access operations at the POS. The
 Holds employee POS login sessions, device and store scope, lifecycle timestamps and links to shifts.
 
 - **Ownership evidence.** Branch maps this table to the persistent model `ab_employee_access_sales_pos_session` in `ab_employee_access_sales`. The addon is outside the installed set on central. Branch declaration at `ab_employee_access_sales/models/ab_employee_access_sales_pos_session.py:6`.
-- **Database evidence.** Populated. Incoming FK from `ab_employee_access_sales_operation_log.session_id`. Columns include `employee_id`, `profile_id`, `role_id`, `shift_id`, `service_user_id`, `store_id`.
+- **Database evidence.** Populated. No incoming FK or dependent view found. Columns include `employee_id`, `profile_id`, `role_id`, `shift_id`, `service_user_id`, `store_id`.
 - **Source references.** Old cashier code checks the registry before looking up a session. The business-cycle verification script explicitly creates a test session. `ab_sales_cashier/models/native_inventory.py:199`, `tools/api_cycle/verify_business_cycle.py:63`.
 - **Refactoring impact.** Central still has session rows and its operation log references the table. Preserve session-to-audit links and verify the retirement of the historical session workflow.
 
 [Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_employee_access_sales_pos_session)
-
-<a id="review-public-ab-employee-access-sales-shift"></a>
-
-### `public.ab_employee_access_sales_shift`
-
-Groups employee POS activity into a shift with its store, role, device and open/close times.
-
-- **Ownership evidence.** Branch maps this table to the persistent model `ab_employee_access_sales_shift` in `ab_employee_access_sales`. The addon is outside the installed set on central. Branch declaration at `ab_employee_access_sales/models/ab_employee_access_sales_shift.py:4`.
-- **Database evidence.** Empty. Incoming FKs from `ab_employee_access_sales_operation_log.shift_id`, `ab_employee_access_sales_pos_session.shift_id`. Columns include `employee_id`, `role_id`, `service_user_id`, `store_id`, `name`, `state`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Removing it would break the schema links from the central session and operation log. Check the successor shift model and how those links are represented there.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_employee_access_sales_shift)
 
 <a id="review-public-ab-inventory-rollout"></a>
 
@@ -235,71 +133,6 @@ Lists the model names eligible for upload and whether each entry is active. Thes
 
 [Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_odoo_sync_upload_source)
 
-<a id="review-public-ab-printer"></a>
-
-### `public.ab_printer`
-
-Stores receipt-printer configuration, including network target, protocol, paper settings and the default printer.
-
-- **Ownership evidence.** Branch maps this table to the persistent model `ab_printer` in `ab_sales`. Central loads a different implementation of that addon. Branch declaration at `ab_sales/models/ab_printer.py:14`.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Columns include `port`, `extra_feed_lines`, `name`, `ip`, `username`, `password`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** A legacy printer setup or restore could still target this schema. Check the central printing configuration and the source used to restore printers.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_printer)
-
-<a id="review-public-ab-product-balance-wizard"></a>
-
-### `public.ab_product_balance_wizard`
-
-Holds the product selected for a store-balance lookup. In the branch implementation the wizard computes its display from the selected product.
-
-- **Ownership evidence.** Branch maps this table to the transient model `ab_product_balance_wizard` in `ab_sales`. Central loads a different implementation of that addon. Branch declaration at `ab_sales/models/ab_product_balance_wizard.py:5`.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Columns include `product_id`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Retiring this table removes the old lookup form’s storage. Verify the entry point used for central balance inquiries.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_product_balance_wizard)
-
-<a id="review-public-ab-product-metadata"></a>
-
-### `public.ab_product_metadata`
-
-Stores a product’s pricing flag and notes. The branch implementation requires a product, enforces one metadata row per product and resolves imports by product code.
-
-- **Ownership evidence.** Branch maps this table to the persistent model `ab_product_metadata` in `ab_sales`. Central loads a different implementation of that addon. Branch declaration at `ab_sales/models/ab_product_inherit.py:17`.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Columns include `product_id`, `product_code`, `notes`, `is_priced`, `active`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Check targets of pricing-flag imports and their uniqueness rules. This table and the similarly named priced-products table have distinct branch declarations.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_product_metadata)
-
-<a id="review-public-ab-product-priced"></a>
-
-### `public.ab_product_priced`
-
-Stores product pricing flags, product codes and notes. The branch class permits a row without a product link.
-
-- **Ownership evidence.** Branch maps this table to the persistent model `ab_product_priced` in `ab_sales`. Central loads a different implementation of that addon. Branch declaration at `ab_sales/models/ab_product_inherit.py:6`.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Columns include `product_id`, `product_code`, `notes`, `is_priced`, `active`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Review older priced-product imports for rows keyed by product code before consolidating this schema with product metadata.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_product_priced)
-
-<a id="review-public-ab-product-rank"></a>
-
-### `public.ab_product_rank`
-
-Caches sales rankings, including store or customer scope, order count, quantity, score and last order date.
-
-- **Ownership evidence.** Branch maps this table to the persistent model `ab_product_rank` in `ab_sales`. Central loads a different implementation of that addon. Branch declaration at `ab_sales/models/ab_product_rank.py:8`.
-- **Database evidence.** Populated. No incoming FK or dependent view found. Columns include `product_id`, `store_id`, `period_days`, `order_count`, `customer_phone`, `rank_scope`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Central has cached rankings. Verify the rebuild source, historical time window and customer-specific ranking coverage before treating those rows as disposable.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_product_rank)
-
 <a id="review-public-ab-sales-backend"></a>
 
 ### `public.ab_sales_backend`
@@ -320,24 +153,11 @@ Selects a store’s sales backend, including the historical choice between an ex
 Stores the last synchronized stock balance and price for a product at a store. Its central SQL view still reads this table.
 
 - **Ownership evidence.** Branch maps this table to the persistent model `ab_sales_inventory` in `ab_sales`. Central loads a different implementation of that addon. Branch declaration at `ab_sales/models/ab_sales_inventory.py:4`.
-- **Database evidence.** Empty. Dependent view `public.ab_sales_inventory_report`. Columns include `product_eplus_serial`, `product_id`, `store_id`, `product_code`, `last_sync_at`, `balance`.
+- **Database evidence.** Empty. No incoming FK or dependent view found. Columns include `product_eplus_serial`, `product_id`, `store_id`, `product_code`, `last_sync_at`, `balance`.
 - **Source references.** The opening-stock and preview tools read this table via SQL. The uninstalled sales-lead addon also looks up the model. The identically named entry in central’s sales manifest is an addon exclusion. `tools/migrate19_seed_opening.py:56`, `tools/migrate19_approved_preview.py:111`, `ab_sales_lead/models/ab_sales_lead.py:224`, `ab_sales/__manifest__.py:15`.
 - **Refactoring impact.** Keep the table while the reporting view depends on it. Repoint and validate the view and the opening-stock tools against the intended inventory source before retirement.
 
 [Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_sales_inventory)
-
-<a id="review-public-ab-sales-native-cancel-wizard"></a>
-
-### `public.ab_sales_native_cancel_wizard`
-
-Holds a pending native invoice and the reason entered in the cancellation dialog.
-
-- **Ownership evidence.** An earlier revision of `ab_sales_inventory` declares this model at `1d302b49:ab_sales_inventory/models/cancel_wizard.py:6`. The model is missing from the central registry.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Columns include `sale_id`, `reason`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Removing the table would remove the historical cancellation form’s storage. Verify the current cancellation action and where its reason is recorded.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_sales_native_cancel_wizard)
 
 <a id="review-public-ab-sales-native-cash-balance"></a>
 
@@ -378,32 +198,6 @@ Stores daily sales quantities by store and product, including the external item 
 
 [Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_sales_per_day)
 
-<a id="review-public-ab-sales-per-day-sync-state"></a>
-
-### `public.ab_sales_per_day_sync_state`
-
-Tracks each daily aggregation run, its completion state, synchronized row count, timestamps and error details.
-
-- **Ownership evidence.** Branch maps this table to the persistent model `ab_sales_per_day_sync_state` in `ab_sales`. Central loads a different implementation of that addon. Branch declaration at `ab_sales/models/ab_sales_per_day.py:63`.
-- **Database evidence.** Populated. No incoming FK or dependent view found. Columns include `rows_synced`, `state`, `sale_date`, `error_message`, `started_at`, `finished_at`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Central has run-state rows even though the daily totals table was empty. Preserve the record of completed and failed dates before changing resumption logic.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_sales_per_day_sync_state)
-
-<a id="review-public-ab-sales-per-day-sync-wizard"></a>
-
-### `public.ab_sales_per_day_sync_wizard`
-
-Stores the date range and the option to refresh already synchronized days for a daily-sales backfill. Its historical Odoo class is transient.
-
-- **Ownership evidence.** An earlier revision of `ab_sales` declares this model at `961d2235:ab_sales/models/ab_sales_per_day_sync_wizard.py:9`. The model is missing from both registries.
-- **Database evidence.** Populated. No incoming FK or dependent view found. Columns include `date_from`, `date_to`, `force_resync`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Central has saved input rows. Removal would discard those requests. Check manual backfill entry points and scheduled jobs separately from the daily totals and run-state tables.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_sales_per_day_sync_wizard)
-
 <a id="review-public-ab-sales-pos-api"></a>
 
 ### `public.ab_sales_pos_api`
@@ -417,123 +211,6 @@ Backed the transient service that handles POS requests in the branch application
 
 [Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_sales_pos_api)
 
-<a id="review-public-ab-sales-pos-draft-cache"></a>
-
-### `public.ab_sales_pos_draft_cache`
-
-Stores a recoverable POS bill payload with its client token, store, user, employee, revision and state.
-
-- **Ownership evidence.** Branch maps this table to the persistent model `ab_sales_pos_draft_cache` in `ab_sales`. Central loads a different implementation of that addon. Branch declaration at `ab_sales/models/ab_sales_pos_draft_cache.py:10`.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Columns include `user_id`, `employee_id`, `store_id`, `revision`, `pos_client_token`, `state`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Confirm that any central POS clients have migrated their recoverable drafts and that draft restoration uses the branch storage.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_sales_pos_draft_cache)
-
-<a id="review-public-ab-sales-pos-draft-scope"></a>
-
-### `public.ab_sales_pos_draft_scope`
-
-Stores a revision per user and employee scope for managing POS draft capacity.
-
-- **Ownership evidence.** Branch maps this table to the persistent model `ab_sales_pos_draft_scope` in `ab_sales`. Central loads a different implementation of that addon. Branch declaration at `ab_sales/models/ab_sales_pos_draft_cache.py:79`.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Columns include `user_id`, `employee_key`, `revision`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Verify the version check used for concurrent draft updates before retiring the scope table together with the draft cache.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_sales_pos_draft_scope)
-
-<a id="review-public-ab-sales-pos-replication-turn"></a>
-
-### `public.ab_sales_pos_replication_turn`
-
-Tracks when a user last requested a manual POS replication run for a scheduled job.
-
-- **Ownership evidence.** Branch maps this table to the persistent model `ab_sales_pos_replication_turn` in `ab_sales`. Central loads a different implementation of that addon. Branch declaration at `ab_sales/models/ab_sales_pos_replication_turn.py:6`.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Columns include `user_id`, `cron_id`, `last_manual_run_at`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Verify where central manual-run timing is enforced before retiring this control table.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_sales_pos_replication_turn)
-
-<a id="review-public-ab-sales-pos-settings"></a>
-
-### `public.ab_sales_pos_settings`
-
-Stores a user’s versioned POS settings and the time they were last synchronized.
-
-- **Ownership evidence.** Branch maps this table to the persistent model `ab_sales_pos_settings` in `ab_sales`. Central loads a different implementation of that addon. Branch declaration at `ab_sales/models/ab_sales_pos_settings.py:6`.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Columns include `user_id`, `settings_version`, `settings_json`, `last_synced_at`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Check where user preferences are restored when a POS client signs in or changes device.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_sales_pos_settings)
-
-<a id="review-public-ab-sales-return-ui-api"></a>
-
-### `public.ab_sales_return_ui_api`
-
-Backed a transient service for return-screen actions. The central table contains only identity and audit columns.
-
-- **Ownership evidence.** Branch maps this table to the transient model `ab_sales_return_ui_api` in `ab_sales`. Central loads a different implementation of that addon. Branch declaration at `ab_sales/models/ab_sales_return_ui_api.py:7`.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Only identity and audit columns.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Verify the RPC endpoint used by return clients. The return header and line records are separate from this service table.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_sales_return_ui_api)
-
-<a id="review-public-ab-sales-shortage-review"></a>
-
-### `public.ab_sales_shortage_review`
-
-Holds a shortage review session, the verified batch, the quantity proposed for resolution and the verification note.
-
-- **Ownership evidence.** An earlier revision of `ab_sales_inventory` declares this model at `1d302b49:ab_sales_inventory/models/allocation.py:464`. The model is missing from the central registry.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Columns include `shortage_id`, `source_id`, `note`, `reviewed_qty`, `quantity`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Check whether a replacement review process preserves the evidence written to the underlying shortage. The historical review class was transient.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_sales_shortage_review)
-
-<a id="review-public-ab-sales-stock-allocation"></a>
-
-### `public.ab_sales_stock_allocation`
-
-The earlier schema linked each sale or return line to its stock source, unit conversion, deducted quantity and inventory movement.
-
-- **Ownership evidence.** An earlier revision of `ab_sales_inventory` declares this model at `1d302b49:ab_sales_inventory/models/allocation.py:9`. The model is missing from the central registry.
-- **Database evidence.** Absent. The earlier snapshot recorded columns including `sale_line_id`, `return_line_id`, `shortage_id`, `resolved_by_id`, `original_id`, `store_id`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** The central table is already absent. If a historical sale must be traced, compare earlier backups or exports with the surviving inventory movements. The old schema also linked a reversal and an original allocation to this table.
-
-[Table index](#review-index)
-
-<a id="review-public-ab-sales-stock-reversal"></a>
-
-### `public.ab_sales_stock_reversal`
-
-The earlier schema linked a reversed allocation to both its original movement and its reversing movement, including who reversed it and when.
-
-- **Ownership evidence.** An earlier revision of `ab_sales_inventory` declares this model at `1d302b49:ab_sales_inventory/models/allocation.py:404`. The model is missing from the central registry.
-- **Database evidence.** Absent. The earlier snapshot recorded columns including `allocation_id`, `sale_id`, `store_id`, `source_id`, `uom_id`, `original_movement_id`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** The central table is already absent. For a historical return or cancellation audit, verify the original-to-reversing movement link in retained records or a backup.
-
-[Table index](#review-index)
-
-<a id="review-public-ab-sales-stock-shortage"></a>
-
-### `public.ab_sales_stock_shortage`
-
-Records the quantity sold, the amount actually deducted, the shortfall, its reason and resolution state for a sales line.
-
-- **Ownership evidence.** An earlier revision of `ab_sales_inventory` declares this model at `1d302b49:ab_sales_inventory/models/allocation.py:270`. The model is missing from the central registry.
-- **Database evidence.** Populated. Incoming FK from `ab_sales_shortage_review.shortage_id`. Columns include `sale_id`, `sale_line_id`, `store_id`, `employee_id`, `product_id`, `uom_id`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Central has shortage records and the review table references them. Reconcile outstanding quantities with inventory movements and retain their resolution history.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_sales_stock_shortage)
-
 <a id="review-public-ab-sales-ui-api"></a>
 
 ### `public.ab_sales_ui_api`
@@ -546,32 +223,6 @@ Backed the transient POS UI service, including receipt printing and printer pref
 - **Refactoring impact.** Verify the print client and its RPC endpoint before retiring compatibility code. A model-name call does not itself read rows from this table.
 
 [Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_sales_ui_api)
-
-<a id="review-public-ab-sales-unavailable-wizard"></a>
-
-### `public.ab_sales_unavailable_wizard`
-
-Groups the items on a sale that exceed available stock. In the branch implementation, confirmation copies reasons to the sale lines and submits the sale. The branch class is persistent.
-
-- **Ownership evidence.** Branch maps this table to the persistent model `ab_sales_unavailable_wizard` in `ab_sales`. Central loads a different implementation of that addon. Branch declaration at `ab_sales/models/ab_sales_unavailable_wizard.py:5`.
-- **Database evidence.** Empty. Incoming FK from `ab_sales_unavailable_wizard_line.wizard_id`. Columns include `header_id`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** The central reason-line table still points to this header. Review the header and lines together and verify where confirmed exceptions are stored.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_sales_unavailable_wizard)
-
-<a id="review-public-ab-sales-unavailable-wizard-line"></a>
-
-### `public.ab_sales_unavailable_wizard_line`
-
-Stores the sale line, reason and optional explanation when a sale line exceeds available stock. The branch class is persistent.
-
-- **Ownership evidence.** Branch maps this table to the persistent model `ab_sales_unavailable_wizard_line` in `ab_sales`. Central loads a different implementation of that addon. Branch declaration at `ab_sales/models/ab_sales_unavailable_wizard.py:40`.
-- **Database evidence.** Empty. No incoming FK or dependent view found. Columns include `wizard_id`, `line_id`, `unavailable_reason`, `unavailable_reason_other`.
-- **Source references.** No exact-name hit in the deployed custom source search.
-- **Refactoring impact.** Check that any exception reasons required for an audit were copied to sale lines. The parent wizard uses these rows during confirmation.
-
-[Table index](#review-index) · [SQL columns](central-schema.md#table-public.ab_sales_unavailable_wizard_line)
 
 <a id="review-public-ab-store-native-ledger"></a>
 
