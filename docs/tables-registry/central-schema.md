@@ -2,11 +2,20 @@
 
 Database reference for erp19. [Open the searchable HTML edition](central-schema.html).
 
-[Module index](#module-index) · [Physical table and view index](#object-index) · [Module → model → fields](#dictionary) · [SQL columns and relations](#columns) · [Evidence and interpretation](#method)
+[Ownership review](central-unresolved-tables.md) · [Module index](#module-index) · [Physical table and view index](#object-index) · [Module → model → fields](#dictionary) · [SQL columns and relations](#columns) · [Evidence and interpretation](#method)
 
 | Database · source revision (custom addons) | UTC capture | Installed modules | Metadata models / fields | Runtime models / fields | Tables / views | SQL columns |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>erp19</code> · <code>dev-migrate19@63fed476a4</code> | 2026-12-07T08:32:05+00:00 | 84 | 425 / 6843 | 424 / 6837 | 483 / 9 | 4945 |
+| <code>erp19</code> · <code>dev-migrate19@7facbc01d0</code> | 2026-12-07T11:02:20+00:00 | 84 | 425 / 6843 | 424 / 6837 | 481 / 9 | 4902 |
+
+## Tables without a confirmed addon owner
+
+The 7 December 2026 audit found 41 permanent tables in `erp19` without a confirmed local addon owner. At inspection, 12 contained rows and 29 were empty. PostgreSQL recorded incoming foreign keys or dependent views for 9 of these tables. [Read the table-by-table review](central-unresolved-tables.md).
+
+The following entries were present in the earlier snapshot and are now documented as historical.
+
+- <a id="table-public.ab_sales_stock_allocation"></a>[`public.ab_sales_stock_allocation`](central-unresolved-tables.md#review-public-ab-sales-stock-allocation)
+- <a id="table-public.ab_sales_stock_reversal"></a>[`public.ab_sales_stock_reversal`](central-unresolved-tables.md#review-public-ab-sales-stock-reversal)
 
 <a id="section-method"></a><a id="method"></a>
 ## Evidence and interpretation
@@ -129,8 +138,8 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 
 | Object | Kind | Module / model | Function |
 | --- | --- | --- | --- |
-| [<code>csv_replication.checkpoint</code>](#table-csv_replication.checkpoint) | Table | Unresolved | Holds named CSV replication checkpoints. |
-| [<code>database_repairs.completed</code>](#table-database_repairs.completed) | Table | Unresolved | Records completed repair operations by run and record. |
+| [<code>csv_replication.checkpoint</code>](#table-csv_replication.checkpoint) | Table | Unresolved | Stores the CSV replication controller’s current run state and archived checkpoints. The controller uses them to recognize a resumable run and carry forward constraint and mapping evidence. |
+| [<code>database_repairs.completed</code>](#table-database_repairs.completed) | Table | Unresolved | Stores one receipt per repair run and operation. The JSON record documents the repair committed by the accounting migration utility. |
 | [<code>public.ab_accounting_account</code>](#table-public.ab_accounting_account) | Table | [<code>ab_accounting_base</code>](#module-ab_accounting_base) / [<code>ab_accounting_account</code>](#model-ab_accounting_account) | Defines accounts available in the chart of accounts. |
 | [<code>public.ab_accounting_account_auth</code>](#table-public.ab_accounting_account_auth) | Table | [<code>ab_accounting</code>](#module-ab_accounting) / [<code>ab_accounting_account_auth</code>](#model-ab_accounting_account_auth) | Represents accounting account auth. Fields include Account, Allow Account, Always Show Account, Group. |
 | [<code>public.ab_accounting_account_first_level</code>](#table-public.ab_accounting_account_first_level) | Table | [<code>ab_accounting_base</code>](#module-ab_accounting_base) / [<code>ab_accounting_account_first_level</code>](#model-ab_accounting_account_first_level) | Represents accounting account first level. Fields include Internal Group. |
@@ -161,12 +170,12 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_archive_ab_purchase_notice_header_rel</code>](#table-public.ab_archive_ab_purchase_notice_header_rel) | Table | [<code>ab_archive_purchase</code>](#module-ab_archive_purchase) | Stores many-to-many associations for ab_archive.notice_ids, ab_purchase_notice_header.att_file_ids. |
 | [<code>public.ab_archive_doc_type</code>](#table-public.ab_archive_doc_type) | Table | [<code>ab_archive</code>](#module-ab_archive) / [<code>ab_archive_doc_type</code>](#model-ab_archive_doc_type) | Represents archive doc type. |
 | [<code>public.ab_cashier_payment_receipt</code>](#table-public.ab_cashier_payment_receipt) | Table | [<code>ab_sales_cashier</code>](#module-ab_sales_cashier) / [<code>ab_cashier_payment_receipt</code>](#model-ab_cashier_payment_receipt) | Represents Branch Payment Membership. Fields include Amount, Document, Document Anchor, Kind. |
-| [<code>public.ab_central_sync_operation</code>](#table-public.ab_central_sync_operation) | Table | Unresolved | Holds synchronization operations, their store, direction, document, state, attempt count and payload hash. Local model ownership is unverified. |
-| [<code>public.ab_central_sync_sale_reconciliation</code>](#table-public.ab_central_sync_sale_reconciliation) | Table | Unresolved | Associates a synchronization operation with a sale and its reconciliation reason. Local model ownership is unverified. |
+| [<code>public.ab_central_sync_operation</code>](#table-public.ab_central_sync_operation) | Table | Unresolved | Tracks store-scoped sync operations, their tokens, document references, direction, payload, attempts, state and reconciliation evidence. |
+| [<code>public.ab_central_sync_sale_reconciliation</code>](#table-public.ab_central_sync_sale_reconciliation) | Table | Unresolved | Holds a rejected operation, a posted central sale and the reason selected in the historical reconciliation wizard. Confirmation called the operation’s reconciliation method. |
 | [<code>public.ab_contract</code>](#table-public.ab_contract) | Table | [<code>ab_contract</code>](#module-ab_contract) / [<code>ab_contract</code>](#model-ab_contract) | Represents contract terms and related business records. |
 | [<code>public.ab_contract_allowed_store_rel</code>](#table-public.ab_contract_allowed_store_rel) | Table | [<code>ab_contract</code>](#module-ab_contract) | Stores many-to-many associations for ab_contract.allowed_store_ids. |
-| [<code>public.ab_contract_product_origin</code>](#table-public.ab_contract_product_origin) | Table | Unresolved | Physical table with no mapped local model. Columns include id, contract_id, product_card_id, create_uid, write_uid, create_date. |
-| [<code>public.ab_contracts</code>](#table-public.ab_contracts) | Table | Unresolved | Holds named contract entries. Local model ownership is unverified. |
+| [<code>public.ab_contract_product_origin</code>](#table-public.ab_contract_product_origin) | Table | Unresolved | Associates a contract with a product card and a discount percentage. The branch model checks that the rule is compatible with the contract’s promotion settings. |
+| [<code>public.ab_contracts</code>](#table-public.ab_contracts) | Table | Unresolved | Holds named contract entries. The only business column is <code>name</code>. The current Odoo contract model maps to <code>public.ab_contract</code>. The relationship between the two tables is unknown. |
 | [<code>public.ab_costcenter</code>](#table-public.ab_costcenter) | Table | [<code>ab_costcenter</code>](#module-ab_costcenter) / [<code>ab_costcenter</code>](#model-ab_costcenter) | Identifies the cost centers assigned to accounting and operational records. |
 | [<code>public.ab_costcenter_deduction_forbidden</code>](#table-public.ab_costcenter_deduction_forbidden) | Table | [<code>ab_accounting</code>](#module-ab_accounting) / [<code>ab_costcenter_deduction_forbidden</code>](#model-ab_costcenter_deduction_forbidden) | Represents costcenter deduction forbidden. Fields include Costcenter. |
 | [<code>public.ab_costcenter_deduction_month_prevented</code>](#table-public.ab_costcenter_deduction_month_prevented) | Table | [<code>ab_accounting</code>](#module-ab_accounting) / [<code>ab_costcenter_deduction_month_prevented</code>](#model-ab_costcenter_deduction_month_prevented) | Represents costcenter deduction month prevented. Fields include Costcenter, Till Month. |
@@ -193,12 +202,12 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_due_salaries_qry</code>](#table-public.ab_due_salaries_qry) | View | [<code>ab_hr_payroll</code>](#module-ab_hr_payroll) / [<code>ab_due_salaries_qry</code>](#model-ab_due_salaries_qry) | Projects salary amounts due from journal headers and the journal-line reporting view. |
 | [<code>public.ab_due_salaries_wizard</code>](#table-public.ab_due_salaries_wizard) | Table | [<code>ab_accounting</code>](#module-ab_accounting) / [<code>ab_due_salaries_wizard</code>](#model-ab_due_salaries_wizard) | Holds temporary inputs or results for due salaries wizard. Fields include Costcenter Codes, Till Month, User. |
 | [<code>public.ab_employee_access</code>](#table-public.ab_employee_access) | Table | [<code>ab_employee_access</code>](#module-ab_employee_access) / [<code>ab_employee_access</code>](#model-ab_employee_access) | Represents Employee Access Profile. Fields include Costcenter, Employee, Pos Allow Cancel, Pos Allow Cashier Screen. |
-| [<code>public.ab_employee_access_sales_job_role_mapping</code>](#table-public.ab_employee_access_sales_job_role_mapping) | Table | Unresolved | Physical table with no mapped local model. Columns include id, job_id, role_id, create_uid, write_uid, create_date. |
-| [<code>public.ab_employee_access_sales_operation_log</code>](#table-public.ab_employee_access_sales_operation_log) | Table | Unresolved | Physical table with no mapped local model. Columns include id, session_id, shift_id, store_id, service_user_id, employee_id. |
-| [<code>public.ab_employee_access_sales_pos_api</code>](#table-public.ab_employee_access_sales_pos_api) | Table | Unresolved | Physical table with no mapped local model. Columns include id, create_uid, write_uid, create_date, write_date. |
-| [<code>public.ab_employee_access_sales_pos_session</code>](#table-public.ab_employee_access_sales_pos_session) | Table | Unresolved | Physical table with no mapped local model. Columns include id, employee_id, profile_id, role_id, shift_id, service_user_id. |
+| [<code>public.ab_employee_access_sales_job_role_mapping</code>](#table-public.ab_employee_access_sales_job_role_mapping) | Table | Unresolved | Maps an employee’s HR job to a sales role for POS access. |
+| [<code>public.ab_employee_access_sales_operation_log</code>](#table-public.ab_employee_access_sales_operation_log) | Table | Unresolved | Records POS actions with the employee, role, device, store, session, shift, operation status and time. |
+| [<code>public.ab_employee_access_sales_pos_api</code>](#table-public.ab_employee_access_sales_pos_api) | Table | Unresolved | Backed the transient service used for employee access operations at the POS. The central table has only identity and audit columns. |
+| [<code>public.ab_employee_access_sales_pos_session</code>](#table-public.ab_employee_access_sales_pos_session) | Table | Unresolved | Holds employee POS login sessions, device and store scope, lifecycle timestamps and links to shifts. |
 | [<code>public.ab_employee_access_sales_role</code>](#table-public.ab_employee_access_sales_role) | Table | [<code>ab_employee_access</code>](#module-ab_employee_access) / [<code>ab_employee_access_sales_role</code>](#model-ab_employee_access_sales_role) | Represents Sales HR POS Role. Fields include Allow Cashier Screen, Allow Pos Screen, Allow Return Screen, Idle Lock Seconds. |
-| [<code>public.ab_employee_access_sales_shift</code>](#table-public.ab_employee_access_sales_shift) | Table | Unresolved | Physical table with no mapped local model. Columns include id, employee_id, role_id, service_user_id, store_id, create_uid. |
+| [<code>public.ab_employee_access_sales_shift</code>](#table-public.ab_employee_access_sales_shift) | Table | Unresolved | Groups employee POS activity into a shift with its store, role, device and open/close times. |
 | [<code>public.ab_eplus_replicate_employees</code>](#table-public.ab_eplus_replicate_employees) | Table | [<code>ab_eplus</code>](#module-ab_eplus) / [<code>ab_eplus.replicate_employees</code>](#model-ab_eplus.replicate_employees) | Holds temporary inputs or results for External Employee Replication. |
 | [<code>public.ab_fixed_asset_assets_inventory</code>](#table-public.ab_fixed_asset_assets_inventory) | Table | [<code>ab_fixed_asset</code>](#module-ab_fixed_asset) / [<code>ab_fixed_asset_assets_inventory</code>](#model-ab_fixed_asset_assets_inventory) | Represents Assets Final Level. Fields include Asset Source, Asset Type, Old Value, Costcenter. |
 | [<code>public.ab_fixed_asset_final_level</code>](#table-public.ab_fixed_asset_final_level) | Table | [<code>ab_fixed_asset</code>](#module-ab_fixed_asset) / [<code>ab_fixed_asset_final_level</code>](#model-ab_fixed_asset_final_level) | Represents Assets Final Level. Fields include Second Level, Standards. |
@@ -257,16 +266,16 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_inventory_period_movement_line</code>](#table-public.ab_inventory_period_movement_line) | Table | [<code>ab_inventory</code>](#module-ab_inventory) / [<code>ab_inventory_period_movement_line</code>](#model-ab_inventory_period_movement_line) | Holds temporary inputs or results for Inventory Period Movement Line. Fields include Closing, Incoming, Movement, Opening. |
 | [<code>public.ab_inventory_period_report</code>](#table-public.ab_inventory_period_report) | Table | [<code>ab_inventory</code>](#module-ab_inventory) / [<code>ab_inventory_period_report</code>](#model-ab_inventory_period_report) | Holds temporary inputs or results for Inventory Period Report. Fields include From Date, To Date, Line, Movement Line. |
 | [<code>public.ab_inventory_period_report_line</code>](#table-public.ab_inventory_period_report_line) | Table | [<code>ab_inventory</code>](#module-ab_inventory) / [<code>ab_inventory_period_report_line</code>](#model-ab_inventory_period_report_line) | Holds temporary inputs or results for Inventory Period Report Line. Fields include Closing, Incoming, Opening, Outgoing. |
-| [<code>public.ab_inventory_rollout</code>](#table-public.ab_inventory_rollout) | Table | Unresolved | Stores branch opening-stock rollout state, approvals, expected quantities and origin conflicts. Local model ownership is unverified. |
+| [<code>public.ab_inventory_rollout</code>](#table-public.ab_inventory_rollout) | Table | Unresolved | Tracks the store and replica being moved to native inventory, along with opening-stock evidence, approvals and discrepancies. |
 | [<code>public.ab_inventory_user_store_rel</code>](#table-public.ab_inventory_user_store_rel) | Table | [<code>ab_inventory</code>](#module-ab_inventory) | Stores many-to-many associations for res.users.inventory_store_ids. |
 | [<code>public.ab_message_wiz</code>](#table-public.ab_message_wiz) | Table | [<code>abdin_et</code>](#module-abdin_et) / [<code>ab_message_wiz</code>](#model-ab_message_wiz) | Holds temporary inputs or results for message wiz. Fields include HTML, Mode, Text. |
 | [<code>public.ab_odoo_replication_log</code>](#table-public.ab_odoo_replication_log) | Table | [<code>ab_odoo_replication</code>](#module-ab_odoo_replication) / [<code>ab_odoo_replication_log</code>](#model-ab_odoo_replication_log) | Records outcomes of Odoo replication operations. |
 | [<code>public.ab_odoo_replication_override</code>](#table-public.ab_odoo_replication_override) | Table | [<code>ab_odoo_replication</code>](#module-ab_odoo_replication) / [<code>ab_odoo_replication_override</code>](#model-ab_odoo_replication_override) | Represents Odoo Replication Model Override. Fields include Allow Replication Create, Allow Replication Unlink, Groups Allowed to Create, Control Server Bypass. |
 | [<code>public.ab_odoo_replication_override_write_rule</code>](#table-public.ab_odoo_replication_override_write_rule) | Table | [<code>ab_odoo_replication</code>](#module-ab_odoo_replication) / [<code>ab_odoo_replication_override_write_rule</code>](#model-ab_odoo_replication_override_write_rule) | Represents Odoo Replication Writable Fields by Group. Fields include Writable Fields, Group, Model Name, Override. |
-| [<code>public.ab_odoo_sync_upload_source</code>](#table-public.ab_odoo_sync_upload_source) | Table | Unresolved | Lists model names and active flags for upload sources. Local model ownership is unverified. |
-| [<code>public.ab_printer</code>](#table-public.ab_printer) | Table | Unresolved | Physical table with no mapped local model. Columns include id, port, extra_feed_lines, create_uid, write_uid, name. |
+| [<code>public.ab_odoo_sync_upload_source</code>](#table-public.ab_odoo_sync_upload_source) | Table | Unresolved | Lists the model names eligible for upload and whether each entry is active. These rows configure what to upload. The queued operations live elsewhere. |
+| [<code>public.ab_printer</code>](#table-public.ab_printer) | Table | Unresolved | Stores receipt-printer configuration, including network target, protocol, paper settings and the default printer. |
 | [<code>public.ab_product</code>](#table-public.ab_product) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_product</code>](#model-ab_product) | Maintains the item master, product codes, unit category and pricing defaults. |
-| [<code>public.ab_product_balance_wizard</code>](#table-public.ab_product_balance_wizard) | Table | Unresolved | Physical table with no mapped local model. Columns include id, product_id, create_uid, write_uid, create_date, write_date. |
+| [<code>public.ab_product_balance_wizard</code>](#table-public.ab_product_balance_wizard) | Table | Unresolved | Holds the product selected for a store-balance lookup. In the branch implementation the wizard computes its display from the selected product. |
 | [<code>public.ab_product_barcode</code>](#table-public.ab_product_barcode) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_product_barcode</code>](#model-ab_product_barcode) | Represents Abdin Product Barcode. Fields include Eplus Serial, Last Update Date, Product. |
 | [<code>public.ab_product_barcode_rel</code>](#table-public.ab_product_barcode_rel) | Table | [<code>ab_product</code>](#module-ab_product) | Stores many-to-many associations for ab_product.barcode_ids, ab_product_barcode.product_ids. |
 | [<code>public.ab_product_card</code>](#table-public.ab_product_card) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_product_card</code>](#model-ab_product_card) | Represents Abdin Product Card. Fields include Allow Discount, Allow Print Name, Allow Purchase, Allow Sale. |
@@ -274,11 +283,11 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_product_card_sci_group_rel</code>](#table-public.ab_product_card_sci_group_rel) | Table | [<code>ab_product</code>](#module-ab_product) | Stores many-to-many associations for ab_product_card.scientific_groups_ids. |
 | [<code>public.ab_product_company</code>](#table-public.ab_product_company) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_product_company</code>](#model-ab_product_company) | Represents Abdin Product Company. Fields include Address, Code, Last Update Date, Telephone. |
 | [<code>public.ab_product_group</code>](#table-public.ab_product_group) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_product_group</code>](#model-ab_product_group) | Represents Abdin Product Group. Fields include Child, Code, Last Update Date, Parent. |
-| [<code>public.ab_product_metadata</code>](#table-public.ab_product_metadata) | Table | Unresolved | Physical table with no mapped local model. Columns include id, product_id, create_uid, write_uid, product_code, notes. |
+| [<code>public.ab_product_metadata</code>](#table-public.ab_product_metadata) | Table | Unresolved | Stores a product’s pricing flag and notes. The branch implementation requires a product, enforces one metadata row per product and resolves imports by product code. |
 | [<code>public.ab_product_origin</code>](#table-public.ab_product_origin) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_product_origin</code>](#model-ab_product_origin) | Represents Abdin Product Origin. |
-| [<code>public.ab_product_priced</code>](#table-public.ab_product_priced) | Table | Unresolved | Physical table with no mapped local model. Columns include id, product_id, create_uid, write_uid, product_code, notes. |
+| [<code>public.ab_product_priced</code>](#table-public.ab_product_priced) | Table | Unresolved | Stores product pricing flags, product codes and notes. The branch class permits a row without a product link. |
 | [<code>public.ab_product_product_tag</code>](#table-public.ab_product_product_tag) | Table | [<code>ab_product</code>](#module-ab_product) | Stores many-to-many associations for ab_product.tag_ids, ab_product_tag.product_ids. |
-| [<code>public.ab_product_rank</code>](#table-public.ab_product_rank) | Table | Unresolved | Physical table with no mapped local model. Columns include id, product_id, store_id, period_days, order_count, create_uid. |
+| [<code>public.ab_product_rank</code>](#table-public.ab_product_rank) | Table | Unresolved | Caches sales rankings, including store or customer scope, order count, quantity, score and last order date. |
 | [<code>public.ab_product_source</code>](#table-public.ab_product_source) | Table | [<code>ab_product_source</code>](#module-ab_product_source) / [<code>ab_product_source</code>](#model-ab_product_source) | Identifies a product batch and its purchase unit, expiry, price and cost for stock and purchasing records. |
 | [<code>public.ab_product_source_pending</code>](#table-public.ab_product_source_pending) | View | [<code>ab_inventory</code>](#module-ab_inventory) / [<code>ab_product_source_pending</code>](#model-ab_product_source_pending) | Projects pending product-source information from stock movements and their batches. |
 | [<code>public.ab_product_source_tax_rel</code>](#table-public.ab_product_source_tax_rel) | Table | [<code>ab_product_source</code>](#module-ab_product_source) | Stores many-to-many associations for ab_product_source.taxes_ids. |
@@ -312,47 +321,45 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_rep_override_write_rule_field_rel</code>](#table-public.ab_rep_override_write_rule_field_rel) | Table | [<code>ab_odoo_replication</code>](#module-ab_odoo_replication) | Stores many-to-many associations for ab_odoo_replication_override_write_rule.field_ids. |
 | [<code>public.ab_replica_db</code>](#table-public.ab_replica_db) | Table | [<code>ab_store</code>](#module-ab_store) / [<code>ab_replica_db</code>](#model-ab_replica_db) | Defines a replica installation and its assigned sales stores. |
 | [<code>public.ab_replica_db_store_rel</code>](#table-public.ab_replica_db_store_rel) | Table | [<code>ab_store</code>](#module-ab_store) | Stores many-to-many associations for ab_replica_db.allowed_sales_store_ids. |
-| [<code>public.ab_sales_backend</code>](#table-public.ab_sales_backend) | Table | Unresolved | Associates a store with its sales backend. Local model ownership is unverified. |
+| [<code>public.ab_sales_backend</code>](#table-public.ab_sales_backend) | Table | Unresolved | Selects a store’s sales backend, including the historical choice between an external sales system and native inventory. |
 | [<code>public.ab_sales_cashier_account</code>](#table-public.ab_sales_cashier_account) | Table | [<code>ab_sales_cashier</code>](#module-ab_sales_cashier) / [<code>ab_sales_cashier_account</code>](#model-ab_sales_cashier_account) | Represents Cashier Account. Fields include Account Type, Allow Collection, Allow Refund, Code. |
 | [<code>public.ab_sales_cashier_account_ab_store_rel</code>](#table-public.ab_sales_cashier_account_ab_store_rel) | Table | [<code>ab_sales_cashier</code>](#module-ab_sales_cashier) | Stores many-to-many associations for ab_sales_cashier_account.store_ids. |
 | [<code>public.ab_sales_cashier_header</code>](#table-public.ab_sales_cashier_header) | Table | [<code>ab_sales_cashier</code>](#module-ab_sales_cashier) / [<code>ab_sales_cashier_header</code>](#model-ab_sales_cashier_header) | Represents Cashier Journal Entry. Fields include Cutoff Entry Serial, Employee, Entry Serial, Entry Type. |
 | [<code>public.ab_sales_cashier_line</code>](#table-public.ab_sales_cashier_line) | Table | [<code>ab_sales_cashier</code>](#module-ab_sales_cashier) / [<code>ab_sales_cashier_line</code>](#model-ab_sales_cashier_line) | Represents Cashier Journal Line. Fields include Account, Amount, Handover, Header. |
 | [<code>public.ab_sales_header</code>](#table-public.ab_sales_header) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_sales_header</code>](#model-ab_sales_header) | Stores the central reporting copy of a branch sales invoice. |
 | [<code>public.ab_sales_hr_profile_store_rel</code>](#table-public.ab_sales_hr_profile_store_rel) | Table | [<code>ab_employee_access</code>](#module-ab_employee_access) | Stores many-to-many associations for ab_employee_access.pos_allowed_store_ids. |
-| [<code>public.ab_sales_inventory</code>](#table-public.ab_sales_inventory) | Table | Unresolved | Physical table with no mapped local model. Columns include id, product_eplus_serial, product_id, store_id, create_uid, write_uid. |
+| [<code>public.ab_sales_inventory</code>](#table-public.ab_sales_inventory) | Table | Unresolved | Stores the last synchronized stock balance and price for a product at a store. Its central SQL view still reads this table. |
 | [<code>public.ab_sales_inventory_report</code>](#table-public.ab_sales_inventory_report) | View | Unresolved | Reports sales inventory by store. |
 | [<code>public.ab_sales_line</code>](#table-public.ab_sales_line) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_sales_line</code>](#model-ab_sales_line) | Records item quantities, units and prices on a received branch invoice. |
-| [<code>public.ab_sales_native_cancel_wizard</code>](#table-public.ab_sales_native_cancel_wizard) | Table | Unresolved | Holds a selected sale and the reason for a cancellation request. Local model ownership is unverified. |
-| [<code>public.ab_sales_native_cash_balance</code>](#table-public.ab_sales_native_cash_balance) | Table | Unresolved | Stores cashier cash amounts by company and store. Local model ownership is unverified. |
-| [<code>public.ab_sales_native_payment</code>](#table-public.ab_sales_native_payment) | Table | Unresolved | Records sale or return payment operations with cashier, amount and resulting balance. Local model ownership is unverified. |
-| [<code>public.ab_sales_per_day</code>](#table-public.ab_sales_per_day) | Table | Unresolved | Physical table with no mapped local model. Columns include id, store_id, product_eplus_serial, product_id, create_uid, write_uid. |
-| [<code>public.ab_sales_per_day_sync_state</code>](#table-public.ab_sales_per_day_sync_state) | Table | Unresolved | Physical table with no mapped local model. Columns include id, rows_synced, create_uid, write_uid, state, sale_date. |
-| [<code>public.ab_sales_per_day_sync_wizard</code>](#table-public.ab_sales_per_day_sync_wizard) | Table | Unresolved | Holds the date range and forced-resynchronization option for daily sales. Local model ownership is unverified. |
-| [<code>public.ab_sales_pos_api</code>](#table-public.ab_sales_pos_api) | Table | Unresolved | Physical table with no mapped local model. Columns include id, create_uid, write_uid, create_date, write_date. |
-| [<code>public.ab_sales_pos_draft_cache</code>](#table-public.ab_sales_pos_draft_cache) | Table | Unresolved | Physical table with no mapped local model. Columns include id, user_id, employee_id, store_id, revision, create_uid. |
-| [<code>public.ab_sales_pos_draft_scope</code>](#table-public.ab_sales_pos_draft_scope) | Table | Unresolved | Physical table with no mapped local model. Columns include id, user_id, employee_key, revision, create_uid, write_uid. |
-| [<code>public.ab_sales_pos_replication_turn</code>](#table-public.ab_sales_pos_replication_turn) | Table | Unresolved | Physical table with no mapped local model. Columns include id, user_id, cron_id, create_uid, write_uid, last_manual_run_at. |
-| [<code>public.ab_sales_pos_settings</code>](#table-public.ab_sales_pos_settings) | Table | Unresolved | Physical table with no mapped local model. Columns include id, user_id, settings_version, create_uid, write_uid, settings_json. |
+| [<code>public.ab_sales_native_cancel_wizard</code>](#table-public.ab_sales_native_cancel_wizard) | Table | Unresolved | Holds a pending native invoice and the reason entered in the cancellation dialog. |
+| [<code>public.ab_sales_native_cash_balance</code>](#table-public.ab_sales_native_cash_balance) | Table | Unresolved | Stores a native cash balance per store, company and cashier. |
+| [<code>public.ab_sales_native_payment</code>](#table-public.ab_sales_native_payment) | Table | Unresolved | Stores native payments and refunds with their operation keys, documents, cashiers, amounts and resulting balances. |
+| [<code>public.ab_sales_per_day</code>](#table-public.ab_sales_per_day) | Table | Unresolved | Stores daily sales quantities by store and product, including the external item identifier and last synchronization time. |
+| [<code>public.ab_sales_per_day_sync_state</code>](#table-public.ab_sales_per_day_sync_state) | Table | Unresolved | Tracks each daily aggregation run, its completion state, synchronized row count, timestamps and error details. |
+| [<code>public.ab_sales_per_day_sync_wizard</code>](#table-public.ab_sales_per_day_sync_wizard) | Table | Unresolved | Stores the date range and the option to refresh already synchronized days for a daily-sales backfill. Its historical Odoo class is transient. |
+| [<code>public.ab_sales_pos_api</code>](#table-public.ab_sales_pos_api) | Table | Unresolved | Backed the transient service that handles POS requests in the branch application. The central table contains only Odoo identity and audit columns. |
+| [<code>public.ab_sales_pos_draft_cache</code>](#table-public.ab_sales_pos_draft_cache) | Table | Unresolved | Stores a recoverable POS bill payload with its client token, store, user, employee, revision and state. |
+| [<code>public.ab_sales_pos_draft_scope</code>](#table-public.ab_sales_pos_draft_scope) | Table | Unresolved | Stores a revision per user and employee scope for managing POS draft capacity. |
+| [<code>public.ab_sales_pos_replication_turn</code>](#table-public.ab_sales_pos_replication_turn) | Table | Unresolved | Tracks when a user last requested a manual POS replication run for a scheduled job. |
+| [<code>public.ab_sales_pos_settings</code>](#table-public.ab_sales_pos_settings) | Table | Unresolved | Stores a user’s versioned POS settings and the time they were last synchronized. |
 | [<code>public.ab_sales_return_header</code>](#table-public.ab_sales_return_header) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_sales_return_header</code>](#model-ab_sales_return_header) | Groups returned sale lines and links them to the originating sale. |
 | [<code>public.ab_sales_return_line</code>](#table-public.ab_sales_return_line) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_sales_return_line</code>](#model-ab_sales_return_line) | Represents Received branch return line. Fields include Branch unit factor, Header, Product Code, Quantity. |
-| [<code>public.ab_sales_return_ui_api</code>](#table-public.ab_sales_return_ui_api) | Table | Unresolved | Physical table with no mapped local model. Columns include id, create_uid, write_uid, create_date, write_date. |
+| [<code>public.ab_sales_return_ui_api</code>](#table-public.ab_sales_return_ui_api) | Table | Unresolved | Backed a transient service for return-screen actions. The central table contains only identity and audit columns. |
 | [<code>public.ab_sales_shift_header</code>](#table-public.ab_sales_shift_header) | Table | [<code>ab_sales_cashier</code>](#module-ab_sales_cashier) / [<code>ab_sales_shift_header</code>](#model-ab_sales_shift_header) | Represents Cashier Handover. Fields include Bill Count, Company, Confirmed At, Currency. |
 | [<code>public.ab_sales_shift_line</code>](#table-public.ab_sales_shift_line) | Table | [<code>ab_sales_cashier</code>](#module-ab_sales_cashier) / [<code>ab_sales_shift_line</code>](#model-ab_sales_shift_line) | Represents Wallet Declaration. Fields include Bill Count, Carry Amount, Collected Amount, Declared Amount. |
-| [<code>public.ab_sales_shortage_review</code>](#table-public.ab_sales_shortage_review) | Table | Unresolved | Records the reviewed quantity, batch and note for a stock shortage. Local model ownership is unverified. |
-| [<code>public.ab_sales_stock_allocation</code>](#table-public.ab_sales_stock_allocation) | Table | None (legacy) | Retained legacy table (unused). Formerly linked sales or return lines to batch allocations and inventory movements. No registered Odoo model; current stock movements are recorded in ab_inventory. |
-| [<code>public.ab_sales_stock_reversal</code>](#table-public.ab_sales_stock_reversal) | Table | None (legacy) | Retained legacy table (unused). Formerly linked allocations to reversing movements. No registered Odoo model; returns and cancellations now post to ab_inventory. |
-| [<code>public.ab_sales_stock_shortage</code>](#table-public.ab_sales_stock_shortage) | Table | Unresolved | Records the difference between units sold and deducted, the reason and resolution state. Local model ownership is unverified. |
+| [<code>public.ab_sales_shortage_review</code>](#table-public.ab_sales_shortage_review) | Table | Unresolved | Holds a shortage review session, the verified batch, the quantity proposed for resolution and the verification note. |
+| [<code>public.ab_sales_stock_shortage</code>](#table-public.ab_sales_stock_shortage) | Table | Unresolved | Records the quantity sold, the amount actually deducted, the shortfall, its reason and resolution state for a sales line. |
 | [<code>public.ab_sales_sync_request</code>](#table-public.ab_sales_sync_request) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_sales_sync_request</code>](#model-ab_sales_sync_request) | Represents Branch sales stock request. Fields include Payload Hash, Replica, Request, Result. |
-| [<code>public.ab_sales_ui_api</code>](#table-public.ab_sales_ui_api) | Table | Unresolved | Physical table with no mapped local model. Columns include id, create_uid, write_uid, create_date, write_date. |
-| [<code>public.ab_sales_unavailable_wizard</code>](#table-public.ab_sales_unavailable_wizard) | Table | Unresolved | Physical table with no mapped local model. Columns include id, header_id, create_uid, write_uid, create_date, write_date. |
-| [<code>public.ab_sales_unavailable_wizard_line</code>](#table-public.ab_sales_unavailable_wizard_line) | Table | Unresolved | Physical table with no mapped local model. Columns include id, wizard_id, line_id, create_uid, write_uid, unavailable_reason. |
+| [<code>public.ab_sales_ui_api</code>](#table-public.ab_sales_ui_api) | Table | Unresolved | Backed the transient POS UI service, including receipt printing and printer preference methods used by cashier clients. Central has only identity and audit columns. |
+| [<code>public.ab_sales_unavailable_wizard</code>](#table-public.ab_sales_unavailable_wizard) | Table | Unresolved | Groups the items on a sale that exceed available stock. In the branch implementation, confirmation copies reasons to the sale lines and submits the sale. The branch class is persistent. |
+| [<code>public.ab_sales_unavailable_wizard_line</code>](#table-public.ab_sales_unavailable_wizard_line) | Table | Unresolved | Stores the sale line, reason and optional explanation when a sale line exceeds available stock. The branch class is persistent. |
 | [<code>public.ab_sales_wallet_transfer</code>](#table-public.ab_sales_wallet_transfer) | Table | [<code>ab_sales_cashier</code>](#module-ab_sales_cashier) / [<code>ab_sales_wallet_transfer</code>](#model-ab_sales_wallet_transfer) | Represents Treasury Transfer. Fields include Amount, Approval, Disposition, Line. |
 | [<code>public.ab_scientific_group</code>](#table-public.ab_scientific_group) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_scientific_group</code>](#model-ab_scientific_group) | Represents Abdin scientific group. Fields include Code, Last Update Date. |
 | [<code>public.ab_stock_integration_lock</code>](#table-public.ab_stock_integration_lock) | Table | [<code>ab_stock_integration</code>](#module-ab_stock_integration) / [<code>ab_stock_integration_lock</code>](#model-ab_stock_integration_lock) | Represents Local Stock Posting Lock. Fields include Revision, Store. |
 | [<code>public.ab_store</code>](#table-public.ab_store) | Table | [<code>ab_store</code>](#module-ab_store) / [<code>ab_store</code>](#model-ab_store) | Identifies operating stores and their branch configuration. |
 | [<code>public.ab_store_ip</code>](#table-public.ab_store_ip) | Table | [<code>ab_store</code>](#module-ab_store) / [<code>ab_store_ip</code>](#model-ab_store_ip) | Maintains network addresses associated with stores. |
-| [<code>public.ab_store_native_ledger</code>](#table-public.ab_store_native_ledger) | Table | Unresolved | Associates a store with its ledger origin, starting serial, rollout and live replica. Local model ownership is unverified. |
-| [<code>public.ab_store_native_package</code>](#table-public.ab_store_native_package) | Table | Unresolved | Stores product package conversions by store, including large and reference units and pieces per box. Local model ownership is unverified. |
+| [<code>public.ab_store_native_ledger</code>](#table-public.ab_store_native_ledger) | Table | Unresolved | Registers the origin and starting serial for a store’s native inventory stream, alongside rollout and replica identifiers. |
+| [<code>public.ab_store_native_package</code>](#table-public.ab_store_native_package) | Table | Unresolved | Stores per-store product package conversions, including large and reference units, the conversion factor and small units per box. |
 | [<code>public.ab_store_res_users_rel</code>](#table-public.ab_store_res_users_rel) | Table | [<code>abdin_pl</code>](#module-abdin_pl) | Stores many-to-many associations for res.users.pl_branch_ids. |
 | [<code>public.ab_store_user_auth_rel</code>](#table-public.ab_store_user_auth_rel) | Table | [<code>ab_accounting</code>](#module-ab_accounting) | Stores many-to-many associations for res.users.store_ids. |
 | [<code>public.ab_supplier</code>](#table-public.ab_supplier) | Table | [<code>ab_supplier</code>](#module-ab_supplier) / [<code>ab_supplier</code>](#model-ab_supplier) | Maintains the suppliers used by purchasing. |
@@ -365,8 +372,8 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_supplier_payment_type</code>](#table-public.ab_supplier_payment_type) | Table | [<code>ab_supplier</code>](#module-ab_supplier) / [<code>ab_supplier_payment_type</code>](#model-ab_supplier_payment_type) | Represents supplier payment type. |
 | [<code>public.ab_supplier_schedule_note</code>](#table-public.ab_supplier_schedule_note) | Table | [<code>ab_supplier</code>](#module-ab_supplier) / [<code>ab_supplier_schedule_note</code>](#model-ab_supplier_schedule_note) | Represents supplier schedule note. Fields include Closed, Supplier, Supplier Note. |
 | [<code>public.ab_taxes</code>](#table-public.ab_taxes) | Table | [<code>ab_taxes</code>](#module-ab_taxes) / [<code>ab_taxes</code>](#model-ab_taxes) | Defines tax records used in product and document calculations. |
-| [<code>public.ab_uom</code>](#table-public.ab_uom) | Table | Unresolved | Holds historical unit sizes and unit counts by unit type. Local model ownership is unverified. |
-| [<code>public.ab_uom_type</code>](#table-public.ab_uom_type) | Table | Unresolved | Stores the names of historical unit types. Local model ownership is unverified. |
+| [<code>public.ab_uom</code>](#table-public.ab_uom) | Table | Unresolved | Defines historical large, medium and small product units. The size and number of pieces per box identify the old unit used by product records and the conversion script. |
+| [<code>public.ab_uom_type</code>](#table-public.ab_uom_type) | Table | Unresolved | Names the types used by historical product units. The unit conversion query also reads these names when resolving historical product/unit pairs. |
 | [<code>public.ab_usage_causes</code>](#table-public.ab_usage_causes) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_usage_causes</code>](#model-ab_usage_causes) | Represents Abdin Usage Causes. Fields include Code. |
 | [<code>public.ab_usage_manner</code>](#table-public.ab_usage_manner) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_usage_manner</code>](#model-ab_usage_manner) | Represents Abdin Usage Manner. Fields include Code. |
 | [<code>public.ab_users</code>](#table-public.ab_users) | Table | [<code>ab_users</code>](#module-ab_users) / [<code>ab_users</code>](#model-ab_users) | Represents Odoo User Sync Placeholder. Fields include Login. |
@@ -13557,7 +13564,9 @@ Model declarations: <code>web_progress / web.progress · custom-addons/web_progr
 <a id="table-csv_replication.checkpoint"></a>
 ### <code>csv_replication.checkpoint</code>
 
-**Central · Table** — Holds named CSV replication checkpoints.
+**Central · Table** — Stores the CSV replication controller’s current run state and archived checkpoints. The controller uses them to recognize a resumable run and carry forward constraint and mapping evidence.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-csv-replication-checkpoint).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -13568,7 +13577,9 @@ Model declarations: <code>web_progress / web.progress · custom-addons/web_progr
 <a id="table-database_repairs.completed"></a>
 ### <code>database_repairs.completed</code>
 
-**Central · Table** — Records completed repair operations by run and record.
+**Central · Table** — Stores one receipt per repair run and operation. The JSON record documents the repair committed by the accounting migration utility.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-database-repairs-completed).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -14210,7 +14221,9 @@ Model: [<code>ab_cashier_payment_receipt</code>](#model-ab_cashier_payment_recei
 <a id="table-public.ab_central_sync_operation"></a>
 ### <code>public.ab_central_sync_operation</code>
 
-**Central · Table** — Holds synchronization operations, their store, direction, document, state, attempt count and payload hash. Local model ownership is unverified.
+**Central · Table** — Tracks store-scoped sync operations, their tokens, document references, direction, payload, attempts, state and reconciliation evidence.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-central-sync-operation).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -14248,7 +14261,9 @@ Model: [<code>ab_cashier_payment_receipt</code>](#model-ab_cashier_payment_recei
 <a id="table-public.ab_central_sync_sale_reconciliation"></a>
 ### <code>public.ab_central_sync_sale_reconciliation</code>
 
-**Central · Table** — Associates a synchronization operation with a sale and its reconciliation reason. Local model ownership is unverified.
+**Central · Table** — Holds a rejected operation, a posted central sale and the reason selected in the historical reconciliation wizard. Confirmation called the operation’s reconciliation method.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-central-sync-sale-reconciliation).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -14311,7 +14326,9 @@ Relation fields: [<code>ab_contract.allowed_store_ids</code>](#field-ab_contract
 <a id="table-public.ab_contract_product_origin"></a>
 ### <code>public.ab_contract_product_origin</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, contract_id, product_card_id, create_uid, write_uid, create_date.
+**Central · Table** — Associates a contract with a product card and a discount percentage. The branch model checks that the rule is compatible with the contract’s promotion settings.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-contract-product-origin).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -14328,7 +14345,9 @@ Relation fields: [<code>ab_contract.allowed_store_ids</code>](#field-ab_contract
 <a id="table-public.ab_contracts"></a>
 ### <code>public.ab_contracts</code>
 
-**Central · Table** — Holds named contract entries. Local model ownership is unverified.
+**Central · Table** — Holds named contract entries. The only business column is <code>name</code>. The current Odoo contract model maps to <code>public.ab_contract</code>. The relationship between the two tables is unknown.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-contracts).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -14879,7 +14898,9 @@ Model: [<code>ab_employee_access</code>](#model-ab_employee_access)
 <a id="table-public.ab_employee_access_sales_job_role_mapping"></a>
 ### <code>public.ab_employee_access_sales_job_role_mapping</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, job_id, role_id, create_uid, write_uid, create_date.
+**Central · Table** — Maps an employee’s HR job to a sales role for POS access.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-employee-access-sales-job-role-mapping).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -14895,7 +14916,9 @@ Model: [<code>ab_employee_access</code>](#model-ab_employee_access)
 <a id="table-public.ab_employee_access_sales_operation_log"></a>
 ### <code>public.ab_employee_access_sales_operation_log</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, session_id, shift_id, store_id, service_user_id, employee_id.
+**Central · Table** — Records POS actions with the employee, role, device, store, session, shift, operation status and time.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-employee-access-sales-operation-log).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -14925,7 +14948,9 @@ Model: [<code>ab_employee_access</code>](#model-ab_employee_access)
 <a id="table-public.ab_employee_access_sales_pos_api"></a>
 ### <code>public.ab_employee_access_sales_pos_api</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, create_uid, write_uid, create_date, write_date.
+**Central · Table** — Backed the transient service used for employee access operations at the POS. The central table has only identity and audit columns.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-employee-access-sales-pos-api).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -14939,7 +14964,9 @@ Model: [<code>ab_employee_access</code>](#model-ab_employee_access)
 <a id="table-public.ab_employee_access_sales_pos_session"></a>
 ### <code>public.ab_employee_access_sales_pos_session</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, employee_id, profile_id, role_id, shift_id, service_user_id.
+**Central · Table** — Holds employee POS login sessions, device and store scope, lifecycle timestamps and links to shifts.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-employee-access-sales-pos-session).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -14994,7 +15021,9 @@ Model: [<code>ab_employee_access_sales_role</code>](#model-ab_employee_access_sa
 <a id="table-public.ab_employee_access_sales_shift"></a>
 ### <code>public.ab_employee_access_sales_shift</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, employee_id, role_id, service_user_id, store_id, create_uid.
+**Central · Table** — Groups employee POS activity into a shift with its store, role, device and open/close times.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-employee-access-sales-shift).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -16249,7 +16278,9 @@ Model: [<code>ab_inventory_period_report_line</code>](#model-ab_inventory_period
 <a id="table-public.ab_inventory_rollout"></a>
 ### <code>public.ab_inventory_rollout</code>
 
-**Central · Table** — Stores branch opening-stock rollout state, approvals, expected quantities and origin conflicts. Local model ownership is unverified.
+**Central · Table** — Tracks the store and replica being moved to native inventory, along with opening-stock evidence, approvals and discrepancies.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-inventory-rollout).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -16375,7 +16406,9 @@ Model: [<code>ab_odoo_replication_override_write_rule</code>](#model-ab_odoo_rep
 <a id="table-public.ab_odoo_sync_upload_source"></a>
 ### <code>public.ab_odoo_sync_upload_source</code>
 
-**Central · Table** — Lists model names and active flags for upload sources. Local model ownership is unverified.
+**Central · Table** — Lists the model names eligible for upload and whether each entry is active. These rows configure what to upload. The queued operations live elsewhere.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-odoo-sync-upload-source).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -16391,7 +16424,9 @@ Model: [<code>ab_odoo_replication_override_write_rule</code>](#model-ab_odoo_rep
 <a id="table-public.ab_printer"></a>
 ### <code>public.ab_printer</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, port, extra_feed_lines, create_uid, write_uid, name.
+**Central · Table** — Stores receipt-printer configuration, including network target, protocol, paper settings and the default printer.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-printer).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -16454,7 +16489,9 @@ Model: [<code>ab_product</code>](#model-ab_product)
 <a id="table-public.ab_product_balance_wizard"></a>
 ### <code>public.ab_product_balance_wizard</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, product_id, create_uid, write_uid, create_date, write_date.
+**Central · Table** — Holds the product selected for a store-balance lookup. In the branch implementation the wizard computes its display from the selected product.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-product-balance-wizard).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -16610,7 +16647,9 @@ Model: [<code>ab_product_group</code>](#model-ab_product_group)
 <a id="table-public.ab_product_metadata"></a>
 ### <code>public.ab_product_metadata</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, product_id, create_uid, write_uid, product_code, notes.
+**Central · Table** — Stores a product’s pricing flag and notes. The branch implementation requires a product, enforces one metadata row per product and resolves imports by product code.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-product-metadata).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -16647,7 +16686,9 @@ Model: [<code>ab_product_origin</code>](#model-ab_product_origin)
 <a id="table-public.ab_product_priced"></a>
 ### <code>public.ab_product_priced</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, product_id, create_uid, write_uid, product_code, notes.
+**Central · Table** — Stores product pricing flags, product codes and notes. The branch class permits a row without a product link.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-product-priced).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -16679,7 +16720,9 @@ Relation fields: [<code>ab_product.tag_ids</code>](#field-ab_product~tag_ids), [
 <a id="table-public.ab_product_rank"></a>
 ### <code>public.ab_product_rank</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, product_id, store_id, period_days, order_count, create_uid.
+**Central · Table** — Caches sales rankings, including store or customer scope, order count, quantity, score and last order date.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-product-rank).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17378,7 +17421,9 @@ Relation fields: [<code>ab_replica_db.allowed_sales_store_ids</code>](#field-ab_
 <a id="table-public.ab_sales_backend"></a>
 ### <code>public.ab_sales_backend</code>
 
-**Central · Table** — Associates a store with its sales backend. Local model ownership is unverified.
+**Central · Table** — Selects a store’s sales backend, including the historical choice between an external sales system and native inventory.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-backend).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17530,7 +17575,9 @@ Relation fields: [<code>ab_employee_access.pos_allowed_store_ids</code>](#field-
 <a id="table-public.ab_sales_inventory"></a>
 ### <code>public.ab_sales_inventory</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, product_eplus_serial, product_id, store_id, create_uid, write_uid.
+**Central · Table** — Stores the last synchronized stock balance and price for a product at a store. Its central SQL view still reads this table.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-inventory).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17593,7 +17640,9 @@ Model: [<code>ab_sales_line</code>](#model-ab_sales_line)
 <a id="table-public.ab_sales_native_cancel_wizard"></a>
 ### <code>public.ab_sales_native_cancel_wizard</code>
 
-**Central · Table** — Holds a selected sale and the reason for a cancellation request. Local model ownership is unverified.
+**Central · Table** — Holds a pending native invoice and the reason entered in the cancellation dialog.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-native-cancel-wizard).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17609,7 +17658,9 @@ Model: [<code>ab_sales_line</code>](#model-ab_sales_line)
 <a id="table-public.ab_sales_native_cash_balance"></a>
 ### <code>public.ab_sales_native_cash_balance</code>
 
-**Central · Table** — Stores cashier cash amounts by company and store. Local model ownership is unverified.
+**Central · Table** — Stores a native cash balance per store, company and cashier.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-native-cash-balance).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17627,7 +17678,9 @@ Model: [<code>ab_sales_line</code>](#model-ab_sales_line)
 <a id="table-public.ab_sales_native_payment"></a>
 ### <code>public.ab_sales_native_payment</code>
 
-**Central · Table** — Records sale or return payment operations with cashier, amount and resulting balance. Local model ownership is unverified.
+**Central · Table** — Stores native payments and refunds with their operation keys, documents, cashiers, amounts and resulting balances.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-native-payment).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17651,7 +17704,9 @@ Model: [<code>ab_sales_line</code>](#model-ab_sales_line)
 <a id="table-public.ab_sales_per_day"></a>
 ### <code>public.ab_sales_per_day</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, store_id, product_eplus_serial, product_id, create_uid, write_uid.
+**Central · Table** — Stores daily sales quantities by store and product, including the external item identifier and last synchronization time.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-per-day).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17671,7 +17726,9 @@ Model: [<code>ab_sales_line</code>](#model-ab_sales_line)
 <a id="table-public.ab_sales_per_day_sync_state"></a>
 ### <code>public.ab_sales_per_day_sync_state</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, rows_synced, create_uid, write_uid, state, sale_date.
+**Central · Table** — Tracks each daily aggregation run, its completion state, synchronized row count, timestamps and error details.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-per-day-sync-state).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17691,7 +17748,9 @@ Model: [<code>ab_sales_line</code>](#model-ab_sales_line)
 <a id="table-public.ab_sales_per_day_sync_wizard"></a>
 ### <code>public.ab_sales_per_day_sync_wizard</code>
 
-**Central · Table** — Holds the date range and forced-resynchronization option for daily sales. Local model ownership is unverified.
+**Central · Table** — Stores the date range and the option to refresh already synchronized days for a daily-sales backfill. Its historical Odoo class is transient.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-per-day-sync-wizard).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17708,7 +17767,9 @@ Model: [<code>ab_sales_line</code>](#model-ab_sales_line)
 <a id="table-public.ab_sales_pos_api"></a>
 ### <code>public.ab_sales_pos_api</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, create_uid, write_uid, create_date, write_date.
+**Central · Table** — Backed the transient service that handles POS requests in the branch application. The central table contains only Odoo identity and audit columns.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-pos-api).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17722,7 +17783,9 @@ Model: [<code>ab_sales_line</code>](#model-ab_sales_line)
 <a id="table-public.ab_sales_pos_draft_cache"></a>
 ### <code>public.ab_sales_pos_draft_cache</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, user_id, employee_id, store_id, revision, create_uid.
+**Central · Table** — Stores a recoverable POS bill payload with its client token, store, user, employee, revision and state.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-pos-draft-cache).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17744,7 +17807,9 @@ Model: [<code>ab_sales_line</code>](#model-ab_sales_line)
 <a id="table-public.ab_sales_pos_draft_scope"></a>
 ### <code>public.ab_sales_pos_draft_scope</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, user_id, employee_key, revision, create_uid, write_uid.
+**Central · Table** — Stores a revision per user and employee scope for managing POS draft capacity.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-pos-draft-scope).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17761,7 +17826,9 @@ Model: [<code>ab_sales_line</code>](#model-ab_sales_line)
 <a id="table-public.ab_sales_pos_replication_turn"></a>
 ### <code>public.ab_sales_pos_replication_turn</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, user_id, cron_id, create_uid, write_uid, last_manual_run_at.
+**Central · Table** — Tracks when a user last requested a manual POS replication run for a scheduled job.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-pos-replication-turn).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17778,7 +17845,9 @@ Model: [<code>ab_sales_line</code>](#model-ab_sales_line)
 <a id="table-public.ab_sales_pos_settings"></a>
 ### <code>public.ab_sales_pos_settings</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, user_id, settings_version, create_uid, write_uid, settings_json.
+**Central · Table** — Stores a user’s versioned POS settings and the time they were last synchronized.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-pos-settings).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17843,7 +17912,9 @@ Model: [<code>ab_sales_return_line</code>](#model-ab_sales_return_line)
 <a id="table-public.ab_sales_return_ui_api"></a>
 ### <code>public.ab_sales_return_ui_api</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, create_uid, write_uid, create_date, write_date.
+**Central · Table** — Backed a transient service for return-screen actions. The central table contains only identity and audit columns.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-return-ui-api).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17914,7 +17985,9 @@ Model: [<code>ab_sales_shift_line</code>](#model-ab_sales_shift_line)
 <a id="table-public.ab_sales_shortage_review"></a>
 ### <code>public.ab_sales_shortage_review</code>
 
-**Central · Table** — Records the reviewed quantity, batch and note for a stock shortage. Local model ownership is unverified.
+**Central · Table** — Holds a shortage review session, the verified batch, the quantity proposed for resolution and the verification note.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-shortage-review).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17930,71 +18003,12 @@ Model: [<code>ab_sales_shift_line</code>](#model-ab_sales_shift_line)
 | <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
 | <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
 
-<a id="table-public.ab_sales_stock_allocation"></a>
-### <code>public.ab_sales_stock_allocation</code>
-
-**Central · Table** — Retained legacy table (unused). Formerly linked sales or return lines to batch allocations and inventory movements. No registered Odoo model; current stock movements are recorded in ab_inventory.
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>sale_line_id</code> | <code>integer</code> | No | — | SQL only · Sale Line |
-| <code>return_line_id</code> | <code>integer</code> | Yes | — | SQL only · Return Line |
-| <code>shortage_id</code> | <code>integer</code> | Yes | <code>public.ab_sales_stock_shortage.id</code> | SQL only · Shortage |
-| <code>resolved_by_id</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Resolved By |
-| <code>original_id</code> | <code>integer</code> | Yes | <code>public.ab_sales_stock_allocation.id</code> | SQL only · Original |
-| <code>store_id</code> | <code>integer</code> | No | <code>public.ab_store.id</code> | SQL only · Store |
-| <code>source_id</code> | <code>integer</code> | No | <code>public.ab_product_source.id</code> | SQL only · Source |
-| <code>uom_id</code> | <code>integer</code> | Yes | <code>public.ab_product_uom.id</code> | SQL only · Uom |
-| <code>sale_uom_id</code> | <code>integer</code> | Yes | <code>public.ab_product_uom.id</code> | SQL only · Sale Uom |
-| <code>inventory_movement_id</code> | <code>integer</code> | Yes | <code>public.ab_inventory.id</code> | SQL only · Inventory Movement |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>operation_key</code> | <code>character varying</code> | No | — | SQL only · Operation Key |
-| <code>resolution_note</code> | <code>character varying</code> | Yes | — | SQL only · Resolution Note |
-| <code>sale_qty</code> | <code>numeric</code> | Yes | — | SQL only · Sale Qty |
-| <code>unit_factor</code> | <code>numeric</code> | Yes | — | SQL only · Unit Factor |
-| <code>qty</code> | <code>numeric</code> | No | — | SQL only · Qty |
-| <code>qty_smallest</code> | <code>numeric</code> | Yes | — | SQL only · Qty Smallest |
-| <code>unit_price</code> | <code>numeric</code> | Yes | — | SQL only · Unit Price |
-| <code>source_unit_price</code> | <code>numeric</code> | Yes | — | SQL only · Source Unit Price |
-| <code>unit_cost</code> | <code>numeric</code> | Yes | — | SQL only · Unit Cost |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-| <code>stock_uom_id</code> | <code>integer</code> | Yes | <code>public.ab_product_uom.id</code> | SQL only · Inventory Product Unit |
-| <code>branch_replica_id</code> | <code>integer</code> | Yes | <code>public.ab_replica_db.id</code> | SQL only · Branch replica |
-| <code>branch_actor</code> | <code>character varying</code> | Yes | — | SQL only · Branch Odoo user |
-| <code>branch_request_hash</code> | <code>character varying</code> | Yes | — | SQL only · Branch Request Hash |
-
-<a id="table-public.ab_sales_stock_reversal"></a>
-### <code>public.ab_sales_stock_reversal</code>
-
-**Central · Table** — Retained legacy table (unused). Formerly linked allocations to reversing movements. No registered Odoo model; returns and cancellations now post to ab_inventory.
-
-
-| SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
-| --- | --- | --- | --- | --- |
-| <code>id</code> | <code>integer</code> | No | — | SQL only |
-| <code>allocation_id</code> | <code>integer</code> | No | <code>public.ab_sales_stock_allocation.id</code> | SQL only · Allocation |
-| <code>sale_id</code> | <code>integer</code> | Yes | — | SQL only · Header |
-| <code>store_id</code> | <code>integer</code> | No | <code>public.ab_store.id</code> | SQL only · Store |
-| <code>source_id</code> | <code>integer</code> | No | <code>public.ab_product_source.id</code> | SQL only · Source |
-| <code>uom_id</code> | <code>integer</code> | Yes | <code>public.ab_product_uom.id</code> | SQL only · Uom |
-| <code>original_movement_id</code> | <code>integer</code> | No | <code>public.ab_inventory.id</code> | SQL only · Original Movement |
-| <code>inventory_movement_id</code> | <code>integer</code> | Yes | <code>public.ab_inventory.id</code> | SQL only · Inventory Movement |
-| <code>reversed_by_id</code> | <code>integer</code> | No | <code>public.res_users.id</code> | SQL only · Reversed By |
-| <code>create_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Created by |
-| <code>write_uid</code> | <code>integer</code> | Yes | <code>public.res_users.id</code> | SQL only · Last Updated by |
-| <code>qty</code> | <code>numeric</code> | No | — | SQL only · Qty |
-| <code>reversed_at</code> | <code>timestamp without time zone</code> | No | — | SQL only · Reversed At |
-| <code>create_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Created on |
-| <code>write_date</code> | <code>timestamp without time zone</code> | Yes | — | SQL only · Last Updated on |
-
 <a id="table-public.ab_sales_stock_shortage"></a>
 ### <code>public.ab_sales_stock_shortage</code>
 
-**Central · Table** — Records the difference between units sold and deducted, the reason and resolution state. Local model ownership is unverified.
+**Central · Table** — Records the quantity sold, the amount actually deducted, the shortfall, its reason and resolution state for a sales line.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-stock-shortage).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -18048,7 +18062,9 @@ Model: [<code>ab_sales_sync_request</code>](#model-ab_sales_sync_request)
 <a id="table-public.ab_sales_ui_api"></a>
 ### <code>public.ab_sales_ui_api</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, create_uid, write_uid, create_date, write_date.
+**Central · Table** — Backed the transient POS UI service, including receipt printing and printer preference methods used by cashier clients. Central has only identity and audit columns.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-ui-api).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -18062,7 +18078,9 @@ Model: [<code>ab_sales_sync_request</code>](#model-ab_sales_sync_request)
 <a id="table-public.ab_sales_unavailable_wizard"></a>
 ### <code>public.ab_sales_unavailable_wizard</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, header_id, create_uid, write_uid, create_date, write_date.
+**Central · Table** — Groups the items on a sale that exceed available stock. In the branch implementation, confirmation copies reasons to the sale lines and submits the sale. The branch class is persistent.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-unavailable-wizard).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -18077,7 +18095,9 @@ Model: [<code>ab_sales_sync_request</code>](#model-ab_sales_sync_request)
 <a id="table-public.ab_sales_unavailable_wizard_line"></a>
 ### <code>public.ab_sales_unavailable_wizard_line</code>
 
-**Central · Table** — Physical table with no mapped local model. Columns include id, wizard_id, line_id, create_uid, write_uid, unavailable_reason.
+**Central · Table** — Stores the sale line, reason and optional explanation when a sale line exceeds available stock. The branch class is persistent.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-sales-unavailable-wizard-line).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -18217,7 +18237,9 @@ Model: [<code>ab_store_ip</code>](#model-ab_store_ip)
 <a id="table-public.ab_store_native_ledger"></a>
 ### <code>public.ab_store_native_ledger</code>
 
-**Central · Table** — Associates a store with its ledger origin, starting serial, rollout and live replica. Local model ownership is unverified.
+**Central · Table** — Registers the origin and starting serial for a store’s native inventory stream, alongside rollout and replica identifiers.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-store-native-ledger).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -18236,7 +18258,9 @@ Model: [<code>ab_store_ip</code>](#model-ab_store_ip)
 <a id="table-public.ab_store_native_package"></a>
 ### <code>public.ab_store_native_package</code>
 
-**Central · Table** — Stores product package conversions by store, including large and reference units and pieces per box. Local model ownership is unverified.
+**Central · Table** — Stores per-store product package conversions, including large and reference units, the conversion factor and small units per box.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-store-native-package).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -18499,7 +18523,9 @@ Model: [<code>ab_taxes</code>](#model-ab_taxes)
 <a id="table-public.ab_uom"></a>
 ### <code>public.ab_uom</code>
 
-**Central · Table** — Holds historical unit sizes and unit counts by unit type. Local model ownership is unverified.
+**Central · Table** — Defines historical large, medium and small product units. The size and number of pieces per box identify the old unit used by product records and the conversion script.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-uom).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -18516,7 +18542,9 @@ Model: [<code>ab_taxes</code>](#model-ab_taxes)
 <a id="table-public.ab_uom_type"></a>
 ### <code>public.ab_uom_type</code>
 
-**Central · Table** — Stores the names of historical unit types. Local model ownership is unverified.
+**Central · Table** — Names the types used by historical product units. The unit conversion query also reads these names when resolving historical product/unit pairs.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](central-unresolved-tables.md#review-public-ab-uom-type).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
