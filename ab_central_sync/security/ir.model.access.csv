@@ -1,5 +1,0 @@
-id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-access_gateway_policy_admin,Shared API policies,model_ab_central_sync_policy,base.group_system,1,1,1,0
-access_gateway_binding_admin,Branch API installations,model_ab_central_sync_binding,base.group_system,1,0,0,0
-access_gateway_request_admin,Unified API requests,model_ab_central_sync_request,base.group_system,1,0,0,0
-access_gateway_scope_admin,Branch record scope,model_ab_central_sync_record_scope,base.group_system,1,1,1,1
