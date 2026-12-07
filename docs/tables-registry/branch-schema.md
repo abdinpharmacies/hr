@@ -2,11 +2,15 @@
 
 Database reference for abdin_replica19. [Open the searchable HTML edition](branch-schema.html).
 
-[Module index](#module-index) · [Physical table and view index](#object-index) · [Module → model → fields](#dictionary) · [SQL columns and relations](#columns) · [Evidence and interpretation](#method)
+[Ownership review](branch-unresolved-tables.md) · [Module index](#module-index) · [Physical table and view index](#object-index) · [Module → model → fields](#dictionary) · [SQL columns and relations](#columns) · [Evidence and interpretation](#method)
 
 | Database · source revision (custom addons) | UTC capture | Installed modules | Metadata models / fields | Runtime models / fields | Tables / views | SQL columns |
 | --- | --- | --- | --- | --- | --- | --- |
-| <code>abdin_replica19</code> · <code>branch19@cb5f67a567</code> | 2026-12-07T08:32:06+00:00 | 69 | 342 / 5057 | 341 / 5050 | 360 / 5 | 3742 |
+| <code>abdin_replica19</code> · <code>branch19@cb5f67a567</code> | 2026-12-07T11:02:18+00:00 | 69 | 342 / 5057 | 341 / 5050 | 360 / 5 | 3742 |
+
+## Tables without a confirmed addon owner
+
+The 7 December 2026 audit found 16 permanent tables in `abdin_replica19` without a confirmed local addon owner. At inspection, 5 contained rows and 11 were empty. PostgreSQL recorded incoming foreign keys or dependent views for 8 of these tables. [Read the table-by-table review](branch-unresolved-tables.md).
 
 <a id="section-method"></a><a id="method"></a>
 ## Evidence and interpretation
@@ -121,7 +125,7 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_contract</code>](#table-public.ab_contract) | Table | [<code>ab_contract</code>](#module-ab_contract) / [<code>ab_contract</code>](#model-ab_contract) | Represents contract terms and related business records. |
 | [<code>public.ab_contract_allowed_store_rel</code>](#table-public.ab_contract_allowed_store_rel) | Table | [<code>ab_contract</code>](#module-ab_contract) | Stores many-to-many associations for ab_contract.allowed_store_ids. |
 | [<code>public.ab_contract_product_origin</code>](#table-public.ab_contract_product_origin) | Table | [<code>ab_sales_contract</code>](#module-ab_sales_contract) / [<code>ab_contract_product_origin</code>](#model-ab_contract_product_origin) | Represents contract product origin. Fields include Contract, Discount %, Product Card. |
-| [<code>public.ab_contracts</code>](#table-public.ab_contracts) | Table | Unresolved | Holds named contract entries. Local model ownership is unverified. |
+| [<code>public.ab_contracts</code>](#table-public.ab_contracts) | Table | Unresolved | Holds named contract entries. The only business column is <code>name</code>. The current Odoo contract model maps to <code>public.ab_contract</code>. The relationship between the two tables is unknown. |
 | [<code>public.ab_costcenter</code>](#table-public.ab_costcenter) | Table | [<code>ab_costcenter</code>](#module-ab_costcenter) / [<code>ab_costcenter</code>](#model-ab_costcenter) | Identifies the cost centers assigned to accounting and operational records. |
 | [<code>public.ab_customer</code>](#table-public.ab_customer) | Table | [<code>ab_customer</code>](#module-ab_customer) / [<code>ab_customer</code>](#model-ab_customer) | Maintains customer identities and their contact relationships. |
 | [<code>public.ab_customer_ab_promo_program_rel</code>](#table-public.ab_customer_ab_promo_program_rel) | Table | [<code>ab_promo_program</code>](#module-ab_promo_program) | Stores many-to-many associations for ab_promo_program.partner_ids. |
@@ -138,23 +142,23 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_employee_access_sales_role</code>](#table-public.ab_employee_access_sales_role) | Table | [<code>ab_employee_access</code>](#module-ab_employee_access) / [<code>ab_employee_access_sales_role</code>](#model-ab_employee_access_sales_role) | Represents Sales HR POS Role. Fields include Allow Cashier Screen, Allow Pos Screen, Approve Purchase Receipts, View Purchase Receipts. |
 | [<code>public.ab_employee_access_sales_shift</code>](#table-public.ab_employee_access_sales_shift) | Table | [<code>ab_employee_access_sales</code>](#module-ab_employee_access_sales) / [<code>ab_employee_access_sales_shift</code>](#model-ab_employee_access_sales_shift) | Represents Sales HR POS Shift. Fields include Close Reason, Device Name, Device Uid, Employee. |
 | [<code>public.ab_hr_department</code>](#table-public.ab_hr_department) | Table | [<code>ab_hr</code>](#module-ab_hr) / [<code>ab_hr_department</code>](#model-ab_hr_department) | Defines departments and their organizational relationships. |
-| [<code>public.ab_hr_emp_doc</code>](#table-public.ab_hr_emp_doc) | Table | Unresolved | Physical table with no mapped local model. Columns include id, create_uid, write_uid, name, create_date, write_date. |
-| [<code>public.ab_hr_emp_doc_status</code>](#table-public.ab_hr_emp_doc_status) | Table | Unresolved | Physical table with no mapped local model. Columns include id, employee_id, emp_doc_id, exclusion_reason_id, create_uid, write_uid. |
-| [<code>public.ab_hr_emp_history</code>](#table-public.ab_hr_emp_history) | Table | Unresolved | Physical table with no mapped local model. Columns include id, employee_id, job_id, action_type, old_workplace, old_job_title. |
+| [<code>public.ab_hr_emp_doc</code>](#table-public.ab_hr_emp_doc) | Table | Unresolved | Defines employment document types that can be required for an employee’s HR file. |
+| [<code>public.ab_hr_emp_doc_status</code>](#table-public.ab_hr_emp_doc_status) | Table | Unresolved | Tracks a document for an employee, including its status, receipt and expiry dates and any exclusion reason. |
+| [<code>public.ab_hr_emp_history</code>](#table-public.ab_hr_emp_history) | Table | Unresolved | Records dated changes to an employee’s job, workplace or territory and whether the change was applied. |
 | [<code>public.ab_hr_employee</code>](#table-public.ab_hr_employee) | Table | [<code>ab_hr</code>](#module-ab_hr) / [<code>ab_hr_employee</code>](#model-ab_hr_employee) | Maintains employee identification and organizational assignments. |
-| [<code>public.ab_hr_exclusion_reason</code>](#table-public.ab_hr_exclusion_reason) | Table | Unresolved | Physical table with no mapped local model. Columns include id, create_uid, write_uid, name, create_date, write_date. |
-| [<code>public.ab_hr_history_action_type</code>](#table-public.ab_hr_history_action_type) | Table | Unresolved | Physical table with no mapped local model. Columns include id, allowed_delay, create_uid, write_uid, name, type. |
+| [<code>public.ab_hr_exclusion_reason</code>](#table-public.ab_hr_exclusion_reason) | Table | Unresolved | Lists the reasons an employee document requirement can be waived. |
+| [<code>public.ab_hr_history_action_type</code>](#table-public.ab_hr_history_action_type) | Table | Unresolved | Defines HR movement types and their rules for dates, permitted roles and impact on staffing. |
 | [<code>public.ab_hr_history_report</code>](#table-public.ab_hr_history_report) | View | Unresolved | Combines employee history, action types and occupied jobs for HR reporting. |
-| [<code>public.ab_hr_insurance_info</code>](#table-public.ab_hr_insurance_info) | Table | Unresolved | Physical table with no mapped local model. Columns include id, employee_id, create_uid, write_uid, insurance_type, insurance_branch. |
+| [<code>public.ab_hr_insurance_info</code>](#table-public.ab_hr_insurance_info) | Table | Unresolved | Stores employee insurance enrollment, branch, policy number, dates, contribution and status. |
 | [<code>public.ab_hr_job</code>](#table-public.ab_hr_job) | Table | [<code>ab_hr</code>](#module-ab_hr) / [<code>ab_hr_job</code>](#model-ab_hr_job) | Defines positions used in employee and department assignments. |
 | [<code>public.ab_hr_job_department_rel</code>](#table-public.ab_hr_job_department_rel) | Table | [<code>ab_hr</code>](#module-ab_hr) | Database table for HR job department rel. No active model mapping was identified in this deployment. |
-| [<code>public.ab_hr_job_occupied</code>](#table-public.ab_hr_job_occupied) | Table | Unresolved | Physical table with no mapped local model. Columns include id, employee_id, job_id, workplace, job_manager_id, create_uid. |
+| [<code>public.ab_hr_job_occupied</code>](#table-public.ab_hr_job_occupied) | Table | Unresolved | Records which employee occupies a job, with workplace, employment dates and whether it is their main assignment. |
 | [<code>public.ab_hr_job_res_users_rel</code>](#table-public.ab_hr_job_res_users_rel) | Table | [<code>ab_hr</code>](#module-ab_hr) | Database table for HR job res users rel. No active model mapping was identified in this deployment. |
-| [<code>public.ab_hr_job_wizard</code>](#table-public.ab_hr_job_wizard) | Table | Unresolved | Physical table with no mapped local model. Columns include id, create_uid, write_uid, name, create_date, write_date. |
-| [<code>public.ab_hr_manpower</code>](#table-public.ab_hr_manpower) | Table | Unresolved | Physical table with no mapped local model. Columns include id, workplace, job_title, op_manpower, create_uid, write_uid. |
+| [<code>public.ab_hr_job_wizard</code>](#table-public.ab_hr_job_wizard) | Table | Unresolved | Central uses a transient form to enter employee job changes. The branch table has only a name and audit fields, so it cannot store central’s full job-change form. |
+| [<code>public.ab_hr_manpower</code>](#table-public.ab_hr_manpower) | Table | Unresolved | Stores required staffing by workplace, job title and territory, used to compare staffing requirements with occupied positions. |
 | [<code>public.ab_hr_manpower_need</code>](#table-public.ab_hr_manpower_need) | View | Unresolved | Relates manpower requirements to occupied positions. |
-| [<code>public.ab_hr_paper_effect</code>](#table-public.ab_hr_paper_effect) | Table | Unresolved | Physical table with no mapped local model. Columns include id, create_uid, write_uid, name, attached_link, due_month. |
-| [<code>public.ab_hr_region</code>](#table-public.ab_hr_region) | Table | Unresolved | Physical table with no mapped local model. Columns include id, create_uid, write_uid, name, create_date, write_date. |
+| [<code>public.ab_hr_paper_effect</code>](#table-public.ab_hr_paper_effect) | Table | Unresolved | Stores an HR note, a link to supporting paperwork, the due month and whether the change has been applied. Central restricts changes to applied records. |
+| [<code>public.ab_hr_region</code>](#table-public.ab_hr_region) | Table | Unresolved | Names the HR regions used in assignments and replication configuration. |
 | [<code>public.ab_inventory</code>](#table-public.ab_inventory) | Table | [<code>ab_inventory</code>](#module-ab_inventory) / [<code>ab_inventory</code>](#model-ab_inventory) | Records signed inventory movements by store and batch, with quantity, status and originating document. |
 | [<code>public.ab_inventory_balance_report</code>](#table-public.ab_inventory_balance_report) | Table | [<code>ab_inventory</code>](#module-ab_inventory) / [<code>ab_inventory_balance_report</code>](#model-ab_inventory_balance_report) | Holds temporary inputs or results for Current Stock Balance Report. Fields include Calculated At, Include Zero Balances, Line, Item. |
 | [<code>public.ab_inventory_balance_report_line</code>](#table-public.ab_inventory_balance_report_line) | Table | [<code>ab_inventory</code>](#module-ab_inventory) / [<code>ab_inventory_balance_report_line</code>](#model-ab_inventory_balance_report_line) | Holds temporary inputs or results for Current Stock Balance Line. Fields include Balance (Smallest Unit), Report, Batch / Source. |
@@ -167,7 +171,7 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_odoo_replication_log</code>](#table-public.ab_odoo_replication_log) | Table | [<code>ab_odoo_replication</code>](#module-ab_odoo_replication) / [<code>ab_odoo_replication_log</code>](#model-ab_odoo_replication_log) | Records outcomes of Odoo replication operations. |
 | [<code>public.ab_odoo_replication_override</code>](#table-public.ab_odoo_replication_override) | Table | [<code>ab_odoo_replication</code>](#module-ab_odoo_replication) / [<code>ab_odoo_replication_override</code>](#model-ab_odoo_replication_override) | Represents Odoo Replication Model Override. Fields include Allow Replication Create, Allow Replication Unlink, Groups Allowed to Create, Control Server Bypass. |
 | [<code>public.ab_odoo_replication_override_write_rule</code>](#table-public.ab_odoo_replication_override_write_rule) | Table | [<code>ab_odoo_replication</code>](#module-ab_odoo_replication) / [<code>ab_odoo_replication_override_write_rule</code>](#model-ab_odoo_replication_override_write_rule) | Represents Odoo Replication Writable Fields by Group. Fields include Writable Fields, Group, Model Name, Override. |
-| [<code>public.ab_odoo_sync_upload_source</code>](#table-public.ab_odoo_sync_upload_source) | Table | Unresolved | Lists model names and active flags for upload sources. Local model ownership is unverified. |
+| [<code>public.ab_odoo_sync_upload_source</code>](#table-public.ab_odoo_sync_upload_source) | Table | Unresolved | Lists the model names eligible for upload and whether each entry is active. These rows configure what to upload. The queued operations live elsewhere. |
 | [<code>public.ab_printer</code>](#table-public.ab_printer) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_printer</code>](#model-ab_printer) | Represents Printer Configuration. Fields include Extra Feed Lines, IP / Host, Default, Notes. |
 | [<code>public.ab_product</code>](#table-public.ab_product) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_product</code>](#model-ab_product) | Maintains the item master, product codes, unit category and pricing defaults. |
 | [<code>public.ab_product_balance_wizard</code>](#table-public.ab_product_balance_wizard) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_product_balance_wizard</code>](#model-ab_product_balance_wizard) | Holds temporary inputs or results for Product Balance Wizard. Fields include Product. |
@@ -225,7 +229,7 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_sales_native_cash_close</code>](#table-public.ab_sales_native_cash_close) | Table | [<code>ab_sales_cashier</code>](#module-ab_sales_cashier) / [<code>ab_sales_native_cash_close</code>](#model-ab_sales_native_cash_close) | Represents Native Cashier Count. Fields include Cashier, Company, Counted Amount, Difference. |
 | [<code>public.ab_sales_per_day</code>](#table-public.ab_sales_per_day) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_sales_per_day</code>](#model-ab_sales_per_day) | Represents Sales Per Store/Product/Day. Fields include External Product Reference, Product, Sale Date, Sales Quantity. |
 | [<code>public.ab_sales_per_day_sync_state</code>](#table-public.ab_sales_per_day_sync_state) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_sales_per_day_sync_state</code>](#model-ab_sales_per_day_sync_state) | Represents Sales Per Day Sync State. Fields include Error, Finished At, Rows Synced, Sale Date. |
-| [<code>public.ab_sales_per_day_sync_wizard</code>](#table-public.ab_sales_per_day_sync_wizard) | Table | Unresolved | Holds the date range and forced-resynchronization option for daily sales. Local model ownership is unverified. |
+| [<code>public.ab_sales_per_day_sync_wizard</code>](#table-public.ab_sales_per_day_sync_wizard) | Table | Unresolved | Stores the date range and the option to refresh already synchronized days for a daily-sales backfill. Its historical Odoo class is transient. |
 | [<code>public.ab_sales_pos_api</code>](#table-public.ab_sales_pos_api) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_sales_pos_api</code>](#model-ab_sales_pos_api) | Exposes branch POS operations to the client. |
 | [<code>public.ab_sales_pos_draft_cache</code>](#table-public.ab_sales_pos_draft_cache) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_sales_pos_draft_cache</code>](#model-ab_sales_pos_draft_cache) | Represents Sales POS Draft Cache. Fields include Bill Json, Employee, Last Synced At, Pos Client Token. |
 | [<code>public.ab_sales_pos_draft_scope</code>](#table-public.ab_sales_pos_draft_scope) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_sales_pos_draft_scope</code>](#model-ab_sales_pos_draft_scope) | Represents POS Draft Capacity Scope. Fields include Employee Key, Revision, User. |
@@ -242,8 +246,8 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_store</code>](#table-public.ab_store) | Table | [<code>ab_store</code>](#module-ab_store) / [<code>ab_store</code>](#model-ab_store) | Identifies operating stores and their branch configuration. |
 | [<code>public.ab_store_ip</code>](#table-public.ab_store_ip) | Table | [<code>ab_store</code>](#module-ab_store) / [<code>ab_store_ip</code>](#model-ab_store_ip) | Maintains network addresses associated with stores. |
 | [<code>public.ab_taxes</code>](#table-public.ab_taxes) | Table | [<code>ab_taxes</code>](#module-ab_taxes) / [<code>ab_taxes</code>](#model-ab_taxes) | Defines tax records used in product and document calculations. |
-| [<code>public.ab_uom</code>](#table-public.ab_uom) | Table | Unresolved | Holds historical unit sizes and unit counts by unit type. Local model ownership is unverified. |
-| [<code>public.ab_uom_type</code>](#table-public.ab_uom_type) | Table | Unresolved | Stores the names of historical unit types. Local model ownership is unverified. |
+| [<code>public.ab_uom</code>](#table-public.ab_uom) | Table | Unresolved | Defines historical large, medium and small product units. The size and number of pieces per box identify the old unit used by product records and the conversion script. |
+| [<code>public.ab_uom_type</code>](#table-public.ab_uom_type) | Table | Unresolved | Names the types used by historical product units. The unit conversion query also reads these names when resolving historical product/unit pairs. |
 | [<code>public.ab_usage_causes</code>](#table-public.ab_usage_causes) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_usage_causes</code>](#model-ab_usage_causes) | Represents Abdin Usage Causes. Fields include Code. |
 | [<code>public.ab_usage_manner</code>](#table-public.ab_usage_manner) | Table | [<code>ab_product</code>](#module-ab_product) / [<code>ab_usage_manner</code>](#model-ab_usage_manner) | Represents Abdin Usage Manner. Fields include Code. |
 | [<code>public.ab_users</code>](#table-public.ab_users) | Table | [<code>ab_users</code>](#module-ab_users) / [<code>ab_users</code>](#model-ab_users) | Represents Odoo User Sync Placeholder. Fields include Login. |
@@ -10659,7 +10663,9 @@ Model: [<code>ab_contract_product_origin</code>](#model-ab_contract_product_orig
 <a id="table-public.ab_contracts"></a>
 ### <code>public.ab_contracts</code>
 
-**Branch · Table** — Holds named contract entries. Local model ownership is unverified.
+**Branch · Table** — Holds named contract entries. The only business column is <code>name</code>. The current Odoo contract model maps to <code>public.ab_contract</code>. The relationship between the two tables is unknown.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](branch-unresolved-tables.md#review-public-ab-contracts).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -11050,7 +11056,9 @@ Model: [<code>ab_hr_department</code>](#model-ab_hr_department)
 <a id="table-public.ab_hr_emp_doc"></a>
 ### <code>public.ab_hr_emp_doc</code>
 
-**Branch · Table** — Physical table with no mapped local model. Columns include id, create_uid, write_uid, name, create_date, write_date.
+**Branch · Table** — Defines employment document types that can be required for an employee’s HR file.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](branch-unresolved-tables.md#review-public-ab-hr-emp-doc).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -11065,7 +11073,9 @@ Model: [<code>ab_hr_department</code>](#model-ab_hr_department)
 <a id="table-public.ab_hr_emp_doc_status"></a>
 ### <code>public.ab_hr_emp_doc_status</code>
 
-**Branch · Table** — Physical table with no mapped local model. Columns include id, employee_id, emp_doc_id, exclusion_reason_id, create_uid, write_uid.
+**Branch · Table** — Tracks a document for an employee, including its status, receipt and expiry dates and any exclusion reason.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](branch-unresolved-tables.md#review-public-ab-hr-emp-doc-status).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -11085,7 +11095,9 @@ Model: [<code>ab_hr_department</code>](#model-ab_hr_department)
 <a id="table-public.ab_hr_emp_history"></a>
 ### <code>public.ab_hr_emp_history</code>
 
-**Branch · Table** — Physical table with no mapped local model. Columns include id, employee_id, job_id, action_type, old_workplace, old_job_title.
+**Branch · Table** — Records dated changes to an employee’s job, workplace or territory and whether the change was applied.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](branch-unresolved-tables.md#review-public-ab-hr-emp-history).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -11149,7 +11161,9 @@ Model: [<code>ab_hr_employee</code>](#model-ab_hr_employee)
 <a id="table-public.ab_hr_exclusion_reason"></a>
 ### <code>public.ab_hr_exclusion_reason</code>
 
-**Branch · Table** — Physical table with no mapped local model. Columns include id, create_uid, write_uid, name, create_date, write_date.
+**Branch · Table** — Lists the reasons an employee document requirement can be waived.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](branch-unresolved-tables.md#review-public-ab-hr-exclusion-reason).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -11164,7 +11178,9 @@ Model: [<code>ab_hr_employee</code>](#model-ab_hr_employee)
 <a id="table-public.ab_hr_history_action_type"></a>
 ### <code>public.ab_hr_history_action_type</code>
 
-**Branch · Table** — Physical table with no mapped local model. Columns include id, allowed_delay, create_uid, write_uid, name, type.
+**Branch · Table** — Defines HR movement types and their rules for dates, permitted roles and impact on staffing.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](branch-unresolved-tables.md#review-public-ab-hr-history-action-type).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -11222,7 +11238,9 @@ View reads: [<code>public.ab_hr_emp_history</code>](#table-public.ab_hr_emp_hist
 <a id="table-public.ab_hr_insurance_info"></a>
 ### <code>public.ab_hr_insurance_info</code>
 
-**Branch · Table** — Physical table with no mapped local model. Columns include id, employee_id, create_uid, write_uid, insurance_type, insurance_branch.
+**Branch · Table** — Stores employee insurance enrollment, branch, policy number, dates, contribution and status.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](branch-unresolved-tables.md#review-public-ab-hr-insurance-info).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -11274,7 +11292,9 @@ Model: [<code>ab_hr_job</code>](#model-ab_hr_job)
 <a id="table-public.ab_hr_job_occupied"></a>
 ### <code>public.ab_hr_job_occupied</code>
 
-**Branch · Table** — Physical table with no mapped local model. Columns include id, employee_id, job_id, workplace, job_manager_id, create_uid.
+**Branch · Table** — Records which employee occupies a job, with workplace, employment dates and whether it is their main assignment.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](branch-unresolved-tables.md#review-public-ab-hr-job-occupied).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -11313,7 +11333,9 @@ Model: [<code>ab_hr_job</code>](#model-ab_hr_job)
 <a id="table-public.ab_hr_job_wizard"></a>
 ### <code>public.ab_hr_job_wizard</code>
 
-**Branch · Table** — Physical table with no mapped local model. Columns include id, create_uid, write_uid, name, create_date, write_date.
+**Branch · Table** — Central uses a transient form to enter employee job changes. The branch table has only a name and audit fields, so it cannot store central’s full job-change form.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](branch-unresolved-tables.md#review-public-ab-hr-job-wizard).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -11328,7 +11350,9 @@ Model: [<code>ab_hr_job</code>](#model-ab_hr_job)
 <a id="table-public.ab_hr_manpower"></a>
 ### <code>public.ab_hr_manpower</code>
 
-**Branch · Table** — Physical table with no mapped local model. Columns include id, workplace, job_title, op_manpower, create_uid, write_uid.
+**Branch · Table** — Stores required staffing by workplace, job title and territory, used to compare staffing requirements with occupied positions.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](branch-unresolved-tables.md#review-public-ab-hr-manpower).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -11364,7 +11388,9 @@ View reads: [<code>public.ab_hr_job_occupied</code>](#table-public.ab_hr_job_occ
 <a id="table-public.ab_hr_paper_effect"></a>
 ### <code>public.ab_hr_paper_effect</code>
 
-**Branch · Table** — Physical table with no mapped local model. Columns include id, create_uid, write_uid, name, attached_link, due_month.
+**Branch · Table** — Stores an HR note, a link to supporting paperwork, the due month and whether the change has been applied. Central restricts changes to applied records.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](branch-unresolved-tables.md#review-public-ab-hr-paper-effect).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -11383,7 +11409,9 @@ View reads: [<code>public.ab_hr_job_occupied</code>](#table-public.ab_hr_job_occ
 <a id="table-public.ab_hr_region"></a>
 ### <code>public.ab_hr_region</code>
 
-**Branch · Table** — Physical table with no mapped local model. Columns include id, create_uid, write_uid, name, create_date, write_date.
+**Branch · Table** — Names the HR regions used in assignments and replication configuration.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](branch-unresolved-tables.md#review-public-ab-hr-region).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -11650,7 +11678,9 @@ Model: [<code>ab_odoo_replication_override_write_rule</code>](#model-ab_odoo_rep
 <a id="table-public.ab_odoo_sync_upload_source"></a>
 ### <code>public.ab_odoo_sync_upload_source</code>
 
-**Branch · Table** — Lists model names and active flags for upload sources. Local model ownership is unverified.
+**Branch · Table** — Lists the model names eligible for upload and whether each entry is active. These rows configure what to upload. The queued operations live elsewhere.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](branch-unresolved-tables.md#review-public-ab-odoo-sync-upload-source).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -12917,7 +12947,9 @@ Model: [<code>ab_sales_per_day_sync_state</code>](#model-ab_sales_per_day_sync_s
 <a id="table-public.ab_sales_per_day_sync_wizard"></a>
 ### <code>public.ab_sales_per_day_sync_wizard</code>
 
-**Branch · Table** — Holds the date range and forced-resynchronization option for daily sales. Local model ownership is unverified.
+**Branch · Table** — Stores the date range and the option to refresh already synchronized days for a daily-sales backfill. Its historical Odoo class is transient.
+
+Empty at inspection. [Ownership, dependencies and refactoring impact](branch-unresolved-tables.md#review-public-ab-sales-per-day-sync-wizard).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -13298,7 +13330,9 @@ Model: [<code>ab_taxes</code>](#model-ab_taxes)
 <a id="table-public.ab_uom"></a>
 ### <code>public.ab_uom</code>
 
-**Branch · Table** — Holds historical unit sizes and unit counts by unit type. Local model ownership is unverified.
+**Branch · Table** — Defines historical large, medium and small product units. The size and number of pieces per box identify the old unit used by product records and the conversion script.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](branch-unresolved-tables.md#review-public-ab-uom).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -13315,7 +13349,9 @@ Model: [<code>ab_taxes</code>](#model-ab_taxes)
 <a id="table-public.ab_uom_type"></a>
 ### <code>public.ab_uom_type</code>
 
-**Branch · Table** — Stores the names of historical unit types. Local model ownership is unverified.
+**Branch · Table** — Names the types used by historical product units. The unit conversion query also reads these names when resolving historical product/unit pairs.
+
+Populated at inspection. [Ownership, dependencies and refactoring impact](branch-unresolved-tables.md#review-public-ab-uom-type).
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
