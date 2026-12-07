@@ -37,7 +37,7 @@ class ReceivedDocument(models.AbstractModel):
     _order = 'id desc'
 
     source_document = fields.Integer(string='Branch document number', required=True, readonly=True)
-    receipt_id = fields.Many2one('ab_sales_sync_request', required=True, readonly=True,
+    receipt_id = fields.Many2one('ab_central_sync_request', required=True, readonly=True,
                                  ondelete='restrict', groups='base.group_system')
     replica_id = fields.Many2one('ab_replica_db', required=True, readonly=True, ondelete='restrict')
     store_id = fields.Many2one('ab_store', required=True, readonly=True, index=True, ondelete='restrict')

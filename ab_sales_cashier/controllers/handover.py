@@ -1,17 +1,16 @@
-from types import SimpleNamespace
-
 from psycopg2.errors import DeadlockDetected, SerializationFailure, UniqueViolation
 
-from odoo import http
+from odoo import SUPERUSER_ID, api, http
 from odoo.exceptions import AccessError, LockError, UserError
 from odoo.http import request
+from odoo.modules.registry import Registry
 
 
 class HandoverController(http.Controller):
     @http.route(
         '/ab_sales_cashier/v1/handover/<string:action>',
         type='http',
-        auth='bearer',
+        auth='none',
         methods=['POST'],
         csrf=False,
         save_session=False,
@@ -19,28 +18,30 @@ class HandoverController(http.Controller):
     def handover(self, action):
         req = request.httprequest
         db = req.headers.get('X-Odoo-Database')
-        if not db or db != request.env.cr.dbname or not http.db_filter([db]) or action != 'confirm':
+        if not db or not http.db_filter([db]) or action != 'confirm':
             return request.make_json_response({'error': 'unavailable'}, status=404)
-        if not req.headers.get('Authorization', '').lower().startswith('bearer '):
-            return request.make_json_response({'error': 'forbidden'}, status=403)
         if not req.content_length or req.content_length > 2_000_000:
             return request.make_json_response({'error': 'size'}, status=413)
         try:
             body = req.get_json(silent=True)
             if not isinstance(body, dict):
                 raise ValueError
-            env = request.env
-            with env.cr.savepoint():
-                replica, stores = env['ab_sales_sync_request']._scope(
-                    int(req.headers.get('X-Branch-Replica', '0')), body.get('origin'),
+            with Registry(db).cursor() as cr:
+                env = api.Environment(cr, SUPERUSER_ID, {})
+                binding = env['ab_central_sync_binding']._authenticate(
+                    req.headers.get('Authorization', ''),
+                    body.get('origin'),
+                    int(req.headers.get('X-Branch-Replica', '0')),
                 )
-                if not env.user.has_group('ab_sales_cashier.group_handover_transport'):
+                if not binding.user_id.has_group('ab_sales_cashier.group_handover_transport'):
                     raise AccessError('forbidden')
-                store = stores.filtered(lambda s: s.code == body.get('store'))
+                store = binding._stores().filtered(
+                    lambda s: s.code == body.get('store') and s.active and s.allow_sale
+                )
                 if len(store) != 1:
                     raise AccessError('forbidden')
-                binding = SimpleNamespace(replica_id=replica, origin=replica.sales_origin, user_id=env.user)
-                result = env['ab_sales_cashier_header'].sudo()._receive_summary(binding, store, body)
+                result = env['ab_sales_cashier_header']._receive_summary(binding, store, body)
+                cr.commit()
             return request.make_json_response(result)
         except AccessError:
             return request.make_json_response({'error': 'forbidden'}, status=403)

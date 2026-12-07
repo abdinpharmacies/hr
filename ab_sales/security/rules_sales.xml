@@ -1,30 +1,4 @@
 <odoo>
-    <record id="rule_sales_stock_api_movement_create" model="ir.rule">
-        <field name="name">Sales stock API: create in assigned stores</field>
-        <field name="model_id" ref="ab_inventory.model_ab_inventory"/>
-        <field name="groups" eval="[Command.link(ref('group_sales_stock_api_poster'))]"/>
-        <field name="domain_force">[('store_id', 'in', user.inventory_store_ids.ids)]</field>
-        <field name="perm_read" eval="False"/>
-        <field name="perm_unlink" eval="False"/>
-    </record>
-    <record id="rule_sales_stock_api_header_create" model="ir.rule">
-        <field name="name">Sales stock API: create headers in assigned stores</field>
-        <field name="model_id" ref="ab_inventory.model_ab_inventory_header"/>
-        <field name="groups" eval="[Command.link(ref('group_sales_stock_api_poster'))]"/>
-        <field name="domain_force">[('store_id', 'in', user.inventory_store_ids.ids)]</field>
-        <field name="perm_read" eval="False"/>
-        <field name="perm_write" eval="False"/>
-        <field name="perm_unlink" eval="False"/>
-    </record>
-    <record id="rule_sales_stock_api_source" model="ir.rule">
-        <field name="name">Sales stock API: sources in assigned stores</field>
-        <field name="model_id" ref="ab_product_source.model_ab_product_source"/>
-        <field name="groups" eval="[Command.link(ref('group_sales_stock_api_reader'))]"/>
-        <field name="domain_force">[('ab_sales_inventory_ids.store_id', 'in', user.inventory_store_ids.ids)]</field>
-        <field name="perm_write" eval="False"/>
-        <field name="perm_create" eval="False"/>
-        <field name="perm_unlink" eval="False"/>
-    </record>
     <record id="rule_ab_sales_header_store" model="ir.rule">
         <field name="name">ab_sales_header: authorized stores</field>
         <field name="model_id" ref="model_ab_sales_header"/>
