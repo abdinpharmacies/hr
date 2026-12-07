@@ -339,8 +339,8 @@ Main Odoo includes modules loaded from the server addon directories. Custom addo
 | [<code>public.ab_sales_shift_header</code>](#table-public.ab_sales_shift_header) | Table | [<code>ab_sales_cashier</code>](#module-ab_sales_cashier) / [<code>ab_sales_shift_header</code>](#model-ab_sales_shift_header) | Represents Cashier Handover. Fields include Bill Count, Company, Confirmed At, Currency. |
 | [<code>public.ab_sales_shift_line</code>](#table-public.ab_sales_shift_line) | Table | [<code>ab_sales_cashier</code>](#module-ab_sales_cashier) / [<code>ab_sales_shift_line</code>](#model-ab_sales_shift_line) | Represents Wallet Declaration. Fields include Bill Count, Carry Amount, Collected Amount, Declared Amount. |
 | [<code>public.ab_sales_shortage_review</code>](#table-public.ab_sales_shortage_review) | Table | Unresolved | Records the reviewed quantity, batch and note for a stock shortage. Local model ownership is unverified. |
-| [<code>public.ab_sales_stock_allocation</code>](#table-public.ab_sales_stock_allocation) | Table | Unresolved | Links sales or return lines to batch allocations and inventory movements. Local model ownership is unverified. |
-| [<code>public.ab_sales_stock_reversal</code>](#table-public.ab_sales_stock_reversal) | Table | Unresolved | Links an allocation and its original movement to the reversing movement and quantity. Local model ownership is unverified. |
+| [<code>public.ab_sales_stock_allocation</code>](#table-public.ab_sales_stock_allocation) | Table | None (legacy) | Retained legacy table (unused). Formerly linked sales or return lines to batch allocations and inventory movements. No registered Odoo model; current stock movements are recorded in ab_inventory. |
+| [<code>public.ab_sales_stock_reversal</code>](#table-public.ab_sales_stock_reversal) | Table | None (legacy) | Retained legacy table (unused). Formerly linked allocations to reversing movements. No registered Odoo model; returns and cancellations now post to ab_inventory. |
 | [<code>public.ab_sales_stock_shortage</code>](#table-public.ab_sales_stock_shortage) | Table | Unresolved | Records the difference between units sold and deducted, the reason and resolution state. Local model ownership is unverified. |
 | [<code>public.ab_sales_sync_request</code>](#table-public.ab_sales_sync_request) | Table | [<code>ab_sales</code>](#module-ab_sales) / [<code>ab_sales_sync_request</code>](#model-ab_sales_sync_request) | Represents Branch sales stock request. Fields include Payload Hash, Replica, Request, Result. |
 | [<code>public.ab_sales_ui_api</code>](#table-public.ab_sales_ui_api) | Table | Unresolved | Physical table with no mapped local model. Columns include id, create_uid, write_uid, create_date, write_date. |
@@ -17933,7 +17933,7 @@ Model: [<code>ab_sales_shift_line</code>](#model-ab_sales_shift_line)
 <a id="table-public.ab_sales_stock_allocation"></a>
 ### <code>public.ab_sales_stock_allocation</code>
 
-**Central · Table** — Links sales or return lines to batch allocations and inventory movements. Local model ownership is unverified.
+**Central · Table** — Retained legacy table (unused). Formerly linked sales or return lines to batch allocations and inventory movements. No registered Odoo model; current stock movements are recorded in ab_inventory.
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
@@ -17970,7 +17970,7 @@ Model: [<code>ab_sales_shift_line</code>](#model-ab_sales_shift_line)
 <a id="table-public.ab_sales_stock_reversal"></a>
 ### <code>public.ab_sales_stock_reversal</code>
 
-**Central · Table** — Links an allocation and its original movement to the reversing movement and quantity. Local model ownership is unverified.
+**Central · Table** — Retained legacy table (unused). Formerly linked allocations to reversing movements. No registered Odoo model; returns and cancellations now post to ab_inventory.
 
 
 | SQL column | PostgreSQL type | Null allowed | Foreign key | ORM field / catalog note |
