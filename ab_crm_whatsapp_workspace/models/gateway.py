@@ -56,13 +56,10 @@ class MessagingAPI(models.AbstractModel):
             return False
         operation = self._operation(account, token, attempt)
         actor = operation.approved_by
-        message = operation.message_id.with_user(actor).with_context(
-            allowed_company_ids=account.company_id.ids
-        )
+        message = operation.message_id.with_user(actor)
         try:
             if (
                 not actor.active
-                or account.company_id not in actor.company_ids
                 or not (
                     actor.has_group('base.group_system')
                     or actor.has_group('ab_crm_core.group_user')
@@ -74,12 +71,10 @@ class MessagingAPI(models.AbstractModel):
                 chatter = (
                     self.env['ab_crm_chatter_api']
                     .with_user(actor)
-                    .with_context(allowed_company_ids=account.company_id.ids)
                 )
                 chatter._require_staff()
                 if (
                     session.user_id != actor
-                    or session.company_id != account.company_id
                     or session.state != 'active'
                     or session.expires_at <= fields.Datetime.now()
                     or not chatter._eligible(session.profile_id)
@@ -87,9 +82,7 @@ class MessagingAPI(models.AbstractModel):
                     raise AccessError(
                         _('The original sender no longer has permission.')
                     )
-                chatter._branch_scope(
-                    session, account.branch_id.with_env(chatter.env)
-                )
+                chatter._require_employee(session)
             elif not actor.has_group('base.group_system'):
                 raise AccessError(_('The original sender no longer has permission.'))
             message._staff_action()
@@ -189,8 +182,7 @@ class MessagingAPI(models.AbstractModel):
             return 'ambiguous', history
         message = history.crm_message_id
         if (history.crm_account_id != account or not message or not message.historical
-                or message.direction != 'out' or message.company_id != account.company_id
-                or message.branch_id != account.branch_id
+                or message.direction != 'out'
                 or message.conversation_id.channel_id != account.channel_id
                 or message.conversation_id.external_key != destination
                 or message.provider_reference != reference

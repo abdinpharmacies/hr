@@ -75,8 +75,6 @@ class WhatsAppMessage(models.Model):
                 not message
                 or account.provider_account != record.phone_number_id
                 or account.channel_id != message.conversation_id.channel_id
-                or account.branch_id != message.branch_id
-                or account.company_id != message.company_id
                 or record.wa_id != message.conversation_id.external_key
             ):
                 raise ValidationError(
@@ -102,27 +100,11 @@ class WhatsAppMessage(models.Model):
             pass
         with bridge_mutation():
             message = conversation.env['ab_crm_message'].create(
-                {
-                    'conversation_id': conversation.id,
-                    'branch_id': account.branch_id.id,
-                    'company_id': account.company_id.id,
-                    'historical': True,
-                    'original_timestamp': timestamp or self.create_date,
-                    'direction': 'in' if self.direction == 'incoming' else 'out',
-                    'body': self.text_content or self.media_filename or _('Attachment'),
-                    'delivery_state': (
-                        'sent'
+                {'conversation_id': conversation.id, 'historical': True, 'original_timestamp': timestamp or self.create_date, 'direction': 'in' if self.direction == 'incoming' else 'out', 'body': self.text_content or self.media_filename or _('Attachment'), 'delivery_state': 'sent'
                         if self.direction == 'incoming'
                         or self.status in ('sent', 'accepted', 'delivered', 'read')
-                        else 'unknown'
-                    ),
-                    'provider_reference': self.meta_message_id,
-                    'reply_reference': self.reply_to_meta_message_id
-                    or self.reaction_target_meta_message_id,
-                    'reaction': (
-                        self.text_content if self.message_type == 'reaction' else False
-                    ),
-                }
+                        else 'unknown', 'provider_reference': self.meta_message_id, 'reply_reference': self.reply_to_meta_message_id
+                    or self.reaction_target_meta_message_id, 'reaction': self.text_content if self.message_type == 'reaction' else False}
             )
             self.write(
                 {

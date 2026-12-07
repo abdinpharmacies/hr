@@ -219,15 +219,7 @@ class Conversation(models.Model):
             )
         with bridge_mutation():
             message = self.env['ab_crm_message'].create(
-                {
-                    'conversation_id': self.id,
-                    'branch_id': self.branch_id.id,
-                    'company_id': self.company_id.id,
-                    'direction': 'out',
-                    'body': '[template] ' + template.name,
-                    'whatsapp_template_id': template.id,
-                    'whatsapp_template_params': parameters or [],
-                }
+                {'conversation_id': self.id, 'direction': 'out', 'body': '[template] ' + template.name, 'whatsapp_template_id': template.id, 'whatsapp_template_params': parameters or []}
             )
         message.action_approve()
         return message.id

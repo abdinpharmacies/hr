@@ -1,6 +1,6 @@
 {
     'name': 'WhatsApp Sales Chatter',
-    'version': '19.0.1.9.4',
+    'version': '19.0.2.0.0',
     'license': 'LGPL-3',
     'category': 'Sales',
     'author': 'Abdin Pharmacies',
