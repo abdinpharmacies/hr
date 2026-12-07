@@ -1,3 +1,5 @@
+> Local shared-workspace refactor: see [transition status](crm-shared-workspace-transition.md). This atlas retains its historical/deployed inventory; it is not evidence of a production update.
+
 # Deployed CRM / OMS — schema and addon atlas
 
 Read-only inventory for refactoring. Generated from deployed PostgreSQL metadata and the deployed, installed addon source, not the local working tree.
