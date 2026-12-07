@@ -1,0 +1,4 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_transfer_header_reader,Transfer report reader,model_ab_transfer_header,group_transfer_reader,1,0,0,0
+access_transfer_line_reader,Transfer report line reader,model_ab_transfer_line,group_transfer_reader,1,0,0,0
+access_transfer_event_system,Transfer receipt administrator,model_ab_transfer_report_event,base.group_system,1,0,0,0

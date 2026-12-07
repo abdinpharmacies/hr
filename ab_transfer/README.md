@@ -1,0 +1,28 @@
+# Branch Transfer Receiver (Central)
+
+Install `ab_transfer` before enabling the Branch addon. Each eligible store
+must be assigned to a single transfer-enabled replica with an enrolled Sales
+stock API user, the existing Branch UUID, and the right store and company
+scope. In the replica form, enable **Stock Transfers** and explicitly select
+the destinations it can dispatch to. Do not enable a store until its Branch
+ledger and batch mappings are reconciled, its sending store is online-only
+for stock posting, and parallel transfer workflows are disabled for that route.
+Leave the enrollment in place until open transfers and retries are reconciled.
+
+The receiver uses the existing JSON-2 Sales stock API and separate transfer
+actions. Dispatch reserves stock with a negative pending row and creates a
+positive pending row at the destination. A full receipt saves the pair in one
+transaction. Requesting cancellation blocks destination receipt while leaving
+the reservation in place; the sender releases it by confirming physical
+return. The original pair is then marked cancelled rather than deleted or
+posted with a compensating quantity.
+
+The two reporting models are read-only to users. Both retain `db_serial` and
+`res_id` from the originating Branch. In the inventory ledger, `res_id`
+instead refers to the local Central reporting line. No serial is copied onto
+the movements. The Central inventory header links both stores. The original
+request and result are retained in the transfer event journal.
+
+Verify the first shipment on real, approved stock, including both ledgers
+and a retry of the original request. A live cancellation check requires a
+genuine cancellation where the sender can verify the stock is back on hand.

@@ -1,0 +1,24 @@
+<odoo>
+    <record id="rule_transfer_header_company" model="ir.rule">
+        <field name="name">Transfers: allowed companies</field>
+        <field name="model_id" ref="model_ab_transfer_header"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_transfer_line_company" model="ir.rule">
+        <field name="name">Transfer lines: allowed companies</field>
+        <field name="model_id" ref="model_ab_transfer_line"/>
+        <field name="domain_force">[('header_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_transfer_header_manager" model="ir.rule">
+        <field name="name">Transfers: manager access</field>
+        <field name="model_id" ref="model_ab_transfer_header"/>
+        <field name="groups" eval="[Command.link(ref('group_transfer_manager'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+    <record id="rule_transfer_line_manager" model="ir.rule">
+        <field name="name">Transfer lines: manager access</field>
+        <field name="model_id" ref="model_ab_transfer_line"/>
+        <field name="groups" eval="[Command.link(ref('group_transfer_manager'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+</odoo>

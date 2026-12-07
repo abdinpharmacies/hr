@@ -1,0 +1,65 @@
+<odoo>
+    <record id="replica_transfer_form" model="ir.ui.view">
+        <field name="name">Replica stock transfers</field>
+        <field name="model">ab_replica_db</field>
+        <field name="inherit_id" ref="ab_sales.replica_sales_receiver_form"/>
+        <field name="arch" type="xml">
+            <field name="sales_api_user_id" position="after">
+                <field name="transfer_enabled" groups="base.group_system"/>
+                <field name="transfer_destination_ids" widget="many2many_tags"
+                       groups="base.group_system" invisible="not transfer_enabled"
+                       domain="[('allow_transfer', '=', True)]"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_transfer_list" model="ir.ui.view">
+        <field name="name">Received Branch Transfers</field>
+        <field name="model">ab_transfer_header</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" duplicate="0">
+                <field name="name"/><field name="db_serial"/><field name="res_id"/>
+                <field name="from_store_id"/><field name="to_store_id"/>
+                <field name="dispatched_at"/><field name="product_count"/><field name="status" widget="badge"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_transfer_form" model="ir.ui.view">
+        <field name="name">Received Branch Transfer</field>
+        <field name="model">ab_transfer_header</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0" duplicate="0">
+                <header><field name="status" widget="statusbar" statusbar_visible="pending,saved,cancel_pending,cancelled"/></header>
+                <sheet>
+                    <h1><field name="name"/></h1>
+                    <group>
+                        <group>
+                            <field name="from_store_id"/><field name="to_store_id"/><field name="db_serial"/><field name="res_id"/>
+                            <field name="transmitted_by"/><field name="delivery_name"/><field name="description"/>
+                        </group>
+                        <group>
+                            <field name="dispatched_at"/><field name="received_at"/><field name="cancelled_at"/>
+                            <field name="product_count"/><field name="currency_id" invisible="1"/>
+                            <field name="total_price"/><field name="total_cost"/>
+                        </group>
+                    </group>
+                    <field name="line_ids" readonly="1">
+                        <list>
+                            <field name="product_code"/><field name="product_name"/><field name="batch_reference"/>
+                            <field name="expiry_date"/><field name="qty_sent"/><field name="qty_received"/><field name="qty_rejected"/>
+                            <field name="rejected_reason" optional="hide"/><field name="rejection_note" optional="hide"/>
+                            <field name="currency_id" column_invisible="1"/><field name="line_price"/><field name="line_cost"/>
+                            <field name="db_serial" optional="hide"/><field name="res_id" optional="hide"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_transfer_history" model="ir.actions.act_window">
+        <field name="name">Branch Transfers</field>
+        <field name="res_model">ab_transfer_header</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_transfer_root" name="Stock Transfers" sequence="102"
+              groups="group_transfer_reader" action="action_transfer_history"/>
+</odoo>

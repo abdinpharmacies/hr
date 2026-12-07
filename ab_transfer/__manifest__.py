@@ -1,0 +1,17 @@
+{
+    'name': 'Branch Transfer Receiver',
+    'version': '19.0.1.0.0',
+    'license': 'LGPL-3',
+    'category': 'AbdinSupplyChain',
+    'author': 'Abdin Pharmacies',
+    'developer': "'demo-erp19',",
+    'application': True,
+    'depends': ['ab_sales'],
+    'data': [
+        'security/security_groups.xml',
+        'security/record_rules.xml',
+        'security/ir.model.access.csv',
+        'views/transfer.xml',
+    ],
+    'installable': True,
+}

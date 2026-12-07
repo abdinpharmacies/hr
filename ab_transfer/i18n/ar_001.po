@@ -1,0 +1,475 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* ab_transfer
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-07 15:09+0000\n"
+"PO-Revision-Date: 2026-12-07 15:09+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: ar_001\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_replica_db__transfer_destination_ids
+msgid "Allowed Transfer Destinations"
+msgstr "وجهات التحويل المسموح بها"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__status__cancel_pending
+msgid "Awaiting Return"
+msgstr "بانتظار الإرجاع"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__batch_reference
+msgid "Batch Reference"
+msgstr "مرجع الدفعة"
+
+#. module: ab_transfer
+#: model:ir.model,name:ab_transfer.model_ab_transfer_report_event
+msgid "Branch Transfer Receipt"
+msgstr "إيصال تحويل الفرع"
+
+#. module: ab_transfer
+#: model:ir.actions.act_window,name:ab_transfer.action_transfer_history
+msgid "Branch Transfers"
+msgstr "تحويلات الفروع"
+
+#. module: ab_transfer
+#: model:ir.model,name:ab_transfer.model_ab_sales_sync_request
+msgid "Branch sales stock request"
+msgstr "طلب مخزون مبيعات الفرع"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__status__cancelled
+msgid "Cancelled"
+msgstr "ملغى"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__cancelled_at
+msgid "Cancelled At"
+msgstr "وقت الإلغاء"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_inventory__status__cancelled
+msgid "Cancelled Transfer"
+msgstr "تحويل ملغى"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__company_id
+msgid "Company"
+msgstr "الشركة"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__transmitted_by__company_car
+msgid "Company Car"
+msgstr "سيارة الشركة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__create_uid model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__create_uid model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_report_event__create_uid
+msgid "Created by"
+msgstr "أنشأه"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__create_date model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__create_date model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_report_event__create_date
+msgid "Created on"
+msgstr "تاريخ الإنشاء"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__currency_id model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__currency_id
+msgid "Currency"
+msgstr "العملة"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_line__rejected_reason__damaged
+msgid "Damaged"
+msgstr "تالف"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__db_serial model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__db_serial model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_report_mixin__db_serial
+msgid "Db Serial"
+msgstr "الرقم التسلسلي لقاعدة البيانات"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__transmitted_by__delivery
+msgid "Delivery"
+msgstr "مندوب التوصيل"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__delivery_name
+msgid "Delivery Name"
+msgstr "اسم مندوب التوصيل"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__description
+msgid "Description"
+msgstr "الوصف"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__dispatched_at
+msgid "Dispatched At"
+msgstr "وقت الإرسال"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory__display_name model:ir.model.fields,field_description:ab_transfer.field_ab_inventory_header__display_name model:ir.model.fields,field_description:ab_transfer.field_ab_replica_db__display_name model:ir.model.fields,field_description:ab_transfer.field_ab_sales_sync_request__display_name model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__display_name model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__display_name model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_report_event__display_name model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_report_mixin__display_name
+msgid "Display Name"
+msgstr "الاسم المعروض"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__status__draft
+msgid "Draft"
+msgstr "مسودة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_replica_db__transfer_enabled
+msgid "Enable Stock Transfers"
+msgstr "تفعيل تحويلات المخزون"
+
+#. module: ab_transfer
+#: model:ir.model.constraint,message:ab_transfer.constraint_ab_transfer_line_positive_qty
+msgid "Enter a positive quantity in pieces."
+msgstr "أدخل كمية موجبة بالقطع."
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_report_event__event
+msgid "Event"
+msgstr "الحدث"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__expiry_date
+msgid "Expiry Date"
+msgstr "تاريخ الصلاحية"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__from_store_id
+msgid "From Store"
+msgstr "المخزن المرسل"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__header_id
+msgid "Header"
+msgstr "رأس المستند"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory__id model:ir.model.fields,field_description:ab_transfer.field_ab_inventory_header__id model:ir.model.fields,field_description:ab_transfer.field_ab_replica_db__id model:ir.model.fields,field_description:ab_transfer.field_ab_sales_sync_request__id model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__id model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__id model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_report_event__id model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_report_mixin__id
+msgid "ID"
+msgstr "المعرّف"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__status__pending
+msgid "In Transit"
+msgstr "قيد النقل"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Invalid stock transfer request."
+msgstr "طلب تحويل المخزون غير صالح."
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__write_uid model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__write_uid model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_report_event__write_uid
+msgid "Last Updated by"
+msgstr "آخر تحديث بواسطة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__write_date model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__write_date model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_report_event__write_date
+msgid "Last Updated on"
+msgstr "وقت آخر تحديث"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__line_ids
+msgid "Line"
+msgstr "السطر"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__line_cost
+msgid "Line Cost"
+msgstr "تكلفة السطر"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__line_price
+msgid "Line Price"
+msgstr "سعر السطر"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__line_uuid
+msgid "Line Uuid"
+msgstr "المعرّف الفريد للسطر"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory__model_ref
+msgid "Model Ref"
+msgstr "مرجع النموذج"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__name
+msgid "Name"
+msgstr "الاسم"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_line__rejected_reason__other
+msgid "Other"
+msgstr "أخرى"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_report_event__payload_hash
+msgid "Payload Hash"
+msgstr "بصمة بيانات الطلب"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__transmitted_by__private_car
+msgid "Private Car"
+msgstr "سيارة خاصة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__product_code
+msgid "Product Code"
+msgstr "رمز المنتج"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__product_count
+msgid "Product Count"
+msgstr "عدد المنتجات"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__product_name
+msgid "Product Name"
+msgstr "اسم المنتج"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__qty_received
+msgid "Qty Received"
+msgstr "الكمية المستلمة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__qty_rejected
+msgid "Qty Rejected"
+msgstr "الكمية المرفوضة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__qty_sent
+msgid "Qty Sent"
+msgstr "الكمية المرسلة"
+
+#. module: ab_transfer
+#: model:ir.model,name:ab_transfer.model_ab_transfer_report_mixin
+msgid "Read-only branch transfer report"
+msgstr "تقرير تحويلات الفروع للقراءة فقط"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__status__saved
+msgid "Received"
+msgstr "تم الاستلام"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__received_at
+msgid "Received At"
+msgstr "وقت الاستلام"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__status__rejected
+msgid "Rejected"
+msgstr "مرفوض"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__rejected_reason
+msgid "Rejected Reason"
+msgstr "سبب الرفض"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__rejection_note
+msgid "Rejection Note"
+msgstr "ملاحظة الرفض"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_report_event__replica_id
+msgid "Replica"
+msgstr "النسخة الفرعية"
+
+#. module: ab_transfer
+#: model:ir.model,name:ab_transfer.model_ab_replica_db
+msgid "Replica Database"
+msgstr "قاعدة بيانات الفرع"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__res_id model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__res_id model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_report_mixin__res_id
+msgid "Res"
+msgstr "معرّف السجل في الفرع"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_report_event__result
+msgid "Result"
+msgstr "النتيجة"
+
+#. module: ab_transfer
+#: model:ir.model.constraint,message:ab_transfer.constraint_ab_transfer_header_different_store
+msgid "Select two different stores."
+msgstr "اختر مخزنين مختلفين."
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory__status model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__status model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__header_status
+msgid "Status"
+msgstr "الحالة"
+
+#. module: ab_transfer
+#: model:res.groups,name:ab_transfer.group_transfer_receiver
+msgid "Stock Receiver"
+msgstr "مستلم المخزون"
+
+#. module: ab_transfer
+#: model:ir.model,name:ab_transfer.model_ab_transfer_header
+msgid "Stock Transfer"
+msgstr "تحويل مخزون"
+
+#. module: ab_transfer
+#: model:ir.model,name:ab_transfer.model_ab_transfer_line model:ir.model.fields.selection,name:ab_transfer.selection__ab_inventory__model_ref__ab_transfer_line
+msgid "Stock Transfer Line"
+msgstr "سطر تحويل مخزون"
+
+#. module: ab_transfer
+#: model:ir.module.category,name:ab_transfer.category_transfer model:ir.ui.menu,name:ab_transfer.menu_transfer_root model:res.groups.privilege,name:ab_transfer.privilege_transfer
+msgid "Stock Transfers"
+msgstr "تحويلات المخزون"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Stock transfer is not available to this store."
+msgstr "تحويل المخزون غير متاح لهذا المخزن."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Stock transfers are not enabled for this store."
+msgstr "تحويلات المخزون غير مفعّلة لهذا المخزن."
+
+#. module: ab_transfer
+#: model:ir.model.constraint,message:ab_transfer.constraint_ab_transfer_header_uuid_unique
+msgid "The transfer identity already exists."
+msgstr "معرّف التحويل موجود بالفعل."
+
+#. module: ab_transfer
+#: model:ir.model.constraint,message:ab_transfer.constraint_ab_transfer_line_uuid_unique
+msgid "The transfer line identity already exists."
+msgstr "معرّف سطر التحويل موجود بالفعل."
+
+#. module: ab_transfer
+#: model:ir.model.constraint,message:ab_transfer.constraint_ab_transfer_header_origin_unique model:ir.model.constraint,message:ab_transfer.constraint_ab_transfer_line_origin_unique model:ir.model.constraint,message:ab_transfer.constraint_ab_transfer_report_mixin_origin_unique
+msgid "This Branch record already exists."
+msgstr "سجل الفرع هذا موجود بالفعل."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "This transfer action is not available to this store."
+msgstr "إجراء التحويل هذا غير متاح لهذا المخزن."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "This transfer destination is not authorized."
+msgstr "وجهة التحويل هذه غير مصرح بها."
+
+#. module: ab_transfer
+#: model:ir.model.constraint,message:ab_transfer.constraint_ab_transfer_report_event_event_unique
+msgid "This transfer request already exists."
+msgstr "طلب التحويل هذا موجود بالفعل."
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory_header__to_store_id model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__to_store_id
+msgid "To Store"
+msgstr "المخزن المستلم"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_report_event__token
+msgid "Token"
+msgstr "رمز الطلب"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__total_cost
+msgid "Total Cost"
+msgstr "إجمالي التكلفة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__total_price
+msgid "Total Price"
+msgstr "إجمالي السعر"
+
+#. module: ab_transfer
+#: model:res.groups,name:ab_transfer.group_transfer_manager
+msgid "Transfer Manager"
+msgstr "مدير التحويلات"
+
+#. module: ab_transfer
+#: model:res.groups,name:ab_transfer.group_transfer_operator
+msgid "Transfer Operator"
+msgstr "منفذ التحويلات"
+
+#. module: ab_transfer
+#: model:res.groups,name:ab_transfer.group_transfer_reader
+msgid "Transfer Reader"
+msgstr "مطّلع على التحويلات"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__transfer_uuid
+msgid "Transfer Uuid"
+msgstr "المعرّف الفريد للتحويل"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/inventory.py:0 code:addons/ab_transfer/models/workflow.py:0
+msgid "Transfer movement history cannot be deleted."
+msgstr "لا يمكن حذف سجل حركات التحويل."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Transfer receipts cannot be changed."
+msgstr "لا يمكن تعديل إيصالات التحويل."
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__transmitted_by
+msgid "Transmitted By"
+msgstr "وسيلة النقل"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__unit_cost
+msgid "Unit Cost"
+msgstr "تكلفة الوحدة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__unit_price
+msgid "Unit Price"
+msgstr "سعر الوحدة"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/inventory.py:0
+msgid "Use the stock transfer actions to change transfer movements."
+msgstr "استخدم إجراءات تحويل المخزون لتعديل حركات التحويل."
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_line__rejected_reason__wrong_product
+msgid "Wrong Product"
+msgstr "منتج غير صحيح"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_line__rejected_reason__wrong_quantity
+msgid "Wrong Quantity"
+msgstr "كمية غير صحيحة"
+
+#. module: ab_transfer
+#: model:ir.model,name:ab_transfer.model_ab_inventory
+msgid "ab_inventory"
+msgstr "حركة مخزون"
+
+#. module: ab_transfer
+#: model:ir.model,name:ab_transfer.model_ab_inventory_header
+msgid "ab_inventory_header"
+msgstr "رأس حركة المخزون"
