@@ -17,15 +17,11 @@ class Session(models.Model):
     account_identity = fields.Char(readonly=True, index=True)
     _unique_session = models.Constraint('UNIQUE(account_id, session_uuid)', 'Website session already exists.')
 
-    @api.constrains('account_id', 'conversation_id', 'branch_id', 'company_id')
+    @api.constrains('account_id', 'conversation_id')
     def _check_scope(self):
         for record in self:
             if (record.account_id.provider != 'website'
-                    or record.conversation_id.channel_id != record.account_id.channel_id
-                    or record.branch_id != record.account_id.branch_id
-                    or record.company_id != record.account_id.company_id
-                    or record.conversation_id.branch_id != record.branch_id
-                    or record.conversation_id.company_id != record.company_id):
+                    or record.conversation_id.channel_id != record.account_id.channel_id):
                 raise ValidationError(_('Invalid website source.'))
 
     def write(self, values):

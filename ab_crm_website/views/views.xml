@@ -21,8 +21,8 @@
         <field name="progress"/>
         <field name="conversation_id"/>
         <field name="handoff_id"/>
-        <field name="branch_id"/>
-        <field name="company_id"/>
+
+
       </list>
     </field>
   </record>
@@ -40,8 +40,8 @@
             <field name="progress"/>
             <field name="conversation_id"/>
             <field name="handoff_id"/>
-            <field name="branch_id"/>
-            <field name="company_id"/>
+
+
           </group>
         </sheet>
       </form>
@@ -64,8 +64,8 @@
         <field name="product_id"/>
         <field name="uom_id"/>
         <field name="active"/>
-        <field name="branch_id"/>
-        <field name="company_id"/>
+
+
       </list>
     </field>
   </record>
@@ -82,8 +82,8 @@
             <field name="product_id"/>
             <field name="uom_id"/>
             <field name="active"/>
-            <field name="branch_id"/>
-            <field name="company_id"/>
+
+
           </group>
         </sheet>
       </form>

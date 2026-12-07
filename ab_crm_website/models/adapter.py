@@ -60,7 +60,6 @@ class Account(models.Model):
         if not code and self.provider == 'website':
             available = self.env['ab_crm_message'].search_count([
                 ('conversation_id.channel_id', '=', self.channel_id.id),
-                ('branch_id', '=', self.branch_id.id), ('company_id', '=', self.company_id.id),
                 ('direction', '=', 'in'), '|', ('website_chat_event_id', '!=', False), ('website_order_id.chat_ready', '=', True),
                 '|', ('conversation_id', '=', (conversation.website_canonical_id or conversation).id),
                 ('conversation_id.website_canonical_id', '=', (conversation.website_canonical_id or conversation).id),
@@ -80,7 +79,7 @@ class WebsiteCustomer(models.Model):
     conversation_id = fields.Many2one('ab_crm_conversation', required=True, ondelete='restrict')
     latest_order_id = fields.Many2one('ab_crm_website_order', ondelete='restrict')
     _unique_identity = models.Constraint(
-        'UNIQUE(account_id, branch_id, company_id, identity_key)',
+        'UNIQUE(account_id, identity_key)',
         'Website customer identity already exists.',
     )
 
@@ -95,13 +94,11 @@ class WebsiteCustomer(models.Model):
             raise AccessError(_('Website evidence is immutable.'))
         return super().write(values)
 
-    @api.constrains('account_id', 'conversation_id', 'latest_order_id', 'branch_id', 'company_id')
+    @api.constrains('account_id', 'conversation_id', 'latest_order_id')
     def _check_identity_scope(self):
         for record in self:
             account, conversation = record.account_id, record.conversation_id
             if (account.provider != 'website' or conversation.channel_id != account.channel_id
-                    or any(target.branch_id != record.branch_id or target.company_id != record.company_id
-                           for target in (account, conversation))
                     or (record.latest_order_id and (
                         record.latest_order_id.account_id != account
                         or record.latest_order_id.conversation_id != conversation))):
@@ -112,6 +109,14 @@ class WebsiteOrder(models.Model):
     _name = 'ab_crm_website_order'
     _inherit = 'ab_crm_scoped'
     _description = 'Website Order'
+
+    @api.constrains('account_id', 'conversation_id', 'website_customer_id')
+    def _check_order_route(self):
+        for record in self:
+            if (record.account_id.provider != 'website'
+                    or record.conversation_id.channel_id != record.account_id.channel_id
+                    or (record.website_customer_id and record.website_customer_id.account_id != record.account_id)):
+                raise ValidationError(_('Invalid website source.'))
     _rec_name = 'reference'
 
     account_id = fields.Many2one(
@@ -273,9 +278,7 @@ class Mapping(models.Model):
         'UNIQUE(account_id, serial, unit_code)', 'Website mapping already exists.'
     )
 
-    @api.constrains(
-        'account_id', 'serial', 'product_id', 'uom_id', 'branch_id', 'company_id'
-    )
+    @api.constrains('account_id', 'serial', 'product_id', 'uom_id')
     def _check_mapping(self):
         for record in self:
             record.account_id.check_access('read')
@@ -283,8 +286,6 @@ class Mapping(models.Model):
             record.uom_id.check_access('read')
             if (
                 record.account_id.provider != 'website'
-                or record.account_id.branch_id != record.branch_id
-                or record.account_id.company_id != record.company_id
                 or not record.product_id.active
                 or str(record.product_id.eplus_serial) != record.serial
                 or not record.product_id.eplus_serial
@@ -304,9 +305,9 @@ class Mapping(models.Model):
 class Gateway(models.AbstractModel):
     _inherit = 'ab_crm_messaging_api'
 
-    def _lock_website_intake_branch(self, account):
+    def _lock_website_intake_account(self, account):
         try:
-            account.branch_id.lock_for_update(allow_referencing=True)
+            account.lock_for_update(allow_referencing=True)
         except LockError:
             raise ConcurrencyError('Website intake is busy') from None
 
@@ -328,7 +329,7 @@ class Gateway(models.AbstractModel):
             raise ValidationError(_('Invalid website event.')) from None
         if event['source'] != provider_account:
             raise AccessError(_('Invalid website source.'))
-        self._lock_website_intake_branch(account)
+        self._lock_website_intake_account(account)
         ledger = self.env['ab_crm_website_chat_event'].sudo()
         existing = ledger.search([('account_id', '=', account.id), ('event_uuid', '=', event['event_uuid'])], limit=1)
         if existing:
@@ -339,7 +340,7 @@ class Gateway(models.AbstractModel):
             order = self.env['ab_crm_website_order'].sudo().search([
                 ('account_id', '=', account.id), ('order_uuid', '=', event['destination']['uuid']),
             ], limit=1)
-            if (not order or order.branch_id != account.branch_id or order.company_id != account.company_id
+            if (not order
                     or (event['kind'] == 'identity_bound' and order.account_identity and order.account_identity != event['identity']['uuid'])):
                 raise AccessError(_('Invalid website source.'))
             mutation = _MUTATION.set(True)
@@ -368,13 +369,10 @@ class Gateway(models.AbstractModel):
                             order.conversation_id.write({'website_canonical_id': canonical.id,
                                 'website_account_identity': identity_uuid})
                         if not identity:
-                            identities.create({'account_id': account.id, 'identity_key': 'account:' + identity_uuid,
-                                'conversation_id': canonical.id, 'branch_id': account.branch_id.id, 'company_id': account.company_id.id})
+                            identities.create({'account_id': account.id, 'identity_key': 'account:' + identity_uuid, 'conversation_id': canonical.id})
                     finally:
                         _INTERNAL.reset(internal)
-                ledger.create({'account_id': account.id, 'event_uuid': event['event_uuid'],
-                    'fingerprint': event['fingerprint'], 'envelope': event,
-                    'branch_id': account.branch_id.id, 'company_id': account.company_id.id})
+                ledger.create({'account_id': account.id, 'event_uuid': event['event_uuid'], 'fingerprint': event['fingerprint'], 'envelope': event})
             finally:
                 _MUTATION.reset(mutation)
             return {'received': True, 'event_uuid': event['event_uuid']}
@@ -394,8 +392,7 @@ class Gateway(models.AbstractModel):
                 canonical = session.conversation_id.website_canonical_id or session.conversation_id
                 if session.identity_kind == 'visitor' and not session.account_identity:
                     active_sessions = self.env['ab_crm_website_session'].sudo().search_count([
-                        ('account_id', '=', account.id), ('branch_id', '=', account.branch_id.id),
-                        ('company_id', '=', account.company_id.id), ('ended', '=', False),
+                        ('account_id', '=', account.id), ('ended', '=', False),
                         '|', ('conversation_id', '=', canonical.id), ('conversation_id.website_canonical_id', '=', canonical.id),
                     ], limit=1)
                     if not active_sessions and not canonical.website_account_identity:
@@ -417,15 +414,12 @@ class Gateway(models.AbstractModel):
                     canonical_values['website_customer_name'] = event['identity']['name'].strip()
                 canonical.write(canonical_values)
                 if not identity:
-                    identities.create({'account_id': account.id, 'identity_key': 'account:' + identity_uuid,
-                        'conversation_id': canonical.id, 'branch_id': account.branch_id.id, 'company_id': account.company_id.id})
+                    identities.create({'account_id': account.id, 'identity_key': 'account:' + identity_uuid, 'conversation_id': canonical.id})
                 if canonical != session.conversation_id:
                     session.conversation_id.write({'website_canonical_id': canonical.id,
                                                    'website_account_identity': identity_uuid})
                 session.write({'account_identity': identity_uuid})
-            ledger.create({'account_id': account.id, 'event_uuid': event['event_uuid'],
-                'fingerprint': event['fingerprint'], 'envelope': event,
-                'branch_id': account.branch_id.id, 'company_id': account.company_id.id})
+            ledger.create({'account_id': account.id, 'event_uuid': event['event_uuid'], 'fingerprint': event['fingerprint'], 'envelope': event})
         finally:
             _INTERNAL.reset(internal)
             _MUTATION.reset(mutation)
@@ -493,11 +487,11 @@ class Gateway(models.AbstractModel):
             raise ValidationError(_('Invalid website event.')) from None
         if event['source'] != provider_account:
             raise AccessError(_('Invalid website source.'))
-        self._lock_website_intake_branch(account)
-        account.branch_id.sudo().write({})
-        scope = {'branch_id': account.branch_id.id, 'company_id': account.company_id.id}
+        self._lock_website_intake_account(account)
+        account.sudo().write({})
+        scope = {}
         ledger = self.env['ab_crm_website_chat_event'].sudo().with_context(
-            allowed_company_ids=account.company_id.ids)
+            active_test=False)
         existing = ledger.search([('account_id', '=', account.id),
                                   ('event_uuid', '=', event['event_uuid'])], limit=1)
         if existing:
@@ -505,10 +499,7 @@ class Gateway(models.AbstractModel):
                 raise ValidationError(_('Conflicting website event.'))
             return {'received': True, 'event_uuid': event['event_uuid']}
         destination = event['destination']
-        order = self.env['ab_crm_website_order'].sudo().search([
-            ('account_id', '=', account.id), ('order_uuid', '=', destination['uuid']),
-            ('branch_id', '=', account.branch_id.id), ('company_id', '=', account.company_id.id),
-        ], limit=1) if destination['kind'] == 'order' else False
+        order = self.env['ab_crm_website_order'].sudo().search([('account_id', '=', account.id), ('order_uuid', '=', destination['uuid'])], limit=1) if destination['kind'] == 'order' else False
         if destination['kind'] == 'order' and not order:
             raise AccessError(_('Invalid website order.'))
         if (order and order.account_identity and event['identity']['kind'] == 'customer'
@@ -517,7 +508,7 @@ class Gateway(models.AbstractModel):
         if order and order.chat_closed:
             raise ValidationError(_('This chat has ended. Your order has been sent for delivery.'))
         sessions = self.env['ab_crm_website_session'].sudo().with_context(
-            allowed_company_ids=account.company_id.ids)
+            active_test=False)
         session = sessions.search([('account_id', '=', account.id),
                                   ('session_uuid', '=', destination['uuid'])], limit=1)
         if destination['kind'] == 'livechat' and session and session.ended:
@@ -529,7 +520,7 @@ class Gateway(models.AbstractModel):
         mutation, internal = _MUTATION.set(True), _INTERNAL.set(True)
         try:
             verified = (order.account_identity if order else event['identity']['uuid']) if event['identity']['kind'] == 'customer' else False
-            identities = self.env['ab_crm_website_customer'].sudo().with_context(allowed_company_ids=account.company_id.ids)
+            identities = self.env['ab_crm_website_customer'].sudo().with_context(active_test=False)
             identity = identities.search([('account_id', '=', account.id),
                 ('identity_key', '=', 'account:' + verified if verified else 'visitor:' + event['identity']['uuid'])], limit=1)
             sender = identity.conversation_id.external_key if identity else (verified or (
@@ -613,10 +604,10 @@ class Gateway(models.AbstractModel):
             raise ValidationError(_('Invalid website event.')) from None
         if event['source'] != provider_account:
             raise AccessError(_('Invalid website source.'))
-        self._lock_website_intake_branch(account)
-        account.branch_id.sudo().write({})
-        scope = {'branch_id': account.branch_id.id, 'company_id': account.company_id.id}
-        context = {'allowed_company_ids': account.company_id.ids}
+        self._lock_website_intake_account(account)
+        account.sudo().write({})
+        scope = {}
+        context = {}
         ledger = self.env['ab_crm_website_event'].sudo().with_context(context)
         existing = ledger.search(
             [('account_id', '=', account.id), ('event_uuid', '=', event['event_uuid'])],
@@ -646,16 +637,13 @@ class Gateway(models.AbstractModel):
                 else _('Website Order: %s') % payload['reference']
             )
             phone = normalized_phone(
-                payload['customer']['phone'], account.company_id.country_id.code
+                payload['customer']['phone'], account.channel_id.sudo().country_id.code
             ) if not order else order.phone
             identities = self.env['ab_crm_website_customer'].sudo().with_context(context)
             verified = payload.get('account_identity') if event['kind'] == 'order' and not order else False
             visitor = payload.get('visitor_identity') if event['kind'] == 'order' and not order else False
             identity_key = 'account:' + verified if verified else ('visitor:' + visitor if visitor else 'order:' + event['order_uuid'])
-            identity = order.website_customer_id if order and order.website_customer_id else identities.search([
-                ('account_id', '=', account.id), ('branch_id', '=', account.branch_id.id),
-                ('company_id', '=', account.company_id.id), ('identity_key', '=', identity_key),
-            ], limit=1)
+            identity = order.website_customer_id if order and order.website_customer_id else identities.search([('account_id', '=', account.id), ('identity_key', '=', identity_key)], limit=1)
             sender = identity.conversation_id.external_key if identity else (
                 order.conversation_id.external_key if order else event['order_uuid'])
             received = super().receive_event(
@@ -780,9 +768,8 @@ class Message(models.Model):
                 or ((target.conversation_id.website_canonical_id or target.conversation_id) != (conversation.website_canonical_id or conversation)
                     and not (self.website_order_id and target.account_identity
                              and target.account_identity == conversation.website_account_identity))
-                or target.branch_id != conversation.branch_id or target.company_id != conversation.company_id
-                or conversation.channel_id != account.channel_id or conversation.branch_id != account.branch_id
-                or conversation.company_id != account.company_id
+                or conversation.channel_id != account.channel_id
+                or target.conversation_id.channel_id != account.channel_id
                 or (self.website_order_id and not self.website_order_id.chat_ready)):
             raise AccessError(_('Invalid website order.'))
         _lock_website_target(target)
@@ -822,12 +809,7 @@ class Message(models.Model):
             for message in website:
                 account = message.conversation_id.messaging_account_id
                 self.env['ab_crm_messaging_operation'].sudo().with_context(
-                    allowed_company_ids=message.company_id.ids).create({
-                    'account_id': account.id, 'message_id': message.id, 'body': message.body,
-                    'content': message._outgoing_extra(), 'destination': message.conversation_id.external_key,
-                    'branch_id': message.branch_id.id, 'company_id': message.company_id.id,
-                    'approved_by': self.env.uid, 'approved_at': message.approved_at,
-                })
+                    active_test=False).create({'account_id': account.id, 'message_id': message.id, 'body': message.body, 'content': message._outgoing_extra(), 'destination': message.conversation_id.external_key, 'approved_by': self.env.uid, 'approved_at': message.approved_at})
                 message._internal_write({'delivery_state': 'unknown'})
         finally:
             _MUTATION.reset(mutation)
@@ -856,18 +838,15 @@ class Conversation(models.Model):
     website_canonical_id = fields.Many2one('ab_crm_conversation', readonly=True, ondelete='restrict', index=True)
 
 
-    @api.depends(
-        'customer_id', 'branch_id', 'company_id', 'website_phone', 'channel_id.provider',
-        'external_key', 'channel_id', 'website_canonical_id', 'website_account_identity'
-    )
+    @api.depends('customer_id', 'website_phone', 'channel_id.provider', 'external_key', 'channel_id', 'website_canonical_id', 'website_account_identity')
     def _compute_customer_group_key(self):
         super()._compute_customer_group_key()
         for record in self:
             if record.channel_id.provider == 'website':
                 record.customer_group_key = (
-                    f'{record.company_id.id}:{record.branch_id.id}:{record.channel_id.id}:website-account:{record.website_account_identity}'
+                    f'{record.channel_id.id}:website-account:{record.website_account_identity}'
                     if record.website_account_identity else (
-                    f'{record.company_id.id}:{record.branch_id.id}:{record.channel_id.id}:website-order:{record.external_key or record.id}'
+                    f'{record.channel_id.id}:website-order:{record.external_key or record.id}'
                 ))
 
     @api.model_create_multi
@@ -904,7 +883,7 @@ class Conversation(models.Model):
         domain = super()._workspace_inbox_domain(query) + [('website_canonical_id', '=', False)]
         session = self._workspace_actor()
         phone = (
-            normalized_phone(query, session.company_id.country_id.code)
+            normalized_phone(query, self.env['ab_crm_channel']._default_phone_country())
             if query
             else False
         )
@@ -922,7 +901,6 @@ class Conversation(models.Model):
         self._workspace_scope()
         canonical = self.website_canonical_id or self
         candidates = self.with_context(active_test=False).search([
-            ('company_id', '=', self.company_id.id), ('branch_id', '=', self.branch_id.id),
             ('channel_id', '=', self.channel_id.id),
             '|', ('id', '=', canonical.id), ('website_canonical_id', '=', canonical.id),
         ])
@@ -950,11 +928,7 @@ class Conversation(models.Model):
 
     def _customer_unlink_streams(self):
         streams = super()._customer_unlink_streams()
-        aliases = self.with_context(active_test=False).search([
-            ('customer_id', '=', self.customer_id.id),
-            ('company_id', '=', self.company_id.id), ('branch_id', '=', self.branch_id.id),
-            ('channel_id.active', '=', True), ('website_canonical_id', '!=', False),
-        ])
+        aliases = self.with_context(active_test=False).search([('customer_id', '=', self.customer_id.id), ('channel_id.active', '=', True), ('website_canonical_id', '!=', False)])
         for stream in aliases:
             stream._workspace_scope()
         return streams | aliases
@@ -1062,11 +1036,7 @@ class Conversation(models.Model):
         if website_session_id:
             if type(website_session_id) is not int or website_order_id:
                 raise AccessError(_('Invalid website order.'))
-            session = self.env['ab_crm_website_session'].search([
-                ('id', '=', website_session_id), ('conversation_id', 'in', self._website_timeline_streams().ids),
-                ('account_id', '=', self.messaging_account_id.id),
-                ('branch_id', '=', self.branch_id.id), ('company_id', '=', self.company_id.id),
-            ], limit=1)
+            session = self.env['ab_crm_website_session'].search([('id', '=', website_session_id), ('conversation_id', 'in', self._website_timeline_streams().ids), ('account_id', '=', self.messaging_account_id.id)], limit=1)
             if not session:
                 raise AccessError(_('Invalid website order.'))
             if for_update:
@@ -1082,7 +1052,6 @@ class Conversation(models.Model):
                 ('id', '=', website_order_id),
                 '|', ('conversation_id', '=', self.id), ('account_identity', '=', self.website_account_identity or '__unbound__'),
                 ('account_id', '=', self.messaging_account_id.id), ('chat_ready', '=', True),
-                ('branch_id', '=', self.branch_id.id), ('company_id', '=', self.company_id.id),
             ], limit=1)
             if not order:
                 raise AccessError(_('Invalid website order.'))
@@ -1097,7 +1066,6 @@ class Conversation(models.Model):
             '|', ('website_order_id', '=', False), ('website_order_id.chat_closed', '=', False),
             '|', ('website_session_id', '=', False), ('website_session_id.ended', '=', False),
             '|', ('website_chat_event_id', '!=', False), ('website_order_id.chat_ready', '=', True),
-            ('branch_id', '=', self.branch_id.id), ('company_id', '=', self.company_id.id),
         ], order='id desc', limit=1)
         if not incoming:
             closed_order = self.env['ab_crm_website_order'].search([('conversation_id', 'in', self._website_timeline_streams().ids), ('account_id', '=', self.messaging_account_id.id), ('chat_closed', '=', True)], limit=1)
@@ -1147,19 +1115,10 @@ class Conversation(models.Model):
         with self.env.cr.savepoint():
             mutation, internal = _MUTATION.set(True), _INTERNAL.set(True)
             try:
-                message = self.env['ab_crm_message'].create({
-                    'conversation_id': self.id, 'branch_id': self.branch_id.id,
-                    'company_id': self.company_id.id, 'direction': 'out', 'body': body.strip() or _('Attachment'),
-                    'website_order_id': order.id if order else False,
-                    'website_session_id': session.id if session else False,
-                })
+                message = self.env['ab_crm_message'].create({'conversation_id': self.id, 'direction': 'out', 'body': body.strip() or _('Attachment'), 'website_order_id': order.id if order else False, 'website_session_id': session.id if session else False})
                 message._website_destination(self.messaging_account_id)
                 for attachment in attachments:
-                    self.env['ab_crm_message_media'].sudo().create({
-                        'message_id': message.id, 'branch_id': self.branch_id.id, 'company_id': self.company_id.id,
-                        **{key: attachment[key] for key in ('name', 'kind', 'mimetype', 'size', 'data')},
-                        'duration': attachment.get('duration', 0), 'state': 'ready',
-                    })
+                    self.env['ab_crm_message_media'].sudo().create({'message_id': message.id, **{key: attachment[key] for key in ('name', 'kind', 'mimetype', 'size', 'data')}, 'duration': attachment.get('duration', 0), 'state': 'ready'})
             finally:
                 _INTERNAL.reset(internal)
                 _MUTATION.reset(mutation)

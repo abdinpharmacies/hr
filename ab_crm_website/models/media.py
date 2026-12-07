@@ -57,12 +57,8 @@ class Conversation(models.Model):
         try:
             try:
                 with self.env.cr.savepoint():
-                    event = self.env['ab_crm_website_chat_event'].sudo().create({
-                        'account_id': self.messaging_account_id.id, 'event_uuid': 'out:' + submission['token'],
-                        'fingerprint': submission['fingerprint'], 'branch_id': self.branch_id.id, 'company_id': self.company_id.id,
-                        'envelope': {'result': result, 'destination': {'kind': 'order' if order else 'livechat',
-                            'uuid': order.order_uuid if order else session.session_uuid}},
-                    })
+                    event = self.env['ab_crm_website_chat_event'].sudo().create({'account_id': self.messaging_account_id.id, 'event_uuid': 'out:' + submission['token'], 'fingerprint': submission['fingerprint'], 'envelope': {'result': result, 'destination': {'kind': 'order' if order else 'livechat',
+                            'uuid': order.order_uuid if order else session.session_uuid}}})
                     event.flush_recordset()
             except UniqueViolation as error:
                 if error.diag.constraint_name != 'ab_crm_website_chat_event_unique_event':
@@ -77,7 +73,7 @@ class Conversation(models.Model):
                 raise AccessError(_('Invalid website media.'))
             file = self.env['ir.attachment'].sudo().browse(attachment['upload_id']).exists()
             if (not file or file.create_uid.id != self.env.uid or file.res_model != self._name
-                    or file.res_id != self.id or file.company_id != self.company_id):
+                    or file.res_id != self.id):
                 raise AccessError(_('Invalid website media.'))
             metadata = json.loads(file.description)
             if metadata.pop('employee_id', None) != self._workspace_actor().employee_id.id:
@@ -102,10 +98,7 @@ class Conversation(models.Model):
             return self._website_reply_target(order_id, session_id, for_update=for_update)
         if type(reply_id) is not int:
             raise AccessError(_('Select a message from this conversation.'))
-        message = self.env['ab_crm_message'].search([
-            ('id', '=', reply_id), ('conversation_id', 'in', self._website_timeline_streams().ids),
-            ('direction', '=', 'in'), ('branch_id', '=', self.branch_id.id), ('company_id', '=', self.company_id.id),
-        ], limit=1)
+        message = self.env['ab_crm_message'].search([('id', '=', reply_id), ('conversation_id', 'in', self._website_timeline_streams().ids), ('direction', '=', 'in')], limit=1)
         if not message:
             raise AccessError(_('Select a message from this conversation.'))
         order, session = message.website_order_id, message.website_session_id
@@ -142,11 +135,7 @@ class Gateway(models.AbstractModel):
             raw = check_bytes(item, attachment.raw)
             internal = _INTERNAL.set(True)
             try:
-                self.env['ab_crm_message_media'].sudo().create({
-                    'message_id': message.id, 'branch_id': account.branch_id.id, 'company_id': account.company_id.id,
-                    **{key: item[key] for key in ('name', 'mimetype', 'size', 'kind', 'duration')},
-                    'data': base64.b64encode(raw), 'state': 'ready', 'provider_file_id': item['id'],
-                })
+                self.env['ab_crm_message_media'].sudo().create({'message_id': message.id, **{key: item[key] for key in ('name', 'mimetype', 'size', 'kind', 'duration')}, 'data': base64.b64encode(raw), 'state': 'ready', 'provider_file_id': item['id']})
             finally:
                 _INTERNAL.reset(internal)
 

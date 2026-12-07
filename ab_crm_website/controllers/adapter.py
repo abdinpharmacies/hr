@@ -71,8 +71,7 @@ class WebsiteMedia(http.Controller):
         key = api._website_media_key(account, values['event_uuid'], item)
         files = request.env['ir.attachment'].sudo()
         if not files.search_count([('res_model', '=', account._name), ('res_id', '=', account.id), ('description', '=', key)], limit=1):
-            files.create({'name': item['name'], 'mimetype': item['mimetype'], 'raw': raw,
-                'res_model': account._name, 'res_id': account.id, 'company_id': account.company_id.id, 'description': key, 'public': False})
+            files.create({'name': item['name'], 'mimetype': item['mimetype'], 'raw': raw, 'res_model': account._name, 'res_id': account.id, 'description': key, 'public': False})
         return request.make_json_response({'digest': item['digest']}, headers=[('Cache-Control', 'no-store')])
 
 
@@ -119,15 +118,12 @@ class WebsiteComposerMedia(http.Controller):
         from ..protocol import fingerprint
         key = 'website-composer:' + fingerprint({'uuid': submission_uuid, 'position': position, 'descriptor': descriptor, 'actor': request.env.uid, 'employee': conversation._workspace_actor().employee_id.id, 'target': target})
         attachments = conversation.env['ir.attachment'].sudo()
-        existing = attachments.search([('res_model', '=', conversation._name), ('res_id', '=', conversation.id),
-            ('url', '=', key), ('create_uid', '=', request.env.uid), ('company_id', '=', conversation.company_id.id)], limit=1)
+        existing = attachments.search([('res_model', '=', conversation._name), ('res_id', '=', conversation.id), ('url', '=', key), ('create_uid', '=', request.env.uid)], limit=1)
         if not existing:
             from odoo.addons.ab_crm_core.models.core import _INTERNAL
             guard = _INTERNAL.set(True)
             try:
-                existing = attachments.create({'name': info['name'], 'mimetype': info['mimetype'], 'raw': raw,
-                    'res_model': conversation._name, 'res_id': conversation.id, 'company_id': conversation.company_id.id,
-                    'description': description, 'url': key, 'public': False})
+                existing = attachments.create({'name': info['name'], 'mimetype': info['mimetype'], 'raw': raw, 'res_model': conversation._name, 'res_id': conversation.id, 'description': description, 'url': key, 'public': False})
             finally:
                 _INTERNAL.reset(guard)
         return request.make_json_response({'upload_id': existing.id}, headers=[('Cache-Control', 'no-store')])

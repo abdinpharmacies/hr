@@ -30,10 +30,7 @@ class Conversation(models.Model):
                 self._workspace_scope()
                 canonical = self.website_canonical_id or self
                 canonical._workspace_scope()
-                summary = self.env['ab_crm_workspace_summary'].search([
-                    ('conversation_id', '=', canonical.id), ('company_id', '=', self.company_id.id),
-                    ('branch_id', '=', self.branch_id.id),
-                    ('group_key', '=', f"website:{self.messaging_account_id.id}:{target['kind']}:{target['uuid']}")], limit=1)
+                summary = self.env['ab_crm_workspace_summary'].search([('conversation_id', '=', canonical.id), ('group_key', '=', f"website:{self.messaging_account_id.id}:{target['kind']}:{target['uuid']}")], limit=1)
                 record = summary.website_order_id if target['kind'] == 'order' else summary.website_session_id
                 if record:
                     record.check_access('read')
@@ -44,9 +41,7 @@ class Conversation(models.Model):
     def _website_target_domain(self, kind, record):
         if self._read_index_enabled('website'):
             field = 'website_order_id' if kind == 'order' else 'website_session_id'
-            summary = self.env['ab_crm_workspace_summary'].search([
-                (field, '=', record.id), ('account_id', '=', self.messaging_account_id.id),
-                ('company_id', '=', self.company_id.id), ('branch_id', '=', self.branch_id.id)], limit=1)
+            summary = self.env['ab_crm_workspace_summary'].search([(field, '=', record.id), ('account_id', '=', self.messaging_account_id.id)], limit=1)
             if summary:
                 return fields.Domain(summary.message_domain)
         return super()._website_target_domain(kind, record)
@@ -73,11 +68,8 @@ class Conversation(models.Model):
         for order in affected_orders:
             canonical |= by_identity.get((order.account_id.id, order.account_identity), self.browse())
         for conversation in canonical:
-            scope = [('company_id', '=', conversation.company_id.id), ('branch_id', '=', conversation.branch_id.id),
-                     ('account_id', '=', conversation.messaging_account_id.id)]
-            aliases = self.with_context(active_test=False).search([
-                ('website_canonical_id', '=', conversation.id), ('company_id', '=', conversation.company_id.id),
-                ('branch_id', '=', conversation.branch_id.id), ('channel_id', '=', conversation.channel_id.id)])
+            scope = [('account_id', '=', conversation.messaging_account_id.id)]
+            aliases = self.with_context(active_test=False).search([('website_canonical_id', '=', conversation.id), ('channel_id', '=', conversation.channel_id.id)])
             streams = conversation | aliases
             orders = self.env['ab_crm_website_order'].search(scope + [
                 '|', ('conversation_id', 'in', streams.ids), ('account_identity', '=', conversation.website_account_identity or '__unbound__')])
@@ -103,14 +95,7 @@ class Conversation(models.Model):
                                       & fields.Domain('provider_reference', 'in', references.get(uuid, []))))
                     else:
                         domain &= fields.Domain('website_session_id', '=', record.id)
-                    result.append({'group_key': f'website:{conversation.messaging_account_id.id}:{kind}:{uuid}',
-                                   'conversation_id': conversation.id, 'company_id': conversation.company_id.id,
-                                   'branch_id': conversation.branch_id.id, 'account_id': conversation.messaging_account_id.id,
-                                   'provider': 'website', 'target': {'kind': kind, 'uuid': uuid},
-                                   'website_order_id': record.id if kind == 'order' else False,
-                                   'website_session_id': record.id if kind == 'livechat' else False,
-                                   'closed': record.chat_closed if kind == 'order' else record.ended,
-                                   'active': conversation.active, 'message_domain': list(domain)})
+                    result.append({'group_key': f'website:{conversation.messaging_account_id.id}:{kind}:{uuid}', 'conversation_id': conversation.id, 'account_id': conversation.messaging_account_id.id, 'provider': 'website', 'target': {'kind': kind, 'uuid': uuid}, 'website_order_id': record.id if kind == 'order' else False, 'website_session_id': record.id if kind == 'livechat' else False, 'closed': record.chat_closed if kind == 'order' else record.ended, 'active': conversation.active, 'message_domain': list(domain)})
         return result
 
     def _read_index_activity_domain(self, summary):
@@ -161,8 +146,8 @@ class Conversation(models.Model):
         target = {'kind': kind, 'uuid': record.order_uuid if kind == 'order' else record.session_uuid}
         self.env.cr.execute(SQL(
             'SELECT id FROM ab_crm_website_chat_event WHERE account_id = %s '
-            'AND branch_id = %s AND company_id = %s AND envelope @> %s::jsonb ORDER BY id LIMIT 1',
-            self.messaging_account_id.id, self.branch_id.id, self.company_id.id,
+            'AND envelope @> %s::jsonb ORDER BY id LIMIT 1',
+            self.messaging_account_id.id,
             json.dumps({'destination': target, 'kind': 'order_dispatched' if kind == 'order' else 'session_ended'})))
         row = self.env.cr.fetchone()
         return bool(row and lifecycle.search_count([('id', '=', row[0])], limit=1))
@@ -251,10 +236,7 @@ class Conversation(models.Model):
         ordinary = summaries.filtered(lambda row: row.provider != 'website')
         result = super()._read_index_unread_domains(ordinary, session)
         websites = summaries - ordinary
-        preferences = self.env['ab_crm_website_target_preference'].sudo().search([
-            ('account_id', 'in', websites.account_id.ids), ('user_id', '=', self.env.uid),
-            ('employee_id', '=', session.employee_id.id), ('company_id', '=', session.company_id.id),
-            ('target_uuid', 'in', [row.target['uuid'] for row in websites])])
+        preferences = self.env['ab_crm_website_target_preference'].sudo().search([('account_id', 'in', websites.account_id.ids), ('user_id', '=', self.env.uid), ('employee_id', '=', session.employee_id.id), ('target_uuid', 'in', [row.target['uuid'] for row in websites])])
         positions = {(row.account_id.id, row.kind, row.target_uuid): row for row in preferences}
         for summary in websites:
             target = summary.target
@@ -284,8 +266,6 @@ class WebsiteOrder(models.Model):
     def _read_index_related_conversations(self):
         identities = fields.Domain.OR([
             fields.Domain('channel_id', '=', record.account_id.channel_id.id)
-            & fields.Domain('company_id', '=', record.company_id.id)
-            & fields.Domain('branch_id', '=', record.branch_id.id)
             & fields.Domain('website_account_identity', '=', record.account_identity)
             for record in self if record.account_identity])
         owners = self.env['ab_crm_conversation'].sudo().with_context(active_test=False).search(

@@ -18,14 +18,14 @@ class TargetPreference(models.Model):
     _description = 'Personal Website Chat Preference'
 
     account_id = fields.Many2one('ab_crm_messaging_account', required=True, ondelete='restrict')
-    company_id = fields.Many2one(related='account_id.company_id', store=True)
-    branch_id = fields.Many2one(related='account_id.branch_id', store=True)
+
+
     user_id = fields.Many2one('res.users', required=True, ondelete='restrict')
     employee_id = fields.Many2one('ab_hr_employee', required=True, ondelete='restrict')
     kind = fields.Selection([('order', 'Order'), ('livechat', 'Support')], required=True)
     target_uuid = fields.Char(required=True)
     last_message_id = fields.Integer()
-    _actor_scope_idx = models.Index('(user_id, employee_id, company_id, last_message_id)')
+    _actor_scope_idx = models.Index('(user_id, employee_id, last_message_id)')
     _unique_target = models.Constraint('UNIQUE(account_id, user_id, employee_id, kind, target_uuid)', 'Chat preference already exists.')
 
     @api.model_create_multi
@@ -45,9 +45,7 @@ class TargetPreference(models.Model):
         for preference in self:
             model = 'ab_crm_website_order' if preference.kind == 'order' else 'ab_crm_website_session'
             field = 'order_uuid' if preference.kind == 'order' else 'session_uuid'
-            target = self.env[model].sudo().search([
-                ('account_id', '=', preference.account_id.id), (field, '=', preference.target_uuid),
-                ('company_id', '=', preference.company_id.id), ('branch_id', '=', preference.branch_id.id)], limit=1)
+            target = self.env[model].sudo().search([('account_id', '=', preference.account_id.id), (field, '=', preference.target_uuid)], limit=1)
             target.conversation_id._invalidate_workspace('unread', (preference.user_id.id, preference.employee_id.id))
 
     def unlink(self):
@@ -74,7 +72,7 @@ class Conversation(models.Model):
         self.ensure_one()
         self._workspace_scope()
         streams = self._website_timeline_streams()
-        scope = fields.Domain('account_id', '=', self.messaging_account_id.id) & fields.Domain('branch_id', '=', self.branch_id.id) & fields.Domain('company_id', '=', self.company_id.id)
+        scope = fields.Domain('account_id', '=', self.messaging_account_id.id)
         orders = self.env['ab_crm_website_order'].search(scope & (
             fields.Domain('conversation_id', 'in', streams.ids)
             | fields.Domain('account_identity', '=', self.website_account_identity or '__unbound__')),
@@ -311,20 +309,15 @@ class Conversation(models.Model):
         websites = self - ordinary
         if not websites:
             return result
-        aliases = websites.with_context(active_test=False).search([
-            ('website_canonical_id', 'in', websites.ids),
-            ('company_id', '=', session.company_id.id)])
+        aliases = websites.with_context(active_test=False).search([('website_canonical_id', 'in', websites.ids)])
         streams = websites | aliases
         canonical = {item.id: (item.website_canonical_id or item).id for item in streams}
         accounts = websites.messaging_account_id
         orders = self.env['ab_crm_website_order'].search([
-            ('account_id', 'in', accounts.ids), ('company_id', '=', session.company_id.id),
-            ('branch_id', 'in', websites.branch_id.ids),
+            ('account_id', 'in', accounts.ids),
             '|', ('conversation_id', 'in', streams.ids),
             ('account_identity', 'in', websites.mapped('website_account_identity'))])
-        sessions = self.env['ab_crm_website_session'].search([
-            ('account_id', 'in', accounts.ids), ('company_id', '=', session.company_id.id),
-            ('branch_id', 'in', websites.branch_id.ids), ('conversation_id', 'in', streams.ids)])
+        sessions = self.env['ab_crm_website_session'].search([('account_id', 'in', accounts.ids), ('conversation_id', 'in', streams.ids)])
         owners = {(item.messaging_account_id.id, item.website_account_identity): item.id
                   for item in websites if item.website_account_identity}
         targets = {}
@@ -401,11 +394,7 @@ class Conversation(models.Model):
             result[candidate['group_key']] = item
         if not selected:
             return result
-        preferences = self.env['ab_crm_website_target_preference'].sudo().search_fetch([
-            ('account_id', 'in', list({item[1].messaging_account_id.id for item in selected})),
-            ('user_id', '=', self.env.uid), ('employee_id', '=', session.employee_id.id),
-            ('company_id', '=', session.company_id.id), ('kind', '=', 'livechat'),
-            ('target_uuid', 'in', [item[2].session_uuid for item in selected])],
+        preferences = self.env['ab_crm_website_target_preference'].sudo().search_fetch([('account_id', 'in', list({item[1].messaging_account_id.id for item in selected})), ('user_id', '=', self.env.uid), ('employee_id', '=', session.employee_id.id), ('kind', '=', 'livechat'), ('target_uuid', 'in', [item[2].session_uuid for item in selected])],
             ['account_id', 'target_uuid', 'last_message_id'])
         positions = {(item.account_id.id, item.target_uuid): item for item in preferences}
         selected = [(candidate, conversation, record,
@@ -594,8 +583,8 @@ class Conversation(models.Model):
             lifecycle.check_access('read')
             self.env.cr.execute(SQL(
                 'SELECT id FROM ab_crm_website_chat_event WHERE account_id = %s '
-                'AND branch_id = %s AND company_id = %s AND envelope @> %s::jsonb ORDER BY id LIMIT 1',
-                self.messaging_account_id.id, self.branch_id.id, self.company_id.id,
+                'AND envelope @> %s::jsonb ORDER BY id LIMIT 1',
+                self.messaging_account_id.id,
                 json.dumps({'destination': selected,
                     'kind': 'order_dispatched' if kind == 'order' else 'session_ended'})))
             row = self.env.cr.fetchone()
@@ -649,9 +638,7 @@ class ChatterAPI(models.AbstractModel):
     def _notification_candidate_domain(self, session):
         domain = fields.Domain(super()._notification_candidate_domain(session))
         domain &= fields.Domain('website_closure_notice', '=', False)
-        preferences = self.env['ab_crm_website_target_preference'].sudo().search([
-            ('user_id', '=', self.env.uid), ('employee_id', '=', session.employee_id.id),
-            ('company_id', '=', session.company_id.id), ('last_message_id', '>', 0)])
+        preferences = self.env['ab_crm_website_target_preference'].sudo().search([('user_id', '=', self.env.uid), ('employee_id', '=', session.employee_id.id), ('last_message_id', '>', 0)])
         orders = preferences.filtered(lambda item: item.kind == 'order')
         events = self.env['ab_crm_website_event'].search([
             ('account_id', 'in', orders.account_id.ids),

@@ -129,6 +129,7 @@ patch(SalesWorkspace.prototype, {
     },
     rememberDraft() {
         const id = this.state.detail?.id;
+        if (!id) return;
         const pending = this.drafts.get(this.draftKey(id))?.websiteSubmission;
         super.rememberDraft();
         if (pending && this.drafts.has(this.draftKey(id))) this.drafts.get(this.draftKey(id)).websiteSubmission = pending;
