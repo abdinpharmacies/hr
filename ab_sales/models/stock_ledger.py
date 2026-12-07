@@ -190,9 +190,12 @@ class StockCache(models.Model):
         if not secret:
             return self._offline_client()
         settings = connection_parameters(self.env)
-        if not settings['url'] or not settings['database'] or not settings['origin']:
+        if not settings['url'] or not settings['database']:
             return None
-        return Json2Client(settings['url'], settings['database'], decrypt_secret(secret), settings['origin'])
+        origin = self._sales_transport_origin(settings)
+        if not origin:
+            return None
+        return Json2Client(settings['url'], settings['database'], decrypt_secret(secret), origin)
 
     @api.model
     def _sales_stock_rpc(self, method, **payload):

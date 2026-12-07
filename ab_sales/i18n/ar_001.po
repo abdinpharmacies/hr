@@ -6314,3 +6314,9 @@ msgid ""
 msgstr ""
 "هذه الفاتورة مقفلة حتى يتم التحقق من إرسالها إلى النظام الخارجي. استخدم "
 "إعادة المحاولة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/offline_inventory.py:0
+msgid "A stable disk serial is required for the Central sales connection."
+msgstr "يلزم رقم تسلسلي ثابت للقرص للاتصال بمبيعات الخادم المركزي."

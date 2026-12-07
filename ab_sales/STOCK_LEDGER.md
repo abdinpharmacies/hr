@@ -50,3 +50,23 @@ stock, batch mappings, cashier wallets and Central posting access are ready.
 The upgrade does not delete old invoices or replay historical documents. Saved
 invoices and their lines remain available; historical pending documents stay
 out of the POS Bills workflow, cashier queue, and stock delivery queue.
+
+## Physical disk identity
+
+Leave the existing Odoo database UUID unchanged. For a Branch moving to a
+disk identity, first reconcile queued Sales, Transfers, and Cashier handovers
+and arrange the Central binding. Set `ab_sales_hdd_identity = True` in the
+Branch Odoo server configuration, including the queue service if it sends
+stock requests. Without this option, existing UUID bindings still work.
+
+The first Sales use in a fresh Odoo process discovers the first internal disk
+with `lsblk`, like the sync uploader. A write-capable transaction refreshes
+`server_hdd_serial` for display; requests never trust the saved value from a
+database backup. If discovery fails, the disk-authenticated connection fails
+instead of falling back to a copied serial or UUID. Do not enable the option
+on a machine whose disk ordering or selected serial is not stable.
+
+Open POS to check stock status for the enrolled store. Central must allow
+one-time disk enrollment on an empty replica binding. If a disk is replaced,
+reconcile pending documents before requesting an administrator-approved
+rebind. Do not reuse another branch's configuration to bypass that process.
