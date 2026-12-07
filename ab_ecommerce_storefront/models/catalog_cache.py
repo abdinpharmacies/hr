@@ -115,6 +115,11 @@ class ProductPublicCategory(models.Model):
 class ProductTemplate(models.Model):
     _inherit = "product.template"
 
+    _ab_storefront_published_lookup = models.Index(
+        "(website_id, company_id, id) WHERE active IS TRUE AND is_published IS TRUE "
+        "AND sale_ok IS TRUE AND service_tracking = 'no'"
+    )
+
     @api.model_create_multi
     def create(self, vals_list):
         records = super().create(vals_list)
