@@ -1,10 +1,10 @@
 {
     "name": "Abdin Cashier Treasury",
-    "version": "19.0.3.0.0",
+    "version": "19.0.3.1.0",
     "license": "LGPL-3",
     "category": "AbdinSupplyChain",
     "author": "Abdin Pharmacies",
-    "depends": ["ab_sales", "ab_hr", "ab_central_sync"],
+    "depends": ["ab_sales", "ab_hr"],
     "data": [
         "security/handover_groups.xml",
         "security/record_rules.xml",
