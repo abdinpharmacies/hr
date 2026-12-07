@@ -1,0 +1,41 @@
+<odoo>
+    <record id="rule_transfer_header_company" model="ir.rule">
+        <field name="name">Transfers: allowed companies</field>
+        <field name="model_id" ref="model_ab_transfer_header"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_transfer_line_company" model="ir.rule">
+        <field name="name">Transfer lines: allowed companies</field>
+        <field name="model_id" ref="model_ab_transfer_line"/>
+        <field name="domain_force">[('header_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_transfer_header_store" model="ir.rule">
+        <field name="name">Transfers: assigned stores</field>
+        <field name="model_id" ref="model_ab_transfer_header"/>
+        <field name="groups" eval="[Command.link(ref('group_transfer_reader'))]"/>
+        <field name="domain_force">['|', ('from_store_id', 'in', user.inventory_store_ids.ids), ('to_store_id', 'in', user.inventory_store_ids.ids)]</field>
+    </record>
+    <record id="rule_transfer_line_store" model="ir.rule">
+        <field name="name">Transfer lines: assigned stores</field>
+        <field name="model_id" ref="model_ab_transfer_line"/>
+        <field name="groups" eval="[Command.link(ref('group_transfer_reader'))]"/>
+        <field name="domain_force">['|', ('header_id.from_store_id', 'in', user.inventory_store_ids.ids), ('header_id.to_store_id', 'in', user.inventory_store_ids.ids)]</field>
+    </record>
+    <record id="rule_transfer_header_manager" model="ir.rule">
+        <field name="name">Transfers: manager access</field>
+        <field name="model_id" ref="model_ab_transfer_header"/>
+        <field name="groups" eval="[Command.link(ref('group_transfer_manager'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+    <record id="rule_transfer_line_manager" model="ir.rule">
+        <field name="name">Transfer lines: manager access</field>
+        <field name="model_id" ref="model_ab_transfer_line"/>
+        <field name="groups" eval="[Command.link(ref('group_transfer_manager'))]"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+    </record>
+    <record id="rule_transfer_inventory_header" model="ir.rule">
+        <field name="name">Transfer movements: assigned stores</field>
+        <field name="model_id" ref="ab_inventory.model_ab_inventory_header"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('ab_transfer.group_transfer_manager') else ['|', ('model_ref', '!=', 'ab_transfer_header'), '|', ('store_id', 'in', user.inventory_store_ids.ids), ('to_store_id', 'in', user.inventory_store_ids.ids)]</field>
+    </record>
+</odoo>

@@ -1,0 +1,941 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* ab_transfer
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-07 15:10+0000\n"
+"PO-Revision-Date: 2026-12-07 15:10+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: ar_001\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Add Batch"
+msgstr "إضافة دفعة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "All authorized stores"
+msgstr "جميع المخازن المصرح بها"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__available_qty
+msgid "Available Qty"
+msgstr "الكمية المتاحة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0 model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__status__cancel_pending
+msgid "Awaiting Return"
+msgstr "بانتظار الإرجاع"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Back"
+msgstr "رجوع"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Batch"
+msgstr "الدفعة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__batch_reference
+msgid "Batch Reference"
+msgstr "مرجع الدفعة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Cancel Transfer"
+msgstr "إلغاء التحويل"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__status__cancelled
+msgid "Cancelled"
+msgstr "ملغى"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__cancelled_at
+msgid "Cancelled At"
+msgstr "وقت الإلغاء"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_inventory__status__cancelled
+msgid "Cancelled Transfer"
+msgstr "تحويل ملغى"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Cancelled for the receiver. Confirm the physical return at the sending store."
+msgstr "أُلغي الاستلام لدى المستلم. أكّد الإرجاع الفعلي في المخزن المرسل."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Central did not authorize this stock operation."
+msgstr "لم يسمح الخادم المركزي بعملية المخزون هذه."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Central did not confirm the stock operation. Retry the original request."
+msgstr "لم يؤكد الخادم المركزي عملية المخزون. أعد محاولة الطلب الأصلي."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Central refused the transfer because the batch is no longer available."
+msgstr "رفض الخادم المركزي التحويل لأن الدفعة لم تعد متاحة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Choose a batch once and enter an available quantity in whole pieces."
+msgstr "اختر كل دفعة مرة واحدة وأدخل كمية متاحة بعدد صحيح من القطع."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Close"
+msgstr "إغلاق"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__company_id
+msgid "Company"
+msgstr "الشركة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0 model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__transmitted_by__company_car
+msgid "Company Car"
+msgstr "سيارة الشركة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Confirm"
+msgstr "تأكيد"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Confirm Full Receipt"
+msgstr "تأكيد الاستلام الكامل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Confirm Physical Return"
+msgstr "تأكيد الإرجاع الفعلي"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Confirm Purchase Receipt"
+msgstr "تأكيد استلام الوارد"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Could not load pending stock."
+msgstr "تعذّر تحميل المخزون المعلّق."
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__create_uid model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__create_uid
+msgid "Created by"
+msgstr "أنشأه"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__create_date model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__create_date
+msgid "Created on"
+msgstr "تاريخ الإنشاء"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__currency_id model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__currency_id
+msgid "Currency"
+msgstr "العملة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0 model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_line__rejected_reason__damaged
+msgid "Damaged"
+msgstr "تالف"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0 model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__delivery_id model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__transmitted_by__delivery
+msgid "Delivery"
+msgstr "مندوب التوصيل"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__delivery_name
+msgid "Delivery Name"
+msgstr "اسم مندوب التوصيل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Delivery name"
+msgstr "اسم مندوب التوصيل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0 model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__description
+msgid "Description"
+msgstr "الوصف"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Destination store"
+msgstr "المخزن المستلم"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Disable offline sales for the sending store before enabling stock transfers."
+msgstr "أوقف البيع دون اتصال في المخزن المرسل قبل تفعيل تحويلات المخزون."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Discrepancy:"
+msgstr "فرق:"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0 model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_form
+msgid "Dispatch"
+msgstr "إرسال"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__dispatched_at
+msgid "Dispatched At"
+msgstr "وقت الإرسال"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory__display_name model:ir.model.fields,field_description:ab_transfer.field_ab_inventory_header__display_name model:ir.model.fields,field_description:ab_transfer.field_ab_sales_inventory__display_name model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__display_name model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__display_name
+msgid "Display Name"
+msgstr "الاسم المعروض"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0 model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__status__draft
+msgid "Draft"
+msgstr "مسودة"
+
+#. module: ab_transfer
+#: model:ir.model.constraint,message:ab_transfer.constraint_ab_transfer_line_positive_qty
+msgid "Enter a positive quantity in pieces."
+msgstr "أدخل كمية موجبة بالقطع."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Enter a product code or name."
+msgstr "أدخل رمز المنتج أو اسمه."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Enter a valid quantity and reason for the discrepancy."
+msgstr "أدخل كمية وسببًا صحيحين للفرق."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Enter valid transfer batches and quantities in pieces."
+msgstr "أدخل دفعات تحويل صحيحة وكميات بالقطع."
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__expiry_date
+msgid "Expiry Date"
+msgstr "تاريخ الصلاحية"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Find Batches"
+msgstr "البحث عن الدفعات"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__from_store_id
+msgid "From Store"
+msgstr "المخزن المرسل"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__header_id
+msgid "Header"
+msgstr "رأس المستند"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory__id model:ir.model.fields,field_description:ab_transfer.field_ab_inventory_header__id model:ir.model.fields,field_description:ab_transfer.field_ab_sales_inventory__id model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__id model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__id
+msgid "ID"
+msgstr "المعرّف"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__status__pending
+msgid "In Transit"
+msgstr "قيد النقل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Incoming"
+msgstr "وارد"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Invalid incoming transfer response."
+msgstr "استجابة التحويل الوارد غير صالحة."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Invalid pending stock request."
+msgstr "طلب المخزون المعلّق غير صالح."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Invalid product search."
+msgstr "البحث عن المنتج غير صالح."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Invalid transfer acknowledgement. Retry the original request."
+msgstr "تأكيد التحويل غير صالح. أعد محاولة الطلب الأصلي."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Invalid transfer reference."
+msgstr "مرجع التحويل غير صالح."
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__is_incoming_copy
+msgid "Is Incoming Copy"
+msgstr "نسخة واردة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__write_uid model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__write_uid
+msgid "Last Updated by"
+msgstr "آخر تحديث بواسطة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__write_date model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__write_date
+msgid "Last Updated on"
+msgstr "وقت آخر تحديث"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__line_ids
+msgid "Line"
+msgstr "السطر"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__line_cost
+msgid "Line Cost"
+msgstr "تكلفة السطر"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__line_price
+msgid "Line Price"
+msgstr "سعر السطر"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__line_uuid
+msgid "Line Uuid"
+msgstr "المعرّف الفريد للسطر"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Loading…"
+msgstr "جارٍ التحميل…"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Map the incoming batch to this Branch before receiving stock."
+msgstr "اربط الدفعة الواردة ببيانات هذا الفرع قبل استلام المخزون."
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory__model_ref
+msgid "Model Ref"
+msgstr "مرجع النموذج"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "More Purchase Receipts"
+msgstr "المزيد من إيصالات الوارد"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "More Transfers"
+msgstr "المزيد من التحويلات"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__name
+msgid "Name"
+msgstr "الاسم"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "New Transfer"
+msgstr "تحويل جديد"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "New Transfer Draft"
+msgstr "مسودة تحويل جديدة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "No authorized stores are available."
+msgstr "لا توجد مخازن مصرح بها."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "No pending purchase receipts."
+msgstr "لا توجد إيصالات وارد معلّقة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "No pending transfers."
+msgstr "لا توجد تحويلات معلّقة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Note"
+msgstr "ملاحظة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "One or more pending stock lists are unavailable."
+msgstr "قائمة واحدة أو أكثر من قوائم المخزون المعلّق غير متاحة."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Only a draft transfer can be dispatched."
+msgstr "لا يمكن إرسال سوى تحويل بحالة مسودة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Only confirm if all listed pieces have arrived in the correct batches."
+msgstr "لا تؤكد إلا بعد وصول جميع القطع المذكورة من الدفعات الصحيحة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Only confirm when all pieces are back on hand at the sending store."
+msgstr "لا تؤكد إلا بعد عودة جميع القطع فعليًا إلى المخزن المرسل."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0 model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_line__rejected_reason__other
+msgid "Other"
+msgstr "أخرى"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Outgoing"
+msgstr "صادر"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0 code:addons/ab_transfer/static/src/pending_stock.xml:0 model:ir.actions.client,name:ab_transfer.action_pending_stock model:ir.ui.menu,name:ab_transfer.menu_pending_stock
+msgid "Pending Stock"
+msgstr "المخزون المعلّق"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Pending stock access is required."
+msgstr "يلزم إذن الوصول إلى المخزون المعلّق."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Pieces"
+msgstr "القطع"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0 model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__transmitted_by__private_car
+msgid "Private Car"
+msgstr "سيارة خاصة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__product_code
+msgid "Product Code"
+msgstr "رمز المنتج"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__product_count
+msgid "Product Count"
+msgstr "عدد المنتجات"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__product_name
+msgid "Product Name"
+msgstr "اسم المنتج"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Product name or code"
+msgstr "اسم المنتج أو رمزه"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Purchase Receipts"
+msgstr "إيصالات الوارد"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Purchase receipt approval is required."
+msgstr "يلزم إذن اعتماد استلام الوارد."
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__qty_received
+msgid "Qty Received"
+msgstr "الكمية المستلمة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__qty_rejected
+msgid "Qty Rejected"
+msgstr "الكمية المرفوضة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__qty_sent
+msgid "Qty Sent"
+msgstr "الكمية المرسلة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Reason"
+msgstr "السبب"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Receipt queued. Stock is not available until confirmed."
+msgstr "طلب الاستلام في قائمة الانتظار. لن يتاح المخزون حتى تأكيده."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Receive Purchase"
+msgstr "استلام الوارد"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__status__saved
+msgid "Received"
+msgstr "تم الاستلام"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__received_at
+msgid "Received At"
+msgstr "وقت الاستلام"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Refresh"
+msgstr "تحديث"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_form
+msgid "Refresh Status"
+msgstr "تحديث الحالة"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__status__rejected
+msgid "Rejected"
+msgstr "مرفوض"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__rejected_reason
+msgid "Rejected Reason"
+msgstr "سبب الرفض"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__rejection_note
+msgid "Rejection Note"
+msgstr "ملاحظة الرفض"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Remove"
+msgstr "إزالة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0 code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Report Discrepancy"
+msgstr "الإبلاغ عن فرق"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Retry Original Request"
+msgstr "إعادة محاولة الطلب الأصلي"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Retry the queued transfer request first."
+msgstr "أعد محاولة طلب التحويل المعلّق أولًا."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Return confirmed. The sending store can sell the stock again."
+msgstr "تم تأكيد الإرجاع. أصبح بإمكان المخزن المرسل بيع المخزون مجددًا."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Save Discrepancy"
+msgstr "حفظ الفرق"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Save Draft"
+msgstr "حفظ المسودة"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Select an authorized store."
+msgstr "اختر مخزنًا مصرحًا به."
+
+#. module: ab_transfer
+#: model:ir.model.constraint,message:ab_transfer.constraint_ab_transfer_header_different_store
+msgid "Select two different stores."
+msgstr "اختر مخزنين مختلفين."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Sign in to the POS for this branch."
+msgstr "سجّل الدخول إلى نقطة البيع لهذا الفرع."
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__source_id
+msgid "Source"
+msgstr "المصدر"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory__status model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__status model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__header_status
+msgid "Status"
+msgstr "الحالة"
+
+#. module: ab_transfer
+#: model:res.groups,name:ab_transfer.group_transfer_receiver
+msgid "Stock Receiver"
+msgstr "مستلم المخزون"
+
+#. module: ab_transfer
+#: model:ir.model,name:ab_transfer.model_ab_transfer_header
+msgid "Stock Transfer"
+msgstr "تحويل مخزون"
+
+#. module: ab_transfer
+#: model:ir.model,name:ab_transfer.model_ab_transfer_line model:ir.model.fields.selection,name:ab_transfer.selection__ab_inventory__model_ref__ab_transfer_line
+msgid "Stock Transfer Line"
+msgstr "سطر تحويل مخزون"
+
+#. module: ab_transfer
+#: model:ir.module.category,name:ab_transfer.category_transfer model:ir.ui.menu,name:ab_transfer.menu_transfer_root model:res.groups.privilege,name:ab_transfer.privilege_transfer
+msgid "Stock Transfers"
+msgstr "تحويلات المخزون"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Stock operation updated."
+msgstr "تم تحديث عملية المخزون."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Stock received."
+msgstr "تم استلام المخزون."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Stock transfer is not available to this store."
+msgstr "تحويل المخزون غير متاح لهذا المخزن."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Store"
+msgstr "المخزن"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "The Central connection changed. Reconcile this transfer before retrying."
+msgstr "تغيّر الاتصال بالخادم المركزي. طابق هذا التحويل قبل إعادة المحاولة."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "The destination store has not been synchronized to this Branch."
+msgstr "لم تتم مزامنة المخزن المستلم إلى هذا الفرع."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "The incoming transfer differs from the local document."
+msgstr "يختلف التحويل الوارد عن المستند المحلي."
+
+#. module: ab_transfer
+#: model:ir.model.constraint,message:ab_transfer.constraint_ab_inventory_header_transfer_local_unique
+msgid "The local transfer already exists."
+msgstr "التحويل المحلي موجود بالفعل."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "The queued transfer request has changed. Refresh pending stock."
+msgstr "تغيّر طلب التحويل المعلّق. حدّث المخزون المعلّق."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "The receipt changed. Review the refreshed document."
+msgstr "تغيّر الإيصال. راجع المستند المحدّث."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "The receipt is no longer available."
+msgstr "لم يعد الإيصال متاحًا."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "The selected batch does not have enough available stock."
+msgstr "المخزون المتاح في الدفعة المحددة غير كافٍ."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "The sending store has not been synchronized to this Branch."
+msgstr "لم تتم مزامنة المخزن المرسل إلى هذا الفرع."
+
+#. module: ab_transfer
+#: model:ir.model.constraint,message:ab_transfer.constraint_ab_transfer_header_uuid_unique
+msgid "The transfer identity already exists."
+msgstr "معرّف التحويل موجود بالفعل."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "The transfer is not in the required state."
+msgstr "التحويل ليس في الحالة المطلوبة."
+
+#. module: ab_transfer
+#: model:ir.model.constraint,message:ab_transfer.constraint_ab_transfer_line_uuid_unique
+msgid "The transfer line identity already exists."
+msgstr "معرّف سطر التحويل موجود بالفعل."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "This Branch is not configured for stock transfers."
+msgstr "هذا الفرع غير مهيأ لتحويلات المخزون."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "This receipt was already confirmed."
+msgstr "تم تأكيد هذا الإيصال من قبل."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "This transfer action is not permitted."
+msgstr "إجراء التحويل هذا غير مسموح به."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "This transfer destination is not authorized."
+msgstr "وجهة التحويل هذه غير مصرح بها."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "This transfer is no longer available to receive."
+msgstr "لم يعد هذا التحويل متاحًا للاستلام."
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory_header__to_store_id model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__to_store_id
+msgid "To Store"
+msgstr "المخزن المستلم"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__total_cost
+msgid "Total Cost"
+msgstr "إجمالي التكلفة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__total_price
+msgid "Total Price"
+msgstr "إجمالي السعر"
+
+#. module: ab_transfer
+#: model:ir.actions.act_window,name:ab_transfer.action_transfer_history model:ir.ui.menu,name:ab_transfer.menu_transfer_history
+msgid "Transfer History"
+msgstr "سجل التحويلات"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory_header__transfer_key
+msgid "Transfer Key"
+msgstr "مفتاح التحويل"
+
+#. module: ab_transfer
+#: model:res.groups,name:ab_transfer.group_transfer_manager
+msgid "Transfer Manager"
+msgstr "مدير التحويلات"
+
+#. module: ab_transfer
+#: model:res.groups,name:ab_transfer.group_transfer_operator
+msgid "Transfer Operator"
+msgstr "منفذ التحويلات"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory_header__transfer_outbox
+msgid "Transfer Outbox"
+msgstr "طلبات التحويل الصادرة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory_header__transfer_queued
+msgid "Transfer Queued"
+msgstr "التحويل في قائمة الانتظار"
+
+#. module: ab_transfer
+#: model:res.groups,name:ab_transfer.group_transfer_reader
+msgid "Transfer Reader"
+msgstr "مطّلع على التحويلات"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__transfer_uuid
+msgid "Transfer Uuid"
+msgstr "المعرّف الفريد للتحويل"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Transfer dispatch permission is required."
+msgstr "يلزم إذن إرسال التحويل."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Transfer is in transit."
+msgstr "التحويل قيد النقل."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/inventory.py:0 code:addons/ab_transfer/models/workflow.py:0
+msgid "Transfer movement history cannot be deleted."
+msgstr "لا يمكن حذف سجل حركات التحويل."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Transfers"
+msgstr "التحويلات"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__transmitted_by
+msgid "Transmitted By"
+msgstr "وسيلة النقل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Transport"
+msgstr "النقل"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__unit_cost
+msgid "Unit Cost"
+msgstr "تكلفة الوحدة"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__unit_price
+msgid "Unit Price"
+msgstr "سعر الوحدة"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/inventory.py:0
+msgid "Use the stock transfer actions to change transfer movements."
+msgstr "استخدم إجراءات تحويل المخزون لتعديل حركات التحويل."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0 model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_line__rejected_reason__wrong_product
+msgid "Wrong Product"
+msgstr "منتج غير صحيح"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0 model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_line__rejected_reason__wrong_quantity
+msgid "Wrong Quantity"
+msgstr "كمية غير صحيحة"
+
+#. module: ab_transfer
+#: model:ir.model,name:ab_transfer.model_ab_inventory
+msgid "ab_inventory"
+msgstr "حركة مخزون"
+
+#. module: ab_transfer
+#: model:ir.model,name:ab_transfer.model_ab_inventory_header
+msgid "ab_inventory_header"
+msgstr "رأس حركة المخزون"
+
+#. module: ab_transfer
+#: model:ir.model,name:ab_transfer.model_ab_sales_inventory
+msgid "ab_sales_inventory"
+msgstr "مخزون المبيعات"

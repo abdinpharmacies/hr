@@ -1,0 +1,32 @@
+<odoo>
+    <record id="category_transfer" model="ir.module.category">
+        <field name="name">Stock Transfers</field>
+    </record>
+    <record id="privilege_transfer" model="res.groups.privilege">
+        <field name="name">Stock Transfers</field>
+        <field name="category_id" ref="category_transfer"/>
+    </record>
+    <record id="group_transfer_reader" model="res.groups">
+        <field name="name">Transfer Reader</field>
+        <field name="privilege_id" ref="privilege_transfer"/>
+        <field name="implied_ids" eval="[Command.link(ref('base.group_user'))]"/>
+    </record>
+    <record id="group_transfer_receiver" model="res.groups">
+        <field name="name">Stock Receiver</field>
+        <field name="privilege_id" ref="privilege_transfer"/>
+        <field name="implied_ids" eval="[Command.link(ref('group_transfer_reader'))]"/>
+    </record>
+    <record id="group_transfer_operator" model="res.groups">
+        <field name="name">Transfer Operator</field>
+        <field name="privilege_id" ref="privilege_transfer"/>
+        <field name="implied_ids" eval="[Command.link(ref('group_transfer_receiver'))]"/>
+    </record>
+    <record id="group_transfer_manager" model="res.groups">
+        <field name="name">Transfer Manager</field>
+        <field name="privilege_id" ref="privilege_transfer"/>
+        <field name="implied_ids" eval="[Command.link(ref('group_transfer_operator'))]"/>
+    </record>
+    <record id="base.group_system" model="res.groups">
+        <field name="implied_ids" eval="[Command.link(ref('group_transfer_manager'))]"/>
+    </record>
+</odoo>

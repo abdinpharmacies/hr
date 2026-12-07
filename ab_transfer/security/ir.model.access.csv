@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_transfer_header_reader,Transfer document reader,model_ab_transfer_header,group_transfer_reader,1,0,0,0
+access_transfer_line_reader,Transfer line reader,model_ab_transfer_line,group_transfer_reader,1,0,0,0
