@@ -10,8 +10,6 @@
                     <t t-set="employeeToken" t-value="state.abSalesHr?.session?.state === 'active' ? state.abSalesHr.session.token : ''"/>
                     <PurchaseReceiptTag t-if="employeeToken" t-key="'receipt:' + store + ':' + employeeToken"
                         storeId="store" sessionToken="employeeToken" onReceived.bind="refreshAfterOnlineConfirmation"/>
-                    <ShortageTag t-key="'shortage:' + store + ':' + employeeToken"
-                        storeId="store" sessionToken="employeeToken" onReceived.bind="refreshAfterOnlineConfirmation"/>
                 </t>
                 <div class="o_ab_sales_pos_window_controls ab_pos_window_controls">
                     <button class="btn btn-light btn-sm ab_pos_ctrl_btn_save"
@@ -167,32 +165,12 @@
                                             <span class="o_ab_sales_pos_inline_label ab_pos_store_code_label">Code</span>
                                             <span class="o_ab_sales_pos_inline_value ab_pos_store_code_value"
                                                   t-esc="currentBill.header.store_code or '-'"/>
-                                            <button class="btn btn-sm btn-link ab_pos_store_btn_details"
-                                                    type="button"
-                                                    t-on-click="toggleStoreDetails">
-                                                Details
-                                            </button>
                                         </div>
                                             <t t-if="currentBill and currentBill.header and currentBill.header.store_id">
                                             <div class="o_ab_sales_pos_store_status ab_pos_store_status">
-                                                <span class="badge text-bg-success ab_pos_store_status_online"
-                                                      t-if="state.storeOnline === true">Online</span>
-                                                <span class="badge text-bg-danger ab_pos_store_status_offline"
-                                                      t-if="state.storeOnline === false">Offline</span>
-                                            </div>
-                                        </t>
-                                            <t t-if="state.showStoreDetails">
-                                            <div class="o_ab_sales_pos_side_details ab_pos_store_details_panel">
-                                                <div class="o_ab_sales_pos_field ab_pos_store_details_code_field">
-                                                    <label class="ab_pos_store_details_code_label">Store Code</label>
-                                                    <div class="o_ab_sales_pos_readonly ab_pos_store_details_code_value"
-                                                         t-esc="currentBill.header.store_code or '-'"/>
-                                                </div>
-                                                <div class="o_ab_sales_pos_field ab_pos_store_details_ip_field">
-                                                    <label class="ab_pos_store_details_ip_label">Store IP</label>
-                                                    <div class="o_ab_sales_pos_readonly ab_pos_store_details_ip_value"
-                                                         t-esc="currentBill.header.store_ip or '-'"/>
-                                                </div>
+                                                <t t-set="statusBadge" t-value="storeConnectionBadge"/>
+                                                <span class="badge" t-att-class="statusBadge.css" role="status"
+                                                      t-esc="statusBadge.label"/>
                                             </div>
                                         </t>
                                         </div>

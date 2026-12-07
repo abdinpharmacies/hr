@@ -74,7 +74,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     @api.model
     def _bill_wizard_domain(self, product_query="", product_ids=None, customer_query="", date_start=False,
                             date_end=False, eplus_serial="", item_type="all"):
-        domain = fields.Domain("status", "in", ["pending", "saved"])
+        domain = fields.Domain("status", "=", "saved") | (
+            fields.Domain("status", "=", "pending") & fields.Domain("sales_stock_sale", "=", True))
         is_search = False
         item_type = self._normalize_item_type_filter(item_type)
 
@@ -110,7 +111,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             if not eplus_serial.isdigit():
                 domain &= fields.Domain("id", "=", 0)
             else:
-                domain &= fields.Domain("eplus_serial", "=", int(eplus_serial))
+                domain &= fields.Domain("eplus_serial", "=", int(eplus_serial)) | (
+                    fields.Domain("sales_stock_sale", "=", True) & fields.Domain("id", "=", int(eplus_serial)))
 
         start_date = False
         end_date = False
@@ -1255,7 +1257,7 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             total_price = float(header.total_price or 0.0)
             total_net_amount = float(header.total_net_amount or 0.0)
             notes = (header.description or "").strip()
-            can_return = bool(header.eplus_serial and header.status in ("pending", "saved"))
+            can_return = header.sales_stock_sale and header.status == "saved"
             doc_type = "sale"
         employee = getattr(header, "employee_id", False)
         return {
@@ -1294,7 +1296,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             eplus_serial="",
             item_type="all",
     ):
-        domain = fields.Domain("status", "in", ["pending", "saved"])
+        domain = fields.Domain("status", "=", "saved") | (
+            fields.Domain("status", "=", "pending") & fields.Domain("sales_stock_return", "=", True))
         is_search = False
         item_type = self._normalize_item_type_filter(item_type)
 
@@ -1331,7 +1334,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             if not eplus_serial.isdigit():
                 domain &= fields.Domain("id", "=", 0)
             else:
-                domain &= fields.Domain("origin_eplus_serial", "=", int(eplus_serial))
+                domain &= fields.Domain("origin_eplus_serial", "=", int(eplus_serial)) | (
+                    fields.Domain("sales_stock_return", "=", True)
+                    & fields.Domain("origin_header_id", "=", int(eplus_serial)))
 
         start_date = False
         end_date = False

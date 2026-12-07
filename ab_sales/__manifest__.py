@@ -1,11 +1,11 @@
 {
     'name': 'Abdin Sales',
-    'version': '19.0.3.2.2',
+    'version': '19.0.5.1.2',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'application': True,
     'depends': ['base', 'ab_customer', 'ab_contract', 'ab_product', 'ab_store',
-                'abdin_et', 'ab_widgets', 'ab_hr', 'ab_product_source', 'ab_odoo_connect'],
+                'abdin_et', 'ab_widgets', 'ab_hr', 'ab_product_source', 'ab_odoo_connect', 'ab_inventory'],
     'data': [
         'data/ir_cron.xml',
         'data/offline_sales.xml',
@@ -22,8 +22,8 @@
         'views/bill_wizard_print_a4_templates.xml',
         'views/ab_sales_return.xml',
         'views/ab_sales_return_line.xml',
-        'views/ab_sales_return_server_action.xml',
         'views/sales_header.xml',
+        'views/stock_ledger.xml',
         'views/ab_sales_unavailable_reason_required_views.xml',
         'views/sales_line.xml',
         'views/ab_sales_unavailable_wizard_line_views.xml',

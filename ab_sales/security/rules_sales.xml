@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <odoo>
     <data>
+        <record id="rule_branch_sales_stock_sources" model="ir.rule">
+            <field name="name">Sales return batches in assigned stores</field>
+            <field name="model_id" ref="ab_product_source.model_ab_product_source"/>
+            <field name="groups" eval="[Command.link(ref('group_sales_stock_operator'))]"/>
+            <field name="domain_force">[('sales_inventory_move_ids.store_id', 'in', user.inventory_store_ids.ids)]</field>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
         <record id="ab_sales_header_rule_crud_not_saved" model="ir.rule">
             <field name="name">Sales Header: CRUD not saved</field>
             <field name="model_id" ref="model_ab_sales_header"/>
