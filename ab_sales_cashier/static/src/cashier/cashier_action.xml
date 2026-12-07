@@ -343,25 +343,4 @@
         </Dialog>
     </t>
 
-    <t t-name="ab_sales.CashierWalletDialog">
-        <Dialog title="'Select Wallet'" size="'md'">
-            <div class="d-flex flex-column gap-3">
-                <div>
-                    <label class="form-label">Wallet</label>
-                    <select class="form-select" t-att-value="state.walletId" t-on-change="onWalletChange">
-                        <option t-foreach="props.wallets" t-as="wallet" t-key="wallet.id" t-att-value="wallet.id">
-                            <t t-esc="walletLabel(wallet)"/>
-                        </option>
-                    </select>
-                </div>
-                <div class="d-flex justify-content-end gap-2">
-                    <button class="btn btn-secondary" type="button" t-on-click="cancel">Cancel</button>
-                    <button class="btn btn-primary" type="button" t-on-click="saveWallet"
-                            t-att-disabled="!(props.wallets and props.wallets.length)">
-                        Save
-                    </button>
-                </div>
-            </div>
-        </Dialog>
-    </t>
 </templates>

@@ -18,7 +18,7 @@ class Cursor(models.Model):
 
     def _journal_cursor(self, store, opening=False):
         store.ensure_one()
-        store._lock_stock_scope()
+        store._sales_ledger_lock()
         inventory = self.env['ab_sales_inventory']
         replica = inventory._offline_replica()
         if not inventory._offline_enabled() or not replica.active or store not in replica.allowed_sales_store_ids:
@@ -28,7 +28,8 @@ class Cursor(models.Model):
         cursor = Cursor._for_store(store)
         if cursor and cursor.cutoff:
             raise ValidationError(_('Resolve the pending legacy handover before starting the journal.'))
-        if not opening and not cursor.last_entry_serial and not cursor.pending_handover_id:
+        if (not opening and not cursor.last_entry_serial and not cursor.pending_handover_id
+                and 'ab_sales_native_payment' in self.env and 'ab_sales_native_cash_balance' in self.env):
             domain = fields.Domain('store_id', '=', store.id)
             if self.env['ab_sales_native_payment'].sudo().search_count(domain, limit=1) or self.env[
                 'ab_sales_native_cash_balance'
@@ -37,7 +38,7 @@ class Cursor(models.Model):
         if 'ab_sales_cash_drawer' in self.env and self.env['ab_sales_cash_drawer']._for_store(store):
             raise ValidationError(_('This store cannot switch handover workflows.'))
         if not cursor:
-            if not inventory._offline_client():
+            if not inventory._sales_stock_client():
                 raise ValidationError(_('Configure the Central connection first.'))
             cursor = Cursor.create(dict(store_id=store.id, destination=inventory._offline_destination()))
         cursor._lock()
@@ -82,7 +83,6 @@ class JournalSettlement(models.Model):
         document = return_header or sale
         sale.check_access('read')
         document.check_access('read')
-        cursor = self.env['ab_cashier_handover_cursor']._journal_cursor(store)
         document.lock_for_update(allow_referencing=True)
         document.invalidate_recordset()
         key = 'return_id' if return_header else 'sale_id'
@@ -90,23 +90,22 @@ class JournalSettlement(models.Model):
         existing = self.sudo().search([(key, '=', document.id), ('entry_type', '=', kind)], limit=1)
         if existing:
             return existing.id, False
+        cursor = self.env['ab_cashier_handover_cursor']._journal_cursor(store)
         if cursor.pending_handover_id:
             raise ValidationError(_('Complete the pending handover before posting another payment.'))
         if cursor.employee_id and cursor.employee_id != session.employee_id:
             raise AccessError(_('The drawer must be handed over by its current cashier.'))
-        if document.status != 'pending' or not sale.native_backend or not sale.native_submitted:
+        ready = (document.status == 'pending' and document.sync_state == 'received'
+                 if return_header else sale._can_settle_sales_stock())
+        if not ready or not sale.sales_stock_sale:
             raise ValidationError(_('Only submitted pending native documents can be settled.'))
         if return_header:
-            if not return_header.native_backend:
+            if not return_header.sales_stock_return:
                 raise ValidationError(_('This historical return cannot be refunded through the cashier journal.'))
-            if not return_header.native_posted:
-                raise ValidationError(_('Post the inventory return before issuing its refund.'))
             if return_header.origin_header_id != sale.id or return_header.store_id != store:
                 raise ValidationError(_('The refund and original invoice must belong to the same store.'))
-            if not sale.native_posted or sale.status != 'saved':
+            if sale.status != 'saved':
                 raise ValidationError(_('The original invoice must be settled before issuing a refund.'))
-        else:
-            sale._validate_native_approval()
         accounts = self.env['ab_sales_cashier_account']._operation_wallets(store, bool(return_header))
         rows = self.env.context.get('cashier_allocations')
         if not isinstance(rows, list) or len(rows) > 200:
@@ -123,7 +122,7 @@ class JournalSettlement(models.Model):
             if value <= 0 or row['wallet_id'] in values:
                 raise ValidationError(_('Invalid wallet allocation.'))
             values[row['wallet_id']] = value
-        due = amount(return_header.native_refund if return_header else sale.native_totals['total_bill_net'])
+        due = amount(document.sudo().sync_json['events'][0]['payload']['amount'])
         if sum(values.values()) != due:
             raise ValidationError(_('Wallet amounts must equal the bill total.'))
         h = cursor._entry(
@@ -137,17 +136,23 @@ class JournalSettlement(models.Model):
         )
         cursor._post(h, self.env.uid)
         cursor.employee_id = session.employee_id
-        document._native_settled()
+        # A validated journal entry may settle this document, but the cashier
+        # must still be unable to edit pending or saved invoices directly.
+        document = document.sudo()
+        if return_header:
+            document._sales_stock_refunded()
+        else:
+            document._sales_stock_settled()
         return h.id, True
 
 
 class Sale(models.Model):
     _inherit = 'ab_sales_header'
 
-    def action_cancel_native(self, reason):
+    def action_cancel_sales_stock(self):
         if self.env['ab_sales_cashier_header'].sudo().search_count([('sale_id', 'in', self.ids)], limit=1):
             raise ValidationError(_('A collected invoice cannot be cancelled. Use the return workflow.'))
-        return super().action_cancel_native(reason)
+        return super().action_cancel_sales_stock()
 
 
 class Wizard(models.Model):
