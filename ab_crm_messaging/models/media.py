@@ -277,18 +277,7 @@ class MessagingAPI(models.AbstractModel):
             ):
                 raise ValidationError(_('Invalid media.'))
             self.env['ab_crm_message_media'].sudo().create(
-                {
-                    'message_id': message.id,
-                    'branch_id': message.branch_id.id,
-                    'company_id': message.company_id.id,
-                    'name': metadata['name'],
-                    'kind': metadata['kind'],
-                    'mimetype': metadata['mimetype'],
-                    'size': metadata['size'],
-                    'duration': metadata.get('duration', 0),
-                    'provider_file_id': metadata['file_id'],
-                    'source_metadata': metadata,
-                }
+                {'message_id': message.id, 'name': metadata['name'], 'kind': metadata['kind'], 'mimetype': metadata['mimetype'], 'size': metadata['size'], 'duration': metadata.get('duration', 0), 'provider_file_id': metadata['file_id'], 'source_metadata': metadata}
             )
         return result
 
@@ -309,8 +298,7 @@ class MessagingAPI(models.AbstractModel):
         media = event.media_id or event.message_id.media_ids
         if (
             len(media) != 1
-            or media.company_id != account.company_id
-            or media.branch_id != account.branch_id
+            or media.message_id.conversation_id.channel_id != account.channel_id
         ):
             raise AccessError(_('Invalid media.'))
         media.lock_for_update()

@@ -98,8 +98,8 @@ class ServiceKeySetup(models.TransientModel):
 
     account_id = fields.Many2one('ab_crm_messaging_account', required=True, readonly=True)
     service_user_id = fields.Many2one(related='account_id.service_user_id', readonly=True)
-    company_id = fields.Many2one(related='account_id.company_id', readonly=True)
-    branch_id = fields.Many2one(related='account_id.branch_id', readonly=True)
+
+
     expires_at = fields.Datetime(string='Expires At', required=True,
                                  default=lambda self: fields.Datetime.now() + timedelta(days=90))
     generated_key = fields.Char(string='New Service Key', readonly=True, copy=False, groups='base.group_system')

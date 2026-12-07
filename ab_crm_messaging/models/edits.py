@@ -89,17 +89,7 @@ class MessagingAPI(models.AbstractModel):
             if existing.fingerprint != fingerprint:
                 raise ValidationError(_('An event identity cannot be reused with different content.'))
             return {'message_id': existing.message_id.id, 'media_required': bool(existing.media_id)}
-        messages = ledger.search([
-            ('account_id', '=', account.id),
-            ('event_key', 'not =like', 'reaction:%'),
-            ('edit_payload', '=', False),
-            ('message_id.conversation_id.channel_id', '=', account.channel_id.id),
-            ('message_id.conversation_id.external_key', '=', event['sender']),
-            ('message_id.branch_id', '=', account.branch_id.id),
-            ('message_id.company_id', '=', account.company_id.id),
-            ('message_id.direction', '=', 'in'),
-            ('message_id.provider_reference', '=', edit['reference']),
-        ], limit=2).message_id
+        messages = ledger.search([('account_id', '=', account.id), ('event_key', 'not =like', 'reaction:%'), ('edit_payload', '=', False), ('message_id.conversation_id.channel_id', '=', account.channel_id.id), ('message_id.conversation_id.external_key', '=', event['sender']), ('message_id.direction', '=', 'in'), ('message_id.provider_reference', '=', edit['reference'])], limit=2).message_id
         if len(messages) > 1:
             raise ValidationError(_('Invalid incoming messaging event.'))
         message = messages
@@ -116,13 +106,7 @@ class MessagingAPI(models.AbstractModel):
                     if not previous and len(original_media) == 1:
                         ledger.search([('account_id', '=', account.id), ('message_id', '=', message.id), ('media_id', '=', False), ('edit_payload', '=', False)]).write({'media_id': original_media.id})
                     if metadata:
-                        media = self.env['ab_crm_message_media'].sudo().with_context(clean_context).create({
-                            'message_id': message.id, 'branch_id': message.branch_id.id,
-                            'company_id': message.company_id.id, 'name': metadata['name'],
-                            'kind': metadata['kind'], 'mimetype': metadata['mimetype'],
-                            'size': metadata['size'], 'duration': metadata.get('duration', 0),
-                            'provider_file_id': metadata['file_id'],
-                        })
+                        media = self.env['ab_crm_message_media'].sudo().with_context(clean_context).create({'message_id': message.id, 'name': metadata['name'], 'kind': metadata['kind'], 'mimetype': metadata['mimetype'], 'size': metadata['size'], 'duration': metadata.get('duration', 0), 'provider_file_id': metadata['file_id']})
                     body = _('Unsupported attachment received. Staff review is required.') if event['unsupported'] else event['body']
                     if location:
                         location = dict(location, timestamp=fields.Datetime.to_string(edited_at))
@@ -139,11 +123,7 @@ class MessagingAPI(models.AbstractModel):
                                    media_id=media.id, source_digest=event['source_digest'])
                     history = history + [dict(content, actor=self.env.uid, received_at=fields.Datetime.to_string(fields.Datetime.now()))]
                     message.write({'body': body, 'provider_edit_content': content, 'provider_edit_history': history})
-            ledger.create({
-                'account_id': account.id, 'event_key': event['id'], 'fingerprint': fingerprint,
-                'provider_timestamp': edited_at, 'message_id': message.id, 'media_id': media.id,
-                'edit_payload': event, 'branch_id': account.branch_id.id, 'company_id': account.company_id.id,
-            })
+            ledger.create({'account_id': account.id, 'event_key': event['id'], 'fingerprint': fingerprint, 'provider_timestamp': edited_at, 'message_id': message.id, 'media_id': media.id, 'edit_payload': event})
         finally:
             _EDIT.reset(editing)
             _INTERNAL.reset(internal)

@@ -1242,3 +1242,32 @@ msgstr "https://channel.example.com"
 #: model:ir.ui.menu,name:ab_crm_messaging.menu_channel_list
 msgid "Channel list"
 msgstr "قائمة القنوات"
+
+#. module: ab_crm_messaging
+#: code:addons/ab_crm_messaging/models/messaging.py:0
+#. odoo-python
+msgid "Account and channel must have the same provider."
+msgstr "يجب أن يستخدم الحساب والقناة مزود الخدمة نفسه."
+
+#. module: ab_crm_messaging
+#: code:addons/ab_crm_messaging/models/messaging.py:0
+#. odoo-python
+msgid "Assign an authorized messaging service user."
+msgstr "عيّن مستخدم خدمة مراسلة مخولاً."
+
+#. module: ab_crm_messaging
+#: code:addons/ab_crm_messaging/models/messaging.py:0
+#. odoo-python
+msgid "The message must use the selected source account."
+msgstr "يجب أن تستخدم الرسالة حساب المصدر المحدد."
+
+#. module: ab_crm_messaging
+#: model_terms:ir.ui.view,arch_db:ab_crm_messaging.view_service_key_setup
+msgid ""
+"This additional key uses the service user's assigned messaging account "
+"permissions. Existing keys remain valid. Store the new key in the channel "
+"installer's protected configuration."
+msgstr ""
+"يستخدم هذا المفتاح الإضافي صلاحيات حساب المراسلة المعيّن لمستخدم الخدمة. تظل"
+" المفاتيح الحالية صالحة. احفظ المفتاح الجديد في إعدادات مُثبّت القناة "
+"المحمية."

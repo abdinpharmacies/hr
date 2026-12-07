@@ -7,8 +7,8 @@
         <field name="name"/>
         <field name="provider"/>
         <field name="channel_id"/>
-        <field name="branch_id"/>
-        <field name="company_id"/>
+
+
         <field name="enabled"/><field name="outgoing_enabled"/><field name="contact_automation"/>
       </list>
     </field>
@@ -25,8 +25,8 @@
             <field name="provider" readonly="id"/>
             <field name="provider_account" readonly="id"/>
             <field name="channel_id" readonly="id"/>
-            <field name="branch_id" readonly="id"/>
-            <field name="company_id" readonly="id"/>
+
+
 
 
             <field name="enabled"/><field name="outgoing_enabled"/><field name="contact_automation"/>
@@ -139,12 +139,12 @@
     <field name="model">ab_crm_service_key_setup</field>
     <field name="arch" type="xml">
       <form string="Service-to-Odoo Key">
-        <p>This additional key uses the service user's existing company and branch permissions. Existing keys remain valid. Store the new key in the channel installer's protected configuration.</p>
+        <p>This additional key uses the service user's assigned messaging account permissions. Existing keys remain valid. Store the new key in the channel installer's protected configuration.</p>
         <group>
           <field name="account_id"/>
           <field name="service_user_id"/>
-          <field name="company_id"/>
-          <field name="branch_id"/>
+
+
           <field name="expires_at" readonly="generated_key" groups="base.group_system"/>
           <field name="generated_key" password="1" widget="CopyClipboardChar" invisible="not generated_key"/>
         </group>

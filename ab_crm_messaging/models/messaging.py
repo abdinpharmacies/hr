@@ -33,10 +33,10 @@ class Account(models.Model):
     provider = fields.Selection([], required=True)
     provider_account = fields.Char(required=True)
     channel_id = fields.Many2one(
-        'ab_crm_channel', required=True, ondelete='restrict', check_company=True
+        'ab_crm_channel', required=True, ondelete='restrict'
     )
     service_user_id = fields.Many2one(
-        'res.users', required=True, ondelete='restrict', check_company=True
+        'res.users', required=True, ondelete='restrict'
     )
     active = fields.Boolean(default=True)
     enabled = fields.Boolean(string='Messaging Enabled', default=False)
@@ -55,25 +55,15 @@ class Account(models.Model):
         'UNIQUE(provider, provider_account)', 'Provider account must be unique.'
     )
 
-    @api.constrains(
-        'channel_id',
-        'branch_id',
-        'company_id',
-        'provider',
-        'service_user_id',
-        'enabled',
-        'legacy_worker_disabled',
-    )
+    @api.constrains('channel_id', 'provider', 'service_user_id', 'enabled', 'legacy_worker_disabled')
     def _check_mapping(self):
         for record in self:
             if (
-                record.channel_id.branch_id != record.branch_id
-                or record.channel_id.company_id != record.company_id
-                or record.channel_id.provider != record.provider
+                record.channel_id.provider != record.provider
             ):
                 raise ValidationError(
                     _(
-                        'Account and channel must have the same provider, branch and company.'
+                        'Account and channel must have the same provider.'
                     )
                 )
             user = record.service_user_id
@@ -83,11 +73,10 @@ class Account(models.Model):
                 or user.has_group('ab_crm_core.group_user')
                 or user.has_group('base.group_system')
                 or (record.enabled and not user.active)
-                or record.company_id not in user.company_ids
             ):
                 raise ValidationError(
                     _(
-                        'Assign a messaging service user authorized for this branch and company.'
+                        'Assign an authorized messaging service user.'
                     )
                 )
             if record.enabled and not record.legacy_worker_disabled:
@@ -271,20 +260,9 @@ class Message(models.Model):
             token = _MUTATION.set(True)
             try:
                 self.env['ab_crm_messaging_operation'].sudo().with_context(
-                    {}, allowed_company_ids=message.company_id.ids
+                    {}
                 ).create(
-                    {
-                        'account_id': account.id,
-                        'message_id': message.id,
-                        'body': message.body,
-                        'content': message._outgoing_extra(),
-                        'destination': message.conversation_id.external_key,
-                        'expires_at': deadline,
-                        'branch_id': message.branch_id.id,
-                        'company_id': message.company_id.id,
-                        'approved_by': self.env.uid,
-                        'approved_at': message.approved_at,
-                    }
+                    {'account_id': account.id, 'message_id': message.id, 'body': message.body, 'content': message._outgoing_extra(), 'destination': message.conversation_id.external_key, 'expires_at': deadline, 'approved_by': self.env.uid, 'approved_at': message.approved_at}
                 )
             finally:
                 _MUTATION.reset(token)
@@ -320,6 +298,12 @@ class Event(models.Model):
     _name = 'ab_crm_messaging_event'
     _inherit = 'ab_crm_messaging_ledger'
     _description = 'Incoming Messaging Event'
+
+    @api.constrains('account_id', 'message_id')
+    def _check_message_route(self):
+        for record in self:
+            if record.message_id and record.message_id.conversation_id.channel_id != record.account_id.channel_id:
+                raise ValidationError(_('The message must use the selected source account.'))
     _rec_name = 'event_key'
 
     account_id = fields.Many2one(
@@ -338,6 +322,12 @@ class Operation(models.Model):
     _name = 'ab_crm_messaging_operation'
     _inherit = 'ab_crm_messaging_ledger'
     _description = 'Outgoing Messaging Operation'
+
+    @api.constrains('account_id', 'message_id')
+    def _check_message_route(self):
+        for record in self:
+            if record.message_id and record.message_id.conversation_id.channel_id != record.account_id.channel_id:
+                raise ValidationError(_('The message must use the selected source account.'))
     _rec_name = 'token'
 
     account_id = fields.Many2one(
@@ -512,9 +502,6 @@ class MessagingAPI(models.AbstractModel):
             not account
             or account.service_user_id != user
             or account.provider_account != provider_account
-            or account.company_id not in self.env.companies
-            or account.company_id not in user.company_ids
-            or not account.branch_id.sudo().active
         ):
             raise AccessError(_('The messaging account is not authorized.'))
         try:
@@ -601,7 +588,6 @@ class MessagingAPI(models.AbstractModel):
             location['timestamp'] = fields.Datetime.to_string(timestamp)
         fingerprint = sha256(json.dumps(event, sort_keys=True).encode()).hexdigest()
         clean_context = {
-            'allowed_company_ids': account.company_id.ids,
             'lang': self.env.lang,
         }
         if 'edit' in event:
@@ -616,7 +602,7 @@ class MessagingAPI(models.AbstractModel):
                     _('An event identity cannot be reused with different content.')
                 )
             return {'message_id': existing.message_id.id}
-        scope = {'branch_id': account.branch_id.id, 'company_id': account.company_id.id}
+        scope = {}
         conversation = (
             self.env['ab_crm_conversation']
             .sudo()
@@ -637,12 +623,7 @@ class MessagingAPI(models.AbstractModel):
                     self.env['ab_crm_identity']
                     .sudo()
                     .search(
-                        [
-                            ('channel_id', '=', account.channel_id.id),
-                            ('external_key', '=', event['sender']),
-                            ('branch_id', '=', account.branch_id.id),
-                            ('company_id', '=', account.company_id.id),
-                        ],
+                        [('channel_id', '=', account.channel_id.id), ('external_key', '=', event['sender'])],
                         limit=1,
                     )
                 )

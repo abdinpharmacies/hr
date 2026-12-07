@@ -2,7 +2,7 @@
   <record id="rule_account_company" model="ir.rule">
     <field name="name">Messaging account: company</field>
     <field name="model_id" ref="model_ab_crm_messaging_account"/>
-    <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    <field name="active" eval="False"/><field name="domain_force">[]</field>
   </record>
   <record id="rule_account_branch" model="ir.rule">
     <field name="name">Messaging account: branch</field>
@@ -12,7 +12,7 @@
   <record id="rule_operation_company" model="ir.rule">
     <field name="name">Messaging operation: company</field>
     <field name="model_id" ref="model_ab_crm_messaging_operation"/>
-    <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    <field name="active" eval="False"/><field name="domain_force">[]</field>
   </record>
   <record id="rule_operation_branch" model="ir.rule">
     <field name="name">Messaging operation: branch</field>
@@ -22,7 +22,7 @@
   <record id="rule_event_company" model="ir.rule">
     <field name="name">Messaging event: company</field>
     <field name="model_id" ref="model_ab_crm_messaging_event"/>
-    <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    <field name="active" eval="False"/><field name="domain_force">[]</field>
   </record>
   <record id="rule_event_branch" model="ir.rule">
     <field name="name">Messaging event: branch</field>
@@ -59,11 +59,11 @@
     <field name="model_id" ref="ab_crm_core.model_ab_crm_message"/>
     <field name="domain_force">[('id', '=', False)] if user.has_group('ab_crm_messaging.group_service') else []</field>
   </record>
-<record id="media_company" model="ir.rule"><field name="name">Private media company</field><field name="model_id" ref="model_ab_crm_message_media"/><field name="domain_force">[('company_id', 'in', company_ids)]</field></record>
+<record id="media_company" model="ir.rule"><field name="name">Private media company</field><field name="model_id" ref="model_ab_crm_message_media"/><field name="active" eval="False"/><field name="domain_force">[]</field></record>
 <record id="media_branch" model="ir.rule"><field name="name">Private media branch</field><field name="model_id" ref="model_ab_crm_message_media"/><field name="domain_force">[('id', '=', False)] if user.has_group('ab_crm_messaging.group_service') else []</field></record>
     <record id="read_receipt_company_rule" model="ir.rule">
         <field name="name">Read receipt company isolation</field>
         <field name="model_id" ref="model_ab_crm_read_receipt"/>
-        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+        <field name="active" eval="False"/><field name="domain_force">[]</field>
     </record>
 </odoo>

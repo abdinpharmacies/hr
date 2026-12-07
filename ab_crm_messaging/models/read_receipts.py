@@ -58,7 +58,7 @@ class Conversation(models.Model):
         account = self.messaging_account_id
         if (account.provider != 'whatsapp' or not account.sudo().read_receipts_enabled
                 or account._queue_eligibility(self)[0]
-                or account.branch_id != self.branch_id or account.company_id != self.company_id):
+                or account.channel_id != self.channel_id):
             return
         event = self.env['ab_crm_messaging_event'].search([
             ('account_id', '=', account.id), ('message_id.conversation_id', '=', self.id),
@@ -79,11 +79,7 @@ class Conversation(models.Model):
         try:
             try:
                 with self.env.cr.savepoint():
-                    receipt = receipts.create({
-                        'account_id': account.id, 'message_id': event.message_id.id,
-                        'branch_id': self.branch_id.id, 'company_id': self.company_id.id,
-                        'employee_id': employee.id, 'actor_id': self.env.uid,
-                    })
+                    receipt = receipts.create({'account_id': account.id, 'message_id': event.message_id.id, 'employee_id': employee.id, 'actor_id': self.env.uid})
                     receipt.flush_recordset()
             except UniqueViolation as error:
                 if error.diag.constraint_name != 'ab_crm_read_receipt_message_unique':
@@ -139,7 +135,7 @@ class MessagingAPI(models.AbstractModel):
         receipt = self.env['ab_crm_read_receipt'].sudo().search([
             ('account_id', '=', account.id), ('token', '=', token),
         ], limit=1)
-        if not receipt or receipt.branch_id != account.branch_id or receipt.company_id != account.company_id:
+        if not receipt or receipt.message_id.conversation_id.channel_id != account.channel_id:
             raise AccessError(_('The messaging account is not authorized.'))
         receipt.lock_for_update()
         if status not in ('accepted', 'retry', 'rejected'):
