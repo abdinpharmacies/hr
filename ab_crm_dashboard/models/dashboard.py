@@ -19,7 +19,7 @@ class WebsiteOrder(models.Model):
     _inherit = 'ab_crm_website_order'
 
     dashboard_message_ids = fields.One2many('ab_crm_message', 'website_order_id', readonly=True)
-    _dashboard_received_idx = models.Index('(company_id, branch_id, create_date)')
+    _dashboard_received_idx = models.Index('(create_date)')
 
 
 class WebsiteSession(models.Model):
@@ -31,7 +31,7 @@ class WebsiteSession(models.Model):
 class Message(models.Model):
     _inherit = 'ab_crm_message'
 
-    _dashboard_received_idx = models.Index('(company_id, branch_id, create_date)')
+    _dashboard_received_idx = models.Index('(create_date)')
 
 
 class DashboardAPI(models.AbstractModel):
@@ -79,25 +79,19 @@ class DashboardAPI(models.AbstractModel):
                 raise ValueError()
         except (ValueError, TypeError, KeyError, pytz.UnknownTimeZoneError):
             raise ValidationError(self.env._('Choose a valid date range of at most 90 days.')) from None
-        company_id = self.env.company.id
-        branches = self.env['ab_crm_branch'].with_context(active_test=False).search([('company_id', '=', company_id)])
-        branch_id = filters.get('branch_id')
+        branches = []
         channel_id = filters.get('channel_id')
-        for value in (branch_id, channel_id):
+        for value in (channel_id,):
             if value is not None and value is not False and (type(value) is not int or value <= 0):
                 raise ValidationError(self.env._('Invalid dashboard filters.'))
-        if branch_id and branch_id not in branches.ids:
-            raise AccessError(self.env._('The selected company or branch is not allowed.'))
-        channels = self.env['ab_crm_channel'].with_context(active_test=False).search([
-            ('company_id', '=', company_id), ('branch_id', 'in', [branch_id] if branch_id else branches.ids)])
+        channels = self.env['ab_crm_channel'].with_context(active_test=False).search([])
         if channel_id and channel_id not in channels.ids:
             raise AccessError(self.env._('The selected channel is not allowed.'))
-        scope = [('company_id', '=', company_id), ('branch_id', 'in', [branch_id] if branch_id else branches.ids)]
+        scope = []
         lower = tz.localize(datetime.combine(day or start, time.min)).astimezone(pytz.UTC).replace(tzinfo=None)
         upper = tz.localize(datetime.combine((day or end) + timedelta(days=1), time.min)).astimezone(pytz.UTC).replace(tzinfo=None)
         dates = [('create_date', '>=', lower), ('create_date', '<', upper)]
-        normalized = dict(range=period, start=str(start), end=str(end), branch_id=branch_id or False,
-                          channel_id=channel_id or False, timezone=timezone, company_id=company_id)
+        normalized = dict(range=period, start=str(start), end=str(end), channel_id=channel_id or False, timezone=timezone)
         return scope, dates, channels, branches, normalized, provider
 
     def _domains(self, filters):
@@ -203,7 +197,6 @@ class DashboardAPI(models.AbstractModel):
             'filters': normalized, 'updated_at': fields.Datetime.to_string(fields.Datetime.now()),
             'metrics': metrics, 'days': [{'day': day, **values} for day, values in days.items()],
             'providers': [{'provider': key, 'count': value} for key, value in sorted(providers.items())],
-            'branches': [{'id': branch.id, 'name': branch.name} for branch in branches],
             'channels': [{'id': channel.id, 'name': channel.name} for channel in channels],
             'attention': self._details('failed', domains, targets, 0, 5)['rows'] + self._details('uncertain', domains, targets, 0, 5)['rows'],
             'orders': self._details('orders', domains, targets, 0, 5)['rows'],

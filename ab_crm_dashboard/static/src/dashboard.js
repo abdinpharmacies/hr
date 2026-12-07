@@ -76,7 +76,7 @@ export class Dashboard extends Component {
         this.labels = metricLabels();
         this.metricIcons = { active: "fa-comments", incoming: "fa-arrow-circle-down", outgoing: "fa-paper-plane",
             orders: "fa-shopping-bag", failed: "fa-exclamation-circle", uncertain: "fa-clock-o" };
-        this.state = useState({ filters: { range: "7", branch_id: false, channel_id: false }, data: null,
+        this.state = useState({ filters: { range: "7", channel_id: false }, data: null,
             loading: false, error: false, healthTesting: false, healthError: false });
         this.generation = 0;
         this.visible = () => { if (!document.hidden) this.refresh(); };
@@ -116,8 +116,7 @@ export class Dashboard extends Component {
     }
 
     changeFilter(name, event) {
-        this.state.filters[name] = ["branch_id", "channel_id"].includes(name) ? Number(event.target.value) || false : event.target.value;
-        if (name === "branch_id") this.state.filters.channel_id = false;
+        this.state.filters[name] = name === "channel_id" ? Number(event.target.value) || false : event.target.value;
         this.generation++;
         this.refresh();
     }
@@ -153,7 +152,7 @@ export class Dashboard extends Component {
         this.dialog.add(DashboardDetails, {
             metric, title: this.labels[metric],
             filters: { range: "custom", start: filters.start, end: filters.end,
-                branch_id: filters.branch_id, channel_id: filters.channel_id, ...extra },
+                channel_id: filters.channel_id, ...extra },
         });
     }
 

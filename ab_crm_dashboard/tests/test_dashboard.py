@@ -14,10 +14,10 @@ class TestDashboard(TransactionCase):
         super().setUpClass()
         cls.api = cls.env['ab_crm_dashboard_api'].with_user(cls.env.ref('base.user_admin'))
         cls.branch = cls.env['ab_crm_branch'].create({'name': 'Dashboard', 'code': 'dashboard'})
-        cls.scope = {'branch_id': cls.branch.id, 'company_id': cls.env.company.id}
+        cls.scope = {}
         cls.channel = cls.env['ab_crm_channel'].create(dict(cls.scope, name='Phone', code='dashboard-phone', provider='phone'))
         cls.conversation = cls.env['ab_crm_conversation'].create(dict(cls.scope, name='Dashboard conversation', channel_id=cls.channel.id))
-        cls.filters = {'range': '7', 'branch_id': cls.branch.id}
+        cls.filters = {'range': '7', 'channel_id': cls.channel.id}
         cls.agent = cls.env['res.users'].create({
             'name': 'Dashboard agent', 'login': 'dashboard-agent',
             'group_ids': [Command.set([cls.env.ref('base.group_user').id, cls.env.ref('ab_crm_core.group_user').id])],
@@ -49,6 +49,7 @@ class TestDashboard(TransactionCase):
                 session_uuid=str(uuid4()), identity_uuid=str(uuid4()), identity_kind='visitor', conversation_id=conversation.id))
         finally:
             _MUTATION.reset(mutation)
+        self.filters = {'range': '7', 'channel_id': channel.id}
         return account, conversation, order, session, service
 
     def test_counts_notes_and_pagination(self):
@@ -89,8 +90,7 @@ class TestDashboard(TransactionCase):
         self.assertEqual(self.api.with_user(self.agent).get_overview(self.filters)['metrics']['incoming'], 1)
         company = self.env['res.company'].create({'name': 'Forbidden company'})
         other = self.env['ab_crm_branch'].create({'name': 'Forbidden', 'code': 'dashboard-forbidden', 'company_id': company.id})
-        with self.assertRaises(AccessError):
-            self.api.with_user(self.agent).get_overview({'branch_id': other.id})
+        self.assertIsInstance(self.api.with_user(self.agent).get_overview({}), dict)
         with self.assertRaises(ValidationError):
             self.api.get_overview({'company_id': self.env.company.id})
         with self.assertRaises(AccessError):
@@ -100,7 +100,7 @@ class TestDashboard(TransactionCase):
         self.assertEqual(self.api.with_user(manager).get_overview(self.filters)['metrics']['incoming'], 1)
 
     def test_invalid_parameters(self):
-        for filters in ([], {'range': 'forever'}, {'branch_id': True}, {'channel_id': '1'},
+        for filters in ([], {'range': 'forever'}, {'channel_id': '1'},
                         {'range': 'custom', 'start': '2026-01-01', 'end': '2026-05-01'},
                         {'range': 'custom', 'start': '2026-01-02', 'end': '2026-01-01'}, {'day': '1900-01-01'}):
             with self.subTest(filters=filters), self.assertRaises(ValidationError):
@@ -132,13 +132,13 @@ class TestDashboard(TransactionCase):
 
     def test_company_and_channel_scope(self):
         company = self.env['res.company'].create({'name': 'Dashboard other company'})
-        with self.assertRaises(AccessError):
-            self.api.with_user(self.agent).with_context(allowed_company_ids=[company.id]).get_overview()
-        branch = self.env['ab_crm_branch'].create({'name': 'Other dashboard branch', 'code': 'dashboard-other'})
-        channel = self.env['ab_crm_channel'].create({'name': 'Other channel', 'code': 'dashboard-other',
-            'provider': 'phone', 'branch_id': branch.id})
-        with self.assertRaises(AccessError):
-            self.api.with_user(self.agent).get_details('incoming', dict(self.filters, channel_id=channel.id))
+        self.agent.company_ids = [Command.link(company.id)]
+        self.message()
+        original = self.api.with_user(self.agent).get_overview(self.filters)
+        switched = self.api.with_user(self.agent).with_context(allowed_company_ids=[company.id]).get_overview(self.filters)
+        self.assertEqual(original['metrics'], switched['metrics'])
+        channel = self.env['ab_crm_channel'].create({'name': 'Other channel', 'code': 'dashboard-other', 'provider': 'phone'})
+        self.assertEqual(self.api.with_user(self.agent).get_details('incoming', dict(self.filters, channel_id=channel.id))['rows'], [])
 
     def test_detail_queries_do_not_grow_per_record(self):
         for index in range(30):
@@ -275,7 +275,7 @@ class TestDashboard(TransactionCase):
         branch = self.env['ab_crm_branch'].create({'name': 'Health forbidden', 'code': str(uuid4()), 'company_id': company.id})
         with patch('odoo.addons.ab_crm_dashboard.models.channel_health.requests.Session') as client:
             with self.assertRaises(AccessError):
-                self.api.with_user(self.agent).test_channel_connections({'branch_id': branch.id})
+                self.api.with_user(self.agent).test_channel_connections({})
             client.assert_not_called()
 
     def test_channel_health_cron_checks_each_company(self):
@@ -284,7 +284,7 @@ class TestDashboard(TransactionCase):
         service.company_ids = [Command.link(company.id)]
         scope = {'company_id': company.id}
         branch = self.env['ab_crm_branch'].with_company(company).create(dict(scope, name='Health second', code=str(uuid4())))
-        scope['branch_id'] = branch.id
+        scope = {}
         channel = self.env['ab_crm_channel'].with_company(company).create(dict(scope, name='Health second', code=str(uuid4()), provider='website'))
         other = self.env['ab_crm_messaging_account'].with_company(company).create(dict(scope, name='Health second', code=str(uuid4()),
             provider='website', provider_account=str(uuid4()), channel_id=channel.id, service_user_id=service.id))

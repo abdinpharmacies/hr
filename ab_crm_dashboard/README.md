@@ -8,7 +8,7 @@ Odoo core modification. Existing Sales Chatter remains the conversation workspac
 
 The default range is seven calendar days including today, in the user's stored
 timezone. Today, 30 days and custom ranges of up to 90 days are supported.
-The active Odoo company and authorized branches bound every query. Archived
+CRM staff access and the selected source channel bound queries. Archived
 channels remain available so archiving does not remove historical activity.
 
 - Active chats: distinct non-website conversations, website orders and Support
@@ -35,7 +35,7 @@ users are rejected on both public RPCs. System administrators retain access when
 they carry only the legacy CRM service flag, matching Sales Chatter.
 Existing model ACLs and record rules apply to counts, choices and rows. Health
 results are read from a restricted cache only after scoping accounts to the
-current company and permitted branches/channels. Connection credentials and
+shared workspace and selected channels. Connection credentials and
 raw diagnostic responses are never returned to the browser.
 
 No employee PIN is required for reporting. Conversation links retain the existing
@@ -58,8 +58,7 @@ into the live callcenter DB.
 
 ## Channel connection health
 
-Overview displays one card per messaging account in the selected company,
-branch and channel scope, independent of the activity date range. Cards show
+Overview displays one card per messaging account in the selected source channel scope, independent of the activity date range. Cards show
 connection, sending, receiving, queued/in-progress operations and last-check time.
 The existing one-minute visible-page refresh reads cached health; the scheduled
 action performs authenticated diagnostics every 15 minutes even when the page

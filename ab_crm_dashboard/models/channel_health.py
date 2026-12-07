@@ -86,8 +86,7 @@ class MessagingAccount(models.Model):
         accounts = self.sudo().search([
             ('provider', 'in', ['telegram', 'whatsapp', 'website']),
         ])
-        for company in accounts.company_id:
-            accounts.filtered(lambda account: account.company_id == company).with_company(company)._refresh_dashboard_health()
+        accounts._refresh_dashboard_health()
 
 
 class DashboardAPI(models.AbstractModel):
@@ -122,7 +121,6 @@ class DashboardAPI(models.AbstractModel):
                 sending = 'attention'
             rows.append({
                 'id': account.id, 'name': account.name, 'provider': account.provider,
-                'branch': account.branch_id.name,
                 'connection': connection,
                 'sending': sending if enabled and account.outgoing_enabled else 'disabled',
                 'receiving': receiving if enabled else 'disabled',

@@ -15,7 +15,7 @@
                     <label>From<input type="date" class="form-control" t-att-value="state.filters.start" t-on-change="ev => this.changeFilter('start', ev)"/></label>
                     <label>To<input type="date" class="form-control" t-att-value="state.filters.end" t-on-change="ev => this.changeFilter('end', ev)"/></label>
                 </t>
-                <label>Branch<select class="form-select" t-att-value="state.filters.branch_id || ''" t-on-change="ev => this.changeFilter('branch_id', ev)"><option value="">All authorized branches</option><option t-foreach="state.data?.branches || []" t-as="branch" t-key="branch.id" t-att-value="branch.id" t-esc="branch.name"/></select></label>
+
                 <label>Channel<select class="form-select" t-att-value="state.filters.channel_id || ''" t-on-change="ev => this.changeFilter('channel_id', ev)"><option value="">All channels</option><option t-foreach="state.data?.channels || []" t-as="channel" t-key="channel.id" t-att-value="channel.id" t-esc="channel.name"/></select></label>
             </div>
             <div t-if="state.error" class="alert alert-warning" role="alert">Could not refresh the overview. Previous results may be out of date. <button class="btn btn-link" t-on-click="refresh" t-att-disabled="state.loading">Retry</button></div>
@@ -36,7 +36,7 @@
                     <p t-if="!state.data.channel_health?.accounts.length" class="text-muted">No messaging accounts in this selection.</p>
                     <div class="ab_dashboard_health_grid">
                         <article t-foreach="state.data.channel_health?.accounts || []" t-as="account" t-key="account.id" class="ab_dashboard_card ab_health_card" t-att-data-provider="account.provider">
-                            <span class="ab_health_icon" aria-hidden="true"><i t-att-class="'fa ' + (account.provider === 'telegram' ? 'fa-telegram' : account.provider === 'whatsapp' ? 'fa-whatsapp' : 'fa-globe')"/></span><h3 t-esc="account.name"/><p class="text-muted"><t t-esc="providerLabel(account.provider)"/> · <t t-esc="account.branch"/></p>
+                            <span class="ab_health_icon" aria-hidden="true"><i t-att-class="'fa ' + (account.provider === 'telegram' ? 'fa-telegram' : account.provider === 'whatsapp' ? 'fa-whatsapp' : 'fa-globe')"/></span><h3 t-esc="account.name"/><p class="text-muted"><t t-esc="providerLabel(account.provider)"/></p>
                             <dl>
                                 <dt>Connection</dt><dd><span t-att-class="'ab_health_status ab_health_' + account.connection" t-esc="healthLabel(account.connection)"/></dd>
                                 <dt>Sending</dt><dd><span t-att-class="'ab_health_status ab_health_' + account.sending" t-esc="healthLabel(account.sending)"/></dd>
