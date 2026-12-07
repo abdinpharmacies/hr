@@ -192,10 +192,7 @@ class StockCache(models.Model):
         settings = connection_parameters(self.env)
         if not settings['url'] or not settings['database']:
             return None
-        origin = self._sales_transport_origin(settings)
-        if not origin:
-            return None
-        return Json2Client(settings['url'], settings['database'], decrypt_secret(secret), origin)
+        return Json2Client(settings['url'], settings['database'], decrypt_secret(secret), self._sales_transport_origin())
 
     @api.model
     def _sales_stock_rpc(self, method, **payload):

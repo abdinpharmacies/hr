@@ -31,9 +31,7 @@ class OfflineInventory(models.Model):
     def _offline_enabled(self):
         return int(config.get('db_serial', 0) or 0) > 0
 
-    def _sales_transport_origin(self, settings):
-        if str(config.get('ab_sales_hdd_identity', '')).strip().lower() not in ('true', '1', 'yes'):
-            return settings['origin']
+    def _sales_transport_origin(self):
         try:
             serial = read_sales_disk_serial()
         except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
@@ -47,10 +45,7 @@ class OfflineInventory(models.Model):
         return 'hdd:' + serial
 
     def _sales_journal_origin(self):
-        origin = self._sales_transport_origin(connection_parameters(self.env))
-        if origin and origin.startswith('hdd:'):
-            return f'{self._offline_replica().db_serial}-{origin}'
-        return origin
+        return f'{self._offline_replica().db_serial}-{self._sales_transport_origin()}'
 
     def _offline_client(self):
         cfg = connection_parameters(self.env)
@@ -59,11 +54,11 @@ class OfflineInventory(models.Model):
         url = urlsplit(cfg['url'])
         if url.scheme not in ('https', 'http') or not url.hostname or url.username or url.password or url.query or url.fragment:
             raise ValidationError(_('Configure a valid Central URL.'))
-        return Json2Client(cfg['url'], cfg['database'], decrypt_secret(cfg['key']), self._sales_transport_origin(cfg))
+        return Json2Client(cfg['url'], cfg['database'], decrypt_secret(cfg['key']), self._sales_transport_origin())
 
     def _offline_destination(self):
         cfg = connection_parameters(self.env)
-        identity = self._sales_transport_origin(cfg)
+        identity = self._sales_transport_origin()
         return sha256(json.dumps([identity, cfg['url'], cfg['database'], self._offline_replica().db_serial]).encode()).hexdigest()
 
 class ReplicaScope(models.Model):

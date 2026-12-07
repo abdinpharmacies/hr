@@ -53,18 +53,20 @@ out of the POS Bills workflow, cashier queue, and stock delivery queue.
 
 ## Physical disk identity
 
-Leave the existing Odoo database UUID unchanged. For a Branch moving to a
-disk identity, first reconcile queued Sales, Transfers, and Cashier handovers
-and arrange the Central binding. Set `ab_sales_hdd_identity = True` in the
-Branch Odoo server configuration, including the queue service if it sends
-stock requests. Without this option, existing UUID bindings still work.
+Sales, Cashier, and Transfers use the Branch disk identity without a
+configuration switch. Leave the existing Odoo database UUID unchanged.
+Before restarting a Branch that uses a UUID-based binding, reconcile
+queued Sales, Transfers, and Cashier handovers and arrange the Central
+binding. A queued request keeps its original destination; it is not
+rewritten for the disk identity. Check that every Odoo process handling
+the same Branch database uses the intended replica serial.
 
 The first Sales use in a fresh Odoo process discovers the first internal disk
 with `lsblk`, like the sync uploader. A write-capable transaction refreshes
 `server_hdd_serial` for display; requests never trust the saved value from a
 database backup. If discovery fails, the disk-authenticated connection fails
-instead of falling back to a copied serial or UUID. Do not enable the option
-on a machine whose disk ordering or selected serial is not stable.
+instead of falling back to a copied serial or UUID. Do not start stock
+posting on a machine whose disk ordering or selected serial is not stable.
 
 Open POS to check stock status for the enrolled store. Central must allow
 one-time disk enrollment on an empty replica binding. If a disk is replaced,
