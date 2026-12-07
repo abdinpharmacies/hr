@@ -288,7 +288,7 @@ class BranchTransfer(models.Model):
         store, rights = self._transfer_scope(store_id, session_token)
         if not rights.get('dispatch'):
             raise AccessError(_('Transfer dispatch permission is required.'))
-        store = self._transfer_check_ledger(store)
+        store = self.env['ab_sales_inventory']._sales_stock_scope(store)
         if not isinstance(query, str) or len(query) > 120:
             raise ValidationError(_('Invalid product search.'))
         if not query.strip():
@@ -309,13 +309,23 @@ class BranchTransfer(models.Model):
         return {'rows': rows}
 
     @api.model
-    def _transfer_check_ledger(self, store, outgoing=True):
-        cache = self.env['ab_sales_inventory']
-        store = cache._sales_stock_scope(store)
-        cache._check_sales_stock_enabled(store)
-        if outgoing and store.sales_ledger_offline:
-            raise UserError(_('Disable offline sales for the sending store before enabling stock transfers.'))
-        return store
+    def _transfer_require_reconciled_sender(self, store):
+        # Called while holding the Branch ledger lock, before reserving stock.
+        # A previously reserved dispatch can always retry its original key.
+        at_store = fields.Domain('store_id', '=', store.id)
+        pending = at_store & fields.Domain('sync_state', 'in', ['queued', 'attention'])
+        sales = self.env['ab_sales_header'].sudo()
+        returns = self.env['ab_sales_return_header'].sudo()
+        headers = self.env['ab_inventory_header'].sudo()
+        if (
+            sales.search_count(pending & fields.Domain('sales_stock_sale', '=', True), limit=1)
+            or returns.search_count(pending & fields.Domain('sales_stock_return', '=', True), limit=1)
+            or headers.search_count(at_store & (
+                fields.Domain('sales_purchase_state', 'in', ['queued', 'attention'])
+                | fields.Domain('transfer_queued', '=', True)
+            ), limit=1)
+        ):
+            raise UserError(_('Synchronize or reconcile the sending store’s pending stock operations before dispatching.'))
 
     @api.model
     def create_transfer_draft(self, store_id, to, lines, description='', transport='delivery',
@@ -323,7 +333,7 @@ class BranchTransfer(models.Model):
         store, rights = self._transfer_scope(store_id, session_token)
         if not rights.get('dispatch'):
             raise AccessError(_('Transfer dispatch permission is required.'))
-        store = self._transfer_check_ledger(store)
+        store = self.env['ab_sales_inventory']._sales_stock_scope(store)
         if (not isinstance(description, str) or len(description) > 4000
                 or not isinstance(delivery_name, str) or len(delivery_name) > 256
                 or transport not in ('delivery', 'company_car', 'private_car')
@@ -482,7 +492,7 @@ class BranchTransfer(models.Model):
                       'receive': 'receive', 'discrepancy': 'receive', 'refresh': 'dispatch'}
         if action not in permission or not rights.get(permission[action]):
             raise AccessError(_('This transfer action is not permitted.'))
-        store = self._transfer_check_ledger(store, outgoing=action == 'dispatch')
+        store = self.env['ab_sales_inventory']._sales_stock_scope(store)
         key = _key(key)
         store._sales_ledger_lock()
         doc = self._transfer_doc(key)
@@ -503,6 +513,7 @@ class BranchTransfer(models.Model):
             if action == 'dispatch':
                 if doc.status != 'draft' or header:
                     raise UserError(_('Only a draft transfer can be dispatched.'))
+                self._transfer_require_reconciled_sender(store)
                 allowed = self._transfer_rpc('transfer_destinations', store)['rows']
                 if doc.to_store_id.code not in {row['code'] for row in allowed}:
                     raise AccessError(_('This transfer destination is not authorized.'))

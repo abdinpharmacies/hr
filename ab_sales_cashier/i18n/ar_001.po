@@ -2253,3 +2253,11 @@ msgstr "لا يمكن رد قيمة هذا المرتجع التاريخي من 
 #: code:addons/ab_sales_cashier/models/native_inventory.py:0
 msgid "The original invoice must be settled before issuing a refund."
 msgstr "يجب تسوية الفاتورة الأصلية قبل رد قيمتها."
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal.py:0
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.js:0
+msgid "No active cashier cash/wallet available"
+msgstr "لا يتوفر حساب نقدي أو محفظة نشطة لأمين الصندوق"

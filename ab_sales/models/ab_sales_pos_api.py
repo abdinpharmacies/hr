@@ -437,8 +437,7 @@ class AbSalesPosApi(models.TransientModel):
             "id": header.id, "status": header.status,
             "eplus_serial": header.eplus_serial, "message": header.push_message or "",
             "stock_sync_state": header.sync_state if header.sales_stock_sale else False,
-            "can_settle_offline": bool(header.status == "pending" and header.sales_offline_waiting
-                                       and header.store_id.sudo().sales_ledger_offline),
+            "can_settle_offline": bool(header.status == "pending" and header.sales_offline_waiting),
             "submission_in_progress": header.submission_phase != 'idle',
             "can_edit": header.status in ('prepending', 'rejected') and header.submission_phase == 'idle',
             "can_discard_draft": not header.line_ids and not header.eplus_serial

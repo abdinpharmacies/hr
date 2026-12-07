@@ -939,3 +939,11 @@ msgstr "رأس حركة المخزون"
 #: model:ir.model,name:ab_transfer.model_ab_sales_inventory
 msgid "ab_sales_inventory"
 msgstr "مخزون المبيعات"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid ""
+"Synchronize or reconcile the sending store’s pending stock operations before"
+" dispatching."
+msgstr "زامن أو طابق عمليات المخزون المعلقة في المخزن المرسل قبل الإرسال."

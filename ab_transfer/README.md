@@ -11,12 +11,15 @@ Give backend users **Transfer Reader**, **Stock Receiver**, or **Transfer
 Operator** as appropriate, and assign stores in their inventory settings.
 POS uses the existing employee transfer and purchase-receipt permissions.
 The current replica and the selected store must match Central enrollment.
-Dispatch requires an online-only, reconciled Sales ledger for the origin
-store and a valid Central batch mapping. Configure transfer routes on Central.
+Dispatch requires an online Central connection, no unresolved stock
+operations for the sending store, and valid Central batch mappings.
+Configure transfer routes on Central. Branch Sales can still use verified
+local stock during a later outage.
 
 1. Create a draft from an approved origin, destination, and batch.
-2. Dispatch it. The outgoing pieces are reserved and the destination sees an
-   incoming transfer without any sellable increase.
+2. Dispatch it. The outgoing pieces are reserved locally before Central
+   confirmation, so offline Sales cannot allocate them. The destination sees
+   an incoming transfer without any sellable increase.
 3. Confirm full receipt at the destination, or record a discrepancy without
    making the incoming pieces sellable.
 4. If the sending store instead cancels before receipt, the destination

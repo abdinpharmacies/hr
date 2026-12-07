@@ -17,8 +17,11 @@ class StockStore(models.Model):
     _inherit = 'ab_store'
 
     company_id = fields.Many2one('res.company', required=True, default=lambda self: self.env.company, index=True)
+    # Existing inherited views may still reference these during an upgrade.
+    # Stock posting does not use either value.
     sales_ledger_enabled = fields.Boolean(string='Sales Stock Ledger', groups='base.group_system', copy=False)
     sales_ledger_offline = fields.Boolean(string='Allow Offline Stock Posting', groups='base.group_system', copy=False)
+
     def _sales_ledger_lock(self):
         self.ensure_one()
         store = self.sudo()
@@ -30,13 +33,6 @@ class StockStore(models.Model):
             lock = headers.create(dict(store_id=store.id, header_ref=key, sales_operation_id=key))
         lock.lock_for_update()
         lock.sales_ledger_revision += 1
-
-    def _get_allowed_replication_override_write_fields(self, policy):
-        allowed = super()._get_allowed_replication_override_write_fields(policy)
-        if self.env.is_system():
-            return set(allowed) | {'sales_ledger_enabled', 'sales_ledger_offline'}
-        return allowed
-
 
 class StockSource(models.Model):
     _inherit = 'ab_product_source'
@@ -225,12 +221,7 @@ class StockCache(models.Model):
                 self.env.user.has_group('ab_sales.group_sales_stock_operator')
                 and store in self.env.user.inventory_store_ids)):
             raise AccessError(_('Sales stock posting is not allowed for this store.'))
-        self._check_sales_stock_enabled(record)
         return record
-
-    def _check_sales_stock_enabled(self, store):
-        if not store.sudo().sales_ledger_enabled:
-            raise UserError(_('Sales stock is not configured for this store.'))
 
     @api.model
     def _sales_local_sources(self, store, products):
@@ -283,7 +274,7 @@ class StockCache(models.Model):
 
     @api.model
     def _sales_batch_availability(self, store, products):
-        config = self._sales_stock_scope(store)
+        self._sales_stock_scope(store)
         codes = products.mapped('code')
         if not codes:
             return [], False
@@ -296,7 +287,7 @@ class StockCache(models.Model):
                 rows.extend(data['rows'])
             return rows, False
         except requests.RequestException as exc:
-            if not central_unreachable(exc) or not config.sales_ledger_offline:
+            if not central_unreachable(exc):
                 raise UserError(_('Central sales stock is unavailable or access was denied.')) from exc
             return self._sales_local_batches(store, products), True
 
@@ -436,8 +427,7 @@ class StockSale(models.Model):
     def _can_settle_sales_stock(self):
         self.ensure_one()
         return self.status == 'pending' and self.sales_stock_sale and (
-            self.sync_state == 'received' or
-            (self.sales_offline_waiting and self.store_id.sudo().sales_ledger_offline)
+            self.sync_state == 'received' or self.sales_offline_waiting
         )
 
     def _sales_stock_settled(self):
@@ -526,7 +516,7 @@ class StockSalePOS(models.TransientModel):
                 raise UserError(_('Central could not confirm the request. Refresh the pending receipts and try again.')) from exc
         # The public POS action already checked the employee's receipt approval
         # permission. Do not require a second receipt role on the Odoo login.
-        cache._check_sales_stock_enabled(cache._sales_stock_scope(store))
+        cache._sales_stock_scope(store)
         destination = cache._offline_destination()
         key, revision = values.get('receipt_key'), values.get('revision')
         if (not isinstance(key, str) or not key.isascii() or not key.isdigit() or len(key) > 10
@@ -615,13 +605,15 @@ class StockReturnLine(models.Model):
 class StockReturn(models.Model):
     _inherit = 'ab_sales_return_header'
 
+    # An existing inherited form can still refer to this while its parent
+    # is validated during an upgrade. It no longer gates the stock ledger.
     sales_ledger_return = fields.Boolean(compute='_compute_sales_ledger_return')
     sales_stock_return = fields.Boolean(compute='_compute_sales_stock_return', store=True, index=True)
 
     @api.depends('store_id')
     def _compute_sales_ledger_return(self):
         for record in self:
-            record.sales_ledger_return = bool(record.store_id.sudo().sales_ledger_enabled)
+            record.sales_ledger_return = bool(record.store_id)
 
     @api.depends('sync_json')
     def _compute_sales_stock_return(self):
@@ -693,9 +685,8 @@ class StockReturn(models.Model):
         original, data = self._sales_return_original()
         inventory = self.env['ab_sales_inventory']
         store = self.store_id
-        config = inventory._sales_stock_operator(store)
-        if not config.sales_ledger_offline:
-            inventory._sales_stock_batches(store, selected.product_id)
+        inventory._sales_stock_operator(store)
+        inventory._sales_stock_batches(store, selected.product_id)
         store._sales_ledger_lock()
         moves = self.env['ab_inventory'].sudo()
         issued = {(line, source.id): -qty for line, source, qty in moves._read_group([
@@ -765,9 +756,9 @@ class StockSaleUI(models.TransientModel):
         """Report the transport state, not whether the store may sell."""
         store = self.env['ab_store'].browse(int(store_id)).exists()
         inventory = self.env['ab_sales_inventory']
-        config = inventory._sales_stock_scope(store)
+        inventory._sales_stock_scope(store)
         result = {'branch': 'connected', 'central': 'unavailable',
-                  'ledger_enabled': bool(config.sales_ledger_enabled), 'offline_sales': False}
+                  'ledger_enabled': True, 'offline_sales': False}
         try:
             data = inventory._sales_stock_rpc('stock_status', store=store.code)
             if data.get('store') == store.code and data.get('state') == 'available':
@@ -784,8 +775,7 @@ class StockSaleUI(models.TransientModel):
             result['central'] = 'offline'
         except (requests.RequestException, UserError, ValueError):
             pass
-        result['offline_sales'] = bool(result['central'] == 'offline' and config.sales_ledger_enabled
-                                       and config.sales_ledger_offline)
+        result['offline_sales'] = result['central'] == 'offline'
         return result
 
     @api.model

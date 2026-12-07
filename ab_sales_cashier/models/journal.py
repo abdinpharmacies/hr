@@ -100,15 +100,9 @@ class Account(models.Model):
             & fields.Domain('allow_refund' if refund else 'allow_collection', '=', True)
         )
         if not accounts:
-            if not Account.search_count([], limit=1):
-                raise ValidationError(
-                    _(
-                        'No active wallets are available on this branch. Configure wallets on Central and run wallet replication.'
-                    )
-                )
-            if refund:
-                raise ValidationError(_('No wallet is available for this store for refunds.'))
-            raise ValidationError(_('No wallet is available for this store for collections.'))
+            if not refund or not Account.search_count([], limit=1):
+                raise ValidationError(_('No active cashier cash/wallet available'))
+            raise ValidationError(_('No wallet is available for this store for refunds.'))
         return accounts
 
 

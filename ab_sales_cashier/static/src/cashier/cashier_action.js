@@ -924,7 +924,10 @@ class AbSalesCashierAction extends Component {
             options = await this.orm.call("ab_sales_cashier_api", "cashier_wallet_options", [], {store_id:selectedStoreId,
                 document_type:snapshot.documentType, document_id:snapshot.id, session_token:this.state.sessionToken || false});
         } catch (err) { this.notification.add(this._rpcError(err, _t("Failed to load wallets.")), {type:"danger"}); return; }
-        if (!options.wallets.length) { this.notification.add(_t("No eligible wallets for this bill."), {type:"warning"}); return; }
+        if (!options.wallets?.length) {
+            this.notification.add(_t("No active cashier cash/wallet available"), {type: "danger"});
+            return;
+        }
         const allocations = await new Promise(resolve => this.dialog.add(AllocationDialog, {wallets:options.wallets,
             due:Math.abs(options.due), refund:snapshot.documentType === "return",
             number:String(snapshot.invoiceNumber || snapshot.id), finish:resolve}, {onClose:() => resolve(null)}));

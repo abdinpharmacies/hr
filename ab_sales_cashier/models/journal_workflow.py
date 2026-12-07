@@ -90,11 +90,6 @@ class JournalSettlement(models.Model):
         existing = self.sudo().search([(key, '=', document.id), ('entry_type', '=', kind)], limit=1)
         if existing:
             return existing.id, False
-        cursor = self.env['ab_cashier_handover_cursor']._journal_cursor(store)
-        if cursor.pending_handover_id:
-            raise ValidationError(_('Complete the pending handover before posting another payment.'))
-        if cursor.employee_id and cursor.employee_id != session.employee_id:
-            raise AccessError(_('The drawer must be handed over by its current cashier.'))
         ready = (document.status == 'pending' and document.sync_state == 'received'
                  if return_header else sale._can_settle_sales_stock())
         if not ready or not sale.sales_stock_sale:
@@ -107,6 +102,11 @@ class JournalSettlement(models.Model):
             if sale.status != 'saved':
                 raise ValidationError(_('The original invoice must be settled before issuing a refund.'))
         accounts = self.env['ab_sales_cashier_account']._operation_wallets(store, bool(return_header))
+        cursor = self.env['ab_cashier_handover_cursor']._journal_cursor(store)
+        if cursor.pending_handover_id:
+            raise ValidationError(_('Complete the pending handover before posting another payment.'))
+        if cursor.employee_id and cursor.employee_id != session.employee_id:
+            raise AccessError(_('The drawer must be handed over by its current cashier.'))
         rows = self.env.context.get('cashier_allocations')
         if not isinstance(rows, list) or len(rows) > 200:
             raise ValidationError(_('Enter the wallet allocation for this bill.'))

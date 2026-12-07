@@ -3338,9 +3338,7 @@ class AbSalesPosAction extends Component {
             return {label: _t("Branch disconnected · Central unknown"), css: "text-bg-danger"};
         }
         if (status.central === "online") {
-            return status.ledger_enabled
-                ? {label: _t("Central online"), css: "text-bg-success"}
-                : {label: _t("Central online · stock setup required"), css: "text-bg-warning"};
+            return {label: _t("Central online"), css: "text-bg-success"};
         }
         if (status.central === "offline") {
             return status.offline_sales

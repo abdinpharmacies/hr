@@ -27,12 +27,10 @@ class NativeCashier(models.TransientModel):
         self._stock_cashier_scope(store)
         return self.env['ab_sales_header'].search(
             fields.Domain('store_id', '=', store.id) & fields.Domain('sales_stock_sale', '=', True)
-            & self._settleable_sales_domain(store), order='id desc', limit=int(limit))
+            & self._settleable_sales_domain(), order='id desc', limit=int(limit))
 
-    def _settleable_sales_domain(self, store):
-        sync_domain = fields.Domain('sync_state', '=', 'received')
-        if store.sudo().sales_ledger_offline:
-            sync_domain |= fields.Domain('sales_offline_waiting', '=', True)
+    def _settleable_sales_domain(self):
+        sync_domain = fields.Domain('sync_state', '=', 'received') | fields.Domain('sales_offline_waiting', '=', True)
         return fields.Domain('status', '=', 'pending') & sync_domain
 
     @api.model
@@ -46,7 +44,7 @@ class NativeCashier(models.TransientModel):
         domain = (fields.Domain('id', '=', int(invoice_id)) & fields.Domain('store_id', '=', store.id)
                   & fields.Domain('sales_stock_sale', '=', True))
         if pending_only:
-            domain &= self._settleable_sales_domain(store)
+            domain &= self._settleable_sales_domain()
         return self.env['ab_sales_header'].search(domain, limit=1)
 
     @api.model

@@ -1,16 +1,16 @@
 # Branch sales stock ledger
 
-This is the only live Sales and Cashier workflow on `branch19`. The store's
-**Sales Stock Ledger** setting unlocks native posting after setup; turning it
-off does not switch to another system. Product search uses saved Branch stock.
-The all-store balances button still requires a live Central response.
+This is the only live Sales and Cashier workflow on `branch19`. Authorized,
+enrolled stores use the Sales stock ledger without store switches. Product
+search uses saved Branch stock. The all-store balances button still requires
+a live Central response.
 
 Branch `ab_sales` needs the canonical `ab_inventory` addon on its addons path.
 The Branch technical module `ab_sales_inventory` must not be installed. The
 stock cache model of that name still belongs to `ab_sales`.
 
-1. On Central, enroll the Branch replica with its existing database UUID and
-   the owner of a standard JSON-2 key. On Branch, configure the HTTPS URL,
+1. On Central, set up the Branch replica, allowed stores, and the owner of a
+   standard JSON-2 key. On Branch, configure the HTTPS URL,
    Central database and key. Assign the Branch operator to the store and to
    **Sales Stock Operator**. Central must grant the scoped credential
    **Sales Stock API Poster** before the first live sale.
@@ -21,15 +21,15 @@ stock cache model of that name still belongs to `ab_sales`.
    **Sales Reference Quantity per Piece**. Reconcile a signed, saved opening
    balance by store and batch. Do not copy Central database IDs into Branch
    relational fields or recreate old sales as stock movements.
-3. Enable **Sales Stock Ledger** only for the reconciled store. Test online
-   before enabling **Allow Offline Stock Posting**. Offline mode assumes the
-   Branch controls the stock it can allocate; do not let another workflow
-   issue the same stock independently.
+3. Verify the reconciled opening stock and mapping online before selling.
+   An empty ledger has no sellable stock. Offline mode assumes the Branch
+   controls the stock it can allocate; do not let another workflow issue
+   the same stock independently.
 
 POS commits the local stock movement and its event identity, then sends the
-sale to Central in the same submission. With offline stock posting enabled,
-Branch can use its verified local batches and collect payment during a Central
-outage. The existing stock cron replays the same sale and payment in order
+sale to Central in the same submission. During a Central outage, Branch can
+use its verified local batches and collect payment. The existing stock cron
+replays the same sale and payment in order
 when connectivity returns. A denial is not an outage. If the terminal cannot
 reach Branch Odoo, it can keep a draft but cannot post a stock movement.
 `Received` means Central confirmed the posting. Purchase receipt
@@ -38,8 +38,10 @@ confirms the existing pending receipt and its source is mapped. A failed
 mapping is left in **Needs Attention**, not silently restocked.
 
 Install the updated `ab_sales_cashier` to collect and refund stock-ledger
-documents. It posts the existing journal entry and updates the document in
-one transaction, with no additional stock movement. Transfer receiving
+documents. A cashier can open a bill without a wallet, but cannot save the
+payment until an eligible cash or wallet account is active. A successful
+payment records the journal entry and updates the document in one
+transaction, with no additional stock movement. Transfer receiving
 still depends on a separate transfer workflow. Historical return eligibility
 and inventory backfill are not enabled by this addon upgrade.
 
