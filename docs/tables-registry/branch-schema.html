@@ -1,9 +1,47 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Branch Odoo schema · Abdin documentation</title>
 <style>
 *{box-sizing:border-box}html{scroll-padding-top:20px}body{margin:0;color:#193337;background:#f6f8f6;font:15px/1.5 "Segoe UI",Arial,sans-serif;--ink:#123e42;--mint:#c9f2de;--line:#d6dfdb;--muted:#536c69}a{color:#116258;text-decoration-thickness:1px;text-underline-offset:.18em}button,select,input{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #d48a24;outline-offset:2px}code,.mono,.metric b{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}code{font-size:.88em;overflow-wrap:anywhere}button{border:0}.layout{min-height:100vh;display:grid;grid-template-columns:254px minmax(0,1fr)}aside{background:#143f42;color:#e9f7f1;padding:24px 15px;position:sticky;top:0;height:100dvh;overflow:auto;scrollbar-width:thin;scrollbar-color:#487273 transparent}.brand{display:flex;align-items:center;gap:10px;padding:0 10px 25px;font-weight:680;letter-spacing:-.02em;font-size:17px}.mark{width:30px;height:30px;display:grid;place-items:center;background:#c9f2de;border-radius:8px;color:#134344;font-weight:800}.navlink,.modlink{display:block;color:#e3f1eb;text-decoration:none;padding:8px 10px;border-radius:6px;font-size:14px}.navlink.sel,.modlink.sel,.modlink:hover,.navlink:hover{background:#28575a;color:white}.sidehead{border-top:1px solid #487071;margin:18px 5px 5px;padding:17px 5px 4px;color:#b6d6ce;font-size:12px;letter-spacing:.06em;font-weight:600}.modlink{font-family:ui-monospace,monospace;font-size:12px;overflow-wrap:anywhere}.child{padding-left:22px;color:#bfddd4}.page{min-width:0}.top{display:flex;gap:16px;justify-content:space-between;align-items:center;padding:15px clamp(16px,3.4vw,54px);background:white;border-bottom:1px solid var(--line)}.crumb{font-size:13px;color:var(--muted)}.top a{white-space:nowrap;font-size:13px;font-weight:600}.top a,nav a{text-decoration:none}.content{max-width:1580px;margin:auto;padding:32px clamp(16px,3.4vw,54px) 80px}h1,h2,h3,p{margin:0}h1{font-size:clamp(30px,4vw,49px);line-height:1.09;letter-spacing:-.048em;overflow-wrap:anywhere;color:#143d3d}h2{font-size:24px;letter-spacing:-.035em;line-height:1.23}h3{font-size:16px}.lead{margin-top:12px;color:#486361;max-width:80ch}.metrics{display:grid;grid-template-columns:repeat(3,1fr);margin:24px 0 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}.metric{padding:16px 20px;border-right:1px solid var(--line)}.metric:last-child{border:0}.metric b{font-size:clamp(23px,3vw,34px);display:block;letter-spacing:-.05em;color:#194b49}.metric span{color:#516b67;font-size:13px}.bar{margin:22px 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.search{display:flex;flex:1 1 260px;align-items:center;border:1px solid #b9cbc4;border-radius:8px;background:#fff;color:#53736d;padding:0 12px;gap:10px}.search input{width:100%;border:0;background:transparent;padding:11px 0;outline:none}.search:focus-within{outline:2px solid #469487}.bar select{background:white;border:1px solid #b9cbc4;border-radius:8px;color:#1b4542;padding:10px}.tabrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:18px 0 10px}.tab{border-radius:7px;padding:7px 14px;background:#ebf0ed;color:#45605e;font-weight:600}.tab.active{background:#174c4b;color:white}.pane,.info{background:white;border:1px solid var(--line);border-radius:12px;margin-top:12px;overflow:hidden}.info{padding:17px 20px}.info p+p,.info ul,.info details{margin-top:10px}.sec{margin:25px 0 8px;display:flex;align-items:center;gap:10px;justify-content:space-between}.hint{color:var(--muted);font-size:13px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;font-size:13px;text-align:left}th{background:#edf3ef;color:#4a635e;font-size:11px;letter-spacing:.045em;text-transform:uppercase;text-align:left}th,td{padding:10px 13px;vertical-align:top;border-bottom:1px solid #e3eae6}tr:last-child td{border:0}tbody tr:hover{background:#f7fbf8}td:first-child a{font-weight:600}.tag{white-space:nowrap;border-radius:5px;padding:2px 6px;font-size:11px;font-weight:650;background:#e4efe9;color:#24504b}.tag.c{background:#daeae9;color:#154d4b}.tag.b{background:#e8e9f8;color:#4b4571}.tag.diff{background:#faedd5;color:#755215}.stack{display:grid;gap:6px}.src{font:12px/1.48 ui-monospace,monospace;overflow-wrap:anywhere;color:#3e605b}.entry{border-bottom:1px solid var(--line);background:white}.entry:last-child{border:0}.entry>summary{display:flex;flex-wrap:wrap;gap:10px;align-items:center;cursor:pointer;padding:11px 16px}.entry>summary:before{content:'▸';color:#568477}.entry[open]>summary:before{content:'▾'}.entry>summary code{font-weight:700}.right{margin-left:auto}.detail{padding:0 16px 15px}.detail .info{background:#f8fbf9}.meta{display:grid;grid-template-columns:minmax(85px,115px) minmax(0,1fr);gap:6px 10px;margin:8px 0;font-size:13px}.meta dt{color:#536b68}.meta dd{margin:0;overflow-wrap:anywhere}.pilllink{display:inline-block;margin:2px 7px 2px 0}.jump{font-size:12px}.selected{box-shadow:inset 4px 0 #398b6d}.navbtn,.close,.shade{display:none}.skip{position:absolute;left:-999px}.skip:focus{left:8px;top:8px;z-index:8;background:white;padding:10px}.empty{padding:22px;color:#53736d}.pag{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:10px}.pag button,.smallbtn{background:white;border:1px solid #cbd9d1;padding:5px 10px;border-radius:6px;color:#154e48}.pag button:disabled{opacity:.45;cursor:default}.dates{font-size:12px;color:#55716b}.foot{font-size:12px;color:#55716b;margin-top:25px}.tight{margin-top:6px}.wrap{overflow-wrap:anywhere}summary{cursor:pointer}
+.group-toggle,.model-toggle{background:transparent;color:inherit;border-radius:5px}.group-toggle{display:flex;align-items:center;gap:8px;width:100%;padding:4px 0;font:inherit;letter-spacing:inherit;text-align:left}.module-row{display:flex;align-items:center}.module-row>.modlink{flex:1;min-width:0}.model-toggle{flex:0 0 32px;min-height:32px;color:#c5e6dc}.model-toggle:hover,.group-toggle:hover{background:#28575a;color:white}.group-toggle::before,.model-toggle::before{content:'';display:inline-block;width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}#nav button[aria-expanded=true]::before{transform:rotate(45deg)}#nav .child{margin-left:11px;border-left:1px solid #497072}
 @media(max-width:850px){.layout{grid-template-columns:1fr}aside{position:fixed;left:0;top:0;bottom:0;z-index:5;width:min(310px,87vw);visibility:hidden;transform:translateX(-102%)}body.open aside{visibility:visible;transform:none}.shade{position:fixed;inset:0;z-index:4;background:#102b3080}body.open .shade{display:block}.navbtn,.close{display:inline-flex;align-items:center;background:#e6f0ea;color:#194d49;border-radius:6px;padding:5px 10px}.close{margin-left:auto}.navbtn{white-space:nowrap}.top{padding:12px 16px;gap:8px}.content{padding-top:24px}.metric{padding:12px}.crumb{margin-right:auto}.brand{padding:0 2px 18px}}
 @media(max-width:520px){.crumb{font-size:12px}.top a{font-size:12px}.bar{gap:7px}.bar select{width:100%}.metric{padding:9px 8px}.metric span{font-size:11px}.info{padding:13px}.detail,.entry>summary{padding-left:11px;padding-right:11px}th,td{padding:9px 10px}.scroll table{min-width:540px}.sec{align-items:baseline}h2{font-size:21px}.right{margin-left:0}}
 @media print{aside,.top,.bar,.pag,.shade,.tabrow{display:none!important}.layout{display:block}.content{padding:0}.pane,.info{break-inside:avoid}.scroll{overflow:visible}}
+body {
+  --ink: #322c5a;
+  --mint: #e4def7;
+  --line: #dcd8e8;
+  --muted: #625c72;
+  background: #f7f6fb;
+  color: #302d40;
+}
+aside {
+  background: #30294e;
+  color: #f7f4ff;
+  scrollbar-color: #776c96 transparent;
+}
+.mark, .navbtn, .close {
+  background: var(--mint);
+  color: var(--ink);
+}
+.navlink, .modlink { color: #f2effa; }
+.navlink.sel, .modlink.sel, .modlink:hover, .navlink:hover,
+.model-toggle:hover, .group-toggle:hover { background: #51446e; }
+.sidehead { border-color: #645977; color: #e0d7ef; }
+.model-toggle, .child { color: #d9cdef; }
+#nav .child { border-color: #6c5e84; }
+h1, .metric b { color: var(--ink); }
+.lead, .metric span, .src, .meta dt, .dates, .foot, .empty { color: var(--muted); }
+a { color: #58418b; }
+.search, .bar select, .pag button, .smallbtn { color: #463a63; border-color: #c7bed8; }
+.search:focus-within { outline-color: #7963a8; }
+.tab, th { background: #eeeaf6; color: #544663; }
+.tab.active { background: #4b3a70; color: white; }
+th, td { border-color: #e7e3ef; }
+tbody tr:hover, .detail .info { background: #f8f6fc; }
+.tag, .tag.b { background: #e8dff6; color: #51386e; }
+.entry>summary:before, .entry[open]>summary:before { color: #756097; }
+.selected { box-shadow: inset 4px 0 #7e60ad; }
+.shade { background: #21193180; }
+
 </style></head><body><a class="skip" href="#main" id="skip">Skip to reference</a><div class="layout">
 <aside id="side" aria-label="Schema navigation"><div class="brand"><span class="mark" aria-hidden="true">A</span> Abdin documentation<button class="close" aria-label="Close navigation">×</button></div><nav id="nav"></nav></aside>
 <button class="shade" aria-label="Close navigation"></button><div class="page"><header class="top"><button class="navbtn" aria-controls="side" aria-expanded="false">☰ Menu</button><span class="crumb">Documentation &nbsp; / &nbsp; Data architecture</span><a href="branch-schema.md" download>Markdown edition ↓</a></header>
@@ -12,7 +50,13 @@
 'use strict';
 const D=JSON.parse(document.querySelector('#data').textContent), METHODS=["Collected from each deployed Odoo registry, installed-module and field metadata, PostgreSQL catalogs, and the Python classes loaded on that host. Sources use deployed paths relative to /opt/odoo19. The revisions identify custom addons; server/ paths refer to the framework files loaded on the same host. No business rows were sampled.", "Field contributions are listed from base declaration through extensions, including inherited mixins. Lines identify field assignments or the enclosing class for generated fields. Unresolved declaration locations are marked. Model extensions include classes that add behavior without defining a field.", "A database object can be a model table, a relation table, a SQL view, or a support object. Physical presence alone does not establish ownership or active use. A metadata-only model is absent from the live registry. SQL-only columns appear in the physical dictionary. PostgreSQL system schemas, sequences and indexes are outside the table inventory.", "This database retains metadata for ab_odoo_sync_upload_source without a runtime model."], names={c:'Central',b:'Branch',cb:'Both'}, maps={module:'modules',model:'models',table:'tables'}, $=s=>document.querySelector(s), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), cd=x=>'<code>'+esc(x)+'</code>', num=x=>x.toLocaleString('en-US');
 const href=(k,n='',f='')=>'#'+k+(n?'/'+encodeURIComponent(n):'')+(f?'/'+encodeURIComponent(f):''),link=(k,n,f='',label='')=>'<a href="'+href(k,n,f)+'">'+(label?esc(label):cd(f||n))+'</a>',tag=s=>'<span class="tag '+s+'">'+(names[s]||'Differs')+'</span>',scope=$('#scope'),q=$('#q');
-const tbl=(heads,rows)=>'<div class="pane scroll"><table><thead><tr>'+heads.map(x=>'<th scope="col">'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>',section=(s,r='')=>'<div class="sec"><h2>'+esc(s)+'</h2>'+r+'</div>',info=s=>'<div class="info">'+s+'</div>',note=s=>'<p class="hint">'+esc(s)+'</p>',empty=s=>'<p class="empty">'+esc(s)+'</p>',keys=Object.keys;
+function tbl(heads,rows){
+ const columns=heads.map((label,i)=>({label,i})).filter(({label})=>label!=='Deployment'||Object.keys(D.sites).length>1);
+ const header=columns.map(({label})=>'<th scope="col">'+esc(label)+'</th>').join('');
+ const body=rows.map(row=>'<tr>'+columns.map(({i})=>'<td>'+row[i]+'</td>').join('')+'</tr>').join('');
+ return '<div class="pane scroll"><table><thead><tr>'+header+'</tr></thead><tbody>'+body+'</tbody></table></div>';
+}
+const section=(s,r='')=>'<div class="sec"><h2>'+esc(s)+'</h2>'+r+'</div>',info=s=>'<div class="info">'+s+'</div>',note=s=>'<p class="hint">'+esc(s)+'</p>',empty=s=>'<p class="empty">'+esc(s)+'</p>',keys=Object.keys;
 let route=[],page=0,tab='module',prevHash='',focusF='',currentRows=[],searchRows=[];
 const stable=v=>JSON.stringify(v,(k,a)=>k==='summary'?undefined:typeof a==='string'?a.replace(/\.py:\d+/g,'.py'):a),diff=v=>!v.c||!v.b||stable(v.c)!==stable(v.b), presence=v=>v.c&&v.b?'cb':v.c?'c':'b',ok=(v,d=diff(v))=>scope.value==='all'||(scope.value==='diff'?d:scope.value==='both'?!!v.c&&!!v.b:!!v[scope.value]),vars=v=>{
  let s=scope.value;if((s==='c'||s==='b')&&v[s])return [[s,v[s]]];if(v.c&&v.b&&JSON.stringify(v.c)===JSON.stringify(v.b))return [['cb',v.c]];return Object.entries(v)};
@@ -32,17 +76,49 @@ function moduleGroups(){
   return [origin,modules];
  }).filter(([,modules])=>modules.length);
 }
+const groupId=origin=>'nav-group-'+origin.toLowerCase().replaceAll(' ','-');
+const expanded=new Set([groupId('Custom addons')]);
+let sidebarRoute;
+function toggleButton(id,css,label,text=''){
+ return '<button type="button" class="'+css+'" aria-label="'+esc(label)+'" aria-controls="'+esc(id)+'" aria-expanded="'+expanded.has(id)+'">'+text+'</button>';
+}
 function navModule([m,e]){
- const [k,n]=route;
- const active=k==='module'&&n===m||k==='model'&&Object.values(D.models[n]?.v||{}).some(x=>x.owner===m);
- const children=active?Object.entries(e.members||{}).sort().filter(([model,roles])=>Object.values(roles).includes('Defines')&&ok(D.models[model].v,D.models[model].changed)):[];
- return '<a class="modlink '+(active?'sel':'')+'" href="'+href('module',m)+'">'+esc(m)+'</a>'+children.map(([model])=>'<a class="modlink child '+(k==='model'&&n===model?'sel':'')+'" href="'+href('model',model)+'">'+esc(model)+'</a>').join('');
+ const [kind,name]=route;
+ const current=kind==='module'&&name===m;
+ const id='nav-models-'+m;
+ const children=Object.keys(e.members||{}).sort().filter(model=>ok(D.models[model].v,D.models[model].changed));
+ const moduleLink='<a class="modlink'+(current?' sel':'')+'" href="'+href('module',m)+'">'+esc(m)+'</a>';
+ if(!children.length)return moduleLink;
+ const models=children.map(model=>'<a class="modlink child'+(kind==='model'&&name===model?' sel':'')+'" href="'+href('model',model)+'">'+esc(model)+'</a>').join('');
+ return '<div class="module-row">'+moduleLink+toggleButton(id,'model-toggle','Models for '+m)+'</div><div id="'+esc(id)+'"'+(expanded.has(id)?'':' hidden')+'>'+models+'</div>';
 }
 function nav(){
- const k=route[0];
+ const [kind,name]=route;
  const pages=[['overview','Overview'],['modules','Module index'],['models','Model index'],['tables','Tables & views'],['notes','Reading the reference']];
- $('#nav').innerHTML=pages.map(([p,t])=>'<a class="navlink '+(k===p?'sel':'')+'" href="#'+p+'">'+t+'</a>').join('')+moduleGroups().map(([origin,entries])=>'<section aria-label="'+esc(origin)+'"><h2 class="sidehead">'+esc(origin)+' ('+entries.length+')</h2>'+entries.map(navModule).join('')+'</section>').join('');
+ const groups=moduleGroups().sort(([a],[b])=>Number(b==='Custom addons')-Number(a==='Custom addons'));
+ if(sidebarRoute!==location.hash){
+  sidebarRoute=location.hash;
+  const owners=kind==='model'?Object.values(D.models[name]?.v||{}).map(v=>v.owner):kind==='module'?[name]:[];
+  for(const [origin,entries] of groups){
+   for(const [module] of entries){
+    if(owners.includes(module)){expanded.add(groupId(origin));expanded.add('nav-models-'+module)}
+   }
+  }
+ }
+ const links=pages.map(([p,t])=>'<a class="navlink '+(kind===p?'sel':'')+'" href="#'+p+'">'+t+'</a>').join('');
+ $('#nav').innerHTML=links+groups.map(([origin,entries])=>{
+  const id=groupId(origin),label=origin+' ('+entries.length+')';
+  return '<section aria-label="'+esc(origin)+'"><h2 class="sidehead">'+toggleButton(id,'group-toggle',origin,esc(label))+'</h2><div id="'+id+'"'+(expanded.has(id)?'':' hidden')+'>'+entries.map(navModule).join('')+'</div></section>';
+ }).join('');
 }
+$('#nav').addEventListener('click',event=>{
+ const button=event.target.closest('button[aria-controls]');
+ if(!button)return;
+ const id=button.getAttribute('aria-controls'),open=!expanded.has(id);
+ if(open)expanded.add(id);else expanded.delete(id);
+ button.setAttribute('aria-expanded',String(open));
+ document.getElementById(id).hidden=!open;
+});
 function banner(title,sub,extra=''){$('#heading').innerHTML='<h1>'+esc(title)+'</h1>'+(sub?'<p class="lead">'+esc(sub)+'</p>':'')+extra}
 function pageRows(rows,render){let pages=Math.max(1,Math.ceil(rows.length/40));page=Math.min(page,pages-1);let start=page*40;return (rows.length?render(rows.slice(start,start+40)):empty('No entries match this selection.'))+(rows.length>40?'<div class="pag"><button data-pg="-1" '+(!page?'disabled':'')+'>Previous</button><span class="hint">'+(start+1)+'–'+Math.min(start+40,rows.length)+' of '+num(rows.length)+'</span><button data-pg="1" '+(page+1===pages?'disabled':'')+'>Next</button></div>':'')}
 function indexTable(k,entries){
@@ -88,6 +164,6 @@ function render(){
 }
 document.addEventListener('click',ev=>{let t=ev.target.closest('a,button');if(!t)return;if(t.dataset.pg){page+=Number(t.dataset.pg);render()}if(t.dataset.tab){tab=t.dataset.tab;page=0;render()}if(t.tagName==='A'&&t.hash&&t.id!=='skip'){q.value='';if(document.body.classList.contains('open'))goMenu(false);if(t.hash===location.hash){render();focusTarget()}}});
 function focusTarget(){let [k,n,f]=route;if(!f)return;if(k==='model'){let el=document.getElementById('current-'+f);if(el){el.open=true;el.scrollIntoView({block:'center'})}}if(k==='table'){let row=[...document.querySelectorAll('#body tbody tr')].find(r=>r.cells[0].textContent===f);if(row){row.classList.add('selected');row.scrollIntoView({block:'center'})}}}
-window.onhashchange=()=>{page=0;q.value='';render();window.scrollTo(0,0);focusTarget()};q.oninput=()=>{page=0;render()};scope.onchange=()=>{page=0;render();focusTarget()};document.onkeydown=e=>{if(e.key==='/'&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();q.focus()}if(e.key==='Escape'&&document.body.classList.contains('open'))goMenu(false);if(e.key==='Tab'&&document.body.classList.contains('open')){let f=$('#side').querySelectorAll('button,a');if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&document.activeElement===f[f.length-1]){e.preventDefault();f[0].focus()}}};
+window.onhashchange=()=>{page=0;q.value='';render();window.scrollTo(0,0);focusTarget()};q.oninput=()=>{page=0;render()};scope.onchange=()=>{page=0;render();focusTarget()};document.onkeydown=e=>{if(e.key==='/'&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName)){e.preventDefault();q.focus()}if(e.key==='Escape'&&document.body.classList.contains('open'))goMenu(false);if(e.key==='Tab'&&document.body.classList.contains('open')){let f=Array.from($('#side').querySelectorAll('button,a')).filter(el=>el.getClientRects().length);if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&document.activeElement===f[f.length-1]){e.preventDefault();f[0].focus()}}};
 $('#skip').onclick=e=>{e.preventDefault();$('#main').focus()};render();focusTarget();
 </script></body></html>
