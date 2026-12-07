@@ -12,8 +12,6 @@ other_store=env['ab_store'].with_context(install_mode=True).create({'name':'HTTP
 other_replica=env['ab_replica_db'].create({'name':'HTTP other '+suffix,'allowed_sales_store_ids':[(6,0,other_store.ids)],'default_sales_store_id':other_store.id})
 origin=str(uuid4())
 other_origin=str(uuid4())
-if 'inventory_store_ids' in user._fields:
- user.write({'inventory_store_ids':[(6,0,(store|other_store).ids)]})
 key=env['res.users.apikeys'].with_user(user).sudo()._generate('rpc','Central HTTP fixture '+suffix,fields.Datetime.add(fields.Datetime.now(),days=1))
 config={'key':key,'origin':origin,'url':'http://127.0.0.1:5069','database':env.cr.dbname,'replica_serial':replica.db_serial,'user_id':user.id,'login':user.login,'other_origin':other_origin,'other_replica_serial':other_replica.db_serial,'store_code':store.code,'other_store_code':other_store.code}
 p=Path('/tmp/api-cycle-work/connection.json');p.write_text(json.dumps(config));p.chmod(0o600)

@@ -22,7 +22,6 @@ stores = env['ab_store'].with_context(install_mode=True).create([
     {'name': 'Shared key A ' + suffix, 'code': 'A' + suffix},
     {'name': 'Shared key B ' + suffix, 'code': 'B' + suffix},
 ])
-user.write({'inventory_store_ids': [fields.Command.link(store.id) for store in stores]})
 replicas = env['ab_replica_db'].create([
     {'name': 'Shared key ' + store.code, 'allowed_sales_store_ids': [fields.Command.set(store.ids)]}
     for store in stores

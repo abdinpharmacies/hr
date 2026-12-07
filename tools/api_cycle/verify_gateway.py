@@ -18,7 +18,6 @@ suffix=uuid4().hex[:8]
 user=env.ref('ab_central_sync.user_gateway_service')
 assert user.has_group('ab_central_sync.group_inventory_writer')
 store=env['ab_store'].with_context(install_mode=True).create({'name':'API Store '+suffix,'code':'API'+suffix})
-user.write({'inventory_store_ids':[(4,store.id)]})
 replica=env['ab_replica_db'].create({'name':'API Replica '+suffix,'allowed_sales_store_ids':[(6,0,store.ids)],'default_sales_store_id':store.id})
 origin=str(uuid4())
 key_name='Central API test '+suffix
