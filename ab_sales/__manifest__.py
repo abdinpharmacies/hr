@@ -1,13 +1,13 @@
 {
     "name": "Branch Sales Receiver",
     "summary": "Receive branch invoices and returns on Central",
-    "version": "19.0.4.1.1",
+    "version": "19.0.5.0.1",
     "license": "LGPL-3",
     "category": "AbdinSupplyChain",
     "author": "Abdin Pharmacies",
     "developer": "emadco88",
     "application": True,
-    "depends": ["ab_central_sync", "ab_customer", "ab_product", "ab_store", "ab_promo_program"],
+    "depends": ["ab_inventory", "ab_purchase", "ab_customer", "ab_product", "ab_store", "ab_promo_program"],
     "excludes": [
         "ab_branch_api",
         "ab_central_sync_native",

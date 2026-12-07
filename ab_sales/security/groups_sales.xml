@@ -24,6 +24,16 @@
             <field name="privilege_id" ref="privilege_ab_sales"/>
             <field name="implied_ids" eval="[Command.link(ref('group_sales_receiver_reader'))]"/>
         </record>
+        <record id="group_sales_stock_api_reader" model="res.groups">
+            <field name="name">Sales Stock API Reader</field>
+            <field name="privilege_id" ref="privilege_ab_sales"/>
+            <field name="implied_ids" eval="[Command.link(ref('base.group_user')), Command.link(ref('ab_inventory.group_inventory_user'))]"/>
+        </record>
+        <record id="group_sales_stock_api_poster" model="res.groups">
+            <field name="name">Sales Stock API Poster</field>
+            <field name="privilege_id" ref="privilege_ab_sales"/>
+            <field name="implied_ids" eval="[Command.link(ref('group_sales_stock_api_reader'))]"/>
+        </record>
         <record id="base.group_system" model="res.groups">
             <field name="implied_ids" eval="[Command.link(ref('group_ab_sales_manager'))]"/>
         </record>
