@@ -39,7 +39,9 @@ class HandoverController(http.Controller):
                 store = stores.filtered(lambda s: s.code == body.get('store'))
                 if len(store) != 1:
                     raise AccessError('forbidden')
-                binding = SimpleNamespace(replica_id=replica, origin=replica.sales_origin, user_id=env.user)
+                binding = SimpleNamespace(
+                    replica_id=replica, origin=replica._sales_journal_origin(), user_id=env.user,
+                )
                 result = env['ab_sales_cashier_header'].sudo()._receive_summary(binding, store, body)
             return request.make_json_response(result)
         except AccessError:

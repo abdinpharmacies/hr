@@ -2,46 +2,26 @@
     <record id="rule_ab_sales_shift_header_scope" model="ir.rule">
         <field name="name">Treasury store and company</field>
         <field name="model_id" ref="model_ab_sales_shift_header"/>
-        <field name="domain_force">[('company_id','in',company_ids)] if user.has_group('base.group_system') else [('company_id','in',company_ids),('store_id','in',user.inventory_store_ids.ids)]</field>
+        <field name="domain_force">[('company_id','in',company_ids)]</field>
     </record>
     <record id="rule_ab_sales_shift_line_scope" model="ir.rule">
         <field name="name">Treasury store and company</field>
         <field name="model_id" ref="model_ab_sales_shift_line"/>
-        <field name="domain_force">[('shift_header_id.company_id','in',company_ids)] if user.has_group('base.group_system') else [('shift_header_id.company_id','in',company_ids),('shift_header_id.store_id','in',user.inventory_store_ids.ids)]</field>
+        <field name="domain_force">[('shift_header_id.company_id','in',company_ids)]</field>
     </record>
     <record id="rule_ab_cashier_payment_receipt_scope" model="ir.rule">
         <field name="name">Treasury store and company</field>
         <field name="model_id" ref="model_ab_cashier_payment_receipt"/>
-        <field name="domain_force">[('shift_header_id.company_id','in',company_ids)] if user.has_group('base.group_system') else [('shift_header_id.company_id','in',company_ids),('shift_header_id.store_id','in',user.inventory_store_ids.ids)]</field>
+        <field name="domain_force">[('shift_header_id.company_id','in',company_ids)]</field>
     </record>
     <record id="rule_ab_sales_wallet_transfer_scope" model="ir.rule">
         <field name="name">Treasury store and company</field>
         <field name="model_id" ref="model_ab_sales_wallet_transfer"/>
-        <field name="domain_force">[('line_id.shift_header_id.company_id','in',company_ids)] if user.has_group('base.group_system') else [('line_id.shift_header_id.company_id','in',company_ids),('line_id.shift_header_id.store_id','in',user.inventory_store_ids.ids)]</field>
+        <field name="domain_force">[('line_id.shift_header_id.company_id','in',company_ids)]</field>
     </record>
     <record id="rule_ab_wallet_disposition_scope" model="ir.rule">
         <field name="name">Treasury store and company</field>
         <field name="model_id" ref="model_ab_wallet_disposition"/>
-        <field name="domain_force">[('transfer_id.line_id.shift_header_id.company_id','in',company_ids)] if user.has_group('base.group_system') else [('transfer_id.line_id.shift_header_id.company_id','in',company_ids),('transfer_id.line_id.shift_header_id.store_id','in',user.inventory_store_ids.ids)]</field>
-    </record>
-    <record id="wallet_treasury_scope" model="ir.rule">
-        <field name="name">Assigned treasury wallets</field>
-        <field name="model_id" ref="model_ab_wallet"/>
-        <field name="domain_force">[(1,'=',1)] if user.has_group('base.group_system') or user.has_group('ab_sales_cashier.group_wallet_config') else (['|','|',('store_ids','=',False),('store_ids','in',user.inventory_store_ids.ids),('former_store_ids','in',user.inventory_store_ids.ids)] if user.inventory_store_ids else [(0,'=',1)])</field>
-    </record>
-    <record id="rule_ab_sales_cashier_account_scope" model="ir.rule">
-        <field name="name">ab_sales_cashier_account store scope</field>
-        <field name="model_id" ref="model_ab_sales_cashier_account"/>
-        <field name="domain_force">[(1,'=',1)] if user.has_group('base.group_system') or user.has_group('ab_sales_cashier.group_wallet_config') else (['|',('store_ids','=',False),('store_ids','in',user.inventory_store_ids.ids)] if user.inventory_store_ids else [(0,'=',1)])</field>
-    </record>
-    <record id="rule_ab_sales_cashier_header_scope" model="ir.rule">
-        <field name="name">ab_sales_cashier_header store scope</field>
-        <field name="model_id" ref="model_ab_sales_cashier_header"/>
-        <field name="domain_force">[(1,'=',1)] if user.has_group('base.group_system') else [('store_id','in',user.inventory_store_ids.ids)]</field>
-    </record>
-    <record id="rule_ab_sales_cashier_line_scope" model="ir.rule">
-        <field name="name">ab_sales_cashier_line store scope</field>
-        <field name="model_id" ref="model_ab_sales_cashier_line"/>
-        <field name="domain_force">[(1,'=',1)] if user.has_group('base.group_system') else [('store_id','in',user.inventory_store_ids.ids)]</field>
+        <field name="domain_force">[('transfer_id.line_id.shift_header_id.company_id','in',company_ids)]</field>
     </record>
 </odoo>
