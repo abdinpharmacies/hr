@@ -514,3 +514,33 @@ msgstr "WhatsApp"
 #: model:ir.ui.menu,name:ab_crm_core.menu_ab_crm_conversation
 msgid "Inbox"
 msgstr "الوارد"
+
+#. module: ab_crm_core
+#: model:ir.model,name:ab_crm_core.model_ab_crm_scoped
+msgid "Shared CRM Access"
+msgstr "صلاحيات إدارة علاقات العملاء المشتركة"
+
+#. module: ab_crm_core
+#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_channel__country_id
+msgid "Phone Country"
+msgstr "دولة رقم الهاتف"
+
+#. module: ab_crm_core
+#: model:ir.model.fields,field_description:ab_crm_core.field_res_config_settings__crm_default_phone_country_id
+msgid "CRM Default Phone Country"
+msgstr "دولة الهاتف الافتراضية لإدارة علاقات العملاء"
+
+#. module: ab_crm_core
+#: model_terms:ir.ui.view,arch_db:ab_crm_core.crm_phone_settings
+msgid "Phone Normalization"
+msgstr "توحيد تنسيق أرقام الهاتف"
+
+#. module: ab_crm_core
+#: model_terms:ir.ui.view,arch_db:ab_crm_core.crm_phone_settings
+msgid "Standalone Contact Country"
+msgstr "دولة جهات الاتصال المستقلة"
+
+#. module: ab_crm_core
+#: model_terms:ir.ui.view,arch_db:ab_crm_core.crm_phone_settings
+msgid "CRM"
+msgstr "إدارة علاقات العملاء"

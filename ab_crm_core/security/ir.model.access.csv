@@ -1,6 +1,6 @@
 id,name,model_id/id,group_id/id,perm_read,perm_write,perm_create,perm_unlink
 access_ab_crm_branch_user,Branches,model_ab_crm_branch,ab_crm_core.group_user,1,0,0,0
-access_ab_crm_branch_manager,Branches administration,model_ab_crm_branch,ab_crm_core.group_manager,1,1,1,0
+access_ab_crm_branch_manager,Branches administration,model_ab_crm_branch,ab_crm_core.group_manager,1,0,0,0
 access_ab_crm_channel_user,Channels,model_ab_crm_channel,ab_crm_core.group_user,1,0,0,0
 access_ab_crm_channel_manager,Channels administration,model_ab_crm_channel,ab_crm_core.group_manager,1,1,1,0
 access_ab_crm_customer_user,Customers,model_ab_crm_customer,ab_crm_core.group_user,1,1,1,0
