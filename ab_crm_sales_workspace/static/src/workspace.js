@@ -1,12 +1,13 @@
+import {restoreSharedDrafts, restoreDraftMedia} from "./shared_drafts";
 import {traceTiming} from "./timing";
 import {useChatterFeedback, useChatterNotice, feedbackError} from "./feedback";
 /** @odoo-module **/
 
-import {Component, onMounted, onWillStart, onWillUnmount, onWillPatch, onPatched, useRef, useState, useExternalListener} from "@odoo/owl";
+import {Component, onMounted, onWillStart, onWillUnmount, onWillPatch, onPatched, useRef, useState, useExternalListener, useEffect} from "@odoo/owl";
 import {registry} from "@web/core/registry";
 import {LocationDialog} from "./composer";
 import {SavedReplies} from "./templates";
-import {ChatterContacts, ChatterOrderPhone} from "./contacts";
+import {ChatterContacts} from "./contacts";
 import {LocationCard} from "./location";
 import {ChatterLoginDialog} from "./login";
 import {useBus} from "@web/core/utils/hooks";
@@ -36,7 +37,7 @@ export class SalesWorkspace extends Component {
                 if (this.previewClose) this.previewClose();
                 this.stopRecording(true);
                 this.rememberDraft();
-                if (this.employeeId) this.employeeDrafts.set(`${this.employeeCompanyId || user.activeCompany.id}:${this.employeeId}`, {messages: this.drafts, mediaUrls: this.mediaUrls, streams: this.selectedStreams, selection: {conversationId: this.state.detail?.id, websiteTarget: this.state.detail?.website_target, contactId: this.state.contact?.id}});
+                if (this.employeeId) this.employeeDrafts.set(`employee:${this.employeeId}`, {messages: this.drafts, mediaUrls: this.mediaUrls, streams: this.selectedStreams, selection: {conversationId: this.state.detail?.id, websiteTarget: this.state.detail?.website_target, contactId: this.state.contact?.id}});
                 this.state.token = "";
                 this.state.loggedIn = false;
                 this.state.inbox = [];
@@ -44,6 +45,8 @@ export class SalesWorkspace extends Component {
                 this.contactsLoaded = false;
                 this.state.contact = null;
                 this.state.detail = null;
+                this.state.mobileChat = false;
+                this.state.panelMenuOpen = false;
                 this.clearSearch();
                 this.state.searchOpen = false;
                 this.state.firstUnread = false;
@@ -59,19 +62,37 @@ export class SalesWorkspace extends Component {
         useBus(this.env.bus, "AB_CHATTER_UNREAD", ({detail}) => {
             if (this.state.loggedIn) this.refresh(detail).catch(error => { this.state.error = feedbackError(this, error); });
         });
+        this.workspaceRef = useRef("workspace");
+        const updateViewport = () => {
+            const element = this.workspaceRef.el;
+            if (!element) return;
+            const viewport = window.visualViewport;
+            const bottom = (viewport?.height || window.innerHeight) + (viewport?.offsetTop || 0);
+            element.style.setProperty("--ab-mobile-height", `${Math.max(0, bottom - element.getBoundingClientRect().top)}px`);
+        };
+        useExternalListener(window, "resize", updateViewport);
+        if (window.visualViewport) {
+            useExternalListener(window.visualViewport, "resize", updateViewport);
+            useExternalListener(window.visualViewport, "scroll", updateViewport);
+        }
+        onMounted(updateViewport);
         this.messagesRef = useRef("messages");
         this.filesRef = useRef("files");
         this.attachToggleRef = useRef("attachToggle");
         this.replyRef = useRef("reply");
         this.searchInputRef = useRef("searchInput");
         this.searchToggleRef = useRef("searchToggle");
+        this.panelMenuRef = useRef("panelMenu");
+        this.panelMenuToggleRef = useRef("panelMenuToggle");
         useExternalListener(document, "pointerdown", event => {
+            if (!event.target.closest(".ab_inbox_menu, .ab_inbox_menu_toggle")) this.state.panelMenuOpen = false;
             if (!event.target.closest(".ab_channel_group")) this.state.channelChooser = "";
             if (!event.target.closest(".ab_attachment_control")) this.state.attachmentMenu = false;
             if (!event.target.closest(".ab_emoji_panel, .ab_emoji_toggle")) this.state.emoji = false;
             if (this.state.searchOpen && !event.target.closest(".ab_message_search, .ab_search_field, .ab_search_toggle")) this.closeSearch(false);
         });
         useExternalListener(document, "keydown", event => {
+            if (event.key === "Escape" && this.state.panelMenuOpen) this.closePanelMenu();
             if (event.key === "Escape" && this.state.channelChooser) this.closeChannelChooser();
             if (event.key === "Escape" && this.state.attachmentMenu) { this.state.attachmentMenu = false; this.attachToggleRef.el?.focus(); }
             if (event.key === "Escape" && this.state.searchOpen) this.closeSearch();
@@ -81,6 +102,16 @@ export class SalesWorkspace extends Component {
         this.mediaUrls = new Set();
         this.drafts = new Map();
         this.employeeDrafts = this.chatterSession.workspaceDrafts;
+        useEffect(() => {
+            if (!this.state.loggedIn || !this.employeeId) return;
+            this.rememberDraft();
+            this.employeeDrafts.set(`employee:${this.employeeId}`, {messages: this.drafts, streams: this.selectedStreams, mediaUrls: this.mediaUrls});
+            const timer = setTimeout(() => this.chatterSession.saveDrafts().catch(() => {
+                this.state.error = _t("Browser draft storage is unavailable. Keep this page open until your draft is sent.");
+            }), 300);
+            return () => clearTimeout(timer);
+        }, () => [this.state.loggedIn, this.state.reply, this.state.reason, this.state.replyTo,
+            JSON.stringify(this.state.attachments.map(item => [item.name, item.size, item.url]))]);
         this.scrollState = null;
         this.prepending = false;
         onWillPatch(() => {
@@ -99,6 +130,10 @@ export class SalesWorkspace extends Component {
             } else if (element && this.scrollState) {
                 element.scrollTop = this.scrollState.bottom && !this.prepending && !this.state.historyContext ? element.scrollHeight : this.scrollState.top + (this.prepending ? element.scrollHeight - this.scrollState.height : 0);
                 this.prepending = false;
+            }
+            if (this.focusPanelMenu && this.panelMenuRef.el) {
+                this.panelMenuRef.el.querySelector("button:not(:disabled)")?.focus({preventScroll: true});
+                this.focusPanelMenu = false;
             }
             this.focusPendingQuote();
             this.restoreComposerCaret();
@@ -123,7 +158,7 @@ export class SalesWorkspace extends Component {
         onMounted(restoreScroll);
         onPatched(restoreScroll);
         this.direction = localization.direction;
-        this.state = useState({inbox: [], contacts: [], contact: null, detail: null, reply: "", phone: "",
+        this.state = useState({panelMenuOpen: false, mobileChat: !!(this.props.action?.context?.chatter_conversation_id || this.props.action?.context?.chatter_alert), inbox: [], contacts: [], contact: null, detail: null, reply: "", phone: "",
              inboxQuery: "", inboxHasMore: false, candidates: [], customer: "", confirmed: false, query: "", products: [], reason: "",
             firstUnread: false, away: false, historyContext: false, searchOpen: false, searchQuery: "", searchResults: [], searchOlder: false, searchBusy: false, searchSubmitted: false, searchError: "", preparing: 0, attachments: [], replyTo: null, recording: false, attachmentMenu: false, emoji: false, error: "", busy: false, token: "", employee: "", loggedIn: false});
         this.feedback = useChatterFeedback(this);
@@ -156,9 +191,6 @@ export class SalesWorkspace extends Component {
         });
         onWillStart(async () => {
             await this.run(() => this.restoreSession());
-            if (this.state.loggedIn && this.props?.action?.context?.chatter_create_order) {
-                setTimeout(() => this.createOrder(), 0);
-            }
             this.timer = setInterval(() => {
                 if (!this.state.loggedIn && this.chatterSession.current && !this.loginClose && !this.state.busy) {
                     this.run(() => this.restoreSession());
@@ -174,7 +206,7 @@ export class SalesWorkspace extends Component {
                 }
             }, 5000);
         });
-        onWillUnmount(() => { if (this.chatterSession.focusHandler === this.focusHandler) this.chatterSession.focusHandler = null; this.destroyed = true; clearInterval(this.readTimer); if (this.previewClose) this.previewClose(); this.stopRecording(true); this.rememberDraft(); if (this.state.loggedIn && this.employeeId) this.employeeDrafts.set(`${this.employeeCompanyId || user.activeCompany.id}:${this.employeeId}`, {messages: this.drafts, mediaUrls: this.mediaUrls, streams: this.selectedStreams, selection: {conversationId: this.state.detail?.id, websiteTarget: this.state.detail?.website_target, contactId: this.state.contact?.id}}); clearInterval(this.timer); if (this.loginClose) this.loginClose(); });
+        onWillUnmount(() => { if (this.chatterSession.focusHandler === this.focusHandler) this.chatterSession.focusHandler = null; this.destroyed = true; clearInterval(this.readTimer); if (this.previewClose) this.previewClose(); this.stopRecording(true); this.rememberDraft(); if (this.state.loggedIn && this.employeeId) this.employeeDrafts.set(`employee:${this.employeeId}`, {messages: this.drafts, mediaUrls: this.mediaUrls, streams: this.selectedStreams, selection: {conversationId: this.state.detail?.id, websiteTarget: this.state.detail?.website_target, contactId: this.state.contact?.id}}); clearInterval(this.timer); if (this.loginClose) this.loginClose(); });
     }
 
     get emojis() { return ["😀", "😂", "😍", "👍", "🙏", "🔥", "✅", "🎉", "❤️", "😢", "😮", "👏"]; }
@@ -216,7 +248,6 @@ export class SalesWorkspace extends Component {
         this.state.error = "";
         try { await this.refresh(); }
         catch (error) { this.state.error = feedbackError(this, error); }
-        if (this.props?.action?.context?.chatter_create_order) setTimeout(() => this.createOrder(), 0);
     }
     async restoreSession() {
         const cached = this.chatterSession.current;
@@ -235,8 +266,7 @@ export class SalesWorkspace extends Component {
     }
     restoreEmployeeDrafts(employeeId) {
         this.employeeId = employeeId;
-        this.employeeCompanyId = user.activeCompany.id;
-        const preserved = this.employeeDrafts.get(`${user.activeCompany.id}:${employeeId}`);
+        const preserved = restoreDraftMedia(restoreSharedDrafts(this.employeeDrafts, employeeId));
         this.drafts = preserved?.messages || new Map();
         this.selectedStreams = preserved?.streams || new Map();
         this.mediaUrls = preserved?.mediaUrls || new Set();
@@ -284,8 +314,7 @@ export class SalesWorkspace extends Component {
                 if (restored.conversation_id) restoreConversation = restored.conversation_id;
                 else this.state.contact = restored.contact;
             }
-            if (!this.state.detail && !this.state.contact && (this.state.inbox.length || restoreConversation) &&
-                (!this.props?.action?.context?.chatter_create_order || restoreConversation)) {
+            if (!this.state.detail && !this.state.contact && (this.state.inbox.length || restoreConversation)) {
                 const selected = restoreConversation || this.preferredStream(this.state.inbox[0]);
                 const websiteTarget = this.props?.action?.context?.chatter_website_target || this.initialSelection?.websiteTarget;
                 const initial = await this.call("ab_crm_conversation", "workspace_detail", [[selected]], websiteTarget ? {target: websiteTarget} : {});
@@ -313,15 +342,14 @@ export class SalesWorkspace extends Component {
         this.refreshResources ||= new Map();
         const context = () => resource === 'inbox' ? JSON.stringify([this.state.inboxQuery, this.inboxPages || 1]) : '';
         const requestContext = context();
-        const resourceKey = `${resource}:${this.state.token}:${user.activeCompany.id}:${this.navigationVersion}:${requestContext}`;
+        const resourceKey = `${resource}:${this.state.token}:${this.navigationVersion}:${requestContext}`;
         const existing = this.refreshResources.get(resourceKey);
         if (existing) { existing.pending = true; return existing.promise; }
         const request = {pending: false};
         const token = this.state.token;
-        const company = user.activeCompany.id;
         const version = this.navigationVersion;
         const valid = () => !this.destroyed && token === this.state.token
-            && company === user.activeCompany.id && version === this.navigationVersion && requestContext === context();
+            && version === this.navigationVersion && requestContext === context();
         request.promise = (async () => {
             try {
                 await action(valid);
@@ -404,7 +432,7 @@ export class SalesWorkspace extends Component {
     draftKey(id) { return id; }
     rememberDraft() {
         if (this.state.detail) {
-            this.drafts.set(this.draftKey(this.state.detail.id), {reply: this.state.reply, attachments: [...this.state.attachments], replyTo: this.state.replyTo});
+            this.drafts.set(this.draftKey(this.state.detail.id), {reply: this.state.reply, reason: this.state.reason, attachments: [...this.state.attachments], replyTo: this.state.replyTo});
             this.lastChannelStreams ||= new Map();
             this.lastChannelStreams.set(this.state.detail.provider, this.state.detail.id);
         }
@@ -425,13 +453,15 @@ export class SalesWorkspace extends Component {
             if (this.previewClose) this.previewClose();
             this.resetScroll = true;
             this.state.detail = detail;
+            this.state.mobileChat = true;
+            this.state.panelMenuOpen = false;
             this.lastChannelStreams ||= new Map();
             this.lastChannelStreams.set(detail.provider, detail.id);
             this.state.channelChooser = "";
             this.selectedStreams ||= new Map();
             const group = this.state.inbox?.find(item => item.streams?.some(stream => stream.id === id));
             if (group) {
-                const key = `${user.activeCompany.id}:${this.employeeId}:${group.group_key}`;
+                const key = `${this.employeeId}:${group.group_key}`;
                 this.selectedStreams.set(key, id);
                 try { localStorage.setItem(`ab_chatter_stream:${key}`, String(id)); } catch {}
             }
@@ -456,35 +486,52 @@ export class SalesWorkspace extends Component {
             if (version === this.navigationVersion) this.state.navigating = false;
         }
     }
-    openInvoices() { return this.action.doAction("ab_sales.ab_sales_bill_wizard_action"); }
-    openInbox() { return this.refresh(); }
-    async createOrder(messageId = false, contact = null, phoneId = false) {
-        contact ||= this.state.detail?.contact || this.state.contact;
-        if (!contact) {
-            this.dialog.add(ChatterContacts, {mode: "add", call: this.call.bind(this), token: this.state.token,
-                initial: this.state.detail ? {name: this.state.detail.name, phone: this.state.detail.phone,
-                    display_phone: this.state.detail.display_phone, branch_id: this.state.detail.branch_id} : undefined,
-                onSaved: selected => this.createOrder(messageId, selected), pick: true});
+    togglePanelMenu() {
+        this.state.panelMenuOpen = !this.state.panelMenuOpen;
+        this.focusPanelMenu = this.state.panelMenuOpen;
+    }
+    closePanelMenu() {
+        this.state.panelMenuOpen = false;
+        this.focusPanelMenu = false;
+        this.panelMenuToggleRef.el?.focus({preventScroll: true});
+    }
+    runPanelAction(action) {
+        this.state.panelMenuOpen = false;
+        this.focusPanelMenu = false;
+        return action();
+    }
+    panelMenuKeydown(event) {
+        if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            this.closePanelMenu();
             return;
         }
-        if (!phoneId && contact.phones?.length > 1) {
-            this.dialog.add(ChatterOrderPhone, {phones: contact.phones,
-                select: id => this.createOrder(messageId, contact, id)});
+        if (event.key === "Tab") {
+            this.state.panelMenuOpen = false;
             return;
         }
-        return this.run(async () => {
-            this.stopRecording(true);
-            this.rememberDraft();
-            const id = await this.call("ab_crm_chatter_api", "pos_handoff_start", [], {
-                token: this.state.token, contact_id: contact.id,
-                conversation_id: this.state.detail && (!this.state.detail.contact || this.state.detail.contact.id === contact.id) ? this.state.detail.id : false,
-                message_id: messageId, phone_id: phoneId,
-            });
-            await this.action.doAction("ab_crm_sales_workspace.action_pos", {additionalContext: {crm_handoff_id: id}});
-        });
+        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const buttons = [...this.panelMenuRef.el.querySelectorAll("button:not(:disabled)")];
+        if (!buttons.length) return;
+        const current = buttons.indexOf(document.activeElement);
+        const index = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
+            : (current + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
+        buttons[index].focus();
+    }
+    showInbox() {
+        if (this.state.busy || this.state.navigating) return;
+        this.stopRecording(true);
+        this.rememberDraft();
+        this.state.mobileChat = false;
+        this.state.searchOpen = false;
+        this.state.channelChooser = "";
+        this.state.attachmentMenu = false;
+        this.state.emoji = false;
     }
     preferredStream(item) {
-        const key = `${user.activeCompany.id}:${this.employeeId}:${item.group_key}`;
+        const key = `${this.employeeId}:${item.group_key}`;
         let selected = this.selectedStreams?.get(key);
         if (!selected) {
             try { selected = Number(localStorage.getItem(`ab_chatter_stream:${key}`)); } catch {}
@@ -553,7 +600,7 @@ export class SalesWorkspace extends Component {
     }
     selectCustomer(item) { return this.select(this.preferredStream(item)); }
     queueInboxRefresh(invalidation) {
-        const key = JSON.stringify([this.state.token, user.activeCompany.id, this.navigationVersion,
+        const key = JSON.stringify([this.state.token, this.navigationVersion,
             this.state.inboxQuery, this.inboxPages || 1]);
         if (this.inboxRefreshScope?.key !== key) this.inboxRefreshScope = {key, ids: new Set(), full: false};
         const scope = this.inboxRefreshScope;
@@ -669,7 +716,7 @@ export class SalesWorkspace extends Component {
         const conversationId = this.state.detail?.id;
         const channel = this.state.detail?.provider;
         initial ||= ["edit", "delete"].includes(mode) ? this.state.detail?.contact || this.state.contact : null;
-        this.dialog.add(ChatterContacts, {mode, initial, channel, conversationId, branchId: this.state.detail?.branch_id, call: this.call.bind(this), token: this.state.token, onSaved: async contact => {
+        this.dialog.add(ChatterContacts, {mode, initial, channel, conversationId, call: this.call.bind(this), token: this.state.token, onSaved: async contact => {
             await this.refreshContacts();
             if (conversationId && this.state.detail?.id === conversationId) {
                 await this.refresh();
@@ -696,13 +743,13 @@ export class SalesWorkspace extends Component {
         const result = await this.call("ab_crm_conversation", "action_customer_link_candidates", [[id]]);
         if (this.state.detail?.id !== id) return;
         if (result.contacts.length) { this.contacts("link"); return; }
-        this.contacts("add", {name: this.state.detail.name, phone: result.phone, display_phone: result.display_phone, branch_id: this.state.detail.branch_id}, true);
+        this.contacts("add", {name: this.state.detail.name, phone: result.phone, display_phone: result.display_phone}, true);
     }
     saveContactCard(card) {
         const address = card.addresses?.[0];
         this.contacts("add", {name: card.name?.formatted_name || "", phone: card.phones?.[0]?.phone || "",
             address: address ? [address.street, address.city, address.state, address.country].filter(Boolean).join(", ") : "",
-            branch_id: this.state.detail.branch_id});
+            });
     }
     async openContact(contact) {
         if (this.state.navigating) return;
@@ -713,6 +760,7 @@ export class SalesWorkspace extends Component {
         if (result.conversation_id) return this.select(result.conversation_id);
         this.stopRecording(true); this.rememberDraft();
         this.state.detail = null; this.state.contact = result.contact;
+        this.state.mobileChat = true;
     }
     async focusAlert(item, token) {
         if (token !== this.state.token || !this.state.loggedIn) throw new Error(_t("Sign in to Sales Chatter with your employee and PIN."));
@@ -755,11 +803,11 @@ export class SalesWorkspace extends Component {
     get replyDestinationKwargs() { return {}; }
     get replyMethod() { return "workspace_send_reply"; }
     replySelection() {
-        return {token: this.state.token, company: user.activeCompany.id, version: this.navigationVersion,
+        return {token: this.state.token, version: this.navigationVersion,
             conversation: this.state.detail?.id, target: JSON.stringify(this.state.detail?.website_target || null)};
     }
     replySelectionMatches(selection) {
-        return !this.destroyed && selection.token === this.state.token && selection.company === user.activeCompany.id
+        return !this.destroyed && selection.token === this.state.token
             && selection.version === this.navigationVersion && selection.conversation === this.state.detail?.id
             && selection.target === JSON.stringify(this.state.detail?.website_target || null);
     }
@@ -799,8 +847,7 @@ export class SalesWorkspace extends Component {
         await this.run(async () => {
             const selection = this.replySelection();
             const token = this.state.token;
-            const company = user.activeCompany.id;
-            const version = this.navigationVersion;
+                const version = this.navigationVersion;
             const conversation = this.state.detail.id;
             const target = JSON.stringify(this.state.detail.website_target || null);
             const correlation = crypto.randomUUID();
@@ -813,11 +860,11 @@ export class SalesWorkspace extends Component {
                     })]);
                 } finally { clearTimeout(readWaitTimer); }
             }
-            if (this.destroyed || company !== user.activeCompany.id || token !== this.state.token
+            if (this.destroyed || token !== this.state.token
                 || version !== this.navigationVersion || conversation !== this.state.detail?.id
                 || target !== JSON.stringify(this.state.detail?.website_target || null)) return;
             const queuedIds = await this.call("ab_crm_conversation", this.replyMethod, [[this.state.detail.id], this.state.reply], {...this.replyDestinationKwargs, attachments: this.state.attachments.map(({url, ...attachment}) => attachment), reply_id: this.state.replyTo?.id || false});
-            if (this.destroyed || company !== user.activeCompany.id || token !== this.state.token || version !== this.navigationVersion
+            if (this.destroyed || token !== this.state.token || version !== this.navigationVersion
                 || conversation !== this.state.detail?.id || target !== JSON.stringify(this.state.detail?.website_target || null)) return;
             traceTiming('queued_acknowledgement', [correlation]);
             this.clearAttachments();
@@ -1158,7 +1205,6 @@ export class SalesWorkspace extends Component {
     fullTime(value) { return messageDate(value)?.toLocaleString({dateStyle: "full", timeStyle: "short"}) || ""; }
     day(value) { return messageDate(value)?.toLocaleString({dateStyle: "long"}) || ""; }
     newDay(index) { return !index || this.day(this.state.detail.messages[index - 1].timestamp) !== this.day(this.state.detail.messages[index].timestamp); }
-    useLocation(message) { return this.createOrder(message.id); }
 
 }
 registry.category("actions").add("ab_crm_sales_workspace.workspace", SalesWorkspace);

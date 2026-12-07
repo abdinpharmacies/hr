@@ -11,7 +11,7 @@ export function locationMapUrl(location) {
 
 export class LocationCard extends Component {
     static template = "ab_crm_sales_workspace.LocationCard";
-    static props = {location: Object, provider: {type: String, optional: true}, useDelivery: {type: Function, optional: true}, busy: {type: Boolean, optional: true}};
+    static props = {location: Object, provider: {type: String, optional: true}, busy: {type: Boolean, optional: true}};
     setup() { this.state = useState({feedback: ""});
         this.feedback = useChatterFeedback(this); }
     get url() { return locationMapUrl(this.props.location); }

@@ -33,7 +33,7 @@ class Session(models.Model):
     profile_id = fields.Many2one(
         'ab_employee_access', required=True, readonly=True, ondelete='restrict'
     )
-    company_id = fields.Many2one('res.company', required=True, readonly=True)
+
     state = fields.Selection(
         [('active', 'Active'), ('closed', 'Closed')],
         default='active',
@@ -72,7 +72,7 @@ class Session(models.Model):
         except SerializationFailure:
             session_fields = [
                 'token_hash', 'user_id', 'employee_id', 'profile_id',
-                'company_id', 'state', 'login_at', 'expires_at', 'device_uid',
+                'state', 'login_at', 'expires_at', 'device_uid',
             ]
             previous = self.read(session_fields, load=None)
             with self.env.registry.cursor() as cursor:
@@ -97,7 +97,6 @@ class ChatterAPI(models.AbstractModel):
         if (
             user.share
             or not user.active
-            or self.env.company not in user.company_ids
             or user.has_group('ab_crm_messaging.group_service')
         ):
             raise AccessError(_('A staff Odoo login is required for Sales Chatter.'))
@@ -123,7 +122,6 @@ class ChatterAPI(models.AbstractModel):
                 not user.has_group('ab_crm_core.group_service')
                 or user.has_group('base.group_system')
             )
-            and self.env.company in user.company_ids
         )
 
     @cached_scope
@@ -135,13 +133,7 @@ class ChatterAPI(models.AbstractModel):
             self.env['ab_crm_chatter_session']
             .sudo()
             .search(
-                [
-                    ('token_hash', '=', sha256(token.encode()).hexdigest()),
-                    ('user_id', '=', self.env.uid),
-                    ('company_id', '=', self.env.company.id),
-                    ('state', '=', 'active'),
-                    ('expires_at', '>', fields.Datetime.now()),
-                ],
+                [('token_hash', '=', sha256(token.encode()).hexdigest()), ('user_id', '=', self.env.uid), ('state', '=', 'active'), ('expires_at', '>', fields.Datetime.now())],
                 limit=1,
             )
         )
@@ -228,24 +220,11 @@ class ChatterAPI(models.AbstractModel):
         user.write({'chatter_failed_attempts': 0, 'chatter_blocked_until': False})
         sessions = self.env['ab_crm_chatter_session'].sudo()
         sessions.search(
-            [
-                ('user_id', '=', self.env.uid),
-                ('company_id', '=', self.env.company.id),
-                ('device_uid', '=', device_uid),
-                ('state', '=', 'active'),
-            ]
+            [('user_id', '=', self.env.uid), ('device_uid', '=', device_uid), ('state', '=', 'active')]
         ).write({'state': 'closed'})
         token = secrets.token_urlsafe(32)
         session = sessions.create(
-            {
-                'user_id': self.env.uid,
-                'employee_id': profile.employee_id.id,
-                'profile_id': profile.id,
-                'company_id': self.env.company.id,
-                'device_uid': device_uid,
-                'token_hash': sha256(token.encode()).hexdigest(),
-                'expires_at': fields.Datetime.now() + timedelta(hours=8),
-            }
+            {'user_id': self.env.uid, 'employee_id': profile.employee_id.id, 'profile_id': profile.id, 'device_uid': device_uid, 'token_hash': sha256(token.encode()).hexdigest(), 'expires_at': fields.Datetime.now() + timedelta(hours=8)}
         )
         return dict(self._payload(session), token=token)
 

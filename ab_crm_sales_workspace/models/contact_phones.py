@@ -14,7 +14,7 @@ class ContactPhone(models.Model):
     _rec_name = 'number'
     _order = 'id'
 
-    customer_id = fields.Many2one('ab_crm_customer', required=True, ondelete='restrict', check_company=True)
+    customer_id = fields.Many2one('ab_crm_customer', required=True, ondelete='restrict')
     number = fields.Char(required=True, index=True)
     label = fields.Char()
     active = fields.Boolean(default=True)
@@ -36,12 +36,10 @@ class ContactPhone(models.Model):
             raise AccessError(_('Use the reviewed contact phone actions.'))
         return super().write(values)
 
-    @api.constrains('customer_id', 'number', 'branch_id', 'company_id')
+    @api.constrains('customer_id', 'number')
     def _check_contact_phone(self):
         for record in self:
-            if (record.customer_id.branch_id != record.branch_id
-                    or record.customer_id.company_id != record.company_id
-                    or normalized_phone(record.number, record.company_id.country_id.code) != record.number):
+            if (normalized_phone(record.number, self.env['ab_crm_channel']._default_phone_country()) != record.number):
                 raise ValidationError(_('Select a valid number in the contact scope.'))
 
 
@@ -71,8 +69,7 @@ class Customer(models.Model):
             if record.primary_phone_id and (record.primary_phone_id.customer_id != record or not record.primary_phone_id.active):
                 raise ValidationError(_('Select an active number on this contact.'))
             canonical = record.canonical_customer_id
-            if canonical and (canonical == record or canonical.canonical_customer_id
-                    or canonical.branch_id != record.branch_id or canonical.company_id != record.company_id):
+            if canonical and (canonical == record or canonical.canonical_customer_id):
                 raise ValidationError(_('Select an authorized matching customer.'))
 
     def _active_phone_numbers(self):
@@ -80,18 +77,18 @@ class Customer(models.Model):
         if self.with_context(active_test=False).phone_ids:
             return self.phone_ids.filtered('active').mapped('number')
         return list(filter(None, [normalized_phone(
-            self.chatter_phone if self.chatter_override else self.phone, self.company_id.country_id.code)]))
+            self.chatter_phone if self.chatter_override else self.phone, self.env['ab_crm_channel']._default_phone_country())]))
 
     def _directory_data(self):
         result = super()._directory_data()
         phones = self.phone_ids.filtered('active')
         result['can_manage'] = self._manager()
-        result['phones'] = [{'id': phone.id, 'number': phone.number, 'display_number': display_phone(phone.number, self.company_id.country_id.code), 'label': phone.label or '',
+        result['phones'] = [{'id': phone.id, 'number': phone.number, 'display_number': display_phone(phone.number, self.env['ab_crm_channel']._default_phone_country()), 'label': phone.label or '',
                              'primary': phone == self.primary_phone_id,
                              'customer_confirmed': phone.customer_confirmed} for phone in phones]
         if self.primary_phone_id:
             result['phone'] = self.primary_phone_id.number
-        result['display_phone'] = display_phone(result['phone'], self.company_id.country_id.code)
+        result['display_phone'] = display_phone(result['phone'], self.env['ab_crm_channel']._default_phone_country())
         return result
 
     def _save_phone(self, number, label, reason, actor, confirmed=False, primary=False, active=True):
@@ -104,8 +101,7 @@ class Customer(models.Model):
             if phone:
                 phone.write(values)
             else:
-                phone = self.env['ab_crm_contact_phone'].create(dict(values, customer_id=self.id,
-                    number=number, branch_id=self.branch_id.id, company_id=self.company_id.id))
+                phone = self.env['ab_crm_contact_phone'].create(dict(values, customer_id=self.id, number=number))
             if primary or (active and not self.primary_phone_id):
                 self.write({'primary_phone_id': phone.id, 'chatter_phone': number,
                             'chatter_override': True, 'chatter_address': self._directory_data()['address']})
@@ -124,11 +120,10 @@ class ChatterAPI(models.AbstractModel):
             raise AccessError(_('Select a saved contact.'))
         contact._staff_action()
         contact._authorize()
-        self._branch_scope(session, contact.branch_id)
+        self._require_employee(session)
         if manager and not contact._manager():
             raise AccessError(_('Only CRM managers can review contact matches.'))
-        contact.branch_id.lock_for_update()
-        contact.branch_id.sudo().write({})
+        self._lock_shared_contacts()
         contact.lock_for_update()
         contact.invalidate_recordset()
         if not contact.active or contact.canonical_customer_id:
@@ -141,16 +136,14 @@ class ChatterAPI(models.AbstractModel):
         return reason.strip()
 
     def _phone_conflicts(self, contact, number):
-        contacts = self.env['ab_crm_customer'].search([
-            ('branch_id', '=', contact.branch_id.id), ('company_id', '=', contact.company_id.id),
-            ('id', '!=', contact.id)])
+        contacts = self.env['ab_crm_customer'].search([('id', '!=', contact.id)])
         return contacts.filtered(lambda c: number in c._active_phone_numbers())
 
     @api.model
     def contact_phone_add(self, token, contact_id, number, label='', reason='', customer_confirmed=False, resolve_shared=False):
         session, contact = self._phone_contact_scope(token, contact_id)
         reason = self._phone_reason(reason)
-        number = normalized_phone(number, session.company_id.country_id.code)
+        number = normalized_phone(number, self.env['ab_crm_channel']._default_phone_country())
         if not number or not isinstance(label, str) or len(label) > 100:
             raise ValidationError(_('Enter a valid customer phone number.'))
         if customer_confirmed is not True:
@@ -197,13 +190,13 @@ class ChatterAPI(models.AbstractModel):
             effective = contact._active_phone_numbers()
             if effective:
                 contact._save_phone(effective[0], '', 'Existing effective contact phone', self.env.user)
-            legacy = normalized_phone(contact.phone, contact.company_id.country_id.code)
+            legacy = normalized_phone(contact.phone, self.env['ab_crm_channel']._default_phone_country())
             if legacy and legacy not in effective:
                 contact._save_phone(legacy, '', 'Different legacy phone requires review', self.env.user, active=False)
             self._contact_audit(session, contact, 'initialize_contact_phones', previous)
         review_numbers = contact.with_context(active_test=False).phone_ids.filtered(lambda p: not p.active).mapped('number')
         return dict(contact._directory_data(), review_numbers=review_numbers,
-            review_display_numbers=[display_phone(number, contact.company_id.country_id.code) for number in review_numbers])
+            review_display_numbers=[display_phone(number, self.env['ab_crm_channel']._default_phone_country()) for number in review_numbers])
 
     def _consolidation_preview(self, canonical, duplicate, token):
         identities = self.env['ab_crm_identity'].with_context(active_test=False).search([('customer_id', 'in', (canonical | duplicate).ids)])
@@ -213,7 +206,7 @@ class ChatterAPI(models.AbstractModel):
         snapshot = {'canonical': canonical._directory_data(), 'duplicate': duplicate._directory_data(),
                     'identities': [(r.id, r.customer_id.id, r.active, str(r.write_date)) for r in identities],
                     'conversations': [(r.id, r.customer_id.id, str(r.write_date)) for r in streams],
-                    'identity_details': [{'id': r.id, 'customer_id': r.customer_id.id, 'provider': r.channel_id.provider, 'account': r.external_key, 'display_account': display_phone('+' + r.external_key.lstrip('+'), r.company_id.country_id.code) if r.channel_id.provider == 'whatsapp' and r.external_key.lstrip('+').isdigit() else r.external_key, 'active': r.active} for r in identities],
+                    'identity_details': [{'id': r.id, 'customer_id': r.customer_id.id, 'provider': r.channel_id.provider, 'account': r.external_key, 'display_account': display_phone('+' + r.external_key.lstrip('+'), r.channel_id.country_id.code) if r.channel_id.provider == 'whatsapp' and r.external_key.lstrip('+').isdigit() else r.external_key, 'active': r.active} for r in identities],
                     'conversation_details': [{'id': r.id, 'customer_id': r.customer_id.id, 'provider': r.channel_id.provider, 'destination': r._display_destination(), 'label': r.messaging_account_id.name} for r in streams]}
         return dict(snapshot, fingerprint=hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest())
 
@@ -222,10 +215,10 @@ class ChatterAPI(models.AbstractModel):
         session, canonical = self._phone_contact_scope(token, canonical_id, manager=True)
         duplicate = self.env['ab_crm_customer'].browse(duplicate_id).exists()
         duplicate._authorize('read')
-        if not duplicate or duplicate.branch_id != canonical.branch_id or duplicate.company_id != canonical.company_id:
+        if not duplicate:
             raise AccessError(_('Select an authorized matching customer.'))
         session, duplicate = self._phone_contact_scope(token, duplicate_id, manager=True)
-        if canonical == duplicate or canonical.branch_id != duplicate.branch_id or canonical.company_id != duplicate.company_id:
+        if canonical == duplicate:
             raise AccessError(_('Select an authorized matching customer.'))
         preview = self._consolidation_preview(canonical, duplicate, token)
         if not fingerprint:

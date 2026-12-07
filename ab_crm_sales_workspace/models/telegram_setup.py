@@ -16,10 +16,7 @@ class TelegramSetup(models.TransientModel):
 
     def _key(self):
         self.ensure_one()
-        return 'ab_crm_sales_workspace.telegram_token.%s.%s' % (
-            self.env.company.id,
-            self.account_code,
-        )
+        return 'ab_crm_sales_workspace.telegram_token.%s' % self.account_code
 
     @api.depends('account_code')
     def _compute_connection(self):
@@ -53,34 +50,8 @@ class TelegramSetup(models.TransientModel):
         account = accounts.with_context(active_test=False).search(
             [('code', '=', self.account_code)], limit=1
         )
-        branches = (
-            account.branch_id
-            if account
-            else self.env['ab_crm_branch'].search(
-                [
-                    ('company_id', '=', self.env.company.id),
-                ],
-                limit=2,
-            )
-        )
-        if len(branches) != 1:
-            raise UserError(
-                _(
-                    'The company must have one configured messaging branch before preparing the connection.'
-                )
-            )
-        branch = branches
-        branch.check_access('write')
-        if (
-            branch.company_id != self.env.company
-            or not branch.active
-            or service.company_id != branch.company_id
-        ):
-            raise AccessError(_('The selected company or branch is not allowed.'))
         if account and (
-            account.company_id != branch.company_id
-            or account.branch_id != branch
-            or account.provider != 'telegram'
+            account.provider != 'telegram'
             or account.provider_account != bot_id
             or account.service_user_id != service
         ):
@@ -90,26 +61,10 @@ class TelegramSetup(models.TransientModel):
         service.write({'active': True})
         if not account:
             channel = self.env['ab_crm_channel'].create(
-                {
-                    'name': self.bot_username,
-                    'code': self.account_code,
-                    'provider': 'telegram',
-                    'branch_id': branch.id,
-                    'company_id': branch.company_id.id,
-                }
+                {'name': self.bot_username, 'code': self.account_code, 'provider': 'telegram'}
             )
             account = accounts.create(
-                {
-                    'name': self.bot_username,
-                    'code': self.account_code,
-                    'provider': 'telegram',
-                    'provider_account': bot_id,
-                    'channel_id': channel.id,
-                    'branch_id': branch.id,
-                    'company_id': branch.company_id.id,
-                    'service_user_id': service.id,
-                    'enabled': False,
-                }
+                {'name': self.bot_username, 'code': self.account_code, 'provider': 'telegram', 'provider_account': bot_id, 'channel_id': channel.id, 'service_user_id': service.id, 'enabled': False}
             )
         return {
             'type': 'ir.actions.client',
@@ -134,10 +89,7 @@ class MessagingAPI(models.AbstractModel):
         account = self._account(account_code, provider_account)
         if account.provider != 'telegram' or not account.active:
             raise AccessError(_('The messaging account is not authorized.'))
-        key = 'ab_crm_sales_workspace.telegram_token.%s.%s' % (
-            account.company_id.id,
-            account.code,
-        )
+        key = 'ab_crm_sales_workspace.telegram_token.%s' % account.code
         token = self.env['ir.config_parameter'].sudo().get_param(key, '')
         if not token or token.partition(':')[0] != account.provider_account:
             raise UserError(

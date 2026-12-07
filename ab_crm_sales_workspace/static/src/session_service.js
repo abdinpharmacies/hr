@@ -1,3 +1,4 @@
+import {openDraftStorage} from "./shared_drafts";
 import {traceTiming} from "./timing";
 /** @odoo-module **/
 
@@ -18,7 +19,7 @@ export function groupNotificationItems(items) {
 
 registry.category("services").add("ab_chatter_session", {
     dependencies: ["orm", "notification", "action", "localization", "ab_chatter_feedback", "bus_service"],
-    start(env, {orm, notification, action, ab_chatter_feedback: feedback, bus_service: busService}) {
+    async start(env, {orm, notification, action, ab_chatter_feedback: feedback, bus_service: busService}) {
         const key = `ab_chatter_session_v2_${user.userId}`;
         let session = null;
         let polling = false;
@@ -36,7 +37,6 @@ registry.category("services").add("ab_chatter_session", {
         let notificationIds = new Set();
         let notificationFull = false;
         let lastNotificationPoll = -Infinity;
-        let company = user.activeCompany.id;
         const alerts = new Map();
         const dismissed = new Map();
         const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(`ab_chatter_alerts_${user.userId}`);
@@ -49,13 +49,22 @@ registry.category("services").add("ab_chatter_session", {
             if (session) sessionStorage.setItem(key, JSON.stringify(session));
             else sessionStorage.removeItem(key);
         };
+        let draftStorage;
+        let workspaceDrafts = new Map();
+        try {
+            draftStorage = await openDraftStorage(user.userId);
+            workspaceDrafts = await draftStorage.load();
+        } catch (error) { console.error("Unable to restore browser drafts", error); }
         const service = {
             get current() { return session; },
             get liveUpdates() { return busService?.workerState === 'CONNECTED' && !feedback.disconnected; },
-            workspaceDrafts: new Map(),
+            workspaceDrafts,
+            async saveDrafts() {
+                if (!draftStorage) throw new Error(_t("Browser draft storage is unavailable. Keep this page open until your draft is sent."));
+                await draftStorage.save(workspaceDrafts);
+            },
             focusHandler: null,
             set(value) {
-                company = user.activeCompany.id;
                 generation++;
                 clearTimeout(invalidationTimer);
                 invalidationTimer = null;
@@ -81,7 +90,7 @@ registry.category("services").add("ab_chatter_session", {
                 }
                 generation++;
                 env.bus.trigger("AB_CHATTER_UNREAD", {conversation_ids: conversationIds, categories: ["unread"]});
-                if (broadcast && session) channel?.postMessage({employee: session.employee_id, company: user.activeCompany.id, conversation_ids: conversationIds});
+                if (broadcast && session) channel?.postMessage({employee: session.employee_id, conversation_ids: conversationIds});
                 service.poll(conversationIds);
             },
             async acknowledge(item, token) {
@@ -90,8 +99,7 @@ registry.category("services").add("ab_chatter_session", {
                 if (session?.token === token) service.unreadChanged(true, [item.conversation_id]);
             },
             async open(items, token) {
-                const requestCompany = user.activeCompany.id;
-                const current = () => session?.token === token && requestCompany === user.activeCompany.id;
+                const current = () => session?.token === token;
                 if (!current()) return false;
                 try {
                     await action.doAction("ab_crm_sales_workspace.action_workspace");
@@ -111,10 +119,6 @@ registry.category("services").add("ab_chatter_session", {
                 }
             },
             async poll(conversationIds = null) {
-                if (company !== user.activeCompany.id) {
-                    company = user.activeCompany.id;
-                    service.clear();
-                }
                 if (!session) return;
                 if (polling) {
                     repoll = true;
@@ -124,7 +128,6 @@ registry.category("services").add("ab_chatter_session", {
                     return;
                 }
                 const token = session.token;
-                const requestCompany = user.activeCompany.id;
                 const version = generation;
                 polling = true;
                 pollingIds = conversationIds;
@@ -132,7 +135,7 @@ registry.category("services").add("ab_chatter_session", {
                     let cursor = 0;
                     let more = true;
                     const pending = new Map();
-                    while (more && session?.token === token && version === generation && requestCompany === user.activeCompany.id) {
+                    while (more && session?.token === token && version === generation) {
                         const result = await feedback.call(orm, "ab_crm_chatter_api", "notifications_v2", [], {token, cursor, ...(conversationIds ? {conversation_ids: conversationIds} : {})});
                         for (const item of result.items) {
                             const previous = pending.get(item.alert_key);
@@ -145,7 +148,7 @@ registry.category("services").add("ab_chatter_session", {
                         cursor = result.cursor;
                         more = result.has_more;
                     }
-                    if (session?.token !== token || version !== generation || requestCompany !== user.activeCompany.id) return;
+                    if (session?.token !== token || version !== generation) return;
                     if (conversationIds === null) snapshot.clear();
                     else for (const [key, item] of snapshot) if (conversationIds.includes(item.conversation_id)) snapshot.delete(key);
                     for (const [key, item] of pending) snapshot.set(key, item);
@@ -200,7 +203,7 @@ registry.category("services").add("ab_chatter_session", {
             },
         };
         if (channel) channel.onmessage = ({data}) => {
-            if (session?.employee_id === data.employee && user.activeCompany.id === data.company) { service.unreadChanged(false, data.conversation_ids || null); }
+            if (session?.employee_id === data.employee) { service.unreadChanged(false, data.conversation_ids || null); }
         };
         const scheduleNotificationPoll = ids => {
             if (ids === null) notificationFull = true;
@@ -237,8 +240,7 @@ registry.category("services").add("ab_chatter_session", {
             }, 75);
         };
         busService?.subscribe('ab_chatter.invalidate', payload => {
-            if (payload.company_id === user.activeCompany.id &&
-                (!payload.employee_id || payload.employee_id === session?.employee_id)) {
+            if (session && payload.employee_id === session.employee_id) {
                 traceTiming('browser_notification', payload.correlation_ids || []);
                 invalidate(payload);
             }

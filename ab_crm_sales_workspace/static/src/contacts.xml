@@ -15,7 +15,6 @@
                 <button t-foreach="state.contacts" t-as="contact" t-key="contact.id" class="btn btn-light d-block w-100 text-start my-2" t-on-click="() => this.select(contact)"><bdi t-esc="contact.name"/> · <bdi dir="ltr" t-esc="contact.display_phone || contact.phone"/></button>
                 <button class="btn btn-light" t-att-disabled="!state.offset || state.loading" t-on-click="() => this.page(-1)">Previous</button>
                 <button class="btn btn-light" t-att-disabled="!state.more || state.loading" t-on-click="() => this.page(1)">Next</button>
-                <t t-if="props.mode === 'add'" t-call="ab_crm_sales_workspace.PosContactSearch"/>
             </t>
             <t t-elif="props.mode === 'consolidate'">
                 <p>Reviewed numbers and identity links will move to the kept contact. Messages and order snapshots remain.</p>
@@ -44,8 +43,6 @@
                 <p>The contact will be archived. Messages and orders remain. Future incoming messages will still appear.</p>
             </t>
             <t t-else="">
-                <label class="d-block mb-2"><input type="checkbox" disabled="disabled" t-att-checked="!!state.selected?.is_ab_customer"/> Is POS customer</label>
-                <t t-if="state.selected &amp;&amp; ['add', 'edit'].includes(props.mode)"><input class="form-control" t-model="state.query" t-on-input="() => this.searchPos()" placeholder="Search POS customers" aria-label="Search POS customers"/><t t-call="ab_crm_sales_workspace.PosContactSearch"/></t>
                 <label class="form-label" for="ab_contact_name">Name</label><input id="ab_contact_name" t-ref="name" class="form-control mb-2" t-model="state.name" maxlength="200"/>
                 <label class="form-label" for="ab_contact_phone">Phone</label><input id="ab_contact_phone" t-att-readonly="!!state.selected" class="form-control mb-2" t-model="state.phone" t-on-input="() => state.confirmedDuplicate = false" type="tel" dir="ltr"/>
                 <div t-if="state.selected" class="ab_contact_phones"><button t-if="!state.phones.length &amp;&amp; state.selected.can_manage" class="btn btn-light" t-on-click="() => this.phoneAction('initialize')">Initialize saved numbers</button>
@@ -71,7 +68,7 @@
                     <p>Number changes do not redirect conversations or queued replies.</p>
                 </div>
                 <label class="form-label" for="ab_contact_address">Address</label><textarea id="ab_contact_address" class="form-control mb-2" t-model="state.address" maxlength="2000"/>
-                <t t-if="!state.selected"><label class="form-label" for="ab_contact_branch">Branch</label><select id="ab_contact_branch" class="form-select" t-model="state.branch"><option t-foreach="state.branches" t-as="branch" t-key="branch.id" t-att-value="branch.id" t-esc="branch.name"/></select></t>
+
                 <p class="text-muted mt-2">Contact details do not verify identity or enable sending.</p>
                 <div t-if="state.duplicates?.length" class="my-3"><div t-foreach="state.duplicates" t-as="contact" t-key="contact.id"><button class="btn btn-light" t-on-click="() => this.useExisting(contact)"><bdi t-esc="contact.name"/> · <bdi dir="ltr" t-esc="contact.display_phone || contact.phone"/></button></div><button class="btn btn-outline-primary mt-2" t-att-disabled="state.loading" t-on-click="() => { state.confirmedDuplicate = true; this.save(); }">Save separately</button></div>
             </t>
@@ -79,14 +76,4 @@
         <t t-set-slot="footer"><button t-if="state.editing" class="btn" t-att-class="props.mode === 'delete' ? 'btn-danger' : 'btn-primary'" t-att-disabled="state.loading" t-on-click="save"><t t-if="props.mode === 'delete'">Archive</t><t t-else="">Save</t></button><button class="btn btn-secondary" t-on-click="props.close">Cancel</button></t>
     </Dialog>
 </t>
-<t t-name="ab_crm_sales_workspace.OrderPhone"><Dialog title="title" size="'sm'"><button t-foreach="props.phones" t-as="phone" t-key="phone.id" class="btn btn-light d-block w-100 my-2" t-on-click="() => this.select(phone)"><bdi dir="ltr" t-esc="phone.display_number || phone.number"/> <t t-esc="phone.label"/></button><t t-set-slot="footer"><button class="btn btn-secondary" t-on-click="props.close">Cancel</button></t></Dialog></t>
-<t t-name="ab_crm_sales_workspace.PosContactSearch">                <section class="border-top mt-3 pt-3" aria-label="POS customers">
-                    <h5>POS customers</h5>
-                    <label for="ab_pos_search_branch">Branch</label><select id="ab_pos_search_branch" class="form-select" t-model="state.branch" t-on-change="() => this.searchPos()"><option t-foreach="state.branches" t-as="branch" t-key="branch.id" t-att-value="branch.id" t-esc="branch.name"/></select>
-                    <label t-if="state.posStores.length > 1" class="d-block">POS branch<select class="form-select" t-model="state.posStore"><option value="">Select a branch</option><option t-foreach="state.posStores" t-as="store" t-key="store.id" t-att-value="store.id" t-esc="store.name"/></select></label>
-                    <button class="btn btn-outline-primary my-2" t-att-disabled="state.loading" t-on-click="() => this.searchPos(true)">Search POS by phone</button>
-                    <p t-if="state.posMessage" role="status" t-esc="state.posMessage"/>
-                    <p t-if="!state.posCustomers.length">No POS customers found.</p>
-                    <button t-foreach="state.posCustomers" t-as="customer" t-key="customer.id" class="btn btn-light d-block w-100 text-start my-2" t-att-disabled="state.loading" t-on-click="() => this.selectPos(customer)"><bdi t-esc="customer.name"/> · <bdi dir="ltr" t-esc="customer.mobile_phone || customer.work_phone"/></button>
-                </section></t>
 </templates>

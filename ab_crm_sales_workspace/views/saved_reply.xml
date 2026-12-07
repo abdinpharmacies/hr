@@ -6,8 +6,8 @@
             <list delete="0" default_order="name">
                 <field name="name"/>
                 <field name="language_code"/>
-                <field name="branch_id"/>
-                <field name="company_id" groups="base.group_multi_company"/>
+
+
                 <field name="active" optional="hide"/>
             </list>
         </field>
@@ -26,8 +26,8 @@
                             <field name="active" invisible="1"/>
                         </group>
                         <group>
-                            <field name="company_id"/>
-                            <field name="branch_id" domain="[('company_id', '=', company_id)]" options="{'no_create': True}"/>
+
+
                         </group>
                     </group>
                     <field name="body" placeholder="Use {{customer}} and {{phone}} placeholders"/>
@@ -41,14 +41,14 @@
         <field name="arch" type="xml">
             <search>
                 <field name="name" filter_domain="['|', ('name', 'ilike', self), ('body', 'ilike', self)]"/>
-                <field name="branch_id"/>
+
                 <field name="language_code"/>
                 <separator/>
                 <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
                 <group>
-                    <filter name="group_branch" string="Branch" context="{'group_by': 'branch_id'}"/>
+
                     <filter name="group_language" string="Language" context="{'group_by': 'language_code'}"/>
-                    <filter name="group_company" string="Company" context="{'group_by': 'company_id'}" groups="base.group_multi_company"/>
+
                 </group>
             </search>
         </field>

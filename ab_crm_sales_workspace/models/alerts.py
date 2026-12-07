@@ -12,14 +12,14 @@ class AlertPosition(models.Model):
     )
     user_id = fields.Many2one('res.users', required=True, ondelete='restrict')
     employee_id = fields.Many2one('ab_hr_employee', required=True, ondelete='restrict')
-    company_id = fields.Many2one('res.company', required=True, ondelete='restrict')
-    branch_id = fields.Many2one(related='conversation_id.branch_id', store=True)
+
+
     acknowledged_ids = fields.Many2many(
         'ab_crm_message', string='Acknowledged messages'
     )
-    _actor_scope_idx = models.Index('(user_id, employee_id, company_id, conversation_id)')
+    _actor_scope_idx = models.Index('(user_id, employee_id, conversation_id)')
     _alert_unique = models.Constraint(
-        'UNIQUE(conversation_id, user_id, employee_id, company_id)',
+        'UNIQUE(conversation_id, user_id, employee_id)',
         'Only one alert position per employee and conversation is allowed.',
     )
 
@@ -63,14 +63,8 @@ class ChatterAPI(models.AbstractModel):
         session = self._session(token)
         if type(after_id) is not int or after_id < 0:
             raise AccessError(_('Invalid notification position.'))
-        branches = self._directory_branches(session)
         conversations = self.env['ab_crm_conversation'].search(
-            [
-                ('company_id', '=', session.company_id.id),
-                ('branch_id', 'in', branches.ids),
-                ('message_ids.direction', '=', 'in'),
-                ('id', '>', after_id),
-            ],
+            [('message_ids.direction', '=', 'in'), ('id', '>', after_id)],
             order='id',
             limit=51,
         )
@@ -82,19 +76,14 @@ class ChatterAPI(models.AbstractModel):
             self.env['ab_crm_workspace_alert']
             .sudo()
             .search(
-                [
-                    ('user_id', '=', self.env.uid),
-                    ('employee_id', '=', session.employee_id.id),
-                    ('company_id', '=', session.company_id.id),
-                    ('conversation_id', 'in', alert_conversations.ids),
-                ]
+                [('user_id', '=', self.env.uid), ('employee_id', '=', session.employee_id.id), ('conversation_id', 'in', alert_conversations.ids)]
             )
         )
         acknowledged = {
             row.conversation_id.id: set(row.acknowledged_ids.ids) for row in positions
         }
         authorized = page.browse()
-        for conversation in page.sorted(lambda record: (record.branch_id.id, record.id)):
+        for conversation in page.sorted('id'):
             try:
                 conversation.with_context(ab_chatter_session_token=token)._workspace_scope()
             except (AccessError, UserError):
@@ -126,13 +115,8 @@ class ChatterAPI(models.AbstractModel):
                     not isinstance(conversation_ids, list) or len(conversation_ids) > 50
                     or any(type(cid) is not int or cid <= 0 for cid in conversation_ids)))):
             raise AccessError(self.env._('Invalid notification position.'))
-        actor = [('user_id', '=', self.env.uid),
-                 ('employee_id', '=', session.employee_id.id),
-                 ('company_id', '=', session.company_id.id)]
-        branches = self._directory_branches(session)
-        scope = fields.Domain('conversation_id.company_id', '=', session.company_id.id)
-        scope &= fields.Domain('conversation_id.branch_id', 'in', branches.ids)
-        scope &= fields.Domain('conversation_id.channel_id.active', '=', True)
+        actor = [('user_id', '=', self.env.uid), ('employee_id', '=', session.employee_id.id)]
+        scope = fields.Domain('conversation_id.channel_id.active', '=', True)
         scope &= fields.Domain('conversation_id.active', '=', True)
         requested = self.env['ab_crm_conversation'].with_context(ab_chatter_session_token=token)
         if conversation_ids is not None:
@@ -145,9 +129,7 @@ class ChatterAPI(models.AbstractModel):
                 canonical = self._notification_conversation(conversation)
                 streams |= self._notification_streams(canonical)
             scope &= fields.Domain('conversation_id', 'in', streams.ids)
-        positions = self.env['ab_crm_workspace_read'].sudo().search(actor + [
-            ('conversation_id.company_id', '=', session.company_id.id),
-            ('conversation_id.branch_id', 'in', branches.ids)])
+        positions = self.env['ab_crm_workspace_read'].sudo().search(actor + [])
         buckets = {}
         for position in positions:
             buckets.setdefault(position.last_message_id.id or 0, []).append(position.conversation_id.id)
@@ -215,7 +197,7 @@ class ChatterAPI(models.AbstractModel):
         message = pending[-1]
         conversation = message.conversation_id
         return {
-            'alert_key': f'{self.env.uid}:{session.employee_id.id}:{session.company_id.id}:{key}',
+            'alert_key': f'{self.env.uid}:{session.employee_id.id}:{key}',
             'conversation_id': cid, 'website_target': target,
             'customer_group_key': conversation.customer_group_key,
             'display_destination': conversation._display_destination(),
@@ -258,12 +240,7 @@ class ChatterAPI(models.AbstractModel):
         conversation.lock_for_update()
         conversation.write({})
         positions = self.env['ab_crm_workspace_alert'].sudo()
-        domain = [
-            ('conversation_id', '=', conversation.id),
-            ('user_id', '=', self.env.uid),
-            ('employee_id', '=', session.employee_id.id),
-            ('company_id', '=', session.company_id.id),
-        ]
+        domain = [('conversation_id', '=', conversation.id), ('user_id', '=', self.env.uid), ('employee_id', '=', session.employee_id.id)]
         position = positions.search(domain, limit=1)
         if not position:
             position = positions.create(

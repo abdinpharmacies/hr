@@ -4,7 +4,7 @@
             <form t-att-dir="direction" class="ab_chatter_login" t-on-submit.prevent="submit">
                 <button class="btn btn-light ab_chatter_login_close" type="button" title="Close" t-on-click="props.close"><i class="fa fa-times" aria-hidden="true"/></button>
                 <h3>Employee Login</h3>
-                <p class="ab_chatter_login_subtitle mb-3">Select employee and enter PIN on the branch service user session.</p>
+                <p class="ab_chatter_login_subtitle mb-3">Select your employee and enter your PIN.</p>
                 <div class="d-flex flex-column gap-3">
                     <div class="ab_chatter_login_row">
                         <label class="form-label">Employee</label>

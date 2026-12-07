@@ -43,11 +43,11 @@ class Conversation(models.Model):
 
     customer_group_key = fields.Char(compute='_compute_customer_group_key', store=True, index=True)
 
-    @api.depends('customer_id', 'branch_id', 'company_id')
+    @api.depends('customer_id')
     def _compute_customer_group_key(self):
         for record in self:
             owner = f'customer:{record.customer_id.id}' if record.customer_id else f'conversation:{record.id}'
-            record.customer_group_key = f'{record.company_id.id}:{record.branch_id.id}:{owner}'
+            record.customer_group_key = owner
 
     @api.model_create_multi
     def create(self, values_list):
@@ -90,9 +90,8 @@ class Conversation(models.Model):
             raise UserError(_('Select a saved contact.'))
         if not account or not account.active or not self.channel_id.active or not self.active or not self.external_key:
             raise UserError(_('Select a conversation to begin.'))
-        if (customer.branch_id != self.branch_id or customer.company_id != self.company_id
-                or account.branch_id != self.branch_id or account.company_id != self.company_id):
-            raise AccessError(_('The selected company or branch is not allowed.'))
+        if account.channel_id != self.channel_id:
+            raise AccessError(_('The messaging account is not authorized.'))
         return customer, account, session
 
     def _customer_link_preview(self, customer, account):
@@ -100,8 +99,6 @@ class Conversation(models.Model):
             ('channel_id', '=', self.channel_id.id), ('external_key', '=', self.external_key),
         ], limit=1)
         identity._authorize()
-        if identity and (identity.company_id != self.company_id or identity.branch_id != self.branch_id):
-            raise AccessError(_('The selected company or branch is not allowed.'))
         previous = self.customer_id | identity.customer_id
         previous._authorize('read')
         phone = self._verified_sender_phone()
@@ -109,24 +106,7 @@ class Conversation(models.Model):
         manager = self.env.user.has_group('base.group_system') or self.env.user.has_group('ab_crm_core.group_manager')
         if not manager and (matches - customer or previous - customer):
             raise AccessError(_('Only CRM managers can review ambiguous or conflicting customer links.'))
-        snapshot = {
-            'verified_phone': phone, 'matching_customer_ids': matches.ids,
-            'customer_phone': customer._directory_data()['phone'],
-            'customer_phones': customer._directory_data()['phones'],
-            'customer_write_date': str(customer.write_date),
-            'requires_confirmation': False,
-
-            'conversation_id': self.id, 'account_id': account.id,
-            'identity_id': identity.id, 'identity_active': identity.active,
-            'identity_write_date': str(identity.write_date),
-            'conversation_write_date': str(self.write_date),
-            'account_write_date': str(account.write_date),
-            'external_key': self.external_key,
-            'previous_customer_id': self.customer_id.id,
-            'previous_identity_customer_id': identity.customer_id.id,
-            'customer_id': customer.id, 'company_id': self.company_id.id,
-            'branch_id': self.branch_id.id,
-        }
+        snapshot = {'verified_phone': phone, 'matching_customer_ids': matches.ids, 'customer_phone': customer._directory_data()['phone'], 'customer_phones': customer._directory_data()['phones'], 'customer_write_date': str(customer.write_date), 'requires_confirmation': False, 'conversation_id': self.id, 'account_id': account.id, 'identity_id': identity.id, 'identity_active': identity.active, 'identity_write_date': str(identity.write_date), 'conversation_write_date': str(self.write_date), 'account_write_date': str(account.write_date), 'external_key': self.external_key, 'previous_customer_id': self.customer_id.id, 'previous_identity_customer_id': identity.customer_id.id, 'customer_id': customer.id}
         return identity, dict(snapshot,
             automatic_match=bool(phone and matches == customer and not previous - customer
                                  and (not identity or identity.active)),
@@ -177,22 +157,12 @@ class Conversation(models.Model):
             if identity:
                 identity.write({'customer_id': customer.id, 'active': True})
             else:
-                identity = self.env['ab_crm_identity'].create({
-                    'channel_id': self.channel_id.id, 'external_key': self.external_key,
-                    'customer_id': customer.id, 'branch_id': self.branch_id.id,
-                    'company_id': self.company_id.id,
-                })
+                identity = self.env['ab_crm_identity'].create({'channel_id': self.channel_id.id, 'external_key': self.external_key, 'customer_id': customer.id})
             self.write({'customer_id': customer.id})
         finally:
             _WORKSPACE.reset(flag)
-        self.env['ab_crm_workspace_audit'].sudo().create({
-            'conversation_id': self.id, 'customer_id': customer.id,
-            'branch_id': self.branch_id.id, 'company_id': self.company_id.id,
-            'user_id': self.env.uid, 'employee_id': session.employee_id.id,
-            'action': 'auto_link_customer' if automatic else 'review_customer_link',
-            'values': dict(preview, reason=reason.strip(), identity_id=identity.id,
-                           association='verified_phone_match' if automatic else 'manual_review', customer_confirmed=customer_confirmed is True, phone_verified=bool(preview['verified_phone'] and customer in self._matching_saved_contacts(preview['verified_phone']))),
-        })
+        self.env['ab_crm_workspace_audit'].sudo().create({'conversation_id': self.id, 'customer_id': customer.id, 'user_id': self.env.uid, 'employee_id': session.employee_id.id, 'action': 'auto_link_customer' if automatic else 'review_customer_link', 'values': dict(preview, reason=reason.strip(), identity_id=identity.id,
+                           association='verified_phone_match' if automatic else 'manual_review', customer_confirmed=customer_confirmed is True, phone_verified=bool(preview['verified_phone'] and customer in self._matching_saved_contacts(preview['verified_phone'])))})
 
     def _customer_unlink_streams(self):
         return self._workspace_streams()
@@ -207,11 +177,7 @@ class Conversation(models.Model):
         for stream in streams:
             stream._customer_link_scope(customer_id)
         keys = {(stream.channel_id.id, stream.external_key) for stream in streams}
-        identities = self.env['ab_crm_identity'].with_context(active_test=False).search([
-            ('channel_id', 'in', streams.channel_id.ids),
-            ('external_key', 'in', streams.mapped('external_key')),
-            ('company_id', '=', self.company_id.id), ('branch_id', '=', self.branch_id.id),
-        ]).filtered(lambda identity: (identity.channel_id.id, identity.external_key) in keys).sorted('id')
+        identities = self.env['ab_crm_identity'].with_context(active_test=False).search([('channel_id', 'in', streams.channel_id.ids), ('external_key', 'in', streams.mapped('external_key'))]).filtered(lambda identity: (identity.channel_id.id, identity.external_key) in keys).sorted('id')
         identities._authorize()
         if identities.filtered(lambda identity: identity.customer_id != customer):
             raise UserError(_('The customer link changed. Preview it again.'))
@@ -234,8 +200,7 @@ class Conversation(models.Model):
 
     def _unlink_customer(self, customer_id, fingerprint):
         customer, streams, identities, session, preview = self._customer_unlink_data(customer_id)
-        _lock_customer_records(self.branch_id)
-        self.branch_id.sudo().write({})
+        self.env['ab_crm_chatter_api']._lock_shared_contacts()
         _lock_customer_records(streams.messaging_account_id.sorted('id'))
         _lock_customer_records(customer)
         _lock_customer_records(streams)
@@ -249,9 +214,7 @@ class Conversation(models.Model):
         token = _WORKSPACE.set(True)
         try:
             identity_keys = {(identity.channel_id.id, identity.external_key) for identity in identities}
-            values = [{'customer_id': customer.id, 'channel_id': stream.channel_id.id,
-                       'external_key': stream.external_key, 'branch_id': stream.branch_id.id,
-                       'company_id': stream.company_id.id, 'active': False}
+            values = [{'customer_id': customer.id, 'channel_id': stream.channel_id.id, 'external_key': stream.external_key, 'active': False}
                       for stream in streams if (stream.channel_id.id, stream.external_key) not in identity_keys]
             if values:
                 self.env['ab_crm_identity'].create(values)
@@ -260,11 +223,7 @@ class Conversation(models.Model):
         finally:
             _WORKSPACE.reset(token)
         self.env['ab_crm_workspace_audit'].sudo().create([
-            {'conversation_id': stream.id, 'customer_id': customer.id,
-             'branch_id': stream.branch_id.id, 'company_id': stream.company_id.id,
-             'user_id': self.env.uid, 'employee_id': session.employee_id.id,
-             'action': 'unlink_customer',
-             'values': dict(preview, old_customer_id=customer.id, new_customer_id=False)}
+            {'conversation_id': stream.id, 'customer_id': customer.id, 'user_id': self.env.uid, 'employee_id': session.employee_id.id, 'action': 'unlink_customer', 'values': dict(preview, old_customer_id=customer.id, new_customer_id=False)}
             for stream in streams])
         return {'customer_id': customer.id, 'conversation_ids': streams.ids}
 
@@ -272,8 +231,7 @@ class Conversation(models.Model):
         return False
 
     def _auto_link_customer_match(self, matches):
-        _lock_customer_records(self.branch_id)
-        self.branch_id.sudo().write({})
+        self.env['ab_crm_chatter_api']._lock_shared_contacts()
         self.invalidate_recordset()
         matches.invalidate_recordset()
         matches.with_context(active_test=False).phone_ids.invalidate_recordset()
@@ -310,14 +268,12 @@ class Conversation(models.Model):
             phone = evidence.telegram_phone if evidence.telegram_contact_owned else ''
         else:
             phone = ''
-        return normalized_phone(phone, self.company_id.country_id.code) or ''
+        return normalized_phone(phone, self.channel_id.country_id.code) or ''
 
     def _matching_saved_contacts(self, phone):
         if not phone:
             return self.env['ab_crm_customer']
-        contacts = self.env['ab_crm_customer'].search([
-            ('branch_id', '=', self.branch_id.id), ('company_id', '=', self.company_id.id),
-        ])
+        contacts = self.env['ab_crm_customer'].search([])
         return contacts.filtered(lambda customer: phone in customer._active_phone_numbers())
 
     def action_customer_link_candidates(self):
@@ -341,10 +297,7 @@ class Conversation(models.Model):
         if conversation_ids is not None and (not isinstance(conversation_ids, list) or len(conversation_ids) > 50
                 or any(type(value) is not int or value <= 0 for value in conversation_ids)):
             raise ValidationError(_('Invalid conversation search.'))
-        accounts = self.env['ab_crm_messaging_account'].search([
-            ('company_id', '=', session.company_id.id),
-            ('branch_id', 'in', self.env['ab_crm_chatter_api']._directory_branches(session).ids),
-        ])
+        accounts = self.env['ab_crm_messaging_account'].search([])
         domain = self._workspace_inbox_domain(query) + [
             ('channel_id.active', '=', True), ('channel_id', 'in', accounts.channel_id.ids)]
         if conversation_ids is not None:
@@ -412,7 +365,7 @@ class Conversation(models.Model):
     def workspace_detail(self, *args, **kwargs):
         self._auto_link_matching_customer()
         result = super().workspace_detail(*args, **kwargs)
-        result['display_phone'] = display_phone(result['phone'] or self._verified_sender_phone(), self.company_id.country_id.code)
+        result['display_phone'] = display_phone(result['phone'] or self._verified_sender_phone(), self.channel_id.country_id.code)
         result['link_suggestions'] = []
         result['link_review'] = False
         return result
@@ -420,6 +373,5 @@ class Conversation(models.Model):
     def _workspace_orders(self, streams, stores):
         return self.env['ab_crm_channel_order'].search([
             ('conversation_id', 'in', streams.ids),
-            ('company_id', '=', self.company_id.id), ('branch_id', '=', self.branch_id.id),
             '|', ('store_id', '=', False), ('store_id', 'in', stores.ids),
         ], order='id desc')

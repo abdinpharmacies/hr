@@ -62,7 +62,7 @@ class Conversation(models.Model):
     def workspace_templates(self):
         self._workspace_scope()
         language = template_language(self.env.user.lang)
-        templates = self.env['ab_crm_saved_reply'].search([('branch_id', '=', self.branch_id.id)])
+        templates = self.env['ab_crm_saved_reply'].search([])
         return {
             'items': templates.filtered(lambda record: record._template_language() == language).read(['name', 'body']),
             'can_manage': self.env.user.has_group('ab_crm_core.group_manager')
@@ -75,12 +75,10 @@ class Conversation(models.Model):
         if template_id:
             template = self.env['ab_crm_saved_reply'].browse(template_id).exists()
             template.check_access('write')
-            if template.branch_id != self.branch_id:
-                raise AccessError(_('The selected company or branch is not allowed.'))
             template.write(dict(values, language_code=template._template_language()))
         else:
             template = self.env['ab_crm_saved_reply'].create(
-                dict(values, branch_id=self.branch_id.id, company_id=self.company_id.id)
+                dict(values)
             )
         result = self.workspace_templates()
         return dict(result, selected_id=template.id if active and template.id in [row['id'] for row in result['items']] else False)

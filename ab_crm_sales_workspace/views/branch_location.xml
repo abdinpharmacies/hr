@@ -2,13 +2,13 @@
     <record id="branch_location_list" model="ir.ui.view">
         <field name="name">ab_crm_branch_location.list</field><field name="model">ab_crm_branch_location</field>
         <field name="arch" type="xml">
-            <list delete="0"><field name="name"/><field name="region"/><field name="store_id"/><field name="company_id"/><field name="name_ar" optional="hide"/><field name="address" optional="show"/><field name="address_ar" optional="hide"/><field name="latitude" optional="show"/><field name="longitude" optional="show"/><field name="hotline" optional="hide"/><field name="active"/></list></field>
+            <list delete="0"><field name="name"/><field name="region"/><field name="store_id"/><field name="name_ar" optional="hide"/><field name="address" optional="show"/><field name="address_ar" optional="hide"/><field name="latitude" optional="show"/><field name="longitude" optional="show"/><field name="hotline" optional="hide"/><field name="active"/></list></field>
     </record>
     <record id="branch_location_form" model="ir.ui.view">
         <field name="name">ab_crm_branch_location.form</field><field name="model">ab_crm_branch_location</field>
         <field name="arch" type="xml">
             <form delete="0"><sheet>
-            <group><group><field name="company_id" readonly="id"/><field name="store_id" readonly="id"/><field name="region"/><field name="active"/></group><group><field name="name"/><field name="name_ar"/><field name="address"/><field name="address_ar"/></group></group>
+            <group><group><field name="store_id" readonly="id"/><field name="region"/><field name="active"/></group><group><field name="name"/><field name="name_ar"/><field name="address"/><field name="address_ar"/></group></group>
             <group><field name="latitude"/><field name="longitude"/><field name="hotline"/></group></sheet></form></field>
     </record>
     <record id="branch_location_search" model="ir.ui.view"><field name="name">ab_crm_branch_location.search</field><field name="model">ab_crm_branch_location</field><field name="arch" type="xml">

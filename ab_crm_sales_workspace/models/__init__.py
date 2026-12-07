@@ -16,3 +16,5 @@ from . import pos_handoff
 from . import invalidation
 
 from . import read_index
+
+from . import catalog_identification

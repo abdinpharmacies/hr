@@ -53,6 +53,7 @@ msgid "Action"
 msgstr "الإجراء"
 
 #. module: ab_crm_sales_workspace
+#. odoo-javascript
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_account__active
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_channel_order_line__active
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_saved_reply__active
@@ -60,6 +61,7 @@ msgstr "الإجراء"
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_branch_location__active
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_contact_phone__active
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_workspace_summary__active
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
 msgid "Active"
 msgstr "نشط"
 
@@ -664,6 +666,7 @@ msgstr "حساب المراسلة"
 #: code:addons/ab_crm_sales_workspace/static/src/contacts.xml:0
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_customer__directory_name_key
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_customer__directory_chatter_name_key
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
 msgid "Name"
 msgstr "الاسم"
 
@@ -907,6 +910,7 @@ msgstr "حفظ المسودة"
 #. odoo-javascript
 #: code:addons/ab_crm_sales_workspace/static/src/order_dialog.xml:0
 #: code:addons/ab_crm_sales_workspace/static/src/workspace.xml:0
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
 msgid "Search"
 msgstr "بحث"
 
@@ -922,6 +926,7 @@ msgstr "البحث عن منتجات"
 #: code:addons/ab_crm_sales_workspace/static/src/workspace.xml:0
 #: code:addons/ab_crm_sales_workspace/static/src/workspace.js:0
 #: code:addons/ab_crm_sales_workspace/models/customer_streams.py:0
+#: code:addons/ab_crm_sales_workspace/models/catalog_identification.py:0
 msgid "Select a conversation to begin."
 msgstr "اختر محادثة للبدء."
 
@@ -1235,6 +1240,7 @@ msgstr "رسالة إدارة علاقات العملاء"
 #: code:addons/ab_crm_sales_workspace/static/src/composer.xml:0
 #: code:addons/ab_crm_sales_workspace/static/src/contacts.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.view_telegram_setup
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
 msgid "Cancel"
 msgstr "إلغاء"
 
@@ -1495,6 +1501,8 @@ msgstr "حساب المراسلة غير مخوّل."
 #: code:addons/ab_crm_sales_workspace/models/workspace.py:0
 #: code:addons/ab_crm_sales_workspace/models/directory.py:0
 #: code:addons/ab_crm_sales_workspace/models/customer_streams.py:0
+#: code:addons/ab_crm_sales_workspace/models/catalog_identification.py:0
+#: code:addons/ab_crm_sales_workspace/models/pos_handoff.py:0
 msgid "The selected company or branch is not allowed."
 msgstr "الشركة أو الفرع المحدد غير مسموح به."
 
@@ -1971,6 +1979,7 @@ msgstr "رد على"
 #. odoo-javascript
 #: code:addons/ab_crm_sales_workspace/static/src/order_dialog.xml:0
 #: code:addons/ab_crm_sales_workspace/static/src/contacts.xml:0
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
 msgid "Save"
 msgstr "حفظ"
 
@@ -2415,6 +2424,8 @@ msgstr "أدخل الاسم والهاتف والعنوان."
 #. module: ab_crm_sales_workspace
 #. odoo-python
 #: code:addons/ab_crm_sales_workspace/models/directory.py:0
+#: code:addons/ab_crm_sales_workspace/models/catalog_identification.py:0
+#: code:addons/ab_crm_sales_workspace/models/pos_handoff.py:0
 msgid "Invalid contact search."
 msgstr "بحث غير صالح عن جهة اتصال."
 
@@ -2428,6 +2439,7 @@ msgstr "الرسالة"
 #. module: ab_crm_sales_workspace
 #. odoo-javascript
 #: code:addons/ab_crm_sales_workspace/static/src/contacts.xml:0
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
 msgid "Next"
 msgstr "التالي"
 
@@ -2457,6 +2469,7 @@ msgstr "قد توجد جهات اتصال مكررة. اختر جهة اتصال
 #. module: ab_crm_sales_workspace
 #. odoo-javascript
 #: code:addons/ab_crm_sales_workspace/static/src/contacts.xml:0
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
 msgid "Previous"
 msgstr "السابق"
 
@@ -3512,6 +3525,8 @@ msgstr "أدخل سبب مراجعة ربط العميل."
 #. module: ab_crm_sales_workspace
 #. odoo-python
 #: code:addons/ab_crm_sales_workspace/models/customer_streams.py:0
+#: code:addons/ab_crm_sales_workspace/models/catalog_identification.py:0
+#: code:addons/ab_crm_sales_workspace/models/contact_phones.py:0
 msgid "The customer link changed. Preview it again."
 msgstr "تغيّر رابط العميل. اعرض المعاينة مرة أخرى."
 
@@ -4155,11 +4170,13 @@ msgstr "أرشفة المحادثات المحددة"
 
 #. modules: ab_crm_sales_workspace, ab_crm_website
 #. odoo-javascript
+#. module: ab_crm_sales_workspace
 #: code:addons/ab_crm_sales_workspace/static/src/chat_controls.xml:0
 #: model:ir.model.fields,field_description:ab_crm_website.field_ab_crm_website_target_preference__archived
 #: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.branch_location_search
 #: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.saved_reply_form
 #: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.saved_reply_search
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
 msgid "Archived"
 msgstr "المؤرشفة"
 
@@ -4347,7 +4364,9 @@ msgstr "الحد الأدنى للمراجعات المحفوظة"
 
 
 #. module: ab_crm_sales_workspace
+#. odoo-javascript
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_workspace_change__status_ids
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
 msgid "Status"
 msgstr "الحالة"
 
@@ -4414,3 +4433,179 @@ msgstr "اختر فرعًا نشطًا مصرحًا لك بالوصول إليه
 #: code:addons/ab_crm_sales_workspace/static/src/composer.js:0
 msgid "No active branches available."
 msgstr "لا توجد فروع نشطة متاحة."
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
+msgid "Abdin customer"
+msgstr "عميل عابدين"
+
+#. module: ab_crm_sales_workspace
+#: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_conversation__ab_customer_code
+#: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_customer__ab_customer_code
+#: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_identity__ab_customer_code
+msgid "Abdin customer code"
+msgstr "كود عميل عابدين"
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/catalog_identification.py:0
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
+msgid "Confirm replacement of the selected Abdin customer."
+msgstr "تأكيد استبدال عميل عابدين المحدد."
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
+msgid "Customer code"
+msgstr "كود العميل"
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
+msgid "Customer code:"
+msgstr "كود العميل:"
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
+msgid "Enter a search term to find an Abdin customer."
+msgstr "أدخل عبارة بحث للعثور على عميل عابدين."
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
+#: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_conversation__external_reference
+#: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_customer__external_reference
+#: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_identity__external_reference
+msgid "Eplus reference"
+msgstr "مرجع إي بلس"
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
+msgid "Eplus reference:"
+msgstr "مرجع إي بلس:"
+
+#. module: ab_crm_sales_workspace
+#: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_conversation__is_abdine_customer
+#: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_customer__is_abdine_customer
+#: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_identity__is_abdine_customer
+msgid "Is Abdin customer"
+msgstr "عميل عابدين"
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
+msgid "Mobile"
+msgstr "المحمول"
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
+msgid "Name, mobile, customer code or Eplus serial"
+msgstr "الاسم أو رقم المحمول أو كود العميل أو مسلسل إي بلس"
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
+msgid "No matching customers."
+msgstr "لا يوجد عملاء مطابقون."
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
+msgid "Search Abdin customers"
+msgstr "البحث عن عملاء عابدين"
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
+msgid "Select"
+msgstr "اختيار"
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.js:0
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
+msgid "Select Abdin customer"
+msgstr "اختيار عميل عابدين"
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/catalog_identification.py:0
+msgid "Select an Abdin customer."
+msgstr "اختر عميل عابدين."
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/catalog_identification.xml:0
+msgid "Selected customer:"
+msgstr "العميل المحدد:"
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/catalog_identification.py:0
+msgid "The selected mobile must match the verified conversation phone."
+msgstr "يجب أن يطابق رقم محمول العميل المحدد رقم الهاتف الموثق للمحادثة."
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/catalog_identification.py:0
+msgid ""
+"This contact is shared with another conversation. Its identification cannot "
+"be changed here."
+msgstr "جهة الاتصال مشتركة مع محادثة أخرى. لا يمكن تغيير تعريف العميل من هنا."
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/catalog_identification.py:0
+msgid "Use Select Abdin customer in the chatter."
+msgstr "استخدم اختيار عميل عابدين في المحادثة."
+
+#. module: ab_crm_sales_workspace
+#: code:addons/ab_crm_sales_workspace/models/workspace.py:0
+#. odoo-python
+msgid "Configure a phone country on the source channel."
+msgstr "حدّد دولة رقم الهاتف في قناة المصدر."
+
+#. module: ab_crm_sales_workspace
+#: code:addons/ab_crm_sales_workspace/models/branch_location.py:0
+#. odoo-python
+msgid "Only one branch profile per store is allowed."
+msgstr "يُسمح بملف فرع واحد فقط لكل متجر."
+
+#. module: ab_crm_sales_workspace
+#: code:addons/ab_crm_sales_workspace/models/branch_location.py:0
+#. odoo-python
+msgid "Invalid branch profile."
+msgstr "ملف الفرع غير صالح."
+
+#. module: ab_crm_sales_workspace
+#: code:addons/ab_crm_sales_workspace/static/src/login.xml:0
+#. odoo-javascript
+msgid "Select your employee and enter your PIN."
+msgstr "اختر الموظف وأدخل الرقم السري."
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/workspace.js:0
+#: code:addons/ab_crm_sales_workspace/static/src/session_service.js:0
+msgid ""
+"Browser draft storage is unavailable. Keep this page open until your draft "
+"is sent."
+msgstr ""
+"تخزين المسودات في المتصفح غير متاح. أبقِ هذه الصفحة مفتوحة حتى إرسال مسودتك."
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/pos_handoff.py:0
+msgid "CRM handoffs are read-only."
+msgstr "سجلات تحويلات إدارة العملاء للقراءة فقط."
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/workspace.xml:0
+msgid "Back to Inbox"
+msgstr "العودة إلى الوارد"

@@ -18,10 +18,10 @@
         <field name="tag">ab_crm_sales_workspace.workspace</field>
     </record>
     <menuitem id="menu_conversations" name="Inbox" parent="menu_workspace" action="action_workspace" sequence="1" groups="ab_crm_core.group_user" active="0"/>
-    <record id="action_pos" model="ir.actions.client"><field name="name">Create order</field><field name="tag">ab_crm_sales_workspace.pos</field></record>
-    <record id="action_create_order" model="ir.actions.client"><field name="name">Create order</field><field name="tag">ab_crm_sales_workspace.workspace</field><field name="context">{'chatter_create_order': True}</field></record>
-    <menuitem id="menu_orders" name="Create order" parent="menu_workspace" action="action_create_order" sequence="2" groups="ab_crm_core.group_user" active="0"/>
-    <menuitem id="menu_invoices" name="Invoices" parent="menu_workspace" action="ab_sales.ab_sales_bill_wizard_action" sequence="3" groups="ab_crm_core.group_user" active="0"/>
+    <delete model="ir.ui.menu" id="menu_orders"/>
+    <delete model="ir.ui.menu" id="menu_invoices"/>
+    <delete model="ir.actions.client" id="action_pos"/>
+    <delete model="ir.actions.client" id="action_create_order"/>
     <record id="conversation_identity_review" model="ir.ui.view">
         <field name="name">ab_crm_conversation.identity.review</field>
         <field name="model">ab_crm_conversation</field>
@@ -34,11 +34,7 @@
                 <notebook>
                     <page string="Contact identification">
                         <group><field name="confirmed_phone"/><field name="phone_confirmed_by"/><field name="phone_confirmed_at"/><field name="contact_evidence_id"/><field name="catalog_match_state"/></group>
-                        <group groups="ab_crm_core.group_manager,base.group_system">
-                            <field name="catalog_candidate_ids" widget="many2many_tags"/>
-                            <field name="review_catalog_customer_id" domain="[('id', 'in', catalog_candidate_ids)]" options="{'no_create': True}"/>
-                            <button name="action_review_catalog" type="object" string="Approve catalog match"/>
-                        </group>
+                        <group><field name="is_abdine_customer"/><field name="external_reference"/><field name="ab_customer_code"/></group>
                     </page>
                     <page string="Staff read history" groups="ab_crm_core.group_manager,base.group_system"><field name="staff_read_ids" readonly="1"><list create="0" delete="0"><field name="employee_id"/><field name="user_id"/><field name="read_at"/><field name="last_message_id"/></list></field></page>
                     <page string="Channel orders"><field name="order_ids" readonly="1"><list create="0" delete="0"><field name="name"/><field name="state"/><field name="revision"/><field name="store_id"/><field name="total"/></list></field></page>
@@ -51,7 +47,15 @@
         <field name="model">ab_crm_customer</field>
         <field name="inherit_id" ref="ab_crm_core.view_ab_crm_customer_form"/>
         <field name="arch" type="xml">
-            <field name="phone" position="after"><field name="catalog_customer_id"/><field name="is_ab_customer"/></field>
+            <field name="phone" position="after"><field name="catalog_customer_id"/><field name="is_abdine_customer"/><field name="external_reference"/><field name="ab_customer_code"/></field>
+        </field>
+    </record>
+    <record id="identity_catalog_identification" model="ir.ui.view">
+        <field name="name">ab_crm_identity.catalog.identification</field>
+        <field name="model">ab_crm_identity</field>
+        <field name="inherit_id" ref="ab_crm_core.view_ab_crm_identity_form"/>
+        <field name="arch" type="xml">
+            <field name="customer_id" position="after"><field name="is_abdine_customer"/><field name="external_reference"/><field name="ab_customer_code"/></field>
         </field>
     </record>
     <record id="message_contact_evidence" model="ir.ui.view">
@@ -68,7 +72,7 @@
         <field name="arch" type="xml">
             <list create="0" edit="0" delete="0">
                 <field name="at"/><field name="action"/><field name="employee_id"/><field name="user_id"/>
-                <field name="conversation_id"/><field name="customer_id"/><field name="branch_id"/><field name="company_id"/>
+                <field name="conversation_id"/><field name="customer_id"/>
             </list>
         </field>
     </record>
@@ -79,7 +83,7 @@
             <form create="0" edit="0" delete="0"><sheet><group>
                 <field name="at"/><field name="action"/><field name="employee_id"/><field name="user_id"/>
                 <field name="conversation_id"/><field name="message_id"/><field name="customer_id"/>
-                <field name="branch_id"/><field name="company_id"/><field name="values"/>
+                <field name="values"/>
             </group></sheet></form>
         </field>
     </record>
@@ -92,14 +96,14 @@
     <record id="view_order_archive_list" model="ir.ui.view">
         <field name="name">ab_crm_channel_order.archive.list</field><field name="model">ab_crm_channel_order</field>
         <field name="arch" type="xml">
-            <list create="0" edit="0" delete="0"><field name="name"/><field name="state"/><field name="conversation_id"/><field name="branch_id"/><field name="company_id"/><field name="revision"/><field name="total"/></list></field>
+            <list create="0" edit="0" delete="0"><field name="name"/><field name="state"/><field name="conversation_id"/><field name="revision"/><field name="total"/></list></field>
     </record>
     <record id="view_order_archive_form" model="ir.ui.view">
         <field name="name">ab_crm_channel_order.archive.form</field><field name="model">ab_crm_channel_order</field>
         <field name="arch" type="xml">
             <form create="0" edit="0" delete="0"><sheet>
             <div class="alert alert-info" role="status">Legacy chatter orders are read-only. Use Sales to create orders.</div>
-            <group><field name="name"/><field name="state"/><field name="conversation_id"/><field name="branch_id"/><field name="company_id"/><field name="revision"/><field name="store_id"/><field name="customer_name"/><field name="phone"/><field name="delivery_address"/><field name="delivery_notes"/><field name="confirmation"/><field name="accepted_by"/><field name="accepted_employee_id"/><field name="accepted_at"/></group>
+            <group><field name="name"/><field name="state"/><field name="conversation_id"/><field name="revision"/><field name="store_id"/><field name="customer_name"/><field name="phone"/><field name="delivery_address"/><field name="delivery_notes"/><field name="confirmation"/><field name="accepted_by"/><field name="accepted_employee_id"/><field name="accepted_at"/></group>
             <field name="line_ids" context="{'active_test': False}" readonly="1"><list create="0" edit="0" delete="0"><field name="product_id"/><field name="uom_id"/><field name="quantity"/><field name="price"/><field name="active"/></list></field>
             <field name="audit_ids" readonly="1"><list create="0" edit="0" delete="0"><field name="action"/><field name="revision"/><field name="actor_id"/><field name="at"/><field name="values"/></list></field>
         </sheet></form></field>

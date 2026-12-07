@@ -7,20 +7,20 @@ import {_t} from "@web/core/l10n/translation";
 export class ChatterContacts extends Component {
     static template = "ab_crm_sales_workspace.Contacts";
     static components = {Dialog};
-    static props = ["close", "mode", "call", "token", "onSaved", "initial?", "conversationId?", "branchId?", "channel?", "onLink?", "onMerge?", "pick?"];
+    static props = ["close", "mode", "call", "token", "onSaved", "initial?", "conversationId?", "channel?", "onLink?", "onMerge?"];
     setup() {
         this.direction = localization.direction;
         this.title = {add: _t("Add contact"), edit: _t("Edit contact"), delete: _t("Archive contact"), link: _t("Link to existing contact"), consolidate: _t("Consolidate duplicate contact")}[this.props.mode];
         this.searchRef = useRef("search");
         this.nameRef = useRef("name");
-        this.state = useState({query: this.props.initial?.display_phone || this.props.initial?.phone || this.props.initial?.name || "", posCustomers: [], posStores: [], posStore: "", posMessage: "", contactMode: "existing", contacts: [], branches: [], branch: "", offset: 0, more: false, loading: false, error: "", editing: false, selected: null, name: "", phone: "", address: "", duplicates: null, confirmedDuplicate: false, preview: null, reason: "", resolveConflict: false, customerConfirmed: false, phones: [], newPhone: "", phoneLabel: "", sharedNumber: false, reviewNumbers: [], accounts: [], proposedPhone: this.props.initial?.display_phone || this.props.initial?.phone || ""});
+        this.state = useState({query: this.props.initial?.display_phone || this.props.initial?.phone || this.props.initial?.name || "", contactMode: "existing", contacts: [], offset: 0, more: false, loading: false, error: "", editing: false, selected: null, name: "", phone: "", address: "", duplicates: null, confirmedDuplicate: false, preview: null, reason: "", resolveConflict: false, customerConfirmed: false, phones: [], newPhone: "", phoneLabel: "", sharedNumber: false, reviewNumbers: [], accounts: [], proposedPhone: this.props.initial?.display_phone || this.props.initial?.phone || ""});
         this.feedback = useChatterFeedback(this);
         useChatterNotice(() => this.state.reviewNumbers.length ? {message: `${_t("Numbers awaiting review:")} ${this.state.reviewNumbers.join(", ")}`} : null,
             () => [this.state.reviewNumbers.join(",")]);
         useChatterNotice(() => this.state.duplicates?.length ? {message: _t("Potential duplicates. Select an existing contact or save separately.")} : null,
             () => [this.state.duplicates?.map(contact => contact.id).join(",")]);
         if (this.props.initial) {
-            Object.assign(this.state, {name: this.props.initial.name || "", phone: this.props.initial.display_phone || this.props.initial.phone || "", address: this.props.initial.address || "", branch: String(this.props.initial.branch_id || "")});
+            Object.assign(this.state, {name: this.props.initial.name || "", phone: this.props.initial.display_phone || this.props.initial.phone || "", address: this.props.initial.address || ""});
             if (["edit", "link", "delete"].includes(this.props.mode) && this.props.initial.id) this.select(this.props.initial);
         }
         this.request = 0;
@@ -37,30 +37,6 @@ export class ChatterContacts extends Component {
         Object.assign(this.state, {contactMode: "existing", editing: false, selected: null});
         this.search();
     }
-    async searchPos(lookup = false) {
-        if (!this.state.branch) return;
-        const query = this.state.query;
-        const branch = this.state.branch;
-        try {
-            const result = await this.api("contact_pos_search", {query, branch_id: Number(branch), lookup, store_id: Number(this.state.posStore) || false});
-            if (query !== this.state.query || branch !== this.state.branch) return;
-            this.state.posCustomers = result.customers || [];
-            this.state.posStores = result.stores || [];
-            if (!this.state.posStores.some(store => store.id === Number(this.state.posStore))) this.state.posStore = "";
-            this.state.posMessage = result.message || "";
-        } catch (error) { this.state.posMessage = feedbackError(this, error); }
-    }
-    async selectPos(customer) {
-        if (this.state.loading) return;
-        this.state.loading = true;
-        try {
-            const contact = await this.api("contact_pos_select", {customer_id: customer.id,
-                branch_id: Number(this.state.branch), contact_id: this.state.selected?.id || false});
-            await this.props.onSaved(contact);
-            this.props.close();
-        } catch (error) { this.state.error = feedbackError(this, error); }
-        finally { this.state.loading = false; }
-    }
     channelLabel(provider) { return {telegram: _t("Telegram"), whatsapp: _t("WhatsApp"), website: _t("Website"), application: _t("Application")}[provider] || provider; }
     api(method, values = {}) { return this.props.call("ab_crm_chatter_api", method, [], {token: this.props.token, ...values}); }
     async search() {
@@ -68,20 +44,15 @@ export class ChatterContacts extends Component {
         this.state.loading = true;
         try {
             const values = {query: this.state.query, offset: this.state.offset};
-            if (this.props.mode === "link" && this.props.branchId) values.branch_id = this.props.branchId;
             const result = await this.api("contact_search", values);
             if (request !== this.request) return;
             this.state.contacts = result.contacts; this.state.more = result.has_more;
-            this.state.branches = result.branches;
-            if (!this.state.branch) this.state.branch = String(result.branches[0]?.id || "");
-            if (this.props.mode === "add") await this.searchPos();
         } catch (error) { this.state.error = feedbackError(this, error); }
         finally { if (request === this.request) this.state.loading = false; }
     }
     queryChanged() { clearTimeout(this.timer); this.request++; this.state.offset = 0; this.timer = setTimeout(() => this.search(), 250); }
     page(direction) { this.state.offset += direction * 30; return this.search(); }
     async select(contact) {
-        if (this.props.pick) { await this.props.onSaved(contact); this.props.close(); return; }
         if (this.props.mode === "consolidate") {
             this.state.loading = true; this.state.error = "";
             try {
@@ -107,12 +78,11 @@ export class ChatterContacts extends Component {
             return;
         }
         this.state.selected = contact; this.state.editing = true; this.state.duplicates = null;
-        Object.assign(this.state, {name: contact.name, phone: contact.display_phone || contact.phone, address: contact.address, branch: String(contact.branch_id), phones: contact.phones || []});
+        Object.assign(this.state, {name: contact.name, phone: contact.display_phone || contact.phone, address: contact.address, phones: contact.phones || []});
         if (this.props.mode === "add") this.state.newPhone = this.state.proposedPhone;
         if (["add", "edit"].includes(this.props.mode)) {
             try {
                 this.state.query = contact.display_phone || contact.phone || contact.name;
-                await this.searchPos();
                 const detail = await this.api("contact_accounts", {contact_id: contact.id});
                 if (this.state.selected?.id === contact.id) this.state.accounts = detail.accounts || [];
             } catch (error) { this.state.error = feedbackError(this, error); }
@@ -136,11 +106,11 @@ export class ChatterContacts extends Component {
                 await this.props.onSaved(); this.props.close(); return;
             }
             if (!this.state.confirmedDuplicate) {
-                const result = await this.api("contact_search", {phone: this.state.phone, branch_id: Number(this.state.branch)});
+                const result = await this.api("contact_search", {phone: this.state.phone});
                 this.state.duplicates = result.contacts.filter(contact => contact.id !== this.state.selected?.id);
                 if (this.state.duplicates.length) return;
             }
-            const contact = await this.api("contact_save", {contact_id: this.state.selected?.id || false, branch_id: Number(this.state.branch), values: {name: this.state.name, phone: this.state.phone, address: this.state.address}});
+            const contact = await this.api("contact_save", {contact_id: this.state.selected?.id || false, values: {name: this.state.name, phone: this.state.phone, address: this.state.address}});
             await this.props.onSaved(contact); this.props.close();
         } catch (error) { this.state.error = feedbackError(this, error); }
         finally { this.state.loading = false; }
@@ -162,12 +132,4 @@ export class ChatterContacts extends Component {
         finally { this.state.loading = false; }
     }
     async useExisting(contact) { return this.select(contact); }
-}
-
-export class ChatterOrderPhone extends Component {
-    static template = "ab_crm_sales_workspace.OrderPhone";
-    static components = {Dialog};
-    static props = ["close", "phones", "select"];
-    setup() { this.title = _t("Choose order phone"); }
-    async select(phone) { this.props.close(); await this.props.select(phone.id); }
 }

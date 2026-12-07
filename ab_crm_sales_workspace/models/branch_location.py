@@ -26,10 +26,7 @@ class BranchLocation(models.Model):
     _description = 'Public Branch Location'
     _order = 'region, name, id'
 
-    company_id = fields.Many2one(
-        'res.company', required=True, default_export_compatible=True,
-        default=lambda self: self.env.company, ondelete='restrict',
-    )
+
     store_id = fields.Many2one(
         'ab_store', required=True, ondelete='restrict', default_export_compatible=True,
     )
@@ -51,8 +48,8 @@ class BranchLocation(models.Model):
     revision = fields.Integer(default=1, readonly=True, copy=False)
 
     _store_unique = models.Constraint(
-        'UNIQUE(company_id, store_id)',
-        'Only one branch profile per company and store is allowed.',
+        'UNIQUE(store_id)',
+        'Only one branch profile per store is allowed.',
     )
 
     @api.model_create_multi
@@ -71,7 +68,7 @@ class BranchLocation(models.Model):
         self.check_access('write')
         if 'revision' in values:
             raise AccessError(_('Branch revision is managed automatically.'))
-        mapping = {'store_id', 'company_id'} & values.keys()
+        mapping = {'store_id'} & values.keys()
         for record in self:
             if any(values[key] != record[key].id for key in mapping):
                 raise UserError(_('Branch mapping is immutable. Archive the profile instead.'))
@@ -90,10 +87,7 @@ class BranchLocation(models.Model):
     def unlink(self):
         raise UserError(_('Archive branch profiles instead of deleting them.'))
 
-    @api.constrains(
-        'latitude', 'longitude', 'name', 'address', 'name_ar', 'address_ar',
-        'company_id', 'store_id', 'hotline', 'active', 'region',
-    )
+    @api.constrains('latitude', 'longitude', 'name', 'address', 'name_ar', 'address_ar', 'store_id', 'hotline', 'active', 'region')
     def _validate_profile(self):
         for record in self:
             validate_location({
@@ -104,10 +98,9 @@ class BranchLocation(models.Model):
                 not all((record[key] or '').strip() for key in ('name', 'address', 'region'))
                 or len(record.name_ar or '') > 256
                 or len(record.address_ar or '') > 1024
-                or record.company_id not in self.env.companies
                 or (record.active and not record.store_id.active)
             ):
-                raise ValidationError(_('Invalid branch profile or company.'))
+                raise ValidationError(_('Invalid branch profile.'))
             if record.hotline and not re.fullmatch(r'[0-9 +()-]{3,25}', record.hotline):
                 raise ValidationError(_('Invalid shared hotline.'))
 
@@ -245,11 +238,7 @@ class Conversation(models.Model):
             self.env['ab_crm_branch_location']
             .sudo()
             .search(
-                [
-                    ('company_id', '=', session.company_id.id),
-                    ('store_id.active', '=', True),
-                    ('active', '=', True),
-                ]
+                [('store_id.active', '=', True), ('active', '=', True)]
             )
         )
 
@@ -363,13 +352,7 @@ class Conversation(models.Model):
         internal, mutation = _INTERNAL.set(True), _MUTATION.set(True)
         try:
             message = self.env['ab_crm_message'].create(
-                {
-                    'conversation_id': self.id,
-                    'branch_id': self.branch_id.id,
-                    'company_id': self.company_id.id,
-                    'direction': 'out',
-                    'body': (
-                        preview['details']
+                {'conversation_id': self.id, 'direction': 'out', 'body': preview['details']
                         if kind == 'details'
                         else '\n'.join(
                             [
@@ -377,16 +360,9 @@ class Conversation(models.Model):
                                 preview['address'],
                                 f"{preview['latitude']}, {preview['longitude']}",
                             ]
-                        )
-                    ),
-                    'location_snapshot': (
-                        dict(location, timestamp=at, is_live_snapshot=False)
+                        ), 'location_snapshot': dict(location, timestamp=at, is_live_snapshot=False)
                         if kind == 'location'
-                        else False
-                    ),
-                    'branch_share_token': token,
-                    'branch_share_snapshot': snapshot,
-                }
+                        else False, 'branch_share_token': token, 'branch_share_snapshot': snapshot}
             )
         finally:
             _INTERNAL.reset(internal)

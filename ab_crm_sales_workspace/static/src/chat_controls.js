@@ -16,7 +16,7 @@ patch(SalesWorkspace.prototype, {
         return super.acknowledgeRead(messageId);
     },
     draftKey(id) {
-        const target = this.state.detail?.id === id ? this.state.detail.website_target : this.websiteTargets?.get(id);
+        const target = this.state.detail?.id === id ? this.state.detail?.website_target : this.websiteTargets?.get(id);
         return target ? `${id}:${target.kind}:${target.uuid}` : super.draftKey(id);
     },
     async call(model, method, args = [], kwargs = {}) {
@@ -42,11 +42,10 @@ patch(SalesWorkspace.prototype, {
             else if (method === "workspace_send_reply") method = "workspace_send_reply_v2";
             else if (method === "workspace_send_website_reply") method = "workspace_send_website_reply_v2";
         }
-        const company = user.activeCompany.id;
         const version = this.navigationVersion;
         const token = this.state.token;
         const result = await super.call(model, method, args, kwargs);
-        if (!this.destroyed && company === user.activeCompany.id && version === this.navigationVersion && token === this.state.token && result?.website_target && model === "ab_crm_conversation" && ["workspace_detail", "workspace_open_v2", "workspace_channel", "workspace_focus"].includes(method)) {
+        if (!this.destroyed && version === this.navigationVersion && token === this.state.token && result?.website_target && model === "ab_crm_conversation" && ["workspace_detail", "workspace_open_v2", "workspace_channel", "workspace_focus"].includes(method)) {
             this.websiteTargets.set(result.id, result.website_target);
         }
         return result;

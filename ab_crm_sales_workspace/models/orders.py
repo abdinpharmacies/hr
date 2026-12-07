@@ -9,14 +9,14 @@ class Order(models.Model):
     _name = 'ab_crm_channel_order'
     _description = 'Channel Order'
     _order = 'id desc'
-    _check_company_auto = True
+
 
     name = fields.Char(default=lambda self: _('New Order'), required=True)
     conversation_id = fields.Many2one(
         'ab_crm_conversation', required=True, ondelete='restrict', readonly=True
     )
-    branch_id = fields.Many2one(related='conversation_id.branch_id', store=True)
-    company_id = fields.Many2one(related='conversation_id.company_id', store=True)
+
+
     channel_id = fields.Many2one(
         'ab_crm_channel', required=True, readonly=True, ondelete='restrict'
     )
@@ -136,7 +136,7 @@ class Order(models.Model):
             edit_version=self.edit_version,
             provider=self.channel_id.provider,
             identified=bool(self.customer_id and self.phone),
-            display_phone=display_phone(self.phone, self.company_id.country_id.code),
+            display_phone=display_phone(self.phone, self.conversation_id.channel_id.country_id.code),
             phone_options=self.customer_id._directory_data()['phones'] if self.customer_id else [],
             selected_phone_id=self.customer_id.phone_ids.filtered(lambda p: p.number == self.phone)[:1].id,
             stores=[
@@ -308,7 +308,7 @@ class Line(models.Model):
     order_id = fields.Many2one(
         'ab_crm_channel_order', required=True, ondelete='restrict'
     )
-    company_id = fields.Many2one(related='order_id.company_id', store=True)
+
     product_id = fields.Many2one('ab_product', required=True, ondelete='restrict')
     uom_id = fields.Many2one('ab_product_uom', required=True, ondelete='restrict')
     quantity = fields.Float(default=1, required=True, digits=(16, 6))
@@ -370,7 +370,7 @@ class Audit(models.Model):
     order_id = fields.Many2one(
         'ab_crm_channel_order', required=True, ondelete='restrict'
     )
-    company_id = fields.Many2one(related='order_id.company_id', store=True)
+
     action = fields.Char(required=True)
     revision = fields.Integer(required=True)
     actor_id = fields.Many2one('res.users', required=True)

@@ -9,7 +9,6 @@
             <div class="ab_location_actions">
                 <a t-if="url" class="btn btn-sm btn-light" t-att-href="url" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Open in Maps</a>
                 <button t-if="url" class="btn btn-sm btn-light" t-on-click="copy">Copy location</button>
-                <button t-if="url &amp;&amp; props.useDelivery" class="btn btn-sm btn-primary" t-att-disabled="props.busy" t-on-click="props.useDelivery">Use for delivery</button>
             </div>
         </section>
     </t>

@@ -35,8 +35,8 @@ class Summary(models.Model):
 
     group_key = fields.Char(required=True)
     conversation_id = fields.Many2one('ab_crm_conversation', required=True, ondelete='cascade')
-    company_id = fields.Many2one('res.company', required=True)
-    branch_id = fields.Many2one('ab_crm_branch', required=True)
+
+
     account_id = fields.Many2one('ab_crm_messaging_account', required=True)
     provider = fields.Char(required=True)
     target = fields.Json()
@@ -84,10 +84,7 @@ class Summary(models.Model):
                     values.update(activity_at=latest[0] or '1970-01-01 00:00:00',
                                   activity_id=latest[1] or 0, preview_id=preview.id)
                 summary.write(values)
-                self.env['ab_crm_workspace_change'].sudo().create({
-                    'summary_id': summary.id, 'revision': revision,
-                    'company_id': summary.company_id.id, 'branch_id': summary.branch_id.id,
-                    'message_ids': sorted(set(changed_ids or [])), 'status_ids': sorted(set(status_ids or [])), 'metadata': metadata})
+                self.env['ab_crm_workspace_change'].sudo().create({'summary_id': summary.id, 'revision': revision, 'message_ids': sorted(set(changed_ids or [])), 'status_ids': sorted(set(status_ids or [])), 'metadata': metadata})
         finally:
             _DERIVED.reset(token)
 
@@ -138,8 +135,8 @@ class Change(models.Model):
     _order = 'revision, id'
 
     summary_id = fields.Many2one('ab_crm_workspace_summary', required=True, ondelete='cascade')
-    company_id = fields.Many2one('res.company', required=True)
-    branch_id = fields.Many2one('ab_crm_branch', required=True)
+
+
     revision = fields.Integer(required=True)
     message_ids = fields.Json()
     status_ids = fields.Json()
@@ -165,11 +162,7 @@ class Conversation(models.Model):
     _inherit = 'ab_crm_conversation'
 
     def _read_index_descriptors(self):
-        return [{'group_key': f'conversation:{record.id}', 'conversation_id': record.id,
-                 'company_id': record.company_id.id, 'branch_id': record.branch_id.id,
-                 'account_id': record.messaging_account_id.id, 'provider': record.channel_id.provider,
-                 'target': False, 'closed': False, 'active': record.active,
-                 'message_domain': [('conversation_id', '=', record.id)] + record._workspace_visible_domain()}
+        return [{'group_key': f'conversation:{record.id}', 'conversation_id': record.id, 'account_id': record.messaging_account_id.id, 'provider': record.channel_id.provider, 'target': False, 'closed': False, 'active': record.active, 'message_domain': [('conversation_id', '=', record.id)] + record._workspace_visible_domain()}
                 for record in self if record.messaging_account_id]
 
     def _read_index_activity_domain(self, summary):
@@ -269,13 +262,12 @@ class Conversation(models.Model):
 
     def _read_index_enabled(self, provider, kind='read'):
         return self.env['ir.config_parameter'].sudo().get_param(
-            f'ab_chatter.v2.{kind}.{self.env.company.id}.{provider}', '0') == '1'
+            f'ab_chatter.v2.{kind}.{provider}', '0') == '1'
 
     def _read_index_summary(self, target=None):
         scoped = self._workspace_updates_scope(target)
         scoped._workspace_scope()
-        domain = [('conversation_id', '=', scoped.id), ('company_id', '=', scoped.company_id.id),
-                  ('branch_id', '=', scoped.branch_id.id)]
+        domain = [('conversation_id', '=', scoped.id)]
         selected = scoped.env.context.get('ab_website_target') or False
         key = (f"website:{scoped.messaging_account_id.id}:{selected['kind']}:{selected['uuid']}"
                if selected else f'conversation:{scoped.id}')
@@ -288,9 +280,7 @@ class Conversation(models.Model):
         session = self._workspace_actor()
         if limit != 50 or offset != 0:
             return self.workspace_customer_inbox(query=query, cursor=None, conversation_ids=conversation_ids, offset=offset, limit=limit)
-        accounts = self.env['ab_crm_messaging_account'].search([
-            ('company_id', '=', session.company_id.id),
-            ('branch_id', 'in', self.env['ab_crm_chatter_api']._directory_branches(session).ids)])
+        accounts = self.env['ab_crm_messaging_account'].search([])
         providers = accounts.mapped('provider')
         if not providers or not all(self._read_index_enabled(provider) for provider in providers):
             anchor = decode_cursor(cursor) if cursor else {}
@@ -311,7 +301,7 @@ class Conversation(models.Model):
             domain &= fields.Domain('conversation_id', 'in', conversation_ids)
         if cursor:
             anchor = decode_cursor(cursor)
-            if not isinstance(anchor, dict) or anchor.get('query') != query or anchor.get('company') != session.company_id.id or not isinstance(anchor.get('key'), list) or len(anchor['key']) != 3:
+            if not isinstance(anchor, dict) or anchor.get('query') != query or anchor.get('user') != self.env.uid or anchor.get('employee') != session.employee_id.id or not isinstance(anchor.get('key'), list) or len(anchor['key']) != 3:
                 return {'items': [], 'has_more': False, 'resync_required': True, 'next_cursor': None}
             at, mid, key = anchor['key']
             if not isinstance(at, str) or type(mid) is not int or not isinstance(key, str):
@@ -351,7 +341,7 @@ class Conversation(models.Model):
                   summary.provider == 'website' or summary.conversation_id.id in incoming_ids) for summary in page]
         key = candidates[-1]['activity_cursor'] if candidates else None
         return {'items': result, 'has_more': len(eligible) > 50, 'next_offset': 50,
-                'next_cursor': encode_cursor({'key': key, 'query': query, 'company': session.company_id.id}) if key else None}
+                'next_cursor': encode_cursor({'key': key, 'query': query, 'user': self.env.uid, 'employee': session.employee_id.id}) if key else None}
 
     def _read_index_eligible_summaries(self, summaries):
         conversations = summaries.conversation_id
@@ -367,12 +357,12 @@ class Conversation(models.Model):
                 allowed |= conversation
             conversations = allowed
         allowed = conversations.browse()
-        for branch in conversations.branch_id:
+        for conversation in conversations:
             try:
-                self._workspace_branch_scope(branch)
+                conversation._workspace_scope()
             except (AccessError, UserError):
                 continue
-            allowed |= conversations.filtered(lambda record: record.branch_id == branch)
+            allowed |= conversation
         return summaries.filtered(lambda summary: summary.conversation_id in allowed)
 
     def _read_index_unread_domains(self, summaries, session):
@@ -390,8 +380,7 @@ class Conversation(models.Model):
 
     def _read_index_cursor(self, summary, session, dynamic=None):
         return encode_cursor({'v': 2, 'summary': summary.id, 'revision': summary.revision,
-                              'company': session.company_id.id, 'user': self.env.uid,
-                              'employee': session.employee_id.id, 'eligibility': self._read_index_eligibility(dynamic or {})})
+                              'user': self.env.uid, 'employee': session.employee_id.id, 'eligibility': self._read_index_eligibility(dynamic or {})})
 
     def _read_index_eligibility(self, dynamic):
         return sha256(json.dumps([dynamic.get('can_send'), dynamic.get('send_reason_code'),
@@ -402,7 +391,7 @@ class Conversation(models.Model):
 
     def _read_index_header(self, session, stores, code, reason):
         result = self._workspace_header(session, stores, code, reason)
-        result.update(display_phone=display_phone(result['phone'] or self._verified_sender_phone(), self.company_id.country_id.code),
+        result.update(display_phone=display_phone(result['phone'] or self._verified_sender_phone(), self.channel_id.country_id.code),
                       link_suggestions=[], link_review=False)
         return result
 
@@ -488,8 +477,7 @@ class Conversation(models.Model):
         previous = decode_cursor(cursor) if cursor else {}
         permissions = scoped._read_index_visible_permissions(summary, visible_ids, dynamic)
         permission_digest = sha256(json.dumps(permissions, sort_keys=True).encode()).hexdigest()
-        identity = {'v': 2, 'summary': summary.id, 'company': session.company_id.id,
-                    'user': self.env.uid, 'employee': session.employee_id.id}
+        identity = {'v': 2, 'summary': summary.id, 'user': self.env.uid, 'employee': session.employee_id.id}
         revision = previous.get('revision') if isinstance(previous, dict) else None
         if (not isinstance(previous, dict) or any(previous.get(k) != v for k, v in identity.items())
                 or type(revision) is not int or not summary.retention_floor <= revision <= summary.revision):

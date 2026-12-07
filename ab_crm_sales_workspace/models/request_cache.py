@@ -18,17 +18,18 @@ def request_cache(method):
     return wrapped
 
 
-def cached_scope(method=None, *, ignore_context=()):
+def cached_scope(method=None, *, ignore_context=(), native_sales=False):
     if method is None:
-        return lambda wrapped: cached_scope(wrapped, ignore_context=ignore_context)
+        return lambda wrapped: cached_scope(wrapped, ignore_context=ignore_context, native_sales=native_sales)
     @wraps(method)
     def wrapped(self, *args, **kwargs):
         cache = _REQUEST.get()
         if cache is None:
             return method(self, *args, **kwargs)
-        context = {key: value for key, value in self.env.context.items() if key not in ignore_context}
+        excluded = ignore_context if native_sales else (*ignore_context, 'allowed_company_ids', 'force_company')
+        context = {key: value for key, value in self.env.context.items() if key not in excluded}
         key = (method.__module__, method.__name__, self.env.uid,
-               self.env.su, tuple(self.env.companies.ids), tuple(self.ids),
+               self.env.su, tuple(self.ids),
                repr(context), repr(args), repr(kwargs))
         if key not in cache:
             cache[key] = method(self, *args, **kwargs)

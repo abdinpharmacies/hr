@@ -1,3 +1,29 @@
+## Mobile workspace (19.0.2.0.6)
+
+Below 768px, Inbox and the selected conversation each use the available screen.
+Tap a conversation to open it; Back to Inbox preserves its draft and selection.
+The mobile header, channel buttons and composer use touch-sized controls, with
+16px text inputs, RTL navigation and safe-area padding. The workspace responds to
+visual-viewport resizing so the composer stays within the available height.
+Desktop retains its side-by-side Inbox and conversation layout.
+
+## Compact Inbox and retired sales entry points (19.0.2.0.5)
+
+The Inbox heading contains the signed-in employee’s full name and an icon-only
+Sign out control. The redundant Sales Chatter header, Create order and Invoices
+navigation are removed. Long names wrap, and the workspace uses the available
+screen height in English and Arabic layouts.
+
+The CRM-to-POS action, order-phone chooser, location-to-order shortcut, POS customer
+lookup/linking controls and handoff RPC endpoints have been removed. Historical
+handoff rows and website references remain read-only. Native Sales/Accounting
+modules, invoices and existing business records are unchanged. Customer catalog
+selection remains the explicit Inbox icon/dialog workflow.
+
+## Shared CRM workspace (local version 19.0.2.0.0)
+
+CRM contacts and conversations are shared across native Odoo companies. Source channels/accounts control routing; employee sessions control private browser and inbox state. Historical CRM branches are retired from configuration. Native destination-store and sales permissions still apply. Configure phone country on each channel and the standalone contact default in Settings / CRM. See [migration and validation](../docs/schema/crm-shared-workspace-transition.md). The pre-existing manual catalog selection remains local uncommitted work, with no production deployment.
+
 # Sales Chatter
 
 `ab_crm_sales_workspace` extends the existing CRM/messaging addons and employee authentication. Its existing menu/action IDs are retained, with **Sales Chatter immediately after POS** under Sales. `ab_sales` and `ab_whatsapp_api` source are unchanged.
@@ -18,11 +44,11 @@ Server-side checks cover workspace actions and direct message/order ORM/RPC call
 
 ## Telegram connection
 
-The token is entered **only in Settings → Technical → Parameters → System Parameters**, with developer mode enabled. Use key `ab_crm_sales_workspace.telegram_token.<company_id>.tg-callcenter` and paste the BotFather token as its value. Existing keys must be edited rather than duplicated.
+The token is entered **only in Settings → Technical → Parameters → System Parameters**, with developer mode enabled. Use key `ab_crm_sales_workspace.telegram_token.tg-callcenter` and paste the BotFather token as its value. Existing keys must be edited rather than duplicated.
 
-For this development company the exact key is displayed in **Sales → Configurations → Telegram Connection**. That configuration contains only the account code, bot username, parameter key and connection status. **Prepare connection** reads the parameter and prepares the disabled account using the existing authorized company mapping. There is no token field or Intake selector, and no Telegram setup control in the Chatter workspace. Staff cannot read system parameters or the dedicated service's credential endpoint. Reception and sending remain disabled until gateway verification and explicit activation.
+For this development workspace the exact key is displayed in **Sales → Configurations → Telegram Connection**. That configuration contains only the account code, bot username, parameter key and connection status. **Prepare connection** reads the parameter and prepares the disabled account using the configured source channel and account. There is no token field or Intake selector, and no Telegram setup control in the Chatter workspace. Staff cannot read system parameters or the dedicated service's credential endpoint. Reception and sending remain disabled until gateway verification and explicit activation.
 
-Chatter sessions are separate from POS sessions, last eight hours and can be closed with **Sign out**. They use existing employee PINs without changing POS authentication. Channel notifications refresh through bus invalidations and polling while a Chatter session is active, including when viewing another action. Notifications remain scoped to the employee, Odoo user, company and authorized branch. One sticky notification combines all authorized channels and order targets: **You have n unread messages and order updates**. The total sums unread counts once per conversation/order target, including paginated results; it counts unread updates rather than all orders in the system. One **Open** button always navigates to Sales Chatter, then acknowledges the exact message/order alert snapshot represented by the popup and dismisses it. Acknowledgement suppresses those alerts on later polls without marking conversations read; concurrent new arrivals remain eligible. Navigation or acknowledgement failures retain a retryable notification. Reopening the workspace retains its existing draft-restoration behavior. Dismissing the popup does not acknowledge messages; it stays dismissed for the unchanged snapshot and returns when the snapshot changes. Reading messages reduces the total, zero pending items removes the notification, and sign-out clears it. They require a running gateway for real incoming traffic.
+Chatter sessions are separate from POS sessions, last eight hours and can be closed with **Sign out**. They use existing employee PINs without changing POS authentication. Channel notifications refresh through bus invalidations and polling while a Chatter session is active, including when viewing another action. Notifications remain scoped to the employee and Odoo user. One sticky notification combines all authorized channels and order targets: **You have n unread messages and order updates**. The total sums unread counts once per conversation/order target, including paginated results; it counts unread updates rather than all orders in the system. One **Open** button always navigates to Sales Chatter, then acknowledges the exact message/order alert snapshot represented by the popup and dismisses it. Acknowledgement suppresses those alerts on later polls without marking conversations read; concurrent new arrivals remain eligible. Navigation or acknowledgement failures retain a retryable notification. Reopening the workspace retains its existing draft-restoration behavior. Dismissing the popup does not acknowledge messages; it stays dismissed for the unchanged snapshot and returns when the snapshot changes. Reading messages reduces the total, zero pending items removes the notification, and sign-out clears it. They require a running gateway for real incoming traffic.
 
 ## Contacts and status
 
@@ -41,7 +67,7 @@ The order window reuses `ABMany2one` and `ab_sales.ProductCard` with channel-ord
 
 ## Message navigation and actions
 
-The centered channel row shows existing, authorized conversations linked to the same customer record, branch and company. Account labels distinguish multiple accounts. Switching preserves each conversation’s draft, attachments and quoted reply. Deferred or absent integrations are not activated and no conversations are created by navigation.
+The centered channel row shows existing, authorized conversations linked to the same customer record. Account labels distinguish multiple accounts. Switching preserves each conversation’s draft, attachments and quoted reply. Deferred or absent integrations are not activated and no conversations are created by navigation.
 
 Right-click, the message chevron and Shift+F10 open the same menu: Reply, eligible reactions, Copy, Preview/Download and eligible Retry. Unsupported Edit/Delete actions are hidden; temporary restrictions include their server-provided explanations. Editable fields, links, selected text and Shift+right-click retain native menus. Images, audio and PDFs open in the attachment viewer; other ready files remain downloadable. Quoted replies include a bounded summary and available image thumbnail. Opening a quote loads a bounded original-message context and focuses it after rendering; inaccessible originals show a neutral fallback. Reaction events remain in the immutable history.
 
@@ -54,7 +80,7 @@ Chatter's compact header shows the latest message update beside the contact in t
 
 Saved replies use a searchable list and editor/preview, stacked on narrow screens. Managers can create, update and archive replies. Creation selects the saved record so subsequent saves update it; Refresh retains a valid selection and Archive clears it. Discard/Keep editing protects unsaved changes, including closing the dialog. Required parameters must contain nonblank values. Insert into composer never sends a message. The optional WhatsApp addon keeps approved templates in a separate dialog with an explicit Queue action.
 
-Managers and system administrators can also maintain the same records under **CRM / OMS → Inbox → Saved replies**. The list supports name/body search, branch and language search, branch/language/company grouping, and an Archived filter. The form exposes the reply text, language code (`en` or `ar`), company and branch. This management action shows all permitted languages; the chatter picker still filters by the conversation branch and user's language. The menu does not seed or import the CSV reply library.
+Managers and system administrators can also maintain the same records under **CRM / OMS → Inbox → Saved replies**. The list supports name/body search, language search and language grouping, and an Archived filter. The form exposes the reply text, language code (`en` or `ar`). This management action shows all permitted languages; the chatter picker still filters by the user's language. The menu does not seed or import the CSV reply library.
 
 The composer contains twelve emoji choices and replaces the current selection, restoring the caret. Escape and outside clicks dismiss the picker. Server eligibility still controls message reactions independently.
 
@@ -77,7 +103,7 @@ On the user's explicit request, 44 replies were added through Odoo ORM to the ex
 
 The embedded message box places attachments at the start and emoji, audio recording and Send at the end, mirrored in Arabic. Hover or click the paperclip for Photo/video, Location, Document, Music and saved templates. Location inserts a coordinate map link for review; it does not send a native location event or send automatically. Outgoing MP4 videos use private media access and the existing queue, with a 16 MB limit and gateway H.264/AAC verification. Video sending requires the corresponding gateway update and its FFmpeg/ffprobe dependency. Conversation search uses an in-field guidance placeholder without increasing header height.
 
-Branch Locations is a simple reference directory using Odoo's standard import/export. It stores bilingual names/addresses, region, coordinates and shared hotline (default 19063), with company/store mapping and an Active flag. No custom import button, phone verification or review workflow is required. An internal revision counter prevents stale chatter previews; queued message snapshots and permissions remain protected. See [branch reference data](resources/branch_locations.md).
+Branch Locations is a simple reference directory using Odoo's standard import/export. It stores bilingual names/addresses, region, coordinates and shared hotline (default 19063), with store references and an Active flag. No custom import button, phone verification or review workflow is required. An internal revision counter prevents stale chatter previews; queued message snapshots and permissions remain protected. See [branch reference data](resources/branch_locations.md).
 
 This release supersedes the historical joining workflow in [Contact grouping across channels](../docs/contact-channel-grouping.md).
 
@@ -88,7 +114,7 @@ Each website order and Support session has an independent inbox entry, timeline 
 All authorized callcenter agents can read and reply to the same open chats.
 Replies and attachments do not require claiming a conversation, ownership transfer,
 or a tab heartbeat. Each accepted reply keeps its verified employee audit and
-separate target destination. Branch/company permissions and personal read
+separate target destination. CRM staff permissions and personal read
 preferences still apply. The inbox sorts by the most recently received message,
 newest first, with stable cursors before pagination. Outgoing replies and lifecycle
 notices do not move a conversation above a newer received chat.
@@ -137,3 +163,30 @@ Directory changes refresh contact lists. Read invalidations remain employee scop
 Upgrade this addon with Website Sales Chatter 19.0.1.18.0, restart the operator's
 Odoo process, then reload browser assets. Runtime rollout and measured limits are
 recorded in [the timing report](../docs/sales-chatter-timing-2026-11-26.md).
+
+## Manual Abdin customer identification
+
+Use **Select Abdin customer** in the employee heading’s actions menu. The button is enabled only
+when a conversation is selected and navigation is complete. Customer-selection controls
+and identification details are not inserted into the chatter panel; further additions
+there require user confirmation. On opening, the dialog uses the selected conversation’s
+phone as the initial search and loads matching customers. Without a phone, it starts empty;
+search by name, mobile, customer code or Eplus serial, select a result, then Save.
+The selected catalog mobile must exactly match the conversation's verified phone
+after E.164 normalization. Archived customers are available as historical
+references. Missing code or serial does not prevent identification.
+
+Identification derives from `catalog_customer_id`: `is_abdine_customer`,
+`external_reference` (Eplus serial), and `ab_customer_code` are read-only. Replacing
+a selection requires confirmation. Save rechecks access and phone evidence,
+rejects stale previews, and records the staff member, time, selection and evidence
+in the protected chatter audit. No catalog masters, addresses or orders are
+changed. Shared legacy CRM contacts cannot receive a different selection here,
+because that would change identification in another conversation.
+
+Incoming events, chatter reads and background linking remain non-identifying.
+There is no historical backfill or default-store matching criterion.
+
+## Compact employee menu and mobile header
+
+The employee name replaces the Inbox heading. The opposite actions menu uses three dots on desktop and a hamburger on tablet/mobile, with content-sized text actions and a red hover/focus background for the text-only Sign out item. Contact search uses a compact pill and magnifier. On phones, the channel icon sits between the back button and the customer name and phone, including website conversations; long names truncate without covering navigation.
