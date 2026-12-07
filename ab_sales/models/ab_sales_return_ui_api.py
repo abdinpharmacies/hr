@@ -83,7 +83,7 @@ class AbSalesReturnUiApi(models.TransientModel):
     @api.model
     def _serialize_header(self, header):
         header.ensure_one()
-        editable = header.status == "prepending"
+        editable = header.status in ("prepending", "pending", "rejected")
         return {
             "id": header.id,
             "store_id": header.store_id.id if header.store_id else False,
@@ -101,10 +101,12 @@ class AbSalesReturnUiApi(models.TransientModel):
             "push_message": header.push_message or "",
             "submission_attempted": bool(header.return_client_token),
             "can_edit": editable,
+            "can_retry": header.status in ("unknown", "rejected"),
             "can_reload": editable,
             "can_clear": editable,
             "can_total_return": editable,
             "can_set_pending": header.status == "prepending",
+            "can_push": header.status != "saved",
             "lines": [self._serialize_line(line) for line in header.line_ids],
         }
 
@@ -132,7 +134,19 @@ class AbSalesReturnUiApi(models.TransientModel):
 
     @api.model
     def open_from_sale_header(self, sale_header_id, **kwargs):
-        return self._get_sale_header(sale_header_id).action_open_sales_return()
+        sale_header = self._get_sale_header(sale_header_id)
+        if not sale_header.store_id:
+            raise UserError(_("Please select a Store first."))
+        if not sale_header.eplus_serial:
+            raise UserError(_("This bill has no external reference."))
+        try:
+            action = sale_header.action_open_sales_return()
+        except AccessError:
+            raise UserError(_("You do not have access to sales return yet."))
+        return_header_id = int(action.get("res_id") or 0)
+        if not return_header_id:
+            raise UserError(_("Sales return could not be opened."))
+        return self._action_payload(return_header_id)
 
     @api.model
     def get_state(self, return_header_id, **kwargs):
@@ -227,6 +241,12 @@ class AbSalesReturnUiApi(models.TransientModel):
     def set_pending(self, return_header_id, **kwargs):
         header = self._get_return_header(return_header_id)
         header.action_set_pending()
+        return self.get_state(header.id)
+
+    @api.model
+    def push_to_eplus(self, return_header_id, **kwargs):
+        header = self._get_return_header(return_header_id)
+        header.action_push_to_eplus_return()
         return self.get_state(header.id)
 
     @api.model

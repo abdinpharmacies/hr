@@ -1329,17 +1329,6 @@ msgid "External Sales Return Header"
 msgstr "رأس مرتجع المبيعات الخارجي"
 
 #. module: ab_branch_api
-#: model:ir.model,name:ab_branch_api.model_ab_sales_return_header
-msgid "Sales Return Header"
-msgstr "بيانات مرتجع المبيعات"
-
-#. module: ab_branch_api
-#. odoo-python
-#: code:addons/ab_branch_api/models/routing.py:0
-msgid "This operation is not available on branches using Odoo sales stock."
-msgstr "هذه العملية غير متاحة في الفروع التي تستخدم مخزون مبيعات أودو."
-
-#. module: ab_branch_api
 #. odoo-python
 #: code:addons/ab_branch_api/models/branch_api.py:0
 msgid "The external store reference must be a positive integer."

@@ -1,6 +1,6 @@
 {
     'name': 'ab_sales_models_replication',
-    'version': '19.0.1.0.3',
+    'version': '19.0.1.0.2',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'application': True,

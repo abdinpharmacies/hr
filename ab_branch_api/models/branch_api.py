@@ -8,7 +8,7 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import config
 
-from .routing import api_request, request_store, STORE_UNSET, _ODOO_READ_METHODS
+from .routing import api_request, request_store, STORE_UNSET
 
 
 SOURCE_UNSET = object()
@@ -80,16 +80,17 @@ class BranchApi(models.AbstractModel):
                 if required:
                     raise UserError(_('Select a store or configure a default sales store for this operation.'))
                 return self.env['ab_store']
-            store = default.sudo().filtered(lambda record: record.active and record.allow_sale)
+            store_eplus_serial = default.eplus_serial
         else:
-            if type(store_eplus_serial) is not int or store_eplus_serial <= 0:
-                raise UserError(_('The external store reference must be a positive integer.'))
-            store = self.env['ab_store'].sudo().search(
-                fields.Domain('eplus_serial', '=', store_eplus_serial)
-                & fields.Domain('active', '=', True) & fields.Domain('allow_sale', '=', True), limit=2)
-        if len(store) != 1:
+            default = False
+        if type(store_eplus_serial) is not int or store_eplus_serial <= 0:
+            raise UserError(_('The external store reference must be a positive integer.'))
+        store = self.env['ab_store'].sudo().search(
+            fields.Domain('eplus_serial', '=', store_eplus_serial)
+            & fields.Domain('active', '=', True) & fields.Domain('allow_sale', '=', True), limit=2)
+        if len(store) != 1 or (default and store != default):
             raise UserError(_('An unambiguous active sales store is required for this external reference.'))
-        if store not in replica.allowed_sales_store_ids or store.company_id not in self.env.companies:
+        if replica.allowed_sales_store_ids and store not in replica.allowed_sales_store_ids:
             raise AccessError(_('The selected store is not in the replica Allowed Sales Stores.'))
         # Metadata lookup is privileged; business records retain the caller's environment.
         store = self.env['ab_store'].browse(store.id)
@@ -119,11 +120,15 @@ class BranchApi(models.AbstractModel):
     def get_capabilities(self, db_serial, *, store_eplus_serial=STORE_UNSET):
         store = request_store(self, required=False)
         self._business_permissions('sale')
-        return {'version': 1, 'sales_submission_guard': 0, 'submission_source_identity': 0,
+        can_post = all(self._business_permissions(kind, post=True, raise_exception=False)
+                       for kind in ('sale', 'return'))
+        return {'version': 1, 'sales_submission_guard': 1, 'submission_source_identity': 1,
                 'delivery_notifications': int('ab_delivery_request' in self.env.registry),
                 **self._identity(store, db_serial),
-                 'store_name': store.display_name or '', 'branch_store_id': store.id, 'can_post': False,
-                 'methods': sorted(_ODOO_READ_METHODS)}
+                'store_name': store.display_name or '', 'branch_store_id': store.id, 'can_post': can_post,
+                'methods': ['get_capabilities', 'get_connection_status', 'search_products',
+                            'get_stock_lines', 'submit_sale', 'get_return_invoice',
+                            'submit_return', 'get_operation_status', 'reconcile_operation']}
 
     @api.model
     def _identity(self, store, db_serial):

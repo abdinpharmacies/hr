@@ -30,7 +30,7 @@ class AbSalesPosDraftSlots(models.TransientModel):
         default_id = Header._get_default_store_id()
         if default_id not in stores.ids:
             default_id = stores[:1].id or False
-        return {"stores": stores.read(["name", "code"]), "default_store_id": default_id,
+        return {"stores": stores.read(["name", "code", "ip1"]), "default_store_id": default_id,
                 "draft_limit": self._pos_draft_limit()}
 
     @api.model
@@ -159,7 +159,6 @@ class AbSalesPosDraftSlots(models.TransientModel):
         if not isinstance(raw["header"].get("pos_client_token"), str):
             raise UserError(_("Invalid draft cache payload."))
         bill = deepcopy(raw)
-        bill["header"].pop("store_ip", None)
         token = self._draft_id(bill)
         store = bill["header"].get("store_id")
         if not token or len(token) > 128 or not isinstance(store, int) or isinstance(store, bool) or store not in stores:
@@ -174,7 +173,7 @@ class AbSalesPosDraftSlots(models.TransientModel):
     def _draft_content(self, bill):
         # Match the browser's volatile-field exclusions: refreshing stock or
         # rendering prices must not advance the cashier's edit revision.
-        transient = {"updated_at", "store_ip", "slot_locked", "slot_protected", "submission_checking",
+        transient = {"updated_at", "slot_locked", "slot_protected", "submission_checking",
                      "submission_can_edit", "submission_in_progress", "submission_status",
                      "draft_revision", "backup_status", "slot_number", "slot_waiting", "previous_slot_number",
                      "available_prices_html", "available_prices", "available_prices_base", "inventory_table_html", "inventory_json",
@@ -198,7 +197,6 @@ class AbSalesPosDraftSlots(models.TransientModel):
                 removed.append(record.pos_client_token)
                 continue
             bill = deepcopy(record.bill_json)
-            (bill.get("header") or {}).pop("store_ip", None)
             bill["draft_revision"] = record.revision
             bills.append(bill)
         return {"employee_id": employee.id or False, "bills": bills,

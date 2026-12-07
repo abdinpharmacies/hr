@@ -16,6 +16,15 @@ class CentralInventoryAPI(models.AbstractModel):
         return ('ab_branch_sync_operation' in self.env.registry
                 and self.env['ab_branch_sync_operation']._uses_central(store))
 
+    @api.model
+    def get_capabilities(self, db_serial, *, store_eplus_serial=STORE_UNSET):
+        result = super().get_capabilities(db_serial, store_eplus_serial=store_eplus_serial)
+        store = self.env['ab_store'].browse(result.get('branch_store_id'))
+        if self._uses_central_inventory(store):
+            result['central_inventory'] = 2
+            result['methods'] += ['get_native_return_invoice', 'submit_native_return']
+        return result
+
     @contextmanager
     def _central_employee(self, store, reference):
         # Called only inside an authenticated, store-scoped API request.

@@ -6,9 +6,13 @@ from odoo import api, fields, models
 from odoo.tools.translate import _
 from odoo.exceptions import AccessError, UserError
 
+PARAM_STR = "?"
+
+
 class AbSalesCashierApi(models.TransientModel):
     _name = "ab_sales_cashier_api"
     _description = "Sales Cashier API"
+    _inherit = ["ab_sales_external_connector"]
 
     _POLL_MIN_PARAM = "ab_sales.cashier_poll_min_seconds"
     _POLL_MAX_PARAM = "ab_sales.cashier_poll_max_seconds"
@@ -86,6 +90,15 @@ class AbSalesCashierApi(models.TransientModel):
         }
 
     @api.model
+    def _get_cashier_employee_eplus_id(self, session=False):
+        emp_id = 0
+        try:
+            emp_id = self.env["ab_sales_header"]._get_eplus_emp_id()
+        except Exception:
+            emp_id = 0
+        return self._safe_int(emp_id, 0) or 1
+
+    @api.model
     def _get_pos_hr_api(self):
         raise UserError(_("Cashier PIN login requires the Employee Access Sales module."))
 
@@ -129,6 +142,22 @@ class AbSalesCashierApi(models.TransientModel):
         }
 
     @api.model
+    def _get_store_server(self, store):
+        store = store if isinstance(store, models.BaseModel) else self.env["ab_store"].sudo().browse(int(store or 0))
+        store = store.exists()
+        if not store:
+            return False
+        target_ip = store.ip1
+        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
+        if (
+                replica_db
+                and replica_db.default_sales_store_id
+                and replica_db.default_sales_store_id.id == store.id
+        ):
+            target_ip = "192.168.1.150"
+        return target_ip
+
+    @api.model
     def _coerce_store(self, store_id=None, required=False, require_connection=False, profile=False):
         Store = self.env["ab_store"].sudo()
         domain = self._store_domain_for_cashier(profile=profile)
@@ -145,6 +174,12 @@ class AbSalesCashierApi(models.TransientModel):
         if required and not store:
             raise UserError(_("No sales store is available for cashier."))
 
+        if store and require_connection:
+            store_server = self._get_store_server(store)
+            if not store_server:
+                raise UserError(_("Store %s has no IP configured.") % (store.display_name,))
+            if not store.eplus_serial:
+                raise UserError(_("Store %s has no external reference configured.") % (store.display_name,))
         return store
 
     @api.model
@@ -305,9 +340,12 @@ class AbSalesCashierApi(models.TransientModel):
         customer_name, customer_phone = self._sale_customer_from_odoo_header(header)
         total_price = self._safe_float(getattr(header, "total_price", 0.0), 0.0)
         total_net_amount = self._safe_float(getattr(header, "total_net_amount", 0.0) or total_price, 0.0)
-        totals = header.sudo().sync_json['totals']
-        total_price = totals['total_bill']
-        total_amount = total_net_amount = totals['total_bill_net']
+        total_amount = total_net_amount
+        if not total_amount and header.line_ids:
+            total_amount = sum(self._safe_float(line.net_amount, 0.0) for line in header.line_ids)
+            total_net_amount = total_amount
+            if not total_price:
+                total_price = total_amount
         promo_discount_amount = self._safe_float(getattr(header, "promo_discount_amount", 0.0), 0.0)
         applied_program_name = ""
         selected_program_name = ""
@@ -318,7 +356,7 @@ class AbSalesCashierApi(models.TransientModel):
             selected_program_name = applied_program_name
         item_count = self._safe_int(header.number_of_products, 0) or len(header.line_ids)
         return self._build_sale_header_payload(
-            invoice_id=header.id,
+            invoice_id=int(header.eplus_serial or 0),
             status=(header.status or "pending"),
             create_date=header.create_date,
             write_date=header.write_date or header.create_date,
@@ -358,8 +396,13 @@ class AbSalesCashierApi(models.TransientModel):
                     or source_header.customer_phone
                     or ""
             )
-        total_amount = return_header.sudo().sync_json['events'][0]['payload']['amount']
-        invoice_number = return_header.origin_header_id
+        total_amount = self._safe_float(
+            return_header.total_return_value or return_header.total_sales_net,
+            0.0,
+        )
+        if not total_amount:
+            total_amount = sum(self._safe_float(line.line_value, 0.0) for line in return_header.line_ids)
+        invoice_number = return_header.origin_eplus_serial or return_header.origin_header_id or return_header.id
         return {
             "id": int(return_header.id),
             "origin_header_id": return_header.origin_header_id,
@@ -391,6 +434,8 @@ class AbSalesCashierApi(models.TransientModel):
                 product_code = line.product_id.code or ""
             elif "default_code" in line.product_id._fields:
                 product_code = line.product_id.default_code or ""
+        if not product_code and line.itm_eplus_id:
+            product_code = str(int(line.itm_eplus_id))
         if not product_name:
             product_name = product_code or str(line.id)
         return {
@@ -430,6 +475,85 @@ class AbSalesCashierApi(models.TransientModel):
         )
 
     @api.model
+    def _fetch_pending_return_headers_from_odoo(self, store, limit):
+        return self.env["ab_sales_return_header"].search(
+            self._matched_return_domain(store) & fields.Domain('status', '=', 'pending'),
+            order="create_date desc, id desc",
+            limit=int(limit),
+        )
+
+    @api.model
+    def _matched_return_domain(self, store):
+        sales = self.env['ab_sales_header']._search(fields.Domain('store_id', '=', store.id))
+        return fields.Domain('store_id', '=', store.id) & fields.Domain('origin_header_id', 'in', sales)
+
+    @api.model
+    def _get_cashier_return_header(self, store, return_id, pending_only=False):
+        domain = [
+            ("id", "=", int(return_id)),
+            ("store_id", "=", store.id),
+        ]
+        if pending_only:
+            domain.append(("status", "=", "pending"))
+        return self.env["ab_sales_return_header"].sudo().search(domain, limit=1)
+
+    @api.model
+    def _fetch_pending_sale_headers_from_odoo(self, store, limit):
+        return self.env["ab_sales_header"].sudo().search(
+            [
+                ("status", "=", "pending"),
+                ("store_id", "=", store.id),
+                ("eplus_serial", "!=", False),
+            ],
+            order="create_date desc, id desc",
+            limit=int(limit),
+        )
+
+    @api.model
+    def _get_cashier_sale_header_from_odoo(self, store, invoice_id, pending_only=False):
+        domain = [
+            ("store_id", "=", store.id),
+            ("eplus_serial", "=", int(invoice_id)),
+        ]
+        if pending_only:
+            domain.append(("status", "=", "pending"))
+        return self.env["ab_sales_header"].sudo().search(domain, order="id desc", limit=1)
+
+    @api.model
+    def _get_cashier_sale_header_for_print(self, store, invoice_id):
+        Header = self.env["ab_sales_header"].sudo()
+        invoice_serial = int(invoice_id)
+        if store:
+            header = self._get_cashier_sale_header_from_odoo(store=store, invoice_id=invoice_serial, pending_only=False)
+            if header:
+                return header
+        # Fallback to any store so cashier uses the same Odoo bill as Bill Wizard.
+        return Header.search(
+            [("eplus_serial", "=", invoice_serial)],
+            order="id desc",
+            limit=1,
+        )
+
+    @api.model
+    def _pending_sales_source_odoo(self, store, limit):
+        headers = self._fetch_pending_sale_headers_from_odoo(store=store, limit=limit)
+        payload = []
+        invoice_ids = set()
+        for header in headers:
+            serial = self._safe_int(header.eplus_serial, 0)
+            if not serial:
+                continue
+            if serial in invoice_ids:
+                # Keep newest (ordered desc) and skip duplicates with same eplus serial.
+                continue
+            row = self._pending_sale_header_payload_from_odoo(header)
+            if not row.get("id"):
+                continue
+            payload.append(row)
+            invoice_ids.add(int(row["id"]))
+        return payload
+
+    @api.model
     def _pending_returns_source_odoo(self, store, limit):
         return_headers = self._fetch_pending_return_headers_from_odoo(store=store, limit=limit)
         return [self._pending_return_header_payload_from_odoo(header) for header in return_headers]
@@ -443,7 +567,362 @@ class AbSalesCashierApi(models.TransientModel):
         lines = [self._sale_line_payload_from_odoo(line) for line in header.line_ids.sorted("id")]
         snapshot["lines"] = lines
         snapshot["line_count"] = len(lines)
+        if not snapshot["total_amount"] and lines:
+            snapshot["total_amount"] = sum(self._safe_float(line.get("net_amount"), 0.0) for line in lines)
         return snapshot
+
+    @api.model
+    def _fetch_store_wallets_from_bconnect(self, store):
+        store_server = self._get_store_server(store)
+        if not store_server:
+            raise UserError(_("Store %s has no IP configured.") % (store.display_name,))
+        with self.connect_eplus(
+                server=store_server,
+                param_str=PARAM_STR,
+                charset="CP1256",
+                propagate_error=True,
+        ) as conn:
+            with conn.cursor(as_dict=True) as cur:
+                sql = f"""
+                    SELECT
+                        fcs_id,
+                        LTRIM(RTRIM(ISNULL(fcs_name_ar, ''))) AS wallet_name,
+                        ISNULL(fcs_current_balance, 0) AS wallet_balance
+                    FROM F_Cash_Store WITH (NOLOCK)
+                    WHERE ISNULL(fcs_active, 0) = 1
+                      AND ISNULL(fcs_type, 0) = 1
+                    ORDER BY fcs_id
+                """
+                cur.execute(sql)
+                rows = cur.fetchall() or []
+                wallets = []
+                for row in rows:
+                    wallet_id = self._safe_int(row.get("fcs_id"), 0)
+                    if not wallet_id:
+                        continue
+                    wallets.append({
+                        "id": wallet_id,
+                        "name": (row.get("wallet_name") or str(wallet_id)).strip() or str(wallet_id),
+                        "balance": self._safe_float(row.get("wallet_balance"), 0.0),
+                    })
+                return wallets
+
+    @api.model
+    def _save_pending_invoice_in_bconnect(self, store, invoice_id, wallet_id, session=False):
+        store_server = self._get_store_server(store)
+        if not store_server:
+            raise UserError(_("Store %s has no IP configured.") % (store.display_name,))
+        current_flag = ""
+        collected_amount = 0.0
+        result_status = "not_found"
+        wallet_id = self._safe_int(wallet_id, 0)
+        if not wallet_id:
+            raise UserError(_("Wallet is required."))
+
+        select_sql = f"""
+            SELECT TOP (1)
+                sth_flag,
+                total_bill_net,
+                total_bill,
+                cust_id,
+                sto_id,
+                sth_pc_name
+            FROM sales_trans_h WITH (UPDLOCK, ROWLOCK)
+            WHERE sth_id = {PARAM_STR}
+              AND sto_id = {PARAM_STR}
+        """
+        update_header_sql = f"""
+            UPDATE sales_trans_h WITH (ROWLOCK)
+               SET sth_flag = 'C',
+                   sth_cash = {PARAM_STR},
+                   sth_rest = 0,
+                   sec_update_uid = {PARAM_STR},
+                   sth_user_save_pend = {PARAM_STR},
+                   sec_update_date = GETDATE(),
+                   delivery_date = GETDATE()
+             WHERE sth_id = {PARAM_STR}
+               AND sto_id = {PARAM_STR}
+        """
+        with self.connect_eplus(
+                server=store_server,
+                param_str=PARAM_STR,
+                charset="CP1256",
+                autocommit=False,
+                propagate_error=True,
+        ) as conn:
+            try:
+                with conn.cursor(as_dict=True) as cur:
+                    cur.execute(select_sql, (int(invoice_id), int(store.eplus_serial)))
+                    rows = cur.fetchall() or []
+                    header_row = rows[0] if rows else {}
+                    if rows:
+                        current_flag = (header_row.get("sth_flag") or "").strip().upper()
+                    if not rows:
+                        result_status = "not_found"
+                    elif current_flag == "C":
+                        result_status = "already_saved"
+                    elif current_flag != "P":
+                        result_status = "invalid_status"
+                    else:
+                        total_bill_net = self._safe_float(header_row.get("total_bill_net"), 0.0)
+                        total_bill = self._safe_float(header_row.get("total_bill"), 0.0)
+                        collected_amount = total_bill_net or total_bill
+                        points_discount_value = max(0.0, total_bill - total_bill_net)
+                        cashier_emp_id = self._get_cashier_employee_eplus_id(session=session)
+                        cust_id = self._safe_int(header_row.get("cust_id"), 0)
+                        sto_eplus_serial = self._safe_int(header_row.get("sto_id"), int(store.eplus_serial))
+                        pc_name = (header_row.get("sth_pc_name") or self.env.user.login or "ODOO").strip()
+                        eplus_version = "13.0.86"
+
+                        wallet_where = [
+                            f"fcs_id = {PARAM_STR}",
+                            "ISNULL(fcs_active, 0) = 1",
+                            "ISNULL(fcs_type, 0) = 1",
+                        ]
+                        wallet_params = [int(wallet_id)]
+
+                        cur.execute(
+                            f"""
+                                SELECT TOP (1) fcs_id
+                                FROM F_Cash_Store WITH (UPDLOCK, ROWLOCK)
+                                WHERE {' AND '.join(wallet_where)}
+                            """,
+                            tuple(wallet_params),
+                        )
+                        wallet_rows = cur.fetchall() or []
+                        if not wallet_rows:
+                            raise UserError(_("Selected wallet was not found for this store."))
+
+                        cur.execute(
+                            update_header_sql,
+                            (
+                                collected_amount,
+                                cashier_emp_id,
+                                cashier_emp_id,
+                                int(invoice_id),
+                                int(store.eplus_serial),
+                            ),
+                        )
+
+                        cur.execute(
+                            f"""
+                                INSERT INTO r_sales_trans_f (sth_id)
+                                SELECT {PARAM_STR}
+                                 WHERE NOT EXISTS (
+                                    SELECT 1
+                                      FROM r_sales_trans_f WITH (NOLOCK)
+                                     WHERE sth_id = {PARAM_STR}
+                                )
+                            """,
+                            (int(invoice_id), int(invoice_id)),
+                        )
+
+                        cur.execute(
+                            f"""
+                                UPDATE sales_trans_d WITH (ROWLOCK)
+                                   SET sec_update_date = GETDATE(),
+                                       sec_update_uid = {PARAM_STR}
+                                 WHERE sth_id = {PARAM_STR}
+                            """,
+                            (cashier_emp_id, int(invoice_id)),
+                        )
+
+                        cur.execute(
+                            f"""
+                                UPDATE F_Cash_Store WITH (ROWLOCK)
+                                   SET fcs_current_balance = ISNULL(fcs_current_balance, 0) + {PARAM_STR}
+                                 WHERE {' AND '.join(wallet_where)}
+                            """,
+                            tuple([collected_amount] + wallet_params),
+                        )
+
+                        collect_note = _("Sales collection for invoice #%s") % (int(invoice_id),)
+                        cur.execute(
+                            f"""
+                                INSERT INTO F_Transaction_Header (
+                                    fh_trans_type, fh_trans_type2, fh_code,
+                                    fh_value, fh_From_type, fh_from_id,
+                                    fh_to_type, fh_to_id, fh_notes,
+                                    sec_insert_uid, fh_actual_date,
+                                    fh_computer, fh_actual_cashier_id,
+                                    fh_form_type, fh_sto_id, fh_cost_sto_id
+                                )
+                                VALUES (1, 1, '', {PARAM_STR},
+                                        '1', {PARAM_STR},
+                                        '3', {PARAM_STR}, {PARAM_STR},
+                                        {PARAM_STR}, GETDATE(),
+                                        {PARAM_STR}, {PARAM_STR},
+                                        1, {PARAM_STR}, 0)
+                            """,
+                            (
+                                collected_amount,
+                                cust_id,
+                                int(wallet_id),
+                                collect_note,
+                                cashier_emp_id,
+                                pc_name,
+                                cashier_emp_id,
+                                sto_eplus_serial,
+                            ),
+                        )
+                        cur.execute("SELECT CAST(@@IDENTITY AS BIGINT) AS fh_id")
+                        trx_rows = cur.fetchall() or []
+                        fh_id = self._safe_int(trx_rows[0].get("fh_id") if trx_rows else 0, 0)
+                        if fh_id:
+                            cur.execute(
+                                f"""
+                                    UPDATE F_Transaction_Header
+                                       SET fh_code = fh_id
+                                     WHERE fh_id = {PARAM_STR}
+                                       AND (fh_code = '' OR fh_code IS NULL)
+                                """,
+                                (int(fh_id),),
+                            )
+                            cur.execute(
+                                f"""
+                                    UPDATE sales_trans_h WITH (ROWLOCK)
+                                       SET fh_id = {PARAM_STR}
+                                     WHERE sth_id = {PARAM_STR}
+                                       AND sto_id = {PARAM_STR}
+                                """,
+                                (int(fh_id), int(invoice_id), int(store.eplus_serial)),
+                            )
+
+                        if cust_id > 0:
+                            cur.execute(
+                                f"""
+                                    UPDATE customer
+                                       SET cust_curr_points = cust_curr_points - ({PARAM_STR} * ISNULL(pont2mony, 0))
+                                     WHERE cust_curr_points > 0
+                                       AND cust_id = {PARAM_STR}
+                                """,
+                                (
+                                    points_discount_value,
+                                    cust_id,
+                                ),
+                            )
+
+                        cur.execute(
+                            f"""
+                                INSERT INTO sales_trans_payment (
+                                    stp_sto_id, stp_sth_id, stp_pt_id, stp_fcs_id,
+                                    stp_value, stp_version, stp_pc_name, stp_insert_uid
+                                )
+                                VALUES (
+                                    {PARAM_STR}, {PARAM_STR}, 1, {PARAM_STR},
+                                    {PARAM_STR}, {PARAM_STR}, {PARAM_STR}, {PARAM_STR}
+                                )
+                            """,
+                            (
+                                sto_eplus_serial,
+                                int(invoice_id),
+                                int(wallet_id),
+                                collected_amount,
+                                eplus_version,
+                                pc_name,
+                                cashier_emp_id,
+                            ),
+                        )
+
+                        auto_doc_note = _("Sales invoice close #%s") % (int(invoice_id),)
+                        cur.execute(
+                            f"""
+                                INSERT INTO F_Auto_Doc_h (
+                                    fah_type, fah_sto_id, fah_form_name, fah_form_id,
+                                    fah_form_notes, fah_total_value, fah_description,
+                                    fah_ePlus_version, fah_starting_doc, sec_insert_uid,
+                                    fah_form_text, fah_computer_name
+                                )
+                                VALUES (
+                                    'PendingSalesBill', {PARAM_STR}, 'View_All_Pending_Sales_Bills_ar', {PARAM_STR},
+                                    '', 0, {PARAM_STR},
+                                    {PARAM_STR}, 0, {PARAM_STR},
+                                    'Pending Sales Bills', {PARAM_STR}
+                                )
+                            """,
+                            (
+                                sto_eplus_serial,
+                                int(invoice_id),
+                                auto_doc_note,
+                                eplus_version,
+                                cashier_emp_id,
+                                pc_name,
+                            ),
+                        )
+                        cur.execute("SELECT CAST(@@IDENTITY AS BIGINT) AS fah_id")
+                        auto_doc_rows = cur.fetchall() or []
+                        fah_id = self._safe_int(auto_doc_rows[0].get("fah_id") if auto_doc_rows else 0, 0)
+                        if fah_id:
+                            cur.execute(
+                                f"""
+                                    INSERT INTO F_Auto_Doc_d (
+                                        fad_fah_id, fad_group_id, fad_value,
+                                        fad_D_Account_id, fad_D_Account_name, fad_D_object, fad_D_object_id,
+                                        fad_C_Account_id, fad_C_Account_name, fad_C_object, fad_C_object_id,
+                                        sec_insert_uid
+                                    )
+                                    VALUES (
+                                        {PARAM_STR}, 4, {PARAM_STR},
+                                        ISNULL((SELECT TOP (1) fcs_ac_id FROM F_Cash_Store WITH (NOLOCK) WHERE fcs_id = {PARAM_STR}), 0),
+                                        'Cashier', 'Cshr', {PARAM_STR},
+                                        168, 'PendingSales', '0', 0,
+                                        {PARAM_STR}
+                                    )
+                                """,
+                                (
+                                    int(fah_id),
+                                    collected_amount,
+                                    int(wallet_id),
+                                    int(wallet_id),
+                                    cashier_emp_id,
+                                ),
+                            )
+                            cur.execute(
+                                f"""
+                                    UPDATE F_Auto_Doc_h
+                                       SET fah_total_value = {PARAM_STR}
+                                     WHERE fah_id = {PARAM_STR}
+                                """,
+                                (collected_amount, int(fah_id)),
+                            )
+
+                        result_status = "saved"
+                if result_status == "saved":
+                    conn.commit()
+                else:
+                    conn.rollback()
+            except Exception:
+                conn.rollback()
+                raise
+        return result_status, current_flag, collected_amount
+
+    @api.model
+    def _save_pending_return_in_odoo(self, store, return_id):
+        return_header = self._get_cashier_return_header(store=store, return_id=return_id, pending_only=False)
+        if not return_header:
+            return "not_found", "", 0.0
+        status = (return_header.status or "").strip().lower()
+        amount = self._safe_float(return_header.total_return_value or return_header.total_sales_net, 0.0)
+
+        if status == "saved":
+            return "already_saved", status, amount
+        if status != "pending":
+            return "invalid_status", status, amount
+
+        # Run in sudo mode to bypass ACL for cashier users.
+        return_header.sudo().action_push_to_eplus_return()
+        return "saved", "saved", amount
+
+    @api.model
+    def _sync_odoo_header_status(self, store, invoice_id):
+        Header = self.env["ab_sales_header"].sudo()
+        headers = Header.search([
+            ("store_id", "=", store.id),
+            ("eplus_serial", "=", int(invoice_id)),
+            ("status", "=", "pending"),
+        ])
+        if headers:
+            headers._write_submission_state({"status": "saved"})
 
     @api.model
     def get_cashier_bootstrap(self, session_token=False):
@@ -527,6 +1006,8 @@ class AbSalesCashierApi(models.TransientModel):
             lines = [self._return_line_payload_from_odoo(line) for line in return_header.line_ids.sorted("id")]
             snapshot["lines"] = lines
             snapshot["line_count"] = len(lines)
+            if not snapshot["total_amount"] and lines:
+                snapshot["total_amount"] = sum(self._safe_float(line.get("net_amount"), 0.0) for line in lines)
             return snapshot
 
         snapshot = self._sale_snapshot_source_odoo(store=store, invoice_id=invoice_id)
@@ -547,7 +1028,10 @@ class AbSalesCashierApi(models.TransientModel):
             require_connection=False,
         )
         if document_type == "return":
-            return_header = self._get_cashier_return_header(store=store, return_id=invoice_id)
+            if store:
+                return_header = self._get_cashier_return_header(store=store, return_id=invoice_id, pending_only=False)
+            else:
+                return_header = self.env["ab_sales_return_header"].sudo().search([("id", "=", invoice_id)], limit=1)
             if not return_header:
                 raise UserError(_("Return document not found."))
             return {
@@ -564,4 +1048,97 @@ class AbSalesCashierApi(models.TransientModel):
         return {
             "header_ref": int(sale_header.id),
             "document_type": "sale",
+        }
+
+    @api.model
+    def get_store_wallets(self, store_id=None, session_token=False):
+        self._require_cashier_access()
+        __, __, store = self._resolve_cashier_context(
+            session_token=session_token,
+            store_id=store_id,
+            require_connection=True,
+        )
+        wallets = self._fetch_store_wallets_from_bconnect(store=store)
+        return {
+            "wallets": wallets,
+            "default_wallet_id": wallets[0]["id"] if wallets else False,
+            "store_id": store.id,
+            "store_name": store.display_name,
+        }
+
+    @api.model
+    def save_pending_invoice(self, invoice_id, request_id=None, store_id=None, wallet_id=None, document_type="sale",
+                             session_token=False):
+        self._require_cashier_access()
+        invoice_id = self._safe_int(invoice_id, 0)
+        if not invoice_id:
+            raise UserError(_("Invalid invoice id."))
+        session, __, store = self._resolve_cashier_context(
+            session_token=session_token,
+            store_id=store_id,
+            require_connection=True,
+        )
+        document_type = self._normalize_document_type(document_type)
+        status = ""
+        current_flag = ""
+        collected_amount = 0.0
+        if document_type == "return":
+            result = self._save_pending_return_in_odoo(
+                store=store,
+                return_id=invoice_id,
+            )
+            if not isinstance(result, (tuple, list)) or len(result) < 3:
+                raise UserError(_("Unexpected return save response."))
+            status, current_flag, collected_amount = result[0], result[1], result[2]
+        else:
+            status, current_flag, collected_amount = self._save_pending_invoice_in_bconnect(
+                store=store,
+                invoice_id=invoice_id,
+                wallet_id=wallet_id,
+                session=session,
+            )
+
+        if status == "not_found":
+            raise UserError(_("Invoice not found."))
+
+        # Reconcile Odoo even when E-Plus was saved by an earlier attempt.
+        if document_type == "sale" and status in ("saved", "already_saved"):
+            self._sync_odoo_header_status(store=store, invoice_id=invoice_id)
+
+        if status == "saved":
+            result_wallet_id = self._safe_int(wallet_id, 0) or False
+            if document_type != "sale":
+                result_wallet_id = False
+            return {
+                "status": "saved",
+                "invoice_id": invoice_id,
+                "request_id": request_id or "",
+                "saved_at": fields.Datetime.now(),
+                "store_id": store.id,
+                "wallet_id": result_wallet_id,
+                "document_type": document_type,
+                "collected_amount": collected_amount,
+            }
+
+        if status == "already_saved":
+            result_wallet_id = self._safe_int(wallet_id, 0) or False
+            if document_type != "sale":
+                result_wallet_id = False
+            return {
+                "status": "already_saved",
+                "invoice_id": invoice_id,
+                "request_id": request_id or "",
+                "saved_at": fields.Datetime.now(),
+                "store_id": store.id,
+                "wallet_id": result_wallet_id,
+                "document_type": document_type,
+            }
+
+        return {
+            "status": "invalid_status",
+            "invoice_id": invoice_id,
+            "request_id": request_id or "",
+            "current_status": current_flag or "",
+            "store_id": store.id,
+            "document_type": document_type,
         }

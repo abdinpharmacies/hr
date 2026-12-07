@@ -145,6 +145,33 @@ class AbSalesPosApi(models.TransientModel):
         return bills
 
     @api.model
+    def _store_default_price(self, store_id, product):
+        if not product:
+            return 0.0
+        try:
+            store_id = int(store_id)
+        except Exception:
+            store_id = 0
+        try:
+            serial = int(product.eplus_serial or 0)
+        except Exception:
+            serial = 0
+        if store_id and serial and "ab_sales_inventory" in self.env.registry:
+            inv = self.env["ab_sales_inventory"].sudo().search([
+                ("store_id", "=", store_id),
+                ("product_eplus_serial", "=", serial),
+            ], limit=1)
+            if inv and inv.default_price:
+                try:
+                    return float(inv.default_price or 0.0)
+                except Exception:
+                    return 0.0
+        try:
+            return float(product.default_price or 0.0)
+        except Exception:
+            return 0.0
+
+    @api.model
     def _empty_promo_payload(self, total_net_amount=0.0):
         total_net_amount = float(total_net_amount or 0.0)
         return {
@@ -220,6 +247,108 @@ class AbSalesPosApi(models.TransientModel):
         return self._empty_promo_payload(total_net_amount=total)
 
     @api.model
+    def pos_product_details(self, store_id, product_id):
+        """
+        Return POS product details for a store-specific product selection.
+
+        The payload includes balances, pricing, UoM information, available
+        prices, and the rendered inventory table, with a reduced fallback
+        payload when detailed inventory computation is not available.
+        """
+        self._require_models("ab_sales_header", "ab_sales_line", "ab_product")
+        try:
+            store_id = int(store_id)
+            product_id = int(product_id)
+        except Exception:
+            raise UserError(_("Invalid store or product."))
+        if not store_id or not product_id:
+            raise UserError(_("Store and product are required."))
+
+        header = self.env["ab_sales_header"].new({"store_id": store_id})
+        line = self.env["ab_sales_line"].new({
+            "header_id": header,
+            "product_id": product_id,
+            "qty_str": "1",
+        })
+
+        total_balance = 0.0
+        pos_balance = 0.0
+        if "ab_sales_ui_api" in self.env.registry and line.product_id and line.product_id.eplus_serial:
+            try:
+                serial = int(line.product_id.eplus_serial or 0)
+            except Exception:
+                serial = 0
+            if serial:
+                total_by_serial, pos_by_serial = self.env[
+                    "ab_sales_ui_api"]._inventory_total_and_pos_balances_by_serial(
+                    [serial],
+                    store_id,
+                )
+                total_balance = float(total_by_serial.get(serial, 0.0) or 0.0)
+                pos_balance = float(pos_by_serial.get(serial, 0.0) or 0.0)
+
+        try:
+            line._recompute_inventory_json()
+            line._compute_inventory_data()
+            line._compute_available_prices_html()
+            line._compute_inventory_table_html()
+            line._compute_sell_price()
+            store_default_price = self._store_default_price(store_id, line.product_id)
+            line.sell_price = store_default_price
+            line._compute_net_amount()
+
+            return {
+                "balance": line.balance or 0.0,
+                "total_balance": total_balance,
+                "pos_balance": pos_balance,
+                "cost": line.cost or 0.0,
+                "sell_price": store_default_price,
+                "available_prices": self._available_prices_list(line),
+                "is_priced": bool(line.product_id.is_priced),
+                "inventory_table_html": line.inventory_table_html or "",
+                "uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
+                "uom_name": line.product_id.uom_id.name if line.product_id.uom_id else "",
+                "uom_category_id": line.product_id.uom_category_id.id if line.product_id.uom_category_id else False,
+                "uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
+                "default_uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
+                "default_uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
+                "only_default_sales_uom": bool(line.product_id.only_default_sales_uom),
+                "default_price": store_default_price,
+            }
+        except Exception:
+            balance = 0.0
+            if "ab_sales_inventory" in self.env.registry:
+                try:
+                    serial = int(line.product_id.eplus_serial or 0) if line.product_id else 0
+                except Exception:
+                    serial = 0
+                if serial:
+                    inv = self.env["ab_sales_inventory"].sudo().search(
+                        [("store_id", "=", store_id), ("product_eplus_serial", "=", serial)],
+                        limit=1,
+                    )
+                    if inv:
+                        balance = inv.balance or 0.0
+            return {
+                "balance": balance,
+                "total_balance": total_balance,
+                "pos_balance": pos_balance,
+                "cost": 0.0,
+                "sell_price": self._store_default_price(store_id, line.product_id),
+                "available_prices": [],
+                "is_priced": bool(line.product_id.is_priced),
+                "inventory_table_html": "",
+                "uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
+                "uom_name": line.product_id.uom_id.name if line.product_id.uom_id else "",
+                "uom_category_id": line.product_id.uom_category_id.id if line.product_id.uom_category_id else False,
+                "uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
+                "default_uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
+                "default_uom_factor": line.product_id.uom_id.factor if line.product_id.uom_id else 1.0,
+                "only_default_sales_uom": bool(line.product_id.only_default_sales_uom),
+                "default_price": self._store_default_price(store_id, line.product_id),
+            }
+
+    @api.model
     def pos_barcode_products(self, barcode=None, store_id=None):
         """
         Return products linked to the given barcode.
@@ -252,18 +381,27 @@ class AbSalesPosApi(models.TransientModel):
             "uom_category_id",
             "only_default_sales_uom",
         ]
+        products = self.env["ab_product"].browse(product_ids).read(fields_list)
+        serials = [int(p.get("eplus_serial") or 0) for p in products if p.get("eplus_serial")]
         try:
             store_id = int(store_id) if store_id else None
         except Exception:
             store_id = None
 
-        records = self.env["ab_product"].browse(product_ids)
-        products = records.read(fields_list)
-        balances = records._sales_display_balances(store_id)
+        total_by_serial = {}
+        pos_by_serial = {}
+        if serials and "ab_sales_ui_api" in self.env.registry:
+            total_by_serial, pos_by_serial = self.env["ab_sales_ui_api"]._inventory_total_and_pos_balances_by_serial(
+                serials, store_id
+            )
+
+        sync_by_serial = self.env['ab_sales_ui_api']._inventory_pos_sync_by_serial(serials, store_id)
         for product in products:
-            balance = balances.get(product["id"], 0)
-            product.update(balance=balance, pos_balance=balance, pos_balance_last_sync_at=False)
-        return products
+            serial = int(product.get("eplus_serial") or 0)
+            product["pos_balance_last_sync_at"] = sync_by_serial.get(serial, False)
+            product["balance"] = float(total_by_serial.get(serial, 0.0) or 0.0)
+            product["pos_balance"] = float(pos_by_serial.get(serial, 0.0) or 0.0)
+        return self.env["ab_sales_ui_api"]._attach_pos_sync_metadata(products, store_id)
 
     @api.model
     def pos_link_barcode_temp(self, barcode=None, product_ids=None):
@@ -368,17 +506,65 @@ class AbSalesPosApi(models.TransientModel):
                 for price in [catalog, *sorted(quantities.keys() - {catalog})]]
 
     @api.model
-    def _pos_prepare_stock_prices(self, store, lines):
-        inventory = self.env["ab_sales_inventory"]
-        inventory._sales_stock_operator(store)
-        product_ids = {int(vals["product_id"]) for vals in lines}
-        products = self.env["ab_product"].browse(product_ids).exists()
-        if set(products.ids) != product_ids:
-            raise UserError(_("Invalid product."))
-        products.check_access("read")
-        payloads = inventory._sales_stock_payloads(store, products)
-        for vals in lines:
-            vals["inventory_json"] = payloads[int(vals["product_id"])]
+    def _pos_fill_inventory_json_for_price_validation(self, header, vals):
+        if not header or vals.get("inventory_json") or not vals.get("product_id"):
+            return vals
+
+        line_vals = {
+            "header_id": header.id,
+            "product_id": int(vals.get("product_id")),
+            "qty_str": vals.get("qty_str") or "1",
+            "sell_price": vals.get("sell_price") or 0.0,
+            "uom_id": vals.get("uom_id") or False,
+            "inventory_json": {},
+        }
+        line = self.env["ab_sales_line"].new(line_vals)
+        if line.product_id._pos_uses_batch_prices() and line._sell_price_matches_price_badges():
+            return vals
+
+        line._recompute_inventory_json()
+        payload = line.inventory_json or {}
+        if isinstance(payload, dict):
+            vals["inventory_json"] = payload
+        return vals
+
+    @api.model
+    def _fill_lines_balance_from_offline(self, header):
+        if not header or not header.store_id:
+            return
+        if "ab_sales_ui_api" not in self.env.registry:
+            return
+
+        serials = []
+        for line in header.line_ids:
+            payload = line.inventory_json or {}
+            if isinstance(payload, dict) and payload.get("data"):
+                continue
+            serial = int(line.product_id.eplus_serial or 0) if line.product_id else 0
+            if serial:
+                serials.append(serial)
+        if not serials:
+            return
+
+        _total, pos_balances = self.env["ab_sales_ui_api"]._inventory_total_and_pos_balances_by_serial(
+            serials, header.store_id.id
+        )
+        for line in header.line_ids:
+            payload = line.inventory_json or {}
+            if isinstance(payload, dict) and payload.get("data"):
+                continue
+            serial = int(line.product_id.eplus_serial or 0) if line.product_id else 0
+            if not serial:
+                continue
+            balance = float(pos_balances.get(serial, 0.0) or 0.0)
+            line.inventory_json = {
+                "data": [{
+                    "product_eplus_serial": serial,
+                    "qty": balance,
+                    "price": line.sell_price or line.product_id.default_price or 0.0,
+                    "cost": 0.0,
+                }],
+            }
 
     @api.model
     def _pos_submit_response(self, header, apply_submit=True):
@@ -398,8 +584,7 @@ class AbSalesPosApi(models.TransientModel):
                 header._write_submission_state({"submission_phase": "preparing"})
             self.env.cr.commit()
             try:
-                with self.env.cr.savepoint():
-                    action = header.action_submit()
+                action = header.action_submit()
             except (UserError, ValidationError) as ex:
                 # Validation may happen in an inherited action before any push.
                 # Never downgrade Unknown: it might already exist remotely.
@@ -418,8 +603,6 @@ class AbSalesPosApi(models.TransientModel):
                     header._write_submission_state({"submission_phase": "idle"})
                 action["pos_header_id"] = header.id
                 return action
-            if action and header.status == "pending":
-                header._deliver_sales_stock_now()
         if header.status not in ("pending", "saved") and not self.env.context.get("_ab_sales_submission_ui_v1"):
             # An older POS treats every non-action response as success and drops
             # the bill. Force its existing error path to retain the original token.
@@ -436,9 +619,6 @@ class AbSalesPosApi(models.TransientModel):
         return {
             "id": header.id, "status": header.status,
             "eplus_serial": header.eplus_serial, "message": header.push_message or "",
-            "stock_sync_state": header.sync_state if header.sales_stock_sale else False,
-            "can_settle_offline": bool(header.status == "pending" and header.sales_offline_waiting
-                                       and header.store_id.sudo().sales_ledger_offline),
             "submission_in_progress": header.submission_phase != 'idle',
             "can_edit": header.status in ('prepending', 'rejected') and header.submission_phase == 'idle',
             "can_discard_draft": not header.line_ids and not header.eplus_serial
@@ -559,9 +739,6 @@ class AbSalesPosApi(models.TransientModel):
                 "header": {"store_id": header.store_id.id},
             })
         if header.status in ('pending', 'saved'):
-            if header.sales_stock_sale and header.sync_state == 'queued':
-                self.env['ab_sales_inventory']._sales_stock_operator(header.store_id)
-                header._deliver_sales_stock_now(retry=True)
             return self._pos_submission_payload(header)
         with header._submission_attempt():
             header = header._submission_attempt_records()
@@ -574,6 +751,8 @@ class AbSalesPosApi(models.TransientModel):
                     header.write(values)
                     self._pos_replace_lines(header, payload.get("lines") or [])
                     self._pos_apply_program(header, payload.get("applied_program_id"))
+                    self._fill_lines_balance_from_offline(header)
+            # Unknown ignores payload entirely and replays only the saved invoice.
             return self._pos_submit_response(header.with_context(pos_submit=True))
 
     @api.model
@@ -588,13 +767,13 @@ class AbSalesPosApi(models.TransientModel):
             vals = {name: value for name, value in line.items() if name in allowed_line_fields}
             product_id = int(vals.get("product_id") or 0)
             if product_id not in by_id:
-                raise UserError(_("Invalid product."))
+                raise UserError(_("A product on this line has no external reference."))
             vals.update({"header_id": header.id, "qty_str": vals.get("qty_str") or "1"})
             vals["uom_id"] = self._pos_line_uom_id(by_id[product_id], vals.get("uom_id"))
+            self._pos_fill_inventory_json_for_price_validation(header, vals)
             vals_list.append(vals)
         if not vals_list:
             raise UserError(_("No lines to send."))
-        self._pos_prepare_stock_prices(header.store_id, vals_list)
         header.line_ids.unlink()
         self.env["ab_sales_line"].create(vals_list)
 
@@ -725,7 +904,7 @@ class AbSalesPosApi(models.TransientModel):
 
         The method validates the header, handles duplicate client tokens,
         creates sales lines with default UoMs when needed, applies a promotion
-        when provided, and returns the submit action or
+        when provided, fills offline balances, and returns the submit action or
         the created header metadata.
         """
         self._require_models("ab_sales_header", "ab_sales_line", "ab_product")
@@ -792,10 +971,10 @@ class AbSalesPosApi(models.TransientModel):
             vals["uom_id"] = self._pos_line_uom_id(product_by_id.get(product_id), vals.get("uom_id"))
             vals["header_id"] = header.id
             vals["qty_str"] = vals.get("qty_str") or "1"
+            self._pos_fill_inventory_json_for_price_validation(header, vals)
             lines_to_create.append(vals)
 
         if lines_to_create:
-            self._pos_prepare_stock_prices(header.store_id, lines_to_create)
             self.env["ab_sales_line"].create(lines_to_create)
 
         applied_program_id = payload.get("applied_program_id")
@@ -824,4 +1003,5 @@ class AbSalesPosApi(models.TransientModel):
                 "pos_hr_device_name": hr_session.device_name or False,
                 "pos_hr_device_ip": hr_session.device_ip or False,
             })
+        self._fill_lines_balance_from_offline(header)
         return self._pos_submit_response(header.with_context(pos_submit=True), apply_submit=True)

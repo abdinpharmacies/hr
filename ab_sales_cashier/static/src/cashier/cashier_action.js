@@ -158,6 +158,70 @@ class AbSalesCashierStoreDialog extends Component {
     }
 }
 
+class AbSalesCashierWalletDialog extends Component {
+    static template = "ab_sales.CashierWalletDialog";
+    static components = {Dialog};
+    static props = {
+        wallets: Array,
+        defaultWalletId: {optional: true},
+        onSelect: Function,
+        close: Function,
+    };
+
+    setup() {
+        const firstId = toNumber((this.props.wallets || [])[0]?.id, 0);
+        this._done = false;
+        this.state = useState({
+            walletId: toNumber(this.props.defaultWalletId, firstId) || firstId || 0,
+        });
+        this.onWalletChange = this.onWalletChange.bind(this);
+        this.walletLabel = this.walletLabel.bind(this);
+        this.saveWallet = this.saveWallet.bind(this);
+        this.cancel = this.cancel.bind(this);
+        onWillUnmount(() => {
+            if (!this._done && this.props.onSelect) {
+                this.props.onSelect(false);
+            }
+        });
+    }
+
+    onWalletChange(ev) {
+        this.state.walletId = toNumber(ev.target.value, 0);
+    }
+
+    walletLabel(wallet) {
+        const name = String(wallet?.name || `#${wallet?.id || ""}`).trim();
+        return name;
+    }
+
+    saveWallet() {
+        let walletId = toNumber(this.state.walletId, 0);
+        if (!walletId) {
+            walletId = toNumber(this.props.defaultWalletId, 0) || toNumber((this.props.wallets || [])[0]?.id, 0);
+        }
+        if (!walletId) {
+            return;
+        }
+        this._done = true;
+        if (this.props.onSelect) {
+            this.props.onSelect(walletId);
+        }
+        if (this.props.close) {
+            this.props.close();
+        }
+    }
+
+    cancel() {
+        this._done = true;
+        if (this.props.onSelect) {
+            this.props.onSelect(false);
+        }
+        if (this.props.close) {
+            this.props.close();
+        }
+    }
+}
+
 class AbSalesCashierAction extends Component {
     static template = "ab_sales.CashierAction";
     static components = {ABMany2one};
@@ -249,6 +313,7 @@ class AbSalesCashierAction extends Component {
         this.lockCashier = this.lockCashier.bind(this);
         this.openStoreDialog = this.openStoreDialog.bind(this);
         this.applyStoreSelection = this.applyStoreSelection.bind(this);
+        this.chooseWalletForSave = this.chooseWalletForSave.bind(this);
         this.openCloseCashierDialog = this.openCloseCashierDialog.bind(this);
         this.onWindowDragStart = this.onWindowDragStart.bind(this);
         this.onWindowResizeStart = this.onWindowResizeStart.bind(this);
@@ -624,6 +689,47 @@ class AbSalesCashierAction extends Component {
         }
     }
 
+    async chooseWalletForSave() {
+        const selectedStoreId = toNumber(this.state.selectedStoreId, 0);
+        if (!selectedStoreId) {
+            this.notification.add(_t("Select a store first."), {type: "warning"});
+            return null;
+        }
+        try {
+            const payload = await this.orm.call("ab_sales_cashier_api", "get_store_wallets", [], {
+                store_id: selectedStoreId,
+                session_token: this.state.sessionToken || false,
+            });
+            const wallets = Array.isArray(payload?.wallets)
+                ? payload.wallets.filter((wallet) => toNumber(wallet?.id, 0))
+                : [];
+            if (!wallets.length) {
+                this.notification.add(_t("No wallets found for this store."), {type: "warning"});
+                return null;
+            }
+            return await new Promise((resolve) => {
+                let settled = false;
+                const finish = (walletId) => {
+                    if (settled) {
+                        return;
+                    }
+                    settled = true;
+                    resolve(toNumber(walletId, 0) || null);
+                };
+                this.dialog.add(AbSalesCashierWalletDialog, {
+                    wallets,
+                    defaultWalletId: toNumber(payload?.default_wallet_id, toNumber(wallets[0]?.id, 0)),
+                    onSelect: (walletId) => finish(walletId),
+                });
+            });
+        } catch (err) {
+            this.notification.add(this._rpcError(err, _t("Failed to load wallets.")), {
+                type: "danger",
+            });
+            return null;
+        }
+    }
+
     async openCloseCashierDialog() {
         if (this.state.requirePinLogin && !this.state.sessionToken) {
             this.notification.add(_t("Cashier PIN login is required."), {type: "warning"});
@@ -636,21 +742,33 @@ class AbSalesCashierAction extends Component {
         }
         const context = {store_id:selectedStoreId, session_token:this.state.sessionToken || false};
         try {
-            const prepared = await this.orm.call("ab_sales_cashier_api", "cashier_prepare_handover", [], context);
-            this.dialog.add(HandoverDialog, {prepared,
-                previous: () => this.orm.call("ab_sales_cashier_api", "cashier_confirm_handover", [],
-                    {...context, reference: prepared.previous}),
-                confirm: async (declarations, notes, draft) => {
+            const options = await this.orm.call("ab_sales_cashier_api", "cashier_wallet_options", [], {...context, document_type:"handover"});
+            if (options.split) {
+                const prepared = await this.orm.call("ab_sales_cashier_api", "cashier_prepare_handover", [], context);
+                this.dialog.add(HandoverDialog, {prepared,
+                    previous: () => this.orm.call("ab_sales_cashier_api", "cashier_confirm_handover", [],
+                        {...context, reference: prepared.previous}),
+                    confirm: async (declarations, notes, draft) => {
                     await this.orm.call("ab_sales_cashier_api", "cashier_stage_handover", [],
                         {...context, reference:prepared.reference, cutoff:prepared.cutoff, declarations, notes, draft});
                     if (draft) return;
                     return this.orm.call("ab_sales_cashier_api", "cashier_confirm_handover", [],
                         {...context, reference:prepared.reference});
-                },
-            });
-        } catch (err) {
-            this.notification.add(this._rpcError(err, _t("Failed to open handover.")), {type:"danger"});
-        }
+                }});
+                return;
+            }
+        } catch (err) { this.notification.add(this._rpcError(err, _t("Failed to open handover.")), {type:"danger"}); return; }
+        return this.action.doAction({
+            type: "ir.actions.act_window",
+            res_model: "ab_sales_cashier_close_wizard",
+            views: [[false, "form"]],
+            target: "new",
+            name: _t("Close Cashier"),
+            context: {
+                default_store_id: selectedStoreId,
+                native_cashier_session_token: this.state.sessionToken || false,
+            },
+        });
     }
 
     async refreshPending({manual = false} = {}) {
@@ -919,24 +1037,34 @@ class AbSalesCashierAction extends Component {
         if (!snapshot?.id) {
             return;
         }
+        let walletId = null;
+        let allocations = null;
         let options;
         try {
             options = await this.orm.call("ab_sales_cashier_api", "cashier_wallet_options", [], {store_id:selectedStoreId,
                 document_type:snapshot.documentType, document_id:snapshot.id, session_token:this.state.sessionToken || false});
         } catch (err) { this.notification.add(this._rpcError(err, _t("Failed to load wallets.")), {type:"danger"}); return; }
-        if (!options.wallets.length) { this.notification.add(_t("No eligible wallets for this bill."), {type:"warning"}); return; }
-        const allocations = await new Promise(resolve => this.dialog.add(AllocationDialog, {wallets:options.wallets,
-            due:Math.abs(options.due), refund:snapshot.documentType === "return",
-            number:String(snapshot.invoiceNumber || snapshot.id), finish:resolve}, {onClose:() => resolve(null)}));
-        if (!allocations) return;
+        if (options.split) {
+            if (!options.wallets.length) { this.notification.add(_t("No eligible wallets for this bill."), {type:"warning"}); return; }
+            allocations = await new Promise(resolve => this.dialog.add(AllocationDialog, {wallets:options.wallets,
+                due:Math.abs(options.due), refund:snapshot.documentType === "return",
+                number:String(snapshot.invoiceNumber || snapshot.id), finish:resolve}, {onClose:() => resolve(null)}));
+            if (!allocations) return;
+        } else if (snapshot.documentType === "sale") {
+            walletId = await this.chooseWalletForSave();
+            if (!walletId) {
+                return;
+            }
+        }
         this.state.isSaving = true;
         this.state.saveError = "";
         const callRequestId = requestId(`cashier_save_${snapshot.documentType || "sale"}_${snapshot.id}`);
         try {
-            const result = await this.orm.call("ab_sales_cashier_api", "cashier_save_split", [snapshot.id], {
-                allocations,
+            const result = await this.orm.call("ab_sales_cashier_api", allocations ? "cashier_save_split" : "save_pending_invoice", [snapshot.id], {
+                ...(allocations ? {allocations} : {}),
                 request_id: callRequestId,
                 store_id: selectedStoreId,
+                wallet_id: walletId || false,
                 document_type: snapshot.documentType || "sale",
                 session_token: this.state.sessionToken || false,
             });
@@ -955,15 +1083,14 @@ class AbSalesCashierAction extends Component {
                 this.state.newArrivalsCount = this.newInvoiceIds.size;
                 this.clearSelection();
                 this.state.listVersion += 1;
-                if (result.stock_sync_state === "attention") {
-                    this.notification.add(_t("Payment or refund recorded on Branch. Central confirmation needs attention."),
-                        {type: "warning", sticky: true});
-                } else if (result.stock_sync_state === "queued") {
-                    this.notification.add(_t("Payment or refund recorded on Branch. Waiting for Central confirmation."),
-                        {type: "warning"});
-                } else {
-                    this.notification.add(_t("Invoice saved successfully."), {type: "success"});
-                }
+                this.notification.add(_t("Invoice saved successfully."), {type: "success"});
+                return;
+            }
+
+            if (status === "invalid_status") {
+                const current = result?.current_status || "";
+                this.state.saveError = _t("Cannot save invoice: current status is %s.", current || "-");
+                this.notification.add(this.state.saveError, {type: "warning"});
                 return;
             }
 

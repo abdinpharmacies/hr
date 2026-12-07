@@ -1,18 +1,10 @@
-"""Durable identities for synchronous stock posting and outage recovery."""
+"""An invoice is its own durable outbox. Receiving a report never posts stock."""
 from datetime import timedelta
-from uuid import UUID, uuid5
+from uuid import UUID, uuid4, uuid5
 
 import requests
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
-
-
-def central_unreachable(error):
-    if isinstance(error, requests.exceptions.SSLError):
-        return False
-    if isinstance(error, requests.HTTPError):
-        return error.response is not None and error.response.status_code in (502, 503, 504)
-    return isinstance(error, (requests.Timeout, requests.ConnectionError))
 
 
 class SalesOutbox(models.AbstractModel):
@@ -23,79 +15,80 @@ class SalesOutbox(models.AbstractModel):
         ('received', 'Received'), ('attention', 'Needs attention')], readonly=True, copy=False, index=True)
     sync_next_retry_at = fields.Datetime(readonly=True, copy=False, index=True)
     sync_json = fields.Json(readonly=True, copy=False, groups='base.group_system')
-    sales_offline_waiting = fields.Boolean(compute='_compute_sales_offline_waiting', store=True)
-
-    @api.depends('sync_state', 'sync_json')
-    def _compute_sales_offline_waiting(self):
-        for document in self:
-            data = document.sudo().sync_json or {}
-            document.sales_offline_waiting = bool(
-                document.sync_state == 'queued' and data.get('sales_stock') and data.get('central_unreachable') is True
-            )
 
     def _offline_write(self, vals):
         """Delegate to the native engine's guarded write for outbox columns only."""
         assert set(vals) <= {'sync_state', 'sync_json', 'sync_next_retry_at'}
         self.sudo().write(vals)
 
-    def _offline_send(self, destination):
+    def _offline_event(self, kind, amount, parent=None):
+        self.ensure_one()
+        if not self.sync_state:
+            return
+        self.lock_for_update(allow_referencing=True)
+        self.invalidate_recordset(['sync_json'])
+        data = dict(self.sudo().sync_json or {})
+        events = list(data.get('events', []))
+        if any(e['payload']['kind'] == kind for e in events):
+            return
+        origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
+        params = self.env['ir.config_parameter'].sudo()
+        if params.get_param('ab_central_branch_connection.url') and params.get_param('ab_central_branch_connection.database'):
+            data.setdefault('destination', self.env['ab_sales_inventory']._offline_destination())
+        lines = []
+        if kind in ('sale', 'return'):
+            for line in self.line_ids:
+                if kind == 'return' and line.qty <= 0:
+                    continue
+                row = {'line': line.id, 'product': line.product_id.code, 'qty': line.qty,
+                       'unit': line.uom_id.with_context(lang='en_US').name, 'factor': line.uom_id.factor}
+                if kind == 'sale':
+                    row.update(price=line.sell_price, stock=line.sudo().stock_evidence_json or {})
+                else:
+                    row['original_line'] = line.native_origin_line_id.id
+                lines.append(row)
+        event = {'token': str(uuid4()), 'version': 1, 'origin': origin, 'store': self.store_id.code,
+                 'document': self.id, 'kind': kind, 'occurred_at': fields.Datetime.to_string(fields.Datetime.now()),
+                 'amount': amount, 'lines': lines, 'parent': parent or (events[0]['payload']['token'] if events else None)}
+        if kind == 'sale':
+            event.update(totals=self.native_totals, client_token=self.pos_client_token)
+        if kind == 'cancel':
+            event['reason'] = self.native_cancel_reason
+        events.append({'payload': event})
+        self._offline_write({'sync_json': dict(data, events=events), 'sync_state': 'queued', 'sync_next_retry_at': False})
+
+    def _offline_send(self, client, destination):
         self.lock_for_update(allow_referencing=True)
         self.invalidate_recordset()
         data = dict(self.sudo().sync_json or {})
         events = data.get('events', [])
-        if not data.get('sales_stock') or not events or self.sync_state != 'queued':
+        if not events or self.sync_state != 'queued':
             return
-        if data.get('destination') != destination:
+        if data.get('destination', destination) != destination:
             self._offline_write({'sync_state': 'attention'})
             return
-        return self._send_sales_stock(data, events)
-
-    def _deliver_sales_stock_now(self, retry=False):
-        """At the RPC boundary, commit the local movement before calling Central."""
-        self.ensure_one()
-        self.check_access('read')
-        if self.sync_state != 'queued' or not (self.sudo().sync_json or {}).get('sales_stock'):
-            return
-        stock = self.env['ab_sales_inventory']
-        # The POS and cashier workflows already authorize the transition.
-        # Posted documents stay read-only; _offline_write only saves delivery metadata.
-        stock._sales_stock_scope(self.store_id)
-        if self.sales_offline_waiting and not retry:
-            return
-        destination = stock._offline_destination()
-        # Keep the event token and local movement durable if Central commits but
-        # its response is lost. Never call this helper from inside a savepoint.
-        self.env.cr.commit()
-        self._offline_send(destination)
-
-    def _send_sales_stock(self, data, events):
-        stock = self.env['ab_sales_inventory']
+        data['destination'] = destination
         for envelope in events:
             if envelope.get('reference'):
                 continue
-            event = envelope['payload']
-            action = {'sale': 'post_sale_stock', 'return': 'post_return_stock'}.get(event['kind'], 'post_stock_state')
-            try:
-                result = stock._sales_stock_rpc(action, event=event)
-                moves = result.get('movements')
-                if (result.get('token') != event['token'] or result.get('state') != 'posted'
-                        or type(result.get('reference')) is not int or not isinstance(moves, list)
-                        or (event['kind'] in ('sale', 'return', 'cancel') and not moves)):
-                    raise ValueError('invalid stock acknowledgement')
-            except (requests.RequestException, UserError, ValueError) as exc:
-                retry = central_unreachable(exc)
-                attempts = int(data.get('attempts', 0)) + 1
-                self._offline_write({
-                    'sync_state': 'queued' if retry else 'attention',
-                    'sync_json': dict(data, events=events, attempts=attempts, error=type(exc).__name__,
-                                      central_unreachable=retry),
-                    'sync_next_retry_at': fields.Datetime.now() + timedelta(minutes=min(60, attempts * 2)) if retry else False,
-                })
+            payload = envelope['payload']
+            if payload['origin'] != client.origin:
+                self._offline_write({'sync_state': 'attention'})
                 return
-            envelope.update(reference=result['reference'], accepted_at=fields.Datetime.to_string(fields.Datetime.now()))
+            try:
+                result = client.request('sales_receipt', {'event': payload})
+                if result.get('token') != payload['token'] or result.get('state') != 'received' or type(result.get('reference')) is not int:
+                    raise ValueError('invalid receipt')
+            except (requests.RequestException, UserError, ValueError) as error:
+                attempts = data.get('attempts', 0) + 1
+                data.update(attempts=attempts, error=type(error).__name__)
+                self._offline_write({'sync_json': data, 'sync_next_retry_at':
+                    fields.Datetime.now() + timedelta(minutes=min(60, 2 ** min(attempts, 6)))})
+                return
+            envelope['reference'] = result['reference']
+            envelope['accepted_at'] = fields.Datetime.to_string(fields.Datetime.now())
         data.pop('error', None)
-        data.pop('central_unreachable', None)
-        self._offline_write({'sync_json': dict(data, events=events), 'sync_state': 'received', 'sync_next_retry_at': False})
+        self._offline_write({'sync_json': data, 'sync_state': 'received', 'sync_next_retry_at': False})
 
 
 class SalesHeader(models.Model):
@@ -107,19 +100,26 @@ class SalesHeader(models.Model):
         inventory = self.env['ab_sales_inventory']
         if not inventory._offline_enabled():
             return
-        client = inventory._sales_stock_client()
+        client = inventory._offline_client()
         if not client:
             return
         domain = fields.Domain('sync_state', '=', 'queued') & (
             fields.Domain('sync_next_retry_at', '=', False) | fields.Domain('sync_next_retry_at', '<=', fields.Datetime.now()))
         destination = inventory._offline_destination()
-        self.env['ab_inventory_header']._send_sales_purchase_receipts(destination)
-        for name, stock_field in (('ab_sales_header', 'sales_stock_sale'),
-                                  ('ab_sales_return_header', 'sales_stock_return')):
-            for doc in self.env[name].sudo().search(domain & fields.Domain(stock_field, '=', True), order='id', limit=50):
+        if not self.sudo().search_count(domain, limit=1) and not self.env['ab_sales_return_header'].sudo().search_count(domain, limit=1):
+            return
+        # An inventory-only Central must receive no customer bill payloads.
+        try:
+            capabilities = client.request('connection', {})
+        except (requests.RequestException, UserError, ValueError):
+            return
+        if 'sales_receipt' not in (capabilities.get('sales_actions') or []):
+            return
+        for name in ('ab_sales_header', 'ab_sales_return_header'):
+            for doc in self.env[name].sudo().with_context(active_test=False).search(domain, order='id', limit=50):
                 if name == 'ab_sales_return_header' and doc._origin_sale().sync_state != 'received':
                     continue
-                doc._offline_send(destination)
+                doc._offline_send(client, destination)
                 if self.env.context.get('cron_id') and not self.env['ir.cron']._commit_progress(1):
                     return
 
@@ -128,6 +128,7 @@ class SalesHeader(models.Model):
         if not self.env.is_system():
             raise AccessError(_('Only system administrators can manage connections.'))
         self.env.ref('ab_sales.cron_offline_sales')._trigger()
+        self.env.ref('ab_sales.ir_cron_update_balance_default_sales_store')._trigger()
         return True
 
 

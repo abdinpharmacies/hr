@@ -1,5 +1,8 @@
 """Display-only snapshots. These rows are never consulted by checkout."""
+import math
+
 import requests
+from psycopg2.errors import UniqueViolation
 
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
@@ -27,16 +30,48 @@ class StoreTotalsPOS(models.TransientModel):
         product.ensure_one()
         product.check_access('read')
         inventory = self.env['ab_sales_inventory']
+        destination = inventory._offline_destination()
+        client = inventory._offline_client()
+        cache = self.env['ab_sales_store_totals_snapshot'].sudo()
+        row = cache.search([('destination', '=', destination), ('product_id', '=', product.id)], limit=1)
+        params = self.env['ir.config_parameter'].sudo()
+        deny_key = 'ab_sales.totals_denied.' + destination
+        def fallback():
+            denied = params.get_param(deny_key)
+            if row and row.report.get('code') == product.code and (not denied or fields.Datetime.to_string(row.write_date) > denied):
+                return dict(row.report, cached=True)
+            return {'state': 'unavailable', 'rows': []}
+
+        if not client:
+            return {'state': 'unavailable', 'rows': []}
         try:
-            data = inventory._sales_stock_rpc('store_totals', codes=[product.code])
-        except (requests.Timeout, requests.ConnectionError, requests.HTTPError) as exc:
+            data = client.request('store_totals', {'code': product.code})
+        except requests.exceptions.SSLError as exc:
+            raise ValidationError(_('Invalid central connection response.')) from exc
+        except (requests.Timeout, requests.ConnectionError):
+            return fallback()
+        except requests.HTTPError as exc:
             status = exc.response.status_code if exc.response is not None else None
-            return {'state': 'denied' if status in (401, 403) else 'unavailable', 'rows': []}
-        rows = data.get('rows')
-        found = data.get('found')
-        if not isinstance(rows, list) or not isinstance(found, list) or not data.get('at'):
+            if status in (401, 403):
+                params.set_param(deny_key, fields.Datetime.to_string(fields.Datetime.now()))
+                return {'state': 'denied', 'rows': []}
+            if status in (502, 503, 504):
+                return fallback()
+            raise ValidationError(_('Invalid central connection response.')) from exc
+        if (data.get('origin') != client.origin or data.get('serial') != client.replica_serial
+                or data.get('code') != product.code or type(data.get('found')) is not bool
+                or not data.get('at') or not isinstance(data.get('rows'), list)
+                or any(not isinstance(r, dict) or set(r) != {'code', 'name', 'qty'}
+                       or type(r['qty']) not in (float, int) or not math.isfinite(r['qty']) for r in data['rows'])):
             raise ValidationError(_('Invalid central connection response.'))
-        return dict(state='known' if product.code in found else 'unknown',
-                    unit=rows[0]['unit'] if rows else product.uom_id.name,
-                    rows=[{k: row[k] for k in ('code', 'name', 'qty')} for row in rows],
-                    at=data['at'], product=product.display_name)
+        report = dict(code=product.code, state='known' if data['found'] else 'unknown', rows=data['rows'],
+                      unit=data.get('unit'), at=data['at'], product=product.display_name or product.code)
+        if row:
+            row.write({'report': report})
+        else:
+            try:
+                with self.env.cr.savepoint():
+                    cache.create(dict(destination=destination, product_id=product.id, report=report))
+            except UniqueViolation:
+                pass  # A concurrent viewer already cached this product.
+        return report

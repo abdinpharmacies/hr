@@ -31,6 +31,9 @@ class CallcenterServices(models.AbstractModel):
     def get_capabilities(self, db_serial, *, store_eplus_serial=STORE_UNSET):
         result = super().get_capabilities(db_serial, store_eplus_serial=store_eplus_serial)
         result['bill_scope'] = 'callcenter_only'
+        result['methods'] += ['get_product_balances', 'lookup_customer', 'create_customer',
+            'get_inventory_snapshot', 'get_sales_day', 'get_invoice_statuses', 'get_sale_statuses',
+            'search_bills', 'get_bill_details', 'update_bill_notes', 'render_bill_print']
         return result
 
     def _snapshot_page(self, store, db_serial, kind, token, offset, loader, size=200):

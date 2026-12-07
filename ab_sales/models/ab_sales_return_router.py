@@ -1,6 +1,8 @@
 # -*- coding: utf-8 -*-
 
 from odoo import api, models
+from odoo.exceptions import UserError
+from odoo.tools.translate import _
 
 
 class AbSalesReturnHeaderRouter(models.Model):
@@ -48,3 +50,64 @@ class AbSalesReturnHeaderRouter(models.Model):
                 rec.total_return_value = float(repriced.get("refund_total") or 0.0)
             elif mode == "original" or not source_header:
                 continue
+
+    def _get_return_adjustments(self, cur, sth_id, total_value, net_return):
+        self.ensure_one()
+        adjustments = super()._get_return_adjustments(
+            cur=cur,
+            sth_id=sth_id,
+            total_value=total_value,
+            net_return=net_return,
+        )
+        if self._is_total_return_invoice():
+            return adjustments
+
+        mode, _source_header = self._return_router_mode()
+
+        if mode == "contract" and hasattr(self, "_contract_return_reprice_values"):
+            cur.execute(
+                'SELECT ISNULL(total_bill_after_disc, 0), ISNULL(total_bill_net, 0) '
+                'FROM sales_trans_h WHERE sth_id = ? AND sto_id = ?',
+                (int(sth_id), int(self.sto_eplus_serial)),
+            )
+            row = cur.fetchone()
+            if not row:
+                raise UserError(_('Source invoice was not found in the selected branch.'))
+            before_after_disc = float(row[0] or 0.0)
+            before_net = float(row[1] or 0.0)
+
+            repriced = self._contract_return_reprice_values(
+                before_after_disc=before_after_disc,
+                before_net=before_net,
+            )
+            refund_after_disc = float(repriced.get("refund_after_disc") or 0.0)
+            refund_net = float(repriced.get("refund_net") or 0.0)
+            adjustments.update(
+                {
+                    "total_bill_after_disc_delta": refund_after_disc,
+                    "total_bill_net_delta": refund_net,
+                    "fcs_current_balance_delta": refund_net,
+                    "fh_value_delta": refund_net,
+                    "sales_return_payment_value": -refund_net,
+                    "returned_items_value": refund_net,
+                }
+            )
+            return adjustments
+
+        if mode == "promo" and hasattr(self, "_promo_return_reprice_values"):
+            repriced = self._promo_return_reprice_values()
+            refund_total = float(repriced.get("refund_total") or 0.0)
+            adjustments.update(
+                {
+                    "total_bill_after_disc_delta": refund_total,
+                    "total_bill_net_delta": refund_total,
+                    "fcs_current_balance_delta": refund_total,
+                    "fh_value_delta": refund_total,
+                    "sales_return_payment_value": -refund_total,
+                    "returned_items_value": refund_total,
+                }
+            )
+            return adjustments
+
+        return adjustments
+

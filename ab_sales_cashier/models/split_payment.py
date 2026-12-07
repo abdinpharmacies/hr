@@ -1,7 +1,51 @@
+from decimal import Decimal
 from uuid import uuid4
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
+
+from .wallet import money
+
+
+class Allocation(models.Model):
+    _name = 'ab_sales_payment'
+    _description = 'Bill Wallet Allocation'
+    _order = 'id desc'
+
+    reference = fields.Char(required=True, readonly=True, default=lambda self: str(uuid4()))
+    payment_id = fields.Many2one('ab_sales_native_payment', required=True, ondelete='restrict', index=True)
+    wallet_id = fields.Many2one('ab_wallet', required=True, ondelete='restrict')
+    store_id = fields.Many2one(related='payment_id.store_id', store=True, index=True)
+    employee_id = fields.Many2one(related='payment_id.employee_id', store=True)
+    sale_id = fields.Many2one(related='payment_id.sale_id', store=True)
+    return_id = fields.Many2one(related='payment_id.return_id', store=True)
+    amount = fields.Float(required=True, digits=(18, 4))
+    historical = fields.Boolean(readonly=True)
+    prepared_ref = fields.Char(readonly=True)
+    shift_reference = fields.Char(readonly=True, index=True)
+    _key_unique = models.Constraint('UNIQUE(reference)', 'Allocation references must be unique.')
+    _wallet_unique = models.Constraint('UNIQUE(payment_id,wallet_id)', 'Use one allocation per wallet.')
+
+    def _events(self, currency):
+        totals = {}
+        events = []
+        for line in self.sorted('id'):
+            payment = line.payment_id
+            amount = money(line.amount, currency)
+            totals[payment] = totals.get(payment, Decimal(0)) + amount
+            events.append(
+                dict(
+                    key=line.reference,
+                    wallet=line.wallet_id.reference,
+                    kind=payment.kind,
+                    document=(line.return_id or line.sale_id).id,
+                    amount=str(amount),
+                    due=str(abs(money(currency.round(payment.amount), currency))),
+                )
+            )
+        if any(total != money(currency.round(p.amount), currency) for p, total in totals.items()):
+            raise ValidationError(_('Incomplete payment allocations.'))
+        return events
 
 
 class DrawerControl(models.Model):
@@ -34,6 +78,21 @@ class DrawerControl(models.Model):
     def _check_destination(self):
         if self.destination != self.env['ab_sales_inventory']._offline_destination():
             raise AccessError(_('The drawer destination must match its enrolled Central.'))
+
+
+class Settlement(models.Model):
+    _inherit = 'ab_sales_native_payment'
+
+    balance_after = fields.Float(groups='ab_sales.group_ab_sales_manager,base.group_system')
+
+    def _settle_transaction(self, sale, return_header=False):
+        # Other native settlement entry points also use the cashier journal.
+        return self.env['ab_sales_cashier_header']._settle(sale, return_header)
+
+
+class CashBalance(models.Model):
+    _inherit = 'ab_sales_native_cash_balance'
+    amount = fields.Float(groups='ab_sales.group_ab_sales_manager,base.group_system')
 
 
 class Cutover(models.TransientModel):

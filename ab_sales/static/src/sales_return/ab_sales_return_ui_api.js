@@ -51,6 +51,7 @@ class AbSalesReturnUiApiAction extends Component {
         this.clearLines = this.clearLines.bind(this);
         this.totalReturnInvoice = this.totalReturnInvoice.bind(this);
         this.setPending = this.setPending.bind(this);
+        this.pushToEplus = this.pushToEplus.bind(this);
         this.onQtyInput = this.onQtyInput.bind(this);
         this.onQtyBlur = this.onQtyBlur.bind(this);
         this.onQtyKeydown = this.onQtyKeydown.bind(this);
@@ -172,7 +173,9 @@ class AbSalesReturnUiApiAction extends Component {
                 ...params,
             });
             this._applyRecord(record);
-            if (successMessage) {
+            if (method === "push_to_eplus" && record?.status !== "saved") {
+                this.notification.add(record?.push_message || _t("Return submission needs attention. Use Retry."), {type: "warning"});
+            } else if (successMessage) {
                 this.notification.add(successMessage, { type: "success" });
             }
         } catch (error) {
@@ -232,6 +235,14 @@ class AbSalesReturnUiApiAction extends Component {
     async setPending() {
         if (!this.editable) return;
         await this._runAction("set_pending", "Failed to set return pending.", {}, "Return moved to pending.");
+    }
+
+    async pushToEplus() {
+        if (this.state.checking) {
+            await this.load();
+            if (this.state.checking) return;
+        }
+        await this._runAction("push_to_eplus", _t("Failed to push return to the external sales system."), {}, _t("Return pushed to the external sales system."));
     }
 
     _findLine(lineId) {

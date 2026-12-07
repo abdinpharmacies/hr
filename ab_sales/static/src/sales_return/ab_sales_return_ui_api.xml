@@ -163,6 +163,27 @@
                             </div>
                         </div>
 
+                        <div class="card shadow-sm">
+                            <div class="card-header bg-white">
+                                <strong>Actions</strong>
+                            </div>
+                            <div class="card-body d-grid gap-2">
+                            <!--
+                                    <button class="btn btn-primary"
+                                            type="button"
+                                            t-on-click="setPending"
+                                            t-att-disabled="state.busy || state.checking || !state.record.can_set_pending">
+                                        Set Pending
+                                    </button>
+                            -->
+                                <button class="btn btn-success"
+                                        type="button"
+                                        t-on-click="pushToEplus"
+                                        t-att-disabled="state.busy || !state.record.can_push">
+                                    <t t-if="state.record.can_retry">Retry</t><t t-else="">Send to external sales system</t>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
