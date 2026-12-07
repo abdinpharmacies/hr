@@ -1,0 +1,72 @@
+Current changes before commit:
+
+- Make Inventory Writer available to ERP integrations without native stock posting.
+
+Files changed:
+- ab_inventory/__manifest__.py
+- ab_inventory/changelog.d
+- ab_inventory/i18n/ar.po
+- ab_inventory/i18n/ar_001.po
+- ab_inventory/security/security_groups.xml
+
+Recent commit: 84a79a12a | Hossam Elsheikh | 2026-12-02 | ab_inventory/refactoring
+
+43af8349 | emadco88 | 2026-11-09 | migrate19 INIT
+
+- Added the migrate purchase inventory ledger and historical document references.
+
+Files changed:
+
+- ab_inventory/__init__.py
+- ab_inventory/__manifest__.py
+- ab_inventory/models/__init__.py
+- ab_inventory/models/ab_inventory.py
+- ab_inventory/models/ab_inventory_header.py
+- ab_inventory/models/ab_inventory_process.py
+- ab_inventory/models/ab_product_inherit.py
+- ab_inventory/models/ab_product_source_inherit.py
+- ab_inventory/models/ab_product_source_pending.py
+- ab_inventory/security/ir.model.access.csv
+- ab_inventory/static/description/icon.png
+- ab_inventory/views/ab_inventory_header.xml
+- ab_inventory/views/ab_product_source_inherit.xml
+- ab_inventory/views/ab_product_source_pending.xml
+- ab_inventory/views/menus.xml
+
+d4ad6749 | Hossam Elsheikh | 2026-12-01 | ab_inventory: Expose store-scoped stock movements and balance reports
+
+- Added store-scoped stock reports.
+
+Files changed:
+
+- ab_inventory/i18n/ar.po
+- ab_inventory/i18n/ar_001.po
+- ab_inventory/models/__init__.py
+- ab_inventory/models/ab_inventory_process.py
+
+# ab_inventory
+
+b3b2d879 | hossam elsheikh | 2026-12-01 | ab_inventory: Use recorded batch conversions for stock movements
+
+- Used recorded batch conversions when posting stock.
+
+Files changed:
+
+- ab_inventory/changelog.d
+- ab_inventory/i18n/ar.po
+- ab_inventory/i18n/ar_001.po
+- ab_inventory/models/__init__.py
+- ab_inventory/models/ab_inventory.py
+- ab_inventory/models/ab_inventory_process.py
+- ab_inventory/models/ab_product_inherit.py
+- ab_inventory/models/ab_product_source_inherit.py
+- ab_inventory/models/ab_product_source_pending.py
+
+Current changes before commit:
+
+- Include all saved movements in the live store’s physical balance report.
+
+Files changed:
+
+- ab_inventory/changelog.d
+- ab_inventory/models/ab_inventory_process.py
