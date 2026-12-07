@@ -1420,7 +1420,7 @@ class ProductPricelistItem(models.Model):
         price = super()._compute_price(product, quantity, uom, date, currency, **kwargs)
         offer = self.sudo().ab_storefront_offer_id
         if offer.offer_type == "price" and offer.price_discount_mode == "fixed" and offer.second_product_ids:
-            base_price = product.uom_id._compute_price(product.lst_price, uom or product.uom_id)
+            base_price = product._price_compute("list_price", uom=uom or product.uom_id, date=date)[product.id]
             base_price = product.currency_id._convert(
                 base_price, currency or self.currency_id, self.company_id, date, round=False,
             )

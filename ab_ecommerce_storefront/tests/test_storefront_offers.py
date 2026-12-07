@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from psycopg2 import IntegrityError
 
-from odoo import Command
+from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import Form, HttpCase, tagged
 from odoo.tests.common import TransactionCase, new_test_user
@@ -1095,6 +1095,45 @@ class TestStorefrontOffers(TransactionCase):
         second_line = order.order_line.filtered(lambda line: line.product_id == second)
         self.assertEqual(second_line.price_unit, 70)
         self.assertEqual(offer.price_rule_ids.filtered(lambda rule: rule.product_id == second).fixed_price, 80)
+
+    def test_grouped_fixed_price_supports_template_and_variant_catalog_prices(self):
+        second = self.env["product.product"].create({
+            "name": "Catalog grouped offer product", "list_price": 150,
+            "taxes_id": [Command.clear()], "company_id": self.company.id,
+        })
+        offer = self.offer(second_product_ids=[Command.link(second.id)])
+        for product in (self.product, self.product.product_tmpl_id, second, second.product_tmpl_id):
+            with self.subTest(model=product._name, product=product.id):
+                self.assertEqual(self.pricelist._get_product_price(
+                    product, 1, ab_storefront_website_id=self.website.id,
+                ), 80)
+        self.assertEqual(self.product.list_price, 100)
+        self.assertEqual(second.list_price, 150)
+        self.assertEqual(offer.price_after, 80)
+        offer.active = False
+        for product in (self.product, self.product.product_tmpl_id):
+            self.assertEqual(self.pricelist._get_product_price(
+                product, 1, ab_storefront_website_id=self.website.id,
+            ), 100)
+        offer.active = True
+        second.list_price = 70
+        for product in (second, second.product_tmpl_id):
+            with self.subTest(model=product._name):
+                self.assertEqual(self.pricelist._get_product_price(
+                    product, 1, ab_storefront_website_id=self.website.id,
+                ), 70)
+
+    def test_order_offer_allocation_supports_template_and_variant_prices(self):
+        offer = self.offer()
+        rule = offer.price_rule_ids
+        order = self.cart()
+        for product in (self.product, self.product.product_tmpl_id):
+            with self.subTest(model=product._name):
+                price = rule._compute_price(
+                    product, 2, product.uom_id, fields.Datetime.now(),
+                    ab_storefront_order=order,
+                )
+                self.assertEqual(price, 90)
 
     def test_grouped_fixed_price_does_not_fill_the_final_price_automatically(self):
         self.product.list_price = 149

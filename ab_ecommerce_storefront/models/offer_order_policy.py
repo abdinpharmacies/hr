@@ -121,7 +121,7 @@ class ProductPricelistItem(models.Model):
         ):
             uom = uom or product.uom_id
             units = uom._compute_quantity(quantity, product.uom_id, round=False)
-            base_price = product.uom_id._compute_price(product.lst_price, uom)
+            base_price = product._price_compute("list_price", uom=uom, date=date)[product.id]
             currency = currency or self.currency_id
             base_price = product.currency_id._convert(base_price, currency, self.company_id, date, round=False)
             if units >= 1:
