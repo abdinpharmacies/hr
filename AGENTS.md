@@ -346,36 +346,6 @@ ACLs answer whether a user may perform an operation on a model at all.
 - Review inherited groups when evaluating effective ACLs; checking only the
   group directly assigned to the user is insufficient.
 
-#### Record Rule Semantics
-
-Record rules restrict which rows remain accessible after the ACL check.
-
-- If an ACL grants an operation and no applicable record rule restricts it, all
-  records of that model are accessible for that operation.
-- Global rules intersect with all access. Group rules are combined as allowed
-  alternatives and then intersected with global rules.
-- `perm_read`, `perm_write`, `perm_create`, and `perm_unlink` on an `ir.rule`
-  indicate the operations for which its domain applies; a false flag is not an
-  explicit denial.
-- Use record rules for stable row ownership and isolation such as user,
-  requester, assigned employee, department, branch/store, workflow participant,
-  and `company_ids`.
-- Branch-sensitive models must include branch filtering on parent and child
-  models. A secure header with unrestricted lines can still leak branch data.
-- State-dependent write domains should be paired with Python validation so that
-  a crafted direct method call cannot bypass the business transition rules.
-- Provide an explicit unrestricted manager/administrator rule only when that
-  role is intended to see every row.
-
-Typical project pattern:
-
-```text
-Requester -> own requests
-Branch Receiver -> assigned branch records in active states
-Department Manager -> managed/assigned department records
-Manager/Administrator -> all records
-```
-
 
 ## Manifest Load Order
 
