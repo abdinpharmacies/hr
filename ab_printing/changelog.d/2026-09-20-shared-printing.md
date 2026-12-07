@@ -41,4 +41,3 @@ Validation:
 Printer selector follow-up (current changes before commit):
 - Add read-only list_printers() using lpstat against ab_printing.server; include disabled queues.
 - Add lpstat to binary dependencies and reuse CUPS server validation.
-- POS users can now select any configured CUPS queue without an ab_printer record.
