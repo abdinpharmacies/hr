@@ -1,5 +1,14 @@
 Current changes before commit:
 
+- Preserve five decimal places for archived amounts, report invoice totals in EGP, and recover invoice searches when ETA repeats a UUID across pages.
+- Schedule consecutive Cairo-hour slots for invoices, receipts and historical receipt packages. Rebuild older incomplete non-hourly schedules on their next eligible turn.
+- Split invoice slots when ETA rejects the result size or when 1,000 rows still leave another page. Keep archived UUIDs across retries.
+
+Files changed: __manifest__.py, models/eta_policy.py, models/eta_retrieval.py, models/eta_package.py, models/eta_document.py, models/eta_dashboard.py, models/eta_export.py, changelog.d.
+
+e022b50a - yahyazakaria22 - 2026-12-06
+fix: recover incomplete receipt days and isolate search rounds
+
 - Recheck pre-upgrade partial receipt days in hourly submission windows, preserving existing UUIDs and adding missed receipts.
 - Show only segments from the current search round on the retrieval form and retain previous rounds separately.
 

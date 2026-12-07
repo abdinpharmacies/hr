@@ -59,8 +59,22 @@ class EtaArchiveTests(unittest.TestCase):
         return self.sync.create({'config_id': self.config.id, 'report_date': self.today-timedelta(days=age),
                                  'kind': kind, 'direction': direction})
 
+    def finish_empty_hours(self, run):
+        page = self.receipt_page([], 0) if run.kind == 'receipt' else self.invoice_page([])
+        with patch.object(type(run), '_request', return_value=page):
+            for _ in range(25):
+                if run.state == 'done':
+                    return
+                self.assertTrue(run._attempt())
+        self.assertEqual(run.state, 'done')
+
+    def first_package(self, run):
+        parts = run.package_ids.sorted('start_at')
+        parts[1:].write({'imported': True, 'state': 'done'})
+        return parts[:1]
+
     def item(self, run, number, stamp=None):
-        stamp = stamp or api_stamp(day_bounds(run.report_date)[0] + timedelta(hours=1))
+        stamp = stamp or api_stamp(day_bounds(run.report_date)[0] + timedelta(minutes=10))
         return {'uuid': str(number), 'dateTimeIssued': stamp, 'dateTimeReceived': stamp,
                 'currency': 'EGP', 'total': 10, 'totalAmount': 10, 'receiptNumber': str(number)}
 
@@ -87,6 +101,7 @@ class EtaArchiveTests(unittest.TestCase):
             self.assertIn('transient', run.last_error)
             self.assertTrue(run._attempt())
             self.assertEqual(request.call_args.kwargs['params']['continuationToken'], 'next')
+        self.finish_empty_hours(run)
         self.assertEqual(run.state, 'done')
         self.assertEqual(run.item_count, 2)
         self.assertTrue(run.completed_at)
@@ -102,6 +117,7 @@ class EtaArchiveTests(unittest.TestCase):
             for _ in pages:
                 run._attempt()
         self.assertEqual(request.call_count, 25)
+        self.finish_empty_hours(run)
         self.assertEqual(run.state, 'done')
         self.assertEqual(run.item_count, 25)
 
@@ -117,6 +133,7 @@ class EtaArchiveTests(unittest.TestCase):
             run.action_fetch_day_again()
             self.assertEqual(run.checkpoint['previous'], previous)
             run._attempt()
+        self.finish_empty_hours(run)
         self.assertEqual((run.state, run.item_count), ('done', 2))
 
     def test_manual_search_retains_saved_receipts_and_details_after_failure(self):
@@ -142,6 +159,7 @@ class EtaArchiveTests(unittest.TestCase):
             self.assertTrue(run._attempt())
         self.assertEqual([c.kwargs['params']['PageNo'] for c in request.call_args_list], [1, 2, 2])
         self.assertEqual(saved.read(columns), before)
+        self.finish_empty_hours(run)
         self.assertEqual((run.state, run.item_count), ('done', 3))
 
     def test_manual_receipt_replay_advances_before_backlog_setup(self):
@@ -153,7 +171,7 @@ class EtaArchiveTests(unittest.TestCase):
                  [self.item(run, 'priority-receipt')], 1)) as request:
             self.sync._cron_sync('receipt')
         self.assertEqual(request.call_count, 1)
-        self.assertEqual((run.state, run.item_count, run.manual_replay_pending), ('done', 1, False))
+        self.assertEqual((run.state, run.item_count, run.manual_replay_pending), ('partial', 1, True))
 
     def test_manual_buttons_recount_saved_rows_and_report_page_progress(self):
         run = self.run_day('receipt')
@@ -167,13 +185,14 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertIn('Item Count: 1', action['params']['message'])
         items = [saved] + [self.item(run, str(n)) for n in range(300)]
         pages = [self.receipt_page(items[offset:offset + 100], 301, 4)
-                 for offset in (0, 100, 200, 300)]
+                 for offset in (0, 100, 200, 300)] + [self.receipt_page([], 0)] * 2
         with patch.object(type(run), '_request', side_effect=pages) as request:
             action = run.action_retry()
             self.assertEqual(request.call_count, 3)
             self.assertIn('page=4', action['params']['message'])
             self.assertEqual(run.item_count, 300)
             run.action_retry()
+        self.finish_empty_hours(run)
         self.assertEqual((run.item_count, run.state), (301, 'done'))
 
     def test_upgraded_partial_day_fills_early_and_late_gaps_in_its_own_segments(self):
@@ -221,6 +240,7 @@ class EtaArchiveTests(unittest.TestCase):
             self.assertEqual(run.state, 'partial')
             run._attempt(); run._attempt()
             self.assertEqual(request.call_args.kwargs['params']['PageNo'], 2)
+        self.finish_empty_hours(run)
         self.assertEqual(run.state, 'done')
         self.assertEqual(run.item_count, 3)
 
@@ -234,14 +254,14 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertEqual(run.item_count, 1)
         self.assertFalse(run.error_message)
         self.assertIn('count changed', run.last_error)
-        self.assertEqual(len(run.checkpoint['windows']), 2)
+        self.assertEqual(len(run.checkpoint['windows']), 25)
         parent = run.checkpoint['repartitions'][0]['checkpoint']
         self.assertEqual((parent['page'], parent['count'], parent['total']), (2, 1, 2))
 
     def test_receipt_legacy_page_31_checkpoint_repartitions_before_request(self):
         run = self.run_day('receipt')
         start, end = day_bounds(run.report_date)
-        run.checkpoint = {'basis': 'received', 'covered_until': api_stamp(start), 'windows': [{
+        run.checkpoint = {'hourly': True, 'basis': 'received', 'covered_until': api_stamp(start), 'windows': [{
             'start': api_stamp(start), 'end': api_stamp(end - TICK),
             'page': 31, 'count': 2929, 'total': 2941, 'size': 100,
         }]}
@@ -271,7 +291,7 @@ class EtaArchiveTests(unittest.TestCase):
         from odoo.addons.ab_tax_eta_archive.models.eta_sync import EtaHttpError
         run = self.run_day('receipt')
         start, end = day_bounds(run.report_date)
-        run.checkpoint = {'basis': 'received', 'covered_until': api_stamp(start), 'windows': [{
+        run.checkpoint = {'hourly': True, 'basis': 'received', 'covered_until': api_stamp(start), 'windows': [{
             'start': api_stamp(start), 'end': api_stamp(end - TICK),
             'page': 31, 'count': 2929, 'size': 100,
         }]}
@@ -298,7 +318,7 @@ class EtaArchiveTests(unittest.TestCase):
     def test_short_final_receipt_page_never_marks_range_complete(self):
         run = self.run_day('receipt')
         start, end = day_bounds(run.report_date)
-        run.checkpoint = {'basis': 'received', 'covered_until': api_stamp(start), 'windows': [{
+        run.checkpoint = {'hourly': True, 'basis': 'received', 'covered_until': api_stamp(start), 'windows': [{
             'start': api_stamp(start), 'end': api_stamp(end - TICK),
             'page': 2, 'count': 10, 'total': 15, 'size': 10, 'total_pages': 2,
         }]}
@@ -326,14 +346,14 @@ class EtaArchiveTests(unittest.TestCase):
             run._attempt(); run._attempt()
         self.assertNotEqual(run.state, 'done')
         self.assertEqual(run.item_count, 1)
-        self.assertEqual(len(run.checkpoint['windows']), 2)
+        self.assertEqual(len(run.checkpoint['windows']), 25)
 
     def test_changed_receipt_count_recovers_without_losing_saved_rows(self):
         run = self.run_day('receipt')
         first = self.item(run, 'already-saved')
         new_left = self.item(run, 'late-left')
         new_right = self.item(run, 'late-right',
-                              api_stamp(day_bounds(run.report_date)[0] + timedelta(hours=13)))
+                              api_stamp(day_bounds(run.report_date)[0] + timedelta(minutes=45)))
         with patch.object(type(run), '_request', side_effect=[
                 self.receipt_page([first], 2), self.receipt_page([new_left], 3),
                 self.receipt_page([first, new_left], 2), self.receipt_page([new_right], 1)]):
@@ -346,6 +366,7 @@ class EtaArchiveTests(unittest.TestCase):
             run._attempt()
             self.assertEqual(run.state, 'partial')
             run._attempt()
+        self.finish_empty_hours(run)
         self.assertEqual((run.state, run.item_count), ('done', 3))
         self.assertEqual(original.id, self.env['ab_tax_eta_archive_receipt'].search([
             ('config_id', '=', self.config.id), ('uuid', '=', 'already-saved')]).id)
@@ -355,7 +376,7 @@ class EtaArchiveTests(unittest.TestCase):
         start, end = day_bounds(run.report_date)
         middle = start + timedelta(hours=12)
         later = {'start': api_stamp(middle), 'end': api_stamp(end - TICK)}
-        run.checkpoint = {'basis': 'received', 'covered_until': api_stamp(start), 'windows': [
+        run.checkpoint = {'hourly': True, 'basis': 'received', 'covered_until': api_stamp(start), 'windows': [
             {'start': api_stamp(start), 'end': api_stamp(middle - TICK),
              'page': 2, 'count': 100, 'total': 200}, later]}
         with patch.object(type(run), '_request', return_value=self.receipt_page([], 201)):
@@ -374,13 +395,13 @@ class EtaArchiveTests(unittest.TestCase):
                 self.receipt_page([self.item(run, 'saved')], 2), EtaSearchNoResult()]):
             run._attempt(); run._attempt()
         self.assertEqual((run.state, run.item_count), ('partial', 1))
-        self.assertEqual(len(run.checkpoint['windows']), 2)
+        self.assertEqual(len(run.checkpoint['windows']), 25)
         self.assertFalse(run.completed_at)
 
     def test_inconsistent_millisecond_restarts_pagination_after_backoff(self):
         run = self.run_day('receipt')
         stamp = api_stamp(day_bounds(run.report_date)[0])
-        original = {'basis': 'received', 'windows': [
+        original = {'hourly': True, 'basis': 'received', 'windows': [
             {'start': stamp, 'end': stamp, 'page': 2, 'count': 1, 'total': 2}]}
         run.checkpoint = original
         with patch.object(type(run), '_request', return_value=self.receipt_page([], 3)):
@@ -399,7 +420,7 @@ class EtaArchiveTests(unittest.TestCase):
         run = self.run_day('receipt')
         day = run.report_date.isoformat()
         left, right = day + 'T14:58:07.500Z', day + 'T15:03:44.999Z'
-        run.checkpoint = {'windows': [{'start': left, 'end': right, 'whole_seconds': True,
+        run.checkpoint = {'hourly': True, 'windows': [{'start': left, 'end': right, 'whole_seconds': True,
                                       'page': 2, 'count': 100, 'total': 150}]}
         with patch.object(type(run), '_request', return_value=self.receipt_page([], 151)):
             self.assertTrue(run._attempt())
@@ -413,7 +434,7 @@ class EtaArchiveTests(unittest.TestCase):
         run = self.run_day('receipt')
         start, end = day_bounds(run.report_date)
         split = start + timedelta(hours=2, minutes=3)
-        run.checkpoint = {'covered_until': api_stamp(start), 'windows': [
+        run.checkpoint = {'hourly': True, 'covered_until': api_stamp(start), 'windows': [
             {'start': api_stamp(start), 'end': api_stamp(split - TICK), 'page': 2,
              'total': 200, 'count': 100, 'replay_unit': 'hour'},
             {'start': api_stamp(split), 'end': api_stamp(end - TICK)}]}
@@ -449,10 +470,11 @@ class EtaArchiveTests(unittest.TestCase):
             late = [self.item(run, f'day-{age}-{n}', api_stamp(start + timedelta(hours=13)))
                     for n in range(100, 201)]
             with patch.object(type(run), '_request', side_effect=[
-                    self.receipt_page([], 201), self.receipt_page(old, 100),
+                    self.receipt_page(old, 100), *[self.receipt_page([], 0)] * 12,
                     self.receipt_page(late[:100], 101), self.receipt_page(late[100:], 101)]):
-                for _step in range(4):
+                for _step in range(15):
                     run._attempt()
+            self.finish_empty_hours(run)
             self.assertEqual((run.state, run.item_count), ('done', 201), run.report_date)
         self.assertEqual(model.search_count([('config_id', '=', self.config.id)]), 15 * 201)
 
@@ -460,12 +482,12 @@ class EtaArchiveTests(unittest.TestCase):
         run = self.run_day('receipt')
         with patch.object(type(run), '_request', return_value=self.receipt_page([], 3000)):
             run._attempt()
-        a, b = run.checkpoint['windows']
+        a, b = run.checkpoint['windows'][:2]
         self.assertEqual(datetime.fromisoformat(a['end'].replace('Z','+00:00')) + TICK,
                          datetime.fromisoformat(b['start'].replace('Z','+00:00')))
         with patch.object(type(run), '_request', return_value=self.receipt_page([], 0)):
             run._attempt()
-        self.assertEqual(len(run.checkpoint['windows']), 1)
+        self.assertEqual(len(run.checkpoint['windows']), 24)
         with patch.object(type(run), '_request', side_effect=UserError('failed right window')):
             run._attempt()
         self.assertEqual(run.checkpoint['windows'][0]['start'], b['start'])
@@ -474,11 +496,11 @@ class EtaArchiveTests(unittest.TestCase):
     def test_receipt_cron_finishes_two_search_pages_in_one_slice(self):
         run = self.run_day('receipt')
         pages = [self.receipt_page([self.item(run, n) for n in range(100)], 101, 2),
-                 self.receipt_page([self.item(run, 100)], 101, 2)]
+                 self.receipt_page([self.item(run, 100)], 101, 2)] + [self.receipt_page([], 0)] * 23
         with patch.object(type(self.sync), '_ensure_run_days', return_value=True), \
              patch.object(type(self.sync), '_request', side_effect=pages) as request:
             self.sync._cron_sync('receipt')
-        self.assertEqual([call.kwargs['params']['PageNo'] for call in request.call_args_list], [1, 2])
+        self.assertEqual([call.kwargs['params']['PageNo'] for call in request.call_args_list], [1, 2] + [1] * 23)
         self.assertEqual(run.item_count, 101)
         self.assertEqual(run.state, 'done')
 
@@ -496,7 +518,8 @@ class EtaArchiveTests(unittest.TestCase):
         start, end = day_bounds(run.report_date)
         with patch.object(type(self.config), '_retrieval_cutoff', return_value=start+timedelta(hours=12)), \
              patch.object(type(run), '_request', return_value=self.invoice_page([])) as request:
-            run._attempt()
+            for _ in range(12):
+                run._attempt()
             self.assertEqual(request.call_args.kwargs['params']['submissionDateTo'],
                              api_inclusive_end(start+timedelta(hours=12)-TICK))
         self.assertEqual(run.state, 'partial')
@@ -505,6 +528,7 @@ class EtaArchiveTests(unittest.TestCase):
             run._attempt()
             self.assertEqual(request.call_args.kwargs['params']['submissionDateFrom'],
                              api_stamp(start+timedelta(hours=12)))
+        self.finish_empty_hours(run)
         self.assertEqual(run.state, 'done')
 
     def test_cutoff_cairo_delay_dst_and_milliseconds(self):
@@ -519,6 +543,88 @@ class EtaArchiveTests(unittest.TestCase):
         (a,b),(c,d)=split_interval(start,start+timedelta(milliseconds=2))
         self.assertEqual(b+TICK,c)
         self.assertEqual(d,start+timedelta(milliseconds=2))
+
+    def test_repeated_invoice_uuid_on_next_page_replays_only_affected_slot(self):
+        run = self.run_day()
+        start, _end = day_bounds(run.report_date)
+        first = self.item(run, 'already-saved')
+        second = self.item(run, 'missing', api_stamp(start + timedelta(minutes=45)))
+        pages = [self.invoice_page([first], 'next'), self.invoice_page([first]),
+                 self.invoice_page([first]), self.invoice_page([second])]
+        with patch.object(type(run), '_request', side_effect=pages) as request:
+            for page in pages:
+                self.assertTrue(run._attempt())
+        self.assertEqual(run.item_count, 2)
+        self.assertEqual(run.state, 'partial')
+        self.assertNotIn('continuationToken', request.call_args_list[2].kwargs['params'])
+        self.assertEqual(run.checkpoint['covered_until'], api_stamp(start + timedelta(hours=1)))
+
+    def test_invoice_search_and_source_document_preserve_five_decimals(self):
+        run = self.run_day()
+        summary = dict(self.item(run, 'invoice-uuid'), total=123.45678, internalId='INV-1')
+        with patch.object(type(run), '_request', return_value=self.invoice_page([summary])) as request:
+            self.assertTrue(run._attempt())
+        self.assertTrue(request.call_args.args[1].endswith('/api/v1.0/documents/search'))
+        body = {'issuer': {}, 'receiver': {}, 'invoiceLines': [
+            {'unitValue': {'currencySold': 'USD'}}], 'totalAmount': 123.45678,
+            'taxTotals': [{'taxType': 'T1', 'amount': 1.23456}]}
+        source = {'uuid': 'invoice-uuid', 'document': json.dumps(body)}
+        with patch.object(type(run), '_request', return_value=source) as request:
+            self.assertEqual(self.exports._enrich_details(
+                self.config, 'invoice', run.report_date, 'sent'), 1)
+        self.assertTrue(request.call_args.args[1].endswith('/api/v1.0/documents/invoice-uuid/raw'))
+        row = self.env['ab_tax_eta_archive_invoice'].search([('config_id', '=', self.config.id)])
+        self.env.invalidate_all()
+        self.assertEqual((row.total, row.detail_total, row.detail_currency, row.vat_amount),
+                         (123.45678, 123.45678, 'EGP', 1.23456))
+        self.assertEqual(json.loads(row.detail_raw_json), source)
+
+    def test_missing_search_amount_does_not_create_zero_total(self):
+        for kind, key in [('invoice', 'total'), ('receipt', 'totalAmount')]:
+            run = self.run_day(kind)
+            item = self.item(run, 'missing-amount')
+            del item[key]
+            page = self.invoice_page([item]) if kind == 'invoice' else self.receipt_page([item], 1)
+            with patch.object(type(run), '_request', return_value=page):
+                self.assertFalse(run._attempt())
+            self.assertEqual(run.item_count, 0)
+            self.assertIn('amount', run.error_message)
+
+    def test_reorganized_invoice_day_splits_busy_hour_then_covers_remaining_slots(self):
+        run = self.run_day()
+        start, end = day_bounds(run.report_date)
+        run.write({'state': 'partial', 'checkpoint': {'windows': [{
+            'start': api_stamp(start), 'end': api_stamp(end - TICK), 'token': 'obsolete'}]}})
+        first = self.item(run, 'first', api_stamp(start))
+        last = self.item(run, 'last', api_stamp(start + timedelta(hours=1) - TICK))
+        responses = [self.invoice_page([first], 'next'), self.invoice_page([first]),
+                     self.invoice_page([last])] + [self.invoice_page([])] * 23
+        with patch('odoo.addons.ab_tax_eta_archive.models.eta_retrieval.INVOICE_SEGMENT_ROW_LIMIT', 1), \
+             patch.object(type(run), '_request', side_effect=responses) as request:
+            for _ in responses:
+                self.assertNotEqual(run.state, 'done')
+                self.assertTrue(run._attempt())
+        queries = [c.kwargs['params'] for c in request.call_args_list]
+        self.assertNotIn('continuationToken', queries[0])
+        self.assertEqual(queries[0]['submissionDateTo'], api_inclusive_end(start + timedelta(hours=1) - TICK))
+        cursor = start
+        for query in queries[1:]:
+            self.assertEqual(query['submissionDateFrom'], api_stamp(cursor))
+            cursor = datetime.fromisoformat(query['submissionDateTo'].replace('Z', '+00:00')) + timedelta(microseconds=1)
+        self.assertEqual(cursor, end)
+        self.assertEqual((run.state, run.item_count), ('done', 2))
+
+    def test_hourly_slots_follow_cairo_dst_and_partial_hour_cutoff(self):
+        from odoo.addons.ab_tax_eta_archive.models.eta_policy import hourly_intervals
+        for report_date, expected in ((date(2026, 4, 24), 23), (date(2026, 10, 29), 25)):
+            start, end = day_bounds(report_date)
+            slots = list(hourly_intervals(start, end))
+            self.assertEqual(len(slots), expected)
+            self.assertEqual((slots[0][0], slots[-1][1] + TICK), (start, end))
+            for previous, following in zip(slots, slots[1:]):
+                self.assertEqual(previous[1] + TICK, following[0])
+            resumed = list(hourly_intervals(start + timedelta(minutes=37), end))
+            self.assertEqual(resumed[0][1], start + timedelta(hours=1) - TICK)
 
     def test_operation_lock_overlap_and_exception_recovery(self):
         run = self.run_day()
@@ -543,13 +649,13 @@ class EtaArchiveTests(unittest.TestCase):
         historical=runs.sorted('report_date')[0]
         historical._attempt()
         self.assertEqual(historical.state,'partial')
-        self.assertEqual(len(historical.package_ids),1)
+        self.assertEqual(len(historical.package_ids),24)
 
     def test_package_not_done_until_import_complete(self):
         run=self.run_day('receipt', age=45)
         run._attempt()
-        part=run.package_ids
-        stamp=api_stamp(day_bounds(run.report_date)[0]+timedelta(hours=1))
+        part=self.first_package(run)
+        stamp=api_stamp(day_bounds(run.report_date)[0]+timedelta(minutes=10))
         items=[]
         for n in range(201):
             receipt={'uuid':str(n),'dateTimeIssued':stamp,'seller':{},'documentType':{},'itemData':[]}
@@ -576,27 +682,29 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertTrue(run._attempt())
         self.assertEqual(run.state, 'partial')
         fresh = run.package_ids - original
-        self.assertEqual((fresh.retrieval_round, fresh.start_at, fresh.end_at),
-                         (2, original.start_at, original.end_at))
-        self.assertEqual(original.payload_json, '[]')
-        self.assertFalse(fresh.imported)
+        self.assertEqual((fresh[0].retrieval_round, fresh[0].start_at, fresh[0].end_at),
+                         (2, original[0].start_at, original[0].end_at))
+        self.assertEqual(original[0].payload_json, '[]')
+        self.assertEqual(len(fresh), 24)
+        self.assertFalse(any(fresh.mapped('imported')))
 
     def test_package_split_and_end_not_extended(self):
         from odoo.addons.ab_tax_eta_archive.models.eta_sync import EtaSearchLimit
         run=self.run_day('receipt',age=45); run._attempt()
-        parent=run.package_ids
+        parent=self.first_package(run)
         with patch.object(type(run),'_request',side_effect=EtaSearchLimit()) as request:
             run._attempt()
         query=request.call_args.kwargs['json']['queryParameters']
         self.assertEqual(query['dateTo'],api_inclusive_end(parent.end_at.replace(tzinfo=timezone.utc)))
-        children=run.package_ids.filtered(lambda p:p.state!='split').sorted('start_at')
+        children=run.package_ids.filtered(lambda p:p.state!='split' and not p.imported).sorted('start_at')
         self.assertEqual(len(children),2)
         self.assertEqual(children[0].end_at+TICK,children[1].start_at)
 
     def test_package_204_defers_polling_and_reuses_session(self):
         run=self.run_day('receipt',age=45); run._attempt()
-        run.package_ids.package_id='pending-package'
-        run.package_ids.write({'remote_status':'2','status_checked_at':fields.Datetime.now()})
+        part = self.first_package(run)
+        part.package_id='pending-package'
+        part.write({'remote_status':'2','status_checked_at':fields.Datetime.now()})
         response=requests.Response(); response.status_code=204; response.raw=io.BytesIO()
         with patch.object(type(run),'_request',return_value=response) as request:
             self.assertTrue(run._attempt())
@@ -607,9 +715,9 @@ class EtaArchiveTests(unittest.TestCase):
 
     def test_real_request_keeps_zip_response_and_imports_package(self):
         run=self.run_day('receipt',age=45); run._attempt()
-        part=run.package_ids
+        part=self.first_package(run)
         part.write({'package_id':'205882','remote_status':'2','status_checked_at':fields.Datetime.now()})
-        stamp=api_stamp(day_bounds(run.report_date)[0]+timedelta(hours=1))
+        stamp=api_stamp(day_bounds(run.report_date)[0]+timedelta(minutes=10))
         items=[{'receipt':{'uuid':'zip-receipt','dateTimeIssued':stamp,'seller':{},
                             'documentType':{},'itemData':[]},'dateTimeReceived':stamp}]
         content=io.BytesIO()
@@ -654,7 +762,7 @@ class EtaArchiveTests(unittest.TestCase):
 
     def test_package_status_pagination_and_no_download_before_ready(self):
         run=self.run_day('receipt',age=45); run._attempt()
-        part=run.package_ids; part.package_id='205882'
+        part=self.first_package(run); part.package_id='205882'
         with patch.object(type(run),'_request',side_effect=[
                 {'result':[{'packageId':'other','status':2}],'metadata':{'totalPages':2}},
                 {'result':[{'packageId':'205882','status':2}],'metadata':{'totalPages':2}}]) as request:
@@ -669,7 +777,7 @@ class EtaArchiveTests(unittest.TestCase):
     def test_package_failed_missing_never_mark_done_or_replace_id(self):
         for remote in (3,None):
             run=self.run_day('receipt',age=45+int(remote or 0)); run._attempt()
-            part=run.package_ids; part.package_id='205882'
+            part=self.first_package(run); part.package_id='205882'
             rows=[] if remote is None else [{'packageId':'205882','status':remote}]
             with patch.object(type(run),'_request',return_value={
                     'result':rows,'metadata':{'totalPages':1}}) as request:
@@ -681,7 +789,7 @@ class EtaArchiveTests(unittest.TestCase):
 
     def test_confirmed_expired_package_renews_with_history_and_bounded_attempts(self):
         run=self.run_day('receipt',age=45); run._attempt()
-        part=run.package_ids; part.package_id='205882'
+        part=self.first_package(run); part.package_id='205882'
         with patch.object(type(run),'_request',return_value={
                 'result':[{'packageId':'205882','status':4}], 'metadata':{'totalPages':1}}):
             run._attempt(); run._attempt()
@@ -703,7 +811,7 @@ class EtaArchiveTests(unittest.TestCase):
     def test_package_400_rechecks_preparing_status_and_defers(self):
         from odoo.addons.ab_tax_eta_archive.models.eta_sync import EtaHttpError
         run=self.run_day('receipt',age=45); run._attempt()
-        part=run.package_ids
+        part=self.first_package(run)
         part.write({'package_id':'205882','remote_status':'2','status_checked_at':fields.Datetime.now()})
         with patch.object(type(run),'_request',side_effect=[EtaHttpError('HTTP 400 correlation qa',400),
                 {'result':[{'packageId':'205882','status':1}],'metadata':{'totalPages':1}}]):
@@ -716,7 +824,7 @@ class EtaArchiveTests(unittest.TestCase):
     def test_cutoff_checkpoint_wait_does_not_spin(self):
         run=self.run_day(age=1)
         start,end=day_bounds(run.report_date)
-        with patch.object(type(self.config),'_retrieval_cutoff',return_value=start+timedelta(hours=12)), \
+        with patch.object(type(self.config),'_retrieval_cutoff',return_value=start+timedelta(hours=1)), \
              patch.object(type(run),'_request',return_value=self.invoice_page([])) as request:
             self.assertTrue(run._attempt())
             self.assertFalse(run._attempt())
@@ -729,7 +837,7 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertGreaterEqual(run.next_attempt_at,fields.Datetime.now()+timedelta(seconds=590))
         self.assertNotEqual(run.state,'done')
 
-    def test_legacy_receipt_checkpoint_is_resumed(self):
+    def test_legacy_receipt_checkpoint_restarts_from_midnight(self):
         run=self.run_day('receipt')
         start,end=day_bounds(run.report_date)
         resume=start+timedelta(hours=10)
@@ -737,7 +845,7 @@ class EtaArchiveTests(unittest.TestCase):
                    'receipt_issue_dates_json':json.dumps({'basis':'received','issue_dates':[]})})
         with patch.object(type(run),'_request',return_value=self.receipt_page([],0)) as request:
             run._attempt()
-        self.assertEqual(request.call_args.kwargs['params']['DateTimeReceivedFrom'],api_stamp(resume))
+        self.assertEqual(request.call_args.kwargs['params']['DateTimeReceivedFrom'],api_stamp(start))
 
     def test_old_issue_checkpoint_is_preserved_but_not_used_as_submission_checkpoint(self):
         run=self.run_day('receipt')
@@ -757,6 +865,7 @@ class EtaArchiveTests(unittest.TestCase):
         item['dateTimeIssued']=api_stamp(day_bounds(issue_day)[0]+timedelta(hours=1))
         with patch.object(type(run),'_request',return_value=self.receipt_page([item],1)):
             run._attempt()
+        self.finish_empty_hours(run)
         self.assertEqual(run.state,'done')
         self.assertEqual(run.item_count,1)
         row=self.env['ab_tax_eta_archive_receipt'].search([('config_id','=',self.config.id)])
@@ -766,7 +875,7 @@ class EtaArchiveTests(unittest.TestCase):
         run=self.run_day('receipt')
         start,end=day_bounds(run.report_date)
         first,second=split_interval(start,end-TICK)
-        run.checkpoint={'windows':[{'start':api_stamp(first[0]),'end':api_stamp(first[1])},
+        run.checkpoint={'hourly': True, 'windows':[{'start':api_stamp(first[0]),'end':api_stamp(first[1])},
                                     {'start':api_stamp(second[0]),'end':api_stamp(second[1])}]}
         stamp=(first[1]+timedelta(microseconds=500)).isoformat().replace('+00:00','Z')
         with patch.object(type(run),'_request',return_value=self.receipt_page([self.item(run,1,stamp)],1)):
@@ -779,7 +888,7 @@ class EtaArchiveTests(unittest.TestCase):
         prefix = run.report_date.isoformat()
         left = prefix + 'T14:58:07.500Z'
         right = prefix + 'T15:03:44.999Z'
-        run.checkpoint = {'windows': [{'start': left, 'end': right}]}
+        run.checkpoint = {'hourly': True, 'windows': [{'start': left, 'end': right}]}
         spill = self.item(run, 'neighbour', prefix + 'T14:58:07.250Z')
         wanted = self.item(run, 'wanted', left)
         pages = [self.receipt_page([spill], 1), self.receipt_page([spill, wanted], 2)]
@@ -798,7 +907,7 @@ class EtaArchiveTests(unittest.TestCase):
         run = self.run_day('receipt')
         day = run.report_date.isoformat()
         left, right = day + 'T15:02:51.000Z', day + 'T15:03:01.999Z'
-        run.checkpoint = {'manual_rescan': True, 'windows': [{'start': left, 'end': right}]}
+        run.checkpoint = {'hourly': True, 'manual_rescan': True, 'windows': [{'start': left, 'end': right}]}
         spill = self.item(run, 'outside', day + 'T15:11:00.000Z')
         inside = self.item(run, 'inside', left)
         pages = [self.receipt_page([spill], 1), self.receipt_page([inside], 2, 2),
@@ -838,6 +947,7 @@ class EtaArchiveTests(unittest.TestCase):
         with patch.object(type(run),'_request',side_effect=[EtaPageSizeError(),self.receipt_page([],0)]) as request:
             run._attempt()
         self.assertEqual(request.call_args.kwargs['params']['PageSize'],50)
+        self.finish_empty_hours(run)
         self.assertEqual(run.state,'done')
 
     def test_runtime_arabic_translation(self):
@@ -1456,12 +1566,11 @@ class EtaArchiveTests(unittest.TestCase):
 
     def test_sparse_receipt_request_count_benchmark(self):
         run=self.run_day('receipt')
-        start=time.monotonic()
         with patch.object(type(run),'_request',return_value=self.receipt_page([],0)) as request:
-            run._attempt()
-        print('BENCHMARK empty receipt day: before=24 search probes; after=%s requests; local new=%.4fs'
-              % (request.call_count,time.monotonic()-start))
-        self.assertEqual(request.call_count,1)
+            for _ in range(24):
+                run._attempt()
+        self.assertEqual(request.call_count, 24)
+        self.assertEqual(run.state, 'done')
 
 
 result=unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(EtaArchiveTests))

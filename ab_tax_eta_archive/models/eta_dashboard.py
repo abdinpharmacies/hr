@@ -62,10 +62,11 @@ class EtaDashboard(models.Model):
             ready_domain = (fields.Domain('id', 'in', visible) &
                             fields.Domain('detail_json', '!=', False) &
                             fields.Domain('detail_json', '!=', ''))
+            currency_field = 'currency' if kind == 'invoice' else 'detail_currency'
             ready = {(direction, currency): count for direction, currency, count in model.sudo()._read_group(
-                ready_domain, ['direction', 'detail_currency'], ['__count'])}
+                ready_domain, ['direction', currency_field], ['__count'])}
             for direction, currency, count, total, vat in model._read_group(
-                    issue_domain, ['direction', 'detail_currency'],
+                    issue_domain, ['direction', currency_field],
                     ['__count', 'detail_total:sum', 'vat_amount:sum']):
                 amounts.append({'key': f'{kind}:{direction}:{currency}', 'kind': kind,
                                 'direction': direction, 'currency': currency or 'EGP',

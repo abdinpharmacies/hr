@@ -1,6 +1,5 @@
 """Bounded, restartable retrieval. Each call saves at most one API page."""
 import copy
-import json
 import logging
 import time
 from collections import deque
@@ -12,16 +11,18 @@ from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools.misc import format_datetime
 
-from .eta_policy import CAIRO, TICK, api_stamp, api_inclusive_end, day_bounds, split_interval
+from .eta_policy import CAIRO, TICK, api_stamp, api_inclusive_end, day_bounds, hourly_intervals, split_interval
 from .eta_document import update_eta_document
+from .eta_export import _financial_number
 from .eta_sync import (EtaRequestDeferred, EtaSearchLimit, EtaSearchNoResult,
                        EtaHttpError, ETA_MAX_RECEIPTS_PER_SEARCH,
                        ETA_RECEIPT_SEARCH_DAYS, eta_task_lock)
 
 _logger = logging.getLogger(__name__)
+INVOICE_SEGMENT_ROW_LIMIT = 1000
 
 
-def _receipt_child_windows(left, right, parent):
+def _child_search_windows(left, right, parent):
     first, second = split_interval(left, right)
     # Place the cut between seconds whenever possible so the two API
     # queries address distinct seconds even if ETA rounds a filter.
@@ -113,7 +114,7 @@ class EtaRetrieval(models.Model):
                     run = pending.popleft()
                     advanced = run.with_context(eta_request_session=session,
                                                 eta_retrieval_deadline=deadline)._attempt()
-                    if advanced and kind == 'receipt' and (run.checkpoint or {}).get('windows'):
+                    if advanced and (run.checkpoint or {}).get('windows'):
                         pending.append(run)
                     if self.env.context.get('cron_id'):
                         if not self.env['ir.cron']._commit_progress(1, remaining=1):
@@ -177,7 +178,7 @@ class EtaRetrieval(models.Model):
         if not previous.get('manual_rescan'):
             start, _end = day_bounds(self.report_date)
             self.write({'checkpoint': {'basis': 'received', 'manual_rescan': True,
-                                       'hourly': bool(not self.search_round and self.last_run_at),
+                                       'hourly': True,
                                        'covered_until': api_stamp(start), 'previous': previous},
                         'search_round': self.search_round + 1,
                         'state': 'partial', 'completed_at': False, 'error_message': False,
@@ -323,7 +324,7 @@ class EtaRetrieval(models.Model):
             'checkpoint': parent, 'reason': message, 'observed_total': observed_total,
             'at': fields.Datetime.to_string(fields.Datetime.now()),
         })
-        windows[:1] = _receipt_child_windows(left, right, parent)
+        windows[:1] = _child_search_windows(left, right, parent)
         # This replaces only the inconsistent window, not prior coverage or
         # other queued windows. Upserts retain UUID idempotency during replay.
         self.write({'checkpoint': checkpoint, 'last_error': message,
@@ -352,34 +353,23 @@ class EtaRetrieval(models.Model):
             return result
 
         checkpoint = copy.deepcopy(self.checkpoint or {})
-        if self.kind == 'receipt':
-            if not self.search_round and self.last_run_at and self.state in ('partial', 'error'):
-                # Historical segments can overlap across attempts. Recheck this
-                # day from midnight and fill missing UUIDs without rewriting details.
-                checkpoint = {'previous': checkpoint, 'manual_rescan': True,
-                              'hourly': True, 'covered_until': api_stamp(start)}
-            if not self.search_round or (self.state == 'done' and not checkpoint):
-                self.search_round += 1
+        reorganize = not checkpoint.get('hourly') and (
+            bool(checkpoint) or self.state in ('partial', 'error') or bool(self.next_receipt_window_at))
+        if self.kind == 'receipt' and (reorganize or not self.search_round or
+                                       (self.state == 'done' and not checkpoint)):
+            self.search_round += 1
+        if reorganize:
+            checkpoint = {'previous': checkpoint, 'preserve_existing': True,
+                          'manual_rescan': bool(checkpoint.get('manual_rescan'))}
+        checkpoint['hourly'] = True
         checkpoint['basis'] = 'received'
         windows = checkpoint.setdefault('windows', [])
         covered = (datetime.fromisoformat(checkpoint['covered_until'].replace('Z', '+00:00'))
                    if checkpoint.get('covered_until') else None)
         covered = covered.replace(tzinfo=timezone.utc) if covered else start
-        if (not self.checkpoint and not checkpoint.get('hourly') and self.state != 'done' and self.kind == 'receipt'
-                and self.next_receipt_window_at):
-            legacy = json.loads(self.receipt_issue_dates_json or '{}')
-            resume_at = self.next_receipt_window_at.replace(tzinfo=timezone.utc)
-            if isinstance(legacy, dict) and legacy.get('basis') == 'received' and start <= resume_at < end:
-                covered = resume_at
         if not windows and covered < end:
-            if checkpoint.get('hourly'):
-                cursor = covered
-                while cursor < end:
-                    following = min(cursor + timedelta(hours=1), end)
-                    windows.append({'start': api_stamp(cursor), 'end': api_stamp(following - TICK)})
-                    cursor = following
-            else:
-                windows.append({'start': api_stamp(covered), 'end': api_stamp(end - TICK)})
+            windows.extend({'start': api_stamp(a), 'end': api_stamp(b)}
+                           for a, b in hourly_intervals(covered, end))
         if not windows:
             return (self.item_count, set()) if covered >= full_end else None
         win = windows[0]
@@ -402,15 +392,18 @@ class EtaRetrieval(models.Model):
                 if win.get('token'):
                     params['continuationToken'] = win['token']
                 payload = self._request('GET', api_url + '/api/v1.0/documents/search',
-                                        headers=headers, params=params)
+                                        headers=headers, params=params, allow_search_limit=True)
                 page, metadata = payload.get('result'), payload.get('metadata')
                 if not isinstance(page, list) or not isinstance(metadata, dict):
                     raise ValidationError(_('ETA invoice search returned an invalid page.'))
                 token = metadata.get('continuationToken')
                 finished = token == 'EndofResultSet'
                 tokens = win.setdefault('tokens', [])
-                if not finished and (not token or token in tokens):
+                if not finished and (not isinstance(token, str) or not token or token in tokens):
                     raise ValidationError(_('ETA invoice pagination stopped before the final page.'))
+                if (not finished and win.get('count', 0) + len(page) >= INVOICE_SEGMENT_ROW_LIMIT
+                        and right - left >= TICK):
+                    raise EtaSearchLimit()
                 if not finished:
                     tokens.append(token)
                     win['token'] = token
@@ -513,7 +506,7 @@ class EtaRetrieval(models.Model):
                     self.checkpoint = checkpoint
                     return None
                 # Fall back to narrower child searches on the original range.
-            windows[:1] = _receipt_child_windows(left, right, win)
+            windows[:1] = _child_search_windows(left, right, win)
             self.checkpoint = checkpoint
             return None
 
@@ -541,16 +534,22 @@ class EtaRetrieval(models.Model):
                 self.checkpoint = checkpoint
                 return None
             uuid = values['uuid']
-            if uuid in values_by_uuid or (self.kind == 'receipt' and uuid in seen):
+            if uuid in seen:
                 if self.kind == 'receipt':
                     self._repartition_receipt_window(
                         checkpoint, left, right,
                         _('ETA returned duplicate document UUIDs for one retrieval.'))
                     return None
+                if right - left >= TICK:
+                    windows[:1] = _child_search_windows(left, right, win)
+                    self.checkpoint = checkpoint
+                    return None
                 raise ValidationError(_('ETA returned duplicate document UUIDs for one retrieval.'))
-            if self.kind == 'receipt':
-                seen.add(uuid)
+            seen.add(uuid)
             if inside:
+                # A missing or malformed search total must not become a saved zero.
+                amount_key = 'total' if self.kind == 'invoice' else 'totalAmount'
+                values['total'] = _financial_number(item.get(amount_key))
                 values_by_uuid[uuid] = values
         existing = model.search(fields.Domain([('config_id', '=', self.config_id.id),
                                  ('direction', '=', self.direction),
@@ -561,7 +560,7 @@ class EtaRetrieval(models.Model):
             row = by_uuid.get(uuid)
             if not row:
                 creates.append(values)
-            elif not checkpoint.get('manual_rescan'):
+            elif not (checkpoint.get('manual_rescan') or checkpoint.get('preserve_existing')):
                 # Fetch Day Again fills archive gaps. A search summary may
                 # omit fields already saved from a previous fetch or package.
                 update_eta_document(row, values)
@@ -569,8 +568,8 @@ class EtaRetrieval(models.Model):
             model.create(creates)
         win['count'] = win.get('count', 0) + len(page)
         win['page'] = win.get('page', 1) + 1
+        win['uuids'] = sorted(seen)
         if self.kind == 'receipt':
-            win['uuids'] = sorted(seen)
             win['spill'] = win.get('spill', 0) + len(page) - len(values_by_uuid)
         if finished:
             if self.kind == 'receipt':

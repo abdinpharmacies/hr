@@ -33,7 +33,7 @@ CATEGORIES = (
     ('sent_receipt', 'Receipts sent', 'receipt', 'sent'),
     ('received_receipt', 'Receipts received', 'receipt', 'received'),
 )
-EXPORT_FORMAT_VERSION = 2
+EXPORT_FORMAT_VERSION = 3
 ETA_DETAIL_BATCH_SIZE = 80
 ETA_DETAIL_ORDER = 'report_date desc, issued_at desc NULLS LAST, id desc'
 ETA_DETAIL_ROW_ORDER = 'detail_attempt_at asc NULLS FIRST, id'
@@ -165,8 +165,8 @@ def _detail_values(payload, kind, expected_uuid=None):
         raise ValueError(
             f'ETA {kind}: {key} object missing; body_type={type(body).__name__}; '
             f'response_keys={",".join(sorted(str(name) for name in payload)[:20])}')
-    returned_uuid = payload.get('uuid') or body.get('uuid')
-    if expected_uuid and returned_uuid and str(returned_uuid) != expected_uuid:
+    if expected_uuid and any(str(value) != expected_uuid
+                             for value in (payload.get('uuid'), body.get('uuid')) if value):
         raise ValueError(_('ETA detail UUID does not match the requested document.'))
     missing_fields = [marker for marker in markers if marker not in body]
     if missing_fields:
@@ -179,13 +179,11 @@ def _detail_values(payload, kind, expected_uuid=None):
         raise ValueError('ETA detail response has invalid parties')
     if kind == 'invoice':
         lines = body.get('invoiceLines') or []
-        first_unit = next((line.get('unitValue') for line in lines
-                           if isinstance(line, dict) and isinstance(line.get('unitValue'), dict)), {})
         signatures = body.get('signatures') or []
         signature = _signature_name(signatures, payload.get('issuerName') or issuer.get('name'))
         return _validated_detail({
             'version': payload.get('typeVersionName') or body.get('documentTypeVersion'),
-            'currency': first_unit.get('currencySold') or 'EGP',
+            'currency': 'EGP',
             'sales': body.get('totalSalesAmount', payload.get('totalSales')),
             'net': body.get('netAmount', payload.get('netAmount')),
             'taxes': _taxes(body.get('taxTotals')),
@@ -1081,7 +1079,7 @@ class EtaExport(models.Model):
                                                     record.document_type)
             common = [serial, 'عرض', document_type, detail.get('version'), record.status,
                       local_time(record.issued_at), local_time(record.received_at),
-                      detail.get('currency') or record.currency,
+                      record.currency,
                       detail.get('sales'), detail.get('net'), detail['taxes'].get('T1'),
                       detail['rates'].get('T1')]
             suffix = [detail.get('total'), record.internal_id, record.uuid,

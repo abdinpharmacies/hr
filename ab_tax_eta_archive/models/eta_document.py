@@ -10,10 +10,14 @@ def update_eta_document(record, values):
     """Invalidate normalized details only when the upstream summary changed."""
     if (record.raw_json == values['raw_json'] and record.report_date == values['report_date'] and
             ('detail_json' not in values or record.detail_json == values['detail_json'])):
-        return
+        if record.total == float(values['total']):
+            return
+        # Recover precision on a normal re-read of a pre-upgrade summary.
+        # Its source and UUID details still describe the same document.
+        values = {'total': values['total']}
     old_day = record.report_date
     values = dict(values)
-    if 'detail_json' not in values:
+    if 'raw_json' in values and 'detail_json' not in values:
         values.update(detail_json=False, detail_error=False, detail_attempt_at=False)
     record.write(values)
     exports = record.env['ab_tax_eta_archive_export']
@@ -95,7 +99,7 @@ class EtaInvoice(models.Model):
     issued_at = fields.Datetime(readonly=True)
     received_at = fields.Datetime(required=True, index=True, readonly=True)
     report_date = fields.Date(string='Issue Date', required=True, index=True, readonly=True)
-    total = fields.Float(digits=(16, 3), readonly=True)
+    total = fields.Float(digits=(18, 5), readonly=True)
     currency = fields.Char(readonly=True)
     raw_json = fields.Text(readonly=True, groups='ab_tax_eta_archive.group_eta_manager')
     detail_json = fields.Text(readonly=True, groups='ab_tax_eta_archive.group_eta_manager')
@@ -105,9 +109,9 @@ class EtaInvoice(models.Model):
     detail_state = fields.Selection(
         [('pending', 'Pending'), ('ready', 'Ready'), ('error', 'Error')],
         string='UUID Detail', compute='_compute_detail_state', compute_sudo=True)
-    vat_amount = fields.Float(string='VAT (T1)', digits=(16, 3),
+    vat_amount = fields.Float(string='VAT (T1)', digits=(18, 5),
                               compute='_compute_vat_amount', compute_sudo=True, store=True)
-    detail_total = fields.Float(string='Document Amount', digits=(16, 3),
+    detail_total = fields.Float(string='Document Amount', digits=(18, 5),
                                 compute='_compute_vat_amount', compute_sudo=True, store=True)
     detail_currency = fields.Char(string='Document Currency',
                                    compute='_compute_vat_amount', compute_sudo=True, store=True)
@@ -123,8 +127,9 @@ class EtaInvoice(models.Model):
     def _compute_vat_amount(self):
         for record in self:
             record.vat_amount = eta_vat_amount(record.detail_json)
-            record.detail_total, record.detail_currency = eta_dashboard_amounts(
+            record.detail_total, _source_currency = eta_dashboard_amounts(
                 record.detail_json, record.total, record.currency)
+            record.detail_currency = record.currency
 
     _unique_uuid = models.Constraint('UNIQUE(config_id, uuid, direction)', 'ETA invoice UUID must be unique per connection and direction.')
     _submission_window = models.Index('(config_id, direction, received_at)')
@@ -172,7 +177,7 @@ class EtaReceipt(models.Model):
     issued_at = fields.Datetime(readonly=True)
     received_at = fields.Datetime(required=True, index=True, readonly=True)
     report_date = fields.Date(string='Issue Date', required=True, index=True, readonly=True)
-    total = fields.Float(digits=(16, 3), readonly=True)
+    total = fields.Float(digits=(18, 5), readonly=True)
     currency = fields.Char(readonly=True)
     raw_json = fields.Text(readonly=True, groups='ab_tax_eta_archive.group_eta_manager')
     detail_json = fields.Text(readonly=True, groups='ab_tax_eta_archive.group_eta_manager')
@@ -182,9 +187,9 @@ class EtaReceipt(models.Model):
     detail_state = fields.Selection(
         [('pending', 'Pending'), ('ready', 'Ready'), ('error', 'Error')],
         string='UUID Detail', compute='_compute_detail_state', compute_sudo=True)
-    vat_amount = fields.Float(string='VAT (T1)', digits=(16, 3),
+    vat_amount = fields.Float(string='VAT (T1)', digits=(18, 5),
                               compute='_compute_vat_amount', compute_sudo=True, store=True)
-    detail_total = fields.Float(string='Document Amount', digits=(16, 3),
+    detail_total = fields.Float(string='Document Amount', digits=(18, 5),
                                 compute='_compute_vat_amount', compute_sudo=True, store=True)
     detail_currency = fields.Char(string='Document Currency',
                                    compute='_compute_vat_amount', compute_sudo=True, store=True)

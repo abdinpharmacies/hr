@@ -12,7 +12,7 @@ from odoo import fields, models, _
 from odoo.exceptions import ValidationError
 from .eta_export import _detail_values
 from .eta_sync import EtaHttpError, EtaSearchLimit, EtaSearchNoResult
-from .eta_policy import TICK, api_inclusive_end, day_bounds, split_interval
+from .eta_policy import TICK, api_inclusive_end, day_bounds, hourly_intervals, split_interval
 from .eta_document import update_eta_document
 from .eta_sync import EtaRequestDeferred
 
@@ -142,22 +142,23 @@ class EtaPackageSync(models.Model):
     def _retrieve_historical_receipts(self):
         self.ensure_one()
         start, next_midnight = day_bounds(self.report_date)
-        end = next_midnight - TICK
         packages = self.env['ab_tax_eta_archive_package']
         latest = packages.search([('sync_id', '=', self.id)], order='retrieval_round desc', limit=1)
         round_no = latest.retrieval_round or 1
-        if latest and self.state == 'done':
+        if latest and (self.state == 'done' or not (self.checkpoint or {}).get('hourly_packages')):
             # Reconcile this day against fresh ETA data while retaining earlier
             # package payloads and archived UUIDs for audit.
             round_no += 1
         parts = packages.search([('sync_id', '=', self.id), ('retrieval_round', '=', round_no)])
         if not parts:
-            packages.create({'sync_id': self.id, 'start_at': start.replace(tzinfo=None),
-                             'end_at': end.replace(tzinfo=None), 'full_details': True,
-                             'retrieval_round': round_no})
+            packages.create([{'sync_id': self.id, 'start_at': left.replace(tzinfo=None),
+                              'end_at': right.replace(tzinfo=None), 'full_details': True,
+                              'retrieval_round': round_no}
+                             for left, right in hourly_intervals(start, next_midnight)])
+            self.checkpoint = dict(self.checkpoint or {}, hourly_packages=True)
             return None
         part = parts.filtered(lambda row: row.state != 'split' and not row.imported).sorted(
-            'start_at', reverse=True)[:1]
+            'start_at')[:1]
         if not part:
             # Old saved payloads may contain repeated UUIDs; offsets are API
             # items consumed, whereas the retrieval count is unique stored rows.

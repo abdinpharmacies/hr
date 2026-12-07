@@ -25,6 +25,14 @@ def api_stamp(value):
     return value.isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 
 
+def hourly_intervals(start, end):
+    """Partition a UTC interval at hour boundaries, with inclusive millisecond ends."""
+    while start < end:
+        following = min(start.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1), end)
+        yield start, following - TICK
+        start = following
+
+
 def api_inclusive_end(last_millisecond):
     # ETA timestamps can contain seven fractional digits (.NET DateTime ticks).
     # Include the whole last millisecond, while excluding the next boundary.
