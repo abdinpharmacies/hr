@@ -1,16 +1,51 @@
-import math
+import hashlib
+import json
+from collections import defaultdict
+from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
-from odoo.addons.ab_central_sync.models.gateway import fingerprint
+
 from .received_documents import _RECEIVING
+
+_PURCHASE_RECEIPT = object()
+
+
+def _invalid():
+    return ValidationError(_('Invalid sales stock request.'))
+
+
+def _uuid(value):
+    try:
+        return str(UUID(value))
+    except (ValueError, TypeError, AttributeError):
+        raise _invalid() from None
+
+
+def _number(value, positive=False):
+    try:
+        number = Decimal(str(value))
+    except InvalidOperation:
+        raise _invalid() from None
+    if not number.is_finite() or number < 0 or number > 10**12 or (positive and not number):
+        raise _invalid()
+    return number
 
 
 class SalesReplica(models.Model):
     _inherit = 'ab_replica_db'
 
     receive_branch_sales = fields.Boolean(string='Receive branch sales', groups='base.group_system', copy=False)
+    sales_api_user_id = fields.Many2one('res.users', string='Sales API User', groups='base.group_system', copy=False)
+    sales_origin = fields.Char(string='Sales Branch Database UUID', groups='base.group_system', copy=False)
+    _sales_origin_unique = models.Constraint('UNIQUE(sales_origin)', 'A sales branch database UUID can be used only once.')
+
+    @api.constrains('sales_origin')
+    def _check_sales_origin(self):
+        for replica in self.filtered('sales_origin'):
+            if _uuid(replica.sales_origin) != replica.sales_origin:
+                raise _invalid()
 
 
 class SalesReader(models.Model):
@@ -19,120 +54,519 @@ class SalesReader(models.Model):
     def write(self, vals):
         result = super().write(vals)
         if 'inventory_store_ids' in vals:
-            # Evaluated record-rule domains include this user's assigned store IDs.
             self.env.registry.clear_cache()
         return result
 
 
-class SalesReceiver(models.Model):
-    _inherit = 'ab_central_sync_request'
+class SalesStockStore(models.Model):
+    _inherit = 'ab_store'
+
+    sales_company_id = fields.Many2one('res.company', string='Sales Stock Company',
+                                       default=lambda self: self.env.company, groups='base.group_system')
+    sales_stock_revision = fields.Integer(groups='base.group_system', copy=False)
+
+
+class SalesStockSource(models.Model):
+    _inherit = 'ab_product_source'
+
+    ab_sales_inventory_ids = fields.One2many('ab_inventory', 'source_id', groups='base.group_system')
+
+
+class SalesStockInventory(models.AbstractModel):
+    _name = 'ab_sales_stock_api_guard'
+    _description = 'Sales stock API movement guard'
+
+    def _check_sales_api_movement(self, create=False):
+        if (self.env.user.has_group('ab_sales.group_sales_stock_api_reader')
+                and not (create and self.env.context.get('_sales_receiver') is _RECEIVING)):
+            raise AccessError(_('Use the sales stock posting actions.'))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        self._check_sales_api_movement(create=True)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if not (self.env.context.get('_sales_purchase_receipt') is _PURCHASE_RECEIPT and vals == {'status': 'saved'}):
+            self._check_sales_api_movement()
+        return super().write(vals)
+
+    def unlink(self):
+        self._check_sales_api_movement()
+        return super().unlink()
+
+
+class InventoryMove(models.Model):
+    _name = 'ab_inventory'
+    _inherit = ['ab_inventory', 'ab_sales_stock_api_guard']
+
+    model_ref = fields.Selection(selection_add=[
+        ('ab_sales_line', 'Sales Line'), ('ab_sales_return_line', 'Sales Return Line'),
+    ], ondelete={'ab_sales_line': 'set default', 'ab_sales_return_line': 'set default'})
+
+    def write(self, vals):
+        if (self.env.context.get('_sales_purchase_receipt') is _PURCHASE_RECEIPT
+                and vals == {'status': 'saved'}
+                and all(row.status == 'pending_store' and row.model_ref == 'ab_purchase_line' for row in self)):
+            return super().write(vals)
+        self._check_sales_api_movement()
+        if any(row.status == 'saved' and row.header_ref.startswith(('branch-sale/', 'branch-return/', 'branch-cancel/'))
+               for row in self):
+            raise AccessError(_('Posted sales stock movements cannot be changed.'))
+        return super().write(vals)
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_sales_stock(self):
+        if any(row.status == 'saved' and row.header_ref.startswith(('branch-sale/', 'branch-return/', 'branch-cancel/'))
+               for row in self):
+            raise AccessError(_('Posted sales stock movements cannot be deleted.'))
+
+
+class InventoryHeader(models.Model):
+    _name = 'ab_inventory_header'
+    _inherit = ['ab_inventory_header', 'ab_sales_stock_api_guard']
+
+
+class StockProcess(models.AbstractModel):
+    _inherit = 'ab_inventory_process'
 
     @api.model
-    def _execute(self, binding, action, body):
-        if action == 'connection':
-            result = super()._execute(binding, action, body)
-            if binding.replica_id.receive_branch_sales:
-                result['sales_actions'].append('sales_receipt')
-            return result
-        if action != 'sales_receipt':
-            return super()._execute(binding, action, body)
-        if (not isinstance(body, dict) or body.get('origin') != binding.origin
-                or not binding.replica_id.receive_branch_sales):
-            raise AccessError(_('Branch sales receipt is disabled or unauthorized.'))
+    def _post_sales_movements(self, store, request, postings):
+        self._check_store(store.id)
+        ref = f"branch-{request.snapshot['kind']}/{request.request_id}"
+        header = self.env['ab_inventory_header'].with_context(_sales_receiver=_RECEIVING).create({
+            'store_id': store.id, 'header_ref': ref, 'model_ref': request._name, 'res_id': request.id,
+        })
+        return self.env['ab_inventory'].with_context(_sales_receiver=_RECEIVING).create([
+            dict(header_id=header.id, header_ref=ref, store_id=store.id, status='saved',
+                 model_ref=model, res_id=line, source_id=source, qty=qty)
+            for model, line, source, qty in postings
+        ]).ids
+
+
+class SalesReceiver(models.Model):
+    _name = 'ab_sales_sync_request'
+    _description = 'Branch sales stock request'
+    _rec_name = 'request_id'
+
+    replica_id = fields.Many2one('ab_replica_db', required=True, readonly=True, ondelete='restrict', index=True)
+    request_id = fields.Char(required=True, readonly=True, index=True)
+    source_reference = fields.Char(required=True, readonly=True)
+    payload_hash = fields.Char(required=True, readonly=True)
+    snapshot = fields.Json(required=True, readonly=True)
+    result = fields.Json(readonly=True)
+    _request_unique = models.Constraint('UNIQUE(replica_id, request_id)', 'Sales stock request already exists.')
+    _document_unique = models.Constraint('UNIQUE(replica_id, source_reference)', 'Sales stock event already exists.')
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        self._check_journal()
+        return super().create(vals_list)
+
+    def write(self, vals):
+        self._check_journal()
+        if set(vals) != {'result'} or any(row.result for row in self):
+            raise AccessError(_('Sales stock requests are immutable.'))
+        return super().write(vals)
+
+    def _check_journal(self):
+        if not self.env.su or self.env.context.get('_sales_receiver') is not _RECEIVING:
+            raise AccessError(_('Only the sales receiver can maintain its journal.'))
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_uninstall(self):
+        raise AccessError(_('Sales stock requests cannot be deleted.'))
+
+    @api.model
+    def _scope(self, serial, origin, write=False):
+        group = 'group_sales_stock_api_poster' if write else 'group_sales_stock_api_reader'
+        if self.env.su or not self.env.user.has_group(f'ab_sales.{group}') or type(serial) is not int:
+            raise AccessError(_('Branch sales stock access is unavailable.'))
+        replicas = self.env['ab_replica_db'].sudo().search([
+            ('active', '=', True), ('db_serial', '=', serial), ('sales_origin', '=', _uuid(origin)),
+            ('sales_api_user_id', '=', self.env.uid), ('receive_branch_sales', '=', True),
+        ], limit=2)
+        if len(replicas) != 1:
+            raise AccessError(_('Branch sales stock access is unavailable.'))
+        stores = self.env['ab_store'].search([
+            ('id', 'in', replicas.allowed_sales_store_ids.ids),
+            ('id', 'in', self.env.user.inventory_store_ids.ids),
+            ('active', '=', True), ('allow_sale', '=', True),
+        ]).filtered(lambda store: store.sudo().sales_company_id.id in self.env.companies.ids)
+        if not stores:
+            raise AccessError(_('Branch sales stock access is unavailable.'))
+        return replicas, stores
+
+    @api.model
+    def _balances(self, stores, products=None):
+        domain = fields.Domain('store_id', 'in', stores.ids) & fields.Domain('status', '=', 'saved')
+        domain &= fields.Domain('source_id', '!=', False)
+        if products is not None:
+            domain &= fields.Domain('source_id.product_id.code', 'in', products)
+        rows = self.env['ab_inventory']._read_group(domain, ['store_id', 'source_id'], ['qty:sum'])
+        self.env['ab_product_source'].browse([source.id for _, source, _ in rows]).check_access('read')
+        return rows
+
+    @api.model
+    def stock_status(self, serial, origin, store):
+        selected = self._scope(serial, origin)[1].filtered(lambda record: record.code == store)
+        if len(selected) != 1:
+            raise AccessError(_('Branch sales stock access is unavailable.'))
+        self.env['ab_inventory'].check_access('read')
+        return {'store': store, 'state': 'available'}
+
+    @api.model
+    def stock_batches(self, serial, origin, store, codes):
+        stores = self._scope(serial, origin)[1]
+        selected = stores.filtered(lambda record: record.code == store)
+        if len(selected) != 1:
+            raise AccessError(_('Branch sales stock access is unavailable.'))
+        self._validate_codes(codes)
+        today = fields.Date.context_today(self)
+        rows = []
+        for movement_store, source, qty in self._balances(selected, codes):
+            if qty <= 0 or (source.exp_date and source.exp_date < today):
+                continue
+            rows.append({
+                'source': source.id, 'product': source.product_id.code, 'pieces': qty,
+                'reference_per_piece': self._reference_per_piece(source),
+                'reference_price': source.price / source.basis_unit_factor,
+                'expiry': fields.Date.to_string(source.exp_date),
+            })
+        return dict(store=store, at=fields.Datetime.to_string(fields.Datetime.now()), rows=rows)
+
+    @api.model
+    def store_totals(self, serial, origin, codes):
+        self._scope(serial, origin)
+        self._validate_codes(codes)
+        # A transfer to another store never grants permission to inspect its batches.
+        stores = self.env['ab_store'].search([
+            ('id', 'in', self.env.user.inventory_store_ids.ids),
+            ('active', '=', True), ('allow_sale', '=', True),
+        ]).filtered(lambda store: store.sudo().sales_company_id.id in self.env.companies.ids)
+        balances = defaultdict(float)
+        today = fields.Date.context_today(self)
+        for store, source, qty in self._balances(stores, codes):
+            if not source.exp_date or source.exp_date >= today:
+                balances[store.code, source.product_id.code] += qty * self._reference_per_piece(source)
+        products = self.env['ab_product'].search([('code', 'in', codes)])
+        if len(products) != len(set(products.mapped('code'))):
+            raise _invalid()
+        return {
+            'at': fields.Datetime.to_string(fields.Datetime.now()), 'found': products.mapped('code'),
+            'rows': [dict(code=store.code, name=store.name, product=product.code,
+                          qty=round(balances[store.code, product.code] / float(_number(product.uom_id.factor, True)), 8),
+                          unit=product.uom_id.name) for store in stores for product in products],
+        }
+
+    @api.model
+    def _validate_codes(self, codes):
+        if not isinstance(codes, list) or not 0 < len(codes) <= 200 or any(
+                not isinstance(code, str) or not 0 < len(code) <= 128 for code in codes):
+            raise _invalid()
+
+    @api.model
+    def _reference_per_piece(self, source):
+        return float(_number(source.basis_box_factor, True) / _number(source.basis_physical_per_box, True))
+
+    @api.model
+    def _purchase_store(self, serial, origin, code, write=False):
+        replica, stores = self._scope(serial, origin, write=write)
+        store = stores.filtered(lambda record: record.code == code)
+        if len(store) != 1 or 'ab_purchase_header' not in self.env:
+            raise AccessError(_('Branch purchase receipts are unavailable.'))
+        return replica, store, self.env['ab_purchase_header'].with_context(lang='en_US')
+
+    @api.model
+    def _purchase_moves(self, purchase):
+        return self.env['ab_inventory'].search([
+            ('model_ref', '=', 'ab_purchase_line'), ('store_id', '=', purchase.store_id.id),
+            ('res_id', 'in', purchase.line_ids.ids),
+        ])
+
+    @api.model
+    def _purchase_item(self, purchase, moves):
+        lines = purchase.line_ids
+        by_line = {move.res_id: move for move in moves}
+        if (not lines or set(by_line) != set(lines.ids) or len(moves) != len(lines)
+                or not purchase.je_header_id.is_posted):
+            raise _invalid()
+        result = []
+        for line in lines.sorted('id'):
+            move = by_line[line.id]
+            source = move.source_id
+            if (move.status != 'pending_store' or source != line.source_id or move.qty <= 0 or
+                    move.qty != source._to_physical(line.qty + line.bonus)):
+                raise _invalid()
+            result.append(dict(line_ref=line.id, batch=source.id, expiry=fields.Date.to_string(line.exp_date),
+                               product=line.product_id.display_name, product_code=line.product_id.code,
+                               unit=source.uom_id.display_name, factor=source.basis_unit_factor, qty=line.qty,
+                               bonus=line.bonus, pieces=move.qty,
+                               reference_per_piece=self._reference_per_piece(source),
+                               reference_price=source.price / float(_number(source.basis_unit_factor, True))))
+        return dict(key=str(purchase.id), invoice=purchase.doc_code, store=purchase.store_id.code,
+                    supplier=purchase.supplier_id.display_name, lines=result)
+
+    @api.model
+    def pending_purchase_receipt(self, serial, origin, store, cursor=0, direction='next', count_only=False):
+        _replica, selected, purchases = self._purchase_store(serial, origin, store)
+        if type(cursor) is not int or cursor < 0 or direction not in ('next', 'previous', 'refresh'):
+            raise _invalid()
+        released = self.env['ab_inventory'].search([
+            ('model_ref', '=', 'ab_purchase_line'), ('store_id', '=', selected.id), ('status', '=', 'pending_store'),
+        ]).mapped('res_id')
+        domain = [('store_id', '=', selected.id), ('status', '=', 'pending'), ('branch_receipt_key', '=', False),
+                  ('line_ids', 'in', released), ('line_ids', 'not any', [('id', 'not in', released)])]
+        # This endpoint exposes only released receipts for the authenticated
+        # replica's store, not generic purchase or accounting read access.
+        purchases = purchases.sudo()
+        count = purchases.search_count(domain)
+        if count_only:
+            return dict(store=store, pending_count=count)
+        previous = direction == 'previous'
+        order = 'id desc' if previous else 'id'
+        operator = '<' if previous else '>=' if direction == 'refresh' else '>'
+        doc = purchases.search(domain + [('id', operator, cursor)], order=order, limit=1)
+        doc = doc or purchases.search(domain, order=order, limit=1)
+        item = self._purchase_item(doc, self._purchase_moves(doc)) if doc else None
+        revision = hashlib.sha256(json.dumps(item, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+        return dict(store=store, pending_count=count, receipt=dict(item, revision=revision, cursor=doc.id) if item else False,
+                    previous=bool(doc and purchases.search_count(domain + [('id', '<', doc.id)], limit=1)),
+                    next=bool(doc and purchases.search_count(domain + [('id', '>', doc.id)], limit=1)))
+
+    @api.model
+    def approve_purchase_receipt(self, serial, origin, store, receipt_key, revision, token):
+        replica, selected, purchases = self._purchase_store(serial, origin, store, write=True)
+        if not isinstance(receipt_key, str) or not receipt_key.isascii() or not receipt_key.isdigit() or len(receipt_key) > 10:
+            raise _invalid()
+        token = _uuid(token)
+        journal = self.sudo().with_context(_sales_receiver=_RECEIVING)
+        reference = f'{store}:purchase:{receipt_key}'
         with self.env.cr.savepoint():
-            return self._branch_sales_receipt(binding, binding._stores(), body)
+            # The scoped Poster may confirm this one receipt, without generic
+            # write access to Purchase. Inventory still uses the caller's ACLs.
+            purchase = purchases.sudo().search([
+                ('store_id', '=', selected.id), ('id', '=', int(receipt_key)), ('branch_receipt_key', '=', False),
+            ], limit=1)
+            if not purchase:
+                return dict(store=store, key=receipt_key, state='unavailable')
+            purchase.lock_for_update()
+            purchase.invalidate_recordset()
+            if purchase.store_id != selected or purchase.branch_receipt_key:
+                return dict(store=store, key=receipt_key, state='unavailable')
+            prior = journal.search([('replica_id', '=', replica.id), ('source_reference', '=', reference)], limit=1)
+            if prior:
+                if prior.request_id != token or prior.payload_hash != revision:
+                    raise _invalid()
+                return prior.result
+            if purchase.status != 'pending':
+                return dict(store=store, key=receipt_key, state='unavailable')
+            moves = self._purchase_moves(purchase)
+            moves.lock_for_update()
+            item = self._purchase_item(purchase, moves)
+            digest = hashlib.sha256(json.dumps(item, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+            if digest != revision:
+                return dict(store=store, key=receipt_key, state='changed')
+            moves.with_context(_sales_purchase_receipt=_PURCHASE_RECEIPT).write({'status': 'saved'})
+            purchase.write({'status': 'saved'})
+            record = journal.create(dict(replica_id=replica.id, source_reference=reference, request_id=token,
+                                         payload_hash=digest, snapshot=item))
+            result = dict(store=store, key=receipt_key, state='received', lines=item['lines'], reference=record.id)
+            record.write({'result': result})
+            return result
 
-    def _branch_sales_receipt(self, binding, stores, body):
-        event = body.get('event')
-        store = stores.filtered(lambda s: s.code == event.get('store')) if isinstance(event, dict) else stores.browse()
+    @api.model
+    def post_sale_stock(self, serial, origin, event):
+        return self._post_stock(serial, origin, event, 'sale')
+
+    @api.model
+    def post_return_stock(self, serial, origin, event):
+        return self._post_stock(serial, origin, event, 'return')
+
+    @api.model
+    def post_stock_state(self, serial, origin, event):
+        kind = event.get('kind') if isinstance(event, dict) else None
+        if kind not in ('payment', 'refund', 'cancel'):
+            raise _invalid()
+        return self._post_stock(serial, origin, event, kind)
+
+    @api.model
+    def _post_stock(self, serial, origin, event, kind):
+        with self.env.cr.savepoint():
+            return self._post_stock_transaction(serial, origin, event, kind)
+
+    @api.model
+    def _post_stock_transaction(self, serial, origin, event, kind):
+        replica, stores = self._scope(serial, origin, write=True)
+        if not isinstance(event, dict) or set(event) != {
+                'token', 'store', 'kind', 'document', 'occurred_at', 'amount', 'lines', 'parent'}:
+            raise _invalid()
+        store = stores.filtered(lambda record: record.code == event['store'])
         if len(store) != 1:
-            raise AccessError(_('Branch API access is unavailable.'))
-        kind = event.get('kind')
-        if (event.get('origin') != binding.origin or event.get('version') != 1
-                or kind not in ('sale', 'payment', 'cancel', 'return', 'refund')
-                or type(event.get('document')) is not int or not 0 < event['document'] < 2**31
-                or not isinstance(event.get('lines'), list) or len(event['lines']) > 2000
-                or type(event.get('amount')) not in (float, int) or not math.isfinite(event['amount'])):
-            raise ValidationError(_('Invalid requested fields.'))
-        if kind in ('sale', 'return'):
-            if not event['lines'] or any(not isinstance(row, dict) or type(row.get('line')) is not int or not 0 < row['line'] < 2**31
-                    or not isinstance(row.get('product'), str) or not row['product']
-                    or not isinstance(row.get('unit'), str) or not row['unit']
-                    or any(type(row.get(k)) not in (float, int) or not math.isfinite(row[k]) or row[k] <= 0
-                           for k in ('qty', 'factor')) for row in event['lines']):
-                raise ValidationError(_('Invalid requested fields.'))
-            if len({row['line'] for row in event['lines']}) != len(event['lines']):
-                raise ValidationError(_('Duplicate branch line number.'))
-            if kind == 'sale' and any(type(r.get('price')) not in (int, float) or
-                    not math.isfinite(r['price']) or r['price'] < 0 for r in event['lines']):
-                raise ValidationError(_('Invalid branch sale price.'))
-        elif event['lines']:
-            raise ValidationError(_('Invalid requested fields.'))
-        token = str(UUID(event['token']))
-        key = f"{event['store']}:{kind}:{event['document']}"
-        domain = fields.Domain('binding_id', '=', binding.id)
-        previous = self.search(domain & fields.Domain('request_id', '=', token), limit=1)
-        digest = fingerprint(event)
-        if previous:
-            if previous.model_name != 'branch_sales_report' or previous.payload_hash != digest:
-                raise ValidationError(_('Invalid target reference.'))
-            if previous.record_id:
-                return {'token': token, 'reference': previous.id, 'state': 'received'}
-        else:
-            if self.search_count(domain & fields.Domain('model_name', '=', 'branch_sales_report')
-                                 & fields.Domain('source_reference', '=', key), limit=1):
-                raise ValidationError(_('Invalid target reference.'))
-            previous = self.create({'binding_id': binding.id, 'request_id': token,
-                'source_reference': key, 'model_name': 'branch_sales_report',
-                'payload_hash': digest, 'snapshot': event, 'state': 'completed'})
-        parent = None
+            raise AccessError(_('Branch sales stock access is unavailable.'))
+        if kind != event['kind'] or type(event['document']) is not int or not 0 < event['document'] < 2**31:
+            raise _invalid()
+        amount = float(_number(event['amount']))
+        lines = event['lines']
+        if not isinstance(lines, list) or len(lines) > 250 or bool(lines) != (kind in ('sale', 'return')):
+            raise _invalid()
+        token = _uuid(event['token'])
+        key = f"{store.code}:{kind}:{event['document']}"
+        journal = self.sudo().with_context(_sales_receiver=_RECEIVING)
+        domain = fields.Domain('replica_id', '=', replica.id)
+        # Update a shared row version so concurrent checkouts retry against the new balance.
+        store = store.sudo()
+        store.lock_for_update()
+        store.sales_stock_revision += 1
+        store = self.env['ab_store'].browse(store.id)
+        digest = hashlib.sha256(json.dumps(event, sort_keys=True, allow_nan=False).encode()).hexdigest()
+        prior = journal.search(domain & fields.Domain('request_id', '=', token), limit=1)
+        if prior:
+            if prior.payload_hash != digest or not prior.result:
+                raise _invalid()
+            return prior.result
+        if journal.search_count(domain & fields.Domain('source_reference', '=', key), limit=1):
+            raise _invalid()
+        original = None
         if kind != 'sale':
-            required = {'payment': 'sale', 'cancel': 'sale', 'return': 'sale', 'refund': 'return'}[kind]
-            receipt = self.search(domain & fields.Domain('request_id', '=', str(UUID(event['parent'])))
-                                  & fields.Domain('model_name', '=', 'branch_sales_report'), limit=1)
-            if not receipt or receipt.snapshot['store'] != event['store'] or receipt.snapshot['kind'] != required:
-                raise ValidationError(_('Invalid target reference.'))
-            model = 'ab_sales_return_header' if required == 'return' else 'ab_sales_header'
-            parent = self.env[model].search([('receipt_id', '=', receipt.id), ('store_id', '=', store.id)], limit=1)
-            if not parent:
-                raise ValidationError(_('Receive the original branch document first.'))
-            if kind != 'return' and parent.source_document != event['document']:
-                raise ValidationError(_('Invalid target reference.'))
-
+            parent = journal.search(domain & fields.Domain('request_id', '=', _uuid(event['parent'])), limit=1)
+            expected = 'return' if kind == 'refund' else 'sale'
+            if not parent.result or parent.snapshot['store'] != store.code or parent.snapshot['kind'] != expected:
+                raise _invalid()
+            model = 'ab_sales_return_header' if kind == 'refund' else 'ab_sales_header'
+            original = self.env[model].sudo().search([('receipt_id', '=', parent.id), ('store_id', '=', store.id)])
+            if not original or (kind != 'return' and original.source_document != event['document']):
+                raise _invalid()
+        elif event['parent']:
+            raise _invalid()
+        request = journal.create({
+            'replica_id': replica.id, 'request_id': token, 'source_reference': key,
+            'payload_hash': digest, 'snapshot': event,
+        })
         if kind in ('sale', 'return'):
-            model = 'ab_sales_header' if kind == 'sale' else 'ab_sales_return_header'
-            values = dict(receipt_id=previous.id, replica_id=binding.replica_id.id, store_id=store.id,
-                          source_document=event['document'], amount=event['amount'],
-                          occurred_at=fields.Datetime.to_datetime(event.get('occurred_at')), line_ids=[])
-            if parent:
-                values['sale_id'] = parent.id
-                originals = {line.source_line: line for line in parent.line_ids}
-            for row in event['lines']:
-                vals = dict(source_line=row['line'], product_code=row['product'], qty=row['qty'],
-                            unit=row['unit'], factor=row['factor'])
-                if kind == 'sale':
-                    vals['sell_price'] = row['price']
-                else:
-                    original = originals.get(row.get('original_line'))
-                    if not original or original.product_code != row['product']:
-                        raise ValidationError(_('Invalid original branch sale line.'))
-                    vals['sale_line_id'] = original.id
-                values['line_ids'].append(fields.Command.create(vals))
-            document = self.env[model].with_context(_sales_receiver=_RECEIVING).create(values)
+            movement_ids = self._post_document(store, request, lines, amount, original)
         else:
-            document = parent
-            document.lock_for_update()
-            if document.status != 'pending':
-                raise ValidationError(_('The branch document already has a final status.'))
-            document.with_context(_sales_receiver=_RECEIVING).write({
-                'status': 'cancelled' if kind == 'cancel' else 'saved'})
-        previous.write({'record_id': document.id})
-        return {'token': token, 'reference': previous.id, 'state': 'received'}
+            if original.status != 'pending' or round(original.amount, 4) != round(amount, 4):
+                raise _invalid()
+            movement_ids = self._cancel_stock(store, request, original) if kind == 'cancel' else []
+            original.with_context(_sales_receiver=_RECEIVING).write({
+                'status': 'cancelled' if kind == 'cancel' else 'saved',
+            })
+        result = dict(token=token, reference=request.id, state='posted', movements=movement_ids)
+        request.write({'result': result})
+        return result
 
+    @api.model
+    def _post_document(self, store, request, lines, amount, original):
+        if original and original.status != 'saved':
+            raise _invalid()
+        codes = list(dict.fromkeys(row['product'] for row in lines
+                                   if isinstance(row, dict) and isinstance(row.get('product'), str)))
+        self._validate_codes(codes)
+        balances = {source.id: qty for _, source, qty in self._balances(store, codes)}
+        moves = self.env['ab_inventory']
+        original_lines = {line.source_line: line for line in original.line_ids} if original else {}
+        if original:
+            previous = self.env['ab_sales_return_header'].sudo().search([('sale_id', '=', original.id)])
+            if round(sum(previous.mapped('amount')) + amount, 4) > round(original.amount, 4):
+                raise _invalid()
+            issued = {(line, source.id): -qty for line, source, qty in moves._read_group([
+                ('store_id', '=', store.id), ('status', '=', 'saved'), ('model_ref', '=', 'ab_sales_line'),
+                ('res_id', 'in', original.line_ids.ids),
+            ], ['res_id', 'source_id'], ['qty:sum'])}
+            returned = previous.line_ids
+            for line, source, qty in moves._read_group([
+                ('store_id', '=', store.id), ('status', '=', 'saved'), ('model_ref', '=', 'ab_sales_return_line'),
+                ('res_id', 'in', returned.ids),
+            ], ['res_id', 'source_id'], ['qty:sum']):
+                key = (returned.browse(line).sale_line_id.id, source.id)
+                issued[key] = issued.get(key, 0) - qty
+        commands, allocations, seen = [], {}, set()
+        today = fields.Date.context_today(self)
+        for row in lines:
+            if not isinstance(row, dict) or set(row) != {
+                    'line', 'product', 'unit', 'factor', 'qty', 'price', 'original_line', 'batches'}:
+                raise _invalid()
+            number = row['line']
+            if (type(number) is not int or not 0 < number < 2**31 or number in seen
+                    or not isinstance(row['unit'], str) or not 0 < len(row['unit']) <= 128):
+                raise _invalid()
+            seen.add(number)
+            self._validate_codes([row['product']])
+            qty = _number(row['qty'], True)
+            factor = _number(row['factor'], True)
+            price = _number(row['price'])
+            batches = row['batches']
+            if not isinstance(batches, list) or not 0 < len(batches) <= 100:
+                raise _invalid()
+            sold = original_lines.get(row['original_line']) if original else None
+            if original and (not sold or sold.product_code != row['product']):
+                raise _invalid()
+            total = Decimal(0)
+            allocations[number] = []
+            sold_product = self.env['ab_product']
+            for batch in batches:
+                if (not isinstance(batch, dict) or set(batch) != {'source', 'pieces'}
+                        or type(batch['source']) is not int or type(batch['pieces']) is not int
+                        or not 0 < batch['pieces'] < 2**31):
+                    raise _invalid()
+                source_id, pieces = batch['source'], batch['pieces']
+                if source_id not in balances:
+                    raise _invalid()
+                source = self.env['ab_product_source'].browse(source_id)
+                if source.product_id.code != row['product']:
+                    raise _invalid()
+                if sold_product and source.product_id != sold_product:
+                    raise _invalid()
+                sold_product = source.product_id
+                if original:
+                    key = (sold.id, source_id)
+                    if issued.get(key, 0) < pieces:
+                        raise _invalid()
+                    issued[key] -= pieces
+                else:
+                    if balances[source_id] < pieces or (source.exp_date and source.exp_date < today):
+                        raise ValidationError(_('The selected batch is no longer available.'))
+                    expected = _number(source.price) * factor / _number(source.basis_unit_factor, True)
+                    if abs(expected - price) > Decimal('0.005'):
+                        raise ValidationError(_('The selected batch price has changed.'))
+                    balances[source_id] -= pieces
+                total += pieces * _number(source.basis_box_factor, True) / _number(source.basis_physical_per_box, True)
+                allocations[number].append((source_id, pieces if original else -pieces))
+            if abs(total - qty * factor) > Decimal('0.000001'):
+                raise _invalid()
+            units = sold_product.uom_category_id.uom_ids.with_context(lang='en_US')
+            unit = units.filtered(lambda value: value.active and value.name == row['unit']
+                                  and abs(Decimal(str(value.factor)) - factor) <= Decimal('0.000001'))
+            if len(unit) != 1:
+                raise _invalid()
+            values = dict(source_line=number, product_code=row['product'], unit=row['unit'],
+                          factor=float(factor), qty=float(qty))
+            if original:
+                values['sale_line_id'] = sold.id
+            else:
+                values['sell_price'] = float(price)
+            commands.append(fields.Command.create(values))
+        model = 'ab_sales_return_header' if original else 'ab_sales_header'
+        values = dict(receipt_id=request.id, replica_id=request.replica_id.id, store_id=store.id,
+                      source_document=request.snapshot['document'], amount=amount, line_ids=commands,
+                      occurred_at=fields.Datetime.to_datetime(request.snapshot['occurred_at']))
+        if original:
+            values['sale_id'] = original.id
+        document = self.env[model].sudo().with_context(_sales_receiver=_RECEIVING).create(values)
+        return self.env['ab_inventory_process']._post_sales_movements(store, request, [
+            (line._name, line.id, source_id, qty) for line in document.line_ids
+            for source_id, qty in allocations[line.source_line]
+        ])
 
-class ReceiverPolicy(models.Model):
-    _inherit = 'ab_central_sync_policy'
-
-    def _is_api_model(self, name):
-        return name not in {'ab_sales_header', 'ab_sales_line', 'ab_sales_return_header',
-                            'ab_sales_return_line'} and super()._is_api_model(name)
+    @api.model
+    def _cancel_stock(self, store, request, original):
+        moves = self.env['ab_inventory'].search([
+            ('store_id', '=', store.id), ('status', '=', 'saved'), ('model_ref', '=', 'ab_sales_line'),
+            ('res_id', 'in', original.line_ids.ids),
+        ])
+        if not moves or any(move.qty >= 0 for move in moves):
+            raise _invalid()
+        return self.env['ab_inventory_process']._post_sales_movements(store, request, [
+            ('ab_sales_line', move.res_id, move.source_id.id, -move.qty) for move in moves
+        ])

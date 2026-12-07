@@ -171,7 +171,7 @@ class ShiftHeader(models.Model):
                 fields.Domain('replica_id', '=', binding.replica_id.id)
                 & fields.Domain('store_id', '=', store.id)
                 & fields.Domain('source_document', 'in', ids)
-                & fields.Domain('receipt_id.binding_id', '=', binding.id)
+                & fields.Domain('receipt_id.replica_id', '=', binding.replica_id.id)
                 & fields.Domain('status', '=', 'saved')
             )
             if set(received.mapped('source_document')) != set(ids):
@@ -494,20 +494,3 @@ class DispositionWizard(models.TransientModel):
         )
         transfer.sudo().write({'spent': money(transfer.spent, transfer.currency_id) + amount})
         return {'type': 'ir.actions.act_window_close'}
-
-
-class TreasuryGatewayPolicy(models.Model):
-    _inherit = 'ab_central_sync_policy'
-
-    def _is_api_model(self, name):
-        return name not in {
-            'ab_sales_cashier_header',
-            'ab_sales_cashier_line',
-            'ab_sales_cashier_account',
-            'ab_wallet',
-            'ab_sales_shift_header',
-            'ab_sales_shift_line',
-            'ab_cashier_payment_receipt',
-            'ab_sales_wallet_transfer',
-            'ab_wallet_disposition',
-        } and super()._is_api_model(name)

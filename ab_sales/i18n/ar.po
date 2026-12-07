@@ -3240,3 +3240,118 @@ msgstr "قواعد بيانات الفروع"
 #: model:ir.ui.menu,name:ab_sales.ab_promo_program_menu
 msgid "Promotion Programs"
 msgstr "برامج العروض"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_sync_request
+msgid "Branch sales stock request"
+msgstr "طلب مخزون مبيعات الفرع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_replica_db__sales_api_user_id
+msgid "Sales API User"
+msgstr "مستخدم واجهة المبيعات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_replica_db__sales_origin
+msgid "Sales Branch Database UUID"
+msgstr "المعرّف الفريد لقاعدة بيانات فرع المبيعات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_store__sales_company_id
+msgid "Sales Stock Company"
+msgstr "شركة مخزون المبيعات"
+
+#. module: ab_sales
+#: model:res.groups,name:ab_sales.group_sales_stock_api_reader
+msgid "Sales Stock API Reader"
+msgstr "قارئ مخزون المبيعات عبر الواجهة"
+
+#. module: ab_sales
+#: model:res.groups,name:ab_sales.group_sales_stock_api_poster
+msgid "Sales Stock API Poster"
+msgstr "مرحّل مخزون المبيعات عبر الواجهة"
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_replica_db_sales_origin_unique
+msgid "A sales branch database UUID can be used only once."
+msgstr "لا يمكن استخدام المعرّف الفريد لقاعدة بيانات فرع المبيعات أكثر من مرة."
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_sync_request_document_unique
+msgid "Sales stock event already exists."
+msgstr "عملية مخزون المبيعات موجودة بالفعل."
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_sync_request_request_unique
+msgid "Sales stock request already exists."
+msgstr "طلب مخزون المبيعات موجود بالفعل."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Branch sales stock access is unavailable."
+msgstr "الوصول إلى مخزون مبيعات الفرع غير متاح."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Branch purchase receipts are unavailable."
+msgstr "إيصالات استلام مشتريات الفرع غير متاحة."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Invalid sales stock request."
+msgstr "طلب مخزون المبيعات غير صالح."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Only the sales receiver can maintain its journal."
+msgstr "مستقبل المبيعات وحده يمكنه إدارة سجل الطلبات."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Posted sales stock movements cannot be changed."
+msgstr "لا يمكن تعديل حركات مخزون المبيعات المرحّلة."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Posted sales stock movements cannot be deleted."
+msgstr "لا يمكن حذف حركات مخزون المبيعات المرحّلة."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Sales stock requests are immutable."
+msgstr "لا يمكن تعديل طلبات مخزون المبيعات."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Sales stock requests cannot be deleted."
+msgstr "لا يمكن حذف طلبات مخزون المبيعات."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "The selected batch is no longer available."
+msgstr "الدفعة المحددة لم تعد متاحة."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "The selected batch price has changed."
+msgstr "تغيّر سعر الدفعة المحددة."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Use the sales stock posting actions."
+msgstr "استخدم إجراءات ترحيل مخزون المبيعات."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/purchase.py:0
+msgid "Only purchase managers can release stock to a sales store."
+msgstr "يمكن لمديري المشتريات فقط إرسال المخزون إلى مخزن المبيعات."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/purchase.py:0
+msgid "Post the purchase before releasing it to the store."
+msgstr "رحّل فاتورة الشراء قبل إرسالها إلى المخزن."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/purchase.py:0
+msgid "The purchase has incomplete stock movements."
+msgstr "حركات مخزون فاتورة الشراء غير مكتملة."
