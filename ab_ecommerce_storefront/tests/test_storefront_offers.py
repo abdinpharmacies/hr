@@ -1116,6 +1116,53 @@ class TestStorefrontOffers(TransactionCase):
                 second_product_ids=[Command.link(second.id)],
             )
 
+    def test_grouped_fixed_price_preserves_input_when_selecting_and_removing_products(self):
+        self.product.list_price = 170
+        additional, cheaper = self.env["product.product"].create([
+            {"name": "Additional fixed-price product", "list_price": 150, "company_id": self.company.id},
+            {"name": "Rejected cheaper product", "list_price": 70, "company_id": self.company.id},
+        ])
+        form = Form(self.env["ab_storefront_offer"], view=self.env.ref("ab_ecommerce_storefront.storefront_offer_form"))
+        form.name = "Keep entered price"
+        form.website_id = self.website
+        form.product_id = self.product
+        form.offer_type = "price"
+        form.pricelist_id = self.pricelist
+        self.assertEqual(form.price_after, 0)
+        form.price_after = 100
+        form.second_product_ids.add(additional)
+        self.assertEqual(form.price_after, 100)
+        form.second_product_ids.add(cheaper)
+        self.assertEqual(form.price_after, 100)
+        with self.assertRaisesRegex(ValidationError, "Rejected cheaper product"), self.env.cr.savepoint():
+            form.save()
+        form.second_product_ids.remove(id=cheaper.id)
+        self.assertEqual(form.price_after, 100)
+        form.second_product_ids.remove(id=additional.id)
+        self.assertEqual(form.price_after, 100)
+        form.second_product_ids.add(additional)
+        self.assertEqual(form.price_after, 100)
+        offer = form.save()
+        self.assertEqual(offer.price_after, 100)
+        self.assertEqual(set(offer.price_rule_ids.mapped("fixed_price")), {100})
+
+    def test_grouped_fixed_price_preserves_unsaved_amount_when_editing_existing_offer(self):
+        first, second = self.env["product.product"].create([
+            {"name": "Existing price product", "list_price": 150, "company_id": self.company.id},
+            {"name": "Replacement price product", "list_price": 160, "company_id": self.company.id},
+        ])
+        offer = self.offer(second_product_ids=[Command.set(first.ids)])
+        form = Form(offer, view=self.env.ref("ab_ecommerce_storefront.storefront_offer_form"))
+        form.price_after = 75
+        form.second_product_ids.remove(id=first.id)
+        self.assertEqual(form.price_after, 75)
+        form.second_product_ids.add(second)
+        self.assertEqual(form.price_after, 75)
+        form.save()
+        self.assertEqual(offer.price_after, 75)
+        self.assertEqual(offer.second_product_ids, second)
+        self.assertEqual(set(offer.price_rule_ids.mapped("fixed_price")), {75})
+
     def test_grouped_percentage_uses_each_product_current_price(self):
         second = self.env["product.product"].create({
             "name": "Second percentage product", "type": "consu", "list_price": 200,
@@ -1677,6 +1724,18 @@ class TestOfferProductReasonsHTTP(HttpCase):
                 await wait(() => reasons().some(text => text.includes('مؤهل لهذا العرض'))
                     && reasons().some(text => text.includes('غير مفعّل للبيع')),
                     'Product reasons did not refresh after an unsaved price change');
+                const rows = () => Array.from(document.querySelectorAll(
+                    '.o_field_widget[name="second_product_ids"] tr.o_data_row'));
+                const price = () => Number(document.querySelector(
+                    '.o_field_widget[name="price_after"] input').value);
+                rows().find(row => row.textContent.includes('Reason cheaper'))
+                    .querySelector('button[name="delete"]').click();
+                await wait(() => !rows().some(row => row.textContent.includes('Reason cheaper')) && price() === 60,
+                    'Removing a product reset the entered fixed offer price');
+                rows().find(row => row.textContent.includes('Reason disabled'))
+                    .querySelector('button[name="delete"]').click();
+                await wait(() => rows().length === 0 && price() === 60,
+                    'Removing the last additional product reset the entered fixed offer price');
                 document.querySelector('.o_form_button_cancel').click();
                 await wait(() => !document.querySelector('.o_form_dirty'),
                     'The unsaved price change was not discarded');

@@ -390,7 +390,7 @@ class StorefrontOffer(models.Model):
             self.use_odoo_promotion = False
             self.program_id = False
 
-    @api.onchange("product_id", "pricelist_id", "website_id", "second_product_ids")
+    @api.onchange("product_id", "pricelist_id", "website_id")
     def _onchange_original_price(self):
         for offer in self:
             if offer.offer_type == "price" and offer.price_discount_mode == "fixed":
