@@ -189,6 +189,10 @@ class EtaRetrieval(models.Model):
 
     def action_retry(self):
         self.check_access('write')
+        if len(self) == 1 and self.kind == 'receipt' and self.manual_replay_pending:
+            # Fetch Day Again already handed this checkpoint to the receipt cron.
+            self.env.ref('ab_tax_eta_archive.cron_eta_sync_receipts')._trigger(at=self.next_attempt_at or None)
+            return self._manual_result(_('The receipt day is queued for a full search.'))
         for run in self:
             if len(self) == 1 and not run.try_lock_for_update():
                 raise UserError(_('Retrieval is busy. Try again after the current step.'))
@@ -299,7 +303,12 @@ class EtaRetrieval(models.Model):
         if win.get('replay_unit') or (right - left < TICK and
                                       (win.get('page', 1) > 1 or len(checkpoint['windows']) > 1)):
             windows = checkpoint['windows']
-            retry = {key: win[key] for key in ('start', 'end', 'replay_unit') if key in win}
+            retry = {key: win[key] for key in ('start', 'end', 'replay_unit', 'minute_rejected') if key in win}
+            # A narrow segment can inherit an entire hour of unstable pages.
+            # Retry with the enclosing minutes if that reduces the query range.
+            if (retry.get('replay_unit') == 'hour' and not retry.get('minute_rejected') and
+                    (left.minute != 0 or right.minute != 59)):
+                retry['replay_unit'] = 'minute'
             due = fields.Datetime.now() + timedelta(minutes=5)
             if len(windows) > 1:
                 retry['retry_after'] = fields.Datetime.to_string(due)
@@ -372,6 +381,14 @@ class EtaRetrieval(models.Model):
                            for a, b in hourly_intervals(covered, end))
         if not windows:
             return (self.item_count, set()) if covered >= full_end else None
+        # A deferred segment may sit behind the rest of the day. Restore it
+        # to chronological order as soon as its cooldown expires.
+        if self.kind == 'receipt' and any(w.get('retry_after') for w in windows):
+            now = fields.Datetime.to_string(fields.Datetime.now())
+            windows.sort(key=lambda w: (
+                w.get('retry_after', '') > now,
+                w['retry_after'] if w.get('retry_after', '') > now else '',
+                w['start']))
         win = windows[0]
         retry_after = win.pop('retry_after', None)
         if retry_after and fields.Datetime.to_datetime(retry_after) > fields.Datetime.now():
@@ -500,7 +517,7 @@ class EtaRetrieval(models.Model):
             if win.get('replay_unit'):
                 # The enclosing hour is too large. Replay the smallest whole-minute
                 # range containing the logical interval before trying finer splits.
-                if win['replay_unit'] == 'hour':
+                if win['replay_unit'] == 'hour' and not win.get('minute_rejected'):
                     windows[0] = {'start': win['start'], 'end': win['end'],
                                   'replay_unit': 'minute'}
                     self.checkpoint = checkpoint
@@ -521,10 +538,12 @@ class EtaRetrieval(models.Model):
                 _logger.warning('ETA %s search returned received_at=%s outside window=%s/%s',
                                 self.kind, timestamp.isoformat(), win['start'], win['end'])
                 hour_start = left.replace(minute=0, second=0, microsecond=0)
-                if (self.kind == 'receipt' and not win.get('replay_unit')
+                if (self.kind == 'receipt' and win.get('replay_unit') != 'hour'
                         and right < hour_start + timedelta(hours=1)
                         and start <= timestamp < end):
                     windows[0] = {'start': win['start'], 'end': win['end'], 'replay_unit': 'hour'}
+                    if win.get('replay_unit') == 'minute':
+                        windows[0]['minute_rejected'] = True
                     self.checkpoint = checkpoint
                     return None
                 raise ValidationError('%s received_at=%s' % (

@@ -76,7 +76,7 @@ class EtaConfig(models.Model):
             if not token:
                 raise UserError(_('ETA authentication returned no access token.'))
             expires_in = max(0, float(payload.get('expires_in') or 0) - 60)
-            if self.try_lock_for_update():
+            if self.try_lock_for_update(allow_referencing=True):
                 self.invalidate_recordset(['access_tokens'])
                 tokens = {key: value for key, value in (self.access_tokens or {}).items()
                           if value.get('expires_at', 0) > time.time()}
@@ -100,7 +100,7 @@ class EtaConfig(models.Model):
         """Reserve a subsecond slot across workers; called outside savepoints."""
         from .eta_sync import EtaRequestDeferred
         self.ensure_one()
-        if not self.try_lock_for_update():
+        if not self.try_lock_for_update(allow_referencing=True):
             raise EtaRequestDeferred()
         self.invalidate_recordset(['request_schedule'])
         schedule = dict(self.request_schedule or {})
@@ -119,7 +119,7 @@ class EtaConfig(models.Model):
     def _defer_detail_requests(self, endpoint, delay):
         # The reservation commit releases the lock before the HTTP request.
         # Reacquire it so another endpoint's reservation is never overwritten.
-        self.lock_for_update()
+        self.lock_for_update(allow_referencing=True)
         self.invalidate_recordset(['request_schedule'])
         schedule = dict(self.request_schedule or {})
         schedule[endpoint] = max(schedule.get(endpoint, 0), time.time() + delay)

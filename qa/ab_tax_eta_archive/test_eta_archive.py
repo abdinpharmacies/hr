@@ -188,10 +188,14 @@ class EtaArchiveTests(unittest.TestCase):
                  for offset in (0, 100, 200, 300)] + [self.receipt_page([], 0)] * 2
         with patch.object(type(run), '_request', side_effect=pages) as request:
             action = run.action_retry()
-            self.assertEqual(request.call_count, 3)
-            self.assertIn('page=4', action['params']['message'])
+            self.assertFalse(request.called)
+            self.assertIn('queued', action['params']['message'])
+            for _step in range(3):
+                self.assertTrue(run._attempt())
             self.assertEqual(run.item_count, 300)
             run.action_retry()
+            self.assertEqual(request.call_count, 3)
+            self.assertTrue(run._attempt())
         self.finish_empty_hours(run)
         self.assertEqual((run.item_count, run.state), (301, 'done'))
 
@@ -453,6 +457,30 @@ class EtaArchiveTests(unittest.TestCase):
                 self.assertTrue(run._attempt())
             self.assertEqual(request.call_count, 3)
         self.assertEqual((run.state, run.item_count), ('done', 2))
+
+    def test_due_receipt_gap_runs_before_remaining_hour(self):
+        run = self.run_day('receipt')
+        start, end = day_bounds(run.report_date)
+        gap = start + timedelta(hours=1, minutes=3, seconds=45)
+        following = gap + timedelta(seconds=28)
+        run.checkpoint = {'hourly': True, 'windows': [
+            {'start': api_stamp(gap), 'end': api_stamp(following - TICK),
+             'replay_unit': 'hour', 'page': 2, 'count': 100, 'total': 150},
+            {'start': api_stamp(following), 'end': api_stamp(end - TICK)}]}
+        with patch.object(type(run), '_request', side_effect=[
+                self.receipt_page([], 151), self.receipt_page([self.item(run, 'gap', api_stamp(gap))], 1),
+                self.receipt_page([], 0)]) as request:
+            self.assertTrue(run._attempt())
+            retry = run.checkpoint['windows'][-1]
+            self.assertEqual(retry['replay_unit'], 'minute')
+            with patch.object(fields.Datetime, 'now', return_value=fields.Datetime.to_datetime(retry['retry_after'])):
+                self.assertTrue(run._attempt())
+            params = request.call_args.kwargs['params']
+            self.assertEqual(params['DateTimeReceivedFrom'], api_stamp(gap.replace(second=0)))
+            self.assertEqual(params['PageNo'], 1)
+            self.assertEqual(run.checkpoint['covered_until'], api_stamp(following))
+            self.assertTrue(run._attempt())
+        self.assertEqual((run.state, run.item_count), ('done', 1))
 
     def test_last_fifteen_sent_receipt_days_recover_existing_page_two_checkpoints(self):
         model = self.env['ab_tax_eta_archive_receipt']

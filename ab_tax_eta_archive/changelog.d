@@ -1,5 +1,14 @@
 Current changes before commit:
 
+- Retry an earlier deferred receipt window when its cooldown expires, even when later hours are still queued.
+- Recover a narrow segment with changing hourly totals by searching its enclosing minutes and validating the original timestamp bounds.
+- Allow archive rows to reference a connection while workers update its token cache or scheduling fields. Retry wakes the receipt scheduler when a full-day rescan is already queued.
+
+Files changed: __manifest__.py, models/eta_retrieval.py, models/eta_config.py, models/eta_export.py, changelog.d.
+
+766b7a6f - yahyazakaria22 - 2026-12-07
+Fix hourly ETA search scheduling and invoice archive accuracy
+
 - Preserve five decimal places for archived amounts, report invoice totals in EGP, and recover invoice searches when ETA repeats a UUID across pages.
 - Schedule consecutive Cairo-hour slots for invoices, receipts and historical receipt packages. Rebuild older incomplete non-hourly schedules on their next eligible turn.
 - Split invoice slots when ETA rejects the result size or when 1,000 rows still leave another page. Keep archived UUIDs across retries.

@@ -515,7 +515,7 @@ class EtaExport(models.Model):
             return
         config_id, work_day = next_work
         config = self.env['ab_tax_eta_archive_config'].browse(config_id)
-        if not config.try_lock_for_update():
+        if not config.try_lock_for_update(allow_referencing=True):
             self._wake_detail_cron(kind, at=fields.Datetime.now() + timedelta(seconds=5))
             if self.env.context.get('cron_id'):
                 self.env['ir.cron']._commit_progress(remaining=0)
