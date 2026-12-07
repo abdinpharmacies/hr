@@ -24,7 +24,6 @@ function safeError(error) {
     return message.slice(0, 3000);
 }
 let context;
-let hrToken = null;
 let blockedReason = null;
 let activeResult = report;
 try {
@@ -95,7 +94,6 @@ try {
                 const body = await response.json();
                 if (body.error) owner.errors.push({ type: 'rpc', method: response.url().split('/').pop(), message: safeError(body.error.data?.message || body.error.message) });
                 if (response.url().endsWith('/employee_login')) {
-                    hrToken = body.result?.token || hrToken;
                     hrSession = body.result;
                 }
             } catch { /* Ignore responses aborted during browser teardown. */ }
@@ -384,17 +382,6 @@ try {
 } catch (error) {
     report.suite_error = safeError(error);
 } finally {
-    if (hrToken && context) {
-        try {
-            const response = await context.request.post(`${base.origin}/web/dataset/call_kw/ab_employee_access_sales_pos_api/logout_session`, {
-                data: { jsonrpc: '2.0', method: 'call', params: { model: 'ab_employee_access_sales_pos_api', method: 'logout_session',
-                    args: [], kwargs: { session_token: hrToken, close_shift: true } }, id: 1 },
-            });
-            const body = await response.json();
-            if (body.error) throw new Error(body.error.data?.message || body.error.message);
-            report.employee_session_closed = true;
-        } catch (error) { report.cleanup_warning = safeError(error); }
-    }
     await context?.close();
     await browser.close();
     writeFileSync(join(cfg.output, 'results.json'), JSON.stringify(report, null, 2), { mode: 0o600 });
