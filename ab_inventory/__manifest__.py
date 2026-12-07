@@ -1,5 +1,5 @@
 {
-    'version': '19.0.1.1.0',
+    'version': '19.0.1.1.1',
     'name': 'Abdin Inventory',
     'application': True,
     'license': 'LGPL-3',
@@ -7,7 +7,6 @@
     'category': 'AbdinSupplyChain',
     'data': ['security/security_groups.xml',
              'security/ir.model.access.csv',
-             'views/res_users_inventory.xml',
              'security/record_rules.xml',
              'views/ab_inventory_movements.xml',
              'report/ab_inventory_balance_report.xml',

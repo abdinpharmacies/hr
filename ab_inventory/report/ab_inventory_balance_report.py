@@ -5,10 +5,7 @@ class AbInventoryBalanceReport(models.TransientModel):
     _name = 'ab_inventory_balance_report'
     _description = 'Current Stock Balance Report'
 
-    store_id = fields.Many2one(
-        'ab_store', string='Store', required=True,
-        default=lambda self: self.env.user.inventory_store_ids[:1].id,
-    )
+    store_id = fields.Many2one('ab_store', string='Store', required=True)
     product_id = fields.Many2one('ab_product', string='Item')
     include_zero = fields.Boolean(string='Include Zero Balances')
     generated_at = fields.Datetime(string='Calculated At', readonly=True)

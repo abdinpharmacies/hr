@@ -12,10 +12,7 @@ class AbInventoryPeriodReport(models.TransientModel):
 
     date_from = fields.Date(string='From Date', required=True, default=fields.Date.today)
     date_to = fields.Date(string='To Date', required=True, default=fields.Date.today)
-    store_id = fields.Many2one(
-        'ab_store', string='Store', required=True,
-        default=lambda self: self.env.user.inventory_store_ids[:1].id,
-    )
+    store_id = fields.Many2one('ab_store', string='Store', required=True)
     product_id = fields.Many2one('ab_product', string='Item')
     line_ids = fields.One2many('ab_inventory_period_report_line', 'report_id', readonly=True)
     movement_line_ids = fields.One2many(

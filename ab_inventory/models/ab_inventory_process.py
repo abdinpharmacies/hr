@@ -1,5 +1,5 @@
 from odoo import api, fields, models, _
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import ValidationError
 
 
 class InventoryProcess(models.AbstractModel):
@@ -11,10 +11,7 @@ class InventoryProcess(models.AbstractModel):
         store = self.env['ab_store'].browse(store_id).exists()
         if len(store) != 1:
             raise ValidationError(_("Select a valid store."))
-        user = self.env.user
-        if not (self.env.is_system() or user.has_group('ab_inventory.group_inventory_manager')
-                or store in user.inventory_store_ids):
-            raise AccessError(_("You are not allowed to access this store's inventory."))
+        store.check_access('read')
         return store
 
     @api.model

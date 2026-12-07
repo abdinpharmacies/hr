@@ -62,7 +62,7 @@ Files changed:
 - ab_inventory/models/ab_product_source_inherit.py
 - ab_inventory/models/ab_product_source_pending.py
 
-Current changes before commit:
+Previous recorded changes:
 
 - Include all saved movements in the live store’s physical balance report.
 
@@ -70,3 +70,21 @@ Files changed:
 
 - ab_inventory/changelog.d
 - ab_inventory/models/ab_inventory_process.py
+
+Current changes before commit:
+
+- Remove the Central user Inventory Stores field and its store-only rules.
+- Inventory reports allow users to choose a store and continue to use Odoo
+  model permissions and remaining record rules.
+
+Files changed:
+
+- ab_inventory/__manifest__.py
+- ab_inventory/models/__init__.py
+- ab_inventory/models/ab_inventory_process.py
+- ab_inventory/models/res_users.py (removed)
+- ab_inventory/report/ab_inventory_balance_report.py
+- ab_inventory/report/ab_inventory_period_report.py
+- ab_inventory/security/record_rules.xml
+- ab_inventory/views/res_users_inventory.xml (removed)
+- ab_inventory/changelog.d
