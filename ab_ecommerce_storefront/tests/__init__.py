@@ -17,3 +17,6 @@ from . import test_ab_product_image
 from . import test_sheet_promotion
 from . import test_offer_sheet_import
 from . import test_legacy_urls
+from . import test_barcode_update
+from . import test_barcode_dashboard
+from . import test_barcode_dashboard_ui

@@ -43,3 +43,5 @@ from . import offer_draft
 from . import offer_overview
 from . import offer_order_policy
 from . import direct_sheet_offer
+from . import barcode_update
+from . import barcode_dashboard

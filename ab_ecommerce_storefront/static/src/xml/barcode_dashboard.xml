@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_ecommerce_storefront.BarcodeDashboard">
+        <div class="ab-storefront-barcode-dashboard h-100 overflow-auto p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+                <div><h1>Product Barcode Checks</h1><p class="text-muted mb-0">Check product barcodes whenever needed, review differences, and apply approved updates in batches.</p></div>
+                <button class="btn btn-secondary" t-on-click="openHistory">Run History</button>
+            </div>
+            <div t-if="state.error" class="alert alert-warning" role="alert"><t t-esc="state.error"/><button class="btn btn-link" t-on-click="refresh">Retry</button></div>
+            <div t-if="state.loading" class="text-muted" role="status">Loading barcode checks…</div>
+            <t t-if="state.data">
+                <section class="card p-4 mb-4">
+                    <div class="d-flex flex-wrap gap-3 align-items-end">
+                        <div><label for="ab_barcode_scope" class="form-label">Product Scope</label>
+                            <select id="ab_barcode_scope" class="form-select" t-att-disabled="state.busy || active" t-att-value="state.scope" t-on-change="changeScope">
+                                <option value="website">Website Products</option><option value="all">All Linked Products</option>
+                                <option t-if="selectedIds.length" value="selected">Selected Products</option>
+                            </select>
+                        </div>
+                        <div t-if="state.scope === 'website'"><label for="ab_barcode_website" class="form-label">Website</label>
+                            <select id="ab_barcode_website" class="form-select" t-att-disabled="state.busy || active" t-att-value="state.websiteId" t-on-change="changeWebsite">
+                                <option t-foreach="state.data.websites" t-as="website" t-key="website.id" t-att-value="website.id" t-esc="website.name"/>
+                            </select>
+                        </div>
+                        <div><label for="ab_barcode_source" class="form-label">Barcode Source</label>
+                            <select id="ab_barcode_source" class="form-select" t-model="state.source" t-att-disabled="state.busy || active">
+                                <option value="replica">Abdin Products (Replication)</option><option value="eplus">E-Plus</option>
+                            </select>
+                        </div>
+                        <div><label for="ab_barcode_batch" class="form-label">Products Per Batch</label>
+                            <input id="ab_barcode_batch" class="form-control" type="number" min="1" max="100" t-model="state.batchSize" t-att-disabled="state.busy || active"/>
+                        </div>
+                        <div class="ms-auto"><span class="text-muted">Products in selected scope</span><strong class="d-block fs-3" t-esc="state.data.population.toLocaleString()"/></div>
+                        <button class="btn btn-primary ab-barcode-start" t-att-disabled="state.busy || !canStart" t-on-click="() => this.perform('start_check')">Start Barcode Check</button>
+                    </div>
+                    <p class="text-muted small mb-0 mt-3">Every new check reviews all active linked products in the chosen scope. Checking does not change product barcodes.</p>
+                </section>
+                <div t-if="state.data.active_run_id &amp;&amp; state.data.active_run_id !== runId" class="alert alert-info">
+                    A barcode check is already active. <button class="btn btn-link p-0" t-on-click="openActive">Open Active Check</button>
+                </div>
+                <t t-if="run">
+                    <section class="card p-4 mb-4" aria-live="polite">
+                        <h2 class="h5">Latest Check Results</h2>
+                        <div class="ab-barcode-metrics my-3">
+                            <button class="btn text-start p-0" t-on-click="() => this.openResults('unchanged')"><span>Matching Barcodes</span><strong t-esc="run.unchanged.toLocaleString()"/></button>
+                            <button class="btn text-start p-0" t-on-click="() => this.openResults('ready')"><span>Needs Update</span><strong t-esc="run.ready.toLocaleString()"/></button>
+                            <button class="btn text-start p-0" t-on-click="() => this.openResults('conflict')"><span>Conflicts</span><strong t-esc="run.conflicts.toLocaleString()"/></button>
+                            <button class="btn text-start p-0" t-on-click="() => this.openResults('failed')"><span>Failed Products</span><strong t-esc="run.failed.toLocaleString()"/></button>
+                            <button class="btn text-start p-0" t-on-click="() => this.openResults('applied')"><span>Updated Products</span><strong t-esc="run.applied.toLocaleString()"/></button>
+                        </div>
+                        <p class="text-muted small mb-0">Results belong to this saved check. Run a new check to include later product or source changes.</p>
+                    </section>
+                    <section class="card p-4 mb-4" aria-live="polite">
+                        <div class="d-flex flex-wrap justify-content-between gap-3 mb-3"><h2 class="h5" t-esc="run.name"/><span class="badge text-bg-primary align-self-start" t-esc="run.state_label"/></div>
+                        <p class="text-muted" t-esc="run.phase_label"/>
+                        <p class="text-muted">Barcode Source: <t t-esc="run.source_label"/></p>
+                        <p t-if="run.phase === 'snapshot'" class="text-muted">Preparing the product list in the background… <t t-esc="run.snapshot_count.toLocaleString()"/></p>
+                        <div class="ab-barcode-metrics mb-4">
+                            <div><span>Products</span><strong t-esc="run.total.toLocaleString()"/></div>
+                            <div><span>Checked</span><strong t-esc="run.checked.toLocaleString()"/></div>
+                            <div><span>Remaining</span><strong t-esc="run.remaining.toLocaleString()"/></div>
+                            <div t-if="run.phase === 'apply'"><span>Processed Updates</span><strong t-esc="run.apply_processed.toLocaleString()"/></div>
+                        </div>
+                        <div class="d-flex gap-3 align-items-center">
+                            <div class="progress flex-grow-1" role="progressbar" aria-label="Barcode check progress" t-att-aria-valuenow="progress" aria-valuemin="0" aria-valuemax="100"><div class="progress-bar" t-att-style="'width:' + progress + '%'"/></div>
+                            <strong><t t-esc="progress.toFixed(1)"/>%</strong>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-4">
+                            <div class="text-muted">Last Product: <t t-esc="run.last_product"/></div>
+                            <div t-if="run.can_operate" class="d-flex gap-2">
+                                <button t-if="['queued', 'running'].includes(run.state)" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="() => this.perform('action_pause')">Pause</button>
+                                <button t-if="['paused', 'stopped', 'failed'].includes(run.state)" class="btn btn-primary" t-att-disabled="state.busy" t-on-click="() => this.perform('action_resume')">Resume</button>
+                                <button t-if="['queued', 'running', 'paused', 'failed'].includes(run.state)" class="btn btn-outline-danger" t-att-disabled="state.busy" t-on-click="() => this.perform('action_stop')">Stop</button>
+                            </div>
+                        </div>
+                        <p class="text-muted small mt-3 mb-0">Progress is saved between batches. You can leave this page and return to the same check.</p>
+                        <div t-if="run.error" class="alert alert-danger mt-3 mb-0" role="alert" t-esc="run.error"/>
+                    </section>
+                    <section class="card p-4">
+                        <div class="d-flex flex-wrap justify-content-between gap-3"><h2 class="h5">Review Before Applying</h2><button class="btn btn-link p-0" t-on-click="() => this.openResults()">All Results</button></div>
+                        <p class="text-muted">Review current and source barcodes before applying. Conflicts are excluded, and each batch is checked again before any update.</p>
+                        <div class="form-check mb-3"><input id="ab_barcode_clear" class="form-check-input" type="checkbox" t-model="state.allowClear" t-att-disabled="state.busy || active"/><label class="form-check-label" for="ab_barcode_clear">Confirm Clearing Empty Source Barcodes</label></div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button class="btn btn-secondary" t-on-click="() => this.openResults('ready')">Review Changes</button>
+                            <button class="btn btn-primary ab-barcode-apply" t-att-disabled="state.busy || !canApply" t-on-click="() => this.perform('action_apply_ready')">Apply Reviewed Updates</button>
+                        </div>
+                    </section>
+                </t>
+                <section t-else="" class="card p-4 text-muted">Start a barcode check to see matching products, proposed changes, and conflicts.</section>
+            </t>
+        </div>
+    </t>
+</templates>

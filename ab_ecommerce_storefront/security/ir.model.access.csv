@@ -1,4 +1,12 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_barcode_run_admin,Barcode check administrator,model_ab_storefront_barcode_run,base.group_system,1,0,0,0
+access_barcode_run_manager,Barcode check inventory manager,model_ab_storefront_barcode_run,stock.group_stock_manager,1,0,0,0
+access_barcode_run_item_admin,Barcode check results administrator,model_ab_storefront_barcode_run_item,base.group_system,1,0,0,0
+access_barcode_run_item_manager,Barcode check results inventory manager,model_ab_storefront_barcode_run_item,stock.group_stock_manager,1,0,0,0
+access_barcode_update_admin,Barcode updates administrator,model_ab_storefront_barcode_update,base.group_system,1,1,1,0
+access_barcode_update_manager,Barcode updates inventory manager,model_ab_storefront_barcode_update,stock.group_stock_manager,1,1,1,0
+access_barcode_update_line_admin,Barcode changes administrator,model_ab_storefront_barcode_update_line,base.group_system,1,0,0,0
+access_barcode_update_line_manager,Barcode changes inventory manager,model_ab_storefront_barcode_update_line,stock.group_stock_manager,1,0,0,0
 access_image_batch_admin,Product image batches administrator,model_ab_storefront_image_batch,base.group_system,1,1,1,0
 access_image_file_admin,Product image files administrator,model_ab_storefront_image_file,base.group_system,1,1,1,0
 access_image_attempt_admin,Product image attempt history administrator,model_ab_storefront_image_attempt,base.group_system,1,0,0,0

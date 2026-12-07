@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="barcode_run_company_rule" model="ir.rule">
+        <field name="name">Barcode checks by company and operator</field>
+        <field name="model_id" ref="model_ab_storefront_barcode_run"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)] + ([] if user.has_group('base.group_system') else [('create_uid', '=', user.id)])</field>
+    </record>
+    <record id="barcode_run_item_company_rule" model="ir.rule">
+        <field name="name">Barcode check results by company and operator</field>
+        <field name="model_id" ref="model_ab_storefront_barcode_run_item"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)] + ([] if user.has_group('base.group_system') else [('run_id.create_uid', '=', user.id)])</field>
+    </record>
+    <record id="barcode_update_company_rule" model="ir.rule">
+        <field name="name">Barcode updates by company</field>
+        <field name="model_id" ref="model_ab_storefront_barcode_update"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="barcode_update_line_company_rule" model="ir.rule">
+        <field name="name">Barcode changes by company</field>
+        <field name="model_id" ref="model_ab_storefront_barcode_update_line"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>
