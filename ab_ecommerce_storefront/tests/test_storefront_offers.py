@@ -5,7 +5,7 @@ from psycopg2 import IntegrityError
 
 from odoo import Command
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tests import Form, tagged
+from odoo.tests import Form, HttpCase, tagged
 from odoo.tests.common import TransactionCase, new_test_user
 
 from ..controllers import second_item_offer
@@ -1110,7 +1110,7 @@ class TestStorefrontOffers(TransactionCase):
         form.pricelist_id = self.pricelist
         form.second_product_ids.add(second)
         self.assertEqual(form.price_after, 0)
-        with self.assertRaisesRegex(ValidationError, r"Offer test product: 149.00"), self.env.cr.savepoint():
+        with self.assertRaisesRegex(ValidationError, r"Offer test product:.*149\.00"), self.env.cr.savepoint():
             self.offer(
                 price_before=149, price_after=150,
                 second_product_ids=[Command.link(second.id)],
@@ -1167,6 +1167,99 @@ class TestStorefrontOffers(TransactionCase):
             offer.write({"second_product_ids": [Command.link(overlapping_product.id)]})
         with self.assertRaises(AccessError), self.env.cr.savepoint():
             offer.with_user(self.restricted).write({"price_after": 70})
+
+    def test_grouped_price_reasons_identify_every_rejected_product(self):
+        archived = self.env["product.product"].create({
+            "name": "Archived offer product", "list_price": 100, "active": False,
+        })
+        disabled = self.env["product.product"].create({
+            "name": "Disabled offer product", "list_price": 100, "sale_ok": False,
+        })
+        other_website = self.env["website"].create({
+            "name": "Other diagnostic website", "company_id": self.company.id,
+        })
+        wrong_website = self.env["product.product"].create({
+            "name": "Wrong website product", "list_price": 100, "website_id": other_website.id,
+        })
+        products = archived | disabled | wrong_website | self.product
+        draft = self.env["ab_storefront_offer"].new({
+            "website_id": self.website.id, "product_id": self.product.id,
+            "offer_type": "price", "pricelist_id": self.pricelist.id, "price_after": 80,
+            "second_product_ids": [Command.set(products.ids)],
+        })
+        issues = draft.product_issue_map
+        self.assertIn("archived", issues[str(archived.id)])
+        self.assertIn("not enabled for sale", issues[str(disabled.id)])
+        self.assertIn("another website", issues[str(wrong_website.id)])
+        self.assertIn("primary product", issues[str(self.product.id)])
+        self.assertEqual(draft.primary_product_issue, issues[str(self.product.id)])
+        with self.assertRaises(ValidationError) as error, self.env.cr.savepoint():
+            self.offer(second_product_ids=[Command.set(products.ids)])
+        message = str(error.exception)
+        for product in products:
+            self.assertIn(product.display_name, message)
+        self.assertIn("Problem Reason", message)
+        with self.assertRaisesRegex(ValidationError, "archived"), self.env.cr.savepoint():
+            self.offer(second_product_ids=[Command.set(archived.ids)])
+
+    def test_grouped_price_reason_updates_with_unsaved_offer_terms(self):
+        second = self.env["product.product"].create({"name": "Reason price product", "list_price": 70})
+        draft = self.env["ab_storefront_offer"].new({
+            "website_id": self.website.id, "product_id": self.product.id,
+            "offer_type": "price", "pricelist_id": self.pricelist.id, "price_after": 80,
+            "second_product_ids": [Command.set(second.ids)],
+        })
+        self.assertIn("70.00", draft.product_issue_map[str(second.id)])
+        self.assertIn("80.00", draft.product_issue_map[str(second.id)])
+        draft.price_after = 60
+        self.assertFalse(draft.product_issue_map)
+        draft.product_id = second
+        self.assertIn("primary product", draft.product_issue_map[str(second.id)])
+        draft.product_id = self.product
+        draft.price_discount_mode = "percent"
+        draft.price_after = 80
+        self.assertFalse(draft.product_issue_map)
+
+    def test_grouped_price_reason_names_overlapping_offer_and_respects_dates(self):
+        second = self.env["product.product"].create({"name": "Overlap reason product", "list_price": 100})
+        existing = self.offer(
+            name="Existing December offer", product_id=second.id,
+            date_from="2026-12-01", date_to="2026-12-10",
+        )
+        draft = self.env["ab_storefront_offer"].new({
+            "website_id": self.website.id, "product_id": self.product.id,
+            "offer_type": "price", "pricelist_id": self.pricelist.id, "price_after": 60,
+            "second_product_ids": [Command.set(second.ids)],
+            "date_from": "2026-12-10", "date_to": "2026-12-20",
+        })
+        self.assertIn(existing.name, draft.product_issue_map[str(second.id)])
+        self.assertFalse(existing.product_issue_map)
+        draft.date_from = "2026-12-11"
+        self.assertFalse(draft.product_issue_map)
+
+    def test_grouped_price_reason_respects_company_and_multiple_failures(self):
+        other_company = self.env["res.company"].create({"name": "Diagnostic product company"})
+        product = self.env["product.product"].create({
+            "name": "Other company disabled product", "company_id": other_company.id, "sale_ok": False,
+        })
+        draft = self.env["ab_storefront_offer"].new({
+            "website_id": self.website.id, "product_id": self.product.id,
+            "offer_type": "price", "second_product_ids": [Command.set(product.ids)],
+        })
+        reason = draft.product_issue_map[str(product.id)]
+        self.assertIn("another company", reason)
+        self.assertIn("not enabled for sale", reason)
+
+    def test_sheet_product_reason_rejects_services_and_accepts_goods(self):
+        second = self.env["product.product"].create({"name": "Sheet reason product", "type": "service"})
+        draft = self.env["ab_storefront_offer"].new({
+            "website_id": self.website.id, "product_id": self.product.id,
+            "offer_type": "sheet", "second_product_ids": [Command.set(second.ids)],
+        })
+        self.assertIn("product type", draft.product_issue_map[str(second.id)])
+        goods = self.env["product.product"].create({"name": "Sheet goods product", "type": "consu"})
+        draft.second_product_ids = goods
+        self.assertNotIn("product type", " ".join(draft.product_issue_map.values()))
 
     def test_second_item_all_rates_repeat_per_eligible_pair(self):
         offer = self.offer(offer_type="second_half", once_per_customer=False)
@@ -1467,3 +1560,68 @@ class TestStorefrontOffers(TransactionCase):
             with self.assertRaises(UserError):
                 second_item_offer.StorefrontSecondItemOffer().add_second_item(offer.id)
         self.assertFalse(order.order_line)
+
+
+@tagged("post_install", "-at_install")
+class TestOfferProductReasonsHTTP(HttpCase):
+    def test_product_reason_column_refreshes_before_saving(self):
+        self.env["res.lang"]._activate_lang("ar_001")
+        view = self.env.ref("ab_ecommerce_storefront.storefront_offer_form")
+        view.arch_db = view.arch_db.replace('<widget name="ab_storefront_offer_card_preview" colspan="2"/>', "")
+        model = self.env["ab_storefront_offer"]
+        self.assertEqual(model.with_context(lang="en_US").fields_get(["primary_product_issue"])["primary_product_issue"]["string"], "Problem Reason")
+        self.assertEqual(model.with_context(lang="ar_001").fields_get(["primary_product_issue"])["primary_product_issue"]["string"], "سبب المشكلة")
+        website = self.env.ref("website.default_website")
+        user = new_test_user(
+            self.env, login="offer_reason_manager", lang="ar_001",
+            groups="sales_team.group_sale_manager,ab_store.ab_login_from_anywhere",
+            company_id=website.company_id.id,
+        )
+        products = self.env["product.product"].create([
+            {"name": name, "type": "consu", "list_price": 100, "company_id": website.company_id.id}
+            for name in ("Reason primary", "Reason disabled", "Reason cheaper")
+        ])
+        pricelist = self.env["product.pricelist"].create({
+            "name": "Reason browser prices", "website_id": website.id,
+            "company_id": website.company_id.id, "currency_id": website.company_id.currency_id.id,
+        })
+        offer = self.env["ab_storefront_offer"].create({
+            "name": "Reason browser offer", "website_id": website.id, "offer_type": "price",
+            "product_id": products[0].id, "second_product_ids": [Command.set(products[1:].ids)],
+            "pricelist_id": pricelist.id, "price_after": 80,
+        })
+        products[1].sale_ok = False
+        products[2].list_price = 70
+        action = self.env.ref("ab_ecommerce_storefront.storefront_offer_action")
+        self.browser_js(f"/odoo/action-{action.id}/{offer.id}", """
+            (async () => {
+                const wait = async (check, message) => {
+                    for (let attempt = 0; attempt < 150; attempt++) {
+                        if (check()) return;
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                    }
+                    throw new Error(message + ': ' + JSON.stringify(reasons())
+                        + ' / ' + document.querySelector('.o_form_view')?.innerText);
+                };
+                const reasons = () => Array.from(
+                    document.querySelectorAll('.o_field_widget[name="second_product_ids"] td[name="id"]'),
+                    cell => cell.textContent.trim()
+                );
+                await wait(() => reasons().some(text => text.includes('غير مفعّل للبيع'))
+                    && reasons().some(text => text.includes('70.00')),
+                    'Product-specific rejection reasons were not displayed');
+                const input = document.querySelector('.o_field_widget[name="price_after"] input');
+                if (!input) throw new Error('Fixed offer price input was not found');
+                input.value = '60';
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+                input.blur();
+                await wait(() => reasons().some(text => text.includes('مؤهل لهذا العرض'))
+                    && reasons().some(text => text.includes('غير مفعّل للبيع')),
+                    'Product reasons did not refresh after an unsaved price change');
+                document.querySelector('.o_form_button_cancel').click();
+                await wait(() => !document.querySelector('.o_form_dirty'),
+                    'The unsaved price change was not discarded');
+                console.log('test successful');
+            })();
+        """, login=user.login, timeout=120)

@@ -101,6 +101,8 @@
             "ab_ecommerce_storefront/static/src/js/barcode_dashboard.js",
             "ab_ecommerce_storefront/static/src/xml/barcode_dashboard.xml",
             "ab_ecommerce_storefront/static/src/scss/barcode_dashboard.scss",
+            "ab_ecommerce_storefront/static/src/js/offer_product_issue.js",
+            "ab_ecommerce_storefront/static/src/xml/offer_product_issue.xml",
             "ab_ecommerce_storefront/static/src/js/offer_term_choices.js",
             "ab_ecommerce_storefront/static/src/xml/offer_term_choices.xml",
             "ab_ecommerce_storefront/static/src/js/offer_limit_field.js",

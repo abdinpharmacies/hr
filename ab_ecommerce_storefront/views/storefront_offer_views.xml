@@ -29,6 +29,7 @@
                     <field name="active" invisible="1"/>
                     <field name="company_id" invisible="1"/>
                     <field name="currency_id" invisible="1"/>
+                    <field name="product_issue_map" invisible="1"/>
                     <div class="oe_title">
                         <label for="name"/>
                         <h1><field name="name" placeholder="Offer name"/></h1>
@@ -37,6 +38,7 @@
                         <group>
                             <field name="website_id" options="{'no_create': True}"/>
                             <field name="product_id" options="{'no_create': True}"/>
+                            <field name="primary_product_issue" invisible="not primary_product_issue" class="text-danger"/>
                             <field name="main_product_max_offer_units" widget="ab_offer_limit" invisible="offer_type != 'mix_discount'"/>
                             <field name="offer_type" widget="radio"/>
                             <field name="sequence"/>
@@ -96,10 +98,12 @@
                         <div class="text-muted" colspan="2">Set an independent lifetime unit allocation for each product; No limit keeps that product available. Add the qualifying products to your cart. The discount applies automatically to the cheapest eligible units, once per order.</div>
                     </group>
                     <group string="Product Group Promotion" invisible="offer_type != 'sheet'">
-                        <field name="second_product_ids" string="Additional Eligible Products" nolabel="1" colspan="2" options="{'no_create': True}">
+                        <field name="second_product_ids" string="Additional Eligible Products" nolabel="1" colspan="2" options="{'no_create': True}"
+                               context="{'active_test': False}">
                             <list create="0" edit="0">
                                 <field name="default_code"/>
                                 <field name="name"/>
+                                <field name="id" string="Problem Reason" widget="ab_offer_product_issue"/>
                             </list>
                         </field>
                         <field name="sheet_group_qty"/>
@@ -122,10 +126,12 @@
                     </group>
                     <group string="Offer Pricing" invisible="offer_type != 'price' or use_odoo_promotion">
                         <field name="pricelist_id" required="offer_type == 'price' and not use_odoo_promotion" options="{'no_create': True}"/>
-                        <field name="second_product_ids" string="Additional Price Products" nolabel="1" colspan="2" options="{'no_create': True}">
+                        <field name="second_product_ids" string="Additional Price Products" nolabel="1" colspan="2" options="{'no_create': True}"
+                               context="{'active_test': False}">
                             <list create="0" edit="0">
                                 <field name="default_code"/>
                                 <field name="name"/>
+                                <field name="id" string="Problem Reason" widget="ab_offer_product_issue"/>
                             </list>
                         </field>
                         <field name="price_discount_mode" widget="radio" options="{'horizontal': True}"/>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_ecommerce_storefront.OfferProductIssue">
+        <span class="text-wrap" t-att-class="reason ? 'text-danger' : 'text-success'" t-esc="label"/>
+    </t>
+</templates>

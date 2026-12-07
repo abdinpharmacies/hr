@@ -23884,6 +23884,91 @@ msgstr "المنتجات المختارة"
 
 
 #. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__primary_product_issue
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.storefront_offer_form
+msgid "Problem Reason"
+msgstr "سبب المشكلة"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_offer__product_issue_map
+msgid "Product Issue Map"
+msgstr "تفاصيل مشاكل أصناف العرض"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid "The product is archived."
+msgstr "الصنف مؤرشف."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid "The product is not enabled for sale."
+msgstr "الصنف غير مفعّل للبيع."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid "The product must have exactly one variant."
+msgstr "يجب أن يكون للصنف متغير واحد فقط."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid "This product type is not supported by this offer."
+msgstr "نوع الصنف غير مدعوم في هذا العرض."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid "The product is already selected as the primary product."
+msgstr "الصنف مكرر؛ تم اختياره بالفعل كصنف أساسي للعرض."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid "The product belongs to another website."
+msgstr "الصنف تابع لموقع آخر."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid "The product belongs to another company."
+msgstr "الصنف تابع لشركة أخرى."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid ""
+"The current price (%(current).2f %(currency)s) must be higher than the offer"
+" price (%(offer).2f %(currency)s)."
+msgstr ""
+"السعر الحالي (%(current).2f %(currency)s) يجب أن يكون أعلى من سعر العرض "
+"(%(offer).2f %(currency)s)."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid "The product already belongs to the overlapping offer: %(offer)s."
+msgstr "الصنف موجود بالفعل في عرض آخر تتداخل فترته مع هذا العرض: %(offer)s."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid ""
+"Some products cannot be added to this offer. Check the Problem Reason column:\n"
+"%(products)s"
+msgstr ""
+"لا يمكن إضافة بعض الأصناف إلى العرض. راجع عمود «سبب المشكلة»:\n"
+"%(products)s"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/offer_product_issue.js:0
+msgid "Eligible for this offer"
+msgstr "مؤهل لهذا العرض"
+
+#. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/barcode_dashboard.xml:0
 msgid "A barcode check is already active."

@@ -72,6 +72,8 @@ class StorefrontOffer(models.Model):
         string="Eligible Second Products", check_company=True,
         domain="[('sale_ok', '=', True), '|', ('website_id', '=', False), ('website_id', '=', website_id)]",
     )
+    product_issue_map = fields.Json(compute="_compute_product_issue_map")
+    primary_product_issue = fields.Char(string="Problem Reason", compute="_compute_product_issue_map")
     main_product_max_offer_units = fields.Integer(
         string="Main Product Units Allocated to This Offer", default=0, tracking=True,
         help="The maximum number of this product's units that may participate across confirmed orders during the offer. No limit keeps it available.",
@@ -394,6 +396,76 @@ class StorefrontOffer(models.Model):
             if offer.offer_type == "price" and offer.price_discount_mode == "fixed":
                 offer.price_after = 0
 
+    def _product_rejection_reasons(self, products, other_offers=None):
+        self.ensure_one()
+        products = products._origin
+        issues = {product.id: [] for product in products}
+        for product in products:
+            reasons = issues[product.id]
+            if not product.active:
+                reasons.append(_("The product is archived."))
+            if not product.sale_ok:
+                reasons.append(_("The product is not enabled for sale."))
+            if self.offer_type != "sheet" and product.product_tmpl_id.product_variant_count != 1:
+                reasons.append(_("The product must have exactly one variant."))
+            if product.type == "combo" or (self.offer_type == "sheet" and product.type == "service"):
+                reasons.append(_("This product type is not supported by this offer."))
+            if (self.offer_type == "price" and product == self.product_id._origin
+                    and product in self.with_context(active_test=False).second_product_ids._origin):
+                reasons.append(_("The product is already selected as the primary product."))
+            if product.website_id and product.website_id != self.website_id:
+                reasons.append(_("The product belongs to another website."))
+            if product.company_id and product.company_id != self.company_id:
+                reasons.append(_("The product belongs to another company."))
+            if (not reasons and self.offer_type == "price" and self.price_discount_mode == "fixed"
+                    and self.currency_id and isfinite(self.price_after) and self.price_after > 0):
+                candidate = product.with_company(self.company_id)
+                price = candidate.currency_id._convert(
+                    candidate.lst_price, self.currency_id, self.company_id, fields.Date.context_today(self),
+                )
+                if not isfinite(price) or price <= self.price_after:
+                    reasons.append(_(
+                        "The current price (%(current).2f %(currency)s) must be higher than the offer price (%(offer).2f %(currency)s).",
+                        current=price, offer=self.price_after, currency=self.currency_id.name,
+                    ))
+        if self.active and self.website_id and products:
+            if other_offers is None:
+                other_offers = self.search([
+                    ("active", "=", True), ("website_id", "=", self.website_id.id),
+                ])
+            for other in other_offers:
+                if (other == self._origin or other.website_id != self.website_id
+                        or self.offer_type == other.offer_type == "sheet"):
+                    continue
+                if (not self.use_odoo_promotion and not other.use_odoo_promotion and (
+                    (self.date_to and other.date_from and other.date_from > self.date_to)
+                    or (self.date_from and other.date_to and other.date_to < self.date_from)
+                )):
+                    continue
+                for product in products & other._qualifying_products():
+                    issues[product.id].append(_(
+                        "The product already belongs to the overlapping offer: %(offer)s.", offer=other.name,
+                    ))
+        return {product_id: " / ".join(reasons) for product_id, reasons in issues.items() if reasons}
+
+    @api.depends(
+        "product_id", "second_product_ids", "website_id", "company_id", "offer_type", "active",
+        "price_discount_mode", "price_after", "currency_id", "date_from", "date_to", "use_odoo_promotion",
+        "product_id.active", "product_id.sale_ok", "product_id.product_tmpl_id.product_variant_count",
+        "product_id.type", "product_id.website_id", "product_id.company_id", "product_id.lst_price",
+        "second_product_ids.active", "second_product_ids.sale_ok", "second_product_ids.type",
+        "second_product_ids.product_tmpl_id.product_variant_count", "second_product_ids.website_id",
+        "second_product_ids.company_id", "second_product_ids.lst_price",
+    )
+    @api.depends_context("lang", "company")
+    def _compute_product_issue_map(self):
+        for offer in self.with_context(active_test=False):
+            issues = {}
+            if offer.website_id and offer.offer_type in ("price", "sheet") and not offer.use_odoo_promotion:
+                issues = offer._product_rejection_reasons(offer.product_id | offer.second_product_ids)
+            offer.product_issue_map = {str(product_id): reason for product_id, reason in issues.items()}
+            offer.primary_product_issue = issues.get(offer.product_id._origin.id, False)
+
     @api.constrains(
         "website_id", "product_id", "offer_type", "buy_qty", "gift_qty", "pricelist_id",
         "price_before", "price_after", "date_from", "date_to", "use_odoo_promotion", "program_id", "active",
@@ -414,6 +486,18 @@ class StorefrontOffer(models.Model):
                 raise ValidationError(_("The end date must not precede the start date."))
             if offer.carousel_slide_id.website_id and offer.carousel_slide_id.website_id != offer.website_id:
                 raise ValidationError(_("Select a carousel slide for this website or a shared slide."))
+            additional_products = offer.with_context(active_test=False).second_product_ids
+            if offer.offer_type in ("price", "sheet") and additional_products and not offer.use_odoo_promotion:
+                products = offer.product_id | additional_products
+                issues = offer._product_rejection_reasons(products, other_offers=other_offers)
+                if issues:
+                    raise ValidationError(_(
+                        "Some products cannot be added to this offer. Check the Problem Reason column:\n%(products)s",
+                        products="\n".join(
+                            f"{product.display_name}: {issues[product.id]}"
+                            for product in products if product.id in issues
+                        ),
+                    ))
             product = offer.product_id
             if (
                 not product.sale_ok or (offer.offer_type != "sheet" and product.product_tmpl_id.product_variant_count != 1)
