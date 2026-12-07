@@ -13,8 +13,6 @@ class AbProductBalanceWizard(models.TransientModel):
     def _compute_balance_html(self):
         for wiz in self:
             if wiz.product_id:
-                wiz.balance_html = wiz.product_id._get_all_stores_balance_html(
-                    [wiz.product_id.eplus_serial]
-                )
+                wiz.balance_html = wiz.product_id._get_all_stores_balance_html()
             else:
                 wiz.balance_html = ""

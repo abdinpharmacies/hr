@@ -4205,6 +4205,276 @@ msgstr ""
 "إعادة المحاولة."
 
 #. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_store__sales_ledger_enabled
+msgid "Sales Stock Ledger"
+msgstr "سجل مخزون المبيعات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_store__sales_ledger_offline
+msgid "Allow Offline Stock Posting"
+msgstr "السماح بترحيل المخزون دون اتصال"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_source__sales_central_reference
+msgid "Central Sales Batch"
+msgstr "دفعة المبيعات في النظام المركزي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_source__sales_reference_per_piece
+msgid "Sales Reference Quantity per Piece"
+msgstr "الكمية المرجعية للمبيعات لكل قطعة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__sales_return_source_id
+msgid "Returned Batch"
+msgstr "الدفعة المرتجعة"
+
+#. module: ab_sales
+#: model:res.groups,name:ab_sales.group_sales_stock_operator
+msgid "Sales Stock Operator"
+msgstr "مشغّل مخزون المبيعات"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.view_sale_stock_cancel
+msgid "Cancel Stock Sale"
+msgstr "إلغاء بيع المخزون"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.view_return_sales_stock_batch
+msgid "Receive Return"
+msgstr "استلام المرتجع"
+
+#. module: ab_sales
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.js:0
+msgid "Receipt queued for Central confirmation."
+msgstr "تم إدراج الاستلام في قائمة انتظار تأكيد النظام المركزي."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Central sales stock is unavailable or access was denied."
+msgstr "مخزون المبيعات المركزي غير متاح أو تم رفض الوصول إليه."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Configure the Central sales stock connection over HTTPS."
+msgstr "اضبط الاتصال بمخزون المبيعات المركزي عبر HTTPS."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Confirm Central stock posting before settlement."
+msgstr "أكّد ترحيل المخزون في النظام المركزي قبل التسوية."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Invalid Central sales stock response."
+msgstr "استجابة مخزون المبيعات المركزي غير صالحة."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Not enough verified stock at the selected price."
+msgstr "لا يوجد مخزون مؤكّد كافٍ بالسعر المحدد."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Only a pending sale posted on Central can be cancelled."
+msgstr "لا يمكن إلغاء إلا بيع معلّق تم ترحيله في النظام المركزي."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Only administrators can cancel a stock sale."
+msgstr "يمكن لمسؤولي النظام فقط إلغاء بيع المخزون."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Only draft returns can load stock lines."
+msgstr "لا يمكن تحميل بنود المخزون إلا في المرتجعات المسوّدة."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Only new POS sales can use the sales stock ledger."
+msgstr "يمكن لمبيعات نقاط البيع الجديدة فقط استخدام سجل مخزون المبيعات."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Posted sales stock movements cannot be changed."
+msgstr "لا يمكن تعديل حركات مخزون المبيعات المرحّلة."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Posted sales stock movements cannot be deleted."
+msgstr "لا يمكن حذف حركات مخزون المبيعات المرحّلة."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Posted sales stock returns cannot be changed."
+msgstr "لا يمكن تعديل مرتجعات مخزون المبيعات المرحّلة."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Sales stock posting is not allowed for this store."
+msgstr "ترحيل مخزون المبيعات غير مسموح لهذا المخزن."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Sales stock posting requires positive stock item lines."
+msgstr "يتطلب ترحيل مخزون المبيعات بنود أصناف مخزنية بكميات موجبة."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Sales stock sync state cannot be changed manually."
+msgstr "لا يمكن تغيير حالة مزامنة مخزون المبيعات يدويًا."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Select an active unit from the product unit category."
+msgstr "اختر وحدة نشطة من فئة وحدات الصنف."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Select positive quantities on a draft stock return."
+msgstr "حدد كميات موجبة في مسوّدة مرتجع المخزون."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Select the verified, unexpired batch returned for this sale line."
+msgstr "اختر الدفعة المرتجعة المؤكدة وغير منتهية الصلاحية لبند البيع هذا."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Settle the stock sale before opening its return."
+msgstr "سوِّ بيع المخزون قبل فتح المرتجع الخاص به."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "The local sales batch does not match Central."
+msgstr "دفعة المبيعات المحلية لا تتطابق مع النظام المركزي."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "The original sale has no verified stock history."
+msgstr "لا يوجد سجل مخزون مؤكّد للبيع الأصلي."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "The return exceeds the available quantity from the original batch."
+msgstr "كمية المرتجع تتجاوز الكمية المتاحة من الدفعة الأصلية."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Use the cashier to settle a stock return."
+msgstr "استخدم الكاشير لتسوية مرتجع المخزون."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Checking Central…"
+msgstr "جارٍ التحقق من الاتصال بالمركزي…"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Branch disconnected · Central unknown"
+msgstr "الفرع غير متصل · حالة المركزي غير معروفة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Central online"
+msgstr "المركزي متصل"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Central online · stock setup required"
+msgstr "المركزي متصل · يلزم إعداد المخزون"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Central offline · offline selling enabled"
+msgstr "المركزي غير متصل · البيع بدون اتصال مفعّل"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Central offline"
+msgstr "المركزي غير متصل"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Central access denied"
+msgstr "تم رفض الوصول إلى المركزي"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Central status unavailable"
+msgstr "حالة الاتصال بالمركزي غير متاحة"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_pos_api.py:0
+msgid "Invalid product."
+msgstr "المنتج غير صالح."
+
+#. module: ab_sales
+#: model:ir.model.fields,help:ab_sales.field_ab_sales_return_header__origin_eplus_serial
+msgid "Original external invoice reference, retained for audit."
+msgstr "مرجع الفاتورة الخارجية الأصلية، محفوظ لأغراض التدقيق."
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_return_header
+msgid "Sales Return Header"
+msgstr "بيانات مرتجع المبيعات"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Sales stock is not configured for this store."
+msgstr "مخزون المبيعات غير مهيأ لهذا الفرع."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__sync_state__attention
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_outbox_mixin__sync_state__attention
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_header__sync_state__attention
+msgid "Needs attention"
+msgstr "يتطلب المراجعة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__sales_offline_waiting
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_outbox_mixin__sales_offline_waiting
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__sales_offline_waiting
+msgid "Sales Offline Waiting"
+msgstr "مبيعات بانتظار عودة الاتصال"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Purchase receipt batch %(batch)s is missing or does not match Branch stock."
+msgstr "دفعة استلام المشتريات %(batch)s غير موجودة أو لا تطابق مخزون الفرع."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Stock was reserved on Branch, but Central did not confirm it."
+msgstr "تم حجز المخزون في الفرع، لكن النظام المركزي لم يؤكد الحجز."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Stock reserved on Branch. Wait for Central confirmation before collecting payment."
+msgstr "تم حجز المخزون في الفرع. انتظر تأكيد النظام المركزي قبل تحصيل الدفع."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Using Branch stock. You can collect payment while Central is offline."
+msgstr "يُستخدم مخزون الفرع. يمكنك تحصيل الدفع أثناء انقطاع الاتصال بالنظام المركزي."
+
+#. module: ab_sales
 #. odoo-python
 #: code:addons/ab_sales/models/ab_sales_return_header.py:0
 #: code:addons/ab_sales/models/ab_sales_return_router.py:0

@@ -6,6 +6,7 @@ import {Component, onMounted, onWillStart, onWillUnmount, useEffect, useExternal
 import {Dialog} from "@web/core/dialog/dialog";
 import {ConfirmationDialog} from "@web/core/confirmation_dialog/confirmation_dialog";
 import {useService} from "@web/core/utils/hooks";
+import {ConnectionLostError} from "@web/core/network/rpc";
 import {session} from "@web/session";
 import {user} from "@web/core/user";
 import {ABMany2one} from "@ab_widgets/ab_many2one";
@@ -14,7 +15,6 @@ import {AbSalesPosBarcodeLinkDialog} from "./pos_barcode_link";
 import {refreshPosBalances} from "./pos_balance_refresh";
 import {StoreTotalsDialog} from "./store_totals_dialog";
 import {PurchaseReceiptTag} from "./purchase_receipt_dialog";
-import {ShortageTag} from "./shortage_dialog";
 
 const CACHE_PREFIX = "ab_sales_pos_cache_v1";
 const DEFAULT_QTY = "1";
@@ -29,6 +29,7 @@ const POS_UI_SETTINGS_PREFIX = "ab_sales_pos_ui_settings_v1";
 const POS_PRODUCT_COL_DEFAULT = 30;
 const POS_PRODUCT_COL_MIN = 20;
 const POS_PRODUCT_COL_MAX = 80;
+const STORE_STATUS_INTERVAL_MS = 45000;
 
 const getViewportRect = () => {
     if (typeof window === "undefined") {
@@ -574,7 +575,6 @@ class AbSalesPosCustomerLookupDialog extends Component {
             message: "",
             loading: false,
             errors: {},
-            pendingBconnect: false,
         });
 
         this.phoneRef = useRef("customerPhone");
@@ -615,9 +615,6 @@ class AbSalesPosCustomerLookupDialog extends Component {
         }
         if (this.state.errors.branch) {
             this.state.errors = {...this.state.errors, branch: false};
-        }
-        if (value && value.id && this.state.pendingBconnect && this.state.phone && !this.state.loading) {
-            this.search();
         }
     }
 
@@ -679,7 +676,6 @@ class AbSalesPosCustomerLookupDialog extends Component {
         this.state.loading = true;
         this.state.errors = {};
         this.state.message = "";
-        this.state.pendingBconnect = false;
         try {
             const result = await this.orm.call("ab_sales_pos_api", "pos_customer_lookup", [], {
                 phone,
@@ -690,12 +686,6 @@ class AbSalesPosCustomerLookupDialog extends Component {
                 this.state.mode = "found";
                 this.state.name = result.customer.name || "";
                 this.state.address = result.customer.address || "";
-            } else if (result?.status === "need_store") {
-                this.state.mode = "search";
-                this.state.customer = null;
-                this.state.message = result?.message || "Select a branch to search BConnect.";
-                this.state.errors = {branch: true};
-                this.state.pendingBconnect = true;
             } else if (result?.status === "not_found") {
                 this.state.mode = "create";
                 this.state.customer = null;
@@ -756,9 +746,7 @@ class AbSalesPosCustomerLookupDialog extends Component {
             if (result?.customer) {
                 this.state.customer = result.customer;
                 this.state.mode = "found";
-                this.state.message = result?.status === "created"
-                    ? "Customer created in BConnect."
-                    : "Customer already exists in BConnect.";
+                this.state.message = "";
             } else {
                 this.state.message = result?.message || "Customer creation failed.";
             }
@@ -914,7 +902,7 @@ class AbSalesPosAllInvoicesDialog extends Component {
 class AbSalesPosAction extends Component {
     static template = "ab_sales.PosAction";
     static components = {
-        PurchaseReceiptTag, ShortageTag,
+        PurchaseReceiptTag,
         Dialog,
         ABMany2one,
         AbSalesPosSubmitDialog,
@@ -986,8 +974,7 @@ class AbSalesPosAction extends Component {
             customerQuery: "",
             customerInsights: null,
             loadingCustomerInsights: false,
-            storeOnline: null,
-            showStoreDetails: false,
+            storeConnection: null,
             showCustomerDetails: false,
             showBillDetails: false,
             sidebarCollapsed: true,
@@ -1024,6 +1011,7 @@ class AbSalesPosAction extends Component {
         this._linePosBalanceRequestId = 0;
         this._linePosBalanceTimer = null;
         this._storeStatusRequestId = 0;
+        this._storeStatusTimer = null;
         this._viewportCheckTimer = null;
         this._lastViewport = {width: 0, height: 0, ratio: 1};
         this._cacheSaveTimer = null;
@@ -1065,7 +1053,6 @@ class AbSalesPosAction extends Component {
         this._openDuplicateTokenDialog = this._openDuplicateTokenDialog.bind(this);
         this._submitBillInternal = this._submitBillInternal.bind(this);
         this._buildSubmitHeader = this._buildSubmitHeader.bind(this);
-        this.toggleStoreDetails = this.toggleStoreDetails.bind(this);
         this.toggleCustomerDetails = this.toggleCustomerDetails.bind(this);
         this.toggleBillDetails = this.toggleBillDetails.bind(this);
         this.toggleSidebar = this.toggleSidebar.bind(this);
@@ -1177,8 +1164,16 @@ class AbSalesPosAction extends Component {
         useExternalListener(window, "focus", () => {
             this.retryDraftBackup();
             this.refreshSubmissionStates();
+            this.refreshStoreStatus(this.currentBill?.header?.store_id);
         });
-        useExternalListener(window, "online", () => this.retryDraftBackup());
+        useExternalListener(window, "online", () => {
+            this.retryDraftBackup();
+            this.refreshStoreStatus(this.currentBill?.header?.store_id);
+        });
+        useExternalListener(window, "offline", () => {
+            this._storeStatusRequestId += 1;
+            this.state.storeConnection = {branch: "disconnected", central: "unknown"};
+        });
         useExternalListener(window, "storage", (ev) => {
             if (ev.key === `${this._localCacheKey()}_removed`) {
                 try {
@@ -1236,6 +1231,9 @@ class AbSalesPosAction extends Component {
             this._syncInputsForBill(this.currentBill);
             this.refreshPromotions(this.currentBill);
             this.refreshStoreStatus(this.currentBill?.header?.store_id);
+            this._storeStatusTimer = setInterval(() => {
+                if (!document.hidden) this.refreshStoreStatus(this.currentBill?.header?.store_id);
+            }, STORE_STATUS_INTERVAL_MS);
             this.refreshCustomerInsights(this.currentBill);
             this.searchProducts((this.state.productQuery || "").trim());
             this._syncWindowToViewport();
@@ -1265,6 +1263,8 @@ class AbSalesPosAction extends Component {
 
         onWillUnmount(() => {
             this._balanceRefreshUnmounted = true;
+            clearInterval(this._storeStatusTimer);
+            this._storeStatusRequestId += 1;
             if (this._viewportCheckTimer) {
                 clearInterval(this._viewportCheckTimer);
                 this._viewportCheckTimer = null;
@@ -1509,7 +1509,7 @@ class AbSalesPosAction extends Component {
 
     draftSlotState(bill) {
         if (!bill) return "empty";
-        const defaults = new Set(["store_id", "store_name", "store_code", "store_ip", "pos_client_token",
+        const defaults = new Set(["store_id", "store_name", "store_code", "pos_client_token",
             "customer_mode",
             "contract_total_invoice_discount_source", "delivery_ui_version"]);
         const hasData = bill.lines?.length || bill.promo?.applied_id || bill.promo?.selected_id ||
@@ -1592,7 +1592,7 @@ class AbSalesPosAction extends Component {
                 const token = generatePosToken(user.userId, bill.header.store_id);
                 const replacement = this._normalizeBill({id: token, header: {
                     store_id: bill.header.store_id, store_name: bill.header.store_name,
-                    store_code: bill.header.store_code, store_ip: bill.header.store_ip, pos_client_token: token},
+                    store_code: bill.header.store_code, pos_client_token: token},
                     lines: [], submission_status: "draft", slot_number: bill.slot_number || bill.previous_slot_number});
                 this.state.bills.splice(this.state.bills.indexOf(bill), 1, replacement);
                 if (this.state.selectedId === oldId) this.state.selectedId = token;
@@ -1963,7 +1963,7 @@ class AbSalesPosAction extends Component {
         const allowedCodes = settings.allowed_store_codes || [];
         const defaultCode = (settings.default_store_code || "").trim();
         const domain = [["allow_sale", "=", true], ["id", "in", settings.available_store_ids || []]];
-        const stores = await this.orm.searchRead("ab_store", domain, ["name", "code", "ip1"]);
+        const stores = await this.orm.searchRead("ab_store", domain, ["name", "code"]);
         this.state.stores = stores || [];
         this.state.allowedStoreCodes = allowedCodes;
         const byId = {};
@@ -2284,7 +2284,6 @@ class AbSalesPosAction extends Component {
                 store_id: store.id,
                 store_name: store.name,
                 store_code: store.code,
-                store_ip: store.ip1,
                 description: "",
                 customer_id: null,
                 customer_name: "",
@@ -2355,6 +2354,7 @@ class AbSalesPosAction extends Component {
     _normalizeBill(bill) {
         const normalized = bill || {};
         normalized.header = normalized.header || {};
+        delete normalized.header.store_ip; // Older drafts may still contain the retired Details value.
         normalized.lines = Array.isArray(normalized.lines) ? normalized.lines : [];
         normalized.promo = this._normalizePromo(normalized.promo);
         normalized.header.customer_mode = normalized.header.customer_mode || "current";
@@ -2524,7 +2524,6 @@ class AbSalesPosAction extends Component {
         this._posBalanceRequestId += 1;
         this._linePosBalanceRequestId += 1;
         this._storeStatusRequestId += 1;
-        this.state.showStoreDetails = false;
         this.state.showCustomerDetails = false;
         this.state.showBillDetails = false;
         this.state.bills = this.state.bills.filter((bill) => !ids.has(bill.id));
@@ -2851,13 +2850,11 @@ class AbSalesPosAction extends Component {
             bill.header.store_id = null;
             bill.header.store_name = "";
             bill.header.store_code = "";
-            bill.header.store_ip = "";
         } else {
             const store = this.state.storeById[value.id];
             bill.header.store_id = value.id;
             bill.header.store_name = store?.name || value.display_name || "";
             bill.header.store_code = store?.code || "";
-            bill.header.store_ip = store?.ip1 || "";
         }
         // Search cards belong to the previous branch until a new search returns.
         this._productSearchRequestId += 1;
@@ -2937,10 +2934,6 @@ class AbSalesPosAction extends Component {
         this.persistCache();
         this.refreshCustomerInsights(bill);
         this.searchProducts((this.state.productQuery || "").trim());
-    }
-
-    toggleStoreDetails() {
-        this.state.showStoreDetails = !this.state.showStoreDetails;
     }
 
     toggleCustomerDetails() {
@@ -3336,26 +3329,58 @@ class AbSalesPosAction extends Component {
         }
     }
 
+    get storeConnectionBadge() {
+        const status = this.state.storeConnection;
+        if (!status) {
+            return {label: _t("Checking Central…"), css: "text-bg-secondary"};
+        }
+        if (status.branch === "disconnected") {
+            return {label: _t("Branch disconnected · Central unknown"), css: "text-bg-danger"};
+        }
+        if (status.central === "online") {
+            return status.ledger_enabled
+                ? {label: _t("Central online"), css: "text-bg-success"}
+                : {label: _t("Central online · stock setup required"), css: "text-bg-warning"};
+        }
+        if (status.central === "offline") {
+            return status.offline_sales
+                ? {label: _t("Central offline · offline selling enabled"), css: "text-bg-warning"}
+                : {label: _t("Central offline"), css: "text-bg-danger"};
+        }
+        if (status.central === "denied") {
+            return {label: _t("Central access denied"), css: "text-bg-danger"};
+        }
+        return {label: _t("Central status unavailable"), css: "text-bg-warning"};
+    }
+
     refreshStoreStatus(storeId) {
+        const requestId = ++this._storeStatusRequestId;
+        if (this._storeStatusStoreId !== storeId) {
+            this.state.storeConnection = null;
+            this._storeStatusStoreId = storeId;
+        }
         if (!storeId) {
-            this.state.storeOnline = null;
             return;
         }
-        const requestId = ++this._storeStatusRequestId;
-        this.state.storeOnline = null;
+        if (navigator.onLine === false) {
+            this.state.storeConnection = {branch: "disconnected", central: "unknown"};
+            return;
+        }
         this.orm
-            .call("ab_sales_ui_api", "pos_store_status", [], {store_id: storeId})
+            .call("ab_sales_ui_api", "pos_store_connection_status", [], {store_id: storeId})
             .then((status) => {
                 if (requestId !== this._storeStatusRequestId) {
                     return;
                 }
-                this.state.storeOnline = !!status;
+                this.state.storeConnection = status;
             })
-            .catch(() => {
+            .catch((error) => {
                 if (requestId !== this._storeStatusRequestId) {
                     return;
                 }
-                this.state.storeOnline = false;
+                this.state.storeConnection = error instanceof ConnectionLostError
+                    ? {branch: "disconnected", central: "unknown"}
+                    : {branch: "connected", central: "unavailable"};
             });
     }
 
@@ -4565,7 +4590,7 @@ class AbSalesPosAction extends Component {
 
     _draftDiscardCandidate(bill) {
         return !!bill && !bill.submission_checking && !bill.submission_in_progress && !bill.lines.length && !bill.eplus_serial &&
-            ["draft", "prepending", "rejected", "unknown"].includes(bill.submission_status || "draft") &&
+            ["draft", "prepending", "rejected"].includes(bill.submission_status || "draft") &&
             (!bill.submission_payload || (Array.isArray(bill.submission_payload.lines) &&
                 !bill.submission_payload.lines.length)) &&
             !!bill.header?.pos_client_token && !!bill.header?.store_id;
@@ -4797,9 +4822,21 @@ class AbSalesPosAction extends Component {
             }
             this._applySubmissionState(bill, result || {});
             if (["pending", "saved"].includes(bill.submission_status)) {
-                this.notification.add(bill.eplus_serial ? _t("Submitted invoice #%s", bill.eplus_serial)
-                    : _t("Bill submitted."), {type: "success"});
+                if (result?.stock_sync_state === "attention") {
+                    this._notifySubmissionError(_t("Stock was reserved on Branch, but Central did not confirm it."),
+                        _t("Needs attention"), "warning");
+                } else if (result?.stock_sync_state === "queued") {
+                    this.notification.add(result.can_settle_offline
+                        ? _t("Using Branch stock. You can collect payment while Central is offline.")
+                        : _t("Stock reserved on Branch. Wait for Central confirmation before collecting payment."),
+                    {type: "warning"});
+                } else {
+                    this.notification.add(bill.eplus_serial ? _t("Submitted invoice #%s", bill.eplus_serial)
+                        : _t("Bill submitted."), {type: "success"});
+                }
                 await this.removeBill(bill.id, true);
+                this.searchProducts((this.state.productQuery || "").trim());
+                this.scheduleLinePosBalanceRefresh(this.currentBill);
             } else if (bill.submission_message) {
                 this._notifySubmissionError(bill.submission_message,
                     bill.submission_status === "unknown" ? _t("Unknown") : _t("Submit failed"),

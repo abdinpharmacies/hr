@@ -1,5 +1,10 @@
 # Branch API
 
+On `branch19`, external sales posting is retired. Inspect `get_capabilities`
+for the read-only methods available here. New branch sales and returns must
+use the Odoo stock workflow in `ab_sales`. The older v1 contract below is
+retained as a reference for integration history.
+
 Version **1** uses native bearer API keys and existing
 `/json/2/ab_branch_api/<method>` URLs. Every request requires a positive JSON
 integer `db_serial` matching server configuration and exactly one active replica.

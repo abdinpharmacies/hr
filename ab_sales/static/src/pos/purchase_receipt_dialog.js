@@ -229,6 +229,7 @@ export class PurchaseReceiptDialog extends Component {
             const message = {
                 received: _t("Receipt approved."),
                 already_received: _t("This receipt has already been approved."),
+                queued: _t("Receipt queued for Central confirmation."),
                 changed: _t("The invoice changed. Review the updated lines before approving."),
                 unavailable: _t("This receipt is no longer pending."),
             }[state];

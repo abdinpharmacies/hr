@@ -8,22 +8,19 @@
                 <form string="ab_sales_header_form" create="0" duplicate="0">
                     <header>
                         <button name="action_retry" type="object" string="Retry" class="btn-primary"
-                                invisible="status not in ('prepending', 'unknown', 'rejected')"/>
+                                invisible="not pos_client_token or eplus_serial or status not in ('prepending', 'rejected')"/>
                         <field name="submission_phase" invisible="True"/>
                         <field name="status" widget="statusbar" statusbar_visible="prepending,pending,saved"/>
                         <field name="sync_state" widget="badge" invisible="not sync_state"/>
+                        <field name="sales_stock_sale" invisible="1"/>
                         <button name="action_open_sales_return"
                                 type="object"
                                 string="Return"
                                 class="btn-danger"
-                                invisible="status not in ('saved', 'pending') or not eplus_serial"/>
+                                invisible="status != 'saved' or not sales_stock_sale"/>
                         <button name="action_open_add_products" type="object" string="Add Products"
                                 class="btn-secondary" data-hotkey="f2"
                                 invisible="status in ('saved', 'pending', 'unknown') or submission_phase != 'idle'"/>
-                        <span class="badge text-bg-success ms-2"
-                              invisible="not store_id or store_server_online == False">Connected</span>
-                        <span class="badge text-bg-danger ms-2"
-                              invisible="not store_id or store_server_online == True">Offline</span>
                     </header>
                     <sheet>
                         <div class="alert alert-warning" role="status" invisible="status != 'unknown'">
@@ -82,8 +79,6 @@
                                 <field name="eplus_serial"/>
                                 <field name="pos_client_token" readonly="1"/>
                                 <field name="store_code"/>
-                                <field name="store_ip"/>
-                                <field name="store_server_online" invisible="True"/>
                                 <field name="description" placeholder="Write your feedback here"
                                        readonly="status in ('saved', 'pending', 'unknown') or submission_phase != 'idle'"/>
 
@@ -162,7 +157,7 @@
                                     </list>
                                 </field>
                             </page>
-                            <page string="Returns" invisible="not eplus_serial">
+                            <page string="Returns" invisible="not notice_header_ids">
                                 <field name="notice_header_ids" readonly="1"
                                        context="{'default_store_id': store_id, 'default_origin_header_id': id}">
                                     <list create="0" delete="0">

@@ -5,108 +5,62 @@ from odoo.exceptions import AccessError, ValidationError
 class NativeCashier(models.TransientModel):
     _inherit = 'ab_sales_cashier_api'
 
-    @api.model
-    def save_pending_invoice(self, invoice_id, request_id=None, store_id=None, wallet_id=None, document_type='sale', session_token=False):
-        return super(NativeCashier, self.with_context(native_cashier_session_token=session_token)).save_pending_invoice(
-            invoice_id, request_id=request_id, store_id=store_id, wallet_id=wallet_id,
-            document_type=document_type, session_token=session_token)
+    def _stock_cashier_scope(self, store):
+        self._require_cashier_access()
+        return self.env['ab_sales_inventory']._sales_stock_scope(store)
+
+    def _stock_cashier_session(self, store, token):
+        self._stock_cashier_scope(store)
+        session, _permissions = self.env['ab_sales_pos_api']._branch_stock_employee(
+            store.id, token, 'allow_cashier_screen')
+        return session
 
     @api.model
     def _resolve_cashier_context(self, session_token=False, store_id=None, require_connection=False):
-        session, profile, store = super()._resolve_cashier_context(session_token=session_token,
-            store_id=store_id, require_connection=require_connection)
-        if store and self.env['ab_sales_backend']._is_native(store.id):
-            self.env['ab_sales_backend']._check_employee_session(store, 'allow_cashier_screen', token=session_token)
+        session, profile, store = super()._resolve_cashier_context(
+            session_token=session_token, store_id=store_id, require_connection=require_connection)
+        self._stock_cashier_session(store, session_token)
         return session, profile, store
 
     @api.model
-    def _coerce_store(self, store_id=None, required=False, require_connection=False, profile=False):
-        store = super()._coerce_store(store_id=store_id, required=required,
-                                     require_connection=False, profile=profile)
-        if store and self.env['ab_sales_backend']._is_native(store.id):
-            self.env['ab_sales_backend']._check_store(store.id, cashier=True)
-            return store
-        return super()._coerce_store(store_id=store_id, required=required,
-                                    require_connection=require_connection, profile=profile)
-
-    @api.model
     def _fetch_pending_sale_headers_from_odoo(self, store, limit):
-        if self.env['ab_sales_backend']._is_native(store.id):
-            self.env['ab_sales_backend']._check_store(store.id, cashier=True)
-            return self.env['ab_sales_header'].search([('store_id', '=', store.id),
-                ('native_submitted', '=', True), ('status', '=', 'pending')], order='id desc', limit=int(limit))
-        return super()._fetch_pending_sale_headers_from_odoo(store, limit)
+        self._stock_cashier_scope(store)
+        return self.env['ab_sales_header'].search(
+            fields.Domain('store_id', '=', store.id) & fields.Domain('sales_stock_sale', '=', True)
+            & self._settleable_sales_domain(store), order='id desc', limit=int(limit))
+
+    def _settleable_sales_domain(self, store):
+        sync_domain = fields.Domain('sync_state', '=', 'received')
+        if store.sudo().sales_ledger_offline:
+            sync_domain |= fields.Domain('sales_offline_waiting', '=', True)
+        return fields.Domain('status', '=', 'pending') & sync_domain
 
     @api.model
     def _pending_sales_source_odoo(self, store, limit):
-        if self.env['ab_sales_backend']._is_native(store.id):
-            headers = self._fetch_pending_sale_headers_from_odoo(store, limit)
-            return [self._pending_sale_header_payload_from_odoo(header) for header in headers]
-        return super()._pending_sales_source_odoo(store, limit)
-
-    @api.model
-    def _pending_sale_header_payload_from_odoo(self, header):
-        result = super()._pending_sale_header_payload_from_odoo(header)
-        if header.native_backend:
-            result.update(id=header.id, invoice_number='N-%s' % header.id,
-                          total_amount=header.native_totals['total_bill_net'],
-                          total_net_amount=header.native_totals['total_bill_net'],
-                          total_price=header.native_totals['total_bill'])
-        return result
-
-    @api.model
-    def _sale_snapshot_source_odoo(self, store, invoice_id):
-        result = super()._sale_snapshot_source_odoo(store, invoice_id)
-        if result and self.env['ab_sales_backend']._is_native(store.id):
-            header = self._get_cashier_sale_header_from_odoo(store, invoice_id)
-            result['total_amount'] = header.native_totals['total_bill_net']
-        return result
-
-    @api.model
-    def _pending_sales_source_bconnect(self, store, limit, excluded_invoice_ids=None):
-        if self.env['ab_sales_backend']._is_native(store.id):
-            return []
-        return super()._pending_sales_source_bconnect(store, limit, excluded_invoice_ids)
-
-    @api.model
-    def _sale_snapshot_source_bconnect(self, store, invoice_id):
-        if self.env['ab_sales_backend']._is_native(store.id):
-            return {}
-        return super()._sale_snapshot_source_bconnect(store, invoice_id)
+        return [self._pending_sale_header_payload_from_odoo(header)
+                for header in self._fetch_pending_sale_headers_from_odoo(store, limit)]
 
     @api.model
     def _get_cashier_sale_header_from_odoo(self, store, invoice_id, pending_only=False):
-        if self.env['ab_sales_backend']._is_native(store.id):
-            self.env['ab_sales_backend']._check_store(store.id, cashier=True)
-            domain = [('id', '=', int(invoice_id)), ('store_id', '=', store.id), ('native_submitted', '=', True)]
-            if pending_only:
-                domain.append(('status', '=', 'pending'))
-            return self.env['ab_sales_header'].search(domain, limit=1)
-        return super()._get_cashier_sale_header_from_odoo(store, invoice_id, pending_only)
+        self._stock_cashier_scope(store)
+        domain = (fields.Domain('id', '=', int(invoice_id)) & fields.Domain('store_id', '=', store.id)
+                  & fields.Domain('sales_stock_sale', '=', True))
+        if pending_only:
+            domain &= self._settleable_sales_domain(store)
+        return self.env['ab_sales_header'].search(domain, limit=1)
 
     @api.model
     def _get_cashier_sale_header_for_print(self, store, invoice_id):
-        if store and self.env['ab_sales_backend']._is_native(store.id):
-            return self._get_cashier_sale_header_from_odoo(store, invoice_id)
-        return super()._get_cashier_sale_header_for_print(store, invoice_id)
-
-    @api.model
-    def _matched_return_domain(self, store):
-        if self.env['ab_sales_backend']._is_native(store.id):
-            self.env['ab_sales_backend']._check_store(store.id, cashier=True)
-        return super()._matched_return_domain(store)
+        return self._get_cashier_sale_header_from_odoo(store, invoice_id)
 
     @api.model
     def _fetch_pending_return_headers_from_odoo(self, store, limit):
-        if not self.env['ab_sales_backend']._is_native(store.id):
-            return super()._fetch_pending_return_headers_from_odoo(store, limit)
-        self.env['ab_sales_backend']._check_store(store.id, cashier=True)
+        self._stock_cashier_scope(store)
         originals = self.env['ab_sales_header']._search(
-            fields.Domain('store_id', '=', store.id) & fields.Domain('native_backend', '=', True)
-            & fields.Domain('native_posted', '=', True) & fields.Domain('native_submitted', '=', True)
+            fields.Domain('store_id', '=', store.id) & fields.Domain('sales_stock_sale', '=', True)
             & fields.Domain('status', '=', 'saved'))
         domain = (fields.Domain('store_id', '=', store.id) & fields.Domain('status', '=', 'pending')
-                  & fields.Domain('native_backend', '=', True) & fields.Domain('native_posted', '=', True)
+                  & fields.Domain('sales_stock_return', '=', True) & fields.Domain('sync_state', '=', 'received')
                   & fields.Domain('origin_header_id', 'in', originals))
         return self.env['ab_sales_return_header'].search(domain, order='create_date desc, id desc', limit=int(limit))
 
@@ -115,66 +69,21 @@ class NativeCashier(models.TransientModel):
         record = self._get_cashier_return_header(store, return_id)
         if not record:
             raise ValidationError(_('Return not found for this store.'))
-        if not record.native_backend:
-            raise ValidationError(_('This historical return cannot be refunded through the cashier journal.'))
-        if not record.native_posted:
+        if record.status != 'saved' and record.sync_state != 'received':
             raise ValidationError(_('Post the inventory return before issuing its refund.'))
         original = record._origin_sale()
-        if not (original.native_backend and original.native_submitted and original.native_posted and original.status == 'saved'):
+        if not (original.sales_stock_sale and original.status == 'saved'):
             raise ValidationError(_('The original invoice must be settled before issuing a refund.'))
         return record
 
     @api.model
     def _get_cashier_return_header(self, store, return_id, pending_only=False):
-        if self.env['ab_sales_backend']._is_native(store.id):
-            domain = self._matched_return_domain(store) & fields.Domain('id', '=', int(return_id))
-            if pending_only:
-                domain &= fields.Domain('status', '=', 'pending')
-            return self.env['ab_sales_return_header'].search(domain, limit=1)
-        return super()._get_cashier_return_header(store, return_id, pending_only)
-
-    @api.model
-    def _pending_return_header_payload_from_odoo(self, return_header):
-        result = super()._pending_return_header_payload_from_odoo(return_header)
-        if return_header.native_backend:
-            result['total_amount'] = return_header.native_refund if return_header.native_posted else return_header._native_refund_amount()
-            result['invoice_number'] = 'N-%s' % return_header.origin_header_id
-        return result
-
-    @api.model
-    def _fetch_store_wallets_from_bconnect(self, store):
-        if self.env['ab_sales_backend']._is_native(store.id):
-            self.env['ab_sales_backend']._check_store(store.id, cashier=True)
-            return []  # Native cashiers use cashier_wallet_options and split allocations.
-        return super()._fetch_store_wallets_from_bconnect(store)
-
-    @api.model
-    def _save_pending_invoice_in_bconnect(self, store, invoice_id, wallet_id, session=False):
-        if not self.env['ab_sales_backend']._is_native(store.id):
-            return super()._save_pending_invoice_in_bconnect(store, invoice_id, wallet_id, session=session)
-        self.env['ab_sales_backend']._check_store(store.id, cashier=True)
-        header = self._get_cashier_sale_header_from_odoo(store, invoice_id)
-        if not header:
-            return 'not_found', '', 0.0
-        with self.env.cr.savepoint():
-            payment_id, created = self.env['ab_sales_cashier_header']._settle(header)
-        return ('saved' if created else 'already_saved'), 'saved', header.native_totals['total_bill_net']
-
-    @api.model
-    def _save_pending_return_in_odoo(self, store, return_id):
-        if not self.env['ab_sales_backend']._is_native(store.id):
-            return super()._save_pending_return_in_odoo(store, return_id)
-        self.env['ab_sales_backend']._check_store(store.id, cashier=True)
-        header = self._journal_refund_header(store, return_id)
-        with self.env.cr.savepoint():
-            payment_id, created = self.env['ab_sales_cashier_header']._settle(header._origin_sale(), header)
-        return ('saved' if created else 'already_saved'), 'saved', header.native_refund
-
-    @api.model
-    def _sync_odoo_header_status(self, store, invoice_id):
-        if self.env['ab_sales_backend']._is_native(store.id):
-            return
-        return super()._sync_odoo_header_status(store, invoice_id)
+        self._stock_cashier_scope(store)
+        domain = (fields.Domain('store_id', '=', store.id) & fields.Domain('id', '=', int(return_id))
+                  & fields.Domain('sales_stock_return', '=', True))
+        if pending_only:
+            domain &= fields.Domain('status', '=', 'pending') & fields.Domain('sync_state', '=', 'received')
+        return self.env['ab_sales_return_header'].search(domain, limit=1)
 
 
 class NativeCashClose(models.Model):
@@ -198,21 +107,3 @@ class NativeCashClose(models.Model):
 
     def unlink(self):
         raise AccessError(_('Recorded cash counts cannot be deleted.'))
-
-
-class NativeCashCloseWizard(models.TransientModel):
-    _inherit = 'ab_sales_cashier_close_wizard'
-
-    native_cashier_pin = fields.Char(string='Employee PIN', copy=False)
-    native_backend = fields.Boolean(compute='_compute_native_backend')
-
-    @api.depends('store_id')
-    def _compute_native_backend(self):
-        for rec in self:
-            rec.native_backend = self.env['ab_sales_backend']._is_native(rec.store_id.id)
-
-    def action_confirm_close(self):
-        self.ensure_one()
-        if self.env['ab_sales_backend']._is_native(self.store_id.id):
-            raise ValidationError(_('Use online drawer handover for this store.'))
-        return super().action_confirm_close()

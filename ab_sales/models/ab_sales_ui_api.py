@@ -1001,155 +1001,15 @@ for ($i = $startInt; $i -le $endInt; $i++) {
         }
 
     @api.model
-    def _inventory_balance_by_serial(self, product_serials, store_id=None):
-        """
-        Return dict: {product_eplus_serial: balance}
-
-        Prefers store-specific balances when present, otherwise falls back to
-        store_id IS NULL (global) balances.
-        """
-        if not product_serials:
-            return {}
-
-        if "ab_sales_inventory" not in self.env.registry:
-            return {}
-
-        product_serials = [int(s) for s in product_serials if s]
-        if not product_serials:
-            return {}
-
-        store_id = int(store_id) if store_id else None
-
-        if store_id:
-            self.env.cr.execute(
-                """
-                SELECT product_eplus_serial, balance, store_id
-                FROM ab_sales_inventory
-                WHERE product_eplus_serial = ANY (%s)
-                  AND (store_id = %s OR store_id IS NULL)
-                """,
-                (product_serials, store_id),
-            )
-        else:
-            self.env.cr.execute(
-                """
-                SELECT product_eplus_serial, balance, store_id
-                FROM ab_sales_inventory
-                WHERE product_eplus_serial = ANY (%s)
-                  AND store_id IS NULL
-                """,
-                (product_serials,),
-            )
-
-        by_serial_global = {}
-        by_serial_store = {}
-        for serial, balance, inv_store_id in self.env.cr.fetchall():
-            serial = int(serial or 0)
-            if not serial:
-                continue
-            bal = float(balance or 0.0)
-            if inv_store_id:
-                by_serial_store[serial] = max(by_serial_store.get(serial, 0.0), bal)
-            else:
-                by_serial_global[serial] = max(by_serial_global.get(serial, 0.0), bal)
-
-        out = dict(by_serial_global)
-        out.update(by_serial_store)
-        return out
-
-    @api.model
-    def _attach_pos_sync_metadata(self, rows, store_id):
-        metadata = {}
-        if store_id and rows:
-            store = self.env['ab_store'].browse(int(store_id)).exists()
-            store.check_access('read')
-            if store:
-                serials = {int(row.get('eplus_serial') or 0) for row in rows}
-                metadata = self.env['ab_sales_inventory']._branch_sync_metadata(store, serials)
-        for row in rows:
-            cached = metadata.get(int(row.get('eplus_serial') or 0))
-            row['pos_balance_last_sync_at'] = cached['last_sync_at'] if cached else False
-            # The timestamp and balance must describe the same retained row.
-            if cached:
-                row['pos_balance'] = cached['balance']
-        return rows
-
-    @api.model
-    def _inventory_pos_sync_by_serial(self, product_serials, store_id=None):
-        if not store_id or not product_serials:
-            return {}
-        store = self.env['ab_sales_pos_api']._get_store_record(store_id)
-        lines = self.env['ab_sales_inventory'].search(
-            fields.Domain('store_id', '=', store.id)
-            & fields.Domain('product_eplus_serial', 'in', product_serials))
-        return {line.product_eplus_serial: fields.Datetime.to_string(line.last_sync_at)
-                if line.last_sync_at else False for line in lines}
-
-    @api.model
     def _inventory_total_and_pos_balances_by_serial(self, product_serials, store_id=None):
-        """
-        Return tuple:
-          - total_balance_by_serial: sum of store-specific rows
-          - pos_balance_by_serial: selected store balance only (no fallback)
-        """
-        if not product_serials:
+        """Support product suggestions keyed by saved external product references."""
+        serials = [int(value) for value in product_serials if value]
+        if not serials:
             return {}, {}
-
-        if "ab_sales_inventory" not in self.env.registry:
-            return {}, {}
-
-        product_serials = [int(s) for s in product_serials if s]
-        if not product_serials:
-            return {}, {}
-
-        store_id = int(store_id) if store_id else None
-
-        if store_id:
-            self.env.cr.execute(
-                """
-                SELECT product_eplus_serial,
-                       SUM(CASE WHEN store_id = %s THEN balance ELSE 0 END) AS pos_balance,
-                       SUM(balance) AS total_balance
-                FROM ab_sales_inventory
-                WHERE product_eplus_serial = ANY (%s)
-                  AND store_id IS NOT NULL
-                  AND balance != 0
-                GROUP BY product_eplus_serial
-                HAVING SUM(balance) > 0
-                """,
-                (store_id, product_serials),
-            )
-
-            total_balance_by_serial = {}
-            pos_balance_by_serial = {}
-            for serial, pos_balance, total_balance in self.env.cr.fetchall():
-                serial = int(serial or 0)
-                if not serial:
-                    continue
-                pos_val = float(pos_balance or 0.0)
-                total_val = float(total_balance or 0.0)
-                if pos_val > 0:
-                    pos_balance_by_serial[serial] = max(pos_balance_by_serial.get(serial, 0.0), pos_val)
-                if total_val > 0:
-                    total_balance_by_serial[serial] = max(total_balance_by_serial.get(serial, 0.0), total_val)
-            return total_balance_by_serial, pos_balance_by_serial
-
-        # No selected store: return the all-stores aggregate only.
-        self.env.cr.execute(
-            """
-            SELECT product_eplus_serial, SUM(balance) AS balance
-            FROM ab_sales_inventory
-            WHERE product_eplus_serial = ANY (%s)
-              AND store_id IS NOT NULL
-              AND balance != 0
-            GROUP BY product_eplus_serial
-            HAVING SUM(balance) > 0
-            """,
-            (product_serials,),
-        )
-        total_balance_by_serial = {int(serial): float(balance or 0.0) for serial, balance in self.env.cr.fetchall() if
-                                   serial}
-        return total_balance_by_serial, {}
+        products = self.env["ab_product"].search(fields.Domain("eplus_serial", "in", serials))
+        local = products._sales_display_balances(store_id)
+        balances = {product.eplus_serial: local[product.id] for product in products if product.id in local}
+        return balances, balances if store_id else {}
 
     @api.model
     def _store_id_from_header(self, header_id):
@@ -1676,17 +1536,7 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                 row["uom_factor"] = factor
                 row["default_uom_factor"] = factor
 
-        serials = []
-        for row in rows:
-            try:
-                serials.append(int(row.get("eplus_serial") or 0))
-            except Exception:
-                serials.append(0)
-        total_balance_by_serial, pos_balance_by_serial = self._inventory_total_and_pos_balances_by_serial(
-            serials, store_id=store_id
-        )
-
-        sync_by_serial = self._inventory_pos_sync_by_serial(serials, store_id)
+        balances = Product.browse([row['id'] for row in rows])._sales_display_balances(store_id)
         out = []
         seen_row_ids = set()
         for row in rows:
@@ -1696,17 +1546,9 @@ for ($i = $startInt; $i -le $endInt; $i++) {
             if not rid or rid in seen_row_ids:
                 continue
 
-            try:
-                serial = int(row.get("eplus_serial") or 0)
-            except Exception:
-                serial = 0
-            total_balance = float(total_balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
-            pos_balance = float(pos_balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
-            row["balance"] = total_balance
-            row["has_balance"] = bool(total_balance > 0)
-            row["pos_balance"] = pos_balance
-            row["pos_balance_last_sync_at"] = sync_by_serial.get(serial, False)
-            row["has_pos_balance"] = bool(pos_balance > 0)
+            balance = balances.get(rid, 0)
+            row.update(balance=balance, has_balance=balance > 0, pos_balance=balance,
+                       has_pos_balance=balance > 0, pos_balance_last_sync_at=False)
             is_service_match = bool(row.get("is_service"))
 
             if want_balance_only and not row["has_balance"] and not is_service_match:
@@ -1718,7 +1560,7 @@ for ($i = $startInt; $i -le $endInt; $i++) {
             out.append(row)
             if len(out) >= limit:
                 break
-        return self._attach_pos_sync_metadata(out[:limit], store_id)
+        return out[:limit]
 
     @api.model
     def search_products(
@@ -1773,6 +1615,11 @@ for ($i = $startInt; $i -le $endInt; $i++) {
 
         store_id = self._resolve_store_id(header_id=header_id, store_id=store_id)
         customer_phone = self._normalize_phone(customer_phone) or self._customer_phone_from_header(header_id)
+        if not raw_query and (want_balance_only or want_pos_balance_only):
+            available = Product._sales_display_balances(store_id, all_products=True)
+            if not available:
+                return []
+            base_domain.append(("id", "in", list(available)))
 
         def _uom_id_from_val(val):
             if isinstance(val, (list, tuple)):
@@ -1799,85 +1646,8 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                 r["default_uom_factor"] = factor
             return rows
 
-        def _run_search(search_domain, sql_filter=None):
+        def _run_search(search_domain):
             search_domain = self._safe_domain("ab_product", search_domain)
-
-            if item_type == "all" and want_pos_balance_only and store_id and not raw_query:
-                params = [store_id]
-                extra_where = ""
-                if sql_filter:
-                    extra_where = f" AND {sql_filter['where']}"
-                    params.extend(sql_filter["params"])
-                if price_bounds is not None:
-                    lower, upper = price_bounds
-                    lower_operator = ">" if lower == 0 else ">="
-                    extra_where += f" AND p.default_price {lower_operator} %s AND p.default_price < %s"
-                    extra_where += " AND ROUND(p.default_price::numeric, 2) BETWEEN %s AND %s"
-                    params.extend([lower - Decimal("0.005"), upper + Decimal("0.005"), lower, upper])
-                if want_balance_only:
-                    extra_where += " AND g.balance > 0"
-                params.append(limit)
-
-                self.env.cr.execute(
-                    f"""
-                    SELECT
-                        p.id,
-                        i.balance AS pos_balance,
-                        COALESCE(g.balance, 0) AS total_balance
-                    FROM ab_product p
-                    JOIN (
-                        SELECT product_eplus_serial, SUM(balance) AS balance
-                        FROM ab_sales_inventory
-                        WHERE store_id = %s
-                          AND balance > 0
-                        GROUP BY product_eplus_serial
-                    ) i ON i.product_eplus_serial = p.eplus_serial
-                    LEFT JOIN LATERAL (
-                        SELECT SUM(g.balance) AS balance
-                        FROM ab_sales_inventory g
-                        WHERE g.product_eplus_serial = p.eplus_serial
-                          AND g.store_id IS NOT NULL
-                          AND g.balance != 0
-                        HAVING SUM(g.balance) > 0
-                    ) g ON TRUE
-                    WHERE p.active = TRUE
-                      {extra_where}
-                    ORDER BY p.name
-                    LIMIT %s
-                    """,
-                    tuple(params),
-                )
-                rows = self.env.cr.fetchall()
-                if not rows:
-                    return []
-
-                pos_balance_by_product_id = {
-                    int(pid): float(pos_bal or 0.0) for pid, pos_bal, _total_bal in rows if pid
-                }
-                total_balance_by_product_id = {
-                    int(pid): float(total_bal or 0.0) for pid, _pos_bal, total_bal in rows if pid
-                }
-                product_ids = [int(pid) for pid, _pos_bal, _total_bal in rows if pid]
-                products = Product.browse(product_ids).read(fields_list)
-                _attach_uom_factors(products)
-                sync_by_serial = self._inventory_pos_sync_by_serial(
-                    [int(product.get('eplus_serial') or 0) for product in products], store_id)
-                by_id = {p["id"]: p for p in products}
-                out = []
-                for pid in product_ids:
-
-                    row = by_id.get(pid)
-                    if not row:
-                        continue
-                    pos_balance = float(pos_balance_by_product_id.get(pid, 0.0) or 0.0)
-                    total_balance = float(total_balance_by_product_id.get(pid, 0.0) or 0.0)
-                    row["pos_balance"] = pos_balance
-                    row["pos_balance_last_sync_at"] = sync_by_serial.get(int(row.get('eplus_serial') or 0), False)
-                    row["has_pos_balance"] = bool(pos_balance > 0)
-                    row["balance"] = total_balance
-                    row["has_balance"] = bool(total_balance > 0)
-                    out.append(row)
-                return out[:limit]
 
             offset = 0
             out = []
@@ -1888,18 +1658,7 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                     break
 
                 _attach_uom_factors(rows)
-                serials = []
-                for row in rows:
-                    try:
-                        serials.append(int(row.get("eplus_serial") or 0))
-                    except Exception:
-                        serials.append(0)
-
-                total_balance_by_serial, pos_balance_by_serial = self._inventory_total_and_pos_balances_by_serial(
-                    serials, store_id=store_id
-                )
-                sync_by_serial = self._inventory_pos_sync_by_serial(serials, store_id)
-
+                balances = Product.browse([row['id'] for row in rows])._sales_display_balances(store_id)
                 for row in rows:
                     if not self._product_price_matches(row, price_bounds):
                         continue
@@ -1907,19 +1666,9 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                     if not rid or rid in seen_ids:
                         continue
 
-                    serial = 0
-                    try:
-                        serial = int(row.get("eplus_serial") or 0)
-                    except Exception:
-                        serial = 0
-
-                    total_balance = float(total_balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
-                    pos_balance = float(pos_balance_by_serial.get(serial, 0.0) or 0.0) if serial else 0.0
-                    row["balance"] = total_balance
-                    row["has_balance"] = bool(total_balance > 0)
-                    row["pos_balance"] = pos_balance
-                    row["pos_balance_last_sync_at"] = sync_by_serial.get(int(row.get('eplus_serial') or 0), False)
-                    row["has_pos_balance"] = bool(pos_balance > 0)
+                    balance = balances.get(rid, 0)
+                    row.update(balance=balance, has_balance=balance > 0, pos_balance=balance,
+                               has_pos_balance=balance > 0, pos_balance_last_sync_at=False)
                     is_service_match = bool(raw_query and row.get("is_service"))
 
                     if want_balance_only and not row["has_balance"] and not is_service_match:
@@ -1953,15 +1702,15 @@ for ($i = $startInt; $i -le $endInt; $i++) {
                 row["is_top_branch"] = False
                 row["is_pinned"] = pid in pinned_set
                 row["rank_source"] = source_map.get(pid, "")
-            return self._attach_pos_sync_metadata(rows, store_id)
+            return rows
 
         if raw_query:
             code_domain = [("code", "=ilike", query_code)] + base_domain
-            code_results = _run_search(code_domain, sql_filter={"where": "p.code ILIKE %s", "params": [query_code]})
+            code_results = _run_search(code_domain)
             rows = code_results
             if not rows:
                 name_domain = [("name", "=ilike", query_like)] + base_domain
-                rows = _run_search(name_domain, sql_filter={"where": "p.name ILIKE %s", "params": [query_like]})
+                rows = _run_search(name_domain)
             if len(rows) < 5:
                 barcode_rows = self._search_products_by_partial_barcode(
                     barcode_query=raw_query,
@@ -2033,10 +1782,7 @@ for ($i = $startInt; $i -le $endInt; $i++) {
             )
             blended_ids, source_map = self._blend_customer_product_ids(frequent_ids, recent_ids, limit)
             if blended_ids:
-                blended_rows = _run_search(
-                    [("id", "in", blended_ids)] + base_domain,
-                    sql_filter={"where": "p.id = ANY(%s)", "params": [blended_ids]},
-                )
+                blended_rows = _run_search([("id", "in", blended_ids)] + base_domain)
                 by_id = {int(row["id"]): row for row in blended_rows if row.get("id")}
                 ordered = [by_id[pid] for pid in blended_ids if pid in by_id]
                 return _annotate(ordered, source_map=source_map)[:limit]

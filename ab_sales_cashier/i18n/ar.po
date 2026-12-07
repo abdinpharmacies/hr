@@ -399,6 +399,18 @@ msgstr "تم حفظ الفاتورة بنجاح."
 
 #. module: ab_sales_cashier
 #. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.js:0
+msgid "Payment or refund recorded on Branch. Central confirmation needs attention."
+msgstr "تم تسجيل الدفع أو الاسترداد في الفرع. تأكيد النظام المركزي يتطلب المراجعة."
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.js:0
+msgid "Payment or refund recorded on Branch. Waiting for Central confirmation."
+msgstr "تم تسجيل الدفع أو الاسترداد في الفرع. بانتظار تأكيد النظام المركزي."
+
+#. module: ab_sales_cashier
+#. odoo-javascript
 #: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
 msgid "Item"
 msgstr "الصنف"

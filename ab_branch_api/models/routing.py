@@ -1,4 +1,4 @@
-"""Authenticated transport scope; backend session lifetime belongs to ab_sales."""
+"""Authenticated, read-only transport for Odoo records."""
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import wraps
@@ -8,6 +8,9 @@ from odoo.exceptions import AccessError, UserError
 _request = ContextVar('ab_branch_api_request', default=None)
 STORE_UNSET = object()
 _STORE_OPTIONAL = {'get_capabilities', 'get_connection_status', 'search_products'}
+_ODOO_READ_METHODS = _STORE_OPTIONAL | {
+    'get_operation_status', 'search_bills', 'get_bill_details', 'render_bill_print',
+}
 
 @dataclass
 class ApiRequest:
@@ -37,6 +40,8 @@ def api_request(method):
     @wraps(method)
     def wrapped(self, db_serial, *args, store_eplus_serial=STORE_UNSET, **kwargs):
         replica = self._authenticate_replica(db_serial)
+        if method.__name__ not in _ODOO_READ_METHODS:
+            raise UserError(_('This operation is not available on branches using Odoo sales stock.'))
         store = self._resolve_store(replica, store_eplus_serial, required=method.__name__ not in _STORE_OPTIONAL)
         previous = current_request(self)
         if previous:
@@ -46,8 +51,7 @@ def api_request(method):
         scope = ApiRequest(self.env.cr.dbname, self.env.uid, store.id)
         token = _request.set(scope)
         try:
-            with self.env['ab_sales_pos_api']._backend_request(store):
-                return method(self, db_serial, *args, store_eplus_serial=store_eplus_serial, **kwargs)
+            return method(self, db_serial, *args, store_eplus_serial=store_eplus_serial, **kwargs)
         finally:
             try:
                 for lock in scope.operation_locks:
