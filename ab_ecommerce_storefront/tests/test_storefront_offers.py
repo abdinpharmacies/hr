@@ -1564,6 +1564,64 @@ class TestStorefrontOffers(TransactionCase):
 
 @tagged("post_install", "-at_install")
 class TestOfferProductReasonsHTTP(HttpCase):
+    def test_product_reason_column_reports_publication_stock_failures(self):
+        self.env["res.lang"]._activate_lang("ar_001")
+        view = self.env.ref("ab_ecommerce_storefront.storefront_offer_form")
+        view.arch_db = view.arch_db.replace('<widget name="ab_storefront_offer_card_preview" colspan="2"/>', "")
+        website = self.env.ref("website.default_website")
+        warehouse = self.env["stock.warehouse"].search([("company_id", "=", website.company_id.id)], limit=1)
+        website.warehouse_id = warehouse
+        user = new_test_user(
+            self.env, login="stock_reason_manager", lang="ar_001",
+            groups="sales_team.group_sale_manager,ab_store.ab_login_from_anywhere",
+            company_id=website.company_id.id,
+        )
+        products = self.env["product.product"].create([
+            {"name": name, "is_storable": True, "list_price": 100, "company_id": website.company_id.id}
+            for name in ("Stock primary", "Stock available", "Stock unavailable")
+        ])
+        self.env["stock.quant"].with_context(inventory_mode=True).create([
+            {"product_id": product.id, "location_id": warehouse.lot_stock_id.id, "inventory_quantity": 1}
+            for product in products[:2]
+        ]).action_apply_inventory()
+        offer = self.env["ab_storefront_offer"].create({
+            "name": "Stock browser draft", "website_id": website.id, "offer_type": "sheet", "active": False,
+            "product_id": products[0].id, "second_product_ids": [Command.set(products[1:].ids)],
+            "sheet_group_qty": 3,
+        })
+        action = self.env.ref("ab_ecommerce_storefront.storefront_offer_action")
+        self.browser_js(f"/odoo/action-{action.id}/{offer.id}", """
+            (async () => {
+                const rows = () => Array.from(document.querySelectorAll(
+                    '.o_field_widget[name="second_product_ids"] tr.o_data_row'));
+                const row = name => rows().find(item => item.textContent.includes(name));
+                const reason = name => row(name)?.querySelector('td[name="id"]')?.textContent.trim();
+                const wait = async (check, message) => {
+                    for (let attempt = 0; attempt < 150; attempt++) {
+                        if (check()) return;
+                        await new Promise(resolve => setTimeout(resolve, 100));
+                    }
+                    throw new Error(message + ': ' + rows().map(item => item.textContent).join(' / '));
+                };
+                await wait(() => reason('Stock unavailable')?.includes('لا يوجد مخزون متاح لهذا الصنف')
+                    && reason('Stock available')?.includes('مؤهل لهذا العرض'),
+                    'The column did not match the publication stock rejection');
+                row('Stock unavailable').querySelector('button[name="delete"]').click();
+                await wait(() => reason('Stock available')?.includes('المخزون المتاح أقل'),
+                    'The qualifying group shortage was not shown after removing the empty product');
+                const input = document.querySelector('.o_field_widget[name="sheet_group_qty"] input');
+                input.value = '2';
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+                input.blur();
+                await wait(() => reason('Stock available')?.includes('مؤهل لهذا العرض'),
+                    'The stock reason did not refresh when the qualifying group size changed');
+                document.querySelector('.o_form_button_cancel').click();
+                await wait(() => !document.querySelector('.o_form_dirty'), 'The draft edit was not discarded');
+                console.log('test successful');
+            })();
+        """, login=user.login, timeout=120)
+
     def test_product_reason_column_refreshes_before_saving(self):
         self.env["res.lang"]._activate_lang("ar_001")
         view = self.env.ref("ab_ecommerce_storefront.storefront_offer_form")

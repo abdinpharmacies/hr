@@ -22683,3 +22683,15 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.barcode_run_list
 msgid "Open Dashboard"
 msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/stock_availability.py:0
+msgid "No available stock for this product."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+msgid "Select the offer's company before checking available stock."
+msgstr ""

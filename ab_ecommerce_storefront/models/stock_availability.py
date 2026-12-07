@@ -249,7 +249,22 @@ class Website(models.Model):
             quantities[product.id] = max(0, quantity - held.get(product.id, 0))
         return quantities
 
+    def _ab_offer_product_stock_issues(self, products, quantities, group_qty):
+        self.ensure_one()
+        unavailable = products.filtered(lambda p: quantities.get(p.id, 0) < 1)
+        if unavailable:
+            return {product.id: _("No available stock for this product.") for product in unavailable}
+        if sum(int(quantities.get(p.id, 0)) for p in products) < group_qty:
+            reason = _("Available stock is below the qualifying group size of %s.", group_qty)
+            return {product.id: reason for product in products}
+        return {}
+
     def _ab_offer_stock_issue(self, products, quantities, group_qty):
+        if not products and group_qty > 0:
+            return _("Available stock is below the qualifying group size of %s.", group_qty)
+        issues = self._ab_offer_product_stock_issues(products, quantities, group_qty)
+        if not issues:
+            return ""
         unavailable = products.filtered(lambda p: quantities.get(p.id, 0) < 1)
         if unavailable:
             product_list = "\n".join(f"• {name}" for name in unavailable.mapped("display_name"))
@@ -258,9 +273,7 @@ class Website(models.Model):
                 _("No available stock for: %s", f"\n{product_list}"),
                 _("Add stock for these products, then try again."),
             ))
-        if sum(int(quantities.get(p.id, 0)) for p in products) < group_qty:
-            return _("Available stock is below the qualifying group size of %s.", group_qty)
-        return ""
+        return next(iter(issues.values()))
 
     def _ab_publish_offer_products(self, products):
         self.ensure_one()

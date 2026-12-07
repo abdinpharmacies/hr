@@ -455,7 +455,7 @@ class StorefrontOffer(models.Model):
         "product_id.type", "product_id.website_id", "product_id.company_id", "product_id.lst_price",
         "second_product_ids.active", "second_product_ids.sale_ok", "second_product_ids.type",
         "second_product_ids.product_tmpl_id.product_variant_count", "second_product_ids.website_id",
-        "second_product_ids.company_id", "second_product_ids.lst_price",
+        "second_product_ids.company_id", "second_product_ids.lst_price", "sheet_group_qty",
     )
     @api.depends_context("lang", "company")
     def _compute_product_issue_map(self):
@@ -463,6 +463,26 @@ class StorefrontOffer(models.Model):
             issues = {}
             if offer.website_id and offer.offer_type in ("price", "sheet") and not offer.use_odoo_promotion:
                 issues = offer._product_rejection_reasons(offer.product_id | offer.second_product_ids)
+                if offer.offer_type == "sheet":
+                    products = (offer.product_id | offer.second_product_ids)._origin
+                    scoped_products = products.filtered(lambda product: (
+                        product.active and product.sale_ok and product.type not in ("combo", "service")
+                        and (not product.company_id or product.company_id == offer.company_id)
+                        and (not product.website_id or product.website_id == offer.website_id)
+                    ))
+                    if offer.company_id != offer.env.company:
+                        stock_issues = {
+                            product.id: _("Select the offer's company before checking available stock.")
+                            for product in scoped_products
+                        }
+                    else:
+                        quantities = offer.website_id._ab_offer_available_quantities(scoped_products)
+                        stock_issues = offer.website_id._ab_offer_product_stock_issues(
+                            scoped_products, quantities,
+                            offer.sheet_group_qty if scoped_products == products else 0,
+                        )
+                    for product_id, reason in stock_issues.items():
+                        issues[product_id] = " / ".join(filter(None, (issues.get(product_id), reason)))
             offer.product_issue_map = {str(product_id): reason for product_id, reason in issues.items()}
             offer.primary_product_issue = issues.get(offer.product_id._origin.id, False)
 

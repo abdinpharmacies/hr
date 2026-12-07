@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from openpyxl import Workbook
 
-from odoo import Command
+from odoo import Command, fields
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import Form, HttpCase, tagged
 from odoo.tests.common import TransactionCase, new_test_user
@@ -192,6 +192,75 @@ class TestOfferSheetImport(TransactionCase):
             f"No available stock for: \n• {first.display_name}\n• {second.display_name}\n\n"
             "Add stock for these products, then try again."
         ))
+
+    def test_product_column_reports_the_same_stock_rejection_as_publication(self):
+        first = self.product(self.code, quantity=3)
+        second = self.product(self.row["codes"][1], quantity=0)
+        offer = self.env["ab_storefront_offer"].create({
+            "name": "Stock diagnostic draft", "offer_type": "sheet", "active": False,
+            "website_id": self.website.id, "product_id": first.id,
+            "second_product_ids": [Command.set(second.ids)], "sheet_group_qty": 2,
+        })
+        self.assertNotIn(str(first.id), offer.product_issue_map)
+        self.assertEqual(offer.product_issue_map[str(second.id)], "No available stock for this product.")
+        self.assertFalse(offer.primary_product_issue)
+        self.assertIn("مخزون", offer.with_context(lang="ar_001").product_issue_map[str(second.id)])
+        with self.assertRaisesRegex(ValidationError, second.default_code), self.env.cr.savepoint():
+            offer.write({"active": True})
+        self.assertFalse(offer.active)
+        self.assertFalse(first.is_published or second.is_published)
+
+    def test_product_column_updates_when_qualifying_stock_requirement_changes(self):
+        first = self.product(self.code, quantity=1.8)
+        second = self.product(self.row["codes"][1], quantity=1.8)
+        offer = self.env["ab_storefront_offer"].new({
+            "offer_type": "sheet", "website_id": self.website.id, "product_id": first.id,
+            "second_product_ids": [Command.set(second.ids)], "sheet_group_qty": 3,
+        })
+        reason = "Available stock is below the qualifying group size of 3."
+        self.assertEqual(offer.product_issue_map, {str(first.id): reason, str(second.id): reason})
+        self.assertEqual(offer.primary_product_issue, reason)
+        offer.sheet_group_qty = 2
+        self.assertFalse(offer.product_issue_map)
+
+    def test_product_column_uses_available_stock_after_cart_holds(self):
+        first = self.product(self.code, quantity=3)
+        second = self.product(self.row["codes"][1], quantity=2)
+        order = self.env["sale.order"].create({
+            "partner_id": self.env.user.partner_id.id, "website_id": self.website.id,
+            "company_id": self.website.company_id.id, "warehouse_id": self.warehouse.id,
+        })
+        self.env["ab_storefront_cart_hold"].create({
+            "order_id": order.id, "product_id": second.id, "company_id": self.website.company_id.id,
+            "warehouse_id": self.warehouse.id, "quantity": 2,
+            "expires_at": fields.Datetime.add(fields.Datetime.now(), minutes=10),
+        })
+        offer = self.env["ab_storefront_offer"].new({
+            "offer_type": "sheet", "website_id": self.website.id, "product_id": first.id,
+            "second_product_ids": [Command.set(second.ids)],
+        })
+        self.assertEqual(offer.product_issue_map, {str(second.id): "No available stock for this product."})
+
+    def test_product_column_keeps_configuration_and_stock_reasons_separate(self):
+        first = self.product(self.code, quantity=3)
+        second = self.product(self.row["codes"][1], quantity=0)
+        first.sale_ok = False
+        offer = self.env["ab_storefront_offer"].new({
+            "offer_type": "sheet", "website_id": self.website.id, "product_id": first.id,
+            "second_product_ids": [Command.set(second.ids)],
+        })
+        self.assertIn("not enabled for sale", offer.product_issue_map[str(first.id)])
+        self.assertEqual(offer.product_issue_map[str(second.id)], "No available stock for this product.")
+
+    def test_product_column_does_not_read_stock_for_a_different_current_company(self):
+        first = self.product(self.code, quantity=3)
+        other_company = self.env["res.company"].create({"name": "Other stock diagnostic company"})
+        offer = self.env["ab_storefront_offer"].with_company(other_company).new({
+            "offer_type": "sheet", "website_id": self.website.id, "product_id": first.id,
+        })
+        with patch.object(type(self.website), "_ab_offer_available_quantities") as available:
+            self.assertIn("offer's company", offer.primary_product_issue)
+            available.assert_not_called()
 
     def test_stock_and_publication_on_import_and_retry(self):
         first, second = self.product(self.code), self.product(self.row["codes"][1], quantity=0)
