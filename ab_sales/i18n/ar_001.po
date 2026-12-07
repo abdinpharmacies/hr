@@ -5892,3 +5892,13 @@ msgstr "رحّل فاتورة الشراء قبل إرسالها إلى المخ
 #: code:addons/ab_sales/models/purchase.py:0
 msgid "The purchase has incomplete stock movements."
 msgstr "حركات مخزون فاتورة الشراء غير مكتملة."
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_replica_db__sales_origin
+msgid "Sales Branch Identity"
+msgstr "هوية فرع المبيعات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_replica_db__sales_hardware_enrollment
+msgid "Allow One-Time Disk Enrollment"
+msgstr "السماح بتسجيل القرص مرة واحدة"

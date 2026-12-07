@@ -1,7 +1,7 @@
 {
     "name": "Branch Sales Receiver",
     "summary": "Receive branch invoices and returns on Central",
-    "version": "19.0.5.0.1",
+    "version": "19.0.5.0.4",
     "license": "LGPL-3",
     "category": "AbdinSupplyChain",
     "author": "Abdin Pharmacies",
@@ -25,7 +25,6 @@
     ],
     "data": [
         "security/groups_sales.xml",
-        "security/rules_sales.xml",
         "security/ir.model.access.csv",
         "views/sales_receiver.xml",
         "views/ab_sales_configuration.xml",

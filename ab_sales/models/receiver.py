@@ -10,6 +10,10 @@ from odoo.exceptions import AccessError, ValidationError
 from .received_documents import _RECEIVING
 
 _PURCHASE_RECEIPT = object()
+_HARDWARE_PREFIX = 'hdd:'
+_HARDWARE_PLACEHOLDERS = {
+    '0', 'none', 'null', 'unknown', 'to be filled by o.e.m.', 'to be filled by oem',
+}
 
 
 def _invalid():
@@ -21,6 +25,21 @@ def _uuid(value):
         return str(UUID(value))
     except (ValueError, TypeError, AttributeError):
         raise _invalid() from None
+
+
+def _hardware_origin(value):
+    if not isinstance(value, str) or not value.startswith(_HARDWARE_PREFIX):
+        raise _invalid()
+    serial = value[len(_HARDWARE_PREFIX):]
+    if (not serial or len(serial) > 128 or serial != serial.strip()
+            or serial.startswith('---') or serial.lower() in _HARDWARE_PLACEHOLDERS
+            or set(serial) == {'0'} or any(ord(char) < 32 or ord(char) == 127 for char in serial)):
+        raise _invalid()
+    return value
+
+
+def _sales_origin(value):
+    return _hardware_origin(value) if isinstance(value, str) and value.startswith(_HARDWARE_PREFIX) else _uuid(value)
 
 
 def _number(value, positive=False):
@@ -38,24 +57,19 @@ class SalesReplica(models.Model):
 
     receive_branch_sales = fields.Boolean(string='Receive branch sales', groups='base.group_system', copy=False)
     sales_api_user_id = fields.Many2one('res.users', string='Sales API User', groups='base.group_system', copy=False)
-    sales_origin = fields.Char(string='Sales Branch Database UUID', groups='base.group_system', copy=False)
-    _sales_origin_unique = models.Constraint('UNIQUE(sales_origin)', 'A sales branch database UUID can be used only once.')
+    sales_origin = fields.Char(string='Sales Branch Identity', groups='base.group_system', copy=False)
 
     @api.constrains('sales_origin')
     def _check_sales_origin(self):
         for replica in self.filtered('sales_origin'):
-            if _uuid(replica.sales_origin) != replica.sales_origin:
+            if _sales_origin(replica.sales_origin) != replica.sales_origin:
                 raise _invalid()
 
-
-class SalesReader(models.Model):
-    _inherit = 'res.users'
-
-    def write(self, vals):
-        result = super().write(vals)
-        if 'inventory_store_ids' in vals:
-            self.env.registry.clear_cache()
-        return result
+    def _sales_journal_origin(self):
+        self.ensure_one()
+        if self.sales_origin.startswith(_HARDWARE_PREFIX):
+            return f'{self.db_serial}-{self.sales_origin}'
+        return self.sales_origin
 
 
 class SalesStockStore(models.Model):
@@ -64,12 +78,6 @@ class SalesStockStore(models.Model):
     sales_company_id = fields.Many2one('res.company', string='Sales Stock Company',
                                        default=lambda self: self.env.company, groups='base.group_system')
     sales_stock_revision = fields.Integer(groups='base.group_system', copy=False)
-
-
-class SalesStockSource(models.Model):
-    _inherit = 'ab_product_source'
-
-    ab_sales_inventory_ids = fields.One2many('ab_inventory', 'source_id', groups='base.group_system')
 
 
 class SalesStockInventory(models.AbstractModel):
@@ -178,24 +186,39 @@ class SalesReceiver(models.Model):
         raise AccessError(_('Sales stock requests cannot be deleted.'))
 
     @api.model
-    def _scope(self, serial, origin, write=False):
+    def _replica_scope(self, serial, write=False):
         group = 'group_sales_stock_api_poster' if write else 'group_sales_stock_api_reader'
-        if self.env.su or not self.env.user.has_group(f'ab_sales.{group}') or type(serial) is not int:
+        if (self.env.su or not self.env.user.has_group(f'ab_sales.{group}')
+                or type(serial) is not int or serial <= 0):
             raise AccessError(_('Branch sales stock access is unavailable.'))
         replicas = self.env['ab_replica_db'].sudo().search([
-            ('active', '=', True), ('db_serial', '=', serial), ('sales_origin', '=', _uuid(origin)),
+            ('active', '=', True), ('db_serial', '=', serial),
             ('sales_api_user_id', '=', self.env.uid), ('receive_branch_sales', '=', True),
         ], limit=2)
         if len(replicas) != 1:
             raise AccessError(_('Branch sales stock access is unavailable.'))
         stores = self.env['ab_store'].search([
             ('id', 'in', replicas.allowed_sales_store_ids.ids),
-            ('id', 'in', self.env.user.inventory_store_ids.ids),
             ('active', '=', True), ('allow_sale', '=', True),
         ]).filtered(lambda store: store.sudo().sales_company_id.id in self.env.companies.ids)
         if not stores:
             raise AccessError(_('Branch sales stock access is unavailable.'))
         return replicas, stores
+
+    @api.model
+    def _require_sales_origin(self, replica, origin):
+        try:
+            supplied = _sales_origin(origin)
+        except ValidationError:
+            raise AccessError(_('Branch sales stock access is unavailable.')) from None
+        if not replica.sales_origin or supplied != replica.sales_origin:
+            raise AccessError(_('Branch sales stock access is unavailable.'))
+
+    @api.model
+    def _scope(self, serial, origin, write=False):
+        replica, stores = self._replica_scope(serial, write=write)
+        self._require_sales_origin(replica, origin)
+        return replica, stores
 
     @api.model
     def _balances(self, stores, products=None):
@@ -209,11 +232,35 @@ class SalesReceiver(models.Model):
 
     @api.model
     def stock_status(self, serial, origin, store):
-        selected = self._scope(serial, origin)[1].filtered(lambda record: record.code == store)
+        replica, stores = self._replica_scope(serial)
+        selected = stores.filtered(lambda record: record.code == store)
         if len(selected) != 1:
             raise AccessError(_('Branch sales stock access is unavailable.'))
         self.env['ab_inventory'].check_access('read')
+        if not replica.sales_origin:
+            self._enroll_sales_hardware(serial, origin, selected)
+        else:
+            self._require_sales_origin(replica, origin)
         return {'store': store, 'state': 'available'}
+
+    @api.model
+    def _enroll_sales_hardware(self, serial, origin, selected):
+        try:
+            hardware_origin = _hardware_origin(origin)
+        except ValidationError:
+            raise AccessError(_('Branch sales stock access is unavailable.')) from None
+        replica, stores = self._replica_scope(serial, write=True)
+        if selected not in stores:
+            raise AccessError(_('Branch sales stock access is unavailable.'))
+        replica.lock_for_update()
+        replica.invalidate_recordset()
+        current, stores = self._replica_scope(serial, write=True)
+        if current != replica or selected not in stores:
+            raise AccessError(_('Branch sales stock access is unavailable.'))
+        if replica.sales_origin:
+            self._require_sales_origin(replica, hardware_origin)
+        else:
+            replica.write({'sales_origin': hardware_origin})
 
     @api.model
     def stock_batches(self, serial, origin, store, codes):
@@ -237,13 +284,8 @@ class SalesReceiver(models.Model):
 
     @api.model
     def store_totals(self, serial, origin, codes):
-        self._scope(serial, origin)
+        _, stores = self._scope(serial, origin)
         self._validate_codes(codes)
-        # A transfer to another store never grants permission to inspect its batches.
-        stores = self.env['ab_store'].search([
-            ('id', 'in', self.env.user.inventory_store_ids.ids),
-            ('active', '=', True), ('allow_sale', '=', True),
-        ]).filtered(lambda store: store.sudo().sales_company_id.id in self.env.companies.ids)
         balances = defaultdict(float)
         today = fields.Date.context_today(self)
         for store, source, qty in self._balances(stores, codes):
