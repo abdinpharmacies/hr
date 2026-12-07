@@ -44,7 +44,6 @@ Files changed:
 - ab_sales/__manifest__.py
 - ab_sales/data/pos_draft_cleanup.xml
 - ab_sales/models/ab_sales_pos_api.py
-- ab_sales/models/ab_sales_pos_draft_cache.py
 - ab_sales/models/ab_sales_pos_draft_slots.py
 - ab_sales/security/ir.model.access.csv
 - ab_sales/static/src/pos/pos_action.js

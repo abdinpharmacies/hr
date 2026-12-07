@@ -6,5 +6,4 @@ Current changes before commit:
 
 Files changed:
 
-- ab_sales/models/ab_sales_return_ui_api.py
 - ab_sales/models/ab_sales_ui_api_bill_wizard_inherit.py

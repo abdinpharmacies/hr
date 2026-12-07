@@ -59,7 +59,6 @@ Files changed:
 - ab_sales/__manifest__.py
 - ab_sales/data/pos_draft_limit.xml
 - ab_sales/models/__init__.py
-- ab_sales/models/ab_sales_pos_draft_cache.py
 - ab_sales/models/ab_sales_pos_draft_slots.py
 - ab_sales/models/ab_sales_header.py
 - ab_sales/security/ir.model.access.csv

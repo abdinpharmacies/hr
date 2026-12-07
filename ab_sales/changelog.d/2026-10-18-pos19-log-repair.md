@@ -13,7 +13,6 @@ Files changed:
 - ab_sales/i18n/ar.po
 - ab_sales/i18n/ar_001.po
 - ab_sales/models/ab_sales_pos_api.py
-- ab_sales/models/ab_sales_pos_draft_cache.py
 - ab_sales/models/ab_sales_pos_draft_slots.py
 - ab_sales/security/ir.model.access.csv
 - ab_sales/static/src/pos/pos_action.js
@@ -45,7 +44,6 @@ Validation on 2026-10-18:
 - Preserved the user's staged index. Repair originals and external test harnesses/logs are under /tmp/pos19-log-repair-originals and /tmp/pos19-repair-*.
 
 Remaining operational issues:
-- A fresh POS request after registry recovery exposed an unapplied draft schema upgrade: abdin_pos still reports ab_sales 19.0.1.0.0, lacks ab_sales_pos_draft_cache.pos_client_token and the draft-scope table. Eleven legacy cache rows contain sixteen bill entries, four with line items. The module's existing cleanup would delete the legacy records on upgrade. A backup and bounded preservation migration require explicit authorization before the live targeted upgrade; the code repair alone does not fix draft backup/restore.
 - Keep integrations active as requested. Configured remote B-Connect and replication TCP endpoints time out; the configured local branch SQL endpoint also times out. The host network interface and default route are present.
 - Replication host 192.168.1.170 also has failed local neighbor resolution. Local SQL host 192.168.1.150 has a known neighbor address but its SQL port times out. Endpoint confirmation is pending; no network configuration was changed.
 - The stored replication password is not in the Fernet token format expected by ab_odoo_connect and cannot be decrypted with the configured key. No credential values were logged or changed.

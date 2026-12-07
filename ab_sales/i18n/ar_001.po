@@ -101,7 +101,6 @@ msgstr ""
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/bill_wizard/bill_wizard_action.xml:0
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_printer__paper_size__a4
 msgid "A4"
 msgstr ""
 
@@ -142,24 +141,15 @@ msgstr "إجراء مطلوب"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Actions"
 msgstr "الإجراءات"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__active
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__active
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__active
-#: model_terms:ir.ui.view,arch_db:ab_sales.ab_printer_view_search
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__active
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__active
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__active
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__active
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__active
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__active
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__active
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__active
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__active
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__active
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__active
 msgid "Active"
@@ -225,7 +215,6 @@ msgstr "إضافة كل الأصناف"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Add notes"
 msgstr "إضافة ملاحظات"
 
@@ -273,7 +262,6 @@ msgstr "محفوظ بالفعل"
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/zz_pos_unavailable_reason.xml:0
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_line__unavailable_reason__promised_customer
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_unavailable_wizard_line__unavailable_reason__promised_customer
 msgid "Already told customer we will deliver product"
 msgstr "تم إبلاغ العميل مسبقًا بأننا سنسلم المنتج"
 
@@ -302,7 +290,6 @@ msgid "Applying…"
 msgstr "جارٍ التطبيق…"
 
 #. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.ab_printer_view_search
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_search
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
@@ -327,7 +314,6 @@ msgid "Attachment Count"
 msgstr "عدد المرفقات"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__balance
 msgid "Available Balance"
 msgstr "الرصيد المتاح"
 
@@ -357,7 +343,6 @@ msgstr "رجوع"
 #: code:addons/ab_sales/static/src/pos/pos_action_sales_line_balance.xml:0
 #: model:ir.model.fields,field_description:ab_sales.field_ab_product__balance
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__balance
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_product_balance_wizard_form
 msgid "Balance"
 msgstr "الرصيد"
 
@@ -429,14 +414,12 @@ msgstr "معالج الفاتورة"
 #: code:addons/ab_sales/static/src/bill_wizard/bill_wizard_action.xml:0
 #: model:ir.actions.act_window,name:ab_sales.ab_sales_header_action
 #: model:ir.ui.menu,name:ab_sales.ab_sales_header_menu
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_pos_draft_cache_sync_form
 msgid "Bills"
 msgstr "الفواتير"
 
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_product_rank__rank_scope__branch
 msgid "Branch"
 msgstr "الفرع"
 
@@ -470,7 +453,6 @@ msgstr "لا يمكن جلب البيانات لعدة رؤوس في نفس ال
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
 #: code:addons/ab_sales/static/src/pos/pos_printer.xml:0
 #: code:addons/ab_sales/static/src/pos/zz_pos_settings_extension.xml:0
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_unavailable_wizard_form
 msgid "Cancel"
 msgstr "إلغاء"
 
@@ -492,7 +474,6 @@ msgstr "مسح"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
 msgid "Clear Lines"
 msgstr "مسح السطور"
@@ -507,8 +488,6 @@ msgstr "انقر على المنتجات لإضافتها."
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
 #: code:addons/ab_sales/static/src/pos/zz_pos_replication_manual.xml:0
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_product_balance_wizard_form
 msgid "Close"
 msgstr "إغلاق"
 
@@ -529,7 +508,6 @@ msgstr "الكود أو جزء من اسم المنتج"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Command execution failed."
 msgstr "فشل تنفيذ الأمر."
 
@@ -550,18 +528,15 @@ msgstr "نصيب الشركة"
 #~ msgstr "الإعدادات"
 
 #. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_unavailable_wizard_form
 msgid "Confirm"
 msgstr "تأكيد"
 
 #. module: ab_sales
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_printer__protocol__connected
 msgid "Connected"
 msgstr "متصل"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Connected printers require Printer / Share Name."
 msgstr "الطابعات المتصلة تتطلب اسم الطابعة / المشاركة."
 
@@ -627,7 +602,6 @@ msgid "Create Bill"
 msgstr "إنشاء فاتورة"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_ui_api__create_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_ui_api__create_date
 msgid "Create Date"
 msgstr "تاريخ الإنشاء"
@@ -651,43 +625,27 @@ msgid "Created"
 msgstr "تم الإنشاء"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__create_uid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_balance_wizard__create_uid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__create_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__create_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__create_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__create_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_api__create_uid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__create_uid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__create_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__create_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__create_uid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_ui_api__create_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_ui_api__create_uid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard__create_uid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__create_uid
 msgid "Created by"
 msgstr "تم الإنشاء بواسطة"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__create_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_balance_wizard__create_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__create_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__create_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__create_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__create_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_api__create_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__create_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__create_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__create_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__create_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard__create_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__create_date
 msgid "Created on"
 msgstr "تاريخ الإنشاء"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__cron_id
 msgid "Cron"
 msgstr "مهمة Cron"
 
@@ -731,7 +689,6 @@ msgstr ""
 #: code:addons/ab_sales/static/src/bill_wizard/bill_wizard_action.xml:0
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__customer_id
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_product_rank__rank_scope__customer
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Customer"
@@ -760,7 +717,6 @@ msgid "Net"
 msgstr "الصافي"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__customer_phone
 msgid "Customer Phone"
 msgstr "هاتف العميل"
 
@@ -803,8 +759,6 @@ msgid "Date:"
 msgstr "التاريخ:"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__is_default
-#: model_terms:ir.ui.view,arch_db:ab_sales.ab_printer_view_search
 msgid "Default"
 msgstr "افتراضي"
 
@@ -891,27 +845,16 @@ msgid "Discover"
 msgstr "اكتشاف"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_product__display_name
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_balance_wizard__display_name
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_api__display_name
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__display_name
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__display_name
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_ui_api__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_ui_api__display_name
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard__display_name
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__display_name
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__display_name
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__display_name
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_central_sync_policy__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_central_sync_request__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_replica_db__display_name
@@ -974,7 +917,6 @@ msgstr "اتصال E-Plus غير صالح."
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "ESC/POS binary build failed: %s"
 msgstr "فشل إنشاء ملف ESC/POS الثنائي: %s"
 
@@ -987,7 +929,6 @@ msgstr "طباعة ESC/POS الثنائية مدعومة فقط على خواد�
 #. module: ab_sales
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__employee_id
 msgid "Employee"
 msgstr "الموظف"
 
@@ -1022,8 +963,6 @@ msgstr "أدخل تعبيرًا حسابيًا، مثل 1/3 أو 2.5*4 أو 10-3
 
 #. module: ab_sales
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__push_state__error
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__error_message
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_per_day_sync_state_sync_form
 msgid "Error"
 msgstr "خطأ"
 
@@ -1050,7 +989,6 @@ msgid "Explain in more detail if you chose 'Other'."
 msgstr "اشرح بمزيد من التفصيل إذا اخترت «أخرى»."
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__extra_feed_lines
 msgid "Extra Feed Lines"
 msgstr "تغذية بسطور إضافية"
 
@@ -1062,7 +1000,6 @@ msgstr "ملاحظات إضافية"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "F-Transaction ID:"
 msgstr "معرف F-Transaction:"
 
@@ -1192,27 +1129,16 @@ msgid "Header text (optional)"
 msgstr "نص الرأس (اختياري)"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_product__id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_balance_wizard__id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_api__id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_ui_api__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_ui_api__id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard__id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_central_sync_policy__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_central_sync_request__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_replica_db__id
@@ -1223,7 +1149,6 @@ msgid "ID"
 msgstr "المعرّف"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__ip
 msgid "IP / Host"
 msgstr "عنوان IP / المضيف"
 
@@ -1346,7 +1271,6 @@ msgstr "الفاتورة"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Invoice #"
 msgstr "رقم الفاتورة"
 
@@ -1427,7 +1351,6 @@ msgstr "الصنف"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Item #"
 msgstr "رقم الصنف"
 
@@ -1460,56 +1383,36 @@ msgid "Last Call (UTC)"
 msgstr "آخر استدعاء (UTC)"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__last_manual_run_at
 msgid "Last Manual Run At"
 msgstr "آخر تشغيل يدوي في"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__last_order_date
 msgid "Last Order Date"
 msgstr "تاريخ آخر طلب"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__last_synced_at
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__last_synced_at
 msgid "Last Synced At"
 msgstr "آخر مزامنة في"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__write_uid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_balance_wizard__write_uid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__write_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__write_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__write_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__write_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_api__write_uid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__write_uid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__write_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__write_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__write_uid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_ui_api__write_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_ui_api__write_uid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard__write_uid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__write_uid
 msgid "Last Updated by"
 msgstr "آخر تحديث بواسطة"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__write_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_balance_wizard__write_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_api__write_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__write_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__write_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_ui_api__write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_ui_api__write_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard__write_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__write_date
 msgid "Last Updated on"
 msgstr "تاريخ آخر تحديث"
 
@@ -1534,13 +1437,10 @@ msgid "Lines"
 msgstr "السطور"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard__line_ids
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_unavailable_wizard_form
 msgid "Lines exceeding available stock"
 msgstr "السطور بدون رصيد"
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_sales_unavailable_wizard_line
 msgid "Lines where requested qty exceeds available stock"
 msgstr "سطور بيع ذات رصيد صفر أو غير متاح"
 
@@ -1552,7 +1452,6 @@ msgstr "المنتجات المرتبطة (مؤقت)"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
 msgid "Load Lines"
 msgstr "تحميل السطور"
@@ -1583,7 +1482,6 @@ msgstr "جارٍ تحميل المنتجات المرتبطة..."
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Loading sales return..."
 msgstr "جارٍ تحميل مرتجع المبيعات..."
 
@@ -1611,7 +1509,6 @@ msgid "Manager"
 msgstr "المدير"
 
 #. module: ab_sales
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_replication_turn_uniq_user_cron
 msgid "Manual replication turn already exists for this user and cron."
 msgstr "دورة النسخ اليدوي موجودة بالفعل لهذا المستخدم ولمهمة Cron هذه."
 
@@ -1622,7 +1519,6 @@ msgstr "التسويق"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Max Return"
 msgstr "أقصى مرتجع"
 
@@ -1711,7 +1607,6 @@ msgstr "آخر موعد لنشاطي"
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
 #: code:addons/ab_sales/static/src/pos/zz_pos_replication_manual.xml:0
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__name
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
 msgid "Name"
 msgstr "الاسم"
@@ -1728,13 +1623,11 @@ msgid "Net:"
 msgstr "الصافي:"
 
 #. module: ab_sales
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_printer__protocol__network
 msgid "Network"
 msgstr "الشبكة"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Network printers require IP / Host."
 msgstr "تتطلب طابعات الشبكة IP / Host."
 
@@ -1810,13 +1703,11 @@ msgid "No Sales Return records selected."
 msgstr "لم يتم تحديد أي سجلات مرتجع المبيعات."
 
 #. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_unavailable_wizard_form
 msgid "No Stock Warning"
 msgstr "تحذير: لا يوجد رصيد"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "No UoM"
 msgstr "لا توجد وحدة قياس"
 
@@ -1870,7 +1761,6 @@ msgstr "لا توجد سطور متاحة."
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "No lines loaded."
 msgstr "لم يتم تحميل أي سطور."
 
@@ -1951,7 +1841,6 @@ msgstr "لا شيء"
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/zz_pos_unavailable_reason.xml:0
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_line__unavailable_reason__not_entered
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_unavailable_wizard_line__unavailable_reason__not_entered
 msgid "Not entered by data entry yet"
 msgstr "لم يتم إدخالها بعد بواسطة مدخل البيانات"
 
@@ -1959,25 +1848,19 @@ msgstr "لم يتم إدخالها بعد بواسطة مدخل البيانات
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/zz_pos_unavailable_reason.xml:0
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_line__unavailable_reason__not_transferred
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_unavailable_wizard_line__unavailable_reason__not_transferred
 msgid "Not transferred yet from main store"
 msgstr "لم تُنقل بعد من المخزن الرئيسي"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__notes
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__notes
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__notes
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_product_priced_sync_form
 msgid "Notes"
 msgstr "ملاحظات"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 #: code:addons/ab_sales/models/ab_sales_ui_api.py:0
 msgid "Nothing to print."
 msgstr "لا يوجد شيء للطباعة."
@@ -2048,7 +1931,6 @@ msgstr "يُسمح فقط بمهمة Cron الخاصة بـ ab_odoo_replication.
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Only one default printer is allowed."
 msgstr "يُسمح بطابعة افتراضية واحدة فقط."
 
@@ -2065,12 +1947,10 @@ msgid "Operation not supported"
 msgstr "العملية غير مدعومة"
 
 #. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.ab_printer_view_form
 msgid "Optional operational notes..."
 msgstr "ملاحظات تشغيلية اختيارية..."
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__order_count
 msgid "Order Count"
 msgstr "عدد الطلبات"
 
@@ -2095,7 +1975,6 @@ msgid "Original sales_trans_h.sth_id (E-Plus header ID)."
 msgstr "sales_trans_h.sth_id الأصلي (معرف رأس E-Plus)."
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__unavailable_reason_other
 msgid "Other (details)"
 msgstr "أخرى (تفاصيل)"
 
@@ -2103,7 +1982,6 @@ msgstr "أخرى (تفاصيل)"
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/zz_pos_unavailable_reason.xml:0
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_line__unavailable_reason__other
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_unavailable_wizard_line__unavailable_reason__other
 msgid "Other (please explain)"
 msgstr "أخرى (يرجى الشرح)"
 
@@ -2114,7 +1992,6 @@ msgstr "سبب آخر (تفاصيل)"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "PDF rendering failed: %s"
 msgstr "فشل إنشاء PDF: %s"
 
@@ -2127,7 +2004,6 @@ msgstr "نقطة البيع"
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/bill_wizard/bill_wizard_action.xml:0
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_printer__paper_size__pos_80mm
 msgid "POS 80mm"
 msgstr "نقطة البيع 80 مم"
 
@@ -2145,24 +2021,20 @@ msgstr "إعدادات نقطة البيع"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "POS image processing failed: %s"
 msgstr "فشلت معالجة الصور POS: %s"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "POS image rendering failed: %s"
 msgstr "فشل عرض الصورة POS: %s"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "POS image rendering failed: output image not generated."
 msgstr "فشل عرض الصورة POS: لم يتم إنشاء صورة الإخراج."
 
 #. module: ab_sales
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_settings_uniq_user_id
 msgid "POS settings already exist for this user."
 msgstr "إعدادات POS موجودة بالفعل لهذا المستخدم."
 
@@ -2182,12 +2054,10 @@ msgstr "الصفحة"
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/bill_wizard/bill_wizard_action.xml:0
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__paper_size
 msgid "Paper Size"
 msgstr "مقاس الورق"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__password
 msgid "Password"
 msgstr "كلمة المرور"
 
@@ -2207,7 +2077,6 @@ msgid "Pending"
 msgstr "قيد الانتظار"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__period_days
 msgid "Period Days"
 msgstr "أيام الفترة"
 
@@ -2264,7 +2133,6 @@ msgid "Please choose a product first, then click Balance."
 msgstr "يرجى اختيار المنتج أولاً، ثم انقر فوق الرصيد."
 
 #. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_unavailable_wizard_form
 msgid "Please choose a reason for each line you still want to sell."
 msgstr "يرجى اختيار سبب لكل سطر تريد بيعه رغم عدم وجود رصيد."
 
@@ -2289,7 +2157,6 @@ msgstr "الرجاء إدخال sth_id (الفاتورة الأصلي) أولا�
 #. module: ab_sales
 #. odoo-python
 #: code:addons/ab_sales/models/ab_sales_header.py:0
-#: code:addons/ab_sales/models/ab_sales_return_ui_api.py:0
 msgid "Please select a Store first."
 msgstr "الرجاء تحديد المخزن أولاً."
 
@@ -2300,13 +2167,11 @@ msgid "Please select a Store with IP before loading invoice."
 msgstr "الرجاء تحديد المخزن مع IP قبل تحميل الفاتورة."
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__port
 msgid "Port"
 msgstr "المنفذ"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Port must be between 1 and 65535."
 msgstr "يجب أن يكون المنفذ بين 1 و65535."
 
@@ -2367,7 +2232,6 @@ msgstr "السابق"
 #: code:addons/ab_sales/static/src/add_products/product_card.xml:0
 #: code:addons/ab_sales/static/src/bill_wizard/bill_wizard_action.xml:0
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__price
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
@@ -2415,7 +2279,6 @@ msgstr "طباعة الإيصال"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Print command failed: %s"
 msgstr "فشل أمر الطباعة: %s"
 
@@ -2438,24 +2301,19 @@ msgstr ""
 " التشغيل غير الأولية."
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__printer_name
 msgid "Printer / Share Name"
 msgstr "اسم الطابعة / المشاركة"
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_printer
-#: model_terms:ir.ui.view,arch_db:ab_sales.ab_printer_view_form
 msgid "Printer Configuration"
 msgstr "إعدادات الطابعة"
 
 #. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.ab_printer_view_form
 msgid "Printer Profile"
 msgstr "ملف تعريف الطابعة"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Printer Test"
 msgstr "اختبار الطابعة"
 
@@ -2478,15 +2336,10 @@ msgid "Printer name (label only)"
 msgstr "اسم الطابعة (للعرض فقط)"
 
 #. module: ab_sales
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_printer_uniq_name
 msgid "Printer name must be unique."
 msgstr "يجب أن يكون اسم الطابعة فريدًا."
 
 #. module: ab_sales
-#: model:ir.actions.act_window,name:ab_sales.ab_printer_action
-#: model:ir.ui.menu,name:ab_sales.ab_printer_menu
-#: model_terms:ir.ui.view,arch_db:ab_sales.ab_printer_view_list
-#: model_terms:ir.ui.view,arch_db:ab_sales.ab_printer_view_search
 msgid "Printers"
 msgstr "الطابعات"
 
@@ -2494,14 +2347,9 @@ msgstr "الطابعات"
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/bill_wizard/bill_wizard_action.xml:0
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_balance_wizard__product_id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__product_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__product_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__product_id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__product_id
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__product_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__product_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__product_id
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_search
@@ -2520,7 +2368,6 @@ msgstr ""
 "يجب أن تعاد بالكامل!"
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_product_balance_wizard
 msgid "Product Balance Wizard"
 msgstr "معالج أرصدة المنتج"
 
@@ -2536,7 +2383,6 @@ msgid "Product Search"
 msgstr "بحث المنتجات"
 
 #. module: ab_sales
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_product_rank_uniq_rank_key
 msgid "Product rank entry already exists for this scope."
 msgstr "إدخال التصنيف المنتج موجود بالفعل لهذا النطاق."
 
@@ -2582,7 +2428,6 @@ msgid "Promo"
 msgstr "العرض"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__protocol
 msgid "Protocol"
 msgstr "البروتوكول"
 
@@ -2599,7 +2444,6 @@ msgstr "حالة الإرسال"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
 msgid "Push to E-Plus"
 msgstr "إرسال إلى E-Plus"
@@ -2612,7 +2456,6 @@ msgstr "تم الدفع إلى E-Plus بنجاح (sth_id=%s)."
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 #: code:addons/ab_sales/models/ab_sales_ui_api.py:0
 msgid "Python package 'Pillow' is required for POS image processing: %s"
 msgstr "حزمة Python \"Pillow\" مطلوبة لمعالجة الصور POS: %s"
@@ -2626,7 +2469,6 @@ msgstr "حزمة Python \"python-escpos\" مطلوبة للطباعة الثنا
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Python package 'python-escpos' is required for POS binary printing: %s"
 msgstr "حزمة Python \"python-escpos\" مطلوبة للطباعة الثنائية POS: %s"
 
@@ -2634,7 +2476,6 @@ msgstr "حزمة Python \"python-escpos\" مطلوبة للطباعة الثنا
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/bill_wizard/bill_wizard_action.xml:0
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__qty_str
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__qty_str
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
@@ -2643,7 +2484,6 @@ msgid "Qty"
 msgstr "الكمية"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__qty_total
 msgid "Qty Total"
 msgstr "إجمالي الكمية"
 
@@ -2664,23 +2504,19 @@ msgid "Quantity"
 msgstr "الكمية"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__rank_scope
 msgid "Rank Scope"
 msgstr "نطاق الترتيب"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Raw TCP print failed: %s"
 msgstr "فشلت طباعة TCP الأولية: %s"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__unavailable_reason
 msgid "Reason"
 msgstr "السبب"
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_sales_unavailable_wizard
 msgid "Reason for selling products exceeding available stock"
 msgstr "سبب بيع المنتجات بدون رصيد"
 
@@ -2743,7 +2579,6 @@ msgid "Reports"
 msgstr "التقارير"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__qty
 msgid "Requested Qty"
 msgstr "الكمية المطلوبة"
 
@@ -2761,7 +2596,6 @@ msgstr "التفاصيل المطلوبة..."
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Required print binary is missing: %s"
 msgstr "ثنائي الطباعة المطلوب مفقود: %s"
 
@@ -2797,20 +2631,17 @@ msgstr "رأس المرتجع"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Return ID:"
 msgstr "معرف المرتجع:"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__line_ids
 msgid "Return Lines"
 msgstr "سطور المرتجع"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Return Value"
 msgstr "قيمة المرتجع"
 
@@ -2897,12 +2728,10 @@ msgid "SMS Delivery error"
 msgstr "خطأ في تسليم SMS"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard__header_id
 msgid "Sale"
 msgstr "البيع"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__line_id
 msgid "Sale Line"
 msgstr "سطر البيع"
 
@@ -2932,7 +2761,6 @@ msgstr "رأس المبيعات"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Sales Net"
 msgstr "صافي المبيعات"
 
@@ -2942,25 +2770,20 @@ msgid "Sales POS API"
 msgstr "واجهة مبيعات نقطة البيع البرمجية"
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_sales_pos_replication_turn
 msgid "Sales POS Replication Manual Turn"
 msgstr "المبيعات POS النسخ المتماثل اليدوي"
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_sales_pos_settings
 msgid "Sales POS User Settings"
 msgstr "إعدادات مستخدم نقطة البيع للمبيعات"
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_product_rank
 msgid "Sales Product Ranking Cache"
 msgstr "ذاكرة تخزين ترتيب منتجات المبيعات"
 
 #. module: ab_sales
 #. odoo-javascript
 #. odoo-python
-#: code:addons/ab_sales/models/ab_sales_return_ui_api.py:0
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 #: model:ir.actions.act_window,name:ab_sales.ab_sales_return_header_action
 #: model:ir.actions.act_window,name:ab_sales.ab_sales_return_header_action_new
 #: model:ir.ui.menu,name:ab_sales.ab_sales_return_header_menu
@@ -2979,7 +2802,6 @@ msgid "Sales Return Search"
 msgstr "بحث مرتجع المبيعات"
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_sales_return_ui_api
 msgid "Sales Return UI API"
 msgstr "واجهة برمجة تطبيقات مرتجع المبيعات"
 
@@ -2997,7 +2819,6 @@ msgstr "واجهة المبيعات البرمجية"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_sales_return_ui_api.py:0
 msgid "Sales bill was not found."
 msgstr "لم يتم العثور على فاتورة المبيعات."
 
@@ -3009,25 +2830,21 @@ msgstr "لم يتم العثور على رأس المبيعات."
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Sales return could not be loaded."
 msgstr "لا يمكن تحميل إرجاع المبيعات."
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_sales_return_ui_api.py:0
 msgid "Sales return could not be opened."
 msgstr "لا يمكن فتح إرجاع المبيعات."
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_sales_return_ui_api.py:0
 msgid "Sales return line was not found."
 msgstr "لم يتم العثور على خط إرجاع المبيعات."
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_sales_return_ui_api.py:0
 msgid "Sales return was not found."
 msgstr "لم يتم العثور على عائد المبيعات."
 
@@ -3063,7 +2880,6 @@ msgstr "حفظ الروابط"
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/bill_wizard/bill_wizard_action.xml:0
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Save Notes"
 msgstr "حفظ الملاحظات"
 
@@ -3102,7 +2918,6 @@ msgid "Scan or type barcode"
 msgstr "امسح الباركود أو اكتبه"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__score
 msgid "Score"
 msgstr "النتيجة"
 
@@ -3176,7 +2991,6 @@ msgstr "يتم حفظ الطابعة المحددة كطابعة افتراضي�
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_sales_return_ui_api.py:0
 msgid "Selected unit of measure was not found."
 msgstr "لم يتم العثور على وحدة القياس المختارة."
 
@@ -3212,29 +3026,24 @@ msgid "Set Pending"
 msgstr "تعيين كقيد الانتظار"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__settings_json
 msgid "Settings Json"
 msgstr "إعدادات JSON"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__settings_version
 msgid "Settings Version"
 msgstr "إصدار الإعدادات"
 
 #. module: ab_sales
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_printer__protocol__shared
 msgid "Shared"
 msgstr "مشترك"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Shared printers require IP / Host."
 msgstr "الطابعات المشتركة تتطلب IP / المضيف."
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Shared printers require Printer / Share Name."
 msgstr "تتطلب الطابعات المشتركة الطابعة / Share Name."
 
@@ -3272,7 +3081,6 @@ msgstr "تخطي"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Sold"
 msgstr "تم البيع"
 
@@ -3289,7 +3097,6 @@ msgstr "الكمية المباعة (المصدر)"
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/bill_wizard/bill_wizard_action.xml:0
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Sold Without Balance"
 msgstr "تم البيع بدون رصيد"
 
@@ -3300,7 +3107,6 @@ msgid "Sold without balance"
 msgstr "تم البيع بدون رصيد"
 
 #. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_unavailable_wizard_form
 msgid "Some products exceed available stock in this store."
 msgstr "بعض المنتجات تتجاوز المخزون المتاح في هذا المتجر."
 
@@ -3347,7 +3153,6 @@ msgstr "تاريخ البداية"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__status
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__header_status
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__status
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__state
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
 msgid "Status"
@@ -3371,25 +3176,17 @@ msgstr ""
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/zz_pos_unavailable_reason.xml:0
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_line__unavailable_reason__stocktaking_error
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_unavailable_wizard_line__unavailable_reason__stocktaking_error
 msgid "Stocktaking error"
 msgstr "خطأ في الجرد"
 
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__store_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__store_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__store_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__sto_eplus_serial
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__store_id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__store_id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__store_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__store_id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__store_id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__store_id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__store_id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__store_id
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_document__store_id
@@ -3404,9 +3201,6 @@ msgid "Store %s is not allowed for sales."
 msgstr "المخزن %s غير مسموح به للمبيعات."
 
 #. module: ab_sales
-#: model:ir.actions.act_window,name:ab_sales.action_ab_product_balance_wizard
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_balance_wizard__balance_html
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_product_balance_wizard_form
 msgid "Store Balances"
 msgstr "أرصدة المخازن"
 
@@ -3461,7 +3255,6 @@ msgstr "المخزن مطلوب."
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Store:"
 msgstr "المخزن:"
 
@@ -3503,7 +3296,6 @@ msgstr "نجاح"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Summary"
 msgstr "الملخص"
 
@@ -3525,13 +3317,11 @@ msgid "Tel"
 msgstr "الهاتف"
 
 #. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.ab_printer_view_form
 msgid "Test Printer"
 msgstr "اختبار الطابعة"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Test print sent to %s."
 msgstr "تم إرسال طباعة اختبار إلى %s."
 
@@ -3555,7 +3345,6 @@ msgstr ""
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_sales_return_ui_api.py:0
 msgid "This bill has no ePlus serial."
 msgstr "هذه الفاتورة لا تحتوي على رقم تسلسلي لـ E-Plus."
 
@@ -3619,14 +3408,12 @@ msgstr "إجمالي السعر"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__total_return_qty
 msgid "Total Qty"
 msgstr "إجمالي الكمية"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Total Return Invoice"
 msgstr "إجمالي فاتورة المرتجع"
 
@@ -3659,7 +3446,6 @@ msgid "Type of the exception activity on record."
 msgstr "نوع نشاط الاستثناء على السجل."
 
 #. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_unavailable_wizard_line_view_list
 msgid "Unavailable Product Reason"
 msgstr "سبب عدم توفر المنتج"
 
@@ -3677,28 +3463,22 @@ msgstr "منتج غير معروف"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Unsupported print combination: %s / %s"
 msgstr "تركيبة الطباعة غير مدعومة: %s / %s"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Unsupported print command type: %s"
 msgstr "نوع أمر الطباعة غير مدعوم: %s"
 
 #. module: ab_sales
-#: model:ir.actions.act_window,name:ab_sales.ab_sales_unavailable_wizard_line_action
 #: model:ir.ui.menu,name:ab_sales.ab_sales_reports_unavailable_reason_menu
-#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_unavailable_wizard_line_view_form
-#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_unavailable_wizard_line_view_search
 msgid "Unvailable Product Reason"
 msgstr "سبب عدم توفر المنتج"
 
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__uom_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__uom_id
 msgid "UoM"
@@ -3725,37 +3505,29 @@ msgstr "استخدام"
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/zz_pos_replication_manual.xml:0
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__user_id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__user_id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__user_id
 msgid "User"
 msgstr "المستخدم"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__username
 msgid "Username"
 msgstr "اسم المستخدم"
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Value"
 msgstr "القيمة"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Windows RAW spooler print failed: %s"
 msgstr "فشلت طباعة Windows RAW spooler: %s"
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 msgid "Windows installed-printer RAW printing requires pywin32: %s"
 msgstr "الطباعة RAW للطابعات المثبتة على Windows تتطلب pywin32: %s"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_unavailable_wizard_line__wizard_id
 msgid "Wizard"
 msgstr "المعالج"
 
@@ -3768,7 +3540,6 @@ msgstr "اكتب ملاحظاتك هنا"
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/zz_pos_unavailable_reason.xml:0
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_line__unavailable_reason__wrong_price
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_unavailable_wizard_line__unavailable_reason__wrong_price
 msgid "Wrong price in system"
 msgstr "سعر خاطئ في النظام"
 
@@ -3784,7 +3555,6 @@ msgstr ""
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_sales_return_ui_api.py:0
 msgid "You do not have access to sales return yet."
 msgstr "ليس لديك صلاحية الوصول إلى مرتجع المبيعات بعد."
 
@@ -3909,14 +3679,12 @@ msgstr ""
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 #: code:addons/ab_sales/models/ab_sales_ui_api.py:0
 msgid "wkhtmltoimage command failed."
 msgstr "فشل أمر wkhtmltoimage."
 
 #. module: ab_sales
 #. odoo-python
-#: code:addons/ab_sales/models/ab_printer.py:0
 #: code:addons/ab_sales/models/ab_sales_ui_api.py:0
 msgid "wkhtmltopdf command failed."
 msgstr "فشل أمر wkhtmltopdf."
@@ -4049,14 +3817,12 @@ msgstr "مرفوض"
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
 msgid "Retry"
 msgstr "إعادة المحاولة"
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/pos_action.js:0
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "Checking submission..."
 msgstr "جارٍ التحقق من الإرسال..."
 #. module: ab_sales
@@ -4304,7 +4070,6 @@ msgstr "يمكن تحديد بند الفاتورة الأصلية مرة واح
 
 #. module: ab_sales
 #. odoo-javascript
-#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.js:0
 msgid "Return submission needs attention. Use Retry."
 msgstr "إرسال المرتجع يحتاج إلى متابعة. استخدم إعادة المحاولة."
 
@@ -4527,17 +4292,14 @@ msgid "Slot %s: Available. Branch code: %s. Create a bill."
 msgstr "الخانة %s: متاحة. كود الفرع: %s. أنشئ فاتورة."
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__slot_store_ids
 msgid "Remembered Slot Branches"
 msgstr "الفروع المحفوظة للخانات"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__cache_revision
 msgid "Cache Revision"
 msgstr "إصدار ذاكرة المسودات"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__removed_bill_ids
 msgid "Removed Draft IDs"
 msgstr "معرفات المسودات المحذوفة"
 
@@ -5082,37 +4844,30 @@ msgid "since %s days"
 msgstr "منذ %s يوم"
 
 #. module: ab_sales
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_draft_cache_uniq_pos_client_token
 msgid "A saved draft already exists for this POS token."
 msgstr "توجد مسودة محفوظة بالفعل بنفس رمز الفاتورة."
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__bill_json
 msgid "Bill Json"
 msgstr "بيانات الفاتورة"
 
 #. module: ab_sales
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_pos_draft_cache__state__completed
 msgid "Completed"
 msgstr "مكتملة"
 
 #. module: ab_sales
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_pos_draft_cache__state__retired
 msgid "Retired"
 msgstr "مستبعدة"
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_sales_pos_draft_scope
 msgid "POS Draft Capacity Scope"
 msgstr "نطاق سعة مسودات نقطة البيع"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_scope__employee_key
 msgid "Employee Key"
 msgstr "معرّف الموظف"
 
 #. module: ab_sales
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_draft_scope_uniq_owner
 msgid "Draft capacity scope already exists."
 msgstr "نطاق سعة المسودات موجود بالفعل."
 
@@ -5193,18 +4948,14 @@ msgid "You cannot access this draft bill."
 msgstr "لا يمكنك الوصول إلى مسودة الفاتورة هذه."
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_sales_pos_draft_cache
 msgid "Sales POS Draft Cache"
 msgstr "مسودات فواتير نقطة البيع"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__revision
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_scope__revision
 msgid "Revision"
 msgstr "المراجعة"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__state
 msgid "State"
 msgstr "الحالة"
 
@@ -5247,7 +4998,6 @@ msgstr ""
 "المخزن المحدد غير موجود ضمن مخازن المبيعات المسموح بها للنسخة المتماثلة."
 
 #. module: ab_sales
-#: model:ir.ui.menu,name:ab_sales.ab_product_metadata_menu
 msgid "Product Pricing Flags"
 msgstr "علامات تسعير الأصناف"
 
@@ -5258,18 +5008,11 @@ msgid "Stock or pricing changed. Review the bill and submit again."
 msgstr "تغيّر الرصيد أو سعر البيع. راجع الفاتورة ثم أعد إرسالها."
 
 #. module: ab_sales
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_printer_positive_source_key
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_product_priced_positive_source_key
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_product_rank_positive_source_key
 #: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_header_positive_source_key
 #: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_inventory_positive_source_key
 #: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_line_positive_source_key
 #: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_mirror_mixin_positive_source_key
 #: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_per_day_positive_source_key
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_per_day_sync_state_positive_source_key
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_draft_cache_positive_source_key
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_replication_turn_positive_source_key
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_settings_positive_source_key
 #: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_return_header_positive_source_key
 #: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_return_line_positive_source_key
 msgid "A mirror requires a positive source database and record ID."
@@ -5286,18 +5029,11 @@ msgid "AB Sales Reporting Mirror Mixin"
 msgstr "خليط مرآة تقارير مبيعات عبدين"
 
 #. module: ab_sales
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_printer__source_operation__archive
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_product_priced__source_operation__archive
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_product_rank__source_operation__archive
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__source_operation__archive
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_inventory__source_operation__archive
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_line__source_operation__archive
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_mirror_mixin__source_operation__archive
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_per_day__source_operation__archive
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_per_day_sync_state__source_operation__archive
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_pos_draft_cache__source_operation__archive
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_pos_replication_turn__source_operation__archive
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_pos_settings__source_operation__archive
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_header__source_operation__archive
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_line__source_operation__archive
 msgid "Archive"
@@ -5309,22 +5045,18 @@ msgid "Archive synchronized sales records instead of deleting them."
 msgstr "أرشف سجلات المبيعات المتزامنة بدلاً من حذفها."
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__bills_json
 msgid "Bills JSON"
 msgstr "فواتير JSON"
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_printer
 msgid "Branch Printer Configuration Mirror"
 msgstr "مرآة إعدادات طابعات الفرع"
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_product_priced
 msgid "Branch Product Priced Mirror"
 msgstr "مرآة تسعير المنتج للفرع"
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_product_rank
 msgid "Branch Product Ranking Mirror"
 msgstr "مرآة ترتيب المنتجات للفرع"
 
@@ -5344,17 +5076,14 @@ msgid "Branch Sales Line Mirror"
 msgstr "مرآة سطر مبيعات الفرع"
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_sales_pos_draft_cache
 msgid "Branch Sales POS Draft Cache Mirror"
 msgstr "مرآة مسودات نقطة بيع المبيعات للفرع"
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_sales_pos_replication_turn
 msgid "Branch Sales POS Replication Turn Mirror"
 msgstr "مرآة دور تكرار نقطة بيع المبيعات للفرع"
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_sales_pos_settings
 msgid "Branch Sales POS Settings Mirror"
 msgstr "مرآة إعدادات نقطة بيع المبيعات للفرع"
 
@@ -5364,7 +5093,6 @@ msgid "Branch Sales Per Day Mirror"
 msgstr "مرآة مبيعات اليوم للفرع"
 
 #. module: ab_sales
-#: model:ir.model,name:ab_sales.model_ab_sales_per_day_sync_state
 msgid "Branch Sales Per Day Sync State Mirror"
 msgstr "مرآة حالة مزامنة مبيعات اليوم للفرع"
 
@@ -5379,7 +5107,6 @@ msgid "Branch Sales Return Line Mirror"
 msgstr "مرآة سطر مرتجع مبيعات الفرع"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__cache_key
 msgid "Cache Key"
 msgstr "مفتاح التخزين المؤقت"
 
@@ -5389,18 +5116,11 @@ msgid "Closed"
 msgstr "مغلقة"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__db_serial
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__db_serial
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__db_serial
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__db_serial
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__db_serial
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__db_serial
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__db_serial
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__db_serial
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__db_serial
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__db_serial
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__db_serial
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__db_serial
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__db_serial
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__db_serial
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
@@ -5421,23 +5141,15 @@ msgid "E-Plus Item ID"
 msgstr "معرف الصنف في إي بلس"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__employee_scope_key
 msgid "Employee Scope Key"
 msgstr "مفتاح نطاق الموظف"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__event_uuid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__event_uuid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__event_uuid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__event_uuid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__event_uuid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__event_uuid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__event_uuid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__event_uuid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__event_uuid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__event_uuid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__event_uuid
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__event_uuid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__event_uuid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__event_uuid
 msgid "Event UUID"
@@ -5449,23 +5161,15 @@ msgid "F-Transaction ID"
 msgstr "معرف الحركة المالية"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__finished_at
 msgid "Finished At"
 msgstr "وقت الانتهاء"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__payload_json
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__payload_json
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__payload_json
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__payload_json
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__payload_json
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__payload_json
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__payload_json
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__payload_json
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__payload_json
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__payload_json
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__payload_json
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__payload_json
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__payload_json
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__payload_json
 msgid "Full Source Payload"
@@ -5518,18 +5222,15 @@ msgid "POS Client Token"
 msgstr "رمز عميل نقطة البيع"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__is_priced
 msgid "Priced"
 msgstr "مسعر"
 
 #. module: ab_sales
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_printer_uniq_branch_source
 msgid ""
 "Printer configuration mirror must be unique per branch and source record."
 msgstr "يجب أن تكون مرآة إعدادات الطابعات فريدة لكل فرع وسجل مصدر."
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__product_code
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__product_code
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__product_code
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_line__product_code
@@ -5544,12 +5245,10 @@ msgid "Product ePlus Serial"
 msgstr "مسلسل المنتج في إي بلس"
 
 #. module: ab_sales
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_product_priced_uniq_branch_source
 msgid "Product priced mirror must be unique per branch and source record."
 msgstr "يجب أن تكون مرآة تسعير المنتج فريدة لكل فرع وسجل مصدر."
 
 #. module: ab_sales
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_product_rank_uniq_branch_source
 msgid "Product ranking mirror must be unique per branch and source record."
 msgstr "يجب أن تكون مرآة ترتيب المنتجات فريدة لكل فرع وسجل مصدر."
 
@@ -5565,18 +5264,11 @@ msgstr "الكمية المطلوب إرجاعها"
 
 #. module: ab_sales
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_per_day_view_form
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_product_priced_sync_form
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_product_rank_sync_form
 #: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_line_sync_form
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_per_day_sync_state_sync_form
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_pos_draft_cache_sync_form
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_pos_replication_turn_sync_form
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_pos_settings_sync_form
 msgid "Raw Payload"
 msgstr "الحمولة الخام"
 
 #. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.ab_printer_view_form
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_inventory_view_form
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
@@ -5585,13 +5277,11 @@ msgid "Reporting Details"
 msgstr "تفاصيل التقارير"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__rows_synced
 msgid "Rows Synced"
 msgstr "الصفوف المتزامنة"
 
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__sale_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__sale_date
 msgid "Sale Date"
 msgstr "تاريخ البيع"
 
@@ -5602,20 +5292,17 @@ msgid "Sales Inventory"
 msgstr "مخزون المبيعات"
 
 #. module: ab_sales
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_draft_cache_uniq_branch_source
 msgid ""
 "Sales POS draft cache mirror must be unique per branch and source record."
 msgstr "يجب أن تكون مرآة مسودات نقطة بيع المبيعات فريدة لكل فرع وسجل مصدر."
 
 #. module: ab_sales
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_replication_turn_uniq_branch_source
 msgid ""
 "Sales POS replication turn mirror must be unique per branch and source "
 "record."
 msgstr "يجب أن تكون مرآة دور تكرار نقطة بيع المبيعات فريدة لكل فرع وسجل مصدر."
 
 #. module: ab_sales
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_pos_settings_uniq_branch_source
 msgid "Sales POS settings mirror must be unique per branch and source record."
 msgstr "يجب أن تكون مرآة إعدادات نقطة بيع المبيعات فريدة لكل فرع وسجل مصدر."
 
@@ -5669,7 +5356,6 @@ msgid "Sales per day mirror must be unique per branch and source record."
 msgstr "يجب أن تكون مرآة مبيعات اليوم فريدة لكل فرع وسجل مصدر."
 
 #. module: ab_sales
-#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_per_day_sync_state_uniq_branch_source
 msgid ""
 "Sales per day sync state mirror must be unique per branch and source record."
 msgstr "يجب أن تكون مرآة حالة مزامنة مبيعات اليوم فريدة لكل فرع وسجل مصدر."
@@ -5686,17 +5372,14 @@ msgid "Sales return line mirror must be unique per branch and source record."
 msgstr "يجب أن تكون مرآة سطر مرتجع المبيعات فريدة لكل فرع وسجل مصدر."
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__selected_id
 msgid "Selected ID"
 msgstr "المعرف المحدد"
 
 #. module: ab_sales
-#: model_terms:ir.ui.view,arch_db:ab_sales.view_ab_sales_pos_settings_sync_form
 msgid "Settings"
 msgstr "الإعدادات"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__settings_json
 msgid "Settings JSON"
 msgstr "إعدادات JSON"
 
@@ -5706,54 +5389,33 @@ msgid "Sold Qty (Source)"
 msgstr "الكمية المباعة (المصدر)"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__source_operation
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__source_operation
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__source_operation
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__source_operation
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__source_operation
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__source_operation
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__source_operation
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__source_operation
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__source_operation
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__source_operation
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__source_operation
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__source_operation
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__source_operation
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__source_operation
 msgid "Source Operation"
 msgstr "عملية المصدر"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__rec_id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__rec_id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__rec_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__rec_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__rec_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__rec_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__rec_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__rec_id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__rec_id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__rec_id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__rec_id
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__rec_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__rec_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__rec_id
 msgid "Source Record ID"
 msgstr "معرف سجل المصدر"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__source_revision
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__source_revision
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__source_revision
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__source_revision
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__source_revision
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__source_revision
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__source_revision
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__source_revision
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__source_revision
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__source_revision
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__source_revision
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__source_revision
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__source_revision
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__source_revision
 msgid "Source Revision"
@@ -5765,25 +5427,17 @@ msgid "Source Synced At"
 msgstr "وقت مزامنة المصدر"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__source_write_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__source_write_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__source_write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__source_write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__source_write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__source_write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__source_write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__source_write_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__source_write_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__source_write_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__source_write_date
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__source_write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__source_write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__source_write_date
 msgid "Source Write Date"
 msgstr "تاريخ كتابة المصدر"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__started_at
 msgid "Started At"
 msgstr "وقت البدء"
 
@@ -5803,48 +5457,31 @@ msgid "Subtotal"
 msgstr "الإجمالي الفرعي"
 
 #. module: ab_sales
-#: model:ir.actions.act_window,name:ab_sales.action_ab_sales_pos_draft_cache_sync
-#: model:ir.ui.menu,name:ab_sales.menu_ab_sales_pos_draft_cache_sync
 msgid "Synced POS Draft Caches"
 msgstr "مسودات نقطة البيع المتزامنة"
 
 #. module: ab_sales
-#: model:ir.actions.act_window,name:ab_sales.action_ab_sales_pos_replication_turn_sync
-#: model:ir.ui.menu,name:ab_sales.menu_ab_sales_pos_replication_turn_sync
 msgid "Synced POS Replication Turns"
 msgstr "أدوار تكرار نقطة البيع المتزامنة"
 
 #. module: ab_sales
-#: model:ir.actions.act_window,name:ab_sales.action_ab_sales_pos_settings_sync
-#: model:ir.ui.menu,name:ab_sales.menu_ab_sales_pos_settings_sync
 msgid "Synced POS Settings"
 msgstr "إعدادات نقطة البيع المتزامنة"
 
 #. module: ab_sales
-#: model:ir.actions.act_window,name:ab_sales.action_ab_product_priced_sync
-#: model:ir.ui.menu,name:ab_sales.menu_ab_product_priced_sync
 msgid "Synced Product Priced Flags"
 msgstr "علامات تسعير المنتج المتزامنة"
 
 #. module: ab_sales
-#: model:ir.actions.act_window,name:ab_sales.action_ab_product_rank_sync
-#: model:ir.ui.menu,name:ab_sales.menu_ab_product_rank_sync
 msgid "Synced Product Rankings"
 msgstr "ترتيبات المنتجات المتزامنة"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_printer__synced_at
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_priced__synced_at
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__synced_at
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__synced_at
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__synced_at
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__synced_at
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_mirror_mixin__synced_at
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__synced_at
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__synced_at
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_draft_cache__synced_at
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_replication_turn__synced_at
-#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_settings__synced_at
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__synced_at
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__synced_at
 msgid "Synchronized At"
@@ -5861,7 +5498,6 @@ msgid "The line and header must have the same source database."
 msgstr "يجب أن ينتمي البند والمستند إلى قاعدة البيانات المصدر نفسها."
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_rank__qty_total
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__total_qty
 msgid "Total Quantity"
 msgstr "إجمالي الكمية"
@@ -5877,18 +5513,11 @@ msgid "Unavailable Reason"
 msgstr "سبب عدم التوفر"
 
 #. module: ab_sales
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_printer__source_operation__upsert
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_product_priced__source_operation__upsert
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_product_rank__source_operation__upsert
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__source_operation__upsert
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_inventory__source_operation__upsert
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_line__source_operation__upsert
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_mirror_mixin__source_operation__upsert
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_per_day__source_operation__upsert
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_per_day_sync_state__source_operation__upsert
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_pos_draft_cache__source_operation__upsert
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_pos_replication_turn__source_operation__upsert
-#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_pos_settings__source_operation__upsert
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_header__source_operation__upsert
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_line__source_operation__upsert
 msgid "Upsert"

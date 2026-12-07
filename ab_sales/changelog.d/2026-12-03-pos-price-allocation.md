@@ -6,7 +6,6 @@ Files changed:
 
 - ab_sales/changelog.d/2026-12-01-bill-wizard-return.md
 - ab_sales/changelog.d/2026-12-01-unified-units.md
-- ab_sales/models/ab_sales_return_ui_api.py
 - ab_sales/models/ab_sales_ui_api_bill_wizard_inherit.py
 - ab_sales/tests/__init__.py
 

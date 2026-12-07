@@ -215,9 +215,6 @@ Files changed:
 - ab_sales/models/ab_sales_return_header_replication_trans_inherit.py
 - ab_sales/models/ab_sales_return_line.py
 - ab_sales/models/ab_sales_return_router.py
-- ab_sales/models/ab_sales_return_ui_api.py
-- ab_sales/static/src/sales_return/ab_sales_return_ui_api.js
-- ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml
 - ab_sales/views/ab_sales_return.xml
 
 

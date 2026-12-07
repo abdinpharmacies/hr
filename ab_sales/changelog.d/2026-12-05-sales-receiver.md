@@ -20,5 +20,3 @@ Files changed:
 - views/sales_mirror_extra_views.xml (removed)
 - views/sales_mirror_views.xml (removed)
 - views/sales_receiver.xml
-
-Recent commit: 23b8928c8 | emadco88 | 2026-12-05 | ab_sales/ UPD Replace POS workflows with passive sales mirrors, restrict writes by store, and remove ab_product_metadata
