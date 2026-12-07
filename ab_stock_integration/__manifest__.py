@@ -7,7 +7,7 @@
     'developer': 'Alhassan Hossny',
     'application': False,
     'depends': ['ab_inventory', 'ab_product_source', 'ab_store', 'ab_taxes'],
-    'data': ['security/record_rules.xml', 'security/ir.model.access.csv', 'views/integration.xml'],
+    'data': ['security/ir.model.access.csv', 'views/integration.xml'],
     'installable': True,
     'auto_install': False,
 }

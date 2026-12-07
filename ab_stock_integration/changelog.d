@@ -51,3 +51,17 @@ Files changed:
 
 - ab_stock_integration/models/inventory.py
 - ab_stock_integration/models/source.py
+
+Current changes before commit:
+
+- Remove inventory integration rules that depended on the removed Central
+  user store assignment. Keep the existing model permissions and stock
+  posting locks.
+
+Files changed:
+
+- ab_stock_integration/__manifest__.py
+- ab_stock_integration/models/__init__.py
+- ab_stock_integration/models/res_users.py (removed)
+- ab_stock_integration/security/record_rules.xml (removed)
+- ab_stock_integration/changelog.d
