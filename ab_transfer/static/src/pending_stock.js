@@ -157,12 +157,14 @@ class PendingStock extends Component {
 
     confirm() {
         return this.run(async () => {
-            const {store, row} = this.s.confirmation;
-            const {state} = await this.call("confirm_pending_stock", [store.id, "purchase", row.key], {
-                revision: row.revision || false,
+            const {store, row, reject, reason} = this.s.confirmation;
+            const action = reject ? "reject_purchase" : "purchase";
+            const {state} = await this.call("confirm_pending_stock", [store.id, action, row.key], {
+                revision: row.revision || false, reason: reject ? reason.trim() : false,
             });
             const message = {
                 received: _t("Stock received."),
+                rejected: _t("Purchase receipt rejected."),
                 queued: _t("Receipt queued. Stock is not available until confirmed."),
                 already_received: _t("This receipt was already confirmed."),
                 changed: _t("The receipt changed. Review the refreshed document."),

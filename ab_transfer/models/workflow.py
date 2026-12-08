@@ -183,7 +183,8 @@ class BranchTransfer(models.Model):
                     result.update(transfer=True, receive=perms.get('allow_transfer_receive', False),
                                   dispatch=perms.get('allow_transfer_dispatch', False))
                 else:
-                    result.update(purchase=True, approve=perms.get('allow_purchase_receipt_approve', False))
+                    result.update(purchase=True, approve=perms.get('allow_purchase_receipt_approve', False),
+                                  employee=session.employee_id.display_name)
             if not result:
                 raise AccessError(_('Pending stock access is required.'))
             return store, result
@@ -486,13 +487,15 @@ class BranchTransfer(models.Model):
 
     @api.model
     def confirm_pending_stock(self, store_id, action, key, revision=False, session_token=False, discrepancy=None,
-                              counted_products=None):
+                              counted_products=None, reason=None):
         store, rights = self._transfer_scope(store_id, session_token)
-        if action == 'purchase':
+        if action in ('purchase', 'reject_purchase'):
             if not rights.get('approve'):
                 raise AccessError(_('Purchase receipt approval is required.'))
-            response = self.env['ab_sales_pos_api']._receipt_request(store, 'approve_purchase_receipt', {
-                'receipt_key': key, 'revision': revision,
+            method = 'reject_purchase_receipt' if action == 'reject_purchase' else 'approve_purchase_receipt'
+            response = self.env['ab_sales_pos_api']._receipt_request(store, method, {
+                'receipt_key': key, 'revision': revision, 'reason': reason,
+                'employee': rights.get('employee') or self.env.user.display_name,
             })
             return {'state': response['state']}
         permission = {'dispatch': 'dispatch', 'cancel': 'dispatch', 'return': 'dispatch',

@@ -49,9 +49,17 @@
             <div t-if="s.error" class="alert alert-warning" role="alert" t-esc="s.error"/>
             <p t-if="!s.stores.length and !s.busy">No authorized stores are available.</p>
             <div t-if="s.confirmation" class="alert alert-info">
-                <strong>Confirm Purchase Receipt</strong>:
+                <strong t-if="s.confirmation.reject">Reject Purchase</strong>
+                <strong t-else="">Confirm Purchase Receipt</strong>:
                 <span t-esc="s.confirmation.row.invoice"/>
-                <button type="button" class="btn btn-primary mx-2" t-att-disabled="s.busy" t-on-click="confirm">Confirm</button>
+                <label t-if="s.confirmation.reject" class="d-block my-2">
+                    Reason for rejection
+                    <textarea class="form-control" rows="3" required="required" t-model="s.confirmation.reason"
+                              t-att-disabled="s.busy"/>
+                </label>
+                <button type="button" t-att-class="s.confirmation.reject ? 'btn btn-danger mx-2' : 'btn btn-primary mx-2'"
+                        t-att-disabled="s.busy || (s.confirmation.reject &amp;&amp; !s.confirmation.reason.trim())"
+                        t-on-click="confirm">Confirm</button>
                 <button type="button" class="btn btn-secondary" t-att-disabled="s.busy"
                         t-on-click="() => s.confirmation = null">Back</button>
             </div>
@@ -72,6 +80,9 @@
                         <button t-if="purchase.rights.approve" type="button" class="btn btn-outline-primary"
                                 t-att-disabled="s.busy"
                                 t-on-click="() => s.confirmation = {store: group.store, row}">Receive Purchase</button>
+                        <button t-if="purchase.rights.approve" type="button" class="btn btn-outline-danger ms-2"
+                                t-att-disabled="s.busy"
+                                t-on-click="() => s.confirmation = {store: group.store, row, reject: true, reason: ''}">Reject Purchase</button>
                     </article>
                     <button t-if="purchase.next" type="button" class="btn btn-link" t-att-disabled="s.busy"
                             t-on-click="() => this.more(group, 'purchase')">More Purchase Receipts</button>
