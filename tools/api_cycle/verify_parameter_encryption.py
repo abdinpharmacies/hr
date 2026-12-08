@@ -8,7 +8,7 @@ from odoo.addons.ab_odoo_connect.json2 import decrypt_secret
 
 assert env.cr.dbname.startswith('codex_api_'), 'Use an isolated codex_api_ database'
 params = env['ir.config_parameter']
-names = ['ab_central_branch_connection.api_key']
+names = ['ab_sales.central_api_key', 'ab_odoo_replication.central_api_key']
 plaintext = dict(zip(names, ['local-encryption-test-one', 'local-encryption-test-two']))
 
 

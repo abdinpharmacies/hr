@@ -58,3 +58,23 @@ msgstr "لا يُسمح بتشغيل النسخ المباشر إلا لمسؤو
 #: code:addons/ab_odoo_replication/models/replication_connection.py:0
 msgid "Could not read the remote Odoo server version."
 msgstr "تعذرت قراءة إصدار خادم أودو البعيد."
+
+#. module: ab_odoo_replication
+#. odoo-python
+#: code:addons/ab_odoo_replication/models/replication_connection.py:0
+msgid ""
+"Configure ab_odoo_replication.central_url (HTTPS) and "
+"ab_odoo_replication.central_db for replication."
+msgstr ""
+"اضبط ab_odoo_replication.central_url (HTTPS) وab_odoo_replication.central_db"
+" لنسخ البيانات."
+
+#. module: ab_odoo_replication
+#. odoo-python
+#: code:addons/ab_odoo_replication/models/replication_connection.py:0
+msgid ""
+"Set ab_odoo_replication.central_api_key and run Encrypt Parameter Value "
+"before downloading records."
+msgstr ""
+"اضبط ab_odoo_replication.central_api_key وشغّل إجراء تشفير قيمة المعامل قبل "
+"تنزيل السجلات."

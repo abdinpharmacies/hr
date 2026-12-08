@@ -8,7 +8,6 @@ import requests
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.addons.ab_odoo_connect.json2 import Json2Client, connection_parameters, decrypt_secret
 
 from .offline_sales import central_unreachable
 
@@ -206,14 +205,7 @@ class StockCache(models.Model):
 
     @api.model
     def _sales_stock_client(self):
-        # Stock and cashier transport do not need the master replication user's rights.
-        secret = self.env['ir.config_parameter'].sudo().get_param('ab_sales.central_stock_api_key')
-        if not secret:
-            return self._offline_client()
-        settings = connection_parameters(self.env)
-        if not settings['url'] or not settings['database']:
-            return None
-        return Json2Client(settings['url'], settings['database'], decrypt_secret(secret), self._sales_transport_origin())
+        return self._offline_client()
 
     @api.model
     def _sales_stock_rpc(self, method, **payload):

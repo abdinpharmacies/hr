@@ -34,10 +34,12 @@ if any(not key or key.startswith('PASTE_') for key in (stock_key, replication_ke
     raise ValueError('Replace both API key placeholders before running.')
 
 params = env['ir.config_parameter'].sudo()
-params.set_param('ab_central_branch_connection.url', 'https://demoerp.abdinpharmacies.com')
-params.set_param('ab_central_branch_connection.database', 'erp19')
-params.set_param('ab_sales.central_stock_api_key', encrypt_secret(stock_key))
-params.set_param('server_api_key', encrypt_secret(replication_key))
+params.set_param('ab_sales.central_url', 'https://demoerp.abdinpharmacies.com')
+params.set_param('ab_sales.central_db', 'erp19')
+params.set_param('ab_odoo_replication.central_url', params.get_param('ab_sales.central_url'))
+params.set_param('ab_odoo_replication.central_db', params.get_param('ab_sales.central_db'))
+params.set_param('ab_sales.central_api_key', encrypt_secret(stock_key))
+params.set_param('ab_odoo_replication.central_api_key', encrypt_secret(replication_key))
 env.cr.commit()
 PY
 

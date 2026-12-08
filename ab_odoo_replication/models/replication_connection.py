@@ -7,7 +7,7 @@ from odoo.addons.ab_odoo_connect.json2 import JSON2Connection, PREFIX, decrypt_s
 
 
 class ReplicationJSON2Connection(JSON2Connection):
-    """Read-only source for scheduled downloads. No shared operational credentials."""
+    """Read-only source for scheduled downloads, using explicit replication settings."""
 
     is_gateway = False
 
@@ -15,8 +15,8 @@ class ReplicationJSON2Connection(JSON2Connection):
         if not env.is_system():
             raise AccessError(_('Only system administrators can run direct replication.'))
         params = env['ir.config_parameter'].sudo()
-        self.url = params.get_param('server_address', '').strip().rstrip('/')
-        self.database = params.get_param('server_db', '').strip()
+        self.url = params.get_param('ab_odoo_replication.central_url', '').strip().rstrip('/')
+        self.database = params.get_param('ab_odoo_replication.central_db', '').strip()
         try:
             url = urlsplit(self.url)
             valid = (url.scheme == 'https' and url.hostname and url.username is None
@@ -24,10 +24,10 @@ class ReplicationJSON2Connection(JSON2Connection):
         except ValueError:
             valid = False
         if not valid:
-            raise UserError(_('Configure an HTTPS server_address and a server_db for replication.'))
-        secret = params.get_param('server_api_key', '')
+            raise UserError(_('Configure ab_odoo_replication.central_url (HTTPS) and ab_odoo_replication.central_db for replication.'))
+        secret = params.get_param('ab_odoo_replication.central_api_key', '')
         if not secret.startswith(PREFIX):
-            raise UserError(_('Set server_api_key and run Encrypt Parameter Value before downloading records.'))
+            raise UserError(_('Set ab_odoo_replication.central_api_key and run Encrypt Parameter Value before downloading records.'))
         self.key = decrypt_secret(secret)
         self._version = None
 

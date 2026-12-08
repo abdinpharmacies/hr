@@ -33,9 +33,9 @@ def encrypt_secret(value):
 def connection_parameters(env):
     params = env['ir.config_parameter'].sudo()
     return {
-        'url': params.get_param('ab_central_branch_connection.url', '').rstrip('/'),
-        'database': params.get_param('ab_central_branch_connection.database', ''),
-        'key': params.get_param('ab_central_branch_connection.api_key', ''),
+        'url': params.get_param('ab_sales.central_url', '').rstrip('/'),
+        'database': params.get_param('ab_sales.central_db', ''),
+        'key': params.get_param('ab_sales.central_api_key', ''),
         'origin': params.get_param('database.uuid'),
     }
 

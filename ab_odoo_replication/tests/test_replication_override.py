@@ -447,12 +447,12 @@ class TestReplicationSourceCompatibility(TransactionCase):
 
     def test_direct_connection_and_manual_encryption(self):
         params = self.env['ir.config_parameter'].sudo()
-        params.set_param('server_address', 'https://replication.example.test')
-        params.set_param('server_db', 'source')
+        params.set_param('ab_odoo_replication.central_url', 'https://replication.example.test')
+        params.set_param('ab_odoo_replication.central_db', 'source')
         params.set_param('server_gateway', 'True')
-        params.set_param('ab_central_branch_connection.url', 'https://central.example.test')
-        params.set_param('server_api_key', 'replica-key')
-        secret = params.search([('key', '=', 'server_api_key')])
+        params.set_param('ab_sales.central_url', 'https://central.example.test')
+        params.set_param('ab_odoo_replication.central_api_key', 'replica-key')
+        secret = params.search([('key', '=', 'ab_odoo_replication.central_api_key')])
         other = params.create({'key': 'replication_test.other', 'value': '  keep spaces  '})
         with patch('odoo.addons.ab_odoo_connect.json2.config', {'decryption_key': Fernet.generate_key().decode()}):
             with self.assertRaises(UserError):

@@ -14,7 +14,7 @@
 
     'license': 'LGPL-3',
     'category': 'Abdin',
-    'version': '19.0.2.1.2',
+    'version': '19.0.2.1.3',
 
     # any module necessary for this one to work correctly
     'depends': ['base', 'ab_odoo_connect'],

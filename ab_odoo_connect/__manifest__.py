@@ -1,6 +1,6 @@
 {
     'name': 'ab_odoo_connect',
-    'version': '19.0.2.3.0',
+    'version': '19.0.2.3.1',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'application': True,

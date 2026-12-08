@@ -11,10 +11,10 @@ c=json.loads(Path('/tmp/api-cycle-work/connection.json').read_text())
 assert c['database'].startswith('codex_api_'), 'Use an isolated codex_api_ destination'
 config['db_serial']=c['replica_serial']
 p=env['ir.config_parameter'].sudo()
-p.set_param('ab_central_branch_connection.url',c['url']);p.set_param('ab_central_branch_connection.database',c['database']);p.set_param('database.uuid',c['origin'])
+p.set_param('ab_sales.central_url',c['url']);p.set_param('ab_sales.central_db',c['database']);p.set_param('database.uuid',c['origin'])
 encrypted=encrypt_secret(c['key']);assert encrypted!=c['key'] and decrypt_secret(encrypted)==c['key']
 assert encrypt_secret(encrypted)==encrypted
-p.set_param('ab_central_branch_connection.api_key',encrypted);p.set_param('server_gateway','True')
+p.set_param('ab_sales.central_api_key',encrypted);p.set_param('server_gateway','True')
 gateway=env['ab_branch_gateway_request']
 info=gateway._client().request('connection',{})
 p.set_param('ab_branch_gateway.policies',json.dumps(info['policies']))
@@ -46,8 +46,8 @@ assert result['records'][0]['phone']=='123456'
 env.cr.commit()
 print('PASS: encrypted keys, automatic create/write capture, durable JSON export, HTTP submission, durable replication application and acknowledgment')
 
-p.search([('key','=','ab_central_branch_connection.api_key')]).action_encrypt_api_keys()
-assert p.get_param('ab_central_branch_connection.api_key') != c['key']
+p.search([('key','=','ab_sales.central_api_key')]).action_encrypt_api_keys()
+assert p.get_param('ab_sales.central_api_key') != c['key']
 
 bad = gateway._enqueue('ab_doctor', 'create', {'name':'Duplicate doctor','code':code,'specialty':'General'})
 with patch('requests.post', side_effect=requests.ConnectionError):
@@ -65,10 +65,10 @@ pending.invalidate_recordset()
 pending._deliver()
 assert pending.state == 'pending_replication'
 env.cr.commit()
-p.set_param('ab_central_branch_connection.database','codex_api_wrong_destination')
+p.set_param('ab_sales.central_db','codex_api_wrong_destination')
 pending._acknowledge()
 assert pending.state == 'rejected' and pending.error_code == 'destination_changed'
-p.set_param('ab_central_branch_connection.database',c['database'])
+p.set_param('ab_sales.central_db',c['database'])
 pending._deliver(force_retry=True)
 assert pending.state == 'pending_replication'
 env.cr.commit()
@@ -77,8 +77,8 @@ assert pending.state == 'completed'
 env.cr.commit()
 print('PASS: destination change cannot acknowledge an old request; restoration resumes it')
 
-p.set_param('ab_central_branch_connection.api_key',c['key'])
-assert p.get_param('ab_central_branch_connection.api_key') != c['key']
+p.set_param('ab_sales.central_api_key',c['key'])
+assert p.get_param('ab_sales.central_api_key') != c['key']
 p.set_param('server_gateway','False')
 assert env['ab_branch_sync_operation']._param('api_key') == c['key']
 p.set_param('server_gateway','True')
@@ -153,7 +153,7 @@ assert employee.name=='Central employee' and cache.local_id==employee.id
 print('PASS: cost-center and employee native mirrors resolve stable codes without sharing database IDs')
 env.cr.commit()
 assert employee._gateway_capture_values(['costcenter_id']) == {'costcenter_id': {'code': cc.code}}
-p.set_param('ab_central_branch_connection.database','codex_api_other_destination')
+p.set_param('ab_sales.central_db','codex_api_other_destination')
 doctor.write({'phone':'789123'})
 new_destination=gateway.sudo().search([('model_name','=','ab_doctor'),('local_id','=',doctor.id)],order='id desc',limit=1)
 assert not new_destination.payload.get('target_reference') and not new_destination.payload['dependencies']

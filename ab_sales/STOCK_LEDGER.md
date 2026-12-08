@@ -10,13 +10,18 @@ The Branch technical module `ab_sales_inventory` must not be installed. The
 stock cache model of that name still belongs to `ab_sales`.
 
 1. On Central, set up the Branch replica, allowed stores, and the owner of a
-   standard JSON-2 key. On Branch, configure the HTTPS URL,
-   Central database and key. Assign the Branch operator to the store and to
-   **Sales Stock Operator**. Central must grant the scoped credential
-   **Sales Stock API Poster** before the first live sale.
-   To keep the stock credential separate from master-data replication, set
-   the encrypted `ab_sales.central_stock_api_key` parameter. The shared
-   connection still supplies the Central URL, database, and Branch identity.
+   standard JSON-2 key. On Branch, configure `ab_sales.central_url` (HTTPS),
+   `ab_sales.central_db`, and the encrypted `ab_sales.central_api_key` for
+   Sales, Cashier and operational inventory. Central must grant the scoped
+   credential **Sales Stock API Poster** before the first live sale.
+   The replication connector has its own `ab_odoo_replication.central_*`
+   settings. Both may use the same API key if the Central user is authorized
+   for both flows.
+
+   On an existing Branch, copy the current destinations and encrypted keys
+   into the new parameters before upgrading. Keep the effective URL, database
+   and Branch identity unchanged so queued reports remain valid. Remove the
+   obsolete settings only after both connections pass verification.
 2. For existing physical stock, reconcile a signed, saved opening balance
    by store and batch. For new receipts, Branch imports the source definition
    when receiving from Central. The **Central Sales Batch** field (`res_id`)
