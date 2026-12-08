@@ -2,7 +2,35 @@
 
 ## Current changes before commit:
 
-- Used the `capacity-planning-and-load-testing` skill on 2026-11-30 to assess the load-testing approach for Ecommerce Monitoring.
+- Add a bilingual operations workspace with a searchable activity timeline, saved before/after measurements and current application checks.
+- Retain operational events as company-isolated records that administrators can read and append, with editing/deletion denied by ACLs.
+- Preserve the original worker, integration and monitoring-configuration routes and menu XML IDs.
+- Add an Activity Log menu and native entry-management views without exposing infrastructure controls.
+- Keep historical incident import and validation fixtures outside the runtime addon.
+
+Files changed:
+
+- README.md
+- __manifest__.py
+- changelog.d/current.md
+- controllers/monitor.py
+- i18n/ar.po
+- i18n/ar_001.po
+- models/__init__.py
+- models/monitoring_event.py
+- security/ir.model.access.csv
+- security/record_rules.xml
+- static/src/dashboard.scss
+- views/dashboard.xml
+- views/monitoring_event.xml
+
+## a0679079c701b91ce947a72a3a6b20c6916c1abd
+
+Author: Mohamed Fawzy
+Date: 2026-12-07T11:00:49+02:00
+Original commit subject: ab_ecommerce_monitoring/DOCS: record capacity planning assessment
+
+- Record the capacity-planning assessment for Ecommerce Monitoring.
 
 Files changed:
 

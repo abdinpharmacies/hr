@@ -1,0 +1,45 @@
+<odoo>
+    <record id="view_monitoring_event_list" model="ir.ui.view">
+        <field name="name">ab_ecommerce_monitoring_event.list</field>
+        <field name="model">ab_ecommerce_monitoring_event</field>
+        <field name="arch" type="xml">
+            <list string="Activity Log" edit="false" delete="false" default_order="occurred_at desc">
+                <field name="occurred_at"/>
+                <field name="title"/>
+                <field name="kind"/>
+                <field name="severity" widget="badge"/>
+                <field name="hostname"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="create_uid" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_monitoring_event_form" model="ir.ui.view">
+        <field name="name">ab_ecommerce_monitoring_event.form</field>
+        <field name="model">ab_ecommerce_monitoring_event</field>
+        <field name="arch" type="xml">
+            <form string="Monitoring Event" edit="false" delete="false" duplicate="false">
+                <sheet>
+                    <div class="oe_title"><label for="title"/><h1><field name="title"/></h1></div>
+                    <group>
+                        <group><field name="occurred_at"/><field name="kind"/><field name="severity"/><field name="hostname"/></group>
+                        <group><field name="incident_reference"/><field name="backup_reference"/><field name="company_id" groups="base.group_multi_company"/><field name="reference" readonly="true"/></group>
+                    </group>
+                    <group><field name="summary"/><field name="details"/></group>
+                    <group string="Recording details" invisible="not id"><field name="create_uid" readonly="true"/><field name="create_date" readonly="true"/></group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_monitoring_events" model="ir.actions.act_window">
+        <field name="name">Activity Log</field>
+        <field name="res_model">ab_ecommerce_monitoring_event</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_activity" model="ir.actions.act_url">
+        <field name="name">Activity Log</field>
+        <field name="url">/ab/monitoring/overview?section=activity</field>
+        <field name="target">self</field>
+    </record>
+    <menuitem id="menu_activity" name="Activity Log" parent="menu_monitoring" action="action_activity" groups="base.group_system" sequence="2"/>
+</odoo>

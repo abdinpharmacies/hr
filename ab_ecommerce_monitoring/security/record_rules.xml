@@ -1,0 +1,7 @@
+<odoo>
+    <record id="rule_monitoring_event_company" model="ir.rule">
+        <field name="name">Monitoring events: allowed companies</field>
+        <field name="model_id" ref="model_ab_ecommerce_monitoring_event"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

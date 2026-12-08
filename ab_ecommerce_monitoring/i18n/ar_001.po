@@ -181,3 +181,497 @@ msgstr "غير معروف / لا توجد بيانات"
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.status
 msgid "Warning"
 msgstr "تحذير"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<option value=\"\">All event types</option>"
+msgstr "<option value=\"\">كل أنواع الأحداث</option>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid ""
+"<span class=\"ab-monitor-admin\"><span aria-hidden=\"true\" class=\"ab-"
+"monitor-status-dot\"/>Administrator workspace</span>"
+msgstr ""
+"<span class=\"ab-monitor-admin\"><span aria-hidden=\"true\" class=\"ab-"
+"monitor-status-dot\"/>مساحة عمل مدير النظام</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.event_timeline
+msgid "<span class=\"ab-monitor-empty-symbol\" aria-hidden=\"true\">—</span>"
+msgstr "<span class=\"ab-monitor-empty-symbol\" aria-hidden=\"true\">—</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span class=\"ab-monitor-eyebrow\">AUDIT TRAIL</span>"
+msgstr "<span class=\"ab-monitor-eyebrow\">سجل المراجعة</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span class=\"ab-monitor-eyebrow\">CHANGE HISTORY</span>"
+msgstr "<span class=\"ab-monitor-eyebrow\">سجل التغييرات</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span class=\"ab-monitor-eyebrow\">OPERATIONS / MONITORING</span>"
+msgstr "<span class=\"ab-monitor-eyebrow\">التشغيل / المراقبة</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span class=\"ab-monitor-eyebrow\">SAVED EVIDENCE</span>"
+msgstr "<span class=\"ab-monitor-eyebrow\">القياسات المحفوظة</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span class=\"ab-monitor-tag\">Recorded</span>"
+msgstr "<span class=\"ab-monitor-tag\">مسجّل</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid ""
+"<span><i class=\"ab-monitor-key ab-monitor-key--"
+"before\"/>Before</span><span><i class=\"ab-monitor-key ab-monitor-key--"
+"after\"/>After</span>"
+msgstr ""
+"<span><i class=\"ab-monitor-key ab-monitor-key--before\"/>قبل</span><span><i"
+" class=\"ab-monitor-key ab-monitor-key--after\"/>بعد</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid ""
+"<span>Application connection</span><strong><span class=\"ab-monitor-"
+"indicator\"/>Responding</strong>"
+msgstr ""
+"<span>اتصال التطبيق</span><strong><span class=\"ab-monitor-"
+"indicator\"/>يستجيب</strong>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span>Configured HTTP workers:</span>"
+msgstr "<span>عدد عمال HTTP المضبوط:</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span>HTTP worker count</span>"
+msgstr "<span>عدد عمال HTTP</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span>Host memory</span>"
+msgstr "<span>ذاكرة الخادم</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span>Last inventory synchronization</span>"
+msgstr "<span>آخر مزامنة للمخزون</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span>Last page refresh</span>"
+msgstr "<span>آخر تحديث للصفحة</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid ""
+"<span>Monitoring · Administrator access only</span><span>Recorded evidence "
+"and current checks are shown separately.</span>"
+msgstr ""
+"<span>المراقبة · لمدير النظام فقط</span><span>تُعرض القياسات المسجّلة بصورة "
+"منفصلة عن الفحوص الحالية.</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span>Page</span>"
+msgstr "<span>صفحة</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span>Queue health</span>"
+msgstr "<span>حالة الطابور</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span>Recorded events</span>"
+msgstr "<span>الأحداث المسجّلة</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid ""
+"<span>matching events</span><span>Times use your account timezone.</span>"
+msgstr ""
+"<span>أحداث مطابقة</span><span>تُعرض الأوقات حسب المنطقة الزمنية "
+"لحسابك.</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span>s</span>"
+msgstr "<span>ث</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span>second observation window</span>"
+msgstr "<span>ثانية مدة القياس</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.event_timeline
+msgid "<strong>Configuration backup</strong>"
+msgstr "<strong>النسخة الاحتياطية للإعدادات</strong>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "A permanent journal of incidents, protective changes and verification."
+msgstr "سجل دائم للحوادث وتغييرات الحماية ونتائج التحقق."
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.actions.act_url,name:ab_ecommerce_monitoring.action_activity
+#: model:ir.actions.act_window,name:ab_ecommerce_monitoring.action_monitoring_events
+#: model:ir.ui.menu,name:ab_ecommerce_monitoring.menu_activity
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.view_monitoring_event_list
+msgid "Activity Log"
+msgstr "سجل الأحداث"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid ""
+"Activity entries describe what was recorded at that time. They do not prove "
+"that a protection rule is still active."
+msgstr ""
+"تصف الأحداث ما تم تسجيله وقت التنفيذ، ولا تؤكد استمرار تفعيل قاعدة الحماية "
+"حاليًا."
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Apply filters"
+msgstr "تطبيق التصفية"
+
+#. module: ab_ecommerce_monitoring
+#. odoo-python
+#: code:addons/ab_ecommerce_monitoring/models/monitoring_event.py:0
+msgid "Arabic shop"
+msgstr "المتجر بالعربية"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Back to Odoo"
+msgstr "العودة إلى أودو"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields,field_description:ab_ecommerce_monitoring.field_ab_ecommerce_monitoring_event__backup_reference
+msgid "Backup Reference"
+msgstr "مرجع النسخة الاحتياطية"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Blocked before Odoo"
+msgstr "طلبات مُنعت قبل أودو"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Changes and evidence retained for review."
+msgstr "تغييرات وقياسات محفوظة للرجوع إليها."
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Clear"
+msgstr "مسح التصفية"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields,field_description:ab_ecommerce_monitoring.field_ab_ecommerce_monitoring_event__company_id
+msgid "Company"
+msgstr "الشركة"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Connected checks"
+msgstr "الفحوص المرتبطة"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields,field_description:ab_ecommerce_monitoring.field_ab_ecommerce_monitoring_event__create_uid
+msgid "Created by"
+msgstr "سجّله"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields,field_description:ab_ecommerce_monitoring.field_ab_ecommerce_monitoring_event__create_date
+msgid "Created on"
+msgstr "تاريخ التسجيل"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Current host memory check."
+msgstr "الفحص الحالي لذاكرة الخادم."
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields,field_description:ab_ecommerce_monitoring.field_ab_ecommerce_monitoring_event__details
+msgid "Details"
+msgstr "التفاصيل"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields.selection,name:ab_ecommerce_monitoring.selection__ab_ecommerce_monitoring_event__kind__diagnosis
+msgid "Diagnosis"
+msgstr "التشخيص"
+
+#. module: ab_ecommerce_monitoring
+#. odoo-python
+#: code:addons/ab_ecommerce_monitoring/models/monitoring_event.py:0
+msgid "English shop"
+msgstr "المتجر بالإنجليزية"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Event pages"
+msgstr "صفحات الأحداث"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Event type"
+msgstr "نوع الحدث"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields,field_description:ab_ecommerce_monitoring.field_ab_ecommerce_monitoring_event__evidence
+msgid "Evidence"
+msgstr "القياسات والأدلة"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "HTTP 5xx after change"
+msgstr "أخطاء HTTP 5xx بعد التعديل"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Historical measurements, not a live configuration check."
+msgstr "قياسات تاريخية مسجّلة وليست فحصًا مباشرًا للإعدادات."
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields.selection,name:ab_ecommerce_monitoring.selection__ab_ecommerce_monitoring_event__kind__incident
+msgid "Incident"
+msgstr "حادثة"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields,field_description:ab_ecommerce_monitoring.field_ab_ecommerce_monitoring_event__incident_reference
+msgid "Incident Reference"
+msgstr "مرجع الحادثة"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields.selection,name:ab_ecommerce_monitoring.selection__ab_ecommerce_monitoring_event__severity__info
+msgid "Information"
+msgstr "معلومة"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid ""
+"Infrastructure settings are changed outside this page and documented in the "
+"activity log."
+msgstr "تُعدّل إعدادات البنية التحتية خارج هذه الصفحة وتُوثّق في سجل الأحداث."
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields,field_description:ab_ecommerce_monitoring.field_ab_ecommerce_monitoring_event__kind
+msgid "Kind"
+msgstr "نوع الحدث"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Know what changed, why it changed, and how it was verified."
+msgstr "اعرف ما تغيّر، وسبب التغيير، وكيف تم التحقق منه."
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields,field_description:ab_ecommerce_monitoring.field_ab_ecommerce_monitoring_event__write_uid
+msgid "Last Updated by"
+msgstr "آخر تحديث بواسطة"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields,field_description:ab_ecommerce_monitoring.field_ab_ecommerce_monitoring_event__write_date
+msgid "Last Updated on"
+msgstr "تاريخ آخر تحديث"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Latest activity"
+msgstr "أحدث الأحداث"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Latest verification"
+msgstr "آخر تحقق مسجّل"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Manage entries"
+msgstr "إدارة السجلات"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model,name:ab_ecommerce_monitoring.model_ab_ecommerce_monitoring_event
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.view_monitoring_event_form
+msgid "Monitoring Event"
+msgstr "حدث مراقبة"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Monitoring sections"
+msgstr "أقسام المراقبة"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Monitoring · Operations journal"
+msgstr "المراقبة · سجل التشغيل"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Next"
+msgstr "التالي"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.event_timeline
+msgid "No events to show"
+msgstr "لا توجد أحداث لعرضها"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields,field_description:ab_ecommerce_monitoring.field_ab_ecommerce_monitoring_event__occurred_at
+msgid "Occurred At"
+msgstr "وقت الحدث"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Odoo and its database served this request."
+msgstr "استجاب أودو وقاعدة البيانات لهذا الطلب."
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields.selection,name:ab_ecommerce_monitoring.selection__ab_ecommerce_monitoring_event__kind__note
+msgid "Operator note"
+msgstr "ملاحظة مسؤول التشغيل"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Previous"
+msgstr "السابق"
+
+#. module: ab_ecommerce_monitoring
+#. odoo-python
+#: code:addons/ab_ecommerce_monitoring/models/monitoring_event.py:0
+msgid "Product page"
+msgstr "صفحة المنتج"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Rate limited"
+msgstr "طلبات قُيّدت بالمعدل"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Rate-based protection does not verify that a visitor is human."
+msgstr "الحماية بمعدل الطلبات لا تتحقق من أن الزائر إنسان."
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Reading this workspace"
+msgstr "كيف تقرأ هذه الشاشة"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.event_timeline
+msgid "Recorded changes, incidents and verification results will appear here."
+msgstr "ستظهر هنا التغييرات والحوادث ونتائج التحقق المسجّلة."
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.view_monitoring_event_form
+msgid "Recording details"
+msgstr "بيانات التسجيل"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields,field_description:ab_ecommerce_monitoring.field_ab_ecommerce_monitoring_event__reference
+msgid "Reference"
+msgstr "مرجع الحدث"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Refresh view"
+msgstr "تحديث العرض"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Search events"
+msgstr "بحث في الأحداث"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Search the history of incidents, changes, checks and recovery actions."
+msgstr "ابحث في سجل الحوادث والتغييرات والفحوص وإجراءات استعادة الخدمة."
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields.selection,name:ab_ecommerce_monitoring.selection__ab_ecommerce_monitoring_event__kind__recovery
+msgid "Service recovery"
+msgstr "تعافي الخدمة"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields,field_description:ab_ecommerce_monitoring.field_ab_ecommerce_monitoring_event__severity
+msgid "Severity"
+msgstr "مستوى الأهمية"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Skip to content"
+msgstr "انتقل إلى المحتوى"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Storefront operations"
+msgstr "تشغيل المتجر"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields.selection,name:ab_ecommerce_monitoring.selection__ab_ecommerce_monitoring_event__severity__success
+msgid "Successful"
+msgstr "ناجح"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields,field_description:ab_ecommerce_monitoring.field_ab_ecommerce_monitoring_event__summary
+msgid "Summary"
+msgstr "الملخص"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.constraint,message:ab_ecommerce_monitoring.constraint_ab_ecommerce_monitoring_event_reference_unique
+msgid "The event reference must be unique within its company."
+msgstr "يجب أن يكون مرجع الحدث فريدًا داخل الشركة."
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields,field_description:ab_ecommerce_monitoring.field_ab_ecommerce_monitoring_event__title
+msgid "Title"
+msgstr "العنوان"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "Title, details or incident reference"
+msgstr "العنوان أو التفاصيل أو مرجع الحادثة"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields.selection,name:ab_ecommerce_monitoring.selection__ab_ecommerce_monitoring_event__kind__protection
+msgid "Traffic protection"
+msgstr "حماية الزيارات"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields.selection,name:ab_ecommerce_monitoring.selection__ab_ecommerce_monitoring_event__kind__verification
+msgid "Verification"
+msgstr "التحقق"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "View all events"
+msgstr "عرض كل الأحداث"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.event_timeline
+msgid "View event details"
+msgstr "عرض تفاصيل الحدث"
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.model.fields,field_description:ab_ecommerce_monitoring.field_ab_ecommerce_monitoring_event__hostname
+msgid "Website hostname"
+msgstr "نطاق الموقع"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span class=\"ab-monitor-sr-only\">After</span>"
+msgstr "<span class=\"ab-monitor-sr-only\">بعد</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
+msgid "<span class=\"ab-monitor-sr-only\">Before</span>"
+msgstr "<span class=\"ab-monitor-sr-only\">قبل</span>"

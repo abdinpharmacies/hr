@@ -1,0 +1,97 @@
+<odoo>
+    <template id="event_timeline" name="Monitoring Event Timeline">
+        <ol class="ab-monitor-timeline" t-if="events">
+            <li t-foreach="events" t-as="event" t-attf-class="ab-monitor-event ab-monitor-event--#{event.severity}">
+                <span class="ab-monitor-event-dot" aria-hidden="true"/>
+                <div class="ab-monitor-event-body">
+                    <div class="ab-monitor-event-meta"><span class="ab-monitor-tag" t-out="event_kinds[event.kind]"/><time t-att-datetime="event.occurred_at.isoformat() + 'Z'" t-out="format_event_time(event.occurred_at)"/></div>
+                    <h3 t-out="event.title"/>
+                    <p t-out="event.summary"/>
+                    <div class="ab-monitor-event-footer"><span t-attf-class="ab-monitor-badge ab-monitor-badge--#{event.severity}" t-out="event_severities[event.severity]"/><span t-if="event.hostname" dir="ltr" t-out="event.hostname"/><span t-if="event.incident_reference" dir="ltr" t-out="event.incident_reference"/></div>
+                    <details t-if="event.details or event.backup_reference" class="ab-monitor-details">
+                        <summary>View event details</summary>
+                        <div class="ab-monitor-details-content"><p t-if="event.details" class="ab-monitor-preline" t-out="event.details"/><div t-if="event.backup_reference" class="ab-monitor-backup"><strong>Configuration backup</strong><code dir="ltr" t-out="event.backup_reference"/></div></div>
+                    </details>
+                </div>
+            </li>
+        </ol>
+        <div t-else="" class="ab-monitor-empty"><span class="ab-monitor-empty-symbol" aria-hidden="true">—</span><h3>No events to show</h3><p>Recorded changes, incidents and verification results will appear here.</p></div>
+    </template>
+
+    <template id="dashboard" inherit_id="ab_ecommerce_monitoring.overview" name="Monitoring Operations Dashboard">
+        <xpath expr="//t[@t-call='web.layout']" position="inside">
+            <t t-set="title">Monitoring · Operations journal</t>
+            <t t-set="html_data" t-value="{'lang': request.env.lang.replace('_', '-')}"/>
+            <t t-set="head"><meta name="viewport" content="width=device-width, initial-scale=1"/><t t-call-assets="ab_ecommerce_monitoring.assets_dashboard" t-js="false"/></t>
+        </xpath>
+        <xpath expr="//main" position="replace">
+            <main id="ab-monitor" t-att-dir="'rtl' if request.env.lang.startswith('ar') else 'ltr'">
+                <a class="ab-monitor-skip" href="#ab-monitor-content">Skip to content</a>
+                <header class="ab-monitor-header">
+                    <div class="ab-monitor-topbar"><a href="/odoo" class="ab-monitor-back">Back to Odoo</a><span class="ab-monitor-admin"><span aria-hidden="true" class="ab-monitor-status-dot"/>Administrator workspace</span></div>
+                    <div class="ab-monitor-heading"><div><span class="ab-monitor-eyebrow">OPERATIONS / MONITORING</span><h1>Storefront operations</h1><p>Know what changed, why it changed, and how it was verified.</p></div><a t-att-href="'/ab/monitoring/overview?section=' + section" class="ab-monitor-button ab-monitor-button--light"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>Refresh view</a></div>
+                    <nav class="ab-monitor-nav" aria-label="Monitoring sections">
+                        <a t-att-class="'is-active' if section == 'overview' else ''" t-att-aria-current="'page' if section == 'overview' else None" href="?section=overview">Overview</a>
+                        <a t-att-class="'is-active' if section == 'activity' else ''" t-att-aria-current="'page' if section == 'activity' else None" href="?section=activity">Activity Log<span class="ab-monitor-nav-count" t-out="event_count"/></a>
+                        <a t-att-class="'is-active' if section == 'workers' else ''" t-att-aria-current="'page' if section == 'workers' else None" href="?section=workers">Worker Monitor</a>
+                        <a t-att-class="'is-active' if section == 'integrations' else ''" t-att-aria-current="'page' if section == 'integrations' else None" href="?section=integrations">Integrations</a>
+                        <a t-att-class="'is-active' if section == 'configuration' else ''" t-att-aria-current="'page' if section == 'configuration' else None" href="?section=configuration">Monitoring Configuration</a>
+                    </nav>
+                </header>
+
+                <div id="ab-monitor-content" class="ab-monitor-content">
+                    <div class="ab-monitor-observed"><span>Last page refresh</span><time t-out="format_event_time(observed_at)"/><span dir="ltr" t-out="timezone"/></div>
+                    <t t-if="section == 'overview'">
+                        <div class="ab-monitor-stats">
+                            <article class="ab-monitor-stat"><span>Application connection</span><strong><span class="ab-monitor-indicator"/>Responding</strong><p>Odoo and its database served this request.</p></article>
+                            <article class="ab-monitor-stat"><span>HTTP worker count</span><strong><t t-out="len([p for p in pool if p[1] == 'http'])"/><small>/ <t t-out="expected"/></small></strong><p><t t-set="status" t-value="worker"/><t t-call="ab_ecommerce_monitoring.status"/></p></article>
+                            <article class="ab-monitor-stat"><span>Host memory</span><strong><t t-set="status" t-value="memory"/><t t-call="ab_ecommerce_monitoring.status"/></strong><p>Current host memory check.</p></article>
+                            <article class="ab-monitor-stat"><span>Recorded events</span><strong t-out="event_count"/><p>Changes and evidence retained for review.</p></article>
+                        </div>
+
+                        <div class="ab-monitor-columns">
+                            <section class="ab-monitor-panel">
+                                <div class="ab-monitor-panel-heading"><div><span class="ab-monitor-eyebrow">CHANGE HISTORY</span><h2>Latest activity</h2></div><a href="?section=activity" class="ab-monitor-link">View all events</a></div>
+                                <p class="ab-monitor-description">A permanent journal of incidents, protective changes and verification.</p>
+                                <t t-call="ab_ecommerce_monitoring.event_timeline"/>
+                            </section>
+                            <aside class="ab-monitor-sidebar">
+                                <section class="ab-monitor-panel ab-monitor-evidence" t-if="snapshot">
+                                    <div class="ab-monitor-panel-heading"><div><span class="ab-monitor-eyebrow">SAVED EVIDENCE</span><h2>Latest verification</h2></div><span class="ab-monitor-tag">Recorded</span></div>
+                                    <p class="ab-monitor-description">Historical measurements, not a live configuration check.</p>
+                                    <time class="ab-monitor-evidence-time" t-out="format_event_time(snapshot.occurred_at)"/>
+                                    <div t-if="snapshot_metrics['pages']" class="ab-monitor-comparisons">
+                                        <div class="ab-monitor-chart-legend"><span><i class="ab-monitor-key ab-monitor-key--before"/>Before</span><span><i class="ab-monitor-key ab-monitor-key--after"/>After</span></div>
+                                        <div t-foreach="snapshot_metrics['pages']" t-as="measurement" class="ab-monitor-comparison">
+                                            <h3 t-out="measurement['label']"/>
+                                            <div class="ab-monitor-bar-row"><span class="ab-monitor-bar ab-monitor-bar--before" style="width:100%"/><b><span class="ab-monitor-sr-only">Before</span><t t-out="'%.2f' % measurement['before']"/> <span>s</span></b></div>
+                                            <div class="ab-monitor-bar-row"><span class="ab-monitor-bar ab-monitor-bar--after" t-att-style="'width:' + str(round(measurement['after_width'], 2)) + '%'"/><b><span class="ab-monitor-sr-only">After</span><t t-out="'%.2f' % measurement['after']"/> <span>s</span></b></div>
+                                        </div>
+                                    </div>
+                                    <t t-set="traffic" t-value="snapshot_metrics['traffic']"/>
+                                    <div class="ab-monitor-traffic" t-if="traffic['window_seconds'] is not None"><p><strong t-out="'%g' % traffic['window_seconds']"/> <span>second observation window</span></p><dl><div t-if="traffic['blocked'] is not None"><dt>Blocked before Odoo</dt><dd t-out="'%g' % traffic['blocked']"/></div><div t-if="traffic['rate_limited'] is not None"><dt>Rate limited</dt><dd t-out="'%g' % traffic['rate_limited']"/></div><div t-if="traffic['errors_after'] is not None"><dt>HTTP 5xx after change</dt><dd t-out="'%g' % traffic['errors_after']"/></div></dl></div>
+                                </section>
+                                <section class="ab-monitor-panel ab-monitor-context"><h2>Reading this workspace</h2><p>Activity entries describe what was recorded at that time. They do not prove that a protection rule is still active.</p><p>Rate-based protection does not verify that a visitor is human.</p><a href="?section=configuration" class="ab-monitor-link">Monitoring Configuration</a></section>
+                                <section class="ab-monitor-panel"><h2>Connected checks</h2><div class="ab-monitor-check"><span>Queue health</span><t t-set="status" t-value="queue"/><t t-call="ab_ecommerce_monitoring.status"/></div><div class="ab-monitor-check"><span>Last inventory synchronization</span><t t-set="status" t-value="integration"/><t t-call="ab_ecommerce_monitoring.status"/></div><a href="/odoo/queue-monitor" class="ab-monitor-link">Review queue health</a></section>
+                            </aside>
+                        </div>
+                    </t>
+
+                    <section t-if="section == 'activity'" class="ab-monitor-panel ab-monitor-journal">
+                        <div class="ab-monitor-panel-heading"><div><span class="ab-monitor-eyebrow">AUDIT TRAIL</span><h2>Activity Log</h2></div><a t-att-href="events_action_url" class="ab-monitor-button">Manage entries</a></div>
+                        <p class="ab-monitor-description">Search the history of incidents, changes, checks and recovery actions.</p>
+                        <form method="get" action="/ab/monitoring/overview" class="ab-monitor-filters"><input type="hidden" name="section" value="activity"/><div><label for="ab-monitor-query">Search events</label><input id="ab-monitor-query" type="search" name="query" t-att-value="query" maxlength="120" placeholder="Title, details or incident reference"/></div><div><label for="ab-monitor-kind">Event type</label><select id="ab-monitor-kind" name="kind"><option value="">All event types</option><option t-foreach="event_kinds.items()" t-as="option" t-att-value="option[0]" t-att-selected="kind == option[0]" t-out="option[1]"/></select></div><button type="submit" class="ab-monitor-button">Apply filters</button><a href="?section=activity" class="ab-monitor-link">Clear</a></form>
+                        <div class="ab-monitor-result-count"><strong t-out="event_count"/> <span>matching events</span><span>Times use your account timezone.</span></div>
+                        <t t-call="ab_ecommerce_monitoring.event_timeline"/>
+                        <nav t-if="previous_page or next_page" class="ab-monitor-pagination" aria-label="Event pages"><a t-if="previous_page" t-att-href="previous_page" class="ab-monitor-button">Previous</a><span><span>Page</span> <t t-out="page"/></span><a t-if="next_page" t-att-href="next_page" class="ab-monitor-button">Next</a></nav>
+                    </section>
+
+                    <section t-if="section == 'workers'" class="ab-monitor-panel"><div class="ab-monitor-panel-heading"><h2>Worker Monitor</h2><span class="ab-monitor-tag"><span>Configured HTTP workers:</span> <t t-out="expected"/></span></div><p t-if="not pool" class="ab-monitor-description">Worker roles: Unknown</p><div t-if="pool" class="ab-monitor-table-wrap"><table class="ab-monitor-table"><thead><tr><th>PID</th><th>Role</th><th>Process state</th><th>RSS (MiB)</th><th>CPU (seconds)</th></tr></thead><tbody><tr t-foreach="pool" t-as="p"><td t-out="p[0]"/><td t-out="p[1]"/><td t-out="p[2]"/><td t-out="round(p[3] / 1048576, 1)"/><td t-out="round(p[4], 1)"/></tr></tbody></table></div></section>
+                    <section t-if="section == 'integrations'" class="ab-monitor-panel"><h2>Integrations</h2><p><t t-set="status" t-value="integration"/><t t-call="ab_ecommerce_monitoring.status"/></p><p class="ab-monitor-description">Review the last completed inventory synchronization and failed item counts in Grafana.</p><a href="/odoo/queue-monitor" class="ab-monitor-button">Review queue health</a></section>
+                    <section t-if="section == 'configuration'" class="ab-monitor-panel"><h2>Monitoring Configuration</h2><p t-if="configured" class="ab-monitor-badge ab-monitor-badge--success">Server instrumentation enabled</p><p t-else="" class="ab-monitor-badge ab-monitor-badge--warning">Server instrumentation disabled</p><p class="ab-monitor-description">System capacity, database pressure and storefront health: Unknown until reviewed in Grafana.</p><a href="/ab/performance" class="ab-monitor-button">Compare browser measurements</a><p class="ab-monitor-description">Infrastructure settings are changed outside this page and documented in the activity log.</p></section>
+                </div>
+                <footer class="ab-monitor-footer"><span>Monitoring · Administrator access only</span><span>Recorded evidence and current checks are shown separately.</span></footer>
+            </main>
+        </xpath>
+    </template>
+</odoo>
