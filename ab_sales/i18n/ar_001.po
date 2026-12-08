@@ -6320,3 +6320,80 @@ msgstr ""
 #: code:addons/ab_sales/models/offline_inventory.py:0
 msgid "A stable disk serial is required for the Central sales connection."
 msgstr "يلزم رقم تسلسلي ثابت للقرص للاتصال بمبيعات الخادم المركزي."
+
+#. module: ab_sales
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__sync_state__waiting_stock
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+msgid "Awaiting Stock Reconciliation"
+msgstr "بانتظار تسوية المخزون"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "A reserved batch is no longer available at the billed price."
+msgstr "إحدى الدفعات المحجوزة لم تعد متاحة بالسعر المسجل في الفاتورة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Enter a shortage reason for every item without enough verified stock."
+msgstr "أدخل سبب العجز لكل صنف لا يتوفر له مخزون مؤكد كافٍ."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Stock reconciliation permission is required."
+msgstr "يلزم الحصول على صلاحية تسوية المخزون."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Only a bill awaiting stock reconciliation can be reconciled."
+msgstr "لا يمكن إجراء التسوية إلا لفاتورة بانتظار تسوية المخزون."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "The Central destination has changed. Restore it before reconciling."
+msgstr "تغيرت وجهة النظام المركزي. استعد الوجهة الأصلية قبل التسوية."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Central must be online to reconcile a stock shortage."
+msgstr "يجب أن يكون النظام المركزي متصلاً لتسوية عجز المخزون."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Not enough verified stock at the billed price for: %(products)s."
+msgstr ""
+"لا يوجد مخزون مؤكد كافٍ بالسعر المسجل في الفاتورة للأصناف التالية: "
+"%(products)s."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid ""
+"Only an unpaid sale confirmed by Central or awaiting stock can be cancelled."
+msgstr ""
+"يمكن إلغاء البيع غير المدفوع فقط إذا أكده النظام المركزي أو كان بانتظار "
+"تسوية المخزون."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Reconcile the original sale stock before processing a return."
+msgstr "سوِّ مخزون البيع الأصلي قبل معالجة المرتجع."
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.view_sale_stock_cancel
+msgid "Reconcile Stock"
+msgstr "تسوية المخزون"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Bill submitted with a stock shortage. Cashier can collect payment."
+msgstr ""
+"تم إرسال الفاتورة مع وجود عجز في المخزون. يمكن لأمين الصندوق تحصيل المبلغ."

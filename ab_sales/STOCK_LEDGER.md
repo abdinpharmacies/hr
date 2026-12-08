@@ -45,6 +45,25 @@ transaction, with no additional stock movement. Transfer receiving
 still depends on a separate transfer workflow. Historical return eligibility
 and inventory backfill are not enabled by this addon upgrade.
 
+### Bills with a stock shortage
+
+POS can submit stock shortages with a reason. With no sellable batches it
+uses the product's catalog price. It reserves any verified pieces at the
+billed price and makes no movement for the missing pieces. Cashier can
+collect into an active wallet before reconciliation. Branch keeps the bill
+and payment; they are not sent to Central until all stock can be verified.
+
+After recording the real stock and batch mapping, open **Sales → Bills**,
+filter by **Awaiting Stock Reconciliation**, and select **Reconcile Stock**.
+An administrator, or a user with **Confirm Stock Shortages** and **Sales
+Stock Operator** access for the store, can do this while Central is online.
+The button allocates the missing stock at the original billed price and
+queues the original bill and, if paid, its payment in order. If the newly
+available stock is priced differently, the bill stays unresolved rather than
+changing the customer's recorded price. Administrators can cancel an unpaid
+shortage bill and release its reservations. Returns on a paid shortage bill
+require stock reconciliation first.
+
 Upgrade `ab_sales`, `ab_sales_cashier`, and, where installed,
 `ab_sales_models_replication` and `ab_branch_api` together to retire old jobs
 and stop external API posting. Do not upgrade a selling branch until opening

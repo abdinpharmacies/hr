@@ -30,7 +30,8 @@ class NativeCashier(models.TransientModel):
             & self._settleable_sales_domain(), order='id desc', limit=int(limit))
 
     def _settleable_sales_domain(self):
-        sync_domain = fields.Domain('sync_state', '=', 'received') | fields.Domain('sales_offline_waiting', '=', True)
+        sync_domain = fields.Domain('sync_state', 'in', ['received', 'waiting_stock']) | fields.Domain(
+            'sales_offline_waiting', '=', True)
         return fields.Domain('status', '=', 'pending') & sync_domain
 
     @api.model

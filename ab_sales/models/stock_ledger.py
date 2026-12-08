@@ -339,6 +339,10 @@ class StockSale(models.Model):
     _inherit = 'ab_sales_header'
 
     status = fields.Selection(selection_add=[('cancelled', 'Cancelled')], ondelete={'cancelled': 'set default'})
+    sync_state = fields.Selection(
+        selection_add=[('waiting_stock', 'Awaiting Stock Reconciliation')],
+        ondelete={'waiting_stock': 'set null'},
+    )
     sales_stock_sale = fields.Boolean(compute='_compute_sales_stock_sale', store=True, index=True)
 
     @api.depends('sync_json')
@@ -364,6 +368,67 @@ class StockSale(models.Model):
         ):
             raise AccessError(_('Sales stock sync state cannot be changed manually.'))
 
+    def _allocate_sales_batches(self, lines, batches_available):
+        """Allocate against both ledgers. Hold the store lock before calling."""
+        inventory = self.env['ab_sales_inventory']
+        local = inventory._sales_local_sources(self.store_id, self.line_ids.product_id)
+        available = {key: qty for key, (_, qty) in local.items()}
+        remote = {row['source']: row for row in batches_available}
+        central = {ref: row['pieces'] for ref, row in remote.items()}
+        by_product = defaultdict(list)
+        for batch in sorted(batches_available, key=lambda row: (not row['expiry'], row['expiry'] or '', row['source'])):
+            by_product[batch['product']].append(batch['source'])
+
+        def verified_rate(ref, row, factor, price):
+            batch = remote.get(ref)
+            if (ref not in local or not batch or batch['product'] != row['product']
+                    or abs(Decimal(str(batch['reference_price'])) * factor - price) > Decimal('0.005')):
+                return None
+            source = local[ref][0]
+            rate = Decimal(str(source.sales_reference_per_piece))
+            if (source.product_id.code != row['product'] or rate <= 0
+                    or abs(rate - Decimal(str(batch['reference_per_piece']))) > Decimal('0.00000001')):
+                raise ValidationError(_('The local sales batch does not match Central.'))
+            return rate
+
+        remaining = {}
+        for row in lines:
+            factor, price = Decimal(str(row['factor'])), Decimal(str(row['price']))
+            quantity = Decimal(str(row['qty'])) * factor
+            for reserved in row['batches']:
+                ref, count = reserved['source'], reserved['pieces']
+                rate = verified_rate(ref, row, factor, price)
+                if not rate or central[ref] < count:
+                    raise ValidationError(_('A reserved batch is no longer available at the billed price.'))
+                # Previously reserved pieces already reduce the Branch balance.
+                central[ref] -= count
+                quantity -= count * rate
+            remaining[row['line']] = quantity
+
+        postings, rows, short = [], [], set()
+        for row in lines:
+            factor, price = Decimal(str(row['factor'])), Decimal(str(row['price']))
+            quantity = remaining[row['line']]
+            batches = {batch['source']: batch['pieces'] for batch in row['batches']}
+            for ref in by_product[row['product']]:
+                if min(available.get(ref, 0), central[ref]) <= 0:
+                    continue
+                rate = verified_rate(ref, row, factor, price)
+                if not rate:
+                    continue
+                take = min(available[ref], central[ref], int((quantity + Decimal('0.00000001')) / rate))
+                if take <= 0:
+                    continue
+                quantity -= take * rate
+                available[ref] -= take
+                central[ref] -= take
+                postings.append(('ab_sales_line', row['line'], local[ref][0].id, -take))
+                batches[ref] = batches.get(ref, 0) + take
+            if not batches or abs(quantity) > Decimal('0.000001'):
+                short.add(row['line'])
+            rows.append(dict(row, batches=[{'source': ref, 'pieces': count} for ref, count in batches.items()]))
+        return rows, postings, short
+
     def _post_sales_stock(self):
         self.ensure_one()
         self._lock_for_push()
@@ -374,60 +439,78 @@ class StockSale(models.Model):
         store = self.store_id
         inventory._sales_stock_operator(store)
         self._submission_records()._validate_before_push()
-        # Central price/availability is revalidated there after local commit.
-        # The local ledger prevents a second till selling a quantity already queued.
+        lines = []
+        for line in self.line_ids:
+            if line.uom_id.factor <= 0 or line.uom_id.category_id != line.product_id.uom_category_id:
+                raise ValidationError(_('Select an active unit from the product unit category.'))
+            lines.append(_line_event(line, []))
         batches_available, central_offline = inventory._sales_batch_availability(store, self.line_ids.product_id)
         store._sales_ledger_lock()
-        local = inventory._sales_local_sources(store, self.line_ids.product_id)
-        available = {key: qty for key, (_, qty) in local.items()}
-        remaining_at_central = {row['source']: row['pieces'] for row in batches_available}
-        postings, rows = [], []
-        for line in self.line_ids:
-            factor = Decimal(str(line.uom_id.factor))
-            if factor <= 0 or line.uom_id.category_id != line.product_id.uom_category_id:
-                raise ValidationError(_('Select an active unit from the product unit category.'))
-            remaining = Decimal(str(line.qty)) * factor
-            batches = []
-            for batch in sorted(batches_available, key=lambda row: (not row['expiry'], row['expiry'] or '', row['source'])):
-                ref = batch['source']
-                if (batch['product'] != line.product_id.code or not available.get(ref, 0) > 0
-                        or abs(Decimal(str(batch['reference_price'])) * factor -
-                               Decimal(str(line.sell_price))) > Decimal('0.005')):
-                    continue
-                source = local[ref][0]
-                if source.product_id != line.product_id:
-                    raise ValidationError(_('The local sales batch does not match Central.'))
-                rate = Decimal(str(source.sales_reference_per_piece))
-                if rate <= 0 or abs(rate - Decimal(str(batch['reference_per_piece']))) > Decimal('0.00000001'):
-                    raise ValidationError(_('The local sales batch does not match Central.'))
-                take = min(available[ref], remaining_at_central[ref], int((remaining + Decimal('0.00000001')) / rate))
-                if take <= 0:
-                    continue
-                remaining -= take * rate
-                available[ref] -= take
-                remaining_at_central[ref] -= take
-                postings.append((line._name, line.id, source.id, -take))
-                batches.append({'source': ref, 'pieces': take})
-            if not batches or abs(remaining) > Decimal('0.000001'):
-                raise ValidationError(_('Not enough verified stock at the selected price.'))
-            rows.append(_line_event(line, batches))
+        rows, postings, short = self._allocate_sales_batches(lines, batches_available)
+        if any(line.id in short and (not line.unavailable_reason
+               or (line.unavailable_reason == 'other' and not (line.unavailable_reason_other or '').strip()))
+               for line in self.line_ids):
+            raise ValidationError(_('Enter a shortage reason for every item without enough verified stock.'))
         totals = self._compute_header_numbers()
         event = _event(self, 'sale', rows, totals['total_bill_net'])
-        self.env['ab_inventory_process']._post_sales_movements(store, event['token'], postings)
+        if postings:
+            self.env['ab_inventory_process']._post_sales_movements(store, event['token'], postings)
         self._write_submission_state({
             **self._get_bill_customer_snapshot_vals(),
             'status': 'pending', 'push_state': 'success', 'submission_phase': 'idle', 'push_message': False,
-            'sync_state': 'queued', 'sync_next_retry_at': fields.Datetime.add(fields.Datetime.now(), minutes=1),
+            'sync_state': 'waiting_stock' if short else 'queued',
+            'sync_next_retry_at': False if short else fields.Datetime.add(fields.Datetime.now(), minutes=1),
             'sync_json': {'sales_stock': True, 'totals': totals, 'events': [{'payload': event}],
                           'central_unreachable': central_offline,
                           'destination': inventory._offline_destination()},
         })
         return True
 
+    def action_reconcile_sales_stock(self):
+        self.ensure_one()
+        if not (self.env.user.has_group('base.group_system')
+                or self.env.user.has_group('ab_sales.group_purchase_receiver')):
+            raise AccessError(_('Stock reconciliation permission is required.'))
+        self.check_access('read')
+        # Submitted invoices are read-only outside the authorized transition.
+        self.sudo()._lock_for_push()
+        self.invalidate_recordset(['sync_state', 'sync_json'])
+        data = dict(self.sudo().sync_json or {})
+        if self.sync_state != 'waiting_stock' or self.status not in ('pending', 'saved') or not data.get('sales_stock'):
+            raise ValidationError(_('Only a bill awaiting stock reconciliation can be reconciled.'))
+        store = self.store_id
+        inventory = self.env['ab_sales_inventory']
+        inventory._sales_stock_operator(store)
+        if data['destination'] != inventory._offline_destination():
+            raise ValidationError(_('The Central destination has changed. Restore it before reconciling.'))
+        batches, offline = inventory._sales_batch_availability(store, self.line_ids.product_id)
+        if offline:
+            raise ValidationError(_('Central must be online to reconcile a stock shortage.'))
+        store._sales_ledger_lock()
+        sale, *others = data['events']
+        event = sale['payload']
+        rows, postings, short = self._allocate_sales_batches(event['lines'], batches)
+        if short:
+            products = self.line_ids.filtered(lambda line: line.id in short).product_id
+            raise ValidationError(_('Not enough verified stock at the billed price for: %(products)s.',
+                                    products=', '.join(products.mapped('display_name'))))
+        # The original sale token remains stable. This operation deducts only
+        # the additional Branch pieces, not the ones reserved at submission.
+        if postings:
+            token = str(uuid5(NAMESPACE_URL, f"sales-reconcile/{event['token']}"))
+            self.env['ab_inventory_process']._post_sales_movements(store, token, postings)
+        entries = [dict(sale, payload=dict(event, lines=rows)), *others]
+        self.sudo()._write_submission_state({
+            'sync_state': 'queued', 'sync_next_retry_at': False,
+            'sync_json': dict(data, events=entries, central_unreachable=False),
+        })
+        self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
+        return True
+
     def _can_settle_sales_stock(self):
         self.ensure_one()
         return self.status == 'pending' and self.sales_stock_sale and (
-            self.sync_state == 'received' or self.sales_offline_waiting
+            self.sync_state in ('received', 'waiting_stock') or self.sales_offline_waiting
         )
 
     def _sales_stock_settled(self):
@@ -440,19 +523,23 @@ class StockSale(models.Model):
         entries = list(data['events'])
         parent = entries[0]['payload']
         entries.append({'payload': _event(self, 'payment', [], parent['amount'], parent['token'])})
-        self._write_submission_state({'status': 'saved', 'sync_state': 'queued',
-                                       'sync_next_retry_at': self.sync_next_retry_at or
-                                       fields.Datetime.add(fields.Datetime.now(), minutes=1),
+        waiting = self.sync_state == 'waiting_stock'
+        self._write_submission_state({'status': 'saved', 'sync_state': 'waiting_stock' if waiting else 'queued',
+                                       'sync_next_retry_at': False if waiting else (self.sync_next_retry_at or
+                                           fields.Datetime.add(fields.Datetime.now(), minutes=1)),
                                        'sync_json': dict(data, events=entries)})
 
     def action_cancel_sales_stock(self):
         self.ensure_one()
         if not self.env.user.has_group('base.group_system'):
             raise AccessError(_('Only administrators can cancel a stock sale.'))
-        self._lock_for_push()
+        self.check_access('read')
+        self.sudo()._lock_for_push()
+        self.invalidate_recordset(['sync_state', 'sync_json'])
         data = dict(self.sudo().sync_json or {})
-        if not data.get('sales_stock') or self.status != 'pending' or self.sync_state != 'received':
-            raise ValidationError(_('Only a pending sale posted on Central can be cancelled.'))
+        waiting = self.sync_state == 'waiting_stock'
+        if not data.get('sales_stock') or self.status != 'pending' or self.sync_state not in ('received', 'waiting_stock'):
+            raise ValidationError(_('Only an unpaid sale confirmed by Central or awaiting stock can be cancelled.'))
         store = self.store_id
         self.env['ab_sales_inventory']._sales_stock_operator(store)
         store._sales_ledger_lock()
@@ -460,18 +547,20 @@ class StockSale(models.Model):
             ('store_id', '=', store.id), ('status', '=', 'saved'), ('model_ref', '=', 'ab_sales_line'),
             ('res_id', 'in', self.line_ids.ids),
         ])
-        if not moves or any(move.qty >= 0 for move in moves):
+        if (not moves and not waiting) or any(move.qty >= 0 for move in moves):
             raise ValidationError(_('The original sale has no verified stock history.'))
         entries = list(data['events'])
         parent = entries[0]['payload']
         event = _event(self, 'cancel', [], parent['amount'], parent['token'])
-        self.env['ab_inventory_process']._post_sales_movements(store, event['token'], [
-            ('ab_sales_line', move.res_id, move.source_id.id, -move.qty) for move in moves
-        ])
+        if moves:
+            self.env['ab_inventory_process']._post_sales_movements(store, event['token'], [
+                ('ab_sales_line', move.res_id, move.source_id.id, -move.qty) for move in moves
+            ])
         entries.append({'payload': event})
-        self._write_submission_state({'status': 'cancelled', 'sync_state': 'queued',
-                                      'sync_json': dict(data, events=entries)})
-        self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
+        self.sudo()._write_submission_state({'status': 'cancelled', 'sync_state': False if waiting else 'queued',
+                                             'sync_json': dict(data, events=entries)})
+        if not waiting:
+            self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
         return True
 
     def action_open_sales_return(self):
@@ -479,6 +568,8 @@ class StockSale(models.Model):
         if not (self.sudo().sync_json or {}).get('sales_stock'):
             raise ValidationError(_('The original sale has no verified stock history.'))
         self.check_access('read')
+        if self.sync_state == 'waiting_stock':
+            raise ValidationError(_('Reconcile the original sale stock before processing a return.'))
         if self.status != 'saved':
             raise ValidationError(_('Settle the stock sale before opening its return.'))
         returns = self.env['ab_sales_return_header']
@@ -652,6 +743,8 @@ class StockReturn(models.Model):
         if not data.get('sales_stock') or original.status != 'saved':
             raise ValidationError(_('The original sale has no verified stock history.'))
         original.check_access('read')
+        if original.sync_state == 'waiting_stock':
+            raise ValidationError(_('Reconcile the original sale stock before processing a return.'))
         self._validate_invoice_return_window(original.id, original.create_date)
         return original, data
 

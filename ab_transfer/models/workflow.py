@@ -314,11 +314,12 @@ class BranchTransfer(models.Model):
         # A previously reserved dispatch can always retry its original key.
         at_store = fields.Domain('store_id', '=', store.id)
         pending = at_store & fields.Domain('sync_state', 'in', ['queued', 'attention'])
+        pending_sales = pending | (at_store & fields.Domain('sync_state', '=', 'waiting_stock'))
         sales = self.env['ab_sales_header'].sudo()
         returns = self.env['ab_sales_return_header'].sudo()
         headers = self.env['ab_inventory_header'].sudo()
         if (
-            sales.search_count(pending & fields.Domain('sales_stock_sale', '=', True), limit=1)
+            sales.search_count(pending_sales & fields.Domain('sales_stock_sale', '=', True), limit=1)
             or returns.search_count(pending & fields.Domain('sales_stock_return', '=', True), limit=1)
             or headers.search_count(at_store & (
                 fields.Domain('sales_purchase_state', 'in', ['queued', 'attention'])

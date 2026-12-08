@@ -2261,3 +2261,9 @@ msgstr "يجب تسوية الفاتورة الأصلية قبل رد قيمته
 #: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.js:0
 msgid "No active cashier cash/wallet available"
 msgstr "لا يتوفر حساب نقدي أو محفظة نشطة لأمين الصندوق"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.js:0
+msgid "Payment recorded. This bill still needs stock reconciliation."
+msgstr "تم تسجيل الدفع. ما زالت هذه الفاتورة بحاجة إلى تسوية المخزون."

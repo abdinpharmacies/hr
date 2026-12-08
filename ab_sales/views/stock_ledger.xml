@@ -31,8 +31,12 @@
         <field name="inherit_id" ref="ab_sales_header_view_form"/>
         <field name="arch" type="xml">
             <xpath expr="//form/header/field[@name='sync_state']" position="after">
+                <button name="action_reconcile_sales_stock" type="object" string="Reconcile Stock"
+                        class="btn-primary" groups="base.group_system,ab_sales.group_purchase_receiver"
+                        invisible="sync_state != 'waiting_stock'"/>
                 <button name="action_cancel_sales_stock" type="object" string="Cancel Stock Sale"
-                        groups="base.group_system" invisible="not sales_stock_sale or status != 'pending' or sync_state != 'received'"/>
+                        groups="base.group_system"
+                        invisible="not sales_stock_sale or status != 'pending' or sync_state not in ('received', 'waiting_stock')"/>
             </xpath>
         </field>
     </record>

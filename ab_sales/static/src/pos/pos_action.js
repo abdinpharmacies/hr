@@ -4820,7 +4820,10 @@ class AbSalesPosAction extends Component {
             }
             this._applySubmissionState(bill, result || {});
             if (["pending", "saved"].includes(bill.submission_status)) {
-                if (result?.stock_sync_state === "attention") {
+                if (result?.stock_sync_state === "waiting_stock") {
+                    this.notification.add(_t("Bill submitted with a stock shortage. Cashier can collect payment."),
+                        {type: "warning"});
+                } else if (result?.stock_sync_state === "attention") {
                     this._notifySubmissionError(_t("Stock was reserved on Branch, but Central did not confirm it."),
                         _t("Needs attention"), "warning");
                 } else if (result?.stock_sync_state === "queued") {

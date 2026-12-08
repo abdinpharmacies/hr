@@ -13,6 +13,7 @@ POS uses the existing employee transfer and purchase-receipt permissions.
 The current replica and the selected store must match Central enrollment.
 Dispatch requires an online Central connection, no unresolved stock
 operations for the sending store, and valid Central batch mappings.
+Resolve POS bills awaiting stock reconciliation before dispatching.
 Configure transfer routes on Central. Branch Sales can still use verified
 local stock during a later outage.
 
