@@ -31,8 +31,15 @@ class NativeCashier(models.TransientModel):
 
     def _settleable_sales_domain(self):
         sync_domain = fields.Domain('sync_state', 'in', ['received', 'waiting_stock']) | fields.Domain(
-            'sales_offline_waiting', '=', True)
+            'sales_offline_waiting', '=', True) | self._local_stock_pending_domain()
         return fields.Domain('status', '=', 'pending') & sync_domain
+
+    def _local_stock_pending_domain(self):
+        return fields.Domain('sync_state', '=', 'queued') & fields.Domain('sales_outbox_sequence', '>', 0)
+
+    def _settleable_returns_domain(self):
+        return fields.Domain('status', '=', 'pending') & (
+            fields.Domain('sync_state', '=', 'received') | self._local_stock_pending_domain())
 
     @api.model
     def _pending_sales_source_odoo(self, store, limit):
@@ -58,8 +65,8 @@ class NativeCashier(models.TransientModel):
         originals = self.env['ab_sales_header']._search(
             fields.Domain('store_id', '=', store.id) & fields.Domain('sales_stock_sale', '=', True)
             & fields.Domain('status', '=', 'saved'))
-        domain = (fields.Domain('store_id', '=', store.id) & fields.Domain('status', '=', 'pending')
-                  & fields.Domain('sales_stock_return', '=', True) & fields.Domain('sync_state', '=', 'received')
+        domain = (fields.Domain('store_id', '=', store.id) & self._settleable_returns_domain()
+                  & fields.Domain('sales_stock_return', '=', True)
                   & fields.Domain('origin_header_id', 'in', originals))
         return self.env['ab_sales_return_header'].search(domain, order='create_date desc, id desc', limit=int(limit))
 
@@ -68,7 +75,7 @@ class NativeCashier(models.TransientModel):
         record = self._get_cashier_return_header(store, return_id)
         if not record:
             raise ValidationError(_('Return not found for this store.'))
-        if record.status != 'saved' and record.sync_state != 'received':
+        if record.status != 'saved' and not record._can_settle_return_stock():
             raise ValidationError(_('Post the inventory return before issuing its refund.'))
         original = record._origin_sale()
         if not (original.sales_stock_sale and original.status == 'saved'):
@@ -81,7 +88,7 @@ class NativeCashier(models.TransientModel):
         domain = (fields.Domain('store_id', '=', store.id) & fields.Domain('id', '=', int(return_id))
                   & fields.Domain('sales_stock_return', '=', True))
         if pending_only:
-            domain &= fields.Domain('status', '=', 'pending') & fields.Domain('sync_state', '=', 'received')
+            domain &= self._settleable_returns_domain()
         return self.env['ab_sales_return_header'].search(domain, limit=1)
 
 

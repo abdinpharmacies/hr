@@ -90,7 +90,7 @@ class JournalSettlement(models.Model):
         existing = self.sudo().search([(key, '=', document.id), ('entry_type', '=', kind)], limit=1)
         if existing:
             return existing.id, False
-        ready = (document.status == 'pending' and document.sync_state == 'received'
+        ready = (document._can_settle_return_stock()
                  if return_header else sale._can_settle_sales_stock())
         if not ready or not sale.sales_stock_sale:
             raise ValidationError(_('Only submitted pending native documents can be settled.'))

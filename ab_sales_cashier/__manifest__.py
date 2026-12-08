@@ -1,6 +1,6 @@
 {
     "name": "Abdin Sales Cashier",
-    "version": "19.0.5.1.3",
+    "version": "19.0.5.1.4",
     "license": "LGPL-3",
     "category": "AbdinSupplyChain",
     "depends": ["ab_sales", "ab_hr", "ab_odoo_replication"],
