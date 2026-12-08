@@ -1,5 +1,5 @@
 from odoo import models, _
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import ValidationError
 
 
 class Purchase(models.Model):
@@ -13,8 +13,6 @@ class Purchase(models.Model):
         ]).allowed_sales_store_ids
         ledger = self.filtered(lambda invoice: invoice.store_id in stores and not invoice.branch_receipt_key)
         result = super(Purchase, self - ledger).btn_to_store() if self - ledger else None
-        if ledger and not self.env.user.has_group('ab_purchase.group_ab_purchase_manager'):
-            raise AccessError(_('Only purchase managers can release stock to a sales store.'))
         for invoice in ledger:
             invoice.lock_for_update()
             if invoice.status != 'pending' or not invoice.je_header_id.is_posted:
@@ -26,5 +24,5 @@ class Purchase(models.Model):
             if not moves or len(moves) != len(invoice.line_ids) or set(moves.mapped('res_id')) != set(invoice.line_ids.ids):
                 raise ValidationError(_('The purchase has incomplete stock movements.'))
             moves.lock_for_update()
-            moves.filtered(lambda move: move.status == 'pending_main').write({'status': 'pending_store'})
+            moves.filtered(lambda move: move.status == 'pending_main').sudo().write({'status': 'pending_store'})
         return result

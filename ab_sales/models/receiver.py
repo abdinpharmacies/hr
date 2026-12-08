@@ -9,7 +9,6 @@ from odoo.exceptions import AccessError, ValidationError
 
 from .received_documents import _RECEIVING
 
-_PURCHASE_RECEIPT = object()
 _HARDWARE_PREFIX = 'hdd:'
 _HARDWARE_PLACEHOLDERS = {
     '0', 'none', 'null', 'unknown', 'to be filled by o.e.m.', 'to be filled by oem',
@@ -80,44 +79,14 @@ class SalesStockStore(models.Model):
     sales_stock_revision = fields.Integer(groups='base.group_system', copy=False)
 
 
-class SalesStockInventory(models.AbstractModel):
-    _name = 'ab_sales_stock_api_guard'
-    _description = 'Sales stock API movement guard'
-
-    def _check_sales_api_movement(self, create=False):
-        if (self.env.user.has_group('ab_sales.group_sales_stock_api_reader')
-                and not (create and self.env.context.get('_sales_receiver') is _RECEIVING)):
-            raise AccessError(_('Use the sales stock posting actions.'))
-
-    @api.model_create_multi
-    def create(self, vals_list):
-        self._check_sales_api_movement(create=True)
-        return super().create(vals_list)
-
-    def write(self, vals):
-        if not (self.env.context.get('_sales_purchase_receipt') is _PURCHASE_RECEIPT and vals == {'status': 'saved'}):
-            self._check_sales_api_movement()
-        return super().write(vals)
-
-    def unlink(self):
-        self._check_sales_api_movement()
-        return super().unlink()
-
-
 class InventoryMove(models.Model):
-    _name = 'ab_inventory'
-    _inherit = ['ab_inventory', 'ab_sales_stock_api_guard']
+    _inherit = 'ab_inventory'
 
     model_ref = fields.Selection(selection_add=[
         ('ab_sales_line', 'Sales Line'), ('ab_sales_return_line', 'Sales Return Line'),
     ], ondelete={'ab_sales_line': 'set default', 'ab_sales_return_line': 'set default'})
 
     def write(self, vals):
-        if (self.env.context.get('_sales_purchase_receipt') is _PURCHASE_RECEIPT
-                and vals == {'status': 'saved'}
-                and all(row.status == 'pending_store' and row.model_ref == 'ab_purchase_line' for row in self)):
-            return super().write(vals)
-        self._check_sales_api_movement()
         if any(row.status == 'saved' and row.header_ref.startswith(('branch-sale/', 'branch-return/', 'branch-cancel/'))
                for row in self):
             raise AccessError(_('Posted sales stock movements cannot be changed.'))
@@ -130,11 +99,6 @@ class InventoryMove(models.Model):
             raise AccessError(_('Posted sales stock movements cannot be deleted.'))
 
 
-class InventoryHeader(models.Model):
-    _name = 'ab_inventory_header'
-    _inherit = ['ab_inventory_header', 'ab_sales_stock_api_guard']
-
-
 class StockProcess(models.AbstractModel):
     _inherit = 'ab_inventory_process'
 
@@ -142,10 +106,10 @@ class StockProcess(models.AbstractModel):
     def _post_sales_movements(self, store, request, postings):
         self._check_store(store.id)
         ref = f"branch-{request.snapshot['kind']}/{request.request_id}"
-        header = self.env['ab_inventory_header'].with_context(_sales_receiver=_RECEIVING).create({
+        header = self.env['ab_inventory_header'].sudo().create({
             'store_id': store.id, 'header_ref': ref, 'model_ref': request._name, 'res_id': request.id,
         })
-        return self.env['ab_inventory'].with_context(_sales_receiver=_RECEIVING).create([
+        return self.env['ab_inventory'].sudo().create([
             dict(header_id=header.id, header_ref=ref, store_id=store.id, status='saved',
                  model_ref=model, res_id=line, source_id=source, qty=qty)
             for model, line, source, qty in postings
@@ -385,8 +349,8 @@ class SalesReceiver(models.Model):
         journal = self.sudo().with_context(_sales_receiver=_RECEIVING)
         reference = f'{store}:purchase:{receipt_key}'
         with self.env.cr.savepoint():
-            # The scoped Poster may confirm this one receipt, without generic
-            # write access to Purchase. Inventory still uses the caller's ACLs.
+            # The scoped Poster can confirm this receipt without generic
+            # write access to Purchase or Inventory.
             purchase = purchases.sudo().search([
                 ('store_id', '=', selected.id), ('id', '=', int(receipt_key)), ('branch_receipt_key', '=', False),
             ], limit=1)
@@ -409,7 +373,7 @@ class SalesReceiver(models.Model):
             digest = hashlib.sha256(json.dumps(item, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
             if digest != revision:
                 return dict(store=store, key=receipt_key, state='changed')
-            moves.with_context(_sales_purchase_receipt=_PURCHASE_RECEIPT).write({'status': 'saved'})
+            moves.sudo().write({'status': 'saved'})
             purchase.write({'status': 'saved'})
             record = journal.create(dict(replica_id=replica.id, source_reference=reference, request_id=token,
                                          payload_hash=digest, snapshot=item))
@@ -440,8 +404,9 @@ class SalesReceiver(models.Model):
     @api.model
     def _post_stock_transaction(self, serial, origin, event, kind):
         replica, stores = self._scope(serial, origin, write=True)
-        if not isinstance(event, dict) or set(event) != {
-                'token', 'store', 'kind', 'document', 'occurred_at', 'amount', 'lines', 'parent'}:
+        base = {'token', 'store', 'kind', 'document', 'occurred_at', 'amount', 'lines', 'parent'}
+        if not isinstance(event, dict) or set(event) not in (
+                base, base | {'stock_epoch', 'stock_sequence', 'stock_date'}):
             raise _invalid()
         store = stores.filtered(lambda record: record.code == event['store'])
         if len(store) != 1:
@@ -467,6 +432,7 @@ class SalesReceiver(models.Model):
             if prior.payload_hash != digest or not prior.result:
                 raise _invalid()
             return prior.result
+        self._validate_local_stock_event(store, replica, event)
         if journal.search_count(domain & fields.Domain('source_reference', '=', key), limit=1):
             raise _invalid()
         original = None
@@ -496,6 +462,8 @@ class SalesReceiver(models.Model):
             })
         result = dict(token=token, reference=request.id, state='posted', movements=movement_ids)
         request.write({'result': result})
+        if 'stock_epoch' in event:
+            store.sudo().sales_mirror_sequence = event['stock_sequence']
         return result
 
     @api.model
@@ -505,8 +473,19 @@ class SalesReceiver(models.Model):
         codes = list(dict.fromkeys(row['product'] for row in lines
                                    if isinstance(row, dict) and isinstance(row.get('product'), str)))
         self._validate_codes(codes)
-        balances = {source.id: qty for _, source, qty in self._balances(store, codes)}
         moves = self.env['ab_inventory']
+        local_owner = 'stock_epoch' in request.snapshot
+        if local_owner:
+            # The Branch owns availability. Central still verifies that every
+            # batch was released to this store and matches the frozen product
+            # and piece conversion. Its mirrored balance can lag behind.
+            released = moves._read_group(
+                fields.Domain('store_id', '=', store.id) & fields.Domain('status', '=', 'saved')
+                & fields.Domain('qty', '>', 0) & fields.Domain('source_id.product_id.code', 'in', codes),
+                ['source_id'])
+            balances = {source.id: 0 for source, in released}
+        else:
+            balances = {source.id: qty for _, source, qty in self._balances(store, codes)}
         original_lines = {line.source_line: line for line in original.line_ids} if original else {}
         if original:
             previous = self.env['ab_sales_return_header'].sudo().search([('sale_id', '=', original.id)])
@@ -524,7 +503,8 @@ class SalesReceiver(models.Model):
                 key = (returned.browse(line).sale_line_id.id, source.id)
                 issued[key] = issued.get(key, 0) - qty
         commands, allocations, seen = [], {}, set()
-        today = fields.Date.context_today(self)
+        today = (fields.Date.to_date(request.snapshot['stock_date']) if local_owner
+                 else fields.Date.context_today(self))
         for row in lines:
             if not isinstance(row, dict) or set(row) != {
                     'line', 'product', 'unit', 'factor', 'qty', 'price', 'original_line', 'batches'}:
@@ -567,12 +547,14 @@ class SalesReceiver(models.Model):
                         raise _invalid()
                     issued[key] -= pieces
                 else:
-                    if balances[source_id] < pieces or (source.exp_date and source.exp_date < today):
+                    if ((not local_owner and balances[source_id] < pieces)
+                            or (source.exp_date and source.exp_date < today)):
                         raise ValidationError(_('The selected batch is no longer available.'))
-                    expected = _number(source.price) * factor / _number(source.basis_unit_factor, True)
-                    if abs(expected - price) > Decimal('0.005'):
-                        raise ValidationError(_('The selected batch price has changed.'))
-                    balances[source_id] -= pieces
+                    if not local_owner:
+                        expected = _number(source.price) * factor / _number(source.basis_unit_factor, True)
+                        if abs(expected - price) > Decimal('0.005'):
+                            raise ValidationError(_('The selected batch price has changed.'))
+                        balances[source_id] -= pieces
                 total += pieces * _number(source.basis_box_factor, True) / _number(source.basis_physical_per_box, True)
                 allocations[number].append((source_id, pieces if original else -pieces))
             if abs(total - qty * factor) > Decimal('0.000001'):
@@ -580,7 +562,7 @@ class SalesReceiver(models.Model):
             units = sold_product.uom_category_id.uom_ids.with_context(lang='en_US')
             unit = units.filtered(lambda value: value.active and value.name == row['unit']
                                   and abs(Decimal(str(value.factor)) - factor) <= Decimal('0.000001'))
-            if len(unit) != 1:
+            if not local_owner and len(unit) != 1:
                 raise _invalid()
             values = dict(source_line=number, product_code=row['product'], unit=row['unit'],
                           factor=float(factor), qty=float(qty))

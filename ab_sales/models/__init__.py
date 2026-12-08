@@ -1,3 +1,5 @@
 from . import received_documents
 from . import receiver
 from . import purchase
+from . import receipt_batches
+from . import local_stock

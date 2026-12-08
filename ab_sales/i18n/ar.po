@@ -3077,3 +3077,18 @@ msgstr "هوية فرع المبيعات"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_replica_db__sales_hardware_enrollment
 msgid "Allow One-Time Disk Enrollment"
 msgstr "السماح بتسجيل القرص مرة واحدة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_store__sales_mirror_epoch
+msgid "Sales Mirror Epoch"
+msgstr "معرّف دورة مزامنة المبيعات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_store__sales_mirror_sequence
+msgid "Sales Mirror Sequence"
+msgstr "تسلسل نسخة المبيعات المركزية"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_store__sales_stock_owner_id
+msgid "Sales Stock Owner"
+msgstr "مالك مخزون المبيعات"
