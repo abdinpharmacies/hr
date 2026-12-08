@@ -1,0 +1,5 @@
+<odoo>
+    <record id="ab_sales_cashier.ab_sales_cashier_menu" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_user')])]"/>
+    </record>
+</odoo>

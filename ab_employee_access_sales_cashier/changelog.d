@@ -21,3 +21,21 @@ Validation:
 
 - Fresh isolated installation of the cashier bridge passed with the native sales stack.
 - Both Arabic catalogs pass `msgfmt --check-format` with no untranslated entries.
+
+1dc50e0e | Alhassan Hossny | 2026-10-28 | ab_employee_access_sales_cashier/feat: add optional PIN-authenticated cashier access
+
+Current changes before commit:
+
+- Expose the Cashier window to internal Branch users when the PIN bridge is installed.
+- Enforce the active cashier session’s Odoo user and expose handover controls only to previously authorized users.
+
+Files changed:
+
+- ab_employee_access_sales_cashier/__manifest__.py
+- ab_employee_access_sales_cashier/changelog.d
+- ab_employee_access_sales_cashier/models/ab_sales_cashier_api.py
+- ab_employee_access_sales_cashier/views/cashier_menu.xml
+
+Live verification: the Cashier menu is available to internal users on Branch.
+Internal account `2449` completed a sale payment using the active PIN session
+without receiving any legacy cashier access.

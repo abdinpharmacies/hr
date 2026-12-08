@@ -46,7 +46,7 @@ class SalesCashierApi(models.TransientModel):
     @api.model
     def _ensure_cashier_pin_access(self, session):
         session = session.sudo().exists()[:1]
-        if not session:
+        if not session or session.service_user_id != self.env.user:
             raise UserError(_("Cashier PIN login is required."))
         profile = session._get_pos_profile().sudo().exists()[:1]
         if not profile:
@@ -104,6 +104,7 @@ class SalesCashierApi(models.TransientModel):
             employee_access_id = profile.id
             employee_code = profile.employee_id.barcode or profile.employee_id.accid or ""
         payload.update({
+            "allow_cashier_handover": self._has_cashier_access(),
             "require_pin_login": True,
             "session_token": session.session_token if session else False,
             "session_id": session.id if session else False,
@@ -116,7 +117,7 @@ class SalesCashierApi(models.TransientModel):
 
     @api.model
     def get_cashier_bootstrap(self, session_token=False):
-        self._require_cashier_access()
+        self._require_cashier_entry_access()
         session = self._coerce_cashier_session(
             session_token=session_token,
             states=["active"],
@@ -137,7 +138,7 @@ class SalesCashierApi(models.TransientModel):
         employee_id=False,
         employee_access_id=False,
     ):
-        self._require_cashier_access()
+        self._require_cashier_entry_access()
         employee_code = str(employee_code or "").strip()
         employee_id = self._safe_int(employee_id, 0)
         employee_access_id = self._safe_int(employee_access_id, 0)
@@ -183,7 +184,7 @@ class SalesCashierApi(models.TransientModel):
 
     @api.model
     def cashier_change_store(self, session_token, store_id):
-        self._require_cashier_access()
+        self._require_cashier_entry_access()
         session = self._coerce_cashier_session(session_token=session_token, states=["active"], required=True)
         self._ensure_cashier_pin_access(session)
         parsed_store_id = self._safe_int(store_id, 0)
@@ -223,8 +224,10 @@ class SalesCashierApi(models.TransientModel):
 
     @api.model
     def cashier_logout(self, session_token=False):
-        self._require_cashier_access()
+        self._require_cashier_entry_access()
         token = str(session_token or "").strip()
         if token:
-            self._get_pos_hr_api().logout_session(session_token=token)
+            session = self._coerce_cashier_session(token, states=['active', 'locked'], required=False)
+            if session and session.service_user_id == self.env.user:
+                self._get_pos_hr_api().logout_session(session_token=token)
         return {"closed": True}
