@@ -16,6 +16,7 @@ sudo -u odoo19 -- venv19/bin/python3 server/odoo-bin module uninstall -c odoo19.
 
 sudo -u odoo19 -- venv19/bin/python3 server/odoo-bin -c odoo19.conf -d abdin_replica19 -u base --stop-after-init;
 sudo -u odoo19 -- venv19/bin/python3 server/odoo-bin -c odoo19.conf -d abdin_replica19 -i ab_sales_cashier --stop-after-init;
+sudo -u odoo19 -- venv19/bin/python3 server/odoo-bin -c odoo19.conf -d abdin_replica19 -i ab_sales_queue --stop-after-init;
 
 sudo -u odoo19 -- venv19/bin/python3 server/odoo-bin shell  -c odoo19.conf -d abdin_replica19 <<'PY'
 for e in env['ab_hr_employee'].search([]):
