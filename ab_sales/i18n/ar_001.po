@@ -5917,3 +5917,15 @@ msgstr "تسلسل نسخة المبيعات المركزية"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_store__sales_stock_owner_id
 msgid "Sales Stock Owner"
 msgstr "مالك مخزون المبيعات"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Purchase received by %(employee)s at %(store)s."
+msgstr "استلم %(employee)s المشتريات في %(store)s."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/receiver.py:0
+msgid "Purchase rejected by %(employee)s at %(store)s. Reason: %(reason)s"
+msgstr "رفض %(employee)s استلام المشتريات في %(store)s. السبب: %(reason)s"

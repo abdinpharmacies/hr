@@ -348,7 +348,17 @@ class SalesReceiver(models.Model):
                     next=bool(doc and purchases.search_count(domain + [('id', '>', doc.id)], limit=1)))
 
     @api.model
-    def approve_purchase_receipt(self, serial, origin, store, receipt_key, revision, token):
+    def approve_purchase_receipt(self, serial, origin, store, receipt_key, revision, token, employee=None):
+        return self._decide_purchase_receipt(serial, origin, store, receipt_key, revision, token, employee)
+
+    @api.model
+    def reject_purchase_receipt(self, serial, origin, store, receipt_key, revision, token, reason, employee):
+        if not isinstance(reason, str) or not reason.strip() or not isinstance(employee, str) or not employee.strip():
+            raise _invalid()
+        return self._decide_purchase_receipt(serial, origin, store, receipt_key, revision, token, employee, reason.strip())
+
+    @api.model
+    def _decide_purchase_receipt(self, serial, origin, store, receipt_key, revision, token, employee, reason=None):
         replica, selected, purchases = self._purchase_store(serial, origin, store, write=True)
         if not isinstance(receipt_key, str) or not receipt_key.isascii() or not receipt_key.isdigit() or len(receipt_key) > 10:
             raise _invalid()
@@ -369,6 +379,10 @@ class SalesReceiver(models.Model):
                 return dict(store=store, key=receipt_key, state='unavailable')
             prior = journal.search([('replica_id', '=', replica.id), ('source_reference', '=', reference)], limit=1)
             if prior:
+                if prior.result.get('state') != ('rejected' if reason else 'received'):
+                    return dict(store=store, key=receipt_key, state='unavailable')
+                if reason and reason != prior.snapshot.get('reason'):
+                    return dict(store=store, key=receipt_key, state='unavailable')
                 if prior.request_id != token or prior.payload_hash != revision:
                     raise _invalid()
                 return prior.result
@@ -376,15 +390,28 @@ class SalesReceiver(models.Model):
                 return dict(store=store, key=receipt_key, state='unavailable')
             moves = self._purchase_moves(purchase)
             moves.lock_for_update()
+            if not moves or any(move.status != 'pending_store' for move in moves):
+                return dict(store=store, key=receipt_key, state='unavailable')
             item = self._purchase_item(purchase, moves)
             digest = hashlib.sha256(json.dumps(item, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
             if digest != revision:
                 return dict(store=store, key=receipt_key, state='changed')
-            moves.sudo().write({'status': 'saved'})
-            purchase.write({'status': 'saved'})
+            if reason:
+                moves.sudo()._reject_purchase_lines()
+                purchase.write({'status': 'rejected'})
+                note = _('Purchase rejected by %(employee)s at %(store)s. Reason: %(reason)s',
+                         employee=employee, store=selected.display_name, reason=reason)
+            else:
+                moves.sudo().write({'status': 'saved'})
+                purchase.write({'status': 'saved'})
+                note = _('Purchase received by %(employee)s at %(store)s.',
+                         employee=employee or replica.display_name, store=selected.display_name)
+            purchase._log_inventory_receipt(note)
             record = journal.create(dict(replica_id=replica.id, source_reference=reference, request_id=token,
-                                         payload_hash=digest, snapshot=item))
-            result = dict(store=store, key=receipt_key, state='received', lines=item['lines'], reference=record.id)
+                                         payload_hash=digest, snapshot=dict(item, reason=reason) if reason else item))
+            result = dict(store=store, key=receipt_key, state='rejected' if reason else 'received', reference=record.id)
+            if not reason:
+                result['lines'] = item['lines']
             record.write({'result': result})
             return result
 
