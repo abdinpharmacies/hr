@@ -35,7 +35,10 @@
             <field name="implied_ids" eval="[Command.link(ref('group_sales_stock_api_reader'))]"/>
         </record>
         <record id="base.group_system" model="res.groups">
-            <field name="implied_ids" eval="[Command.link(ref('group_ab_sales_manager'))]"/>
+            <field name="implied_ids" eval="[
+                Command.link(ref('group_ab_sales_manager')),
+                Command.link(ref('group_sales_stock_api_poster')),
+            ]"/>
         </record>
     </data>
 </odoo>

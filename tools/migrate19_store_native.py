@@ -1,5 +1,6 @@
 """Prepare and activate the store 29 native ledger on its identified development copy."""
 import argparse
+from configparser import RawConfigParser
 import csv
 from decimal import Decimal
 import gzip
@@ -8,6 +9,7 @@ import os
 from pathlib import Path
 from types import SimpleNamespace
 
+from cryptography.fernet import Fernet, InvalidToken
 from psycopg2.extras import execute_values
 from migrate19_purchase_inventory import connect
 from migrate19_seed_opening import identity, require, store_id, checksum
@@ -137,9 +139,18 @@ def apply(a):
         with database(a.branch_config, 'abdin_pos') as branch, branch.cursor() as cursor:
             require(identity(cursor) == m['branch'], 'Wrong branch instance.')
             cursor.execute(
-                "SELECT value FROM ir_config_parameter WHERE key='ab_central_branch_connection.api_key'")
+                "SELECT value FROM ir_config_parameter WHERE key='ab_sales.central_api_key'")
             credential = cursor.fetchone()
-            require(credential and env['res.users.apikeys']._check_credentials(scope='rpc', key=credential[0]) == user.id,
+            require(credential and credential[0] and credential[0].startswith('fernet:'),
+                    'The Branch sales API credential must be encrypted.')
+            branch_options = RawConfigParser()
+            require(branch_options.read(a.branch_config), 'Cannot read the Branch server configuration.')
+            try:
+                cipher = Fernet(branch_options.get('options', 'decryption_key', fallback='').encode())
+                key = cipher.decrypt(credential[0][len('fernet:'):].encode()).decode()
+            except (ValueError, InvalidToken):
+                require(False, 'Cannot decrypt the Branch sales API credential.')
+            require(env['res.users.apikeys']._check_credentials(scope='rpc', key=key) == user.id,
                     'The receipt login must match the API credential configured on the branch.')
             if not activated:
                 cursor.execute(
