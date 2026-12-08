@@ -248,6 +248,31 @@ class AbdinPurchaseHeader(models.Model):
     #     for rec in self.line_ids:
     #         rec.confirm = not rec.confirm
 
+    def action_open_pending_inventory(self):
+        self.ensure_one()
+        self.check_access('read')
+        if self.status not in ('pending', 'saved'):
+            raise UserError(_("Pending inventory is not available for this invoice yet."))
+        domain = (
+            fields.Domain('model_ref', '=', self._name)
+            & fields.Domain('res_id', '=', self.id)
+            & fields.Domain('store_id', '=', self.store_id.id)
+        )
+        headers = self.env['ab_inventory_header'].search(domain)
+        if not headers:
+            raise UserError(_("Pending inventory is not available for this invoice yet."))
+        headers.check_access('read')
+        action = self.env['ir.actions.actions']._for_xml_id('ab_inventory.ab_inventory_header_action')
+        action.update({
+            'name': _("Pending Inventory"),
+            'domain': list(domain),
+            'target': 'current',
+            'views': [(False, 'list'), (False, 'form')],
+        })
+        if len(headers) == 1:
+            action.update({'res_id': headers.id, 'views': [(False, 'form')]})
+        return action
+
     def btn_to_store(self):
         self.check_access('write')
         moves = self.env['ab_inventory'].search([

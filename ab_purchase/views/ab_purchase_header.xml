@@ -378,5 +378,18 @@
             </field>
         </record>
 
+        <record id="ab_purchase_header_view_form_pending_inventory" model="ir.ui.view">
+            <field name="name">ab_purchase_header.form.pending.inventory</field>
+            <field name="model">ab_purchase_header</field>
+            <field name="inherit_id" ref="ab_purchase_header_view_form"/>
+            <field name="arch" type="xml">
+                <xpath expr="//header/button[@name='btn_submit_inventory']" position="after">
+                    <button name="action_open_pending_inventory" type="object"
+                            string="Pending Inventory" class="btn-secondary"
+                            invisible="status not in ['pending', 'saved']"/>
+                </xpath>
+            </field>
+        </record>
+
     </data>
 </odoo>
