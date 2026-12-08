@@ -183,8 +183,10 @@ class StockProcess(models.AbstractModel):
     @api.model
     def _post_sales_movements(self, store, operation, postings):
         inventory = self.env['ab_sales_inventory']
-        if (inventory._employee_stock_authorized(store, 'submit')
-                or inventory._employee_stock_authorized(store, 'reconcile')):
+        purposes = ('return',) if all(model == 'ab_sales_return_line' for model, *_ in postings) else (
+            'submit', 'reconcile',
+        )
+        if any(inventory._employee_stock_authorized(store, purpose) for purpose in purposes):
             inventory._sales_stock_scope(store)
         else:
             inventory._sales_stock_operator(store)
@@ -935,6 +937,9 @@ class StockReturn(models.Model):
 
     def _post_sales_stock_return(self):
         self.ensure_one()
+        inventory = self.env['ab_sales_inventory']
+        store = self.store_id
+        inventory._require_employee_stock(store, 'return')
         self._lock_return()
         if self.status == 'pending' and (self.sudo().sync_json or {}).get('sales_stock'):
             return
@@ -942,13 +947,52 @@ class StockReturn(models.Model):
         if self.status != 'prepending' or not selected or any(line.qty < 0 for line in self.line_ids):
             raise ValidationError(_('Select positive quantities on a draft stock return.'))
         original, data = self._sales_return_original()
-        inventory = self.env['ab_sales_inventory']
-        store = self.store_id
-        inventory._sales_stock_operator(store)
-        if not store.sudo().sales_stock_epoch:
-            inventory._sales_stock_batches(store, selected.product_id)
         store._sales_ledger_lock()
         inventory._check_local_stock_authority(store)
+        issued, previous = self._sales_return_batch_evidence(original)
+        eligible_sources = self._sales_return_batches_by_line(issued, original)
+        rows, postings, assignments = [], [], defaultdict(list)
+        gross = 0
+        original_lines = {line.id: line for line in original.line_ids}
+        for line in selected:
+            sold = original_lines.get(line.sale_line_id)
+            sources = eligible_sources.get(line.sale_line_id, self.env['ab_product_source'].sudo())
+            if line.sales_return_source_id:
+                source = sources & line.sales_return_source_id.sudo()
+            else:
+                source = sources if len(sources) == 1 else self.env['ab_product_source'].sudo()
+            if (not sold or sold.product_id != line.product_id or not source
+                    or line.uom_id.category_id != sold.uom_id.category_id):
+                raise ValidationError(_('Select the verified, unexpired batch returned for this sale line.'))
+            pieces = Decimal(str(line.qty)) * Decimal(str(line.uom_id.factor)) / Decimal(str(source.sales_reference_per_piece))
+            count = int(pieces.to_integral_value())
+            key = (sold.id, source.id)
+            if count <= 0 or abs(pieces - count) > Decimal('0.000001') or issued.get(key, 0) < count:
+                raise ValidationError(_('The return exceeds the available quantity from the original batch.'))
+            issued[key] -= count
+            if not line.sales_return_source_id:
+                assignments[source.id].append(line.id)
+            gross += sold.sell_price * line.qty * line.uom_id.factor / sold.uom_id.factor
+            rows.append(_line_event(line, [{'source': source.res_id, 'pieces': count}], sold.id))
+            postings.append((line._name, line.id, source.id, count))
+        for source_id, line_ids in assignments.items():
+            self.env['ab_sales_return_line'].browse(line_ids).write({'sales_return_source_id': source_id})
+        totals = data['totals']
+        refund = round(gross * totals['total_bill_net'] / totals['total_bill'], 4) if totals['total_bill'] else 0
+        prior_refunds = sum(record.sync_json['events'][0]['payload']['amount'] for record in previous)
+        refund = max(0, min(refund, round(totals['total_bill_net'] - prior_refunds, 4)))
+        event = _event(self, 'return', rows, refund, data['events'][0]['payload']['token'])
+        self.env['ab_inventory_process']._post_sales_movements(store, event['token'], postings)
+        entries = inventory._number_local_stock_events(store, [{'payload': event}])
+        self.sudo()._write_return_state({
+            'status': 'pending', 'sync_state': 'queued', 'sync_next_retry_at': False,
+            'sync_json': {'sales_stock': True, 'destination': data['destination'], 'events': entries},
+        })
+        self.store_id._schedule_sales_stock_delivery()
+
+    def _sales_return_batch_evidence(self, original):
+        self.ensure_one()
+        store = self.store_id
         moves = self.env['ab_inventory'].sudo()
         issued = {(line, source.id): -qty for line, source, qty in moves._read_group([
             ('store_id', '=', store.id), ('status', '=', 'saved'), ('model_ref', '=', 'ab_sales_line'),
@@ -964,37 +1008,39 @@ class StockReturn(models.Model):
         ], ['res_id', 'source_id'], ['qty:sum']):
             key = (return_line_by_id[line], source.id)
             issued[key] = issued.get(key, 0) - qty
-        rows, postings = [], []
-        gross = 0
-        for line in selected:
-            sold = original.line_ids.filtered(lambda sale_line: sale_line.id == line.sale_line_id)
-            source = line.sales_return_source_id.sudo()
-            if (not sold or sold.product_id != line.product_id or not source
-                    or source.product_id != line.product_id or source.sales_reference_per_piece <= 0
-                    or (source.exp_date and source.exp_date < fields.Date.context_today(self))
-                    or line.uom_id.category_id != sold.uom_id.category_id):
-                raise ValidationError(_('Select the verified, unexpired batch returned for this sale line.'))
-            pieces = Decimal(str(line.qty)) * Decimal(str(line.uom_id.factor)) / Decimal(str(source.sales_reference_per_piece))
-            count = int(pieces.to_integral_value())
-            key = (sold.id, source.id)
-            if count <= 0 or abs(pieces - count) > Decimal('0.000001') or issued.get(key, 0) < count:
-                raise ValidationError(_('The return exceeds the available quantity from the original batch.'))
-            issued[key] -= count
-            gross += sold.sell_price * line.qty * line.uom_id.factor / sold.uom_id.factor
-            rows.append(_line_event(line, [{'source': source.res_id, 'pieces': count}], sold.id))
-            postings.append((line._name, line.id, source.id, count))
-        totals = data['totals']
-        refund = round(gross * totals['total_bill_net'] / totals['total_bill'], 4) if totals['total_bill'] else 0
-        prior_refunds = sum(record.sync_json['events'][0]['payload']['amount'] for record in previous)
-        refund = max(0, min(refund, round(totals['total_bill_net'] - prior_refunds, 4)))
-        event = _event(self, 'return', rows, refund, data['events'][0]['payload']['token'])
-        self.env['ab_inventory_process']._post_sales_movements(store, event['token'], postings)
-        entries = inventory._number_local_stock_events(store, [{'payload': event}])
-        self._write_return_state({
-            'status': 'pending', 'sync_state': 'queued', 'sync_next_retry_at': False,
-            'sync_json': {'sales_stock': True, 'destination': data['destination'], 'events': entries},
-        })
-        self.store_id._schedule_sales_stock_delivery()
+        return issued, previous
+
+    def _sales_return_batches_by_line(self, issued, original):
+        sources = self.env['ab_product_source'].sudo()
+        by_source = {source.id: source for source in sources.browse(
+            {source_id for (_, source_id), qty in issued.items() if qty > 0},
+        )}
+        products = {line.id: line.product_id.id for line in original.line_ids}
+        today = fields.Date.context_today(self)
+        available = defaultdict(list)
+        for (line_id, source_id), qty in sorted(issued.items()):
+            source = by_source.get(source_id)
+            if (qty > 0 and source and source.product_id.id == products.get(line_id) and source.res_id > 0
+                    and source.sales_reference_per_piece > 0
+                    and (not source.exp_date or source.exp_date >= today)):
+                available[line_id].append(source_id)
+        return {line_id: sources.browse(ids) for line_id, ids in available.items()}
+
+    def _sales_return_batch_options(self):
+        self.ensure_one()
+        if self.status != 'prepending':
+            return {}
+        self.env['ab_sales_inventory']._sales_stock_scope(self.store_id)
+        original = self._origin_sale()
+        if not original:
+            return {}
+        original.check_access('read')
+        issued, _previous = self._sales_return_batch_evidence(original)
+        return {
+            line_id: [{'id': source.id, 'reference': source.res_id,
+                       'expiry': fields.Date.to_string(source.exp_date)} for source in batches]
+            for line_id, batches in self._sales_return_batches_by_line(issued, original).items()
+        }
 
     def _can_settle_return_stock(self):
         self.ensure_one()

@@ -67,6 +67,7 @@
                                             <tr>
                                                 <th class="ps-3">Product</th>
                                                 <th>UoM</th>
+                                                <th t-if="editable">Returned Batch</th>
                                                 <th class="text-end">Sold</th>
                                                 <th class="text-end">Max Return</th>
                                                 <th class="text-end">Qty</th>
@@ -94,6 +95,19 @@
                                                         <option t-foreach="line.uom_options" t-as="uom" t-key="uom.id"
                                                                 t-att-value="uom.id">
                                                             <t t-esc="uom.name"/>
+                                                        </option>
+                                                    </select>
+                                                </td>
+                                                <td t-if="editable">
+                                                    <select class="form-select form-select-sm"
+                                                            aria-label="Returned Batch"
+                                                            t-att-value="line.return_batch_id || (line.return_batches.length === 1 ? line.return_batches[0].id : '')"
+                                                            t-on-change="(ev) => this.onReturnBatchChange(line.id, ev)">
+                                                        <option value="">Select a batch</option>
+                                                        <option t-foreach="line.return_batches" t-as="batch" t-key="batch.id"
+                                                                t-att-value="batch.id">
+                                                            <t t-esc="batch.reference"/>
+                                                            <t t-if="batch.expiry"> (<t t-esc="batch.expiry"/>)</t>
                                                         </option>
                                                     </select>
                                                 </td>

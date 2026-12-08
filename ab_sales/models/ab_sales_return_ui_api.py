@@ -63,7 +63,7 @@ class AbSalesReturnUiApi(models.TransientModel):
         return options
 
     @api.model
-    def _serialize_line(self, line):
+    def _serialize_line(self, line, batches=()):
         return {
             "id": line.id,
             "product_name": line.product_id.display_name or "",
@@ -78,12 +78,15 @@ class AbSalesReturnUiApi(models.TransientModel):
             "uom_name": line.uom_id.display_name or "",
             "uom_options": self._line_uom_options(line),
             "sold_without_balance": bool(line.itm_nexist),
+            "return_batch_id": line.sales_return_source_id.id or False,
+            "return_batches": list(batches),
         }
 
     @api.model
     def _serialize_header(self, header):
         header.ensure_one()
         editable = header.status == "prepending"
+        batches = header._sales_return_batch_options() if editable else {}
         return {
             "id": header.id,
             "store_id": header.store_id.id if header.store_id else False,
@@ -105,7 +108,7 @@ class AbSalesReturnUiApi(models.TransientModel):
             "can_clear": editable,
             "can_total_return": editable,
             "can_set_pending": header.status == "prepending",
-            "lines": [self._serialize_line(line) for line in header.line_ids],
+            "lines": [self._serialize_line(line, batches.get(line.sale_line_id, ())) for line in header.line_ids],
         }
 
     @api.model
@@ -184,7 +187,7 @@ class AbSalesReturnUiApi(models.TransientModel):
         }
 
     @api.model
-    def update_line(self, return_header_id, line_id, qty_str=None, uom_id=False, **kwargs):
+    def update_line(self, return_header_id, line_id, qty_str=None, uom_id=False, return_batch_id=None, **kwargs):
         header = self._get_return_header(return_header_id)
         line = header.line_ids.filtered(lambda rec: rec.id == int(line_id or 0))[:1]
         if not line:
@@ -199,6 +202,14 @@ class AbSalesReturnUiApi(models.TransientModel):
             if not target_uom:
                 raise UserError(_("Selected unit of measure was not found."))
             write_vals.update(self._uom_change_vals(line, target_uom, qty_str=qty_str))
+
+        if return_batch_id is not None:
+            batches = header._sales_return_batch_options().get(line.sale_line_id, ())
+            if return_batch_id is not False and (
+                type(return_batch_id) is not int or not any(batch['id'] == return_batch_id for batch in batches)
+            ):
+                raise UserError(_("Select the verified, unexpired batch returned for this sale line."))
+            write_vals["sales_return_source_id"] = return_batch_id
 
         if write_vals:
             line.write(write_vals)

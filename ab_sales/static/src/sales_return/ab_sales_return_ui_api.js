@@ -262,6 +262,7 @@ class AbSalesReturnUiApiAction extends Component {
                 line_id: lineId,
                 qty_str: line.qty_str || "0",
                 uom_id: extra.uom_id !== undefined ? extra.uom_id : false,
+                ...(extra.return_batch_id !== undefined ? { return_batch_id: extra.return_batch_id } : {}),
             });
             this._applyRecord(record);
         } catch (error) {
@@ -284,6 +285,11 @@ class AbSalesReturnUiApiAction extends Component {
         }
         ev.preventDefault();
         await this._saveLine(lineId);
+    }
+
+    async onReturnBatchChange(lineId, ev) {
+        const batchId = Number.parseInt(ev.target.value, 10) || false;
+        await this._saveLine(lineId, { return_batch_id: batchId });
     }
 
     async onUomChange(lineId, ev) {

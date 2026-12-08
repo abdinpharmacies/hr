@@ -15,10 +15,6 @@
         <field name="model">ab_sales_return_header</field>
         <field name="inherit_id" ref="ab_sales_return_header_view_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//form/header/field[@name='status']" position="before">
-                <button name="action_set_pending" type="object" string="Receive Return"
-                         invisible="status != 'prepending'" class="btn-primary"/>
-            </xpath>
             <xpath expr="//field[@name='line_ids']/list/field[@name='sell_price']" position="after">
                 <field name="sales_return_source_id"
                        readonly="parent.status != 'prepending'" options="{'no_create': True, 'no_open': True}"/>
