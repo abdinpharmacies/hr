@@ -19,7 +19,7 @@ class HandoverController(http.Controller):
     def handover(self, action):
         req = request.httprequest
         db = req.headers.get('X-Odoo-Database')
-        if not db or db != request.env.cr.dbname or not http.db_filter([db]) or action != 'confirm':
+        if not db or db != request.env.cr.dbname or not http.db_filter([db]) or action not in ('confirm', 'journal'):
             return request.make_json_response({'error': 'unavailable'}, status=404)
         if not req.headers.get('Authorization', '').lower().startswith('bearer '):
             return request.make_json_response({'error': 'forbidden'}, status=403)
@@ -42,7 +42,11 @@ class HandoverController(http.Controller):
                 binding = SimpleNamespace(
                     replica_id=replica, origin=replica._sales_journal_origin(), user_id=env.user,
                 )
-                if body.get('schema') == 'journal-2':
+                if action == 'journal':
+                    result = env['ab_sales_cashier_header'].sudo()._receive_journal_entry(binding, store, body)
+                elif body.get('schema') == 'journal-close-1':
+                    result = env['ab_cashier_close_report'].sudo()._receive_journal_close(binding, store, body)
+                elif body.get('schema') == 'journal-2':
                     result = env['ab_cashier_close_report'].sudo()._receive_report(binding, store, body)
                 else:
                     result = env['ab_sales_cashier_header'].sudo()._receive_summary(binding, store, body)

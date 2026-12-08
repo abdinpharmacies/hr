@@ -43,12 +43,8 @@ class Inventory(models.Model):
             'ab_purchase_notice_line': 'set default',
         })
 
+    # Preserve receipts already stored under the former terminal state until reconciled.
     status = fields.Selection(selection_add=[('rejected', 'Rejected')], ondelete={'rejected': 'set default'})
-
-    def _reject_purchase_lines(self):
-        if any(line.model_ref != 'ab_purchase_line' or line.status != 'pending_store' for line in self):
-            raise ValidationError(_('Only released purchase lines can be rejected.'))
-        return super().write({'status': 'rejected'})
 
     def write(self, vals):
         if 'status' in vals and (vals['status'] == 'rejected' or 'rejected' in self.mapped('status')):

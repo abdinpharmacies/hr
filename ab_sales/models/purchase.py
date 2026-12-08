@@ -1,9 +1,12 @@
-from odoo import models, _
+from odoo import fields, models, _
 from odoo.exceptions import ValidationError
 
 
 class Purchase(models.Model):
     _inherit = 'ab_purchase_header'
+
+    receipt_return_count = fields.Integer(readonly=True, copy=False, groups='base.group_system',
+                                          string='Receipt Returns to Main')
 
     def btn_to_store(self):
         self.check_access('write')

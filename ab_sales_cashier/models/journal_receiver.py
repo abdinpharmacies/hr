@@ -120,7 +120,8 @@ class CashierCloseReport(models.Model):
     fingerprint = fields.Char(required=True, readonly=True)
     payload = fields.Text(string='Original Report', required=True, readonly=True)
     state = fields.Selection(
-        [('received', 'Received'), ('needs_review', 'Needs Review')], required=True, readonly=True, index=True,
+        [('received', 'Received'), ('waiting_journal', 'Waiting for Journal'), ('needs_review', 'Needs Review')],
+        required=True, readonly=True, index=True,
     )
     review_reason = fields.Selection(
         [

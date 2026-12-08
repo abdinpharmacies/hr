@@ -1843,3 +1843,48 @@ msgstr "سبب المراجعة"
 #: model:ir.model.constraint,message:ab_sales_cashier.constraint_ab_cashier_close_report_report_unique
 msgid "This close report already exists."
 msgstr "تقرير الإغلاق هذا موجود بالفعل."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__mirror_operator
+msgid "Branch Operator"
+msgstr "مشغّل الفرع"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_store__cashier_mirror_revision
+msgid "Cashier Mirror Revision"
+msgstr "مراجعة مزامنة دفتر أمين الصندوق"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_close_report__journal_serial
+msgid "Close Journal Entry"
+msgstr "قيد الإقفال"
+
+#. module: ab_sales_cashier
+#: model:ir.model.constraint,message:ab_sales_cashier.constraint_ab_sales_cashier_line_mirror_line_unique
+msgid "Duplicate journal line reference."
+msgstr "مرجع بند القيد مكرر."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__mirror_replica_id
+msgid "Journal Branch"
+msgstr "فرع القيد"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__mirror_fingerprint
+msgid "Journal Fingerprint"
+msgstr "بصمة القيد"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__source_reference
+msgid "Journal Line Reference"
+msgstr "مرجع بند القيد"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_close_report__journal_reconciliation
+msgid "Reconciliation"
+msgstr "المطابقة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_cashier_close_report__state__waiting_journal
+msgid "Waiting for Journal"
+msgstr "بانتظار قيود اليومية"

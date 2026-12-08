@@ -257,7 +257,7 @@ class AbdinPurchaseHeader(models.Model):
         domain = (
             fields.Domain('model_ref', '=', self._name)
             & fields.Domain('res_id', '=', self.id)
-            & fields.Domain('store_id', '=', self.store_id.id)
+            & fields.Domain('store_id', 'in', [False, self.store_id.id])
         )
         headers = self.env['ab_inventory_header'].search(domain)
         if not headers:
@@ -274,13 +274,17 @@ class AbdinPurchaseHeader(models.Model):
             action.update({'res_id': headers.id, 'views': [(False, 'form')]})
         return action
 
-    def _log_inventory_receipt(self, body):
+    def _log_inventory_receipt(self, body, moves=None):
         self.ensure_one()
-        header = self.env['ab_inventory_header'].sudo().search([
-            ('model_ref', '=', self._name), ('res_id', '=', self.id), ('store_id', 'in', [False, self.store_id.id]),
-        ])
-        header.ensure_one()
-        header.with_context(mail_create_nosubscribe=True).message_post(body=plaintext2html(body), subtype_xmlid='mail.mt_note')
+        domain = fields.Domain('model_ref', '=', self._name) & fields.Domain('res_id', '=', self.id)
+        domain &= fields.Domain('store_id', 'in', [False, self.store_id.id])
+        if moves is not None:
+            domain &= fields.Domain('id', 'in', moves.mapped('header_id'))
+        headers = self.env['ab_inventory_header'].sudo().search(domain)
+        if not headers:
+            raise UserError(_("Pending inventory is not available for this invoice yet."))
+        for header in headers:
+            header.with_context(mail_create_nosubscribe=True).message_post(body=plaintext2html(body), subtype_xmlid='mail.mt_note')
 
     def btn_to_store(self):
         self.check_access('write')

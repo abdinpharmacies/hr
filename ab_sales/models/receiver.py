@@ -2,7 +2,7 @@ import hashlib
 import json
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
@@ -317,8 +317,11 @@ class SalesReceiver(models.Model):
                                bonus=line.bonus, pieces=move.qty,
                                reference_per_piece=self._reference_per_piece(source),
                                reference_price=source.price / float(_number(source.basis_unit_factor, True))))
-        return dict(key=str(purchase.id), invoice=purchase.doc_code, store=purchase.store_id.code,
+        item = dict(key=str(purchase.id), invoice=purchase.doc_code, store=purchase.store_id.code,
                     supplier=purchase.supplier_id.display_name, lines=result)
+        if purchase.receipt_return_count:
+            item['return_count'] = purchase.receipt_return_count
+        return item
 
     @api.model
     def pending_purchase_receipt(self, serial, origin, store, cursor=0, direction='next', count_only=False):
@@ -377,8 +380,20 @@ class SalesReceiver(models.Model):
             purchase.invalidate_recordset()
             if purchase.store_id != selected or purchase.branch_receipt_key:
                 return dict(store=store, key=receipt_key, state='unavailable')
+            # Keep the original token for approvals queued before this change.
+            # A return and a later approval are separate decisions about the same receipt.
+            if reason or purchase.receipt_return_count:
+                if not isinstance(revision, str) or len(revision) != 64:
+                    raise _invalid()
+                decision = 'return' if reason else 'receive'
+                suffix = f'{decision}:{revision}'
+                reference = f'{reference}:{suffix}'
+                token = str(uuid5(UUID(token), suffix))
             prior = journal.search([('replica_id', '=', replica.id), ('source_reference', '=', reference)], limit=1)
             if prior:
+                if reason and (purchase.status != 'pending' or any(
+                        move.status != 'pending_main' for move in self._purchase_moves(purchase))):
+                    return dict(store=store, key=receipt_key, state='changed')
                 if prior.result.get('state') != ('rejected' if reason else 'received'):
                     return dict(store=store, key=receipt_key, state='unavailable')
                 if reason and reason != prior.snapshot.get('reason'):
@@ -397,8 +412,8 @@ class SalesReceiver(models.Model):
             if digest != revision:
                 return dict(store=store, key=receipt_key, state='changed')
             if reason:
-                moves.sudo()._reject_purchase_lines()
-                purchase.write({'status': 'rejected'})
+                moves.sudo().write({'status': 'pending_main'})
+                purchase.receipt_return_count += 1
                 note = _('Purchase rejected by %(employee)s at %(store)s. Reason: %(reason)s',
                          employee=employee, store=selected.display_name, reason=reason)
             else:
@@ -406,7 +421,7 @@ class SalesReceiver(models.Model):
                 purchase.write({'status': 'saved'})
                 note = _('Purchase received by %(employee)s at %(store)s.',
                          employee=employee or replica.display_name, store=selected.display_name)
-            purchase._log_inventory_receipt(note)
+            purchase._log_inventory_receipt(note, moves)
             record = journal.create(dict(replica_id=replica.id, source_reference=reference, request_id=token,
                                          payload_hash=digest, snapshot=dict(item, reason=reason) if reason else item))
             result = dict(store=store, key=receipt_key, state='rejected' if reason else 'received', reference=record.id)

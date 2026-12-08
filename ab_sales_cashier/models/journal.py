@@ -7,6 +7,9 @@ from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 
 
+_MIRROR_SUMMARY = object()
+
+
 def amount(value):
     try:
         value = Decimal(str(value))
@@ -155,6 +158,17 @@ class Header(models.Model):
             raise ValidationError(_('Posted journal entries cannot be changed.'))
         return super().write(vals)
 
+    def _attach_mirrored_summary_detail(self, values, lines):
+        self.ensure_one()
+        if (not self.env.su or self.entry_type != 'handover' or self.state != 'posted' or self.mirror_replica_id
+                or any(line.line_type != 'handover_total' for line in self.line_ids)):
+            raise ValidationError(_('Posted journal entries cannot be changed.'))
+        # Preserve every historical summary line. Only the verified receiver can
+        # append detail to a matched summary, in the same transaction as the receipt.
+        allowed = self.with_context(_cashier_mirror_summary=_MIRROR_SUMMARY)
+        allowed.env['ab_sales_cashier_line'].create([dict(row, header_id=self.id) for row in lines])
+        return super().write(values)
+
     def _acknowledge(self, handover):
         # The sole post-publication metadata change; only after Central confirms.
         if any(
@@ -205,11 +219,10 @@ class Line(models.Model):
     def create(self, vals_list):
         for vals in vals_list:
             amount(vals.get('amount', 0))
-        if (
-            self.env['ab_sales_cashier_header']
-            .browse({v['header_id'] for v in vals_list})
-            .filtered(lambda h: h.state == 'posted')
-        ):
+        matched_summary = self.env.su and self.env.context.get('_cashier_mirror_summary') is _MIRROR_SUMMARY
+        if not matched_summary and self.env['ab_sales_cashier_header'].browse(
+            {v['header_id'] for v in vals_list}
+        ).filtered(lambda h: h.state == 'posted'):
             raise ValidationError(_('Posted journal entries cannot be changed.'))
         return super().create(vals_list)
 
