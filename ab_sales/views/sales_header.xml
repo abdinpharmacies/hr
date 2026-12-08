@@ -145,7 +145,7 @@
                                         <field name="net_amount" optional="show"/>
                                         <field name="unavailable_reason" optional="hide"/>
                                         <field name="unavailable_reason_other" optional="hide"/>
-                                        <button name="btn_get_product_balance" type="object" icon="fa-cubes"
+                                        <button name="btn_get_product_balance" type="object" icon="fa-cubes" title="Check product balance"
                                                 class="btn-primary"/>
                                     </list>
                                 </field>
