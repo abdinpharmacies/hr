@@ -104,5 +104,35 @@
                   action="ab_inventory_header_action"
                   sequence="100"/>
 
+        <record id="ab_inventory_header_view_list_dates" model="ir.ui.view">
+            <field name="name">ab_inventory_header.list.dates</field>
+            <field name="model">ab_inventory_header</field>
+            <field name="inherit_id" ref="ab_inventory_header_view_tree"/>
+            <field name="arch" type="xml">
+                <xpath expr="//list" position="attributes">
+                    <attribute name="default_order">create_date desc, id desc</attribute>
+                </xpath>
+                <field name="header_ref" position="before">
+                    <field name="id" string="ID" optional="show"/>
+                    <field name="create_date" string="Date" optional="show"/>
+                </field>
+            </field>
+        </record>
+
+        <record id="ab_inventory_header_view_form_line_dates" model="ir.ui.view">
+            <field name="name">ab_inventory_header.form.line.dates</field>
+            <field name="model">ab_inventory_header</field>
+            <field name="inherit_id" ref="ab_inventory_header_view_form"/>
+            <field name="arch" type="xml">
+                <xpath expr="//field[@name='line_ids']/list" position="attributes">
+                    <attribute name="default_order">create_date desc, id desc</attribute>
+                </xpath>
+                <xpath expr="//field[@name='line_ids']/list/field[@name='product_id']" position="before">
+                    <field name="id" string="ID" optional="show"/>
+                    <field name="create_date" string="Date" optional="show"/>
+                </xpath>
+            </field>
+        </record>
+
     </data>
 </odoo>

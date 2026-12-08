@@ -1,13 +1,28 @@
 Current changes before commit:
 
-- Make Inventory Writer available to ERP integrations without native stock posting.
+- Show existing ID and creation date columns in Pending Inventory and its Lines table.
+- Order both tables by creation date descending, then ID descending, using inherited views.
+- Add Arabic Date labels and ID view references for both Arabic language codes.
+- Bump the module version to 19.0.1.1.5.
 
 Files changed:
 - ab_inventory/__manifest__.py
 - ab_inventory/changelog.d
 - ab_inventory/i18n/ar.po
 - ab_inventory/i18n/ar_001.po
-- ab_inventory/security/security_groups.xml
+- ab_inventory/views/ab_inventory_header.xml
+
+4d549761 | demo-erp19 | 2026-12-08 | ab_inventory UPD improve pending inventory access and movement details
+
+- Improved pending inventory role access and store-scoped movement details.
+
+Files changed:
+- ab_inventory/__manifest__.py
+- ab_inventory/changelog.d
+- ab_inventory/models/ab_inventory.py
+- ab_inventory/models/ab_inventory_process.py
+- ab_inventory/security/ir.model.access.csv
+- ab_inventory/views/ab_inventory_header.xml
 
 Recent commit: 84a79a12a | Hossam Elsheikh | 2026-12-02 | ab_inventory/refactoring
 
