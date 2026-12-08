@@ -1,9 +1,30 @@
 Current changes before commit:
 
+- Add Exclude All Red Items during Purchase Preparation to exclude every current quantity warning in the open transfer with one click.
+- Keep quantities and existing manual/dropout exclusions unchanged; retain excluded rows for review and individual restoration.
+- Recompute warning values from the source cache and current reservations, enforce Purchase access and stage/submission guards, and report the excluded count.
+- Add the Quantity Warning exclusion reason and English/Arabic UI strings for both Arabic language codes.
+
+Files changed:
+
+- ab_transfer_smart/changelog.d
+- ab_transfer_smart/i18n/ar.po
+- ab_transfer_smart/i18n/ar_001.po
+- ab_transfer_smart/models/ab_transfer_header.py
+- ab_transfer_smart/models/ab_transfer_smart_line.py
+- ab_transfer_smart/views/ab_transfer_header_views.xml
+
+
+commit 406a557b81c1a7a00a96b8cd5c996d76a274998c
+Author: Emadedeen-ctrl <emadco88@gmail.com>
+Date:   Wed Sep 23 06:04:16 2026 +0000
+
+    ab_transfer_smart/ UPD Minor FIX: prevent duplicate B-Connect transfer submissions
+
 - Acquire the base transfer operation lock before Smart Transfer stage transitions and final submission.
 - Prevent pre-submit and backward-stage line changes from racing with an active B-Connect submission.
-- Use the exact E-Plus serial saved by `ab_transfer` and remove the unsafe latest-notes-match lookup.
-- Update Smart Transfer regression coverage for the shared locked, idempotent submission flow.
+- Use the exact E-Plus serial saved by ab_transfer and remove the unsafe latest-notes-match lookup.
+- Update regression coverage for the shared locked, idempotent submission flow.
 
 Files changed:
 

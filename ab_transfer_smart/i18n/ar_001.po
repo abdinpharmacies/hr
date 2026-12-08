@@ -1959,3 +1959,31 @@ msgstr ""
 msgid ""
 "Smart transfer source stock cache refresh failed for %(store)s: %(error)s"
 msgstr "فشل تحديث كاش رصيد المصدر للتحويل الذكي للمخزن %(store)s: %(error)s"
+
+#. module: ab_transfer_smart
+#: model_terms:ir.ui.view,arch_db:ab_transfer_smart.ab_transfer_header_view_form_smart
+msgid "Exclude All Red Items"
+msgstr "استبعاد جميع الأصناف باللون الأحمر"
+
+#. module: ab_transfer_smart
+#: model:ir.model.fields.selection,name:ab_transfer_smart.selection__ab_transfer_smart_line__exclusion_reason__red_warning
+msgid "Quantity Warning"
+msgstr "تحذير الكمية"
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
+msgid "Smart Transfer Exclusion"
+msgstr "استبعاد أصناف التحويل الذكي"
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
+msgid "There are no red items to exclude."
+msgstr "لا توجد أصناف باللون الأحمر لاستبعادها."
+
+#. module: ab_transfer_smart
+#. odoo-python
+#: code:addons/ab_transfer_smart/models/ab_transfer_header.py:0
+msgid "Excluded %(count)s red items."
+msgstr "تم استبعاد %(count)s من الأصناف باللون الأحمر."

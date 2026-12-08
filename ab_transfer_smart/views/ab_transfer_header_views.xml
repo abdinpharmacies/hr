@@ -152,6 +152,12 @@
                                         class="btn-warning"
                                         groups="ab_transfer_smart.group_transfer_smart_purchase"
                                         invisible="is_submitted or smart_stage != 'purchase_preparation'"/>
+                                <button name="action_smart_exclude_red_lines"
+                                        type="object"
+                                        string="Exclude All Red Items"
+                                        class="btn-warning"
+                                        groups="ab_transfer_smart.group_transfer_smart_purchase"
+                                        invisible="is_submitted or smart_stage != 'purchase_preparation'"/>
                             </group>
                         </group>
                         <field name="smart_line_ids"

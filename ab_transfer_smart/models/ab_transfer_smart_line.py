@@ -68,6 +68,7 @@ class AbTransferSmartLine(models.Model):
             ("damaged", "Damaged"),
             ("wrong_balance", "Wrong Balance"),
             ("dropout_coverage", "Dropout Coverage"),
+            ("red_warning", "Quantity Warning"),
         ],
         string="Exclusion Reason",
         copy=False,

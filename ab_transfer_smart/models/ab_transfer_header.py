@@ -518,6 +518,41 @@ class AbTransferHeader(models.Model):
             "success",
         )
 
+    def action_smart_exclude_red_lines(self):
+        self.ensure_one()
+        self._check_smart_group(SMART_GROUP_PURCHASE)
+        self._lock_transfer_operation()
+        self.invalidate_recordset(["is_submitted", "smart_stage", "smart_line_ids"])
+        self._check_smart_stage(SMART_STAGE_PURCHASE_PREPARATION)
+        self._check_smart_not_submitted()
+        lines = self.smart_line_ids.filtered(lambda line: not line.exclusion_reason)
+        if lines:
+            self._ensure_smart_source_cache()
+            lines.invalidate_recordset([
+                "smart_expected_source_stock_qty",
+                "smart_over_need_qty",
+                "smart_qty_exceeds_over_need",
+                "smart_qty_exceeds_expected_stock",
+            ])
+        red_lines = lines.filtered(
+            lambda line: line.smart_qty_exceeds_over_need
+            or line.smart_qty_exceeds_expected_stock
+        )
+        if not red_lines:
+            return self._smart_notification(
+                _("Smart Transfer Exclusion"),
+                _("There are no red items to exclude."),
+                "info",
+                next_action=self._smart_soft_reload_action(),
+            )
+        red_lines.write({"exclusion_reason": "red_warning"})
+        return self._smart_notification(
+            _("Smart Transfer Exclusion"),
+            _("Excluded %(count)s red items.") % {"count": len(red_lines)},
+            "success",
+            next_action=self._smart_soft_reload_action(),
+        )
+
     def action_smart_to_store_preparation(self):
         self.ensure_one()
         self._lock_transfer_operation()
