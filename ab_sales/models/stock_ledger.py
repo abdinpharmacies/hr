@@ -324,6 +324,28 @@ class StockCache(models.Model):
             ))
         return payloads
 
+def _ledger_price_options(product, quantities):
+    # Map each displayed/billed price to its single stock price group.
+    catalog = round(product.default_price or 0.0, 8)
+    highest = max(quantities, default=None)
+    if not product._pos_uses_batch_prices():
+        billed = catalog if highest is None else max(catalog, highest)
+        qty = quantities.get(highest, 0.0)
+        return [dict(price=billed, qty=qty, stock_price=highest, stock_qty=qty,
+                     is_default=billed == catalog, badge_key='only-price')]
+
+    prices = sorted(quantities)
+    if highest is None or catalog > highest:
+        prices.append(catalog)
+    return [
+        dict(price=price, qty=quantities.get(price, 0.0), stock_price=stock_price,
+             stock_qty=quantities.get(stock_price, 0.0),
+             is_default=price == catalog, badge_key=f'price-{price}')
+        for price in prices
+        for stock_price in [price if price in quantities else highest]
+    ]
+
+
 def _line_event(line, batches, original_line=None):
     return {
         'line': line.id, 'product': line.product_id.code, 'unit': line.uom_id.with_context(lang='en_US').name,
@@ -379,14 +401,31 @@ class StockSale(models.Model):
         available = {key: qty for key, (_, qty) in local.items()}
         remote = {row['source']: row for row in batches_available}
         central = {ref: row['pieces'] for ref, row in remote.items()}
+        products = {product.code: product for product in self.line_ids.product_id}
         by_product = defaultdict(list)
+        quantities = defaultdict(lambda: defaultdict(float))
         for batch in sorted(batches_available, key=lambda row: (not row['expiry'], row['expiry'] or '', row['source'])):
-            by_product[batch['product']].append(batch['source'])
+            ref, code = batch['source'], batch['product']
+            by_product[code].append(ref)
+            if ref not in local or code not in products:
+                continue
+            source, qty = local[ref]
+            pieces = min(qty, batch['pieces'])
+            rate = batch['reference_per_piece']
+            if (pieces > 0 and source.product_id == products[code] and rate > 0
+                    and abs(source.sales_reference_per_piece - rate) <= 1e-8):
+                factor = products[code].uom_id.factor
+                quantities[code][round(batch['reference_price'] * factor, 8)] += pieces * rate / factor
+        options = {
+            code: {option['price']: option['stock_price']
+                   for option in _ledger_price_options(product, quantities[code])}
+            for code, product in products.items()
+        }
 
-        def verified_rate(ref, row, factor, price):
+        def verified_rate(ref, row, stock_price):
             batch = remote.get(ref)
             if (ref not in local or not batch or batch['product'] != row['product']
-                    or abs(Decimal(str(batch['reference_price'])) * factor - price) > Decimal('0.005')):
+                    or stock_price != round(batch['reference_price'] * products[row['product']].uom_id.factor, 8)):
                 return None
             source = local[ref][0]
             rate = Decimal(str(source.sales_reference_per_piece))
@@ -395,10 +434,15 @@ class StockSale(models.Model):
                 raise ValidationError(_('The local sales batch does not match Central.'))
             return rate
 
-        remaining = {}
+        remaining, stock_prices = {}, {}
         for row in lines:
-            factor, price = Decimal(str(row['factor'])), Decimal(str(row['price']))
+            code = row['product']
+            product_factor = products[code].uom_id.factor
+            billed = round(row['price'] * product_factor / row['factor'], 8)
+            stock_price = options[code].get(billed)
+            factor = Decimal(str(row['factor']))
             quantity = Decimal(str(row['qty'])) * factor
+            reserved_price = None
             for reserved in row['batches']:
                 ref, count = reserved['source'], reserved['pieces']
                 if local_owner and ref in local and ref not in remote:
@@ -408,24 +452,31 @@ class StockSale(models.Model):
                     if source.uom_id.factor > 0:
                         remote[ref] = dict(product=source.product_id.code, reference_price=source.price / source.uom_id.factor,
                                            reference_per_piece=source.sales_reference_per_piece)
-                rate = verified_rate(ref, row, factor, price)
-                if not rate or (not local_owner and central[ref] < count):
+                source = local[ref][0] if ref in local else None
+                original_price = (round(source.price * product_factor / source.uom_id.factor, 8)
+                                  if source and source.uom_id.factor > 0 else None)
+                if reserved_price is None:
+                    reserved_price = original_price
+                rate = verified_rate(ref, row, reserved_price)
+                if (original_price != reserved_price or not rate
+                        or (not local_owner and central[ref] < count)):
                     raise ValidationError(_('A reserved batch is no longer available at the billed price.'))
                 # Previously reserved pieces already reduce the Branch balance.
                 if not local_owner:
                     central[ref] -= count
                 quantity -= count * rate
             remaining[row['line']] = quantity
+            # Reconciliation must finish the allocation from the original price group.
+            stock_prices[row['line']] = reserved_price if row['batches'] else stock_price
 
         postings, rows, short = [], [], set()
         for row in lines:
-            factor, price = Decimal(str(row['factor'])), Decimal(str(row['price']))
             quantity = remaining[row['line']]
             batches = {batch['source']: batch['pieces'] for batch in row['batches']}
             for ref in by_product[row['product']]:
                 if min(available.get(ref, 0), central[ref]) <= 0:
                     continue
-                rate = verified_rate(ref, row, factor, price)
+                rate = verified_rate(ref, row, stock_prices[row['line']])
                 if not rate:
                     continue
                 take = min(available[ref], central[ref], int((quantity + Decimal('0.00000001')) / rate))
@@ -555,13 +606,15 @@ class StockSale(models.Model):
         payment = [{'payload': _event(self, 'payment', [], parent['amount'], parent['token'])}]
         if not waiting and self.store_id.sudo().sales_stock_epoch:
             self.store_id._sales_ledger_lock()
-            payment = self.env['ab_sales_inventory']._number_local_stock_events(self.store_id, payment)
+            payment = self.env['ab_sales_inventory']._number_local_stock_events(self.store_id, payment, settlement=True)
         entries.extend(payment)
         self._write_submission_state({'status': 'saved', 'sync_state': 'waiting_stock' if waiting else 'queued',
                                        'sync_next_retry_at': False if waiting or self.store_id.sudo().sales_stock_epoch
                                        else (self.sync_next_retry_at or
                                            fields.Datetime.add(fields.Datetime.now(), minutes=1)),
                                        'sync_json': dict(data, events=entries)})
+        if not waiting:
+            self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
 
     def action_cancel_sales_stock(self):
         self.ensure_one()
@@ -693,6 +746,7 @@ class StockSalePOS(models.TransientModel):
         data = self.env['ab_sales_inventory']._sales_stock_payloads(store, products)
         return {
             product.id: dict(balance=balance, refresh_success=True, inventory_json=data[product.id],
+                             is_priced=product._pos_uses_batch_prices(),
                              available_prices=self._available_prices_from_inventory(product, data[product.id]))
             if include_sync_metadata else balance
             for product in products
@@ -706,11 +760,7 @@ class StockSalePOS(models.TransientModel):
         for row in inventory_json['data']:
             if row['qty'] > 0:
                 prices[round(row['price'], 8)] += row['qty']
-        if not prices:
-            # A catalog price is valid on the draft, but is not a stock allocation.
-            return [dict(price=product.default_price, qty=0.0, is_default=True, badge_key='default')]
-        return [dict(price=price, qty=prices[price], is_default=index == 0, badge_key=f'price-{price}')
-                for index, price in enumerate(sorted(prices))]
+        return _ledger_price_options(product, prices)
 
     @api.model
     def pos_product_details(self, store_id, product_id):
@@ -721,12 +771,13 @@ class StockSalePOS(models.TransientModel):
         payload = self.env['ab_sales_inventory']._sales_stock_payloads(store, product)[product.id]
         prices = self._available_prices_from_inventory(product, payload)
         balance = sum(row['qty'] for row in payload['data'])
-        price = prices[0]['price'] if prices else 0
-        return dict(balance=balance, pos_balance=balance, total_balance=balance, cost=0, sell_price=price,
-                    available_prices=prices, is_priced=True, inventory_table_html='',
+        preferred = next((option for option in prices if option['is_default']), prices[-1])
+        return dict(balance=balance, pos_balance=balance, total_balance=balance, cost=0,
+                    sell_price=preferred['price'], available_prices=prices,
+                    is_priced=product._pos_uses_batch_prices(), inventory_table_html='',
                     uom_id=product.uom_id.id, uom_name=product.uom_id.name, uom_factor=product.uom_id.factor,
                     uom_category_id=product.uom_category_id.id, default_uom_id=product.uom_id.id,
-                    default_uom_factor=product.uom_id.factor, default_price=price,
+                    default_uom_factor=product.uom_id.factor, default_price=product.default_price,
                     only_default_sales_uom=product.only_default_sales_uom)
 
 class StockReturnLine(models.Model):
@@ -896,7 +947,7 @@ class StockReturn(models.Model):
         refund = [{'payload': _event(self, 'refund', [], parent['amount'], parent['token'])}]
         if self.store_id.sudo().sales_stock_epoch:
             self.store_id._sales_ledger_lock()
-            refund = self.env['ab_sales_inventory']._number_local_stock_events(self.store_id, refund)
+            refund = self.env['ab_sales_inventory']._number_local_stock_events(self.store_id, refund, settlement=True)
         entries.extend(refund)
         self._write_return_state({'status': 'saved', 'sync_state': 'queued', 'sync_json': dict(data, events=entries)})
         self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()

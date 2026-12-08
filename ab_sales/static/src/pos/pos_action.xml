@@ -474,7 +474,7 @@
                                                                           t-esc="_formatBadgePrice(p.price)"/>
                                                                     <span class="o_ab_sales_pos_badge_sep ab_pos_line_price_badge_sep">:</span>
                                                                     <span class="o_ab_sales_pos_badge_qty ab_pos_line_price_badge_qty"
-                                                                          t-esc="_formatCompactNumber(_availableSaleQty(line, p, currentBill), 8)"/>
+                                                                          t-esc="_formatCompactNumber(p.qty ? _availableSaleQty(line, p, currentBill) : 0, 8)"/>
                                                                 </button>
                                                             </t>
                                                         </t>

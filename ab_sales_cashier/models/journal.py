@@ -100,9 +100,7 @@ class Account(models.Model):
             & fields.Domain('allow_refund' if refund else 'allow_collection', '=', True)
         )
         if not accounts:
-            if not refund or not Account.search_count([], limit=1):
-                raise ValidationError(_('No active cashier cash/wallet available'))
-            raise ValidationError(_('No wallet is available for this store for refunds.'))
+            raise ValidationError(_('No active cashier cash/wallet available'))
         return accounts
 
 
@@ -138,6 +136,11 @@ class Header(models.Model):
     handover_id = fields.Many2one('ab_sales_cashier_header', readonly=True, index=True, ondelete='restrict')
     notes = fields.Char()
     line_ids = fields.One2many('ab_sales_cashier_line', 'header_id')
+    close_report = fields.Json(readonly=True, copy=False)
+    delivery_state = fields.Selection(
+        [('pending', 'Pending Delivery'), ('received', 'Received'), ('needs_review', 'Needs Review')],
+        readonly=True, copy=False, index=True,
+    )
     _ref_unique = models.Constraint('UNIQUE(reference)', 'Duplicate cashier entry.')
     _serial_unique = models.UniqueIndex('(origin_uuid, store_id, entry_serial) WHERE entry_serial > 0')
     _sale_unique = models.UniqueIndex("(sale_id) WHERE entry_type = 'payment'")
@@ -150,11 +153,10 @@ class Header(models.Model):
         return super().write(vals)
 
     def _acknowledge(self, handover):
-        # The sole post-publication metadata change; only after Central confirms.
+        # Link entries at local close, including shifts spanning an origin change.
         if any(
             h.handover_id
             or h.store_id != handover.store_id
-            or h.origin_uuid != handover.origin_uuid
             or h.shift_serial != handover.shift_serial
             or h.entry_serial > handover.cutoff_entry_serial
             or h.state != 'posted'
@@ -163,6 +165,11 @@ class Header(models.Model):
         ):
             raise ValidationError(_('Invalid handover membership.'))
         return super().write({'handover_id': handover.id})
+
+    def _record_delivery(self, state):
+        self.ensure_one()
+        if self.delivery_state == 'pending' and state in ('received', 'needs_review'):
+            return super().write({'delivery_state': state})
 
     @api.ondelete(at_uninstall=False)
     def _protect_journal(self):

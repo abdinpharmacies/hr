@@ -82,13 +82,14 @@ export class AllocationDialog extends Component {
 export class HandoverDialog extends Component {
     static template = 'ab_sales_cashier.HandoverDialog';
     static components = { Dialog };
-    static props = { prepared: Object, confirm: Function, close: Function, previous: Function };
+    static props = { prepared: Object, confirm: Function, close: Function, previous: Function, deliver: Function };
     setup() {
         const p = this.props.prepared;
         this.nextId = 1;
-        this.state = useState({rows: p.lines.map(w => ({...w, amount:w.amount == null ? '' : w.amount.toFixed(2),
+        this.state = useState({rows: p.lines.map(w => ({...w, amount:String(w.amount ?? ''),
             transfers:(w.transfers || []).map(t => ({...t,id:this.nextId++}))})), notes:p.notes || '',
-            result: p.state === 'closed' ? p.lines : null, previousResult:false, busy:false, error:'' });
+            result: p.state === 'closed' ? p : null, previousResult:false, busy:false, error:'',
+            pending:p.pending_delivery || p.delivery === 'pending', delivering:false, deliveryError:'' });
         this.form = useRef('handoverForm');
         useEffect(id => {
             if (id) this.form.el?.querySelector(`[data-transfer="${id}"]`)?.focus();
@@ -122,12 +123,6 @@ export class HandoverDialog extends Component {
         return {entered, counted, transferred, amounts, error, excess};
     }
     get countedRows() { return this.state.rows.filter(r => this.rowInfo(r).entered).length; }
-    get ready() {
-        return this.state.rows.length && this.state.rows.every(r => {
-            const i = this.rowInfo(r);
-            return i.entered && !i.error && !i.excess;
-        });
-    }
     add(row) {
         const id = this.nextId++;
         row.transfers.push({ id, wallet:'', amount:'', purpose:'' });
@@ -135,7 +130,7 @@ export class HandoverDialog extends Component {
     }
     async previous() {
         this.state.busy = true;
-        try { this.state.error = ''; this.state.result = (await this.props.previous()).lines; this.state.previousResult = true; }
+        try { this.state.error = ''; this.state.result = await this.props.previous(); this.state.previousResult = true; }
         catch (err) { this.state.error = err?.data?.message || _t('Failed to open handover.'); }
         finally { this.state.busy = false; }
     }
@@ -144,22 +139,44 @@ export class HandoverDialog extends Component {
         this.state.result = null;
         this.state.previousResult = false;
     }
+    money(value) {
+        return value == null ? '—' : value.toFixed(2);
+    }
+    async retry() {
+        if (this.state.delivering) return;
+        this.state.delivering = true;
+        this.state.deliveryError = '';
+        try {
+            const {delivered, pending, error} = await this.props.deliver();
+            this.state.pending = pending;
+            this.state.deliveryError = error || '';
+            const receipt = this.state.result;
+            if (receipt && delivered[receipt.reference]) receipt.delivery = delivered[receipt.reference];
+        } catch {
+            this.state.pending = true;
+        } finally {
+            this.state.delivering = false;
+        }
+    }
     async submit(draft = false) {
         if (this.state.busy) return;
         const data = {};
         for (const r of this.state.rows) {
             const i = this.rowInfo(r);
-            if (i.error || (!draft && (!i.entered || i.excess))) {
-                this.state.error = i.error || _t('Check the count and transfers for each account.'); return;
-            }
-            data[r.wallet] = {amount:i.entered ? (i.counted/100).toFixed(2) : '',
-                transfers:r.transfers.map((t,n) => ({wallet:t.wallet, amount:(i.amounts[n]/100).toFixed(2), purpose:t.purpose.trim()}))};
+            data[r.wallet] = {amount:i.entered ? (i.counted/100).toFixed(2) : r.amount,
+                transfers:r.transfers.map((t,n) => ({wallet:t.wallet,
+                    amount:Number.isSafeInteger(i.amounts[n]) && String(t.amount).trim()
+                        ? (i.amounts[n]/100).toFixed(2) : t.amount, purpose:t.purpose.trim()}))};
         }
         this.state.busy = true; this.state.error = '';
         try {
             const result = await this.props.confirm(data, this.state.notes, draft);
             if (draft) this.props.close();
-            else this.state.result = result.lines;
+            else {
+                this.state.result = result;
+                this.state.pending = true;
+                this.retry();
+            }
         }
         catch (err) { this.state.error = err?.data?.message || _t('Reopen handover to refresh or recover the confirmation.'); }
         finally { this.state.busy = false; }

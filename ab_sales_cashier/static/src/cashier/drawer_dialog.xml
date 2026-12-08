@@ -38,20 +38,21 @@
         <Dialog title.translate="Drawer Handover" size="'lg'" contentClass="'ab_cashier_handover'">
             <t t-if="state.result">
                 <div class="ab_ho_banner ab_ho_done" role="status"><i class="fa fa-check-circle" aria-hidden="true"/>
-                    <strong t-if="state.previousResult">Previous handover result</strong><strong t-else="">Handover confirmed</strong>
+                    <strong t-if="state.previousResult">Previous handover result</strong><strong t-else="">Shift closed on Branch</strong>
                 </div>
+                <p t-if="state.result.review || state.result.delivery === 'needs_review'" class="alert alert-warning mt-2" role="status">This close needs review.</p>
                 <div class="table-responsive"><table class="table ab_ho_receipt">
                     <thead><tr><th>Wallet</th><th>Expected</th><th>Declared</th><th>Short/Over</th><th>Remaining in drawer</th></tr></thead>
-                    <tbody><tr t-foreach="state.result" t-as="r" t-key="r.wallet"><th><bdi t-esc="r.name"/></th>
-                        <td><bdi t-esc="r.expected.toFixed(2)"/></td><td><bdi t-esc="r.declared.toFixed(2)"/></td>
-                        <td t-att-class="r.difference ? 'fw-bold' : ''"><bdi dir="ltr" t-esc="(r.difference > 0 ? '+' : '') + r.difference.toFixed(2)"/></td>
-                        <td><bdi t-esc="r.carry.toFixed(2)"/></td></tr></tbody>
+                     <tbody><tr t-foreach="state.result.lines" t-as="r" t-key="r.wallet"><th><bdi t-esc="r.name"/></th>
+                         <td><bdi t-esc="money(r.expected)"/></td><td><bdi t-esc="money(r.declared)"/></td>
+                         <td t-att-class="r.difference ? 'fw-bold' : ''"><bdi dir="ltr" t-esc="(r.difference > 0 ? '+' : '') + money(r.difference)"/></td>
+                         <td><bdi t-esc="money(r.carry)"/></td></tr></tbody>
                 </table></div>
             </t>
             <fieldset t-else="" t-ref="handoverForm" t-att-disabled="state.busy" class="ab_ho_form" t-on-input="() => this.state.error = ''">
                 <div class="ab_ho_banner">
                     <div><strong>Count each account before transfers</strong>
-                        <small>Enter the actual balance. Enter 0 if the account is empty.</small></div>
+                         <small>Missing counts or differences will be saved for review.</small></div>
                     <span class="ab_ho_progress" role="status"><bdi><t t-esc="countedRows"/> / <t t-esc="state.rows.length"/></bdi> <span>counted</span></span>
                 </div>
                 <section t-foreach="state.rows" t-as="r" t-key="r.wallet" class="ab_ho_card">
@@ -75,12 +76,15 @@
                 </section>
                 <label class="ab_ho_notes">Handover notes (optional)<input class="form-control" maxlength="250" t-model="state.notes"/></label>
             </fieldset>
+            <p t-if="state.pending || state.result?.delivery === 'pending'" class="alert alert-info mt-2" role="status">Cashier reports are waiting to reach Central.</p>
+            <p t-if="state.deliveryError" class="alert alert-warning mt-2" role="status" t-esc="state.deliveryError"/>
             <p t-if="state.error" role="alert" class="alert alert-danger mt-3 mb-0" t-esc="state.error"/>
             <t t-set-slot="footer">
-                <button t-if="!state.result" class="btn btn-primary" t-att-disabled="state.busy || !ready" t-on-click="() => this.submit(false)">Confirm Handover</button>
+                <button t-if="!state.result" class="btn btn-primary" t-att-disabled="state.busy" t-on-click="() => this.submit(false)">Confirm Handover</button>
                 <button t-if="!state.result" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="() => this.submit(true)">Save Draft</button>
                 <button t-if="props.prepared.previous &amp;&amp; !state.result" class="btn btn-link" t-att-disabled="state.busy" t-on-click="previous">Previous handover result</button>
                 <button t-if="state.previousResult" class="btn btn-primary" t-on-click="resume">Back to count</button>
+                <button t-if="state.pending" class="btn btn-link" t-att-disabled="state.busy || state.delivering" t-on-click="retry">Retry Sending to Central</button>
                 <button class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="props.close">Close</button>
             </t>
         </Dialog>

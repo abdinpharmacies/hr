@@ -49,11 +49,21 @@ transaction, with no additional stock movement. Transfer receiving
 still depends on a separate transfer workflow. Historical return eligibility
 and inventory backfill are not enabled by this addon upgrade.
 
+### POS prices and stock deduction
+
+Priced products list each sellable batch price. The catalog price appears
+at zero stock only when it is strictly above every stocked price (or when
+no sellable batches exist). Selecting it charges the catalog price and
+deducts from the highest stocked price group. Unpriced products list only
+the greater of the catalog price and the highest stocked price, deducting
+from that same highest stocked group. A line never spills into a lower
+price group; an insufficient quantity uses the shortage workflow.
+
 ### Bills with a stock shortage
 
 POS can submit stock shortages with a reason. With no sellable batches it
-uses the product's catalog price. It reserves any verified pieces at the
-billed price and makes no movement for the missing pieces. Cashier can
+uses the product's catalog price. It reserves any verified pieces from the
+selected stock price group and makes no movement for the missing pieces. Cashier can
 collect into an active wallet before reconciliation. Branch keeps the bill
 and payment; they are not sent to Central until all stock can be verified.
 

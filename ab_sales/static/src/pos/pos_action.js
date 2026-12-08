@@ -3320,7 +3320,7 @@ class AbSalesPosAction extends Component {
     _applyRefreshedLineInventory(line, details) {
         line.inventory_json = details.inventory_json;
         line.available_prices_base = details.available_prices;
-        line.product_is_priced = !!details.is_priced;
+        if ("is_priced" in details) line.product_is_priced = !!details.is_priced;
         if ("is_service" in details) line.is_service = !!details.is_service;
         this._syncAvailablePricesForUom(line);
         if (this.billEditable(this.currentBill) && this._applyUnpricedSalePrice(line)) {
@@ -3440,22 +3440,38 @@ class AbSalesPosAction extends Component {
         const ratio = this._saleUnitRatio(line);
         let prices = line.available_prices_base || [];
         // Restored drafts may contain the former per-batch unpriced badges.
-        if (line.product_is_priced === false && prices.length > 1) {
+        if (line.product_is_priced === false && prices.length > 1 && !("stock_price" in prices[0])) {
             prices = [{price: Math.max(...prices.map(row => row.price)),
                 qty: prices.reduce((qty, row) => qty + row.qty, 0), is_default: true, badge_key: "default"}];
         }
-        line.available_prices = prices.map(row => ({...row, price: row.price * ratio, qty: row.qty / ratio}));
+        line.available_prices = prices.map(row => ({
+            ...row, price: row.price * ratio, qty: row.qty / ratio,
+            ...("stock_price" in row ? {
+                stock_price: row.stock_price === null ? null : row.stock_price * ratio,
+                stock_qty: row.stock_qty / ratio,
+            } : {}),
+        }));
     }
 
     _availableSaleQty(line, badge, bill = this.currentBill) {
         const ratio = this._saleUnitRatio(line);
-        let available = badge.qty * ratio;
+        const ledger = "stock_price" in badge;
+        if (ledger && badge.stock_price === null) return 0;
+        let available = (badge.stock_qty ?? badge.qty) * ratio;
         for (const earlier of bill.lines) {
             if (earlier.id === line.id) break;
             if (earlier.product_id !== line.product_id) continue;
             const earlierRatio = this._saleUnitRatio(earlier);
-            if (line.product_is_priced === false ||
-                this._sameSalePrice(earlier.sell_price, badge.price * earlierRatio / ratio)) {
+            const earlierBadge = ledger && earlier.available_prices?.find(
+                row => this._sameSalePrice(earlier.sell_price, row.price)
+            );
+            const sameStock = ledger
+                ? earlierBadge?.stock_price != null && this._sameSalePrice(
+                    earlierBadge.stock_price, badge.stock_price * earlierRatio / ratio
+                )
+                : line.product_is_priced === false ||
+                    this._sameSalePrice(earlier.sell_price, badge.price * earlierRatio / ratio);
+            if (sameStock) {
                 available -= Math.max(0, earlier.qty || 0) * earlierRatio;
             }
         }
@@ -3539,7 +3555,7 @@ class AbSalesPosAction extends Component {
             };
             bill.lines.push(line);
             const addedLine = bill.lines.at(-1);
-            this.loadLineDetails(addedLine);
+            this.loadLineDetails(addedLine, {initializePrice: true});
             this._recomputeBill(bill);
             this.schedulePromoRefresh(bill);
             return addedLine;
@@ -4390,6 +4406,7 @@ class AbSalesPosAction extends Component {
         line.loading_details = true;
         try {
             const previousInventory = line.inventory_json;
+            const initialPrice = line.sell_price;
             const details = await this._readProductDetails(storeId, line.product_id);
             if (!this.billEditable(bill) || this.currentBill !== bill ||
                 bill.header.store_id !== storeId || !bill.lines.includes(line)) return;
@@ -4470,6 +4487,13 @@ class AbSalesPosAction extends Component {
             }
             this._syncAvailablePricesForUom(line);
             this._applyUnpricedSalePrice(line);
+            if (options.initializePrice && line.sell_price === initialPrice && line.available_prices?.length &&
+                !line.available_prices.some(row => this._sameSalePrice(line.sell_price, row.price))) {
+                const preferred = line.available_prices.find(row => row.is_default) || line.available_prices.at(-1);
+                line.sell_price = preferred.price;
+                line.sell_price_str = String(preferred.price);
+                line.base_sell_price = preferred.price / this._saleUnitRatio(line);
+            }
             this._recomputeLine(line);
             this._recomputeBill(this.currentBill);
             this.schedulePromoRefresh(this.currentBill);

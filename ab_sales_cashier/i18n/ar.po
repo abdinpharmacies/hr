@@ -2267,3 +2267,58 @@ msgstr "لا يتوفر حساب نقدي أو محفظة نشطة لأمين ا
 #: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.js:0
 msgid "Payment recorded. This bill still needs stock reconciliation."
 msgstr "تم تسجيل الدفع. ما زالت هذه الفاتورة بحاجة إلى تسوية المخزون."
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Cashier reports are waiting to reach Central."
+msgstr "تقارير الصندوق بانتظار الإرسال إلى النظام المركزي."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__close_report
+msgid "Close Report"
+msgstr "تقرير الإغلاق"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__delivery_state
+msgid "Delivery State"
+msgstr "حالة الإرسال"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Missing counts or differences will be saved for review."
+msgstr "سيتم حفظ الجرد الناقص أو الفروقات للمراجعة."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__delivery_state__needs_review
+msgid "Needs Review"
+msgstr "بحاجة إلى مراجعة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__delivery_state__pending
+msgid "Pending Delivery"
+msgstr "بانتظار الإرسال"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__delivery_state__received
+msgid "Received"
+msgstr "تم الاستلام"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Retry Sending to Central"
+msgstr "إعادة محاولة الإرسال إلى النظام المركزي"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Shift closed on Branch"
+msgstr "أُغلقت الوردية في الفرع"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "This close needs review."
+msgstr "يتطلب هذا الإغلاق مراجعة."

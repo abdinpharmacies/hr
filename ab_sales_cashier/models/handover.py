@@ -16,10 +16,9 @@ class HandoverAPI(models.TransientModel):
             not session
             or session.store_id != store
             or not session.employee_id.active
-            or not session.employee_id.accid
             or not session._get_pos_profile().pos_allow_login
         ):
-            raise AccessError(_('An active cashier with a shared employee code is required.'))
+            raise AccessError(_('Sign in to the cashier for this store.'))
         return session
 
     def _central_wallet_request(self, store, action, body):
@@ -42,7 +41,7 @@ class HandoverAPI(models.TransientModel):
                     'X-Branch-Replica': str(client.replica_serial),
                 },
                 json=dict(body, origin=client.origin, store=store.code),
-                timeout=(4, 30),
+                timeout=(4, 8),
                 allow_redirects=False,
             )
             response.raise_for_status()
@@ -80,7 +79,6 @@ class HandoverAPI(models.TransientModel):
                 total = record.sudo().sync_json['totals']['total_bill_net']
             result['due'] = (store.company_id.currency_id or self.env.company.currency_id).round(total)
         wallets = self.env['ab_sales_cashier_account']._operation_wallets(store, refund=document_type == 'return')
-        self.env['ab_cashier_handover_cursor']._journal_cursor(store)
         balances = self._balances(store)
         result['wallets'] = [dict(id=w.id, name=w.name, cash=w.is_cash,
                             **({'balance': float(balances.get(w, 0))} if w.show_balance_to_cashier else {}))
@@ -111,7 +109,6 @@ class HandoverAPI(models.TransientModel):
             cashier_allocations=allocations, native_cashier_session_token=session_token)
         _entry, created = journal._settle(sale, refund)
         document = refund or sale
-        document._deliver_sales_stock_now()
         return {
             'status': 'saved' if created else 'already_saved',
             'invoice_id': invoice_id,

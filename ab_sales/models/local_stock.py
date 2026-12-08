@@ -112,9 +112,16 @@ class LocalStockInventory(models.Model):
         return True
 
     @api.model
-    def _number_local_stock_events(self, store, events):
+    def _number_local_stock_events(self, store, events, settlement=False):
         """Call only while holding the store ledger lock, in the posting transaction."""
-        if not self._check_local_stock_authority(store):
+        if settlement:
+            # Financial events do not move stock. Keep their replay order,
+            # but let the delivery worker enforce the destination and retry.
+            assert all(e['payload']['kind'] in ('payment', 'refund') and not e['payload']['lines'] for e in events)
+            active = store.sudo().sales_stock_epoch
+        else:
+            active = self._check_local_stock_authority(store)
+        if not active:
             return events
         secured = store.sudo()
         seq = secured.sales_stock_event_sequence

@@ -1,9 +1,10 @@
 from collections import defaultdict
 from decimal import Decimal
+import json
 from uuid import uuid4
 
 from odoo import api, fields, models, _
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .journal import amount
 
@@ -16,7 +17,7 @@ class Cursor(models.Model):
     pending_handover_id = fields.Many2one('ab_sales_cashier_header', ondelete='restrict')
     previous_handover_ref = fields.Char(default='initial')
 
-    def _journal_cursor(self, store, opening=False):
+    def _journal_cursor(self, store):
         store.ensure_one()
         store._sales_ledger_lock()
         inventory = self.env['ab_sales_inventory']
@@ -26,31 +27,21 @@ class Cursor(models.Model):
         # Do not let UI-supplied default_* or active_test context populate ledger rows.
         Cursor = self.with_context({}).sudo()
         cursor = Cursor._for_store(store)
-        if cursor and cursor.cutoff:
-            raise ValidationError(_('Resolve the pending legacy handover before starting the journal.'))
-        if (not opening and not cursor.last_entry_serial and not cursor.pending_handover_id
-                and 'ab_sales_native_payment' in self.env and 'ab_sales_native_cash_balance' in self.env):
-            domain = fields.Domain('store_id', '=', store.id)
-            if self.env['ab_sales_native_payment'].sudo().search_count(domain, limit=1) or self.env[
-                'ab_sales_native_cash_balance'
-            ].sudo().search_count(domain & fields.Domain('amount', '!=', 0), limit=1):
-                raise ValidationError(_('Post the verified migration opening for this store first.'))
-        if 'ab_sales_cash_drawer' in self.env and self.env['ab_sales_cash_drawer']._for_store(store):
-            raise ValidationError(_('This store cannot switch handover workflows.'))
         if not cursor:
-            if not inventory._sales_stock_client():
-                raise ValidationError(_('Configure the Central connection first.'))
-            cursor = Cursor.create(dict(store_id=store.id, destination=inventory._offline_destination()))
+            cursor = Cursor.create({'store_id': store.id})
         cursor._lock()
         return cursor
 
     def _entry(self, kind, employee, **vals):
+        Journal = self.env['ab_sales_cashier_header'].with_context({}).sudo()
+        first = Journal.search([
+            ('store_id', '=', self.store_id.id), ('shift_serial', '=', self.shift_serial),
+            ('state', '=', 'posted'),
+        ], order='entry_serial, id', limit=1)
         return (
-            self.env['ab_sales_cashier_header']
-            .sudo()
-            .create(
+            Journal.create(
                 dict(
-                    origin_uuid=self.env['ab_sales_inventory']._sales_journal_origin(),
+                    origin_uuid=first.origin_uuid or self.env['ir.config_parameter'].sudo().get_param('database.uuid'),
                     shift_serial=self.shift_serial,
                     store_id=self.store_id.id,
                     entry_type=kind,
@@ -104,7 +95,9 @@ class JournalSettlement(models.Model):
         accounts = self.env['ab_sales_cashier_account']._operation_wallets(store, bool(return_header))
         cursor = self.env['ab_cashier_handover_cursor']._journal_cursor(store)
         if cursor.pending_handover_id:
-            raise ValidationError(_('Complete the pending handover before posting another payment.'))
+            # A legacy close was already confirmed locally but still held the
+            # drawer open. Seal it using its original reference, without I/O.
+            self.env['ab_sales_cashier_api']._seal_legacy_handover(cursor)
         if cursor.employee_id and cursor.employee_id != session.employee_id:
             raise AccessError(_('The drawer must be handed over by its current cashier.'))
         rows = self.env.context.get('cashier_allocations')
@@ -183,7 +176,7 @@ class Wizard(models.Model):
         self.ensure_one()
         if not self.env.user.has_group('base.group_system'):
             raise AccessError(_('Handover access denied.'))
-        cursor = self.env['ab_cashier_handover_cursor']._journal_cursor(self.store_id, opening=True)
+        cursor = self.env['ab_cashier_handover_cursor']._journal_cursor(self.store_id)
         if self.header_id or cursor.last_entry_serial or cursor.pending_handover_id or not self.line_ids:
             raise ValidationError(_('Opening balances can only be posted before the first journal entry.'))
         accounts = self.env['ab_sales_cashier_account']
@@ -280,186 +273,198 @@ class JournalHandover(models.TransientModel):
     def cashier_prepare_handover(self, store_id, session_token):
         cursor, emp = self._drawer(store_id, session_token)
         if cursor.pending_handover_id:
-            return self._deliver(cursor, emp)
+            return self._seal_legacy_handover(cursor)
         balances = self._balances(cursor.store_id)
         wallets, relays = self._count_accounts(cursor.store_id, balances)
-        if not wallets:
-            self.env['ab_sales_cashier_account']._operation_wallets(cursor.store_id)
-        Wizard = self.env['ab_sales_cashier_handover_wizard'].with_context({}).sudo()
-        wizard = Wizard.search([('header_id.reference', '=', cursor.reference)], limit=1)
-        if not wizard:
-            h = cursor._entry(
-                'handover',
-                emp.id,
-                reference=cursor.reference,
-                previous_handover_ref=cursor.previous_handover_ref,
-                cutoff_entry_serial=cursor.last_entry_serial,
-            )
-            wizard = Wizard.create(dict(header_id=h.id, store_id=cursor.store_id.id))
-        if wizard.employee_id != emp or wizard.header_id.cutoff_entry_serial != cursor.last_entry_serial:
-            wizard.sudo().line_ids.unlink()
-            wizard.write({'notes': False})
-            wizard.header_id.write(dict(employee_id=emp.id, cutoff_entry_serial=cursor.last_entry_serial))
-        counts = {r.account_id.id: r for r in wizard.line_ids if r.row_type == 'count'}
-        transfers = defaultdict(list)
-        for r in wizard.line_ids.filtered(lambda l: l.row_type == 'transfer'):
-            transfers[r.account_id.id].append(
-                dict(wallet=r.to_account_id.reference, amount=r.amount, purpose=r.notes or '')
-            )
+        h = self._find_handover(cursor.store_id, cursor.reference)
+        draft = (h.close_report or self._legacy_draft(h)) if h.employee_id == emp else {}
+        declarations = draft.get('declarations', {})
+        if not isinstance(declarations, dict):
+            declarations = {}
+        rows = []
+        for wallet in wallets:
+            row = declarations.get(wallet.reference)
+            row = row if isinstance(row, dict) else {}
+            transfers = row.get('transfers', [])
+            rows.append(dict(
+                wallet=wallet.reference, name=wallet.name, cash=wallet.is_cash,
+                amount=self._raw_input(row.get('amount')),
+                transfers=[
+                    dict(wallet=self._raw_input(t.get('wallet')), amount=self._raw_input(t.get('amount')),
+                         purpose=self._raw_input(t.get('purpose')))
+                    for t in transfers if isinstance(t, dict)
+                ] if isinstance(transfers, list) else [],
+            ))
         # No expected amount is included, including for electronically settled wallets.
         return dict(
             reference=cursor.reference,
             cutoff=str(cursor.last_entry_serial),
             state='prepared',
-            notes=wizard.notes,
+            notes=self._raw_input(draft.get('notes')),
             previous=(
                 cursor.previous_handover_ref
                 if cursor.previous_employee_id == emp and cursor.previous_handover_ref != 'initial'
                 else False
             ),
-            lines=[
-                dict(
-                    wallet=w.reference,
-                    name=w.name,
-                    cash=w.is_cash,
-                    amount=counts[w.id].amount if w.id in counts and counts[w.id].count_entered else None,
-                    transfers=transfers[w.id],
-                )
-                for w in wallets
-            ],
+            lines=rows,
             relays=[dict(wallet=r.reference, name=r.name) for r in relays],
+            pending_delivery=bool(self._pending_closes(cursor.store_id, limit=1)),
         )
+
+    @staticmethod
+    def _raw_input(value):
+        return str(value) if type(value) in (int, float, str) else ''
+
+    def _find_handover(self, store, reference):
+        return self.env['ab_sales_cashier_header'].sudo().search([
+            ('store_id', '=', store.id), ('reference', '=', reference), ('entry_type', '=', 'handover'),
+        ], limit=1)
+
+    def _legacy_draft(self, h):
+        wizard = self.env['ab_sales_cashier_handover_wizard'].sudo().search([('header_id', '=', h.id)], limit=1)
+        rows = defaultdict(lambda: {'amount': '', 'transfers': []})
+        for line in wizard.line_ids:
+            row = rows[line.account_id.reference]
+            if line.row_type == 'count' and line.count_entered:
+                row['amount'] = str(line.amount)
+            if line.row_type == 'transfer':
+                row['transfers'].append(dict(
+                    wallet=line.to_account_id.reference, amount=str(line.amount), purpose=line.notes or '',
+                ))
+        return dict(declarations=dict(rows), notes=wizard.notes or h.notes or '')
 
     @api.model
     def cashier_stage_handover(
         self, store_id, session_token, reference, cutoff, declarations, notes=False, draft=False
     ):
-        cursor, emp = self._drawer(store_id, session_token)
-        if reference == cursor.previous_handover_ref and cursor.previous_employee_id == emp:
-            return True
-        if reference != cursor.reference or str(cursor.last_entry_serial) != cutoff:
+        store = self._coerce_store(store_id=store_id, required=True)
+        emp = self._wallet_session(store, session_token).employee_id
+        cursor = self.env['ab_cashier_handover_cursor']._journal_cursor(store)
+        h = self._find_handover(store, reference) if isinstance(reference, str) else False
+        if h and h.state == 'posted' and h.employee_id == emp:
+            return self._journal_result(h)
+        if reference != cursor.reference:
             raise ValidationError(_('Refresh the drawer before confirming.'))
+        if cursor.employee_id and cursor.employee_id != emp:
+            raise AccessError(_('The drawer must be handed over by its current cashier.'))
         if cursor.pending_handover_id:
-            return True
-        wizard = (
-            self.env['ab_sales_cashier_handover_wizard']
-            .with_context({})
-            .sudo()
-            .search([('header_id.reference', '=', reference)])
-        )
-        if (
-            not wizard
-            or wizard.employee_id != emp
-            or wizard.header_id.cutoff_entry_serial != cursor.last_entry_serial
-        ):
-            raise ValidationError(_('Refresh the drawer before confirming.'))
-        balances = self._balances(cursor.store_id)
-        wallets, relays = self._count_accounts(cursor.store_id, balances)
-        if (
-            not wallets
-            or not isinstance(declarations, dict)
-            or set(declarations) != set(wallets.mapped('reference'))
-        ):
-            raise ValidationError(_('Enter a counted amount for each wallet.'))
-        by_ref = {r.reference: r for r in relays}
-        adjust, inputs = [], []
-
-        def pair(source, dest, value, kind, note=False):
-            ref = str(uuid4())
-            for account, signed in ((source, -value), (dest, value)):
-                adjust.append(
-                    fields.Command.create(
-                        dict(account_id=account.id, amount=signed, line_type=kind, pair_reference=ref, notes=note)
-                    )
-                )
-
-        Account = self.env['ab_sales_cashier_account'].sudo()
-        short = Account.with_context(active_test=True).search(
-            Account._store_domain(cursor.store_id) & fields.Domain('account_type', '=', 'short_over')
-        )
-        for wallet in wallets:
-            row = declarations[wallet.reference]
-            if not isinstance(row, dict):
-                raise ValidationError(_('Invalid wallet allocation.'))
-            entered = row.get('amount') not in ('', None)
-            declared = amount(row['amount']) if entered or not draft else Decimal(0)
-            transfers = row.get('transfers', [])
-            if (wallet.is_cash and declared < 0) or not isinstance(transfers, list) or len(transfers) > 200:
-                raise ValidationError(_('Invalid wallet allocation.'))
-            inputs.append(
-                fields.Command.create(
-                    dict(row_type='count', account_id=wallet.id, amount=declared, count_entered=entered)
-                )
-            )
-            delta = declared - balances.get(wallet, 0)
-            if delta and not draft:
-                if len(short) != 1:
-                    raise ValidationError(_('Configure exactly one Short/Over account for this store.'))
-                pair(short, wallet, delta, 'variance')
-            transferred = Decimal(0)
-            for t in transfers:
-                dest = by_ref.get(t['wallet'])
-                value = amount(t['amount'])
-                if not dest or value <= 0 or (not draft and transferred + value > declared):
-                    raise ValidationError(_('Invalid wallet allocation.'))
-                transferred += value
-                pair(wallet, dest, value, 'transfer', t.get('purpose'))
-                inputs.append(
-                    fields.Command.create(
-                        dict(
-                            row_type='transfer',
-                            account_id=wallet.id,
-                            to_account_id=dest.id,
-                            amount=value,
-                            notes=t.get('purpose'),
-                        )
-                    )
-                )
-        wizard.line_ids.unlink()
-        wizard.write(dict(notes=notes, line_ids=inputs))
+            return self._seal_legacy_handover(cursor)
+        data = dict(declarations=declarations, notes=notes, submitted_cutoff=cutoff)
+        try:
+            if len(json.dumps(data, allow_nan=False)) > 250_000:
+                raise ValueError
+        except (ValueError, TypeError, RecursionError):
+            raise ValidationError(_('Invalid wallet allocation.')) from None
+        if not h:
+            h = cursor._entry('handover', emp.id, reference=reference)
+        h.write(dict(employee_id=emp.id, close_report=data))
         if draft:
             return True
-        h = wizard.header_id
-        h.write(dict(notes=notes, line_ids=adjust))
-        cursor.write(dict(pending_handover_id=h.id, employee_id=emp.id))
-        return True  # This RPC commits before a separate RPC attempts delivery.
+        return self._seal_close(cursor, h, data)
 
-    def _deliver(self, cursor, emp):
+    def _seal_legacy_handover(self, cursor):
         h = cursor.pending_handover_id
-        entries = (
-            self.env['ab_sales_cashier_header']
-            .sudo()
-            .search(
-                [
-                    ('store_id', '=', h.store_id.id),
-                    ('state', '=', 'posted'),
-                    ('shift_serial', '=', h.shift_serial),
-                    ('entry_serial', '<=', h.cutoff_entry_serial),
-                    ('handover_id', '=', False),
-                    ('entry_type', '!=', 'handover'),
-                ]
-            )
-        )
+        data = self._legacy_draft(h)
+        data['legacy_adjustments'] = [
+            dict(wallet=line.account_id.reference, amount=str(line.amount), kind=line.line_type)
+            for line in h.line_ids
+        ]
+        return self._seal_close(cursor, h, data, legacy=True)
+
+    def _seal_close(self, cursor, h, data, legacy=False):
+        balances = self._balances(cursor.store_id)
+        wallets, relays = self._count_accounts(cursor.store_id, balances)
+        raw = data['declarations']
+        declarations = raw if isinstance(raw, dict) else {}
+        issues = set()
+        if legacy or cursor.cutoff:
+            issues.add('legacy_handover')
+        if not legacy and data.get('submitted_cutoff') != str(cursor.last_entry_serial):
+            issues.add('changed_cutoff')
+        if not isinstance(raw, dict) or set(declarations) - set(wallets.mapped('reference')):
+            issues.add('unexpected_wallet')
+
+        by_ref = {r.reference: r for r in relays}
+        moves, counts = [], []
+        for wallet in wallets:
+            row = declarations.get(wallet.reference)
+            row = row if isinstance(row, dict) else {}
+            expected = balances.get(wallet, Decimal(0))
+            declared = None
+            if row.get('amount') in ('', None):
+                issues.add('missing_count')
+            else:
+                try:
+                    declared = amount(row['amount'])
+                except ValidationError:
+                    issues.add('invalid_count')
+                else:
+                    if wallet.is_cash and declared < 0:
+                        issues.add('invalid_count')
+                    if declared != expected:
+                        issues.add('count_difference')
+            transferred = Decimal(0)
+            transfers = row.get('transfers', [])
+            if not isinstance(transfers, list):
+                transfers = []
+                issues.add('invalid_transfer')
+            for t in transfers:
+                if not isinstance(t, dict) or not isinstance(t.get('wallet'), str) or t['wallet'] not in by_ref:
+                    issues.add('invalid_transfer')
+                    continue
+                try:
+                    value = amount(t.get('amount'))
+                except ValidationError:
+                    issues.add('invalid_transfer')
+                    continue
+                if value <= 0:
+                    issues.add('invalid_transfer')
+                    continue
+                transferred += value
+                moves.append((wallet, by_ref[t['wallet']], value, self._raw_input(t.get('purpose'))))
+            if transferred and (declared is None or transferred > declared):
+                issues.add('invalid_transfer')
+            counts.append(dict(
+                wallet=wallet.reference, name=wallet.name, expected=str(expected),
+                declared=str(declared) if declared is not None else None,
+                difference=str(expected - declared) if declared is not None else None,
+                carry=str(expected), transferred=str(transferred),
+            ))
+        lines = [fields.Command.clear()]
+        if not issues:
+            for source, dest, value, note in moves:
+                pair_ref = str(uuid4())
+                for account, signed in ((source, -value), (dest, value)):
+                    lines.append(fields.Command.create(dict(
+                        account_id=account.id, amount=signed, line_type='transfer',
+                        pair_reference=pair_ref, notes=note,
+                    )))
+            for count in counts:
+                count['carry'] = str(Decimal(count['expected']) - Decimal(count['transferred']))
+
+        cutoff = cursor.last_entry_serial
+        entries = self.env['ab_sales_cashier_header'].sudo().search([
+            ('store_id', '=', h.store_id.id), ('state', '=', 'posted'), ('shift_serial', '=', cursor.shift_serial),
+            ('entry_serial', '<=', cutoff), ('handover_id', '=', False), ('entry_type', '!=', 'handover'),
+        ])
+        h.write(dict(
+            notes=self._raw_input(data['notes']), line_ids=lines, shift_serial=cursor.shift_serial,
+            previous_handover_ref=cursor.previous_handover_ref, cutoff_entry_serial=cutoff,
+            delivery_state='pending',
+        ))
         totals = defaultdict(Decimal)
         for line in entries.line_ids | h.line_ids:
             totals[line.account_id.reference] += amount(line.amount)
-        result = self._central_wallet_request(
-            h.store_id,
-            'confirm',
-            dict(
-                schema='journal-1',
-                reference=h.reference,
-                previous=h.previous_handover_ref,
-                employee=emp.accid,
-                shift_serial=h.shift_serial,
-                entry_serial=h.cutoff_entry_serial + 1,
-                cutoff=h.cutoff_entry_serial,
-                payment_date=fields.Datetime.to_string(h.payment_date),
-                totals={key: str(value) for key, value in totals.items()},
-            ),
+        previous = self._find_handover(cursor.store_id, h.previous_handover_ref)
+        local_uuid = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
+        h.close_report = dict(
+            data, schema='journal-2', counts=counts, issues=sorted(issues),
+            reference=h.reference, previous=h.previous_handover_ref, employee=h.employee_id.accid,
+            previous_uuid=local_uuid if previous.state == 'posted' and previous.origin_uuid == local_uuid else False,
+            shift_serial=h.shift_serial, entry_serial=cutoff + 1, cutoff=cutoff,
+            payment_date=fields.Datetime.to_string(h.payment_date),
+            totals={key: str(value) for key, value in totals.items()},
         )
-        if result != dict(state='closed', reference=h.reference, shift_serial=h.shift_serial):
-            raise ValidationError(_('Invalid Central handover response.'))
         cursor._post(h, self.env.uid)
         entries._acknowledge(h)
         cursor.write(
@@ -467,7 +472,7 @@ class JournalHandover(models.TransientModel):
                 pending_handover_id=False,
                 employee_id=False,
                 reference=str(uuid4()),
-                previous_employee_id=emp.id,
+                previous_employee_id=h.employee_id.id,
                 previous_handover_ref=h.reference,
                 shift_serial=h.shift_serial + 1,
             )
@@ -475,6 +480,18 @@ class JournalHandover(models.TransientModel):
         return self._journal_result(h)
 
     def _journal_result(self, h):
+        if h.close_report:
+            report = h.close_report
+            return dict(
+                state='closed', reference=h.reference, review=bool(report['issues']), delivery=h.delivery_state,
+                lines=[
+                    dict(row, **{
+                        field: float(row[field]) if row[field] is not None else None
+                        for field in ('declared', 'expected', 'difference', 'carry')
+                    })
+                    for row in report['counts']
+                ],
+            )
         wizard = self.env['ab_sales_cashier_handover_wizard'].sudo().search([('header_id', '=', h.id)])
         variance, transferred = defaultdict(Decimal), defaultdict(Decimal)
         for l in h.line_ids:
@@ -498,24 +515,43 @@ class JournalHandover(models.TransientModel):
 
     @api.model
     def cashier_confirm_handover(self, store_id, session_token, reference):
-        cursor, emp = self._drawer(store_id, session_token)
-        if reference == cursor.previous_handover_ref and cursor.previous_employee_id == emp:
-            h = (
-                self.env['ab_sales_cashier_header']
-                .sudo()
-                .search(
-                    [
-                        ('reference', '=', reference),
-                        ('store_id', '=', store_id),
-                        ('employee_id', '=', emp.id),
-                        ('entry_type', '=', 'handover'),
-                        ('state', '=', 'posted'),
-                    ],
-                    limit=1,
-                )
-            )
-            if h:
-                return self._journal_result(h)
-        if not cursor.pending_handover_id or reference != cursor.pending_handover_id.reference:
+        store = self._coerce_store(store_id=store_id, required=True)
+        emp = self._wallet_session(store, session_token).employee_id
+        h = self._find_handover(store, reference) if isinstance(reference, str) else False
+        if not h or h.employee_id != emp or h.state != 'posted':
             raise ValidationError(_('Refresh the drawer before confirming.'))
-        return self._deliver(cursor, emp)
+        return self._journal_result(h)
+
+    def _pending_closes(self, store, limit):
+        return self.env['ab_sales_cashier_header'].sudo().search([
+            ('store_id', '=', store.id), ('entry_type', '=', 'handover'), ('state', '=', 'posted'),
+            ('delivery_state', '=', 'pending'),
+        ], order='entry_serial, id', limit=limit)
+
+    @api.model
+    def cashier_retry_handovers(self, store_id, session_token):
+        store = self._coerce_store(store_id=store_id, required=True)
+        self._wallet_session(store, session_token)
+        cursor = self.env['ab_cashier_handover_cursor']._for_store(store)
+        delivered = {}
+        destination = False
+        error = False
+        # Never hold the drawer/stock ledger lock during the HTTPS call.
+        for h in self._pending_closes(store, limit=3):
+            try:
+                destination = destination or cursor._delivery_destination()
+                result = self._central_wallet_request(store, 'confirm', h.close_report)
+                state = result.get('state')
+                if (
+                    state not in ('received', 'needs_review') or result.get('reference') != h.reference
+                    or result.get('shift_serial') != h.shift_serial
+                ):
+                    break
+            except UserError as exc:
+                error = str(exc)
+                break  # Local close is already committed. Leave the original report queued.
+            h._record_delivery(state)
+            delivered[h.reference] = state
+        if delivered and cursor.destination != destination:
+            cursor.destination = destination
+        return dict(delivered=delivered, pending=bool(self._pending_closes(store, limit=1)), error=error)
