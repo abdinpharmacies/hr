@@ -1,0 +1,91 @@
+[
+  {
+    "reference": "crawler-20261203-initial-guard",
+    "occurred_at": "2026-12-03 12:52:18",
+    "kind": "protection",
+    "severity": "info",
+    "incident_reference": "crawler-20261203",
+    "title": {"en_US": "Initial crawler protection was introduced", "ar_001": "تفعيل الحماية الأولى من الزواحف"},
+    "summary": {"en_US": "The earlier incident was contained by denying unwanted crawler user agents and limiting other declared crawlers before Odoo.", "ar_001": "تم احتواء الحادثة السابقة بحظر الزواحف غير الضرورية وتحديد معدل الزواحف الأخرى قبل أودو."},
+    "details": {"en_US": "The recorded five-minute window contained 1,705 requests, including 497 identifying as AhrefsBot. Four Odoo workers were contended. Shop time to first byte changed from 16.416 to 1.895 seconds through origin HTTPS. The protection used declared user-agent names, which do not verify identity or humanity. At that time both hostnames served Odoo; this is historical routing. Cloudflare Managed Challenge was prepared but was not enabled.", "ar_001": "احتوت نافذة الخمس دقائق المسجّلة على 1705 طلبات، منها 497 طلبًا يعرّف نفسه باسم AhrefsBot، مع ضغط على عمال أودو الأربعة. تغيّر زمن بدء استجابة المتجر عبر الخادم الأصلي من 16.416 إلى 1.895 ثانية. اعتمدت الحماية على تعريف العميل لنفسه، وهو لا يثبت الهوية أو أن الزائر إنسان. كان النطاقان يوجهان إلى أودو وقتها؛ هذه حالة توجيه تاريخية. تم إعداد قاعدة Cloudflare Managed Challenge دون تفعيلها."},
+    "backup_reference": "/opt/odoo19/backups/nginx-crawler-20261203T125218Z"
+  },
+  {
+    "reference": "crawler-20261208-database-interruption",
+    "occurred_at": "2026-12-08 06:53:07",
+    "kind": "incident",
+    "severity": "critical",
+    "incident_reference": "crawler-20261208",
+    "title": {"en_US": "Database restarts interrupted the Odoo service", "ar_001": "إعادة تشغيل قاعدة البيانات أدت إلى توقف أودو"},
+    "summary": {"en_US": "Odoo exited after losing its PostgreSQL connection and did not automatically restart under the previous service policy.", "ar_001": "توقف أودو بعد فقد الاتصال بقاعدة PostgreSQL، ولم يُعد تشغيل نفسه تلقائيًا وفق سياسة الخدمة السابقة."},
+    "details": {"en_US": "The journal recorded PostgreSQL stop/start cycles at 06:49:58, 06:53:05 and 06:53:46 UTC. Odoo exited at 06:53:07 UTC with status 255 and a missing PostgreSQL socket error. Restart=no left it stopped. This explains the connection-refused 502 responses during the outage; it is separate from crawler-driven latency. The initiator and purpose of the database restarts were not established by this investigation.", "ar_001": "سجّل النظام دورات إيقاف وتشغيل PostgreSQL عند 06:49:58 و06:53:05 و06:53:46 بتوقيت UTC. خرج أودو عند 06:53:07 بالحالة 255 وخطأ عدم وجود مقبس PostgreSQL. تركه الإعداد Restart=no متوقفًا. يفسر ذلك ردود 502 الناتجة عن رفض الاتصال أثناء الانقطاع، وهي مشكلة منفصلة عن بطء الزحف. لم يحدد هذا الفحص منفّذ إعادة تشغيل قاعدة البيانات أو غرضه."}
+  },
+  {
+    "reference": "crawler-20261208-service-returned",
+    "occurred_at": "2026-12-08 07:23:54",
+    "kind": "recovery",
+    "severity": "info",
+    "incident_reference": "crawler-20261208",
+    "title": {"en_US": "Odoo was started again before the mitigation", "ar_001": "إعادة تشغيل أودو قبل تنفيذ إجراءات الحماية"},
+    "summary": {"en_US": "The service journal records Odoo returning at 07:23:54 UTC. It was already running when the protection work began.", "ar_001": "يسجل النظام عودة أودو عند 07:23:54 بتوقيت UTC. كانت الخدمة تعمل بالفعل عند بدء تنفيذ الحماية."},
+    "details": {"en_US": "The subsequent mitigation did not restart Odoo or PostgreSQL. Odoo main process 1229922 remained unchanged during the protection deployment and verification.", "ar_001": "لم تتضمن إجراءات الحماية اللاحقة إعادة تشغيل أودو أو PostgreSQL. استمرت عملية أودو الرئيسية 1229922 دون تغيير أثناء تطبيق الحماية والتحقق منها."}
+  },
+  {
+    "reference": "crawler-20261208-diagnosis",
+    "occurred_at": "2026-12-08 07:29:56",
+    "kind": "diagnosis",
+    "severity": "warning",
+    "incident_reference": "crawler-20261208",
+    "title": {"en_US": "A browser-identified crawler bypassed the earlier guard", "ar_001": "زحف آلي يعرّف نفسه كمتصفح تجاوز الحماية السابقة"},
+    "summary": {"en_US": "One source sent 1,900 catalog requests in five minutes, around 86% of catalog traffic, while identifying itself as Chrome 124.", "ar_001": "أرسل مصدر واحد 1900 طلب كتالوج خلال خمس دقائق، أي نحو 86% من طلبات الكتالوج، مع تعريف نفسه كمتصفح Chrome 124."},
+    "details": {"en_US": "The source hash was 6b81d44d. Its pattern covered 1,898 distinct paths in the five-minute sample, supporting automated crawling without establishing the source's identity or intent. The old guard treated this user agent as human. Four Odoo HTTP workers and PostgreSQL consumed nearly all CPU; the Odoo listening queue reached 33 against a backlog of 32. Memory and disk were available. Product responses exceeded 250 SQL queries in examples. The shared timing log showed catalog median 4.287 seconds and p95 15.723 seconds, including redirects. No inventory or price records were edited.", "ar_001": "كانت بصمة المصدر 6b81d44d. شمل نمطه 1898 مسارًا مختلفًا في عينة الخمس دقائق، وهو دليل على زحف آلي دون إثبات هوية المصدر أو غرضه. اعتبرت الحماية القديمة تعريفه متصفحًا بشريًا. استهلك عمال أودو الأربعة وPostgreSQL معظم المعالج، ووصل طابور استقبال أودو إلى 33 مقابل سعة 32. كانت الذاكرة والمساحة متاحتين. تجاوزت بعض استجابات المنتجات 250 استعلام SQL. أظهر سجل التوقيت وسيطًا قدره 4.287 ثانية وp95 قدره 15.723 ثانية لطلبات الكتالوج، بما فيها التحويلات. لم يتم تعديل سجلات المخزون أو الأسعار."}
+  },
+  {
+    "reference": "crawler-20261208-behavior-guard",
+    "occurred_at": "2026-12-08 07:39:55",
+    "kind": "protection",
+    "severity": "success",
+    "incident_reference": "crawler-20261208",
+    "title": {"en_US": "Source denial and per-address catalog limits were applied", "ar_001": "تطبيق منع المصدر وحدود الكتالوج لكل عنوان"},
+    "summary": {"en_US": "Nginx now rejects the identified source before Odoo and limits catalog navigation to 60 requests per minute per client address, with 10 excess burst requests.", "ar_001": "أصبح Nginx يمنع المصدر المحدد قبل وصوله لأودو، ويقيّد تصفح الكتالوج إلى 60 طلبًا في الدقيقة لكل عنوان عميل، مع سماح باندفاع 10 طلبات إضافية."},
+    "details": {"en_US": "The diagnosed source had 8,218 catalog requests in the preceding 30 minutes. Denial returns 403. Rate excess returns 429 with Retry-After: 10. GET/HEAD catalog, category, offers, pagination and product routes are covered, including language prefixes. Cart, checkout, payments, callbacks, APIs, images, robots.txt, sitemap and POST operations are outside these controls. Existing user-agent denial and the shared 30/minute declared-search-crawler limit were retained. The trusted Cloudflare real-address configuration was reused. nginx -t passed before graceful reload. store.abdinpharmacies.com remained disabled with its existing 404 configuration. No human-verification challenge was enabled. This is the configuration recorded at deployment, not a continuous status check.", "ar_001": "كان المصدر قد أرسل 8218 طلب كتالوج في النصف ساعة السابقة. يعيد المنع الحالة 403، ويعيد تجاوز المعدل الحالة 429 مع Retry-After: 10. تشمل الحماية قراءات GET وHEAD للكتالوج والتصنيفات والعروض وصفحات التصفح والمنتجات، بما فيها بادئات اللغات. تُستثنى السلة وإتمام الشراء والدفع والاستدعاءات الخلفية والواجهات والصور وrobots.txt وخريطة الموقع وعمليات POST. استمر حظر أسماء الزواحف السابق والحد المشترك 30 طلبًا في الدقيقة للزواحف المعلنة. أُعيد استخدام إعداد عناوين العملاء الموثوق من Cloudflare. نجح nginx -t قبل إعادة التحميل التدريجي. ظل store.abdinpharmacies.com مقفولًا بإعداد 404 السابق. لم يتم تفعيل فحص لإثبات أن الزائر إنسان. هذا وصف الإعداد المسجّل وقت التطبيق، وليس فحص حالة مستمرًا."},
+    "backup_reference": "/opt/odoo19/backups/catalog-guard-20261208T073952Z"
+  },
+  {
+    "reference": "crawler-20261208-recovery-policy",
+    "occurred_at": "2026-12-08 07:39:55",
+    "kind": "recovery",
+    "severity": "success",
+    "incident_reference": "crawler-20261208",
+    "title": {"en_US": "Automatic process recovery and database readiness were configured", "ar_001": "ضبط التعافي التلقائي وفحص جاهزية قاعدة البيانات"},
+    "summary": {"en_US": "Odoo was configured to retry failed starts every 10 seconds and check PostgreSQL readiness before starting.", "ar_001": "تم ضبط أودو لإعادة محاولة البدء عند الفشل كل 10 ثوانٍ وفحص جاهزية PostgreSQL قبل التشغيل."},
+    "details": {"en_US": "A module-independent systemd drop-in set Restart=on-failure, RestartSec=10s and StartLimitIntervalSec=0. Startup is ordered after postgresql@16-main.service and ExecStartPre runs pg_isready as the Odoo service user against ecom19. systemd-analyze verify and the real readiness check passed. systemctl daemon-reload activated the policy without restarting Odoo. Explicit operator stops remain stops. This is process recovery, not detection of an application that is still running but stalled.", "ar_001": "ضُبطت خدمة systemd بملف إعداد إضافي مستقل على Restart=on-failure وRestartSec=10s وStartLimitIntervalSec=0. يبدأ التشغيل بعد postgresql@16-main.service، ويشغّل ExecStartPre أداة pg_isready بهوية مستخدم خدمة أودو للتحقق من ecom19. نجح فحص systemd-analyze verify وفحص الجاهزية الفعلي. فُعّلت السياسة باستخدام systemctl daemon-reload دون إعادة تشغيل أودو. يظل الإيقاف المقصود من المسؤول إيقافًا. هذا تعافٍ للعملية، وليس اكتشافًا لتطبيق ما زال يعمل لكنه متوقف عن الاستجابة."},
+    "backup_reference": "/opt/odoo19/backups/catalog-guard-20261208T073952Z"
+  },
+  {
+    "reference": "crawler-20261208-verification",
+    "occurred_at": "2026-12-08 07:44:24",
+    "kind": "verification",
+    "severity": "success",
+    "incident_reference": "crawler-20261208",
+    "title": {"en_US": "Protection, recovery and storefront checks passed", "ar_001": "نجاح فحوص الحماية والتعافي والمتجر"},
+    "summary": {"en_US": "The measured two-minute window rejected 323 source requests before Odoo and rate limited 44 requests, with zero HTTP 5xx responses.", "ar_001": "منعت نافذة القياس ذات الدقيقتين 323 طلبًا من المصدر قبل أودو، وقيّدت 44 طلبًا بالمعدل، دون أخطاء HTTP 5xx."},
+    "details": {"en_US": "Before window: 07:37:55–07:39:55 UTC, 1,032 requests and 13 HTTP 5xx. After window: 07:40:15–07:42:15 UTC, 1,359 requests and zero HTTP 5xx. Successful browser-agent catalog samples changed from median 4.872/p95 10.285 seconds (343 samples) to median 0.734/p95 1.098 seconds (11 samples); the samples differ because blocked automated responses no longer contribute. Final public checks: English shop 0.625s, Arabic shop 0.508s including language redirect, product 0.778s. Page content and language were checked. Empty cart opened; empty checkout redirected to shop. store returned 404 with the diagnostic agent. Host load fell to 1.04 and the Odoo listening queue was empty. Isolated Nginx tests denied 14 catalog paths and passed 225 requests across 15 excluded paths. A 20-request HEAD burst produced 11 successes and nine 429s, while a second address and cart passed. A separate transient systemd service retried failed simulated readiness and restarted its dummy process after failure; it was stopped afterward. Production Odoo and PostgreSQL were not fault-injected or restarted. The deployed commit remained e08f3af with a clean remote checkout. No module upgrade or database change was part of this infrastructure mitigation. The final bounded Odoo log tail also contained two Werkzeug errors, separately from the zero 5xx measured window. Full purchase and payment submission were not tested. These are short observations, not a capacity guarantee.", "ar_001": "نافذة قبل التعديل: 07:37:55–07:39:55 بتوقيت UTC، وشملت 1032 طلبًا و13 خطأ HTTP 5xx. نافذة بعد التعديل: 07:40:15–07:42:15، وشملت 1359 طلبًا دون أخطاء HTTP 5xx. تغيّر وسيط استجابات الكتالوج الناجحة ذات تعريف المتصفح من 4.872 ثانية وp95 قدره 10.285 ثانية في 343 عينة إلى وسيط 0.734 ثانية وp95 قدره 1.098 ثانية في 11 عينة. تختلف العينات لأن الطلبات الآلية المحظورة لم تعد تدخل ضمن الاستجابات الناجحة. الفحوص العامة النهائية: المتجر الإنجليزي 0.625 ثانية، والعربية 0.508 ثانية شاملة تحويل اللغة، والمنتج 0.778 ثانية. تم التحقق من المحتوى واللغة. فتحت السلة الفارغة، وعاد إتمام الشراء الفارغ إلى المتجر. أعاد store الحالة 404 لتعريف عميل الفحص. انخفض الحمل إلى 1.04 وفرغ طابور استقبال أودو. منعت اختبارات Nginx المعزولة 14 مسار كتالوج ومرّرت 225 طلبًا عبر 15 مسارًا مستثنى. أعطى اندفاع 20 طلب HEAD إحدى عشرة استجابة ناجحة وتسع استجابات 429، مع استمرار مرور عنوان آخر والسلة. أعادت خدمة systemd مؤقتة منفصلة محاولة الجاهزية المحاكية وشغّلت عمليتها الوهمية بعد الفشل، ثم أُوقفت. لم يتم تعطيل أودو أو PostgreSQL الفعليين أو إعادة تشغيلهما. استمر الكود المنشور عند e08f3af مع نسخة عمل نظيفة. لم تتضمن معالجة البنية التحتية ترقية موديول أو تغيير قاعدة البيانات. احتوى الجزء الأخير المحدود من سجل أودو أيضًا على خطأين من Werkzeug بصورة منفصلة عن نافذة القياس الخالية من 5xx. لم يتم اختبار إرسال شراء أو دفع كامل. هذه ملاحظات قصيرة وليست ضمانًا للسعة."},
+    "backup_reference": "/opt/odoo19/backups/catalog-guard-20261208T073952Z",
+    "evidence": {
+      "pages": [{"name": "english_shop", "before": 6.407, "after": 0.625}, {"name": "arabic_shop", "before": 13.294, "after": 0.508}, {"name": "product", "before": 2.354, "after": 0.778}],
+      "traffic": {"window_seconds": 120, "blocked": 323, "rate_limited": 44, "errors_before": 13, "errors_after": 0}
+    }
+  },
+  {
+    "reference": "crawler-20261208-rollback-record",
+    "occurred_at": "2026-12-08 07:45:48",
+    "kind": "note",
+    "severity": "info",
+    "incident_reference": "crawler-20261208",
+    "title": {"en_US": "Configuration backup and rollback instructions were retained", "ar_001": "حفظ النسخة الاحتياطية للإعدادات وخطوات الرجوع"},
+    "summary": {"en_US": "The backup contains original configuration files, existence flags, checksums, measurements and verification records. It is not a database or filestore backup.", "ar_001": "تضم النسخة الملفات الأصلية للإعدادات وحالات وجودها وبصماتها والقياسات ونتائج التحقق. وهي ليست نسخة لقاعدة البيانات أو مخزن الملفات."},
+    "details": {"en_US": "Before rollback, review intervening changes and compare installed-file hashes with the retained deployment record. Restore 0-00-ab-crawler-guard.conf to /etc/nginx/conf.d/00-ab-crawler-guard.conf and 1-ab-crawler-guard.conf to /etc/nginx/snippets/ab-crawler-guard.conf. Move /etc/nginx/ab-catalog-denied-sources.geo and /etc/systemd/system/odoo19.service.d/ab-recovery.conf into the backup so their live paths are absent. Require nginx -t to pass, then run systemctl daemon-reload and systemctl reload nginx. PostgreSQL and Odoo do not need restarting for this rollback. Do not restore domain configuration backups over unrelated routing changes. Final checks still showed Nginx, Odoo and PostgreSQL active, with host load around 1.05. No rollback was performed.", "ar_001": "قبل الرجوع، راجع أي تعديلات لاحقة وقارن بصمات الملفات ببيانات النشر المحفوظة. أعد 0-00-ab-crawler-guard.conf إلى /etc/nginx/conf.d/00-ab-crawler-guard.conf، وأعد 1-ab-crawler-guard.conf إلى /etc/nginx/snippets/ab-crawler-guard.conf. انقل /etc/nginx/ab-catalog-denied-sources.geo و/etc/systemd/system/odoo19.service.d/ab-recovery.conf إلى مجلد النسخة الاحتياطية لتغيب مساراتهما الفعالة. اشترط نجاح nginx -t، ثم نفّذ systemctl daemon-reload وsystemctl reload nginx. لا يحتاج هذا الرجوع إلى إعادة تشغيل PostgreSQL أو أودو. لا تستعد نسخ إعدادات النطاقات فوق تعديلات توجيه أخرى. أظهرت الفحوص النهائية استمرار عمل Nginx وأودو وPostgreSQL مع حمل نحو 1.05. لم يتم تنفيذ رجوع."},
+    "backup_reference": "/opt/odoo19/backups/catalog-guard-20261208T073952Z"
+  }
+]
