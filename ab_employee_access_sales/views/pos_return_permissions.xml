@@ -11,6 +11,7 @@
                 <field name="allow_transfer_request" invisible="not allow_transfer_screen"/>
                 <field name="allow_transfer_dispatch" invisible="not allow_transfer_screen"/>
                 <field name="allow_transfer_receive" invisible="not allow_transfer_screen"/>
+                <field name="allow_reconcile_shortage_stock"/>
                 <field name="allow_purchase_receipt_screen"/>
                 <field name="allow_purchase_receipt_approve" invisible="not allow_purchase_receipt_screen"/>
             </field>

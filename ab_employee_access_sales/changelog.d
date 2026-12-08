@@ -246,3 +246,27 @@ Files changed:
 - ab_employee_access_sales/views/ab_sales_header_views.xml
 - ab_employee_access_sales/views/ab_store_views.xml
 - ab_employee_access_sales/views/menus.xml
+
+d3462cf0 | Hossam Elsheikh | 2026-12-03 | ab_employee_access_sales/fix rules
+
+Current changes before commit:
+
+- Add the opt-in Reconcile Shortage Stock permission to Employee Access roles and audit successful reconciliations.
+- Verify that the current Odoo user and store match the active PIN session used for POS submission.
+
+Files changed:
+
+- ab_employee_access_sales/__manifest__.py
+- ab_employee_access_sales/changelog.d
+- ab_employee_access_sales/i18n/ar.po
+- ab_employee_access_sales/i18n/ar_001.po
+- ab_employee_access_sales/models/ab_employee_access_sales_operation_log.py
+- ab_employee_access_sales/models/ab_employee_access_sales_role.py
+- ab_employee_access_sales/models/ab_sales_pos_api.py
+- ab_employee_access_sales/views/pos_return_permissions.xml
+
+Live verification: enabled the permission on existing POS Manager role `4`.
+Employee `164` remains assigned to role `admin`; that role was not changed
+and could not reconcile. An existing active POS Manager session correctly
+failed local reconciliation for Central-managed store `1`. The role label
+was verified in English and Arabic on Branch.

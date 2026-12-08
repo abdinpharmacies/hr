@@ -26,6 +26,7 @@ class AbSalesHrOperationLog(models.Model):
             ("change_store", "Change Store"),
             ("return_open", "Return Screen Open"),
             ("sale_submit", "Sale Submit"),
+            ("shortage_reconcile", "Shortage Reconciled"),
             ("price_change", "Price Change"),
             ("discount", "Discount"),
             ("cancel", "Cancel"),

@@ -180,3 +180,13 @@ msgstr "عرض استلامات المشتريات"
 #: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_role__allow_transfer_screen
 msgid "View Transfers"
 msgstr "عرض التحويلات"
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_role__allow_reconcile_shortage_stock
+msgid "Reconcile Shortage Stock"
+msgstr "تسوية عجز المخزون"
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields.selection,name:ab_employee_access_sales.selection__ab_employee_access_sales_operation_log__operation_type__shortage_reconcile
+msgid "Shortage Reconciled"
+msgstr "تمت تسوية عجز المخزون"

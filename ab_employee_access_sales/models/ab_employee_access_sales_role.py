@@ -15,11 +15,13 @@ class AbSalesHrRole(models.Model):
     allow_transfer_receive = fields.Boolean(string="Receive Transfers")
     allow_purchase_receipt_screen = fields.Boolean(string="View Purchase Receipts")
     allow_purchase_receipt_approve = fields.Boolean(string="Approve Purchase Receipts")
+    allow_reconcile_shortage_stock = fields.Boolean(string="Reconcile Shortage Stock", default=False)
 
     def _branch_stock_permissions(self):
         self.ensure_one()
         return {
             "allow_transfer_screen": self.active and self.allow_transfer_screen,
+            "allow_reconcile_shortage_stock": self.active and self.allow_reconcile_shortage_stock,
             "allow_transfer_request": self.active and self.allow_transfer_screen and self.allow_transfer_request,
             "allow_transfer_dispatch": self.active and self.allow_transfer_screen and self.allow_transfer_dispatch,
             "allow_transfer_receive": self.active and self.allow_transfer_screen and self.allow_transfer_receive,

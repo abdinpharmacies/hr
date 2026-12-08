@@ -1,5 +1,4 @@
-from odoo import api, models, _
-from odoo.exceptions import UserError
+from odoo import api, models
 
 
 class AbSalesPosApi(models.TransientModel):
@@ -7,33 +6,10 @@ class AbSalesPosApi(models.TransientModel):
 
     @api.model
     def _validate_pos_hr_payload(self, payload):
-        session_token = str(payload.get("pos_hr_session_token") or "").strip()
-        if not session_token:
-            raise UserError(_("Employee POS session is required."))
+        token = payload.get("pos_hr_session_token")
+        store_id = (payload.get("header") or {}).get("store_id") or 0
+        session, _permissions = self._branch_stock_employee(store_id, token, 'allow_pos_screen')
 
-        session_api = self.env["ab_employee_access_sales_pos_api"]
-        session = session_api._get_session(session_token, states=["active"])
-
-        header_payload = payload.get("header") or {}
-        try:
-            store_id = int(header_payload.get("store_id") or 0)
-        except Exception:
-            store_id = 0
-        if not store_id:
-            raise UserError(_("Store is required."))
-        if session.store_id.id != store_id:
-            target_store = session_api._get_store(store_id, required=True)
-            session_api._check_service_user(target_store)
-            profile = session._get_pos_profile()
-            if not profile or not profile._is_store_allowed_for_pos(target_store):
-                raise UserError(_("Employee session does not match the selected store."))
-            session.write({"store_id": target_store.id})
-
-        profile = session._get_pos_profile()
-        if not profile:
-            raise UserError(_("Employee POS profile is missing."))
-
-        session.mark_activity()
         return session
 
     @api.model
