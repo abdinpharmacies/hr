@@ -19,7 +19,7 @@ class Account(models.Model):
     )
     whatsapp_extended_enabled = fields.Boolean(string='Validated WhatsApp Media and Reactions', copy=False)
     whatsapp_template_ids = fields.Many2many(
-        'ab.whatsapp.template',
+        'ab_crm_whatsapp_template',
         'ab_crm_whatsapp_account_template_rel',
         'account_id',
         'template_id',
@@ -105,7 +105,7 @@ class Account(models.Model):
         if self.provider != 'whatsapp' or not self.whatsapp_migrated:
             raise UserError(_('Select a migrated WhatsApp account.'))
         self.lock_for_update()
-        service = self.env['ab.whatsapp.service'].sudo()
+        service = self.env['ab_crm_whatsapp_service'].sudo()
         settings = service._settings()
         waba = settings['waba_id']
         if not waba or not str(waba).isascii() or not str(waba).isdecimal():
@@ -119,7 +119,7 @@ class Account(models.Model):
                     raise UserError(_('The sender does not belong to the configured WhatsApp business account.'))
                 rows = self._whatsapp_inventory(service, origin + '/message_templates', headers,
                     'id,name,language,status,category,quality_score,components')
-                templates = self.env['ab.whatsapp.template'].sudo()
+                templates = self.env['ab_crm_whatsapp_template'].sudo()
                 seen = templates.browse()
                 now = fields.Datetime.now()
                 for row in rows:
@@ -235,7 +235,7 @@ class Account(models.Model):
     def _whatsapp_conversation(self, destination):
         self.ensure_one()
         self._authorize('read')
-        self.env['ab.whatsapp.service']._normalize_wa_id(destination)
+        self.env['ab_crm_whatsapp_service']._normalize_wa_id(destination)
         conversation = (
             self.env['ab_crm_conversation']
             .with_context(active_test=False)
@@ -277,7 +277,7 @@ class Account(models.Model):
             )
         self.lock_for_update()
         rows = (
-            self.env['ab.whatsapp.message']
+            self.env['ab_crm_whatsapp_history']
             .sudo()
             .search(
                 [
@@ -296,7 +296,7 @@ class Account(models.Model):
         for record in rows:
             if (
                 record.meta_message_id
-                and self.env['ab.whatsapp.message']
+                and self.env['ab_crm_whatsapp_history']
                 .sudo()
                 .search_count(
                     [
@@ -332,9 +332,9 @@ class Account(models.Model):
         telegram._authorize('read')
         if not telegram:
             raise UserError(_('Prepare the Telegram intake mapping first.'))
-        settings = self.env['ab.whatsapp.service']._settings()
-        phone = self.env['ab.whatsapp.service']._validate_phone_number_id(settings['default_phone_number_id'])
-        if self.env['ab.whatsapp.service']._config_value('whatsapp_api_version') != 'v26.0':
+        settings = self.env['ab_crm_whatsapp_service']._settings()
+        phone = self.env['ab_crm_whatsapp_service']._validate_phone_number_id(settings['default_phone_number_id'])
+        if self.env['ab_crm_whatsapp_service']._config_value('whatsapp_api_version') != 'v26.0':
             raise UserError(_('WhatsApp requires the validated Graph API version v26.0.'))
         telegram.lock_for_update()
         service = self.env.ref('ab_crm_whatsapp_workspace.user_whatsapp_gateway')
@@ -358,7 +358,7 @@ class Account(models.Model):
 
 
 class Template(models.Model):
-    _inherit = 'ab.whatsapp.template'
+    _inherit = 'ab_crm_whatsapp_template'
 
     raw_payload = fields.Json(groups='base.group_system')
     business_account_id = fields.Char(readonly=True, index=True)

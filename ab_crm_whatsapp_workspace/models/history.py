@@ -7,7 +7,7 @@ from .common import _BRIDGE, bridge_mutation
 
 
 class WhatsAppMessage(models.Model):
-    _inherit = 'ab.whatsapp.message'
+    _inherit = 'ab_crm_whatsapp_history'
 
     crm_account_id = fields.Many2one(
         'ab_crm_messaging_account', readonly=True, ondelete='restrict', index=True
@@ -117,10 +117,10 @@ class WhatsAppMessage(models.Model):
 
 
 class WhatsAppContact(models.Model):
-    _inherit = 'ab.whatsapp.contact'
+    _inherit = 'ab_crm_whatsapp_profile'
 
     def write(self, values):
-        if 'wa_id' in values and self.env['ab.whatsapp.message'].sudo().search_count(
+        if 'wa_id' in values and self.env['ab_crm_whatsapp_history'].sudo().search_count(
             [
                 ('contact_id', 'in', self.ids),
                 ('crm_account_id', '!=', False),
@@ -131,7 +131,7 @@ class WhatsAppContact(models.Model):
 
     def unlink(self):
         if (
-            self.env['ab.whatsapp.message']
+            self.env['ab_crm_whatsapp_history']
             .sudo()
             .search_count(
                 [
@@ -151,10 +151,10 @@ class Message(models.Model):
     whatsapp_reaction_event = fields.Boolean(readonly=True)
 
     whatsapp_history_ids = fields.One2many(
-        'ab.whatsapp.message', 'crm_message_id', readonly=True
+        'ab_crm_whatsapp_history', 'crm_message_id', readonly=True
     )
     whatsapp_template_id = fields.Many2one(
-        'ab.whatsapp.template', readonly=True, ondelete='restrict'
+        'ab_crm_whatsapp_template', readonly=True, ondelete='restrict'
     )
     whatsapp_template_params = fields.Json(readonly=True)
     whatsapp_session_id = fields.Many2one(
@@ -207,7 +207,7 @@ class Message(models.Model):
         if template._layout_error():
             raise UserError(template._layout_error())
         indexes = self.env[
-            'ab.whatsapp.service'
+            'ab_crm_whatsapp_service'
         ]._template_required_placeholder_indexes(template)
         params = self.whatsapp_template_params or []
         if (
@@ -266,7 +266,7 @@ class Message(models.Model):
                 )
             )
             with bridge_mutation():
-                canonical = self.env['ab.whatsapp.service']._create_message(
+                canonical = self.env['ab_crm_whatsapp_service']._create_message(
                     direction='outgoing',
                     wa_id=message.conversation_id.external_key,
                     phone_number_id=account.provider_account,

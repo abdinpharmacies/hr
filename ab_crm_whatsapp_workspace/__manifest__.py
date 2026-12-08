@@ -1,6 +1,6 @@
 {
     'name': 'WhatsApp Sales Chatter',
-    'version': '19.0.2.0.0',
+    'version': '19.0.3.0.0',
     'license': 'LGPL-3',
     'category': 'Sales',
     'author': 'Abdin Pharmacies',
@@ -8,7 +8,6 @@
     'depends': [
         'ab_crm_whatsapp',
         'ab_crm_sales_workspace',
-        'ab_whatsapp_api',
         'ab_hr',
     ],
     'data': [

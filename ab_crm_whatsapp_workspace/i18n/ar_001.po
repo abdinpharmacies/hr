@@ -38,7 +38,6 @@ msgstr "قالب واتساب"
 
 #. module: ab_crm_whatsapp_workspace
 #. odoo-javascript
-#: code:addons/ab_crm_whatsapp_workspace/static/src/dashboard.js:0
 #: code:addons/ab_crm_whatsapp_workspace/static/src/templates.js:0
 msgid "Accepted"
 msgstr "مقبولة"
@@ -97,32 +96,32 @@ msgid "Conflicting WhatsApp history requires review."
 msgstr "يوجد تعارض في سجل واتساب يستلزم المراجعة."
 
 #. module: ab_crm_whatsapp_workspace
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_whatsapp_message__crm_account_id
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_whatsapp_template__crm_account_ids
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__crm_account_id
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__crm_account_ids
 msgid "Crm Account"
 msgstr "حساب إدارة العملاء"
 
 #. module: ab_crm_whatsapp_workspace
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_whatsapp_message__crm_message_id
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__crm_message_id
 msgid "Crm Message"
 msgstr "رسالة إدارة العملاء"
 
 #. module: ab_crm_whatsapp_workspace
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_whatsapp_message__crm_timestamp
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__crm_timestamp
 msgid "Crm Timestamp"
 msgstr "وقت سجل إدارة العملاء"
 
 #. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_chatter_api__display_name
 #: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_conversation__display_name
 #: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_message__display_name
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_message_media__display_name
 #: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_messaging_account__display_name
 #: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_messaging_api__display_name
 #: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_messaging_operation__display_name
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_whatsapp_contact__display_name
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_whatsapp_message__display_name
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_whatsapp_service__display_name
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_whatsapp_template__display_name
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__display_name
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_profile__display_name
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_service__display_name
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__display_name
 msgid "Display Name"
 msgstr "الاسم المعروض"
 
@@ -139,29 +138,29 @@ msgid "Historical WhatsApp messages cannot be sent again."
 msgstr "لا يمكن إعادة إرسال رسائل واتساب التاريخية."
 
 #. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_chatter_api__id
 #: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_conversation__id
 #: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_message__id
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_message_media__id
 #: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_messaging_account__id
 #: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_messaging_api__id
 #: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_messaging_operation__id
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_whatsapp_contact__id
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_whatsapp_message__id
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_whatsapp_service__id
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_whatsapp_template__id
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__id
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_profile__id
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_service__id
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__id
 msgid "ID"
 msgstr "المعرف"
 
 #. module: ab_crm_whatsapp_workspace
 #. odoo-python
 #: code:addons/ab_crm_whatsapp_workspace/models/history.py:0
-#: code:addons/ab_crm_whatsapp_workspace/models/media.py:0
+#: code:addons/ab_crm_whatsapp_workspace/models/workspace.py:0
 msgid "Integrated WhatsApp history is immutable."
 msgstr "لا يمكن تعديل سجل واتساب المرتبط."
 
 #. module: ab_crm_whatsapp_workspace
 #. odoo-python
-#: code:addons/ab_crm_whatsapp_workspace/models/service.py:0
+#: code:addons/ab_crm_whatsapp_workspace/models/media.py:0
 msgid "Invalid media content or size."
 msgstr "محتوى المرفق أو حجمه غير صالح."
 
@@ -240,13 +239,13 @@ msgstr "إضافة القالب إلى قائمة الإرسال"
 
 #. module: ab_crm_whatsapp_workspace
 #. odoo-javascript
-#: code:addons/ab_crm_whatsapp_workspace/static/src/dashboard.js:0
 #: code:addons/ab_crm_whatsapp_workspace/static/src/templates.js:0
 msgid "Queued"
 msgstr "في قائمة الانتظار"
 
 #. module: ab_crm_whatsapp_workspace
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_whatsapp_template__raw_payload
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__raw_payload
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__raw_payload
 msgid "Raw Payload"
 msgstr "بيانات الطلب الأصلية"
 
@@ -360,7 +359,7 @@ msgid ""
 msgstr "يجب أن يستخدم سجل واتساب والرسالة المرتبطة به الحساب والوجهة نفسيهما."
 
 #. module: ab_crm_whatsapp_workspace
-#: model:ir.model.constraint,message:ab_crm_whatsapp_workspace.constraint_ab_whatsapp_message_crm_projection_unique
+#: model:ir.model.constraint,message:ab_crm_whatsapp_workspace.constraint_ab_crm_whatsapp_history_crm_projection_unique
 msgid "WhatsApp history must have one CRM projection."
 msgstr "يجب ربط سجل واتساب برسالة واحدة في إدارة العملاء."
 
@@ -408,7 +407,7 @@ msgstr "غير معروف"
 
 #. module: ab_crm_whatsapp_workspace
 #. odoo-javascript
-#: code:addons/ab_crm_whatsapp_workspace/static/src/templates.xml:0
+#: code:addons/ab_crm_whatsapp_workspace/static/src/templates.js:0
 msgid "Complete all required parameters."
 msgstr "أكمل جميع المعلمات المطلوبة."
 
@@ -437,7 +436,7 @@ msgid "Search templates"
 msgstr "البحث في القوالب"
 
 #. module: ab_crm_whatsapp_workspace
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_whatsapp_message__crm_location_snapshot
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__crm_location_snapshot
 msgid "Location Snapshot"
 msgstr "لقطة الموقع"
 
@@ -449,12 +448,14 @@ msgstr "استخدم رابط استقبال البوابة الموقّع لا�
 
 #. module: ab_crm_whatsapp_workspace
 #. odoo-python
+#: code:addons/ab_crm_whatsapp_workspace/models/account.py:0
 #: code:addons/ab_crm_whatsapp_workspace/models/service.py:0
 msgid "WhatsApp requires the validated Graph API version v26.0."
 msgstr "يتطلب واتساب الإصدار v26.0 المعتمد من واجهة Graph API."
 
 #. module: ab_crm_whatsapp_workspace
 #. odoo-python
+#: code:addons/ab_crm_whatsapp_workspace/models/account.py:0
 #: code:addons/ab_crm_whatsapp_workspace/models/service.py:0
 msgid "Unsupported WhatsApp identity requires review."
 msgstr "تتطلب هوية واتساب غير المدعومة المراجعة."
@@ -512,7 +513,7 @@ msgid "All languages"
 msgstr "كل اللغات"
 
 #. module: ab_crm_whatsapp_workspace
-#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_whatsapp_template__business_account_id
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__business_account_id
 msgid "Business Account"
 msgstr "حساب الأعمال"
 
@@ -525,25 +526,18 @@ msgstr "اضبط حساب واتساب للأعمال قبل مزامنة الق
 
 #. module: ab_crm_whatsapp_workspace
 #. odoo-python
-#: code:addons/ab_crm_messaging/models/edits.py:0
-#: code:addons/ab_crm_messaging/models/media.py:0
-#: code:addons/ab_crm_messaging/models/messaging.py:0
 #: code:addons/ab_crm_whatsapp_workspace/models/gateway.py:0
 msgid "Invalid incoming messaging event."
 msgstr "حدث رسالة واردة غير صالح."
 
 #. module: ab_crm_whatsapp_workspace
 #. odoo-python
-#: code:addons/ab_crm_messaging/models/media.py:0
 #: code:addons/ab_crm_whatsapp_workspace/models/media.py:0
 msgid "Invalid media type, size or recording duration."
 msgstr "نوع الوسائط أو حجمها أو مدة التسجيل غير صالحة."
 
 #. module: ab_crm_whatsapp_workspace
 #. odoo-python
-#: code:addons/ab_crm_messaging/models/edits.py:0
-#: code:addons/ab_crm_messaging/models/media.py:0
-#: code:addons/ab_crm_sales_workspace/models/workspace.py:0
 #: code:addons/ab_crm_whatsapp_workspace/models/media.py:0
 msgid "Invalid media."
 msgstr "وسائط غير صالحة."
@@ -551,13 +545,12 @@ msgstr "وسائط غير صالحة."
 #. module: ab_crm_whatsapp_workspace
 #. odoo-javascript
 #: code:addons/ab_crm_whatsapp_workspace/static/src/templates.xml:0
-#: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_saved_reply__language_code
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__language
 msgid "Language"
 msgstr "اللغة"
 
 #. module: ab_crm_whatsapp_workspace
 #. odoo-python
-#: code:addons/ab_crm_messaging/models/media.py:0
 #: code:addons/ab_crm_whatsapp_workspace/models/media.py:0
 msgid "Media content does not match its declared type."
 msgstr "محتوى الوسائط لا يطابق نوعها المعلن."
@@ -658,3 +651,262 @@ msgstr "دليل التسليم غير صالح."
 #, python-format
 msgid "Provider acceptance is not recorded yet. Retry this status later."
 msgstr "لم يتم تسجيل قبول مزود الخدمة بعد. أعد محاولة تحديث الحالة لاحقًا."
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__body_preview
+msgid "Body Preview"
+msgstr "معاينة النص"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model,name:ab_crm_whatsapp_workspace.model_ab_crm_whatsapp_profile
+msgid "CRM WhatsApp Contact"
+msgstr "ملف واتساب لإدارة علاقات العملاء"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model,name:ab_crm_whatsapp_workspace.model_ab_crm_whatsapp_history
+msgid "CRM WhatsApp Message"
+msgstr "رسالة واتساب لإدارة علاقات العملاء"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model,name:ab_crm_whatsapp_workspace.model_ab_crm_whatsapp_service
+msgid "CRM WhatsApp Service"
+msgstr "خدمة واتساب لإدارة علاقات العملاء"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model,name:ab_crm_whatsapp_workspace.model_ab_crm_whatsapp_template
+msgid "CRM WhatsApp Template"
+msgstr "قالب واتساب لإدارة علاقات العملاء"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__category
+msgid "Category"
+msgstr "الفئة"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__components_payload
+msgid "Components Payload"
+msgstr "بيانات المكونات"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__contact_id
+msgid "Contact"
+msgstr "جهة الاتصال"
+
+#. module: ab_crm_whatsapp_workspace
+#. odoo-python
+#: code:addons/ab_crm_whatsapp_workspace/models/service.py:0
+msgid "Contact WhatsApp number is missing."
+msgstr "رقم واتساب لجهة الاتصال مفقود."
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__create_uid
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_profile__create_uid
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__create_uid
+msgid "Created by"
+msgstr "أنشئ بواسطة"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__create_date
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_profile__create_date
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__create_date
+msgid "Created on"
+msgstr "تاريخ الإنشاء"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__direction
+msgid "Direction"
+msgstr "الاتجاه"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__edited_at
+msgid "Edited At"
+msgstr "وقت التعديل"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__edited_from_text
+msgid "Edited From Text"
+msgstr "النص قبل التعديل"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__has_placeholders
+msgid "Has Placeholders"
+msgstr "يحتوي على متغيرات"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields.selection,name:ab_crm_whatsapp_workspace.selection__ab_crm_whatsapp_history__direction__incoming
+msgid "Incoming"
+msgstr "وارد"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__is_deleted
+msgid "Is Deleted"
+msgstr "محذوف"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_profile__last_message_at
+msgid "Last Message At"
+msgstr "وقت آخر رسالة"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_profile__last_message_preview
+msgid "Last Message Preview"
+msgstr "معاينة آخر رسالة"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__last_synced_at
+msgid "Last Synced At"
+msgstr "وقت آخر مزامنة"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__write_uid
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_profile__write_uid
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__write_uid
+msgid "Last Updated by"
+msgstr "آخر تحديث بواسطة"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__write_date
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_profile__write_date
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__write_date
+msgid "Last Updated on"
+msgstr "تاريخ آخر تحديث"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__media_id
+msgid "Media"
+msgstr "الوسائط"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__media_filename
+msgid "Media Filename"
+msgstr "اسم ملف الوسائط"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__media_mime_type
+msgid "Media Mime Type"
+msgstr "نوع ملف الوسائط"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__message_type
+msgid "Message Type"
+msgstr "نوع الرسالة"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_profile__message_ids
+msgid "Messages"
+msgstr "الرسائل"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__meta_message_id
+msgid "Meta Message"
+msgstr "معرّف رسالة ميتا"
+
+#. module: ab_crm_whatsapp_workspace
+#. odoo-python
+#: code:addons/ab_crm_whatsapp_workspace/models/service.py:0
+msgid ""
+"Missing whatsapp_token in Odoo config. Set it in odoo.conf and restart Odoo."
+msgstr ""
+"رمز whatsapp_token غير موجود في إعدادات أودو. أضفه إلى odoo.conf ثم أعد "
+"تشغيل أودو."
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_profile__name
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__name
+msgid "Name"
+msgstr "الاسم"
+
+#. module: ab_crm_whatsapp_workspace
+#. odoo-python
+#: code:addons/ab_crm_whatsapp_workspace/models/service.py:0
+msgid "Network error while calling Meta API: %s"
+msgstr "خطأ في الشبكة أثناء الاتصال بواجهة ميتا: %s"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields.selection,name:ab_crm_whatsapp_workspace.selection__ab_crm_whatsapp_history__direction__outgoing
+msgid "Outgoing"
+msgstr "صادر"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__phone_number_id
+msgid "Phone Number"
+msgstr "معرّف رقم الهاتف"
+
+#. module: ab_crm_whatsapp_workspace
+#. odoo-python
+#: code:addons/ab_crm_whatsapp_workspace/models/service.py:0
+msgid ""
+"Phone Number ID is incorrect. Use Meta Phone Number ID (sender object id), "
+"not recipient number."
+msgstr ""
+"معرّف رقم الهاتف غير صحيح. استخدم معرّف رقم هاتف ميتا للمرسل، وليس رقم "
+"المستلم."
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_profile__preferred_phone_number_id
+msgid "Preferred Phone Number"
+msgstr "معرّف رقم الهاتف المفضّل"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__quality_score
+msgid "Quality Score"
+msgstr "تقييم الجودة"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__reaction_target_meta_message_id
+msgid "Reaction Target Meta Message"
+msgstr "رسالة ميتا المستهدفة بالتفاعل"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__reply_to_meta_message_id
+msgid "Reply To Meta Message"
+msgstr "رسالة ميتا التي يتم الرد عليها"
+
+#. module: ab_crm_whatsapp_workspace
+#. odoo-python
+#: code:addons/ab_crm_whatsapp_workspace/models/storage.py:0
+msgid ""
+"Run the CRM WhatsApp isolation migration before upgrading this database."
+msgstr ""
+"شغّل ترحيل فصل واتساب لإدارة علاقات العملاء قبل ترقية قاعدة البيانات هذه."
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model,name:ab_crm_whatsapp_workspace.model_ab_crm_chatter_api
+msgid "Sales Chatter Login API"
+msgstr "واجهة تسجيل دخول محادثات المبيعات"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__status
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__status
+msgid "Status"
+msgstr "الحالة"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_template__template_uid
+msgid "Template Uid"
+msgstr "معرّف القالب"
+
+#. module: ab_crm_whatsapp_workspace
+#. odoo-python
+#: code:addons/ab_crm_whatsapp_workspace/models/storage.py:0
+#: model:ir.model.constraint,message:ab_crm_whatsapp_workspace.constraint_ab_crm_whatsapp_template_uniq_template_uid
+msgid "Template id must be unique."
+msgstr "يجب أن يكون معرّف القالب فريدًا."
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__text_content
+msgid "Text Content"
+msgstr "محتوى النص"
+
+#. module: ab_crm_whatsapp_workspace
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_history__wa_id
+#: model:ir.model.fields,field_description:ab_crm_whatsapp_workspace.field_ab_crm_whatsapp_profile__wa_id
+msgid "Wa"
+msgstr "معرّف واتساب"
+
+#. module: ab_crm_whatsapp_workspace
+#. odoo-python
+#: code:addons/ab_crm_whatsapp_workspace/models/storage.py:0
+#: model:ir.model.constraint,message:ab_crm_whatsapp_workspace.constraint_ab_crm_whatsapp_profile_uniq_wa_id
+msgid "WhatsApp number must be unique."
+msgstr "يجب أن يكون رقم واتساب فريدًا."

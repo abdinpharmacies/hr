@@ -1,15 +1,30 @@
-# WhatsApp Sales Chatter companion
+# WhatsApp Sales Chatter
 
-The [current callcenter runbook](../docs/omnichannel-callcenter-runbook.md) covers setup, reviewed customer linking, history import, PostgreSQL recovery and staged activation. Fresh verification is recorded in [the validation report](../docs/omnichannel-callcenter-validation.md).
+This addon depends on CRM messaging, CRM WhatsApp, Sales Chatter and HR. It has no
+runtime, asset, controller or transitive manifest dependency on `ab_whatsapp_api`.
 
-Install explicitly from the callcenter checkout. This addon preserves `ab_whatsapp_api` source and canonical models. Supported inheritance closes both legacy webhook methods and public ORM ingestion. Every dashboard send queues through a configured migrated account or fails; no account falls back to direct sending.
+CRM owns `ab_crm_whatsapp_history`, `ab_crm_whatsapp_profile`,
+`ab_crm_whatsapp_template` and the private `ab_crm_whatsapp_service` helpers.
+Profiles describe channel identities; `ab_crm_contacts` remains the person model.
+Messages continue through the signed gateway and durable CRM queue. Existing
+session, account, template, replay, history immutability and media controls apply.
+The old WhatsApp dashboard, webhook and public service API are neither extended
+nor used. If the legacy addon is separately installed, its routes and behavior
+belong to that addon; CRM does not disable them or uninstall it.
 
-The preparation method creates disabled `wa-callcenter` using Telegram's current intake/company and an inactive dedicated service identity. Gateway and host target Graph v26.0, with masked consistency checks and no version fallback. Runtime/provider activation is separate from installation.
+Template inventory uses the existing Odoo configuration keys `whatsapp_token`,
+`whatsapp_phone_number_id`, `whatsapp_business_account_id` and
+`whatsapp_api_version` (validated value `v26.0`). These keys do not require the old
+addon. Provider activation and credentials remain separate from installation.
 
-History linking is bounded and resumable, reporting linked, skipped and conflicting IDs. Imports are historical/unverified, retain original timestamps/source references and create no fresh alerts, read evidence, reply eligibility or sends. Administrators retain access to unmapped canonical history; staff see only authorized mapped records.
+Existing installations must run the explicit isolation migration before upgrading
+to `19.0.3.0.0`. It copies CRM-linked history and its channel profiles, plus templates
+referenced by CRM accounts/messages, preserving IDs. Legacy source records remain
+in their original tables. See [migration instructions](../tools/crm_whatsapp_isolation/README.md).
+Fresh installations need no migration and do not install the legacy addon.
 
-Chatter groups customer streams while preserving each conversation's drafts, attachments, replies, unread state and destination. Authorized orders span those streams and retain their original conversation/revision. Explicit manager preview/confirm linking records manual review without asserting phone verification.
-
-Approved templates queue outside the service window. Text replies require authenticated fresh inbound evidence and are checked again at dispatch. Outgoing media/reactions require the default-off validation control; inbound media/context/contact expansions and opaque identity support remain pilot gates. Unknown outcomes are reviewed without automatic resend. Telegram retains acceptance-only status semantics.
-
-Production packages exclude tests, test assets, caches and secrets. Installation, live backfill, linking, tunnel configuration, reception and pilot sending were not performed by this source preparation.
+CRM history linking remains bounded and resumable. Historical imports do not
+create fresh inbound evidence or send messages. Approved templates queue outside
+the service window; ordinary replies require authenticated fresh inbound evidence.
+Media/reactions retain their validation controls. Production addon packages exclude
+validation scripts, test fixtures and caches.

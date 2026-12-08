@@ -116,7 +116,7 @@ class MessagingAPI(models.AbstractModel):
             raise UserError(_('Signed WhatsApp reception is disabled.'))
         if account.provider == 'whatsapp' and isinstance(event, dict):
             history = (
-                self.env['ab.whatsapp.message']
+                self.env['ab_crm_whatsapp_history']
                 .sudo()
                 .search(
                     [
@@ -171,7 +171,7 @@ class MessagingAPI(models.AbstractModel):
         ], limit=2)
         if operations:
             return ('operation' if len(operations) == 1 else 'ambiguous'), operations
-        history = self.env['ab.whatsapp.message'].sudo().search([
+        history = self.env['ab_crm_whatsapp_history'].sudo().search([
             ('phone_number_id', '=', account.provider_account),
             ('meta_message_id', '=', reference), ('wa_id', '=', destination),
             ('direction', '=', 'outgoing'),
@@ -244,7 +244,7 @@ class MessagingAPI(models.AbstractModel):
 
             with bridge_mutation():
                 canonical = (
-                    self.env['ab.whatsapp.service']
+                    self.env['ab_crm_whatsapp_service']
                     .sudo()
                     ._create_message(
                         direction='incoming',

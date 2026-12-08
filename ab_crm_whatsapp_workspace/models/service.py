@@ -1,22 +1,29 @@
-import base64
-import binascii
+import re
+from typing import Any
 
-from odoo import api, models, _
+import requests
+
+from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
+from odoo.tools import config
+
+from .common import _BRIDGE
 
 
-from .common import _DASHBOARD, _BRIDGE
+class Service(models.AbstractModel):
+    _name = 'ab_crm_whatsapp_service'
+    _description = 'CRM WhatsApp Service'
 
-
-class Service(models.Model):
-    _inherit = 'ab.whatsapp.service'
+    _TEMPLATE_PLACEHOLDER_REGEX = re.compile(r"\{\{\d+\}\}")
 
     def _settings(self):
-        values = super()._settings()
         version = self._config_value('whatsapp_api_version', 'v26.0')
         if version != 'v26.0':
             raise UserError(_('WhatsApp requires the validated Graph API version v26.0.'))
-        return dict(values, api_version=version)
+        return {'token': self._config_value('whatsapp_token'),
+                'default_phone_number_id': self._config_value('whatsapp_phone_number_id'),
+                'waba_id': self._config_value('whatsapp_business_account_id'),
+                'api_version': version}
 
     def _normalize_wa_id(self, value):
         if _BRIDGE.get() and isinstance(value, str) and 1 <= len(value) <= 256 and value.isascii() and all(33 <= ord(char) <= 126 for char in value):
@@ -26,337 +33,229 @@ class Service(models.Model):
         return value
 
     def _validate_phone_number_id(self, phone_number_id, recipient_wa_id=None):
-        self._normalize_wa_id(phone_number_id)
-        return super()._validate_phone_number_id(phone_number_id, recipient_wa_id)
+        normalized = self._normalize_wa_id(phone_number_id)
+        if recipient_wa_id and normalized == self._normalize_wa_id(recipient_wa_id):
+            raise UserError(_('Phone Number ID is incorrect. Use Meta Phone Number ID (sender object id), not recipient number.'))
+        return normalized
 
-    def _post_graph_json(self, url, payload, headers):
-        if url.rstrip('/').endswith('/messages'):
-            raise AccessError(_('Use the durable gateway for WhatsApp sending.'))
-        return super()._post_graph_json(url, payload, headers)
+    @api.model
+    def _config_value(self, key: str, default: str = "") -> str:
+        return (config.get(key, default) or "").strip()
 
-    def _queue_account(self, to, phone_number_id):
-        self._ensure_system_access()
-        destination = self._normalize_wa_id(to)
-        contact = (
-            self.env['ab.whatsapp.contact']
-            .sudo()
-            .search([('wa_id', '=', destination)], limit=1)
-        )
-        phone = (
-            phone_number_id
-            or contact.preferred_phone_number_id
-            or self._settings()['default_phone_number_id']
-        )
-        if not phone:
-            if (
-                self.env['ab_crm_messaging_account']
-                .sudo()
-                .with_context(active_test=False)
-                .search_count([('whatsapp_migrated', '=', True)])
-            ):
-                raise UserError(_('Select an explicit WhatsApp sender account.'))
-            phone = self._resolve_sender_phone_number_id(destination, phone_number_id)
-        phone = self._validate_phone_number_id(phone, destination)
-        account = (
-            self.env['ab_crm_messaging_account']
-            .sudo()
-            .with_context(active_test=False)
-            .search(
-                [
-                    ('provider', '=', 'whatsapp'),
-                    ('provider_account', '=', phone),
-                    ('whatsapp_migrated', '=', True),
-                ],
-                limit=1,
+
+    @api.model
+    def _require_token(self) -> str:
+        token = self._settings()["token"]
+        if not token:
+            raise UserError(
+                _(
+                    "Missing whatsapp_token in Odoo config. "
+                    "Set it in odoo.conf and restart Odoo."
+                )
             )
-        )
-        if account:
-            account = account.with_env(self.env)
-            account._authorize('read')
-            if not destination or not destination.isascii():
-                raise UserError(_('Recipient WhatsApp number is required.'))
-        if not account:
-            raise UserError(_('Configure WhatsApp queue ownership before sending.'))
-        return account, destination
+        return token
 
-    def _queue_message(
-        self,
-        account,
-        destination,
-        body='',
-        attachment=None,
-        reply_reference=None,
-        reaction=None,
-        template_id=None,
-        parameters=None,
-        contact_name=None,
-    ):
-        account._authorize('read')
-        account.lock_for_update()
-        if contact_name:
-            self._find_or_create_contact(
-                wa_id=destination,
-                name=contact_name,
-                preferred_phone_number_id=account.provider_account,
-            )
-        conversation = account._whatsapp_conversation(destination)
-        flag = _DASHBOARD.set(True)
+
+    @api.model
+    def _graph_headers(self, token: str) -> dict[str, str]:
+        return {"Authorization": f"Bearer {token}"}
+
+
+    @api.model
+    def _extract_graph_error(self, response: requests.Response) -> str:
         try:
-            if template_id:
-                message_id = conversation.action_whatsapp_template(
-                    template_id, parameters
-                )
-            else:
-                reply = (
-                    conversation._whatsapp_reference(
-                        reply_reference, reaction=bool(reaction)
-                    )
-                    if reply_reference
-                    else self.env['ab_crm_message']
-                )
-                message_id = conversation.action_reply(
-                    body,
-                    attachments=[attachment] if attachment else [],
-                    reply_id=reply.id,
-                    reaction=reaction,
-                )
-        finally:
-            _DASHBOARD.reset(flag)
-        history = self.env['ab.whatsapp.message'].search(
-            [('crm_message_id', '=', message_id)], limit=1
-        )
-        return {
-            'ok': True,
-            'message': self._serialize_message(history),
-            'response': {'queued': True},
-        }
+            payload = response.json()
+        except Exception:
+            payload = {"error": {"message": response.text}}
+        message = (payload.get("error") or {}).get("message") or "Unknown Meta API error"
+        return f"HTTP {response.status_code}: {message}"
+
 
     @api.model
-    def api_send_text(
+    def _get_graph_json(
         self,
-        to,
-        message,
-        contact_name=None,
-        phone_number_id=None,
-        reply_to_meta_message_id=None,
-    ):
-        account, destination = self._queue_account(to, phone_number_id)
-        if not account:
-            return super().api_send_text(
-                to, message, contact_name, phone_number_id, reply_to_meta_message_id
-            )
-        return self._queue_message(
-            account,
-            destination,
-            body=message,
-            reply_reference=reply_to_meta_message_id,
-            contact_name=contact_name,
-        )
-
-    @api.model
-    def api_send_template(
-        self,
-        to,
-        template_id,
-        contact_name=None,
-        phone_number_id=None,
-        template_params=None,
-    ):
-        account, destination = self._queue_account(to, phone_number_id)
-        if not account:
-            return super().api_send_template(
-                to, template_id, contact_name, phone_number_id, template_params
-            )
-        return self._queue_message(
-            account,
-            destination,
-            template_id=template_id,
-            parameters=template_params,
-            contact_name=contact_name,
-        )
-
-    @api.model
-    def api_send_media_base64(
-        self,
-        to,
-        filename,
-        content_type,
-        data_base64,
-        caption=None,
-        contact_name=None,
-        phone_number_id=None,
-        reply_to_meta_message_id=None,
-    ):
-        account, destination = self._queue_account(to, phone_number_id)
-        if not account:
-            return super().api_send_media_base64(
-                to,
-                filename,
-                content_type,
-                data_base64,
-                caption,
-                contact_name,
-                phone_number_id,
-                reply_to_meta_message_id,
-            )
-        if not isinstance(data_base64, str) or len(data_base64) > 28 * 1024 * 1024:
-            raise UserError(_('Invalid media content or size.'))
+        url: str,
+        headers: dict[str, str],
+        params: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         try:
-            raw = base64.b64decode(data_base64, validate=True)
-        except (ValueError, binascii.Error):
-            raise UserError(_('Invalid media content or size.')) from None
-        attachment = {
-            'kind': self._infer_message_type(content_type),
-            'name': filename,
-            'mimetype': content_type,
-            'size': len(raw),
-            'data': data_base64,
-        }
-        return self._queue_message(
-            account,
-            destination,
-            body=caption or '',
-            attachment=attachment,
-            contact_name=contact_name,
-            reply_reference=reply_to_meta_message_id,
-        )
+            response = requests.get(
+                url,
+                params=params,
+                headers=headers,
+                timeout=30,
+            )
+        except requests.RequestException as exc:
+            raise UserError(_("Network error while calling Meta API: %s") % exc) from exc
+
+        if not response.ok:
+            raise UserError(self._extract_graph_error(response))
+        return response.json()
+
 
     @api.model
-    def api_send_reaction(
-        self, to, message_meta_id, emoji, contact_name=None, phone_number_id=None
+    def _preview_for_message(self, message_type: str, text_content: str | None) -> str:
+        if message_type == "reaction":
+            emoji = (text_content or "").strip()
+            return f"[reaction] {emoji}" if emoji else "[reaction]"
+        if message_type == "deleted":
+            return "[deleted]"
+        if text_content:
+            return text_content[:120]
+        return f"[{message_type}]"
+
+
+    @api.model
+    def _template_body_preview(self, components: list[dict[str, Any]] | None) -> str:
+        for component in components or []:
+            if (component.get("type") or "").upper() != "BODY":
+                continue
+            text = (component.get("text") or "").strip()
+            if text:
+                return text
+        return ""
+
+
+    @api.model
+    def _template_has_placeholders(self, components: list[dict[str, Any]] | None) -> bool:
+        for component in components or []:
+            text = component.get("text")
+            if isinstance(text, str) and self._TEMPLATE_PLACEHOLDER_REGEX.search(text):
+                return True
+            example = component.get("example")
+            if isinstance(example, dict):
+                for value in example.values():
+                    if isinstance(value, str) and self._TEMPLATE_PLACEHOLDER_REGEX.search(value):
+                        return True
+                    if isinstance(value, list):
+                        for row in value:
+                            if isinstance(row, str) and self._TEMPLATE_PLACEHOLDER_REGEX.search(row):
+                                return True
+                            if isinstance(row, list):
+                                for item in row:
+                                    if isinstance(item, str) and self._TEMPLATE_PLACEHOLDER_REGEX.search(item):
+                                        return True
+        return False
+
+
+    @api.model
+    def _template_placeholder_indexes(self, body_text: str) -> list[int]:
+        indexes = {int(item) for item in re.findall(r"\{\{(\d+)\}\}", body_text or "")}
+        return sorted(indexes)
+
+
+    @api.model
+    def _template_required_placeholder_indexes(self, template) -> list[int]:
+        components = template.components_payload
+        if isinstance(components, list):
+            for component in components:
+                if (component.get("type") or "").upper() != "BODY":
+                    continue
+                text = component.get("text")
+                if isinstance(text, str):
+                    indexes = self._template_placeholder_indexes(text)
+                    if indexes:
+                        return indexes
+        return self._template_placeholder_indexes(template.body_preview or "")
+
+
+    @api.model
+    def _touch_contact_message_meta(self, contact, preview: str, at_datetime):
+        contact.sudo().write(
+            {
+                "last_message_at": at_datetime,
+                "last_message_preview": preview,
+            }
+        )
+
+
+    @api.model
+    def _find_or_create_contact(
+        self,
+        wa_id: str,
+        name: str | None = None,
+        preferred_phone_number_id: str | None = None,
     ):
-        account, destination = self._queue_account(to, phone_number_id)
-        if not account:
-            return super().api_send_reaction(
-                to, message_meta_id, emoji, contact_name, phone_number_id
-            )
-        return self._queue_message(
-            account,
-            destination,
-            reaction=emoji,
-            reply_reference=message_meta_id,
-            contact_name=contact_name,
+        Contact = self.env["ab_crm_whatsapp_profile"].sudo()
+        contact = Contact.search([("wa_id", "=", wa_id)], limit=1)
+
+        vals: dict[str, Any] = {}
+        clean_name = (name or "").strip()
+        clean_phone_number_id = (preferred_phone_number_id or "").strip()
+
+        if clean_name:
+            vals["name"] = clean_name
+        if clean_phone_number_id:
+            vals["preferred_phone_number_id"] = clean_phone_number_id
+
+        if contact:
+            if vals:
+                contact.write(vals)
+            return contact
+
+        return Contact.create(
+            {
+                "wa_id": wa_id,
+                **vals,
+            }
         )
 
-    def _serialize_message(self, message):
-        result = super()._serialize_message(message)
-        result['integrated'] = bool(message.crm_account_id)
-        if message.crm_account_id and message.crm_message_id.media_ids:
-            result['media_id'] = message.media_id or 'crm-' + str(message.id)
-        return result
 
     @api.model
-    def api_list_conversation(self, wa_id, limit=300):
-        self._ensure_system_access()
-        messages = self.env['ab.whatsapp.message'].search(
-            [
-                ('wa_id', '=', self._normalize_wa_id(wa_id)),
-                ('crm_account_id', '!=', False),
-            ],
-            limit=max(1, min(int(limit or 300), 1000)),
-            order='id desc',
-        )
-        return [self._serialize_message(m) for m in reversed(messages)]
+    def _create_message(
+        self,
+        direction: str,
+        wa_id: str,
+        message_type: str,
+        phone_number_id: str | None = None,
+        text_content: str | None = None,
+        media_id: str | None = None,
+        media_mime_type: str | None = None,
+        media_filename: str | None = None,
+        status: str | None = None,
+        meta_message_id: str | None = None,
+        reply_to_meta_message_id: str | None = None,
+        reaction_target_meta_message_id: str | None = None,
+        is_deleted: bool = False,
+        edited_from_text: str | None = None,
+        edited_at=None,
+        raw_payload: dict[str, Any] | list[Any] | None = None,
+        contact_name: str | None = None,
+    ):
+        if not _BRIDGE.get():
+            raise AccessError(_("Use the durable gateway for WhatsApp sending."))
+        normalized_wa_id = self._normalize_wa_id(wa_id)
+        if not normalized_wa_id:
+            raise UserError(_("Contact WhatsApp number is missing."))
 
-    @api.model
-    def api_upsert_contact(self, wa_id, name=None, preferred_phone_number_id=None):
-        self._queue_account(wa_id, preferred_phone_number_id)
-        return super().api_upsert_contact(wa_id, name, preferred_phone_number_id)
-
-    @api.model
-    def api_list_templates(self):
-        self._ensure_system_access()
-        accounts = self.env['ab_crm_messaging_account'].search(
-            [('provider', '=', 'whatsapp'), ('whatsapp_migrated', '=', True)]
+        normalized_phone_number_id = (phone_number_id or "").strip() or None
+        contact = self._find_or_create_contact(
+            wa_id=normalized_wa_id,
+            name=contact_name,
+            preferred_phone_number_id=normalized_phone_number_id,
         )
-        if accounts:
-            return [
-                self._serialize_template(template)
-                for account in accounts
-                for template in account._available_whatsapp_templates()
-            ]
-        return super().api_list_templates()
 
-    def _serialize_contact(self, contact, latest_message=None):
-        if latest_message is None:
-            latest_message = self.env['ab.whatsapp.message'].search(
-                [('contact_id', '=', contact.id)], order='id desc', limit=1
-            )
-        result = super()._serialize_contact(contact, latest_message)
-        account = self.env['ab_crm_messaging_account'].search(
-            [
-                ('provider', '=', 'whatsapp'),
-                ('whatsapp_migrated', '=', True),
-                ('provider_account', '=', contact.preferred_phone_number_id),
-            ],
-            limit=1,
+        message = self.env["ab_crm_whatsapp_history"].sudo().create(
+            {
+                "direction": direction,
+                "contact_id": contact.id,
+                "phone_number_id": normalized_phone_number_id,
+                "message_type": message_type or "text",
+                "text_content": text_content,
+                "media_id": media_id,
+                "media_mime_type": (media_mime_type or "").strip() or None,
+                "media_filename": (media_filename or "").strip() or None,
+                "status": (status or "").strip().lower() or None,
+                "meta_message_id": (meta_message_id or "").strip() or None,
+                "reply_to_meta_message_id": (reply_to_meta_message_id or "").strip() or None,
+                "reaction_target_meta_message_id": (reaction_target_meta_message_id or "").strip() or None,
+                "is_deleted": bool(is_deleted),
+                "edited_from_text": edited_from_text,
+                "edited_at": edited_at,
+                "raw_payload": raw_payload or {},
+            }
         )
-        result['integrated'] = bool(account or latest_message.crm_account_id)
-        return result
 
-    @api.model
-    def api_list_contacts(self, limit=300):
-        self._ensure_system_access()
-        messages = self.env['ab.whatsapp.message'].search(
-            [('crm_account_id', '!=', False)], order='id desc', limit=5000
-        )
-        latest = {}
-        for message in messages:
-            latest.setdefault(message.contact_id.id, message)
-        accounts = self.env['ab_crm_messaging_account'].search(
-            [('provider', '=', 'whatsapp'), ('whatsapp_migrated', '=', True)]
-        )
-        contacts = (
-            self.env['ab.whatsapp.contact']
-            .sudo()
-            .search(
-                [
-                    '|',
-                    ('id', 'in', list(latest)),
-                    (
-                        'preferred_phone_number_id',
-                        'in',
-                        accounts.mapped('provider_account'),
-                    ),
-                ],
-                order='last_message_at desc, id desc',
-                limit=max(1, min(int(limit or 300), 1000)),
-            )
-        )
-        return [
-            self._serialize_contact(
-                contact, latest.get(contact.id, self.env['ab.whatsapp.message'])
-            )
-            for contact in contacts
-        ]
-
-    @api.model
-    def api_mark_incoming_read(self, wa_id, limit=100):
-        self._ensure_system_access()
-        if (
-            self.env['ab.whatsapp.message']
-            .sudo()
-            .search_count(
-                [
-                    ('wa_id', '=', self._normalize_wa_id(wa_id)),
-                    ('crm_account_id', '!=', False),
-                ]
-            )
-        ):
-            return {'ok': True, 'updated': 0}
-        return super().api_mark_incoming_read(wa_id, limit)
-
-    def process_webhook_payload(self, payload):
-        raise AccessError(_('Use the signed gateway webhook for WhatsApp reception.'))
-
-    def get_message_media_content(self, message_id):
-        self._ensure_system_access()
-        message = (
-            self.env['ab.whatsapp.message'].with_user(self.env.user).browse(message_id)
-        )
-        message.check_access('read')
-        if message.crm_account_id:
-            media = message.crm_message_id.media_ids[:1]
-            if media and media.state == 'ready':
-                return base64.b64decode(media.data), media.mimetype, media.name
-        return super().get_message_media_content(message_id)
+        preview = self._preview_for_message(message.message_type, message.text_content)
+        self._touch_contact_message_meta(contact, preview, message.create_date)
+        return message

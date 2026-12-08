@@ -4,7 +4,7 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
 
 
-from .common import _BRIDGE, _DASHBOARD, bridge_mutation
+from .common import _BRIDGE, bridge_mutation
 from .media import validate_whatsapp_attachment
 
 
@@ -45,28 +45,12 @@ class Conversation(models.Model):
             newest.setdefault((reaction.reply_reference, reaction.direction), reaction.id)
         return reactions.browse(list(newest.values()))
 
-    def _owned(self):
-        if _DASHBOARD.get() and self.channel_id.provider == 'whatsapp':
-            self._authorize()
-            self.messaging_account_id._authorize('read')
-            self.messaging_account_id.lock_for_update()
-            self.lock_for_update()
-            return None, self.env['ab_store']
-        return super()._owned()
-
-    def _log_workspace_action(self, action, message_id=False):
-        if _DASHBOARD.get() and self.channel_id.provider == 'whatsapp':
-            self._authorize()
-            return
-        return super()._log_workspace_action(action, message_id=message_id)
-
     def _reply_eligibility(self):
         if self.channel_id.provider != 'whatsapp':
             return super()._reply_eligibility()
         try:
             self._authorize()
-            if not _DASHBOARD.get():
-                self._workspace_scope()
+            self._workspace_scope()
             account = self.messaging_account_id
             if not account:
                 raise UserError(
@@ -177,7 +161,7 @@ class Conversation(models.Model):
     def _workspace_serialize_messages(self, messages, send_code, send_reason):
         result = super()._workspace_serialize_messages(messages, send_code, send_reason)
         if self.channel_id.provider == 'whatsapp':
-            history = self.env['ab.whatsapp.message'].search([('crm_message_id', 'in', messages.ids)])
+            history = self.env['ab_crm_whatsapp_history'].search([('crm_message_id', 'in', messages.ids)])
             timestamps = {record.crm_message_id.id: record.crm_timestamp for record in history}
             projected = {message.id: message for message in messages}
             for row in result:
@@ -195,7 +179,7 @@ class Conversation(models.Model):
             raise UserError(
                 reason or _('WhatsApp queue sending is disabled for this account.')
             )
-        service = self.env['ab.whatsapp.service']
+        service = self.env['ab_crm_whatsapp_service']
         return [
             {
                 'id': t.id,
