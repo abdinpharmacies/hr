@@ -1,0 +1,8 @@
+<odoo>
+    <record id="company_a" model="res.company"><field name="name">Monitoring QA A</field></record>
+    <record id="company_b" model="res.company"><field name="name">Monitoring QA B</field></record>
+    <record id="admin_a" model="res.users"><field name="name">Monitoring QA Admin A</field><field name="login">monitor_qa_admin_a</field><field name="password">monitor_qa_test_only</field><field name="company_id" ref="company_a"/><field name="company_ids" eval="[(6, 0, [ref('company_a')])]"/><field name="group_ids" eval="[(6, 0, [ref('base.group_system')])]"/><field name="tz">Africa/Cairo</field></record>
+    <record id="admin_b" model="res.users"><field name="name">Monitoring QA Admin B</field><field name="login">monitor_qa_admin_b</field><field name="company_id" ref="company_b"/><field name="company_ids" eval="[(6, 0, [ref('company_b')])]"/><field name="group_ids" eval="[(6, 0, [ref('base.group_system')])]"/></record>
+    <record id="user_a" model="res.users"><field name="name">Monitoring QA User</field><field name="login">monitor_qa_user</field><field name="password">monitor_qa_test_only</field><field name="company_id" ref="company_a"/><field name="company_ids" eval="[(6, 0, [ref('company_a')])]"/><field name="group_ids" eval="[(6, 0, [ref('base.group_user')])]"/></record>
+    <record id="portal_a" model="res.users"><field name="name">Monitoring QA Portal</field><field name="login">monitor_qa_portal</field><field name="password">monitor_qa_test_only</field><field name="company_id" ref="company_a"/><field name="company_ids" eval="[(6, 0, [ref('company_a')])]"/><field name="group_ids" eval="[(6, 0, [ref('base.group_portal')])]"/></record>
+</odoo>
