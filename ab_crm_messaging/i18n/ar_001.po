@@ -234,7 +234,7 @@ msgstr "أوقف عامل البوابة السابق قبل تفعيل المر
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_chatter_api__display_name
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_chatter_session__display_name
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_chatter_telegram_setup__display_name
-#: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_customer__display_name
+#: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_contacts__display_name
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_identity__display_name
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_messaging_operation__display_name
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_saved_reply__display_name
@@ -312,7 +312,7 @@ msgstr "السجل"
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_chatter_api__id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_chatter_session__id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_chatter_telegram_setup__id
-#: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_customer__id
+#: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_contacts__id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_identity__id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_messaging_operation__id
 #: model:ir.model.fields,field_description:ab_crm_sales_workspace.field_ab_crm_saved_reply__id
@@ -964,6 +964,7 @@ msgstr "سجل تعديلات مزود الخدمة"
 #: code:addons/ab_crm_messaging/models/edits.py:0
 msgid "Message delivery evidence is managed by the gateway."
 msgstr "تدير البوابة بيانات تسليم الرسائل."
+
 #. module: ab_crm_messaging
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_message__historical
 msgid "Historical Unverified Import"
@@ -1238,26 +1239,27 @@ msgstr "إغلاق"
 #: model_terms:ir.ui.view,arch_db:ab_crm_messaging.view_account_form
 msgid "https://channel.example.com"
 msgstr "https://channel.example.com"
+
 #. module: ab_crm_messaging
 #: model:ir.ui.menu,name:ab_crm_messaging.menu_channel_list
 msgid "Channel list"
 msgstr "قائمة القنوات"
 
 #. module: ab_crm_messaging
-#: code:addons/ab_crm_messaging/models/messaging.py:0
 #. odoo-python
+#: code:addons/ab_crm_messaging/models/messaging.py:0
 msgid "Account and channel must have the same provider."
 msgstr "يجب أن يستخدم الحساب والقناة مزود الخدمة نفسه."
 
 #. module: ab_crm_messaging
-#: code:addons/ab_crm_messaging/models/messaging.py:0
 #. odoo-python
+#: code:addons/ab_crm_messaging/models/messaging.py:0
 msgid "Assign an authorized messaging service user."
 msgstr "عيّن مستخدم خدمة مراسلة مخولاً."
 
 #. module: ab_crm_messaging
-#: code:addons/ab_crm_messaging/models/messaging.py:0
 #. odoo-python
+#: code:addons/ab_crm_messaging/models/messaging.py:0
 msgid "The message must use the selected source account."
 msgstr "يجب أن تستخدم الرسالة حساب المصدر المحدد."
 

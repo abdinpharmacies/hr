@@ -41,7 +41,7 @@
   </record>
   <record id="service_deny_customer" model="ir.rule">
     <field name="name">Messaging service: no direct CRM access</field>
-    <field name="model_id" ref="ab_crm_core.model_ab_crm_customer"/>
+    <field name="model_id" ref="ab_crm_core.model_ab_crm_contacts"/>
     <field name="domain_force">[('id', '=', False)] if user.has_group('ab_crm_messaging.group_service') else []</field>
   </record>
   <record id="service_deny_identity" model="ir.rule">

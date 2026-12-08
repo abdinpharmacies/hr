@@ -131,8 +131,8 @@
       </field>
     </field>
   </record>
-  <menuitem id="menu_channel_list" name="Channel list" parent="ab_crm_core.menu_ab_crm_channel" action="ab_crm_core.action_ab_crm_channel" sequence="10" groups="ab_crm_core.group_user"/>
-  <menuitem id="menu_accounts" name="Messaging Accounts" parent="ab_crm_core.menu_ab_crm_channel" action="action_accounts" sequence="30" groups="ab_crm_core.group_manager"/>
+  <menuitem id="menu_channel_list" active="0" name="Channel list" parent="ab_crm_core.menu_ab_crm_channel" action="ab_crm_core.action_ab_crm_channel" sequence="10" groups="ab_crm_core.group_user"/>
+  <menuitem id="menu_accounts" name="Messaging Accounts" parent="ab_crm_core.menu_configuration" action="action_accounts" sequence="20" groups="ab_crm_core.group_manager"/>
   <menuitem id="menu_operations" name="Messaging Delivery" parent="ab_crm_core.menu_ab_crm_conversation" action="action_operations" sequence="40" groups="ab_crm_core.group_manager,base.group_system"/>
   <record id="view_service_key_setup" model="ir.ui.view">
     <field name="name">crm.service.key.setup</field>
