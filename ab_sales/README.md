@@ -54,3 +54,23 @@ Sales Stock API Poster for that store binds the identity. No separate
 enrollment switch is needed. Central never clears or replaces an existing
 binding automatically. Reconcile open Sales, Transfer, and Cashier
 operations before reviewing a replacement disk or switching identity modes.
+
+## Branch record identity and extra fields
+
+On received invoices and invoice lines, `(db_serial, res_id)` identifies the
+original Branch record within each model. `id` remains the Central record ID.
+The authenticated replica provides `db_serial`; the existing wire keys
+`document` and `line` carry the Branch record IDs. Returns keep their existing
+source fields and retry keys.
+
+Each invoice includes its lines in the same event. Central creates them in
+the same transaction and sets `header_id` to the Central invoice. Unknown
+header and line keys (including keys inside a `json_metadata` object) are
+retained without applying them. Keep already queued event payloads unchanged.
+
+In **Branch Invoices**, an administrator can select records and use **Remap
+Sales Metadata**. It looks for compatible stored fields with the same technical
+name, including on the selected invoices' lines. It leaves conflicts, core
+workflow fields and incompatible values in metadata. A new many2one field can
+use `{"xml_id": "module.record"}` if Central can resolve the reference in the
+record's scope. Raw Branch IDs and x2many values are not remapped.

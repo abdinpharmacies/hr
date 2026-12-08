@@ -5934,3 +5934,53 @@ msgstr "رفض %(employee)s استلام المشتريات في %(store)s. ال
 #: model:ir.model.fields,field_description:ab_sales.field_ab_purchase_header__receipt_return_count
 msgid "Receipt Returns to Main"
 msgstr "عدد مرات إعادة الإيصال إلى المخزون الرئيسي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__db_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__db_serial
+msgid "Branch Database Serial"
+msgstr "الرقم التسلسلي لقاعدة بيانات الفرع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__res_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__res_id
+msgid "Branch Record ID"
+msgstr "معرّف سجل الفرع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__json_metadata
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__json_metadata
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_metadata__json_metadata
+msgid "JSON Metadata"
+msgstr "بيانات JSON الإضافية"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/sales_metadata.py:0
+#: model:ir.actions.server,name:ab_sales.ab_sales_header_remap_metadata
+msgid "Remap Sales Metadata"
+msgstr "إعادة تعيين بيانات المبيعات الإضافية"
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_header_branch_record_unique
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_line_branch_record_unique
+msgid "Duplicate branch record."
+msgstr "سجل الفرع مكرر."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/sales_metadata.py:0
+msgid "Only system administrators can remap sales metadata."
+msgstr "يمكن لمسؤولي النظام فقط إعادة تعيين بيانات المبيعات الإضافية."
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_metadata
+msgid "Received sales metadata"
+msgstr "بيانات المبيعات الإضافية المستلمة"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/sales_metadata.py:0
+#, python-format
+msgid "Records updated: %s"
+msgstr "السجلات المحدّثة: %s"

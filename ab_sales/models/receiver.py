@@ -8,6 +8,18 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 
 from .received_documents import _RECEIVING
+from .sales_metadata import sales_metadata
+
+_STOCK_EVENT_FIELDS = {'token', 'store', 'kind', 'document', 'occurred_at', 'amount', 'lines', 'parent'}
+_STOCK_VERSION_FIELDS = {'stock_epoch', 'stock_sequence', 'stock_date'}
+_STOCK_LINE_FIELDS = {'line', 'product', 'unit', 'factor', 'qty', 'price', 'original_line', 'batches'}
+
+
+def _sale_metadata(payload, mapped):
+    try:
+        return sales_metadata(payload, mapped)
+    except ValueError:
+        raise _invalid() from None
 
 _HARDWARE_PREFIX = 'hdd:'
 _HARDWARE_PLACEHOLDERS = {
@@ -453,9 +465,11 @@ class SalesReceiver(models.Model):
     @api.model
     def _post_stock_transaction(self, serial, origin, event, kind):
         replica, stores = self._scope(serial, origin, write=True)
-        base = {'token', 'store', 'kind', 'document', 'occurred_at', 'amount', 'lines', 'parent'}
-        if not isinstance(event, dict) or set(event) not in (
-                base, base | {'stock_epoch', 'stock_sequence', 'stock_date'}):
+        if not isinstance(event, dict) or not _STOCK_EVENT_FIELDS <= event.keys():
+            raise _invalid()
+        version_fields = _STOCK_VERSION_FIELDS & event.keys()
+        if (version_fields and version_fields != _STOCK_VERSION_FIELDS
+                or kind != 'sale' and event.keys() != _STOCK_EVENT_FIELDS | version_fields):
             raise _invalid()
         store = stores.filtered(lambda record: record.code == event['store'])
         if len(store) != 1:
@@ -492,7 +506,8 @@ class SalesReceiver(models.Model):
                 raise _invalid()
             model = 'ab_sales_return_header' if kind == 'refund' else 'ab_sales_header'
             original = self.env[model].sudo().search([('receipt_id', '=', parent.id), ('store_id', '=', store.id)])
-            if not original or (kind != 'return' and original.source_document != event['document']):
+            if not original or (kind != 'return'
+                                and original['source_document' if kind == 'refund' else 'res_id'] != event['document']):
                 raise _invalid()
         elif event['parent']:
             raise _invalid()
@@ -545,7 +560,7 @@ class SalesReceiver(models.Model):
                 unit_price = _number(source.price) / _number(source.basis_unit_factor, True)
                 code = source.product_id.code
                 highest_prices[code] = max(highest_prices.get(code, unit_price), unit_price)
-        original_lines = {line.source_line: line for line in original.line_ids} if original else {}
+        original_lines = {line.res_id: line for line in original.line_ids} if original else {}
         if original:
             previous = self.env['ab_sales_return_header'].sudo().search([('sale_id', '=', original.id)])
             if round(sum(previous.mapped('amount')) + amount, 4) > round(original.amount, 4):
@@ -563,8 +578,8 @@ class SalesReceiver(models.Model):
                 issued[key] = issued.get(key, 0) - qty
         commands, allocations, seen = [], {}, set()
         for row in lines:
-            if not isinstance(row, dict) or set(row) != {
-                    'line', 'product', 'unit', 'factor', 'qty', 'price', 'original_line', 'batches'}:
+            if (not isinstance(row, dict) or not _STOCK_LINE_FIELDS <= row.keys()
+                    or original and row.keys() != _STOCK_LINE_FIELDS):
                 raise _invalid()
             number = row['line']
             if (type(number) is not int or not 0 < number < 2**31 or number in seen
@@ -626,23 +641,26 @@ class SalesReceiver(models.Model):
                                   and abs(Decimal(str(value.factor)) - factor) <= Decimal('0.000001'))
             if not local_owner and len(unit) != 1:
                 raise _invalid()
-            values = dict(source_line=number, product_code=row['product'], unit=row['unit'],
-                          factor=float(factor), qty=float(qty))
+            values = dict(product_code=row['product'], unit=row['unit'], factor=float(factor), qty=float(qty))
             if original:
-                values['sale_line_id'] = sold.id
+                values.update(source_line=number, sale_line_id=sold.id)
             else:
-                values['sell_price'] = float(price)
+                values.update(res_id=number, sell_price=float(price), json_metadata=_sale_metadata(row, _STOCK_LINE_FIELDS))
             commands.append(fields.Command.create(values))
         model = 'ab_sales_return_header' if original else 'ab_sales_header'
         values = dict(receipt_id=request.id, replica_id=request.replica_id.id, store_id=store.id,
-                      source_document=request.snapshot['document'], amount=amount, line_ids=commands,
+                      amount=amount, line_ids=commands,
                       occurred_at=fields.Datetime.to_datetime(request.snapshot['occurred_at']))
         if original:
-            values['sale_id'] = original.id
+            values.update(source_document=request.snapshot['document'], sale_id=original.id)
+        else:
+            values.update(res_id=request.snapshot['document'],
+                          json_metadata=_sale_metadata(request.snapshot, _STOCK_EVENT_FIELDS | _STOCK_VERSION_FIELDS))
+        line_key = 'source_line' if original else 'res_id'
         document = self.env[model].sudo().with_context(_sales_receiver=_RECEIVING).create(values)
         return self.env['ab_inventory_process']._post_sales_movements(store, request, [
             (line._name, line.id, source_id, qty) for line in document.line_ids
-            for source_id, qty in allocations[line.source_line]
+            for source_id, qty in allocations[line[line_key]]
         ])
 
     @api.model
