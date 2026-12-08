@@ -424,6 +424,7 @@ class AbSalesCashierAction extends Component {
         this.state.allowedStoreIds = Array.isArray(payload?.allowed_store_ids) ? payload.allowed_store_ids : [];
         this.state.defaultStoreId = toNumber(payload?.default_store_id, 0) || null;
         this.state.requirePinLogin = payload?.require_pin_login !== false;
+        this.state.allowCashierHandover = payload?.allow_cashier_handover !== false;
         this.state.sessionToken = String(payload?.session_token || "").trim();
         this.state.sessionId = toNumber(payload?.session_id, 0);
         this.state.employeeId = toNumber(payload?.employee_id, 0);

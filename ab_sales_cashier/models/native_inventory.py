@@ -6,13 +6,14 @@ class NativeCashier(models.TransientModel):
     _inherit = 'ab_sales_cashier_api'
 
     def _stock_cashier_scope(self, store):
-        self._require_cashier_access()
+        self._require_cashier_entry_access()
         return self.env['ab_sales_inventory']._sales_stock_scope(store)
 
     def _stock_cashier_session(self, store, token):
         self._stock_cashier_scope(store)
         session, _permissions = self.env['ab_sales_pos_api']._branch_stock_employee(
             store.id, token, 'allow_cashier_screen')
+        self.env['ab_employee_access_sales_pos_api']._check_service_user(session.store_id)
         return session
 
     @api.model

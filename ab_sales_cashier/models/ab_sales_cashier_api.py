@@ -18,15 +18,23 @@ class AbSalesCashierApi(models.TransientModel):
         return False
 
     @api.model
-    def _require_cashier_access(self):
+    def _has_cashier_access(self):
         user = self.env.user
-        if (
-                user.has_group("base.group_system")
-                or user.has_group("ab_sales.group_ab_sales_manager")
-                or user.has_group("ab_sales.group_ab_sales_cashier")
-        ):
-            return
-        raise AccessError(_("You do not have access to the cashier screen."))
+        return (
+            user.has_group("base.group_system")
+            or user.has_group("ab_sales.group_ab_sales_manager")
+            or user.has_group("ab_sales.group_ab_sales_cashier")
+        )
+
+    @api.model
+    def _require_cashier_access(self):
+        if not self._has_cashier_access():
+            raise AccessError(_("You do not have access to the cashier screen."))
+
+    @api.model
+    def _require_cashier_entry_access(self):
+        if not (self._cashier_requires_pin_login() and self.env.user.has_group("base.group_user")):
+            self._require_cashier_access()
 
     @api.model
     def _safe_int(self, value, default=0):
@@ -486,7 +494,7 @@ class AbSalesCashierApi(models.TransientModel):
 
     @api.model
     def get_pending_invoices(self, limit=300, store_id=None, session_token=False):
-        self._require_cashier_access()
+        self._require_cashier_entry_access()
         limit = self._safe_int(limit, 300)
         limit = max(20, min(2000, limit))
         __, __, store = self._resolve_cashier_context(
@@ -495,7 +503,7 @@ class AbSalesCashierApi(models.TransientModel):
             require_connection=False,
         )
         sale_payload = self._pending_sales_source_odoo(store=store, limit=limit)
-        return_payload = self._pending_returns_source_odoo(store=store, limit=limit)
+        return_payload = self._pending_returns_source_odoo(store=store, limit=limit) if self._has_cashier_access() else []
         payload = sale_payload + return_payload
         payload.sort(key=self._payload_sort_datetime, reverse=True)
         payload = payload[:limit]
@@ -509,7 +517,7 @@ class AbSalesCashierApi(models.TransientModel):
 
     @api.model
     def get_invoice_snapshot(self, invoice_id, store_id=None, document_type="sale", session_token=False):
-        self._require_cashier_access()
+        self._require_cashier_entry_access()
         invoice_id = self._safe_int(invoice_id, 0)
         if not invoice_id:
             raise UserError(_("Invalid invoice id."))
@@ -520,6 +528,7 @@ class AbSalesCashierApi(models.TransientModel):
         )
         document_type = self._normalize_document_type(document_type)
         if document_type == "return":
+            self._require_cashier_access()
             return_header = self._get_cashier_return_header(store=store, return_id=invoice_id, pending_only=False)
             if not return_header:
                 raise UserError(_("Return document not found."))
@@ -536,7 +545,7 @@ class AbSalesCashierApi(models.TransientModel):
 
     @api.model
     def get_invoice_print_ref(self, invoice_id, store_id=None, document_type="sale", session_token=False):
-        self._require_cashier_access()
+        self._require_cashier_entry_access()
         invoice_id = self._safe_int(invoice_id, 0)
         if not invoice_id:
             raise UserError(_("Invalid invoice id."))
@@ -547,6 +556,7 @@ class AbSalesCashierApi(models.TransientModel):
             require_connection=False,
         )
         if document_type == "return":
+            self._require_cashier_access()
             return_header = self._get_cashier_return_header(store=store, return_id=invoice_id)
             if not return_header:
                 raise UserError(_("Return document not found."))

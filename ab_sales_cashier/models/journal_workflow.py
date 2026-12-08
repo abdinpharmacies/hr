@@ -69,7 +69,7 @@ class JournalSettlement(models.Model):
     def _settle(self, sale, return_header=False):
         store = sale.store_id
         session = self.env['ab_sales_cashier_api']._wallet_session(
-            store, self.env.context.get('native_cashier_session_token')
+            store, self.env.context.get('native_cashier_session_token'), sale_payment=not return_header,
         )
         document = return_header or sale
         sale.check_access('read')
