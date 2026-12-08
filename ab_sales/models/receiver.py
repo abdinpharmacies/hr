@@ -51,6 +51,13 @@ def _number(value, positive=False):
     return number
 
 
+def _batch_price_matches(expected, billed, catalog, highest):
+    tolerance = Decimal('0.005')
+    return (abs(expected - billed) <= tolerance
+            or (highest is not None and catalog > highest
+                and expected == highest and abs(billed - catalog) <= tolerance))
+
+
 class SalesReplica(models.Model):
     _inherit = 'ab_replica_db'
 
@@ -475,6 +482,9 @@ class SalesReceiver(models.Model):
         self._validate_codes(codes)
         moves = self.env['ab_inventory']
         local_owner = 'stock_epoch' in request.snapshot
+        today = (fields.Date.to_date(request.snapshot['stock_date']) if local_owner
+                 else fields.Date.context_today(self))
+        highest_prices = {}
         if local_owner:
             # The Branch owns availability. Central still verifies that every
             # batch was released to this store and matches the frozen product
@@ -485,7 +495,14 @@ class SalesReceiver(models.Model):
                 ['source_id'])
             balances = {source.id: 0 for source, in released}
         else:
-            balances = {source.id: qty for _, source, qty in self._balances(store, codes)}
+            balances = {}
+            for _, source, qty in self._balances(store, codes):
+                balances[source.id] = qty
+                if original or qty <= 0 or (source.exp_date and source.exp_date < today):
+                    continue
+                unit_price = _number(source.price) / _number(source.basis_unit_factor, True)
+                code = source.product_id.code
+                highest_prices[code] = max(highest_prices.get(code, unit_price), unit_price)
         original_lines = {line.source_line: line for line in original.line_ids} if original else {}
         if original:
             previous = self.env['ab_sales_return_header'].sudo().search([('sale_id', '=', original.id)])
@@ -503,8 +520,6 @@ class SalesReceiver(models.Model):
                 key = (returned.browse(line).sale_line_id.id, source.id)
                 issued[key] = issued.get(key, 0) - qty
         commands, allocations, seen = [], {}, set()
-        today = (fields.Date.to_date(request.snapshot['stock_date']) if local_owner
-                 else fields.Date.context_today(self))
         for row in lines:
             if not isinstance(row, dict) or set(row) != {
                     'line', 'product', 'unit', 'factor', 'qty', 'price', 'original_line', 'batches'}:
@@ -551,9 +566,14 @@ class SalesReceiver(models.Model):
                             or (source.exp_date and source.exp_date < today)):
                         raise ValidationError(_('The selected batch is no longer available.'))
                     if not local_owner:
-                        expected = _number(source.price) * factor / _number(source.basis_unit_factor, True)
-                        if abs(expected - price) > Decimal('0.005'):
-                            raise ValidationError(_('The selected batch price has changed.'))
+                        expected = _number(source.price) / _number(source.basis_unit_factor, True)
+                        if abs(expected * factor - price) > Decimal('0.005'):
+                            product = source.product_id
+                            catalog = _number(product.default_price) / _number(product.uom_id.factor, True)
+                            highest = highest_prices.get(row['product'])
+                            if not _batch_price_matches(expected * factor, price, catalog * factor,
+                                                        highest * factor if highest is not None else None):
+                                raise ValidationError(_('The selected batch price has changed.'))
                         balances[source_id] -= pieces
                 total += pieces * _number(source.basis_box_factor, True) / _number(source.basis_physical_per_box, True)
                 allocations[number].append((source_id, pieces if original else -pieces))

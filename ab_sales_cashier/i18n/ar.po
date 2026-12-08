@@ -150,6 +150,7 @@ msgstr "المبلغ المجرد"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__create_uid
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__create_uid
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__create_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_close_report__create_uid
 msgid "Created by"
 msgstr "أنشئ بواسطة"
 
@@ -168,6 +169,7 @@ msgstr "أنشئ بواسطة"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__create_date
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__create_date
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__create_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_close_report__create_date
 msgid "Created on"
 msgstr "تاريخ الإنشاء"
 
@@ -216,6 +218,7 @@ msgstr "اكتمل البحث. الطابعات المتاحة: %s."
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__display_name
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__display_name
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__display_name
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_close_report__display_name
 msgid "Display Name"
 msgstr "اسم العرض"
 
@@ -354,6 +357,7 @@ msgstr "الأعلى قيمة"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__id
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__id
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_close_report__id
 msgid "ID"
 msgstr "المعرف"
 
@@ -426,6 +430,7 @@ msgstr "آخر مزامنة:"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__write_uid
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__write_uid
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__write_uid
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_close_report__write_uid
 msgid "Last Updated by"
 msgstr "آخر تحديث بواسطة"
 
@@ -444,6 +449,7 @@ msgstr "آخر تحديث بواسطة"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__write_date
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__write_date
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__write_date
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_close_report__write_date
 msgid "Last Updated on"
 msgstr "تاريخ آخر تحديث"
 
@@ -848,6 +854,7 @@ msgstr "عنوانا IP للبداية والنهاية مطلوبان."
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__store_ids
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__store_id
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__store_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_close_report__store_id
 msgid "Store"
 msgstr "الفرع"
 
@@ -1327,6 +1334,7 @@ msgstr "سجّل بواسطة"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_wallet_disposition_wizard__reference
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__reference
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__reference
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_close_report__reference
 msgid "Reference"
 msgstr "المرجع"
 
@@ -1409,6 +1417,7 @@ msgstr "المبلغ المنصرف"
 #. module: ab_sales_cashier
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_shift_header__state
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__state
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_close_report__state
 msgid "State"
 msgstr "الحالة"
 
@@ -1773,3 +1782,64 @@ msgstr "فرق الجرد"
 #: code:addons/ab_sales_cashier/models/ab_sales_cashier_api.py:0
 msgid "Store %s has no external reference configured."
 msgstr "لم يُضبط المرجع الخارجي للمتجر %s."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_cashier_close_report__review_reason__declared
+msgid "Branch Reported Discrepancies"
+msgstr "فروقات أبلغ عنها الفرع"
+
+#. module: ab_sales_cashier
+#: model:ir.model,name:ab_sales_cashier.model_ab_cashier_close_report
+msgid "Cashier Close Report"
+msgstr "تقرير إغلاق الصندوق"
+
+#. module: ab_sales_cashier
+#: model:ir.actions.act_window,name:ab_sales_cashier.cashier_close_report_action
+#: model:ir.ui.menu,name:ab_sales_cashier.cashier_close_report_menu
+msgid "Cashier Close Reports"
+msgstr "تقارير إغلاق الصندوق"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_cashier_close_report__review_reason__conflict
+msgid "Conflicting Close Reference"
+msgstr "مرجع إغلاق متعارض"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_close_report__fingerprint
+msgid "Fingerprint"
+msgstr "البصمة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_cashier_close_report__review_reason__journal
+msgid "Journal or Account Mismatch"
+msgstr "عدم تطابق في اليومية أو الحسابات"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_cashier_close_report__state__needs_review
+msgid "Needs Review"
+msgstr "بحاجة إلى مراجعة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_close_report__payload
+msgid "Original Report"
+msgstr "التقرير الأصلي"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_cashier_close_report__state__received
+msgid "Received"
+msgstr "تم الاستلام"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_close_report__replica_id
+msgid "Replica"
+msgstr "النسخة الفرعية"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_cashier_close_report__review_reason
+msgid "Review Reason"
+msgstr "سبب المراجعة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.constraint,message:ab_sales_cashier.constraint_ab_cashier_close_report_report_unique
+msgid "This close report already exists."
+msgstr "تقرير الإغلاق هذا موجود بالفعل."

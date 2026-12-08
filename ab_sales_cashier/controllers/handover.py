@@ -42,7 +42,10 @@ class HandoverController(http.Controller):
                 binding = SimpleNamespace(
                     replica_id=replica, origin=replica._sales_journal_origin(), user_id=env.user,
                 )
-                result = env['ab_sales_cashier_header'].sudo()._receive_summary(binding, store, body)
+                if body.get('schema') == 'journal-2':
+                    result = env['ab_cashier_close_report'].sudo()._receive_report(binding, store, body)
+                else:
+                    result = env['ab_sales_cashier_header'].sudo()._receive_summary(binding, store, body)
             return request.make_json_response(result)
         except AccessError:
             return request.make_json_response({'error': 'forbidden'}, status=403)

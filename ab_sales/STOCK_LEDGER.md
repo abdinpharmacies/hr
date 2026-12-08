@@ -28,6 +28,12 @@ Retries return the stored result. Cashier events update received-document
 status without posting stock or replacing an actual cashier/accounting
 journal. The separate transfer addon still needs its own integration.
 
+In Central-owned stores, a sale can use the catalog price against the
+highest-priced sellable batch when the catalog price is strictly higher.
+Central validates this against the store's saved stock and catalog, keeps
+the billed price on the invoice, and posts the selected batch movement.
+Deploy the updated Central receiver before enabling catalog-price sales on Branch.
+
 ## Branch-owned stock pilot
 
 For a cutover, reconcile the Branch and Central balances batch by batch and
