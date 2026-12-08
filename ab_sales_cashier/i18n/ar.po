@@ -1888,3 +1888,27 @@ msgstr "المطابقة"
 #: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_cashier_close_report__state__waiting_journal
 msgid "Waiting for Journal"
 msgstr "بانتظار قيود اليومية"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__db_serial
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__db_serial
+msgid "Branch Database Serial"
+msgstr "الرقم التسلسلي لقاعدة بيانات الفرع"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__res_id
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__res_id
+msgid "Branch Record ID"
+msgstr "معرّف سجل الفرع"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__json_metadata
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__json_metadata
+msgid "JSON Metadata"
+msgstr "بيانات JSON الإضافية"
+
+#. module: ab_sales_cashier
+#: model:ir.actions.server,name:ab_sales_cashier.ab_sales_cashier_header_remap_metadata
+#: model:ir.actions.server,name:ab_sales_cashier.ab_sales_cashier_line_remap_metadata
+msgid "Remap Sales Metadata"
+msgstr "إعادة تعيين بيانات المبيعات الإضافية"

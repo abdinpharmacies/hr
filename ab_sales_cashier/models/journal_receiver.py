@@ -86,6 +86,7 @@ class JournalReceiver(models.Model):
                 dict(
                     reference=ref,
                     origin_uuid=binding.origin,
+                    db_serial=binding.replica_id.db_serial,
                     store_id=store.id,
                     shift_serial=shift,
                     entry_serial=serial,

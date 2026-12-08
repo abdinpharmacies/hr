@@ -6,6 +6,8 @@ from uuid import UUID, uuid4
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
 
+from odoo.addons.ab_sales.models.sales_metadata import is_sales_metadata_remap
+
 
 _MIRROR_SUMMARY = object()
 
@@ -117,6 +119,7 @@ class Account(models.Model):
 
 class Header(models.Model):
     _name = 'ab_sales_cashier_header'
+    _inherit = 'ab_sales_metadata'
     _description = 'Cashier Journal Entry'
     _rec_name = 'reference'
     _order = 'id desc'
@@ -147,6 +150,11 @@ class Header(models.Model):
     handover_id = fields.Many2one('ab_sales_cashier_header', readonly=True, index=True, ondelete='restrict')
     notes = fields.Char()
     line_ids = fields.One2many('ab_sales_cashier_line', 'header_id')
+    _sales_metadata_protected = frozenset({
+        'reference', 'origin_uuid', 'store_id', 'employee_id', 'posted_by', 'entry_serial', 'shift_serial',
+        'entry_type', 'state', 'payment_date', 'posted_at', 'sale_id', 'return_id', 'previous_handover_ref',
+        'cutoff_entry_serial', 'handover_id', 'notes', 'mirror_replica_id', 'mirror_fingerprint', 'mirror_operator',
+    })
     _ref_unique = models.Constraint('UNIQUE(reference)', 'Duplicate cashier entry.')
     _serial_unique = models.UniqueIndex('(origin_uuid, store_id, entry_serial) WHERE entry_serial > 0')
     _sale_unique = models.UniqueIndex("(sale_id) WHERE entry_type = 'payment'")
@@ -154,7 +162,7 @@ class Header(models.Model):
     _shift_unique = models.UniqueIndex("(origin_uuid, store_id, shift_serial) WHERE entry_type = 'handover'")
 
     def write(self, vals):
-        if self.filtered(lambda h: h.state == 'posted'):
+        if not is_sales_metadata_remap(self) and self.filtered(lambda h: h.state == 'posted'):
             raise ValidationError(_('Posted journal entries cannot be changed.'))
         return super().write(vals)
 
@@ -191,6 +199,7 @@ class Header(models.Model):
 
 class Line(models.Model):
     _name = 'ab_sales_cashier_line'
+    _inherit = 'ab_sales_metadata'
     _description = 'Cashier Journal Line'
     _order = 'header_id, sequence, id'
     header_id = fields.Many2one('ab_sales_cashier_header', required=True, ondelete='restrict', index=True)
@@ -215,6 +224,11 @@ class Line(models.Model):
     handover_id = fields.Many2one(related='header_id.handover_id', store=True, index=True)
     notes = fields.Char()
 
+    _sales_metadata_protected = frozenset({
+        'sequence', 'account_id', 'line_type', 'amount', 'pair_reference', 'payment_date', 'store_id',
+        'shift_serial', 'handover_id', 'notes', 'source_reference',
+    })
+
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
@@ -227,7 +241,7 @@ class Line(models.Model):
         return super().create(vals_list)
 
     def write(self, vals):
-        if 'header_id' in vals or self.header_id.filtered(lambda h: h.state == 'posted'):
+        if 'header_id' in vals or (not is_sales_metadata_remap(self) and self.header_id.filtered(lambda h: h.state == 'posted')):
             raise ValidationError(_('Posted journal entries cannot be changed.'))
         if 'amount' in vals:
             amount(vals['amount'])

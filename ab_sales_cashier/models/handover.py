@@ -167,20 +167,21 @@ class ShiftHeader(models.Model):
                     limit=1,
                 )
             )
+            source_field = 'res_id' if kind == 'payment' else 'source_document'
             received = self.env[model].search(
                 fields.Domain('replica_id', '=', binding.replica_id.id)
                 & fields.Domain('store_id', '=', store.id)
-                & fields.Domain('source_document', 'in', ids)
+                & fields.Domain(source_field, 'in', ids)
                 & fields.Domain('receipt_id.replica_id', '=', binding.replica_id.id)
                 & fields.Domain('status', '=', 'saved')
             )
-            if set(received.mapped('source_document')) != set(ids):
+            if set(received.mapped(source_field)) != set(ids):
                 raise ReceiptsPending('receipts_pending')
             require(len(received) == len(ids))
             for record in received:
                 require(
                     money(currency.round(abs(record.amount)), currency)
-                    == documents[kind, record.source_document][1]
+                    == documents[kind, record[source_field]][1]
                 )
         keys = (
             set(opening)

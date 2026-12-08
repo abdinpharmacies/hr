@@ -7,7 +7,16 @@ from uuid import UUID
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 
+from odoo.addons.ab_sales.models.sales_metadata import sales_metadata
+
 from .journal import amount
+
+
+_JOURNAL_FIELDS = {
+    'schema', 'origin', 'store', 'reference', 'res_id', 'entry_type', 'entry_serial', 'shift_serial',
+    'employee', 'operator', 'payment_date', 'posted_at', 'settlement', 'previous', 'cutoff', 'notes', 'lines',
+}
+_JOURNAL_LINE_FIELDS = {'reference', 'res_id', 'account', 'sequence', 'kind', 'amount', 'pair', 'notes'}
 
 
 def _reference(value):
@@ -62,6 +71,9 @@ class CashierEntry(models.Model):
                                         copy=False, groups='base.group_system')
     mirror_fingerprint = fields.Char(string='Journal Fingerprint', readonly=True, copy=False, groups='base.group_system')
     mirror_operator = fields.Char(string='Branch Operator', readonly=True, copy=False, groups='base.group_system')
+    res_id = fields.Integer(string='Branch Record ID', readonly=True, copy=False)
+    db_serial = fields.Integer(string='Branch Database Serial', readonly=True, copy=False)
+    _branch_record_unique = models.UniqueIndex('(db_serial, res_id) WHERE res_id > 0')
     _mirror_serial_unique = models.UniqueIndex(
         '(mirror_replica_id, store_id, entry_serial) WHERE mirror_replica_id IS NOT NULL',
     )
@@ -110,7 +122,8 @@ class CashierEntry(models.Model):
                 raise AccessError('conflicting handover')
         elif cutoff or previous:
             raise ValueError
-        lines = self._mirrored_line_values(store, kind, body['lines'])
+        source_id = _integer(body['res_id']) if 'res_id' in body else 0
+        lines = self._mirrored_line_values(store, kind, body['lines'], require_source_id=bool(source_id))
         sale = refund = False
         if kind in ('payment', 'refund'):
             doc = self._mirrored_document(binding, store, kind, _reference(body['settlement']))
@@ -122,7 +135,8 @@ class CashierEntry(models.Model):
         elif body['settlement']:
             raise ValueError
         mirror = dict(mirror_replica_id=binding.replica_id.id, mirror_fingerprint=digest,
-                      mirror_operator=body['operator'] or False)
+                      mirror_operator=body['operator'] or False, res_id=source_id,
+                      db_serial=binding.replica_id.db_serial, json_metadata=sales_metadata(body, _JOURNAL_FIELDS))
         if current:
             if (kind != 'handover' or current.origin_uuid != binding.origin or current.store_id != store
                     or current.entry_serial != serial or current.shift_serial != shift or current.payment_date != date
@@ -164,7 +178,7 @@ class CashierEntry(models.Model):
         return doc
 
     @api.model
-    def _mirrored_line_values(self, store, kind, rows):
+    def _mirrored_line_values(self, store, kind, rows, require_source_id=False):
         if not isinstance(rows, list) or len(rows) > 500 or (not rows and kind != 'handover'):
             raise ValueError
         refs = {_reference(row['account']) for row in rows}
@@ -173,7 +187,7 @@ class CashierEntry(models.Model):
         if len(refs) != len(accounts):
             raise AccessError('account outside store')
         by_ref = {account.reference: account for account in accounts}
-        lines, pairs, seen = [], defaultdict(list), set()
+        lines, pairs, seen, source_ids = [], defaultdict(list), set(), set()
         for row in rows:
             ref, value = _reference(row['reference']), amount(row['amount'])
             account, line_type = by_ref[row['account']], row['kind']
@@ -189,8 +203,15 @@ class CashierEntry(models.Model):
                 pairs[_reference(pair)].append((account, value))
             elif pair:
                 raise ValueError
+            if require_source_id != ('res_id' in row):
+                raise ValueError
+            source_id = _integer(row['res_id']) if require_source_id else 0
+            if source_id and source_id in source_ids:
+                raise ValueError
+            source_ids.add(source_id)
             lines.append(dict(source_reference=ref, account_id=account.id, sequence=_integer(row['sequence'], minimum=0),
-                              line_type=line_type, amount=value, pair_reference=pair or False, notes=row['notes'] or False))
+                              line_type=line_type, amount=value, pair_reference=pair or False, notes=row['notes'] or False,
+                              res_id=source_id, json_metadata=sales_metadata(row, _JOURNAL_LINE_FIELDS)))
         for pair in pairs.values():
             if len(pair) != 2:
                 raise ValueError
@@ -204,6 +225,9 @@ class CashierLine(models.Model):
     _inherit = 'ab_sales_cashier_line'
 
     source_reference = fields.Char(string='Journal Line Reference', readonly=True, copy=False, groups='base.group_system')
+    res_id = fields.Integer(string='Branch Record ID', readonly=True, copy=False)
+    db_serial = fields.Integer(string='Branch Database Serial', related='header_id.db_serial', store=True, readonly=True)
+    _branch_record_unique = models.UniqueIndex('(db_serial, res_id) WHERE res_id > 0')
     _mirror_line_unique = models.Constraint('UNIQUE(header_id, source_reference)', 'Duplicate journal line reference.')
 
 
