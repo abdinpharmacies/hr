@@ -17,16 +17,18 @@ stock cache model of that name still belongs to `ab_sales`.
    To keep the stock credential separate from master-data replication, set
    the encrypted `ab_sales.central_stock_api_key` parameter. The shared
    connection still supplies the Central URL, database, and Branch identity.
-2. Map each Branch source to the Central batch reference and its frozen
-   **Sales Reference Quantity per Piece**. Reconcile a signed, saved opening
-   balance by store and batch. Do not copy Central database IDs into Branch
-   relational fields or recreate old sales as stock movements.
+2. For existing physical stock, reconcile a signed, saved opening balance
+   by store and batch. For new receipts, Branch imports the source definition
+   when receiving from Central. The **Central Sales Batch** field (`res_id`)
+   records the remote ID on the source; inventory movements still link to the
+   local source. Do not copy Central IDs into Branch relational fields or
+   recreate old sales as stock movements.
 3. Verify the reconciled opening stock and mapping online before selling.
    An empty ledger has no sellable stock. Offline mode assumes the Branch
    controls the stock it can allocate; do not let another workflow issue
    the same stock independently.
 
-POS commits the local stock movement and its event identity, then sends the
+Before activating Branch-owned stock, POS commits the local movement and its event identity, then sends the
 sale to Central in the same submission. During a Central outage, Branch can
 use its verified local batches and collect payment. The existing stock cron
 replays the same sale and payment in order
@@ -34,8 +36,10 @@ when connectivity returns. A denial is not an outage. If the terminal cannot
 reach Branch Odoo, it can keep a draft but cannot post a stock movement.
 `Received` means Central confirmed the posting. Purchase receipt
 approval is queued; received pieces are not available locally until Central
-confirms the existing pending receipt and its source is mapped. A failed
-mapping is left in **Needs Attention**, not silently restocked.
+confirms the original receipt. A missing batch definition is imported before
+queueing; a missing product, unit, or tax definition or a conflict on a used
+batch must be corrected before receipt. The metadata import itself adds no
+sellable stock.
 
 Install the updated `ab_sales_cashier` to collect and refund stock-ledger
 documents. A cashier can open a bill without a wallet, but cannot save the
@@ -93,3 +97,30 @@ Open POS to check stock status for the enrolled store. Central must allow
 one-time disk enrollment on an empty replica binding. If a disk is replaced,
 reconcile pending documents before requesting an administrator-approved
 rebind. Do not reuse another branch's configuration to bypass that process.
+
+## Branch-owned stock pilot
+
+An activated store sells and receives sales returns against its Branch
+ledger alone: saved movements minus local reservations. A sale, return,
+payment, or refund commits with its delivery event. The existing Sales cron
+replays events in store sequence. A timeout or a rejected event does not let
+later events pass it. Purchase receipts and transfers still require Central;
+the transfer dispatch reconciliation guard remains in effect.
+
+Before cutover, pause stock activity for the store, reconcile actual stock
+and every batch on both instances, and clear queued receipts, transfers, and
+Sales operations. On Central, an administrator grants the store to its intended
+replica using `ab_sales_sync_request._grant_local_stock_owner(store, replica)`
+in an Odoo shell. On that Branch, run `store.action_activate_local_sales_stock()`.
+Activation refuses different per-batch balances. It does not import, overwrite,
+or create stock. Do not resume issuing stock on the old owner or activate a
+restored Branch database as a replacement without reconciling the outbox.
+
+Use `store.action_retry_local_stock_sync()` only after diagnosing and fixing an
+event that needs attention. It retries the same event identity, not a new sale.
+
+**Store Balances** always shows the current Branch store from local
+`ab_inventory`. Other authorized stores read the Central mirror; if Central
+is unreachable, the display may use a snapshot from `ab_sales_inventory` up
+to 24 hours old. Cached rows show their timestamp and cannot be used for
+stock posting. A denied request never returns cached rows.

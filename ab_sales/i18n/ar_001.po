@@ -4215,7 +4215,7 @@ msgid "Allow Offline Stock Posting"
 msgstr "السماح بترحيل المخزون دون اتصال"
 
 #. module: ab_sales
-#: model:ir.model.fields,field_description:ab_sales.field_ab_product_source__sales_central_reference
+#: model:ir.model.fields,field_description:ab_sales.field_ab_product_source__res_id
 msgid "Central Sales Batch"
 msgstr "دفعة المبيعات في النظام المركزي"
 
@@ -6397,3 +6397,153 @@ msgstr "تسوية المخزون"
 msgid "Bill submitted with a stock shortage. Cashier can collect payment."
 msgstr ""
 "تم إرسال الفاتورة مع وجود عجز في المخزون. يمكن لأمين الصندوق تحصيل المبلغ."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/receipt_batches.py:0
+msgid ""
+"Another receipt imported a batch at the same time. Retry the original "
+"receipt."
+msgstr ""
+"استوردت عملية استلام أخرى دفعة في الوقت نفسه. أعد محاولة الاستلام الأصلي."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/receipt_batches.py:0
+msgid ""
+"Central batch %(batch)s differs from stock already used on this Branch. "
+"Reconcile the batch before receiving."
+msgstr ""
+"تختلف الدفعة المركزية %(batch)s عن المخزون المستخدم بالفعل في هذا الفرع. "
+"طابق الدفعة قبل الاستلام."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/receipt_batches.py:0
+msgid "Invalid Central receipt batch information."
+msgstr "بيانات دفعات الاستلام من النظام المركزي غير صالحة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/receipt_batches.py:0
+msgid ""
+"Synchronize the product and unit of measure for Central batch %(batch)s "
+"before receiving."
+msgstr "زامن الصنف ووحدة القياس للدفعة المركزية %(batch)s قبل الاستلام."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/receipt_batches.py:0
+msgid ""
+"Synchronize the tax definitions for Central batch %(batch)s before "
+"receiving."
+msgstr "زامن تعريفات الضرائب للدفعة المركزية %(batch)s قبل الاستلام."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales.branch_store_totals
+msgid "Branch ledger"
+msgstr "دفتر مخزون الفرع"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales.branch_store_totals
+msgid "Central"
+msgstr "النظام المركزي"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+msgid "Central balances are unavailable."
+msgstr "أرصدة النظام المركزي غير متاحة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/local_stock.py:0
+msgid "Central could not confirm local stock ownership."
+msgstr "تعذر على النظام المركزي تأكيد ملكية المخزون المحلي."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/local_stock.py:0
+msgid "Map all saved stock batches before activating local stock."
+msgstr "اربط جميع دفعات المخزون المحفوظة قبل تفعيل المخزون المحلي."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/local_stock.py:0
+#: code:addons/ab_sales/models/offline_sales.py:0
+msgid "Only system administrators can manage connections."
+msgstr "يمكن لمسؤولي النظام فقط إدارة الاتصالات."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Posted on Branch. Central sync is pending."
+msgstr "تم التسجيل في الفرع. المزامنة مع النظام المركزي معلّقة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/local_stock.py:0
+msgid ""
+"Reconcile the local and Central opening balances before activating local "
+"stock."
+msgstr "طابق الأرصدة الافتتاحية المحلية والمركزية قبل تفعيل المخزون المحلي."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/local_stock.py:0
+msgid "Resolve outstanding stock operations before activating local stock."
+msgstr "عالج عمليات المخزون المعلّقة قبل تفعيل المخزون المحلي."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/local_stock.py:0
+msgid "Resolve the stock synchronization error before posting more stock."
+msgstr "عالج خطأ مزامنة المخزون قبل تسجيل حركات مخزون إضافية."
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__sales_outbox_sequence
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_outbox_mixin__sales_outbox_sequence
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__sales_outbox_sequence
+msgid "Sales Outbox Sequence"
+msgstr "تسلسل إرسال المبيعات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_store__sales_stock_destination
+msgid "Sales Stock Destination"
+msgstr "وجهة مزامنة مخزون المبيعات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_store__sales_stock_epoch
+msgid "Sales Stock Epoch"
+msgstr "معرّف دورة مخزون المبيعات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_store__sales_stock_event_sequence
+msgid "Sales Stock Event Sequence"
+msgstr "تسلسل حركات مخزون المبيعات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__store_totals_destination
+msgid "Store Totals Destination"
+msgstr "وجهة أرصدة المخازن"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__store_totals_report
+msgid "Store Totals Report"
+msgstr "تقرير أرصدة المخازن"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__store_totals_scope
+msgid "Store Totals Scope"
+msgstr "نطاق أرصدة المخازن"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales.branch_store_totals
+msgid "Unavailable"
+msgstr "غير متاح"

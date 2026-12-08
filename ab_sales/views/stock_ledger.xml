@@ -5,7 +5,7 @@
         <field name="inherit_id" ref="ab_product_source.ab_product_source_view_form"/>
         <field name="arch" type="xml">
             <field name="uom_id" position="after">
-                <field name="sales_central_reference"/>
+                <field name="res_id"/>
                 <field name="sales_reference_per_piece"/>
             </field>
         </field>

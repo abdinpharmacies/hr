@@ -6,9 +6,19 @@
             <t t-set="report" t-value="rows[product.id]"/>
             <p t-if="not report.get('rows')">Stock not verified</p>
             <table t-else="" class="table table-sm">
-                <thead><tr><th>Store</th><th>Balance</th><th>Last Sync</th></tr></thead>
+                <thead><tr><th>Store</th><th>Balance</th><th>Source</th></tr></thead>
                 <tbody><tr t-foreach="report['rows']" t-as="item">
-                    <td t-out="item['name']"/><td t-out="item['qty']"/><td t-out="report['at']"/>
+                    <td t-out="item['name']"/>
+                    <td>
+                        <t t-if="item['qty'] is not None"><t t-out="item['qty']"/> <t t-out="item['unit']"/></t>
+                        <t t-else="">Unavailable</t>
+                    </td>
+                    <td>
+                        <strong t-if="item['source'] == 'local'">Branch ledger</strong>
+                        <strong t-elif="item['source'] == 'central'">Central</strong>
+                        <strong t-elif="item['source'] == 'cached'">Cached</strong>
+                        <span t-if="item['at']"> · <t t-out="item['at']"/> UTC</span>
+                    </td>
                 </tr></tbody>
             </table>
         </div>

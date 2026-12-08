@@ -5,23 +5,29 @@
             <p t-if="state.error" role="alert" t-esc="state.error"/>
             <p t-elif="!state.report" role="status">Loading balances…</p>
             <t t-else="">
-                <p t-if="state.report.cached"><strong>Cached</strong> · <t t-esc="state.report.at"/> UTC</p>
                 <p t-if="state.report.state === 'denied'" role="alert">Central denied access to store balances.</p>
-                <p t-elif="state.report.state === 'unknown'">Product unknown on Central.</p>
-                <p t-elif="state.report.state === 'unavailable'">No cached balances available.</p>
-                <t t-else="">
-                    <p><strong t-esc="state.report.product"/> · <t t-esc="state.report.unit"/>
-                        <span t-if="!state.report.cached"> · <t t-esc="state.report.at"/> UTC</span>
-                    </p>
-                    <label><input type="checkbox" class="form-check-input me-2" t-att-checked="state.showZero" t-on-change="toggleZero"/>Show zero-stock stores</label>
-                    <div class="nav nav-tabs my-2">
-                        <button class="nav-link" t-att-class="{active: state.tab === 'balance'}" t-on-click="() => this.state.tab = 'balance'">Balance</button>
-                        <button t-if="state.showZero" class="nav-link" t-att-class="{active: state.tab === 'zero'}" t-on-click="() => this.state.tab = 'zero'">Zero Stock</button>
-                    </div>
-                    <table class="table table-sm"><thead><tr><th>Store</th><th>Quantity</th></tr></thead>
-                        <tbody><tr t-foreach="rows" t-as="r" t-key="r_index"><td><t t-esc="r.code"/> · <t t-esc="r.name"/></td><td t-esc="r.qty"/></tr></tbody>
-                    </table>
-                </t>
+                <p t-elif="state.report.state === 'unavailable'">Central balances are unavailable.</p>
+                <p><strong t-esc="state.report.product"/></p>
+                <label><input type="checkbox" class="form-check-input me-2" t-att-checked="state.showZero" t-on-change="toggleZero"/>Show zero-stock stores</label>
+                <div class="nav nav-tabs my-2">
+                    <button class="nav-link" t-att-class="{active: state.tab === 'balance'}" t-on-click="() => this.state.tab = 'balance'">Balance</button>
+                    <button t-if="state.showZero" class="nav-link" t-att-class="{active: state.tab === 'zero'}" t-on-click="() => this.state.tab = 'zero'">Zero Stock</button>
+                </div>
+                <table class="table table-sm">
+                    <thead><tr><th>Store</th><th>Quantity</th><th>Source</th></tr></thead>
+                    <tbody>
+                        <tr t-foreach="rows" t-as="r" t-key="r.code">
+                            <td><t t-esc="r.code"/> · <t t-esc="r.name"/></td>
+                            <td><t t-if="r.qty != null"><t t-esc="r.qty"/> <t t-esc="r.unit"/></t><t t-else="">Unavailable</t></td>
+                            <td>
+                                <strong t-if="r.source === 'local'">Branch ledger</strong>
+                                <strong t-elif="r.source === 'central'">Central</strong>
+                                <strong t-elif="r.source === 'cached'">Cached</strong>
+                                <span t-if="r.at"> · <t t-esc="r.at"/> UTC</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </t>
         </Dialog>
     </t>

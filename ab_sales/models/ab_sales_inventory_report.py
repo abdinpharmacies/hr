@@ -84,6 +84,7 @@ class AbSalesInventoryReport(models.Model):
                 FROM ab_sales_inventory inventory
                 LEFT JOIN ab_store store
                     ON store.id = inventory.store_id
+                WHERE inventory.store_totals_scope IS NULL
             )
             """
             % self._table

@@ -30,3 +30,5 @@ from . import offline_sales
 from . import purchase_receipt
 from . import store_totals
 from . import stock_ledger
+from . import receipt_batches
+from . import local_stock

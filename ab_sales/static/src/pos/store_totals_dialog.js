@@ -23,7 +23,7 @@ export class StoreTotalsDialog extends Component {
     }
     get title() { return _t("Store Balances"); }
     get rows() {
-        return this.state.report.rows.filter(r => this.state.tab === "zero" ? r.qty === 0 : r.qty !== 0);
+        return this.state.report.rows.filter(r => this.state.tab === "zero" ? r.qty === 0 : r.qty !== 0 || r.source === "local");
     }
     toggleZero(ev) {
         this.state.showZero = ev.target.checked;

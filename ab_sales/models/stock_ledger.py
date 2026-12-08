@@ -37,11 +37,11 @@ class StockStore(models.Model):
 class StockSource(models.Model):
     _inherit = 'ab_product_source'
 
-    sales_central_reference = fields.Integer(string='Central Sales Batch', groups='base.group_system', copy=False)
+    res_id = fields.Integer(string='Central Sales Batch', groups='base.group_system', copy=False)
     sales_reference_per_piece = fields.Float(string='Sales Reference Quantity per Piece', digits=(24, 12),
                                             groups='base.group_system', copy=False)
     sales_inventory_move_ids = fields.One2many('ab_inventory', 'source_id', groups='base.group_system')
-    _sales_source_unique = models.UniqueIndex('(sales_central_reference) WHERE sales_central_reference > 0')
+    _receipt_source_res_id_unique = models.UniqueIndex('(res_id) WHERE res_id > 0')
 
     def _from_physical(self, quantity):
         self.ensure_one()
@@ -99,9 +99,9 @@ class InventoryHeader(models.Model):
         ):
             raise ValidationError(_('Invalid purchase receipt response.'))
         sources = self.env['ab_product_source'].sudo().search([
-            ('sales_central_reference', 'in', [row['batch'] for row in lines]),
+            ('res_id', 'in', [row['batch'] for row in lines]),
         ])
-        by_ref = {source.sales_central_reference: source for source in sources}
+        by_ref = {source.res_id: source for source in sources}
         for row in lines:
             source = by_ref.get(row['batch'])
             if (not source or source.product_id.code != row['product_code']
@@ -229,9 +229,9 @@ class StockCache(models.Model):
         # Scope is checked above; the salesperson does not receive ledger ACLs.
         grouped = self.env['ab_inventory'].sudo()._read_group([
             ('store_id', '=', store.id), ('status', '=', 'saved'),
-            ('source_id.product_id', 'in', products.ids), ('source_id.sales_central_reference', '>', 0),
+            ('source_id.product_id', 'in', products.ids), ('source_id.res_id', '>', 0),
         ], ['source_id'], ['qty:sum'])
-        return {source.sales_central_reference: (source, qty) for source, qty in grouped}
+        return {source.res_id: (source, qty) for source, qty in grouped}
 
     @api.model
     def _sales_local_batches(self, store, products):
@@ -250,7 +250,7 @@ class StockCache(models.Model):
         self._sales_stock_scope(store)
         today = fields.Date.context_today(self)
         domain = (fields.Domain('store_id', '=', store.id) & fields.Domain('status', '=', 'saved')
-                  & fields.Domain('source_id.sales_central_reference', '>', 0)
+                  & fields.Domain('source_id.res_id', '>', 0)
                   & fields.Domain('source_id.sales_reference_per_piece', '>', 0)
                   & (fields.Domain('source_id.exp_date', '=', False)
                      | fields.Domain('source_id.exp_date', '>=', today)))
@@ -275,6 +275,8 @@ class StockCache(models.Model):
     @api.model
     def _sales_batch_availability(self, store, products):
         self._sales_stock_scope(store)
+        if store.sudo().sales_stock_epoch:
+            return self._sales_local_batches(store, products), False
         codes = products.mapped('code')
         if not codes:
             return [], False
@@ -296,7 +298,8 @@ class StockCache(models.Model):
         by_code = {product.code: product for product in products}
         payloads = {product.id: {'sales_ledger': True, 'data': []} for product in products}
         rows, central_offline = self._sales_batch_availability(store, products)
-        local = {} if central_offline else {
+        local_only = central_offline or store.sudo().sales_stock_epoch
+        local = {} if local_only else {
             row['source']: row for row in self._sales_local_batches(store, products)
         }
         for row in rows:
@@ -304,7 +307,7 @@ class StockCache(models.Model):
             if not product or not product.uom_id.factor:
                 raise ValidationError(_('Invalid Central sales stock response.'))
             rate = row['reference_per_piece']
-            if central_offline:
+            if local_only:
                 pieces = row['pieces']
             else:
                 branch = local.get(row['source'])
@@ -369,9 +372,10 @@ class StockSale(models.Model):
             raise AccessError(_('Sales stock sync state cannot be changed manually.'))
 
     def _allocate_sales_batches(self, lines, batches_available):
-        """Allocate against both ledgers. Hold the store lock before calling."""
+        """Allocate against the supplied batches and local stock under the store lock."""
         inventory = self.env['ab_sales_inventory']
         local = inventory._sales_local_sources(self.store_id, self.line_ids.product_id)
+        local_owner = bool(self.store_id.sudo().sales_stock_epoch)
         available = {key: qty for key, (_, qty) in local.items()}
         remote = {row['source']: row for row in batches_available}
         central = {ref: row['pieces'] for ref, row in remote.items()}
@@ -397,11 +401,19 @@ class StockSale(models.Model):
             quantity = Decimal(str(row['qty'])) * factor
             for reserved in row['batches']:
                 ref, count = reserved['source'], reserved['pieces']
+                if local_owner and ref in local and ref not in remote:
+                    # A reserved batch may now have zero free pieces. It is
+                    # valid for the original allocation, not for another line.
+                    source = local[ref][0]
+                    if source.uom_id.factor > 0:
+                        remote[ref] = dict(product=source.product_id.code, reference_price=source.price / source.uom_id.factor,
+                                           reference_per_piece=source.sales_reference_per_piece)
                 rate = verified_rate(ref, row, factor, price)
-                if not rate or central[ref] < count:
+                if not rate or (not local_owner and central[ref] < count):
                     raise ValidationError(_('A reserved batch is no longer available at the billed price.'))
                 # Previously reserved pieces already reduce the Branch balance.
-                central[ref] -= count
+                if not local_owner:
+                    central[ref] -= count
                 quantity -= count * rate
             remaining[row['line']] = quantity
 
@@ -444,8 +456,14 @@ class StockSale(models.Model):
             if line.uom_id.factor <= 0 or line.uom_id.category_id != line.product_id.uom_category_id:
                 raise ValidationError(_('Select an active unit from the product unit category.'))
             lines.append(_line_event(line, []))
-        batches_available, central_offline = inventory._sales_batch_availability(store, self.line_ids.product_id)
-        store._sales_ledger_lock()
+        if store.sudo().sales_stock_epoch:
+            store._sales_ledger_lock()
+            inventory._check_local_stock_authority(store)
+            batches_available = inventory._sales_local_batches(store, self.line_ids.product_id)
+            central_offline = False
+        else:
+            batches_available, central_offline = inventory._sales_batch_availability(store, self.line_ids.product_id)
+            store._sales_ledger_lock()
         rows, postings, short = self._allocate_sales_batches(lines, batches_available)
         if any(line.id in short and (not line.unavailable_reason
                or (line.unavailable_reason == 'other' and not (line.unavailable_reason_other or '').strip()))
@@ -455,12 +473,16 @@ class StockSale(models.Model):
         event = _event(self, 'sale', rows, totals['total_bill_net'])
         if postings:
             self.env['ab_inventory_process']._post_sales_movements(store, event['token'], postings)
+        entries = [{'payload': event}]
+        if not short:
+            entries = inventory._number_local_stock_events(store, entries)
         self._write_submission_state({
             **self._get_bill_customer_snapshot_vals(),
             'status': 'pending', 'push_state': 'success', 'submission_phase': 'idle', 'push_message': False,
             'sync_state': 'waiting_stock' if short else 'queued',
-            'sync_next_retry_at': False if short else fields.Datetime.add(fields.Datetime.now(), minutes=1),
-            'sync_json': {'sales_stock': True, 'totals': totals, 'events': [{'payload': event}],
+            'sync_next_retry_at': False if short or store.sudo().sales_stock_epoch else
+            fields.Datetime.add(fields.Datetime.now(), minutes=1),
+            'sync_json': {'sales_stock': True, 'totals': totals, 'events': entries,
                           'central_unreachable': central_offline,
                           'destination': inventory._offline_destination()},
         })
@@ -483,10 +505,15 @@ class StockSale(models.Model):
         inventory._sales_stock_operator(store)
         if data['destination'] != inventory._offline_destination():
             raise ValidationError(_('The Central destination has changed. Restore it before reconciling.'))
-        batches, offline = inventory._sales_batch_availability(store, self.line_ids.product_id)
-        if offline:
-            raise ValidationError(_('Central must be online to reconcile a stock shortage.'))
-        store._sales_ledger_lock()
+        if store.sudo().sales_stock_epoch:
+            store._sales_ledger_lock()
+            inventory._check_local_stock_authority(store)
+            batches = inventory._sales_local_batches(store, self.line_ids.product_id)
+        else:
+            batches, offline = inventory._sales_batch_availability(store, self.line_ids.product_id)
+            if offline:
+                raise ValidationError(_('Central must be online to reconcile a stock shortage.'))
+            store._sales_ledger_lock()
         sale, *others = data['events']
         event = sale['payload']
         rows, postings, short = self._allocate_sales_batches(event['lines'], batches)
@@ -500,6 +527,7 @@ class StockSale(models.Model):
             token = str(uuid5(NAMESPACE_URL, f"sales-reconcile/{event['token']}"))
             self.env['ab_inventory_process']._post_sales_movements(store, token, postings)
         entries = [dict(sale, payload=dict(event, lines=rows)), *others]
+        entries = inventory._number_local_stock_events(store, entries)
         self.sudo()._write_submission_state({
             'sync_state': 'queued', 'sync_next_retry_at': False,
             'sync_json': dict(data, events=entries, central_unreachable=False),
@@ -511,6 +539,7 @@ class StockSale(models.Model):
         self.ensure_one()
         return self.status == 'pending' and self.sales_stock_sale and (
             self.sync_state in ('received', 'waiting_stock') or self.sales_offline_waiting
+            or (self.sync_state == 'queued' and self.sales_outbox_sequence > 0)
         )
 
     def _sales_stock_settled(self):
@@ -522,10 +551,15 @@ class StockSale(models.Model):
             raise ValidationError(_('Confirm Central stock posting before settlement.'))
         entries = list(data['events'])
         parent = entries[0]['payload']
-        entries.append({'payload': _event(self, 'payment', [], parent['amount'], parent['token'])})
         waiting = self.sync_state == 'waiting_stock'
+        payment = [{'payload': _event(self, 'payment', [], parent['amount'], parent['token'])}]
+        if not waiting and self.store_id.sudo().sales_stock_epoch:
+            self.store_id._sales_ledger_lock()
+            payment = self.env['ab_sales_inventory']._number_local_stock_events(self.store_id, payment)
+        entries.extend(payment)
         self._write_submission_state({'status': 'saved', 'sync_state': 'waiting_stock' if waiting else 'queued',
-                                       'sync_next_retry_at': False if waiting else (self.sync_next_retry_at or
+                                       'sync_next_retry_at': False if waiting or self.store_id.sudo().sales_stock_epoch
+                                       else (self.sync_next_retry_at or
                                            fields.Datetime.add(fields.Datetime.now(), minutes=1)),
                                        'sync_json': dict(data, events=entries)})
 
@@ -538,7 +572,9 @@ class StockSale(models.Model):
         self.invalidate_recordset(['sync_state', 'sync_json'])
         data = dict(self.sudo().sync_json or {})
         waiting = self.sync_state == 'waiting_stock'
-        if not data.get('sales_stock') or self.status != 'pending' or self.sync_state not in ('received', 'waiting_stock'):
+        local_pending = self.sync_state == 'queued' and self.sales_outbox_sequence > 0
+        if (not data.get('sales_stock') or self.status != 'pending'
+                or (self.sync_state not in ('received', 'waiting_stock') and not local_pending)):
             raise ValidationError(_('Only an unpaid sale confirmed by Central or awaiting stock can be cancelled.'))
         store = self.store_id
         self.env['ab_sales_inventory']._sales_stock_operator(store)
@@ -556,7 +592,10 @@ class StockSale(models.Model):
             self.env['ab_inventory_process']._post_sales_movements(store, event['token'], [
                 ('ab_sales_line', move.res_id, move.source_id.id, -move.qty) for move in moves
             ])
-        entries.append({'payload': event})
+        cancel = [{'payload': event}]
+        if not waiting:
+            cancel = self.env['ab_sales_inventory']._number_local_stock_events(store, cancel)
+        entries.extend(cancel)
         self.sudo()._write_submission_state({'status': 'cancelled', 'sync_state': False if waiting else 'queued',
                                              'sync_json': dict(data, events=entries)})
         if not waiting:
@@ -631,6 +670,12 @@ class StockSalePOS(models.TransientModel):
                     or item.get('revision') != revision):
                 return dict(store=store.code, key=key, state='changed')
             lines = item.get('lines')
+            try:
+                snapshot = cache._sales_stock_rpc(
+                    'purchase_receipt_sources', store=store.code, receipt_key=key, revision=revision)
+            except requests.RequestException as exc:
+                raise UserError(_('Central could not confirm the request. Refresh the pending receipts and try again.')) from exc
+            self.env['ab_product_source']._import_receipt_batches(store, key, lines, snapshot)
             headers._sales_purchase_batch_sources(lines)
             headers.create({
                 'sales_operation_id': token, 'header_ref': 'branch-stock/' + token, 'store_id': store.id,
@@ -740,7 +785,7 @@ class StockReturn(models.Model):
     def _sales_return_original(self):
         original = self._origin_sale()
         data = (original.sudo().sync_json or {}) if original else {}
-        if not data.get('sales_stock') or original.status != 'saved':
+        if not data.get('sales_stock') or original.status != 'saved' or original.store_id != self.store_id:
             raise ValidationError(_('The original sale has no verified stock history.'))
         original.check_access('read')
         if original.sync_state == 'waiting_stock':
@@ -783,8 +828,10 @@ class StockReturn(models.Model):
         inventory = self.env['ab_sales_inventory']
         store = self.store_id
         inventory._sales_stock_operator(store)
-        inventory._sales_stock_batches(store, selected.product_id)
+        if not store.sudo().sales_stock_epoch:
+            inventory._sales_stock_batches(store, selected.product_id)
         store._sales_ledger_lock()
+        inventory._check_local_stock_authority(store)
         moves = self.env['ab_inventory'].sudo()
         issued = {(line, source.id): -qty for line, source, qty in moves._read_group([
             ('store_id', '=', store.id), ('status', '=', 'saved'), ('model_ref', '=', 'ab_sales_line'),
@@ -817,7 +864,7 @@ class StockReturn(models.Model):
                 raise ValidationError(_('The return exceeds the available quantity from the original batch.'))
             issued[key] -= count
             gross += sold.sell_price * line.qty * line.uom_id.factor / sold.uom_id.factor
-            rows.append(_line_event(line, [{'source': source.sales_central_reference, 'pieces': count}], sold.id))
+            rows.append(_line_event(line, [{'source': source.res_id, 'pieces': count}], sold.id))
             postings.append((line._name, line.id, source.id, count))
         totals = data['totals']
         refund = round(gross * totals['total_bill_net'] / totals['total_bill'], 4) if totals['total_bill'] else 0
@@ -825,22 +872,32 @@ class StockReturn(models.Model):
         refund = max(0, min(refund, round(totals['total_bill_net'] - prior_refunds, 4)))
         event = _event(self, 'return', rows, refund, data['events'][0]['payload']['token'])
         self.env['ab_inventory_process']._post_sales_movements(store, event['token'], postings)
+        entries = inventory._number_local_stock_events(store, [{'payload': event}])
         self._write_return_state({
             'status': 'pending', 'sync_state': 'queued', 'sync_next_retry_at': False,
-            'sync_json': {'sales_stock': True, 'destination': data['destination'], 'events': [{'payload': event}]},
+            'sync_json': {'sales_stock': True, 'destination': data['destination'], 'events': entries},
         })
         self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
+
+    def _can_settle_return_stock(self):
+        self.ensure_one()
+        return self.status == 'pending' and self.sales_stock_return and (
+            self.sync_state == 'received' or (self.sync_state == 'queued' and self.sales_outbox_sequence > 0))
 
     def _sales_stock_refunded(self):
         """For a cashier integration to call in the actual refund transaction."""
         self.ensure_one()
         self._lock_return()
         data = dict(self.sudo().sync_json or {})
-        if not data.get('sales_stock') or self.status != 'pending' or self.sync_state != 'received':
+        if not data.get('sales_stock') or not self._can_settle_return_stock():
             raise ValidationError(_('Confirm Central stock posting before settlement.'))
         entries = list(data['events'])
         parent = entries[0]['payload']
-        entries.append({'payload': _event(self, 'refund', [], parent['amount'], parent['token'])})
+        refund = [{'payload': _event(self, 'refund', [], parent['amount'], parent['token'])}]
+        if self.store_id.sudo().sales_stock_epoch:
+            self.store_id._sales_ledger_lock()
+            refund = self.env['ab_sales_inventory']._number_local_stock_events(self.store_id, refund)
+        entries.extend(refund)
         self._write_return_state({'status': 'saved', 'sync_state': 'queued', 'sync_json': dict(data, events=entries)})
         self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
 

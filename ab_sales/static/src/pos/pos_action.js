@@ -4827,7 +4827,9 @@ class AbSalesPosAction extends Component {
                     this._notifySubmissionError(_t("Stock was reserved on Branch, but Central did not confirm it."),
                         _t("Needs attention"), "warning");
                 } else if (result?.stock_sync_state === "queued") {
-                    this.notification.add(result.can_settle_offline
+                    this.notification.add(result.local_stock_queued
+                        ? _t("Posted on Branch. Central sync is pending.")
+                        : result.can_settle_offline
                         ? _t("Using Branch stock. You can collect payment while Central is offline.")
                         : _t("Stock reserved on Branch. Wait for Central confirmation before collecting payment."),
                     {type: "warning"});
