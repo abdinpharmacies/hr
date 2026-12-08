@@ -8,6 +8,21 @@
             <xpath expr="//button[@name='btn_pending_store']" position="attributes">
                 <attribute name="groups" add="ab_purchase.group_ab_purchase_data_entry" separator=","/>
             </xpath>
+            <xpath expr="//sheet" position="after">
+                <chatter invisible="model_ref != 'ab_purchase_header'"/>
+            </xpath>
+            <xpath expr="//sheet/group" position="inside">
+                <field name="model_ref" invisible="1"/>
+            </xpath>
+            <xpath expr="//button[@name='btn_saved_store']" position="attributes">
+                <attribute name="invisible" add="status == 'rejected'" separator=" or "/>
+            </xpath>
+            <xpath expr="//button[@name='btn_pending_main']" position="attributes">
+                <attribute name="invisible" add="status == 'rejected'" separator=" or "/>
+            </xpath>
+            <xpath expr="//button[@name='btn_pending_store']" position="attributes">
+                <attribute name="invisible" add="status == 'rejected'" separator=" or "/>
+            </xpath>
         </field>
     </record>
 </odoo>

@@ -3,6 +3,7 @@ from decimal import Decimal
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools.float_utils import float_compare
+from odoo.tools import plaintext2html
 import re
 import uuid
 
@@ -273,6 +274,14 @@ class AbdinPurchaseHeader(models.Model):
             action.update({'res_id': headers.id, 'views': [(False, 'form')]})
         return action
 
+    def _log_inventory_receipt(self, body):
+        self.ensure_one()
+        header = self.env['ab_inventory_header'].sudo().search([
+            ('model_ref', '=', self._name), ('res_id', '=', self.id), ('store_id', 'in', [False, self.store_id.id]),
+        ])
+        header.ensure_one()
+        header.with_context(mail_create_nosubscribe=True).message_post(body=plaintext2html(body), subtype_xmlid='mail.mt_note')
+
     def btn_to_store(self):
         self.check_access('write')
         moves = self.env['ab_inventory'].search([
@@ -317,6 +326,8 @@ class AbdinPurchaseHeader(models.Model):
                         rec, qty_total, store_id, inventory_line=inventory_line, status='pending_main'
                     )
             self.status = "pending"
+            if self.line_ids:
+                self._log_inventory_receipt(_('Purchase submitted for receipt.'))
         except ValidationError as ve:
             raise ValidationError(str(ve) + f"\nIN INVOICE ID: {self.id}.")
 

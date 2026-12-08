@@ -1,6 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <odoo>
     <data>
+        <record id="rule_purchase_inventory_receipt_store" model="ir.rule">
+            <field name="name">Purchase receipt history by store</field>
+            <field name="model_id" ref="ab_inventory.model_ab_inventory_header"/>
+            <field name="domain_force">
+                ([] if (user.has_group('base.group_system') or user.has_group('ab_inventory.group_inventory_manager')
+                       or user.has_group('ab_purchase.group_ab_purchase_manager')
+                       or user.has_group('ab_purchase.group_ab_purchase_accounting_cash')
+                       or (user.has_group('ab_purchase.group_ab_purchase_read_user')
+                           and not user.has_group('ab_purchase.group_ab_purchase_branch_user')))
+                else ['|', ('model_ref', '!=', 'ab_purchase_header'),
+                      ('receipt_purchase_id.store_id.receipt_department_ids', 'any', [
+                          ('active', '=', True), '|', ('user_id', '=', user.id),
+                          ('occupied_job_ids', 'any', [('job_status', '=', 'active'), ('employee_id.user_id', '=', user.id)])])])
+            </field>
+        </record>
 
         <record id="rule_ab_purchase_header_prevent_all" model="ir.rule">
             <field name="name">rule_ab_purchase_header_prevent_all</field>

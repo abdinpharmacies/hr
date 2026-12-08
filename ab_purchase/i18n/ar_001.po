@@ -411,3 +411,56 @@ msgstr "بنود الشراء"
 #: code:addons/ab_purchase/models_accounting/ab_purchase__notice_inherit.py:0
 msgid "The journal entry does not belong to this document."
 msgstr "قيد اليومية لا يتبع هذا المستند."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_inventory_inherit.py:0
+msgid "A rejected receipt cannot be posted or released."
+msgstr "لا يمكن ترحيل إيصال مرفوض أو إرساله إلى الفرع."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_inventory_inherit.py:0
+msgid "Only released purchase lines can be rejected."
+msgstr "يمكن رفض بنود المشتريات المرسلة إلى الفرع فقط."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_header.py:0
+msgid "Purchase submitted for receipt."
+msgstr "تم تقديم المشتريات للاستلام."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_inventory_inherit.py:0
+msgid "Released to store: %(products)s"
+msgstr "أُرسل إلى الفرع: %(products)s"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_inventory_inherit.py:0
+msgid "Returned to main inventory: %(product)s"
+msgstr "أُعيد إلى المخزون الرئيسي: %(product)s"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_inventory_inherit.py:0
+msgid "Received at store: %(product)s"
+msgstr "استُلم في الفرع: %(product)s"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_inventory__status__rejected
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_header__status__rejected
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+msgid "Rejected"
+msgstr "مرفوض"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_store__receipt_department_ids
+msgid "Receipt Department"
+msgstr "قسم الاستلام"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_header__receipt_purchase_id
+msgid "Receipt Purchase"
+msgstr "فاتورة مشتريات الإيصال"
