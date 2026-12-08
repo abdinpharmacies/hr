@@ -9,7 +9,7 @@ from .workspace import _WORKSPACE, normalized_phone
 
 
 class Customer(models.Model):
-    _inherit = 'ab_crm_customer'
+    _inherit = 'ab_crm_contacts'
 
     is_abdine_customer = fields.Boolean(string='Is Abdin customer', compute='_compute_abdin_identification')
     external_reference = fields.Integer(string='Eplus reference', related='catalog_customer_id.eplus_serial', readonly=True, compute_sudo=False)
@@ -125,7 +125,7 @@ class Conversation(models.Model):
             flag = _WORKSPACE.set(True)
             try:
                 if not customer:
-                    customer = self.env['ab_crm_customer'].create({'name': selected.name, 'phone': preview['verified_phone']})
+                    customer = self.env['ab_crm_contacts'].create({'name': selected.name, 'phone': preview['verified_phone']})
                 customer.write({'catalog_customer_id': selected.id})
                 if not identity:
                     identity = self.env['ab_crm_identity'].create({'customer_id': customer.id, 'channel_id': self.channel_id.id, 'external_key': self.external_key})

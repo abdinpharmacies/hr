@@ -6,7 +6,7 @@ class PosHandoff(models.Model):
     _name = 'ab_crm_pos_handoff'
     _description = 'CRM POS Handoff'
 
-    contact_id = fields.Many2one('ab_crm_customer', required=True, ondelete='restrict')
+    contact_id = fields.Many2one('ab_crm_contacts', required=True, ondelete='restrict')
     session_id = fields.Many2one('ab_crm_chatter_session', required=True, ondelete='restrict')
     user_id = fields.Many2one(related='session_id.user_id', store=True)
     employee_id = fields.Many2one(related='session_id.employee_id', store=True)

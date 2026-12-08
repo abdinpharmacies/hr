@@ -14,7 +14,7 @@ class ContactPhone(models.Model):
     _rec_name = 'number'
     _order = 'id'
 
-    customer_id = fields.Many2one('ab_crm_customer', required=True, ondelete='restrict')
+    customer_id = fields.Many2one('ab_crm_contacts', required=True, ondelete='restrict')
     number = fields.Char(required=True, index=True)
     label = fields.Char()
     active = fields.Boolean(default=True)
@@ -44,11 +44,11 @@ class ContactPhone(models.Model):
 
 
 class Customer(models.Model):
-    _inherit = 'ab_crm_customer'
+    _inherit = 'ab_crm_contacts'
 
     phone_ids = fields.One2many('ab_crm_contact_phone', 'customer_id')
     primary_phone_id = fields.Many2one('ab_crm_contact_phone', ondelete='restrict', copy=False)
-    canonical_customer_id = fields.Many2one('ab_crm_customer', ondelete='restrict', copy=False, readonly=True)
+    canonical_customer_id = fields.Many2one('ab_crm_contacts', ondelete='restrict', copy=False, readonly=True)
 
     @api.model_create_multi
     def create(self, values_list):
@@ -115,7 +115,7 @@ class ChatterAPI(models.AbstractModel):
 
     def _phone_contact_scope(self, token, contact_id, manager=False):
         session = self._session(token)
-        contact = self.env['ab_crm_customer'].browse(contact_id).exists()
+        contact = self.env['ab_crm_contacts'].browse(contact_id).exists()
         if not contact or not contact.active or contact.canonical_customer_id:
             raise AccessError(_('Select a saved contact.'))
         contact._staff_action()
@@ -136,7 +136,7 @@ class ChatterAPI(models.AbstractModel):
         return reason.strip()
 
     def _phone_conflicts(self, contact, number):
-        contacts = self.env['ab_crm_customer'].search([('id', '!=', contact.id)])
+        contacts = self.env['ab_crm_contacts'].search([('id', '!=', contact.id)])
         return contacts.filtered(lambda c: number in c._active_phone_numbers())
 
     @api.model
@@ -213,7 +213,7 @@ class ChatterAPI(models.AbstractModel):
     @api.model
     def contact_consolidate(self, token, canonical_id, duplicate_id, fingerprint=False, reason=''):
         session, canonical = self._phone_contact_scope(token, canonical_id, manager=True)
-        duplicate = self.env['ab_crm_customer'].browse(duplicate_id).exists()
+        duplicate = self.env['ab_crm_contacts'].browse(duplicate_id).exists()
         duplicate._authorize('read')
         if not duplicate:
             raise AccessError(_('Select an authorized matching customer.'))

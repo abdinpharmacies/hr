@@ -149,7 +149,7 @@ class MessagingAPI(models.AbstractModel):
 
 
 class Customer(models.Model):
-    _inherit = 'ab_crm_customer'
+    _inherit = 'ab_crm_contacts'
 
     catalog_customer_id = fields.Many2one(
         'ab_customer', ondelete='restrict', readonly=True
@@ -663,12 +663,12 @@ class Conversation(models.Model):
             selected = candidates if len(candidates) == 1 else candidates.browse()
             customer = identity.customer_id or self.customer_id
             if not customer or customer.phone != phone:
-                customer = self.env['ab_crm_customer'].search(
+                customer = self.env['ab_crm_contacts'].search(
                     [('phone', '=', phone), ('catalog_customer_id', '=', selected.id)],
                     limit=1,
                 )
             if not customer:
-                customer = self.env['ab_crm_customer'].create(
+                customer = self.env['ab_crm_contacts'].create(
                     {'name': selected.name or phone, 'phone': phone, 'address': selected.address or False, 'catalog_customer_id': selected.id}
                 )
             elif selected and not customer.catalog_customer_id:
@@ -888,7 +888,7 @@ class Conversation(models.Model):
         if query:
             if not isinstance(query, str) or len(query) > 200:
                 raise ValidationError(_('Invalid conversation search.'))
-            contacts = self.env['ab_crm_customer'].search([]).filtered(lambda contact: contact._matches_directory_query(query))
+            contacts = self.env['ab_crm_contacts'].search([]).filtered(lambda contact: contact._matches_directory_query(query))
             domain += [
                 '|', ('customer_id', 'in', contacts.ids),
                 '|',

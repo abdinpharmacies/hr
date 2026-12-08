@@ -136,7 +136,7 @@ class Operation(models.Model):
 
 
 class Customer(models.Model):
-    _inherit = 'ab_crm_customer'
+    _inherit = 'ab_crm_contacts'
 
     @api.model_create_multi
     def create(self, values_list):

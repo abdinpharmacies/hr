@@ -20,7 +20,7 @@ class Order(models.Model):
     channel_id = fields.Many2one(
         'ab_crm_channel', required=True, readonly=True, ondelete='restrict'
     )
-    customer_id = fields.Many2one('ab_crm_customer', ondelete='restrict', readonly=True)
+    customer_id = fields.Many2one('ab_crm_contacts', ondelete='restrict', readonly=True)
     customer_name = fields.Char(readonly=True)
     delivery_location_message_id = fields.Many2one(
         'ab_crm_message', readonly=True, copy=False, ondelete='restrict',

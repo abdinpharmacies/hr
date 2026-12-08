@@ -82,7 +82,7 @@ class Conversation(models.Model):
         session, stores = self._workspace_scope()
         if type(customer_id) is not int or customer_id <= 0:
             raise UserError(_('Select a saved contact.'))
-        customer = self.env['ab_crm_customer'].browse(customer_id).exists()
+        customer = self.env['ab_crm_contacts'].browse(customer_id).exists()
         customer._authorize('read')
         account = self.messaging_account_id
         account._authorize('read')
@@ -272,8 +272,8 @@ class Conversation(models.Model):
 
     def _matching_saved_contacts(self, phone):
         if not phone:
-            return self.env['ab_crm_customer']
-        contacts = self.env['ab_crm_customer'].search([])
+            return self.env['ab_crm_contacts']
+        contacts = self.env['ab_crm_contacts'].search([])
         return contacts.filtered(lambda customer: phone in customer._active_phone_numbers())
 
     def action_customer_link_candidates(self):

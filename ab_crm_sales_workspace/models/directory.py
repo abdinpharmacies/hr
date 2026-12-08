@@ -13,7 +13,7 @@ _DIRECTORY_KEYS = {'directory_name_key', 'directory_chatter_name_key',
 
 
 class Customer(models.Model):
-    _inherit = 'ab_crm_customer'
+    _inherit = 'ab_crm_contacts'
 
     chatter_name = fields.Char(copy=False)
     chatter_phone = fields.Char(copy=False, index=True)
@@ -130,7 +130,7 @@ class WorkspaceAudit(models.Model):
 
     conversation_id = fields.Many2one('ab_crm_conversation', ondelete='restrict')
     message_id = fields.Many2one('ab_crm_message', ondelete='restrict')
-    customer_id = fields.Many2one('ab_crm_customer', ondelete='restrict')
+    customer_id = fields.Many2one('ab_crm_contacts', ondelete='restrict')
 
 
     user_id = fields.Many2one('res.users', required=True, ondelete='restrict')
@@ -182,7 +182,7 @@ class ChatterAPI(models.AbstractModel):
         ):
             raise ValidationError(_('Invalid contact search.'))
         domain = []
-        customer_model = self.env['ab_crm_customer']
+        customer_model = self.env['ab_crm_contacts']
         ready = self.env['ir.config_parameter'].sudo().get_param('ab_crm_sales_workspace.directory_search_ready') == '1'
         if phone:
             phone = normalized_phone(phone, self.env['ab_crm_channel']._default_phone_country())
@@ -222,9 +222,9 @@ class ChatterAPI(models.AbstractModel):
         if not phone:
             raise ValidationError(_('Enter a valid customer phone number.'))
         contact = (
-            self.env['ab_crm_customer'].browse(contact_id).exists()
+            self.env['ab_crm_contacts'].browse(contact_id).exists()
             if contact_id
-            else self.env['ab_crm_customer']
+            else self.env['ab_crm_contacts']
         )
         if contact_id and not contact:
             raise AccessError(_('Select a saved contact.'))
@@ -241,7 +241,7 @@ class ChatterAPI(models.AbstractModel):
                 or (not contact.primary_phone_id and contact._active_phone_numbers() and phone not in contact._active_phone_numbers())):
             raise UserError(_('Use Add number or select another primary number.'))
         if not contact:
-            existing = self.env['ab_crm_customer'].search([])
+            existing = self.env['ab_crm_contacts'].search([])
             if existing.filtered(lambda c: phone in c._active_phone_numbers()) and not existing._manager():
                 raise AccessError(_('Only CRM managers can resolve shared numbers.'))
         guard = _WORKSPACE.set(True)
@@ -256,7 +256,7 @@ class ChatterAPI(models.AbstractModel):
                     }
                 )
             else:
-                contact = self.env['ab_crm_customer'].create(
+                contact = self.env['ab_crm_contacts'].create(
                     {'name': name, 'phone': phone, 'address': values['address'].strip()}
                 )
         finally:
@@ -279,7 +279,7 @@ class ChatterAPI(models.AbstractModel):
     @api.model
     def contact_archive(self, token, contact_id):
         session = self._session(token)
-        contact = self.env['ab_crm_customer'].browse(contact_id).exists()
+        contact = self.env['ab_crm_contacts'].browse(contact_id).exists()
         if not contact:
             raise AccessError(_('Select a saved contact.'))
         contact._authorize()
@@ -294,7 +294,7 @@ class ChatterAPI(models.AbstractModel):
     @api.model
     def contact_accounts(self, token, contact_id):
         session = self._session(token)
-        contact = self.env['ab_crm_customer'].browse(contact_id).exists()
+        contact = self.env['ab_crm_contacts'].browse(contact_id).exists()
         if not contact:
             raise AccessError(_('Select a saved contact.'))
         contact._authorize('read')
@@ -313,7 +313,7 @@ class ChatterAPI(models.AbstractModel):
     @api.model
     def contact_open(self, token, contact_id):
         session = self._session(token)
-        contact = self.env['ab_crm_customer'].browse(contact_id).exists()
+        contact = self.env['ab_crm_contacts'].browse(contact_id).exists()
         contact._authorize('read')
         self._require_employee(session)
         conversation = self.env['ab_crm_conversation'].search(

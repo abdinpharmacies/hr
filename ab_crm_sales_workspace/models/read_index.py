@@ -618,7 +618,7 @@ class Account(models.Model):
 
 
 class Customer(models.Model):
-    _inherit = 'ab_crm_customer'
+    _inherit = 'ab_crm_contacts'
 
     def write(self, values):
         result = super().write(values)

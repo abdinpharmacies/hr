@@ -18,10 +18,6 @@
         <field name="tag">ab_crm_sales_workspace.workspace</field>
     </record>
     <menuitem id="menu_conversations" name="Inbox" parent="menu_workspace" action="action_workspace" sequence="1" groups="ab_crm_core.group_user" active="0"/>
-    <delete model="ir.ui.menu" id="menu_orders"/>
-    <delete model="ir.ui.menu" id="menu_invoices"/>
-    <delete model="ir.actions.client" id="action_pos"/>
-    <delete model="ir.actions.client" id="action_create_order"/>
     <record id="conversation_identity_review" model="ir.ui.view">
         <field name="name">ab_crm_conversation.identity.review</field>
         <field name="model">ab_crm_conversation</field>
@@ -43,8 +39,8 @@
         </field>
     </record>
     <record id="customer_catalog_review" model="ir.ui.view">
-        <field name="name">ab_crm_customer.catalog.review</field>
-        <field name="model">ab_crm_customer</field>
+        <field name="name">ab_crm_contacts.catalog.review</field>
+        <field name="model">ab_crm_contacts</field>
         <field name="inherit_id" ref="ab_crm_core.view_ab_crm_customer_form"/>
         <field name="arch" type="xml">
             <field name="phone" position="after"><field name="catalog_customer_id"/><field name="is_abdine_customer"/><field name="external_reference"/><field name="ab_customer_code"/></field>

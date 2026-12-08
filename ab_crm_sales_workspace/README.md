@@ -20,7 +20,7 @@ handoff rows and website references remain read-only. Native Sales/Accounting
 modules, invoices and existing business records are unchanged. Customer catalog
 selection remains the explicit Inbox icon/dialog workflow.
 
-## Shared CRM workspace (local version 19.0.2.0.0)
+## Shared CRM workspace (introduced in 19.0.2.0.0)
 
 CRM contacts and conversations are shared across native Odoo companies. Source channels/accounts control routing; employee sessions control private browser and inbox state. Historical CRM branches are retired from configuration. Native destination-store and sales permissions still apply. Configure phone country on each channel and the standalone contact default in Settings / CRM. See [migration and validation](../docs/schema/crm-shared-workspace-transition.md). The pre-existing manual catalog selection remains local uncommitted work, with no production deployment.
 
@@ -30,7 +30,7 @@ CRM contacts and conversations are shared across native Odoo companies. Source c
 
 The full-height conversation list and chat workspace follow the WhatsApp dashboard layout, with customer names, message previews, unread counts, contacted-channel navigation, message history and a fixed composer. Orders has its own action under Sales Chatter and opens a POS-style editor with a draft sidebar, branch/customer summary, product cards and order lines. Conversation and message cursors load 50 records at a time. Five-second refresh preserves unsent drafts and message scroll position; switching conversations or navigating between Conversations and Orders preserves composer and order drafts in memory, scoped to the current employee and company. In-memory drafts survive re-authentication by the same employee, and remain hidden from other employees. Reloading the browser does not persist unsent local edits; use **Save draft** for durable order drafts.
 
-Only Telegram is intended for live activation in this phase. WhatsApp remains owned by `ab_whatsapp_api`; Website integration is deferred. Channel indicators identify the selected contacted source and do not imply online status. Telegram confirmation is displayed as Sent; its bot integration supplies no customer delivery/read or presence indicators. Provider diagnostics are restricted to administrative views and logs.
+The original Telegram-only phase deferred WhatsApp and Website activation. Current CRM WhatsApp storage belongs to `ab_crm_whatsapp_workspace`; provider activation remains separate. Channel indicators identify the selected contacted source and do not imply online status. Telegram confirmation is displayed as Sent; its bot integration supplies no customer delivery/read or presence indicators. Provider diagnostics are restricted to administrative views and logs.
 
 ## Staff workflow
 
@@ -139,7 +139,7 @@ for older clients. The current browser performs authoritative full traversals,
 coalesces invalidations and retains five-second recovery polling.
 
 New stored contact search keys have Odoo-managed indexes. In a separately approved
-targeted upgrade, run `env['ab_crm_customer'].sudo()._backfill_directory_search()`
+targeted upgrade, run `env['ab_crm_contacts'].sudo()._backfill_directory_search()`
 from an Odoo shell against the intended database. It recomputes and flushes at most
 1,000 customers per ORM batch, invalidates batch caches, and enables the new query
 path only after the entire backfill succeeds. Until then, contact search uses the
