@@ -13,6 +13,9 @@ from odoo.addons.ab_odoo_connect.json2 import Json2Client, connection_parameters
 from .offline_sales import central_unreachable
 
 
+_EMPLOYEE_SALES_STOCK = object()
+
+
 class StockStore(models.Model):
     _inherit = 'ab_store'
 
@@ -180,7 +183,12 @@ class StockProcess(models.AbstractModel):
 
     @api.model
     def _post_sales_movements(self, store, operation, postings):
-        self.env['ab_sales_inventory']._sales_stock_operator(store)
+        inventory = self.env['ab_sales_inventory']
+        if (inventory._employee_stock_authorized(store, 'submit')
+                or inventory._employee_stock_authorized(store, 'reconcile')):
+            inventory._sales_stock_scope(store)
+        else:
+            inventory._sales_stock_operator(store)
         ref = 'branch-stock/' + operation
         # Existing inventory ACLs do not grant POS users ledger editing.
         header = self.env['ab_inventory_header'].sudo().create({
@@ -239,6 +247,24 @@ class StockCache(models.Model):
                 and store in self.env.user.inventory_store_ids)):
             raise AccessError(_('Sales stock posting is not allowed for this store.'))
         return record
+
+    @api.model
+    def _employee_stock_context(self, store, purpose):
+        # Called only after the POS endpoint has verified the employee's PIN session.
+        # A context supplied by an RPC caller cannot reproduce the marker.
+        return {'_employee_sales_stock': (_EMPLOYEE_SALES_STOCK, self.env.uid, store.id, purpose)}
+
+    @api.model
+    def _employee_stock_authorized(self, store, purpose):
+        return self.env.context.get('_employee_sales_stock') == (
+            _EMPLOYEE_SALES_STOCK, self.env.uid, store.id, purpose,
+        )
+
+    @api.model
+    def _require_employee_stock(self, store, purpose):
+        if not self._employee_stock_authorized(store, purpose):
+            raise AccessError(_('An authorized employee PIN session is required for this operation.'))
+        return self._sales_stock_scope(store)
 
     @api.model
     def _sales_local_sources(self, store, products):
@@ -511,13 +537,13 @@ class StockSale(models.Model):
 
     def _post_sales_stock(self):
         self.ensure_one()
+        inventory = self.env['ab_sales_inventory']
+        store = self.store_id
+        inventory._require_employee_stock(store, 'submit')
         self._lock_for_push()
         self.invalidate_recordset(['sync_state', 'sync_json'])
         if self.status in ('pending', 'saved') and (self.sudo().sync_json or {}).get('sales_stock'):
             return True
-        inventory = self.env['ab_sales_inventory']
-        store = self.store_id
-        inventory._sales_stock_operator(store)
         self._submission_records()._validate_before_push()
         lines = []
         for line in self.line_ids:
@@ -544,7 +570,9 @@ class StockSale(models.Model):
         entries = [{'payload': event}]
         if not short:
             entries = inventory._number_local_stock_events(store, entries)
-        self._write_submission_state({
+        # The authorized submission owns this transition; the frozen outbox
+        # remains inaccessible to the POS user through ordinary ORM writes.
+        self.sudo()._write_submission_state({
             **self._get_bill_customer_snapshot_vals(),
             'status': 'pending', 'push_state': 'success', 'submission_phase': 'idle', 'push_message': False,
             'sync_state': 'waiting_stock' if short else 'queued',
@@ -559,31 +587,28 @@ class StockSale(models.Model):
         return True
 
     def action_reconcile_sales_stock(self):
+        # Stored views may still reference the old button during a module upgrade.
+        # The method below requires the privately issued POS authorization.
+        return self._reconcile_sales_stock()
+
+    def _reconcile_sales_stock(self):
         self.ensure_one()
-        if not (self.env.user.has_group('base.group_system')
-                or self.env.user.has_group('ab_sales.group_purchase_receiver')):
-            raise AccessError(_('Stock reconciliation permission is required.'))
         self.check_access('read')
+        store = self.store_id
+        inventory = self.env['ab_sales_inventory']
+        inventory._require_employee_stock(store, 'reconcile')
         # Submitted invoices are read-only outside the authorized transition.
         self.sudo()._lock_for_push()
         self.invalidate_recordset(['sync_state', 'sync_json'])
         data = dict(self.sudo().sync_json or {})
         if self.sync_state != 'waiting_stock' or self.status not in ('pending', 'saved') or not data.get('sales_stock'):
             raise ValidationError(_('Only a bill awaiting stock reconciliation can be reconciled.'))
-        store = self.store_id
-        inventory = self.env['ab_sales_inventory']
-        inventory._sales_stock_operator(store)
+        store._sales_ledger_lock()
+        if not inventory._check_local_stock_authority(store):
+            raise ValidationError(_('Only Branch-owned stock can be used to reconcile a shortage.'))
         if data['destination'] != inventory._offline_destination():
             raise ValidationError(_('The Central destination has changed. Restore it before reconciling.'))
-        if store.sudo().sales_stock_epoch:
-            store._sales_ledger_lock()
-            inventory._check_local_stock_authority(store)
-            batches = inventory._sales_local_batches(store, self.line_ids.product_id)
-        else:
-            batches, offline = inventory._sales_batch_availability(store, self.line_ids.product_id)
-            if offline:
-                raise ValidationError(_('Central must be online to reconcile a stock shortage.'))
-            store._sales_ledger_lock()
+        batches = inventory._sales_local_batches(store, self.line_ids.product_id)
         sale, *others = data['events']
         event = sale['payload']
         rows, postings, short = self._allocate_sales_batches(event['lines'], batches)

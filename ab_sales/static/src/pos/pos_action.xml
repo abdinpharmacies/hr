@@ -10,6 +10,8 @@
                     <t t-set="employeeToken" t-value="state.abSalesHr?.session?.state === 'active' ? state.abSalesHr.session.token : ''"/>
                     <PurchaseReceiptTag t-if="employeeToken" t-key="'receipt:' + store + ':' + employeeToken"
                         storeId="store" sessionToken="employeeToken" onReceived.bind="refreshAfterOnlineConfirmation"/>
+                    <ShortageReconciliationTag t-if="employeeToken" t-key="'shortage:' + store + ':' + employeeToken"
+                        storeId="store" sessionToken="employeeToken" onReconciled.bind="refreshAfterOnlineConfirmation"/>
                 </t>
                 <div class="o_ab_sales_pos_window_controls ab_pos_window_controls">
                     <button class="btn btn-light btn-sm ab_pos_ctrl_btn_save"

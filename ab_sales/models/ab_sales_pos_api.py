@@ -370,7 +370,7 @@ class AbSalesPosApi(models.TransientModel):
     @api.model
     def _pos_prepare_stock_prices(self, store, lines):
         inventory = self.env["ab_sales_inventory"]
-        inventory._sales_stock_operator(store)
+        inventory._require_employee_stock(store, 'submit')
         product_ids = {int(vals["product_id"]) for vals in lines}
         products = self.env["ab_product"].browse(product_ids).exists()
         if set(products.ids) != product_ids:
@@ -386,6 +386,7 @@ class AbSalesPosApi(models.TransientModel):
             return {}
         header.check_access("read")
         header._check_store_allowed()
+        self.env["ab_sales_inventory"]._require_employee_stock(header.store_id, 'submit')
         if header.status in ('pending', 'saved'):
             return self._pos_submit_locked_response(header, False)
         with header._submission_attempt():
@@ -553,14 +554,10 @@ class AbSalesPosApi(models.TransientModel):
         allowed = header._get_allowed_store_ids()
         if allowed and header.store_id.id not in allowed:
             raise UserError(_("Store %s is not allowed for sales.") % header.store_id.display_name)
-        if hasattr(self, "_validate_pos_hr_payload"):
-            self._validate_pos_hr_payload({
-                "pos_hr_session_token": pos_hr_session_token,
-                "header": {"store_id": header.store_id.id},
-            })
+        self = self.with_context(**self._authorize_sale_submission(header.store_id.id, pos_hr_session_token))
+        header = header.with_env(self.env)
         if header.status in ('pending', 'saved'):
             if header.sales_stock_sale and header.sync_state == 'queued':
-                self.env['ab_sales_inventory']._sales_stock_operator(header.store_id)
                 header._deliver_sales_stock_now(retry=True)
             return self._pos_submission_payload(header)
         with header._submission_attempt():
@@ -719,6 +716,13 @@ class AbSalesPosApi(models.TransientModel):
         return uom_id or default_uom_id
 
     @api.model
+    def _authorize_sale_submission(self, store_id, token):
+        session, _permissions = self._branch_stock_employee(store_id, token, 'allow_pos_screen')
+        self.env['ab_employee_access_sales_pos_api']._check_service_user(session.store_id)
+        session.mark_activity()
+        return self.env['ab_sales_inventory']._employee_stock_context(session.store_id, 'submit')
+
+    @api.model
     def pos_submit(self, payload=None, **kwargs):
         """
         Create and submit a sales header from a POS payload.
@@ -736,6 +740,11 @@ class AbSalesPosApi(models.TransientModel):
 
         self = self.with_context(_ab_sales_submission_ui_v1=payload.get("submission_ui_version") == "1")
         header_vals = self._pos_editable_header_vals(payload.get("header") or {})
+        if not header_vals.get("store_id"):
+            raise UserError(_("Store is required."))
+        self = self.with_context(**self._authorize_sale_submission(
+            header_vals["store_id"], payload.get("pos_hr_session_token"),
+        ))
         header_vals["pos_client_token"] = (payload.get("header") or {}).get("pos_client_token")
         if not header_vals.get("employee_id"):
             header_vals.pop("employee_id", None)
@@ -750,8 +759,6 @@ class AbSalesPosApi(models.TransientModel):
             raise UserError(_("POS invoice token is required."))
         if not any(isinstance(line, dict) and line.get("product_id") for line in line_vals):
             raise UserError(_("No lines to send."))
-        if not header_vals.get("store_id"):
-            raise UserError(_("Store is required."))
         allowed_store_ids = self.env["ab_sales_header"]._get_allowed_store_ids()
         if allowed_store_ids:
             store = self.env["ab_store"].browse(int(header_vals["store_id"])).exists()

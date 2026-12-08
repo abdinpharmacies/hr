@@ -15,6 +15,7 @@ import {AbSalesPosBarcodeLinkDialog} from "./pos_barcode_link";
 import {refreshPosBalances} from "./pos_balance_refresh";
 import {StoreTotalsDialog} from "./store_totals_dialog";
 import {PurchaseReceiptTag} from "./purchase_receipt_dialog";
+import {ShortageReconciliationTag} from "./shortage_reconciliation";
 
 const CACHE_PREFIX = "ab_sales_pos_cache_v1";
 const DEFAULT_QTY = "1";
@@ -903,6 +904,7 @@ class AbSalesPosAction extends Component {
     static template = "ab_sales.PosAction";
     static components = {
         PurchaseReceiptTag,
+        ShortageReconciliationTag,
         Dialog,
         ABMany2one,
         AbSalesPosSubmitDialog,
@@ -4851,12 +4853,14 @@ class AbSalesPosAction extends Component {
                     this._notifySubmissionError(_t("Stock was reserved on Branch, but Central did not confirm it."),
                         _t("Needs attention"), "warning");
                 } else if (result?.stock_sync_state === "queued") {
-                    this.notification.add(result.local_stock_queued
-                        ? _t("Posted on Branch. Central sync is pending.")
-                        : result.can_settle_offline
-                        ? _t("Using Branch stock. You can collect payment while Central is offline.")
-                        : _t("Stock reserved on Branch. Wait for Central confirmation before collecting payment."),
-                    {type: "warning"});
+                    if (result.local_stock_queued || result.can_settle_offline) {
+                        this.notification.add(result.local_stock_queued
+                            ? _t("Posted on Branch. Central sync is pending.")
+                            : _t("Using Branch stock. You can collect payment while Central is offline."),
+                        {type: "warning"});
+                    } else {
+                        this.notification.add(_t("Bill submitted to cashier."), {type: "success"});
+                    }
                 } else {
                     this.notification.add(bill.eplus_serial ? _t("Submitted invoice #%s", bill.eplus_serial)
                         : _t("Bill submitted."), {type: "success"});

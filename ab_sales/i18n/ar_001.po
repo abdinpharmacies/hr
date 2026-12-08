@@ -372,6 +372,8 @@ msgid "Batches (Unique)"
 msgstr "الدفعات (الفريدة)"
 
 #. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 msgid "Bill"
@@ -491,6 +493,7 @@ msgstr "انقر على المنتجات لإضافتها."
 
 #. module: ab_sales
 #. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
 #: code:addons/ab_sales/static/src/pos/zz_pos_replication_manual.xml:0
 #: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
@@ -3285,6 +3288,11 @@ msgid "Start Date"
 msgstr "تاريخ البداية"
 
 #. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day_sync_state__state
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_per_day_sync_state_view_search
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__status
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__header_status
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__status
@@ -6347,6 +6355,7 @@ msgstr "يلزم الحصول على صلاحية تسوية المخزون."
 
 #. module: ab_sales
 #. odoo-python
+#: code:addons/ab_sales/models/shortage_reconciliation.py:0
 #: code:addons/ab_sales/models/stock_ledger.py:0
 msgid "Only a bill awaiting stock reconciliation can be reconciled."
 msgstr "لا يمكن إجراء التسوية إلا لفاتورة بانتظار تسوية المخزون."
@@ -6559,3 +6568,76 @@ msgstr "أدخل سبب الرفض."
 #: code:addons/ab_sales/models/stock_ledger.py:0
 msgid "This receipt already has a branch approval."
 msgstr "سبق اعتماد هذا الإيصال في الفرع."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "An authorized employee PIN session is required for this operation."
+msgstr "تتطلب هذه العملية جلسة رمز تعريف شخصي نشطة لموظف مخوّل."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/shortage_reconciliation.py:0
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Only Branch-owned stock can be used to reconcile a shortage."
+msgstr "لا يمكن تسوية العجز إلا من المخزون الذي يديره الفرع."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.js:0
+msgid "Could not load bills awaiting stock."
+msgstr "تعذّر تحميل الفواتير التي تنتظر المخزون."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.js:0
+msgid "Stock reserved on Branch. Synchronization is queued."
+msgstr "تم حجز المخزون في الفرع وإدراج المزامنة في قائمة الانتظار."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.js:0
+msgid "Could not reconcile this bill."
+msgstr "تعذّرت تسوية هذه الفاتورة."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "Bills Awaiting Stock"
+msgstr "الفواتير في انتظار المخزون"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "No bills are awaiting stock."
+msgstr "لا توجد فواتير في انتظار المخزون."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "Paid"
+msgstr "مدفوعة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "Pending Payment"
+msgstr "في انتظار الدفع"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "Reconcile Shortage Stock"
+msgstr "تسوية عجز المخزون"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "Older Bills"
+msgstr "فواتير أقدم"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Bill submitted to cashier."
+msgstr "تم إرسال الفاتورة إلى الكاشير."
