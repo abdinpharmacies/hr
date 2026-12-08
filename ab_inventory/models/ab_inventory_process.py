@@ -56,11 +56,13 @@ class InventoryProcess(models.AbstractModel):
             header_ref = f"O{rec.header_id.id}"
         else:
             header_ref = f"OTHER{rec.id}"
+        store_id = store_id or 78
         inventory_header_mo = self.env['ab_inventory_header'].sudo()
         header_id = inventory_header_mo.search([('header_ref', '=', header_ref)]).id
         if not header_id:
             header_id = inventory_header_mo.create({
                 'header_ref': header_ref,
+                'store_id': store_id,
                 'model_ref': getattr(rec.header_id, '_name', None),
                 'res_id': rec.header_id.id,
             })
@@ -70,7 +72,7 @@ class InventoryProcess(models.AbstractModel):
         inventory_dict = {
             'source_id': rec.source_id.id,
             'qty': qty_s_unit * sign,
-            'store_id': store_id or 78,
+            'store_id': store_id,
             'model_ref': rec._name,
             'res_id': rec.id,
             'status': status,

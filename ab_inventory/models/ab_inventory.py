@@ -10,8 +10,8 @@ class AbdinInventory(models.Model):
     header_id = fields.Integer(index=True)
     store_id = fields.Many2one('ab_store', required=True, index=True, readonly=True)
     source_id = fields.Many2one('ab_product_source', index=True, readonly=True, bypass_search_access=True)
-    product_id = fields.Many2one(related='source_id.product_id')
-    price = fields.Float(related='source_id.price')
+    product_id = fields.Many2one(related='source_id.product_id', store=True)
+    price = fields.Float(related='source_id.price', store=True)
     unit_cost = fields.Float(related='source_id.unit_cost')
     unit_taxes_value = fields.Float(related='source_id.unit_taxes_value')
 

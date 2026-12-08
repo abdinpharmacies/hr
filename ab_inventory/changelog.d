@@ -88,3 +88,21 @@ Files changed:
 - ab_inventory/security/record_rules.xml
 - ab_inventory/views/res_users_inventory.xml (removed)
 - ab_inventory/changelog.d
+
+2db7efbb | demo-erp19 | 2026-12-07 | ab_inventory/ UPD Remove Central user store assignments
+
+Current changes before commit:
+
+- Inventory readers can open Pending Inventory and read its batch details.
+- Keep receiving and returning stock to main under the existing administrator workflow.
+- Show the destination store on newly created inventory headers by saving the same store as the first movement. Existing headers are not changed.
+- Store the source product and current source price on inventory movements.
+
+Files changed:
+
+- ab_inventory/__manifest__.py
+- ab_inventory/changelog.d
+- ab_inventory/models/ab_inventory.py
+- ab_inventory/models/ab_inventory_process.py
+- ab_inventory/security/ir.model.access.csv
+- ab_inventory/views/ab_inventory_header.xml

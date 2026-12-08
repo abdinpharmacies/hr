@@ -49,13 +49,13 @@
                                             <field name="unit_taxes_value" optional="hide"/>
                                             <field name="status"/>
                                             <button name="btn_saved_store" type="object" string="Save"
-                                                    class="btn-primary"
+                                                    class="btn-primary" groups="base.group_system"
                                                     invisible="status in ['saved', 'pending_main']"/>
                                             <button name="btn_pending_main" type="object" string="To Main"
-                                                    class="btn-info"
+                                                    class="btn-info" groups="base.group_system"
                                                     invisible="status in ['saved', 'pending_main']"/>
                                             <button name="btn_pending_store" type="object" string="To Store"
-                                                    class="btn-success"
+                                                    class="btn-success" groups="base.group_system"
                                                     invisible="status in ['saved', 'pending_store']"/>
                                         </list>
                                     </field>
@@ -99,7 +99,7 @@
 
         <menuitem id="ab_inventory_header_menu"
                   name="Pending Inventory"
-                  groups="base.group_system"
+                  groups="ab_inventory.group_inventory_user,base.group_system"
                   parent="ab_product_source.menu_root"
                   action="ab_inventory_header_action"
                   sequence="100"/>
