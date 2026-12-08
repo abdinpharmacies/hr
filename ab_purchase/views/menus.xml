@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <odoo>
     <data>
+        <record id="ab_inventory.ab_inventory_header_menu" model="ir.ui.menu">
+            <field name="group_ids" eval="[Command.link(ref('group_ab_purchase_data_entry'))]"/>
+        </record>
 
         <menuitem id="ab_purchase_notices_menu" name="Notices" parent="ab_product_source.menu_root"
                   sequence="2"/>

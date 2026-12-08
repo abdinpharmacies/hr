@@ -26,6 +26,7 @@ class PurchaseSource(models.Model):
 
     purchase_uom_id = fields.Many2one('ab_product_uom', string='Purchase Unit', ondelete='restrict')
     purchase_unit_name = fields.Char(string='Recorded Unit', compute='_compute_purchase_unit_name')
+    purchase_line_ids = fields.One2many('ab_purchase_line', 'source_id', string='Purchase Lines')
 
     @api.depends('recorded_unit_name', 'uom_id.display_name')
     def _compute_purchase_unit_name(self):

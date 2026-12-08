@@ -43,6 +43,7 @@
                                 type="object"
                                 name="btn_submit_inventory"
                                 class="btn-info"
+                                groups="ab_purchase.group_ab_purchase_data_entry,base.group_system"
                                 invisible="status == 'saved'"/>
                     </header>
                     <sheet>

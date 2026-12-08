@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ab_inventory_header_view_form_purchase" model="ir.ui.view">
+        <field name="name">ab_inventory_header_view_form.purchase</field>
+        <field name="model">ab_inventory_header</field>
+        <field name="inherit_id" ref="ab_inventory.ab_inventory_header_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='btn_pending_store']" position="attributes">
+                <attribute name="groups" add="ab_purchase.group_ab_purchase_data_entry" separator=","/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

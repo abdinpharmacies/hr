@@ -15,6 +15,7 @@ class PurchaseNoticeHeader(models.Model):
     _inherit = ['ab_purchase_notice_header']
 
     def btn_submit_inventory(self):
+        self.check_access('write')
         with self.env.cr.savepoint():
             self._lock_submission_rows(self)
             self._lock_submission_rows(self.line_ids.source_id)
@@ -26,7 +27,10 @@ class PurchaseNoticeHeader(models.Model):
         self.ensure_one()
         if self.status != 'pending':
             raise UserError(_("Only an unsubmitted purchase notice can be submitted."))
-        if self.je_header_id.is_posted or self.je_header_id.line_ids:
+        journal = self.je_header_id.sudo()
+        if journal.res_header_ref != self._name or journal.res_header_id != self.id:
+            raise UserError(_("The journal entry does not belong to this document."))
+        if journal.is_posted or journal.line_ids:
             raise UserError(_("This document already has journal entries. Review them before submitting."))
         res = super().btn_submit_inventory()
         if not self.line_ids:

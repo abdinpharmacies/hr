@@ -249,21 +249,22 @@ class AbdinPurchaseHeader(models.Model):
     #         rec.confirm = not rec.confirm
 
     def btn_to_store(self):
-        header_ref = f"PUR-{self.id}"
-        inventory_lines = self.env['ab_inventory'].search([('header_ref', '=', header_ref)])
-        for line in inventory_lines:
-            if line.status == 'pending_main':
-                line.write({'status': 'pending_store'})
+        self.check_access('write')
+        moves = self.env['ab_inventory'].search([
+            ('model_ref', '=', 'ab_purchase_line'), ('res_id', 'in', self.line_ids.ids),
+            ('status', '=', 'pending_main'),
+        ])
+        for move in moves:
+            move.btn_pending_store()
 
     def btn_submit_inventory(self):
         inventory_mo = self.env["ab_inventory"].sudo()
         self.ensure_one()
+        self.check_access('write')
         if self.status != 'prepending':
             raise UserError(_("Only an unsubmitted purchase invoice can be submitted."))
         self._validate_ven_invoice()
         if self._uses_store_ledger(self.store_id):
-            if not self.line_ids or not (self.env.is_system() or self.env.user.has_group('ab_purchase.group_ab_purchase_manager')):
-                raise ValidationError(_("Only purchase managers can submit invoices for inventory."))
             process = self.env['ab_inventory_process']
             for line in self.line_ids:
                 if line.qty < 0 or line.bonus < 0:

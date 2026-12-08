@@ -38,5 +38,40 @@
         </record>
 
 
+        <record id="rule_ab_purchase_line_data_entry_draft" model="ir.rule">
+            <field name="name">Purchase line: data entry draft</field>
+            <field name="model_id" ref="model_ab_purchase_line"/>
+            <field name="groups" eval="[Command.link(ref('group_ab_purchase_data_entry'))]"/>
+            <field name="domain_force">[('header_id.status', '=', 'prepending')]</field>
+            <field name="perm_read" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+        <record id="rule_ab_purchase_line_system" model="ir.rule">
+            <field name="name">Purchase line: administrator</field>
+            <field name="model_id" ref="model_ab_purchase_line"/>
+            <field name="groups" eval="[Command.link(ref('base.group_system'))]"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+        </record>
+        <record id="rule_ab_purchase_source_data_entry_draft" model="ir.rule">
+            <field name="name">Purchase source: data entry draft</field>
+            <field name="model_id" ref="ab_product_source.model_ab_product_source"/>
+            <field name="groups" eval="[Command.link(ref('group_ab_purchase_data_entry'))]"/>
+            <field name="domain_force">[
+                ('purchase_line_ids', 'any', [('header_id.status', '=', 'prepending')]),
+                ('purchase_line_ids', 'not any', [('header_id.status', '!=', 'prepending')]),
+            ]</field>
+            <field name="perm_read" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+        <record id="rule_ab_purchase_source_system" model="ir.rule">
+            <field name="name">Purchase source: administrator</field>
+            <field name="model_id" ref="ab_product_source.model_ab_product_source"/>
+            <field name="groups" eval="[Command.link(ref('base.group_system'))]"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="perm_read" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
     </data>
 </odoo>

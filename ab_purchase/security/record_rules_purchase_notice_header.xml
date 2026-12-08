@@ -35,32 +35,28 @@
             <field name="perm_unlink" eval="1"/>
             <!--<field name="global" eval="1"/> -->
         </record>
-        <!--
-                <record id="rule_ab_purchase_notice_header_entry_all_not_saved" model="ir.rule">
-                    <field name="name">rule_ab_purchase_notice_header_entry_all_not_saved</field>
-                    <field name="model_id" ref="model_ab_purchase_notice_header"/>
-                    <field name="domain_force">[('status', '!=', 'saved')]</field>
-                    <field name="groups" eval="[(4, ref('group_ab_purchase_data_entry'))]"/>
-                    <field name="perm_read" eval="1"/>
-                    <field name="perm_write" eval="1"/>
-                    <field name="perm_create" eval="1"/>
-                    <field name="perm_unlink" eval="1"/>
-                </record>
-        -->
-
-        <!--
-                <record id="rule_ab_purchase_notice_header_entry_ro_not_saved" model="ir.rule">
-                    <field name="name">rule_ab_purchase_notice_header_entry_ro_not_saved</field>
-                    <field name="model_id" ref="model_ab_purchase_notice_header"/>
-                    <field name="domain_force">[(1, '=', 1)]</field>
-                    <field name="groups" eval="[(4, ref('group_ab_purchase_data_entry'))]"/>
-                    <field name="perm_read" eval="1"/>
-                    <field name="perm_write" eval="0"/>
-                    <field name="perm_create" eval="0"/>
-                    <field name="perm_unlink" eval="0"/>
-                </record>
-        -->
-
+        <record id="rule_ab_purchase_notice_header_data_entry_draft" model="ir.rule">
+            <field name="name">Purchase notice: data entry draft</field>
+            <field name="model_id" ref="model_ab_purchase_notice_header"/>
+            <field name="groups" eval="[Command.link(ref('group_ab_purchase_data_entry'))]"/>
+            <field name="domain_force">[('status', '=', 'pending')]</field>
+            <field name="perm_read" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+        <record id="rule_ab_purchase_notice_line_data_entry_draft" model="ir.rule">
+            <field name="name">Purchase notice line: data entry draft</field>
+            <field name="model_id" ref="model_ab_purchase_notice_line"/>
+            <field name="groups" eval="[Command.link(ref('group_ab_purchase_data_entry'))]"/>
+            <field name="domain_force">[('header_id.status', '=', 'pending')]</field>
+            <field name="perm_read" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+        <record id="rule_ab_purchase_notice_line_system" model="ir.rule">
+            <field name="name">Purchase notice line: administrator</field>
+            <field name="model_id" ref="model_ab_purchase_notice_line"/>
+            <field name="groups" eval="[Command.link(ref('base.group_system'))]"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+        </record>
 
     </data>
 </odoo>

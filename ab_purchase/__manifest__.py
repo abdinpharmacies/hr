@@ -1,5 +1,5 @@
 {
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.0.1',
     'name': 'Abdin Purchase',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
@@ -14,6 +14,7 @@
         'security/record_rules_purchase_claim.xml',
         'security/ir.model.access.csv',
         'views/menus.xml',
+        'views/ab_inventory_header_inherit.xml',
         'views/ab_product_supplier_origin.xml',
         'views/ab_purchase_header.xml',
         'views/ab_purchase_line.xml',

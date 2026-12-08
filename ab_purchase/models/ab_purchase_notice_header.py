@@ -197,6 +197,7 @@ class PurchaseNoticeHeader(models.Model):
 
     def btn_submit_inventory(self):
         self.ensure_one()
+        self.check_access('write')
         if self.status != 'pending':
             raise UserError(_("Only an unsubmitted purchase notice can be submitted."))
         self._validate_notice()

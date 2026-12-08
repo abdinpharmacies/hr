@@ -397,3 +397,17 @@ msgstr "يجب أن يكون المرجع الخارجي للإشعار فريد
 #: model:ir.model.constraint,message:ab_purchase.constraint_ab_purchase_line_ab_purchase_line_eplus_serial_unique
 msgid "The external reference must be unique."
 msgstr "يجب أن يكون المرجع الخارجي فريدًا."
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_source__purchase_line_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__purchase_line_ids
+#: model:ir.ui.menu,name:ab_purchase.ab_purchase_line_menu
+msgid "Purchase Lines"
+msgstr "بنود الشراء"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_purchase__header_inherit.py:0
+#: code:addons/ab_purchase/models_accounting/ab_purchase__notice_inherit.py:0
+msgid "The journal entry does not belong to this document."
+msgstr "قيد اليومية لا يتبع هذا المستند."
