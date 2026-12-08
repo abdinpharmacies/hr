@@ -255,7 +255,8 @@ class JournalHandover(models.TransientModel):
             self.env['ab_sales_cashier_line']
             .sudo()
             ._read_group(
-                [('store_id', '=', store.id), ('header_id.state', '=', 'posted')], ['account_id'], ['amount:sum']
+                fields.Domain('store_id', '=', store.id) & fields.Domain('header_id.state', '=', 'posted')
+                & fields.Domain('line_type', '!=', 'handover_total'), ['account_id'], ['amount:sum']
             )
         )
         return {account: amount(round(total, 2)) for account, total in groups}
@@ -528,10 +529,15 @@ class JournalHandover(models.TransientModel):
             ('delivery_state', '=', 'pending'),
         ], order='entry_serial, id', limit=limit)
 
+    def _schedule_cashier_close_delivery(self, store):
+        return False
+
     @api.model
     def cashier_retry_handovers(self, store_id, session_token):
         store = self._coerce_store(store_id=store_id, required=True)
         self._wallet_session(store, session_token)
+        if self._schedule_cashier_close_delivery(store):
+            return dict(delivered={}, pending=bool(self._pending_closes(store, limit=1)), error=False)
         cursor = self.env['ab_cashier_handover_cursor']._for_store(store)
         delivered = {}
         destination = False

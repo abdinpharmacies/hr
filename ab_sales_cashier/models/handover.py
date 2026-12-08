@@ -21,7 +21,7 @@ class HandoverAPI(models.TransientModel):
             raise AccessError(_('Sign in to the cashier for this store.'))
         return session
 
-    def _central_wallet_request(self, store, action, body):
+    def _send_central_wallet_request(self, store, action, body):
         inventory = self.env['ab_sales_inventory']
         replica = inventory._offline_replica()
         if not replica or not replica.active or store not in replica.allowed_sales_store_ids or not store.code:
@@ -32,23 +32,26 @@ class HandoverAPI(models.TransientModel):
         url = urlsplit(client.url)
         if url.scheme != 'https' and url.hostname not in ('127.0.0.1', 'localhost', '::1'):
             raise ValidationError(_('Use HTTPS for the Central cashier connection.'))
+        response = requests.post(
+            client.url + '/ab_sales_cashier/v1/handover/' + action,
+            headers={
+                'Authorization': 'Bearer ' + client.key,
+                'X-Odoo-Database': client.database,
+                'X-Branch-Replica': str(client.replica_serial),
+            },
+            json=dict(body, origin=client.origin, store=store.code),
+            timeout=(4, 8),
+            allow_redirects=False,
+        )
+        response.raise_for_status()
+        result = response.json()
+        if not 200 <= response.status_code < 300 or not isinstance(result, dict) or 'error' in result:
+            raise ValueError
+        return result
+
+    def _central_wallet_request(self, store, action, body):
         try:
-            response = requests.post(
-                client.url + '/ab_sales_cashier/v1/handover/' + action,
-                headers={
-                    'Authorization': 'Bearer ' + client.key,
-                    'X-Odoo-Database': client.database,
-                    'X-Branch-Replica': str(client.replica_serial),
-                },
-                json=dict(body, origin=client.origin, store=store.code),
-                timeout=(4, 8),
-                allow_redirects=False,
-            )
-            response.raise_for_status()
-            result = response.json()
-            if not isinstance(result, dict) or 'error' in result:
-                raise ValueError
-            return result
+            return self._send_central_wallet_request(store, action, body)
         except requests.HTTPError as exc:
             if exc.response.status_code == 425:
                 raise UserError(

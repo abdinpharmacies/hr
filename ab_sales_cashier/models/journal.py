@@ -169,7 +169,15 @@ class Header(models.Model):
     def _record_delivery(self, state):
         self.ensure_one()
         if self.delivery_state == 'pending' and state in ('received', 'needs_review'):
-            return super().write({'delivery_state': state})
+            return self._write_transport_metadata({'delivery_state': state})
+
+    def _transport_metadata_fields(self):
+        return {'delivery_state'}
+
+    def _write_transport_metadata(self, vals):
+        if not self.env.su or set(vals) - self._transport_metadata_fields() or any(h.state != 'posted' for h in self):
+            raise ValidationError(_('Posted journal entries cannot be changed.'))
+        return super().write(vals)
 
     @api.ondelete(at_uninstall=False)
     def _protect_journal(self):
