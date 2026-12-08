@@ -489,11 +489,12 @@ class BranchTransfer(models.Model):
     def confirm_pending_stock(self, store_id, action, key, revision=False, session_token=False, discrepancy=None,
                               counted_products=None, reason=None):
         store, rights = self._transfer_scope(store_id, session_token)
-        if action in ('purchase', 'reject_purchase'):
+        purchase_methods = {'purchase': 'approve_purchase_receipt', 'reject_purchase': 'reject_purchase_receipt',
+                            'deliver_purchase': 'deliver_purchase_receipt'}
+        if action in purchase_methods:
             if not rights.get('approve'):
                 raise AccessError(_('Purchase receipt approval is required.'))
-            method = 'reject_purchase_receipt' if action == 'reject_purchase' else 'approve_purchase_receipt'
-            response = self.env['ab_sales_pos_api']._receipt_request(store, method, {
+            response = self.env['ab_sales_pos_api']._receipt_request(store, purchase_methods[action], {
                 'receipt_key': key, 'revision': revision, 'reason': reason,
                 'employee': rights.get('employee') or self.env.user.display_name,
             })
