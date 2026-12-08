@@ -136,6 +136,7 @@ class InventoryHeader(models.Model):
                 result = cache._sales_stock_rpc(
                     'approve_purchase_receipt', store=receipt.store_id.code, receipt_key=stock['key'],
                     revision=stock['revision'], token=receipt.sales_operation_id,
+                    **({'employee': stock['employee']} if stock.get('employee') else {}),
                 )
             except requests.RequestException as exc:
                 if isinstance(exc, requests.exceptions.SSLError) or (exc.response is not None
@@ -689,7 +690,7 @@ class StockSalePOS(models.TransientModel):
     _inherit = 'ab_sales_pos_api'
 
     def _receipt_request(self, store, action, values):
-        if action not in ('pending_purchase_receipt', 'approve_purchase_receipt'):
+        if action not in ('pending_purchase_receipt', 'approve_purchase_receipt', 'reject_purchase_receipt'):
             raise ValidationError(_('Invalid purchase receipt response.'))
         cache = self.env['ab_sales_inventory']
         if action == 'pending_purchase_receipt':
@@ -709,6 +710,22 @@ class StockSalePOS(models.TransientModel):
         headers = self.env['ab_inventory_header'].sudo()
         store._sales_ledger_lock()
         prior = headers.search([('sales_operation_id', '=', token), ('store_id', '=', store.id)], limit=1)
+        if action == 'reject_purchase_receipt':
+            reason = values.get('reason')
+            if not isinstance(reason, str) or not reason.strip():
+                raise ValidationError(_('Enter a reason for rejection.'))
+            if prior:
+                raise UserError(_('This receipt already has a branch approval.'))
+            try:
+                result = cache._sales_stock_rpc(
+                    action, store=store.code, receipt_key=key, revision=revision, token=token,
+                    reason=reason.strip(), employee=values['employee'])
+            except requests.RequestException as exc:
+                raise UserError(_('Central could not confirm the request. Refresh the pending receipts and try again.')) from exc
+            if (result.get('store') != store.code or result.get('key') != key
+                    or result.get('state') not in ('rejected', 'changed', 'unavailable')):
+                raise ValidationError(_('Invalid purchase receipt response.'))
+            return result
         if prior:
             if prior.sales_purchase_state == 'received':
                 return dict(store=store.code, key=key, state='already_received')
@@ -733,7 +750,8 @@ class StockSalePOS(models.TransientModel):
             headers.create({
                 'sales_operation_id': token, 'header_ref': 'branch-stock/' + token, 'store_id': store.id,
                 'sales_purchase_state': 'queued',
-                'sales_purchase_payload': dict(key=key, revision=revision, destination=destination, lines=lines),
+                'sales_purchase_payload': dict(key=key, revision=revision, destination=destination, lines=lines,
+                                               employee=values.get('employee') or self.env.user.display_name),
             })
         self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
         return dict(store=store.code, key=key, state='queued')

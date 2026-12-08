@@ -3271,3 +3271,15 @@ msgstr "نطاق أرصدة المخازن"
 #: model_terms:ir.ui.view,arch_db:ab_sales.branch_store_totals
 msgid "Unavailable"
 msgstr "غير متاح"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Enter a reason for rejection."
+msgstr "أدخل سبب الرفض."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "This receipt already has a branch approval."
+msgstr "سبق اعتماد هذا الإيصال في الفرع."
