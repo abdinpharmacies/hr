@@ -1,0 +1,476 @@
+/** @odoo-module **/
+
+import {Component, onWillDestroy, onWillStart, useExternalListener, useState} from "@odoo/owl";
+import {browser} from "@web/core/browser/browser";
+import {_t} from "@web/core/l10n/translation";
+import {registry} from "@web/core/registry";
+import {formatFloat} from "@web/core/utils/numbers";
+import {useDebounced} from "@web/core/utils/timing";
+import {useService} from "@web/core/utils/hooks";
+import {ABMany2one} from "@ab_widgets/ab_many2one";
+import {PendingTransferReceipt} from "./pending_stock";
+
+const TRANSFER = "ab_transfer_header";
+const RECEIPT = "ab_transfer_pending_receipt";
+const SETTINGS = "ab_transfer.window.layout.v2";
+
+class TransferWindow extends Component {
+    static template = "ab_transfer.TransferWindow";
+    static components = {ABMany2one, PendingTransferReceipt};
+    static props = {
+        close: Function,
+        storeId: {type: Number, optional: true},
+        sessionToken: {type: String, optional: true},
+        onPosted: {type: Function, optional: true},
+    };
+
+    setup() {
+        this.orm = useService("orm");
+        this.notification = useService("notification");
+        this.s = useState({
+            stores: [], storeId: 0, rights: {}, outgoing: [], receipts: [], next: 0,
+            history: [], historyNext: 0, tab: "outgoing", selected: null, draft: null,
+            confirmation: "", storeName: "", operator: "", showCost: false, destinations: [],
+            products: [], query: "", searching: false, searchError: "",
+            busy: false, error: "", available: true, minimized: false, maximized: true, collapsed: true,
+            x: 0, y: 0, w: 1150, h: 720,
+        });
+        this.centerWindow();
+        this.loadLayout();
+        this.searchCatalog = useDebounced(this.loadCatalog, 220);
+        this.catalogRequest = 0;
+        useExternalListener(window, "resize", () => this.fitWindow());
+        onWillDestroy(() => {
+            if (this.ownsFullscreen && document.fullscreenElement === document.documentElement) {
+                document.exitFullscreen().catch(() => {});
+            }
+        });
+        onWillStart(() => this.run(async () => {
+            this.s.stores = this.props.storeId ? [{id: this.props.storeId, name: ""}]
+                : await this.call(TRANSFER, "pending_stock_stores", []);
+            if (this.s.stores.length) {
+                await this.loadStore(this.s.stores[0].id);
+            }
+        }));
+    }
+
+    call(model, method, args, kwargs = {}) {
+        return this.orm.call(model, method, args, {
+            ...kwargs,
+            ...(this.props.sessionToken ? {session_token: this.props.sessionToken} : {}),
+        });
+    }
+
+    async run(task) {
+        if (this.s.busy) {
+            return;
+        }
+        this.s.busy = true;
+        this.s.error = "";
+        try {
+            await task();
+        } catch (error) {
+            this.s.error = error.data?.message || error.message || _t("Could not load transfers.");
+        } finally {
+            this.s.busy = false;
+        }
+    }
+
+    async loadStore(storeId) {
+        Object.assign(this.s, {storeId, rights: {}, selected: null, draft: null, receipts: [], outgoing: [],
+            next: 0, history: [], historyNext: 0, available: true, products: [], destinations: [], query: ""});
+        const {store, rights, operator, show_cost} = await this.call(RECEIPT, "desk_access", [storeId]);
+        this.s.rights = rights;
+        this.s.storeName = store.name;
+        this.s.operator = operator;
+        this.s.showCost = show_cost;
+        this.s.tab = rights.dispatch ? "editor" : "receipts";
+        if (!rights.dispatch) {
+            await this.refresh();
+            return;
+        }
+        this.initDraft();
+        const responses = await Promise.allSettled([this.refresh(), this.loadDestinations(), this.loadCatalog()]);
+        const error = responses.find((response) => response.status === "rejected");
+        if (error) {
+            throw error.reason;
+        }
+    }
+
+    tab(name) {
+        return this.run(async () => {
+            Object.assign(this.s, {tab: name, selected: null});
+            if (name === "history") {
+                await this.refresh();
+            }
+        });
+    }
+
+    async refresh(more = false) {
+        if (this.s.tab === "history") {
+            const {rows, next} = await this.call(RECEIPT, "desk_history",
+                [this.s.storeId, more ? this.s.historyNext : 0]);
+            this.s.history = more ? this.merge(this.s.history, rows) : rows;
+            this.s.historyNext = next;
+            return;
+        }
+        if (!more) {
+            Object.assign(this.s, {outgoing: [], receipts: [], next: 0, available: false});
+        }
+        const page = await this.call(RECEIPT, "desk_page", [this.s.storeId, more ? this.s.next : 0]);
+        this.s.available = page.enabled;
+        this.s.outgoing = more ? this.merge(this.s.outgoing, page.outgoing) : page.outgoing;
+        this.s.receipts = more ? this.merge(this.s.receipts, page.receipts) : page.receipts;
+        this.s.next = page.next;
+    }
+
+    merge(oldRows, newRows) {
+        const rows = new Map(oldRows.map((row) => [row.key, row]));
+        for (const row of newRows) {
+            rows.set(row.key, row);
+        }
+        return [...rows.values()];
+    }
+
+    select(row) {
+        this.s.selected = row.key;
+        this.s.error = "";
+        this.s.confirmation = "";
+    }
+
+    openDraftRecord(row) {
+        this.s.tab = "outgoing";
+        this.select(row);
+    }
+
+    discardDraft() {
+        Object.assign(this.s, {draft: null, tab: "outgoing"});
+    }
+
+    get selected() {
+        return this.rows.find((row) => row.key === this.s.selected);
+    }
+
+    get rows() {
+        return {editor: [], outgoing: this.s.outgoing, receipts: this.s.receipts, history: this.s.history}[this.s.tab];
+    }
+
+    get savedDrafts() {
+        return this.s.outgoing.filter((row) => row.status === "draft" || row.retry === "dispatch");
+    }
+
+    get hasMore() {
+        return this.s.tab === "history" ? this.s.historyNext : this.s.next;
+    }
+
+    statusLabel(status) {
+        return {
+            draft: _t("Draft"), pending: _t("In Transit"), saved: _t("Received"),
+            cancel_pending: _t("Awaiting Return"), cancelled: _t("Cancelled"),
+            rejected: _t("Rejected"), refused: _t("Rejected"),
+        }[status] || status;
+    }
+
+    actionLabel(action) {
+        return {
+            dispatch: _t("Dispatch"), cancel: _t("Cancel Transfer"),
+            return: _t("Confirm Physical Return"), receive: _t("Confirm Receipt"),
+        }[action];
+    }
+
+    outgoingAction(row) {
+        return this.s.rights.dispatch && (
+            row.retry || {draft: "dispatch", pending: "cancel", cancel_pending: "return"}[row.status]
+        );
+    }
+
+    async post(row, action) {
+        const {state} = await this.call(TRANSFER, "confirm_pending_stock", [this.s.storeId, action, row.key]);
+        this.notification.add(this.statusLabel(state), {type: state === "refused" ? "warning" : "success"});
+        await this.posted();
+    }
+
+    act(row, action) {
+        return this.run(() => this.post(row, action));
+    }
+
+    async posted() {
+        this.s.selected = null;
+        this.s.confirmation = "";
+        await this.refresh();
+        await this.props.onPosted?.();
+    }
+
+    initDraft() {
+        Object.assign(this.s, {tab: "editor", selected: null, confirmation: ""});
+        this.s.draft ||= {to: false, transport: "delivery", delivery: "", description: "", lines: []};
+    }
+
+    newDraft() {
+        return this.run(async () => {
+            this.initDraft();
+            if (!this.s.destinations.length) {
+                await this.loadDestinations();
+            }
+        });
+    }
+
+    async loadDestinations() {
+        this.s.destinations = await this.call(RECEIPT, "desk_destinations", [this.s.storeId]);
+    }
+
+    get originDomain() {
+        return [["id", "in", this.s.stores.map((store) => store.id)]];
+    }
+
+    get destinationDomain() {
+        return [["id", "in", this.s.destinations.map((store) => store.id)]];
+    }
+
+    get origin() {
+        return this.s.storeId ? {id: this.s.storeId, display_name: this.s.storeName} : false;
+    }
+
+    get originPlaceholder() {
+        return _t("From Store...");
+    }
+
+    get destinationPlaceholder() {
+        return _t("To Store...");
+    }
+
+    chooseOrigin(value) {
+        if (!value || value.id === this.s.storeId || this.props.storeId || this.s.draft?.lines.length) {
+            return;
+        }
+        return this.run(() => this.loadStore(value.id));
+    }
+
+    chooseDestination(value) {
+        if (this.s.busy) {
+            return;
+        }
+        this.s.draft.to = this.s.destinations.find((destination) => destination.id === value?.id) || false;
+    }
+
+    searchInput(event) {
+        this.s.query = event.target.value;
+        this.searchCatalog();
+    }
+
+    findStock(event) {
+        event.preventDefault();
+        return this.loadCatalog();
+    }
+
+    async loadCatalog() {
+        const {storeId, query} = this.s;
+        const request = ++this.catalogRequest;
+        this.s.searching = true;
+        this.s.searchError = "";
+        try {
+            const products = await this.call(RECEIPT, "desk_catalog", [storeId, query.trim()]);
+            if (this.catalogRequest === request && storeId === this.s.storeId && query === this.s.query) {
+                this.s.products = products;
+            }
+        } catch (error) {
+            if (this.catalogRequest === request) {
+                this.s.products = [];
+                this.s.searchError = error.data?.message || error.message || _t("Could not load transfers.");
+            }
+        } finally {
+            if (this.catalogRequest === request) {
+                this.s.searching = false;
+            }
+        }
+    }
+
+    batchesFor(product, line = null) {
+        const used = new Set(this.s.draft.lines.filter((other) => other.uid !== line?.uid).map((other) => other.batch));
+        return product.batches.filter((batch) => !used.has(batch.batch));
+    }
+
+    addProduct(product) {
+        const item = this.batchesFor(product)[0];
+        if (item && !this.s.busy) {
+            this.s.draft.lines.push({uid: (this.lineSerial = (this.lineSerial || 0) + 1), product,
+                batch: item.batch, available: item.pieces, expiry: item.expiry, price: item.price,
+                cost: item.cost, pieces: 1});
+            this.s.error = "";
+        }
+    }
+
+    changeBatch(line, value) {
+        const batch = this.batchesFor(line.product, line).find((item) => item.batch === Number(value));
+        if (batch) {
+            Object.assign(line, {batch: batch.batch, available: batch.pieces, expiry: batch.expiry,
+                price: batch.price, cost: batch.cost});
+            line.pieces = Math.min(Number(line.pieces) || 1, batch.pieces);
+        }
+    }
+
+    get totals() {
+        return this.s.draft.lines.reduce((totals, line) => {
+            const pieces = Number(line.pieces) || 0;
+            totals.pieces += pieces;
+            totals.sale += pieces * line.price;
+            totals.cost += pieces * (line.cost || 0);
+            return totals;
+        }, {pieces: 0, sale: 0, cost: 0});
+    }
+
+    money(amount) {
+        return formatFloat(amount, {digits: [16, 2]});
+    }
+
+    saveDraft(dispatch = false) {
+        return this.run(async () => {
+            const d = this.s.draft;
+            const lines = d.lines.map(({batch, pieces}) => ({batch, pieces: Number(pieces)}));
+            if (lines.some((line, index) => !Number.isInteger(line.pieces) || line.pieces < 1
+                || line.pieces > d.lines[index].available)) {
+                throw new Error(_t("Choose a batch once and enter an available quantity in whole pieces."));
+            }
+            const saved = await this.call(TRANSFER, "create_transfer_draft",
+                [this.s.storeId, d.to.code, lines, d.description, d.transport], {delivery_name: d.delivery});
+            this.s.draft = null;
+            this.s.tab = "outgoing";
+            this.s.selected = saved.key;
+            this.notification.add(_t("Transfer draft saved."), {type: "success"});
+            if (dispatch) {
+                try {
+                    await this.post(saved, "dispatch");
+                } catch (error) {
+                    try {
+                        await this.refresh();
+                    } catch {
+                        // The saved draft remains available by reference when Central recovers.
+                    }
+                    throw error;
+                }
+                return;
+            }
+            await this.refresh();
+        });
+    }
+
+    centerWindow() {
+        this.s.x = Math.round((window.innerWidth - this.s.w) / 2);
+        this.s.y = Math.round((window.innerHeight - this.s.h) / 2);
+    }
+
+    fitWindow() {
+        this.s.w = Math.min(window.innerWidth, Math.max(440, this.s.w));
+        this.s.h = Math.min(window.innerHeight, Math.max(320, this.s.h));
+        this.s.x = Math.max(0, Math.min(this.s.x, window.innerWidth - this.s.w));
+        this.s.y = Math.max(0, Math.min(this.s.y, window.innerHeight - this.s.h));
+    }
+
+    loadLayout() {
+        try {
+            const layout = JSON.parse(browser.localStorage.getItem(SETTINGS));
+            for (const field of ["x", "y", "w", "h"]) {
+                if (Number.isFinite(layout?.[field])) {
+                    this.s[field] = layout[field];
+                }
+            }
+            if (layout) {
+                this.s.collapsed = layout.collapsed === true;
+                this.s.maximized = layout.maximized === true;
+            }
+        } catch {}
+        this.fitWindow();
+    }
+
+    saveLayout() {
+        try {
+            const {x, y, w, h, collapsed, maximized} = this.s;
+            browser.localStorage.setItem(SETTINGS, JSON.stringify({x, y, w, h, collapsed, maximized}));
+            this.notification.add(_t("Transfer window layout saved."), {type: "success"});
+        } catch {
+            this.notification.add(_t("Could not save the transfer window layout."), {type: "warning"});
+        }
+    }
+
+    get windowStyle() {
+        const {x, y, w, h, maximized, minimized} = this.s;
+        if (maximized && !minimized) {
+            return "";
+        }
+        return `left:${x}px;top:${y}px;width:${w}px;${minimized ? "" : `height:${h}px;`}`;
+    }
+
+    beginPointer(event, resize = false) {
+        if (this.s.maximized || event.button !== 0 || event.target.closest("button")) {
+            return;
+        }
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        this.pointer = {resize, id: event.pointerId, clientX: event.clientX, clientY: event.clientY,
+            x: this.s.x, y: this.s.y, w: this.s.w, h: this.s.h};
+    }
+
+    movePointer(event) {
+        const start = this.pointer;
+        if (!start || start.id !== event.pointerId) {
+            return;
+        }
+        const dx = event.clientX - start.clientX;
+        const dy = event.clientY - start.clientY;
+        if (start.resize) {
+            this.s.w = Math.min(window.innerWidth - start.x, start.w + dx);
+            this.s.h = Math.min(window.innerHeight - start.y, start.h + dy);
+        } else {
+            Object.assign(this.s, {x: start.x + dx, y: start.y + dy});
+        }
+        this.fitWindow();
+    }
+
+    endPointer() {
+        this.pointer = null;
+    }
+
+    async fullscreen() {
+        try {
+            if (document.fullscreenElement) {
+                await document.exitFullscreen();
+                this.ownsFullscreen = false;
+            } else if (document.documentElement.requestFullscreen) {
+                await document.documentElement.requestFullscreen();
+                this.ownsFullscreen = true;
+                Object.assign(this.s, {maximized: true, minimized: false});
+            } else {
+                Object.assign(this.s, {maximized: true, minimized: false});
+            }
+        } catch {
+            Object.assign(this.s, {maximized: true, minimized: false});
+        }
+    }
+
+    toggleMaximize() {
+        Object.assign(this.s, {maximized: !this.s.maximized, minimized: false});
+    }
+}
+
+class TransferWindowAction extends Component {
+    static template = "ab_transfer.TransferWindowAction";
+    static props = ["*"];
+    static components = {TransferWindow};
+
+    setup() {
+        this.open = useState({value: true});
+    }
+}
+
+class TransferWindowLauncher extends Component {
+    static template = "ab_transfer.TransferWindowLauncher";
+    static props = {storeId: Number, sessionToken: String, onPosted: Function};
+    static components = {TransferWindow};
+
+    setup() {
+        this.open = useState({value: false});
+    }
+}
+
+registry.category("actions").add("ab_transfer.pos", TransferWindowAction);
+registry.category("services").add("ab_transfer_pos_launcher", {start: () => TransferWindowLauncher});

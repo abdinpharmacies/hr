@@ -947,3 +947,406 @@ msgid ""
 "Synchronize or reconcile the sending store’s pending stock operations before"
 " dispatching."
 msgstr "زامن أو طابق عمليات المخزون المعلقة في المخزن المرسل قبل الإرسال."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Available Batch"
+msgstr "الدفعة المتاحة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Available Pieces"
+msgstr "القطع المتاحة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Cancel this transfer before it is received?"
+msgstr "هل تريد إلغاء هذا التحويل قبل استلامه؟"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Confirm Receipt"
+msgstr "تأكيد الاستلام"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid ""
+"Connect to Central to load pending transfers. Batch search uses local "
+"inventory."
+msgstr ""
+"اتصل بالنظام المركزي لتحميل التحويلات المعلقة. يبحث النظام عن الدفعات في "
+"المخزون المحلي."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Could not load transfers."
+msgstr "تعذر تحميل التحويلات."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Could not save the transfer window layout."
+msgstr "تعذر حفظ تخطيط نافذة التحويلات."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid ""
+"Count pieces by product. Stock is added only after Central confirms the "
+"receipt."
+msgstr ""
+"عُدّ القطع لكل صنف. لا يُضاف المخزون إلا بعد تأكيد الاستلام من النظام "
+"المركزي."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Counted Pieces"
+msgstr "القطع المعدودة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_transfer/models/pending_receipt.py:0
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Counted quantities do not match. The receipt is still pending."
+msgstr "الكميات المعدودة غير مطابقة. لا يزال الاستلام معلقاً."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Discard Unsaved Draft"
+msgstr "تجاهل المسودة غير المحفوظة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Dispatch the listed pieces to the destination store?"
+msgstr "هل تريد إرسال القطع المدرجة إلى المخزن المستلم؟"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/pending_receipt.py:0
+msgid "Enter the counted pieces for each product."
+msgstr "أدخل عدد القطع المعدودة لكل صنف."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Expected Pieces"
+msgstr "القطع المتوقعة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Expiry"
+msgstr "تاريخ الصلاحية"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Full Screen"
+msgstr "ملء الشاشة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Load More"
+msgstr "تحميل المزيد"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Maximize or restore"
+msgstr "تكبير أو استعادة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Minimize or restore"
+msgstr "تصغير أو استعادة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "No available local batches match this search."
+msgstr "لا توجد دفعات محلية متاحة تطابق البحث."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "No transfers to display."
+msgstr "لا توجد تحويلات للعرض."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Open Transfer POS"
+msgstr "فتح نافذة التحويلات"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Origin or receiving store"
+msgstr "المخزن المرسل أو المستلم"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Outgoing Transfers"
+msgstr "التحويلات الصادرة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Pending Receipts"
+msgstr "الاستلامات المعلقة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Product"
+msgstr "الصنف"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Products:"
+msgstr "الأصناف:"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Refresh Destinations"
+msgstr "تحديث المخازن المستلمة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Resume Draft"
+msgstr "استئناف المسودة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Save layout"
+msgstr "حفظ التخطيط"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Select a destination"
+msgstr "اختر المخزن المستلم"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Select a transfer to view its details."
+msgstr "اختر تحويلاً لعرض تفاصيله."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Synchronize the missing products before confirming this receipt."
+msgstr "زامن الأصناف الناقصة قبل تأكيد الاستلام."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Toggle sidebar"
+msgstr "إظهار أو إخفاء الشريط الجانبي"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+#: model:ir.actions.client,name:ab_transfer.action_transfer_pos
+#: model:ir.ui.menu,name:ab_transfer.menu_transfer_pos
+msgid "Transfer POS"
+msgstr "نافذة التحويلات"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/pending_receipt.py:0
+msgid "Transfer access is required."
+msgstr "يلزم الحصول على صلاحية التحويلات."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Transfer draft saved."
+msgstr "تم حفظ مسودة التحويل."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Transfer views"
+msgstr "شاشات التحويلات"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Transfer window layout saved."
+msgstr "تم حفظ تخطيط نافذة التحويلات."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Add"
+msgstr "إضافة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Available"
+msgstr "المتاح"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Cost"
+msgstr "التكلفة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Discard"
+msgstr "تجاهل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Draft Transfer"
+msgstr "مسودة تحويل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "From Store..."
+msgstr "من المخزن..."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Headers"
+msgstr "التحويلات"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Incoming Transfers"
+msgstr "التحويلات الواردة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Lines"
+msgstr "السطور"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "No lines yet."
+msgstr "لا توجد سطور بعد."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "No products found."
+msgstr "لم يتم العثور على أصناف."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Notes"
+msgstr "ملاحظات"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Qty"
+msgstr "الكمية"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Review Receipt"
+msgstr "مراجعة الاستلام"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Search Results"
+msgstr "نتائج البحث"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Sell"
+msgstr "سعر البيع"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Source Batch"
+msgstr "الدفعة المصدر"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Submit Transfer"
+msgstr "إرسال التحويل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "To Store..."
+msgstr "إلى المخزن..."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Total Sale"
+msgstr "إجمالي البيع"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Transfer Headers"
+msgstr "التحويلات"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Transfer Lines"
+msgstr "سطور التحويل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Transfer Type"
+msgstr "نوع التحويل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Type name/code..."
+msgstr "اكتب الاسم أو الكود..."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "UoM"
+msgstr "وحدة القياس"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "User"
+msgstr "المستخدم"

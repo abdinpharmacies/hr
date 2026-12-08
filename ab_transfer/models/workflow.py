@@ -1,5 +1,4 @@
 from collections import defaultdict
-from math import isclose
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 import requests
@@ -89,7 +88,7 @@ class LocalSalesInventory(models.Model):
         moves = self.env['ab_inventory'].sudo()
         domain = moves._transfer_hold_domain(store) & fields.Domain('source_id.product_id', 'in', products.ids)
         for source, qty in moves._read_group(domain, ['source_id'], ['qty:sum']):
-            ref = source.sales_central_reference
+            ref = source.res_id
             if ref in amounts:
                 amounts[ref] = (source, amounts[ref][1] + qty)
         return amounts
@@ -103,7 +102,7 @@ class LocalSalesInventory(models.Model):
         today = fields.Date.context_today(self)
         domain = (moves._transfer_hold_domain(store)
                   & fields.Domain('source_id.product_id', 'in', list(amounts))
-                  & fields.Domain('source_id.sales_central_reference', '>', 0)
+                  & fields.Domain('source_id.res_id', '>', 0)
                   & fields.Domain('source_id.sales_reference_per_piece', '>', 0)
                   & (fields.Domain('source_id.exp_date', '=', False)
                      | fields.Domain('source_id.exp_date', '>=', today)))
@@ -269,16 +268,33 @@ class BranchTransfer(models.Model):
                 self._transfer_apply_state(header, doc, states[header.transfer_key], 'refresh')
 
     @api.model
-    def pending_stock_count(self, store_id, session_token):
+    def pending_stock_count(self, store_id, session_token, kind=False):
         if not session_token:
             raise AccessError(_('Sign in to the POS for this branch.'))
+        if kind not in (False, 'purchase', 'transfer', 'incoming'):
+            raise ValidationError(_('Invalid pending stock request.'))
         store, rights = self._transfer_scope(store_id, session_token)
         count = 0
-        if rights.get('purchase'):
+        if rights.get('purchase') and kind != 'transfer':
             count += self._transfer_rpc('pending_purchase_receipt', store, count_only=True)['pending_count']
-        if rights.get('transfer'):
+        if rights.get('transfer') and kind != 'purchase':
             try:
-                count += self._transfer_rpc('pending_transfer_count', store)['count']
+                if kind == 'incoming':
+                    # The Central count also includes sender returns. The badge
+                    # must count only receipts at this store, not outgoing holds.
+                    after = 0
+                    while True:
+                        page = self._transfer_rpc('pending_stock_transfers', store, after=after)
+                        count += sum(row['direction'] == 'incoming' and row['status'] == 'pending'
+                                     for row in page['rows'])
+                        cursor = page['next']
+                        if not cursor:
+                            break
+                        if not _positive(cursor) or cursor <= after:
+                            raise ValidationError(_('Invalid pending stock request.'))
+                        after = cursor
+                else:
+                    count += self._transfer_rpc('pending_transfer_count', store)['count']
             except AccessError:
                 pass
         return count
@@ -297,16 +313,12 @@ class BranchTransfer(models.Model):
             '|', ('code', 'ilike', query), ('name', 'ilike', query),
         ], limit=20)
         cache = self.env['ab_sales_inventory']
-        local = cache._sales_local_sources(store, products)
-        remote = self._transfer_rpc('stock_batches', store, codes=products.mapped('code')) if products else {}
-        rows = []
-        for row in remote.get('rows', []):
-            source, balance = local.get(row['source'], (False, 0))
-            count = min(balance, row['pieces'])
-            if source and count > 0:
-                rows.append(dict(batch=row['source'], product=source.product_id.display_name,
-                                 pieces=count, expiry=row['expiry'] or ''))
-        return {'rows': rows}
+        by_code = {product.code: product.display_name for product in products}
+        return {'rows': [
+            dict(batch=row['source'], product=by_code[row['product']], pieces=row['pieces'],
+                 expiry=row['expiry'] or '')
+            for row in cache._sales_local_batches(store, products)
+        ]}
 
     @api.model
     def _transfer_require_reconciled_sender(self, store):
@@ -351,9 +363,9 @@ class BranchTransfer(models.Model):
         if not target:
             raise UserError(_('The destination store has not been synchronized to this Branch.'))
         sources = self.env['ab_product_source'].sudo().search([
-            ('sales_central_reference', 'in', [row['batch'] for row in lines]),
+            ('res_id', 'in', [row['batch'] for row in lines]),
         ])
-        by_ref = {r.sales_central_reference: r for r in sources}
+        by_ref = {r.res_id: r for r in sources}
         products = self.env['ab_product'].browse(sources.product_id.ids)
         products.check_access('read')
         local = self.env['ab_sales_inventory']._sales_local_sources(store, products)
@@ -383,7 +395,8 @@ class BranchTransfer(models.Model):
     def _transfer_draft_display(self, doc):
         return dict(key=doc.transfer_uuid, name=doc.name, status='draft', peer=doc.to_store_id.name,
                     direction='outgoing',
-                    lines=[dict(product=line.product_name, pieces=line.qty_sent, batch=line.batch_reference)
+                    lines=[dict(product=line.product_name, pieces=line.qty_sent, batch=line.batch_reference,
+                                expiry=fields.Date.to_string(line.expiry_date or line.source_id.exp_date))
                            for line in doc.line_ids])
 
     @api.model
@@ -421,7 +434,7 @@ class BranchTransfer(models.Model):
         lines = []
         for line in doc.line_ids:
             source = line.source_id
-            ref = source.sales_central_reference
+            ref = source.res_id
             if (not ref or available.get(ref, 0) < line.qty_sent
                     or source.sales_reference_per_piece <= 0 or not source.uom_id.factor
                     or (source.exp_date and source.exp_date < fields.Date.context_today(self))):
@@ -447,16 +460,8 @@ class BranchTransfer(models.Model):
     def _transfer_incoming_doc(self, row, store, doc):
         if row.get('to') != store.code or not row.get('lines'):
             raise ValidationError(_('Invalid incoming transfer response.'))
-        refs = [item['batch'] for item in row['lines']]
-        sources = self.env['ab_product_source'].sudo().search([('sales_central_reference', 'in', refs)])
-        by_ref = {s.sales_central_reference: s for s in sources}
-        for item in row['lines']:
-            source = by_ref.get(item['batch'])
-            if (not source or source.product_id.code != item['product_code']
-                    or fields.Date.to_string(source.exp_date) != item['expiry']
-                    or not isclose(source.sales_reference_per_piece, item['reference_per_piece'], abs_tol=1e-8)
-                    or not _positive(item['pieces'])):
-                raise UserError(_('Map the incoming batch to this Branch before receiving stock.'))
+        snapshot = self._transfer_rpc('transfer_receipt_sources', store, key=_key(row['key']))
+        by_ref = self.env['ab_product_source']._import_receipt_batches(store, row['key'], row['lines'], snapshot)
         if doc:
             if (doc.to_store_id.id != store.id
                     or {(l.line_uuid, l.batch_reference, l.qty_sent) for l in doc.line_ids}
@@ -480,7 +485,8 @@ class BranchTransfer(models.Model):
         ))
 
     @api.model
-    def confirm_pending_stock(self, store_id, action, key, revision=False, session_token=False, discrepancy=None):
+    def confirm_pending_stock(self, store_id, action, key, revision=False, session_token=False, discrepancy=None,
+                              counted_products=None):
         store, rights = self._transfer_scope(store_id, session_token)
         if action == 'purchase':
             if not rights.get('approve'):
@@ -528,6 +534,9 @@ class BranchTransfer(models.Model):
                 if action in ('receive', 'discrepancy'):
                     if display['status'] != 'pending':
                         raise UserError(_('This transfer is no longer available to receive.'))
+                    if action == 'receive':
+                        self.env['ab_transfer_pending_receipt']._check_counted_products(
+                            store, display, counted_products)
                     doc = self._transfer_incoming_doc(display, store, doc)
                     if action == 'discrepancy':
                         payload['discrepancy'] = self._transfer_discrepancy(doc, discrepancy)

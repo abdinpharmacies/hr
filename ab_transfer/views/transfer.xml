@@ -57,9 +57,15 @@
         <field name="name">Pending Stock</field>
         <field name="tag">ab_transfer.pending_stock</field>
     </record>
+    <record id="action_transfer_pos" model="ir.actions.client">
+        <field name="name">Transfer POS</field>
+        <field name="tag">ab_transfer.pos</field>
+    </record>
     <menuitem id="menu_transfer_root" name="Stock Transfers" sequence="102" groups="group_transfer_reader"/>
-    <menuitem id="menu_pending_stock" name="Pending Stock" parent="menu_transfer_root" action="action_pending_stock"
+    <menuitem id="menu_transfer_pos" name="Transfer POS" parent="menu_transfer_root" action="action_transfer_pos"
               sequence="10" groups="group_transfer_reader"/>
+    <menuitem id="menu_pending_stock" name="Pending Stock" parent="menu_transfer_root" action="action_pending_stock"
+              sequence="30" groups="group_transfer_reader"/>
     <menuitem id="menu_transfer_history" name="Transfer History" parent="menu_transfer_root" action="action_transfer_history"
               sequence="20" groups="group_transfer_reader"/>
 </odoo>
