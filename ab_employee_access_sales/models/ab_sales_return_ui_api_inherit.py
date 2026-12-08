@@ -16,7 +16,11 @@ class AbSalesReturnUiApi(models.TransientModel):
         sale.check_access("read")
         session = self._validate_return_session_for_store(sale.store_id, session_token, same_store=True)
         action = self.with_context(ab_return_session_token=session.session_token).open_from_sale_header(sale.id)
-        return action["params"]["return_header_id"]
+        if action.get("res_model") == "ab_sales_return_header":
+            return_header_id = action.get("res_id")
+        else:
+            return_header_id = (action.get("params") or {}).get("return_header_id")
+        return self._get_return_header(return_header_id).id
 
     @api.model
     def _validate_return_employee_session(self, return_header_id, session_token, states=None):
@@ -68,13 +72,14 @@ class AbSalesReturnUiApi(models.TransientModel):
         )
 
     @api.model
-    def update_line(self, return_header_id, line_id, qty_str=None, uom_id=False, session_token=False):
+    def update_line(self, return_header_id, line_id, qty_str=None, uom_id=False, session_token=False, return_batch_id=None):
         self._validate_return_employee_session(return_header_id, session_token, states=["active"])
         return super(AbSalesReturnUiApi, self.with_context(ab_return_session_token=str(session_token or "").strip())).update_line(
             return_header_id,
             line_id,
             qty_str=qty_str,
             uom_id=uom_id,
+            return_batch_id=return_batch_id,
         )
 
     @api.model
@@ -100,8 +105,17 @@ class AbSalesReturnUiApi(models.TransientModel):
 
     @api.model
     def set_pending(self, return_header_id, session_token=False):
-        self._validate_return_employee_session(return_header_id, session_token, states=["active"])
-        return super(AbSalesReturnUiApi, self.with_context(ab_return_session_token=str(session_token or "").strip())).set_pending(
+        header = self._get_return_header(return_header_id)
+        token = str(session_token or self.env.context.get("ab_return_session_token") or "").strip()
+        session, permissions = self.env["ab_sales_pos_api"]._branch_stock_employee(
+            header.store_id.id, token, "allow_return",
+        )
+        if not permissions.get("allow_return_screen"):
+            raise UserError(_("Employee role does not allow sales return screen access."))
+        self.env["ab_employee_access_sales_pos_api"]._check_service_user(header.store_id)
+        session.mark_activity()
+        auth = self.env["ab_sales_inventory"]._employee_stock_context(header.store_id, "return")
+        return super(AbSalesReturnUiApi, self.with_context(ab_return_session_token=token, **auth)).set_pending(
             return_header_id
         )
 

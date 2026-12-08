@@ -270,3 +270,23 @@ Employee `164` remains assigned to role `admin`; that role was not changed
 and could not reconcile. An existing active POS Manager session correctly
 failed local reconciliation for Central-managed store `1`. The role label
 was verified in English and Arabic on Branch.
+
+b34869ee | emadco88 | 2026-12-08 | ab_employee_access_sales/ UPD add shortage reconciliation permission to POS roles
+
+Current changes before commit:
+
+- Open employee returns when the Branch stock workflow returns an Odoo form action instead of a client action.
+- Allow internal Branch users to post POS returns with an active store-scoped PIN session and Submit Sales Returns permission.
+
+Files changed:
+
+- ab_employee_access_sales/__manifest__.py
+- ab_employee_access_sales/changelog.d
+- ab_employee_access_sales/models/ab_sales_return_ui_api_inherit.py
+
+Live verification: employee 164 opened return draft 17102 for paid Branch
+bill 217105 and saved one box on line 57359. The original sale movement was
+saved in Branch batch 2820280. The original operator gate was then replaced
+for this workflow. Employee 164 successfully posted the same draft; Central
+receipt 93 confirms it. Submission without a valid PIN session was denied.
+Cashier refund permissions were not changed.
