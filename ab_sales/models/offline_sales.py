@@ -69,9 +69,12 @@ class SalesOutbox(models.AbstractModel):
         # The POS and cashier workflows already authorize the transition.
         # Posted documents stay read-only; _offline_write only saves delivery metadata.
         stock._sales_stock_scope(self.store_id)
+        if self.store_id._uses_sales_stock_worker():
+            self.store_id._schedule_sales_stock_delivery()
+            return
         if self.sales_outbox_sequence:
             if retry:
-                self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
+                self.store_id._schedule_sales_stock_delivery()
             return
         if self.sales_offline_waiting and not retry:
             return
@@ -173,8 +176,12 @@ class SalesHeader(models.Model):
     def action_sync_offline_sales(self):
         if not self.env.is_system():
             raise AccessError(_('Only system administrators can manage connections.'))
-        self.env.ref('ab_sales.cron_offline_sales')._trigger()
+        self._schedule_sales_recovery()
         return True
+
+    @api.model
+    def _schedule_sales_recovery(self):
+        self.env.ref('ab_sales.cron_offline_sales')._trigger()
 
 
 class ReturnHeader(models.Model):

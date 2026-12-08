@@ -219,10 +219,14 @@ export class PurchaseReceiptDialog extends Component {
         this.requestVersion++;
         this.state.busy = true;
         try {
-            const state = await this.orm.call("ab_sales_pos_api", "pos_approve_purchase_receipt", [], {
+            const request = {
                 store_id: this.props.storeId, session_token: this.props.getSessionToken(),
                 receipt_key: receipt.key, revision: receipt.revision,
-            });
+            };
+            const approve = (deliver) => this.orm.call("ab_sales_pos_api", "pos_approve_purchase_receipt", [],
+                {...request, deliver});
+            let state = await approve(false);
+            if (state === "queued") state = await approve(true);
             const received = state === "received" || state === "already_received";
             if (received) this.props.onReceived();
             if (!this.props.isCurrent()) return;

@@ -81,13 +81,14 @@ class PurchaseReceiptPOS(models.TransientModel):
         return dict(page, can_approve=permissions['allow_purchase_receipt_approve'])
 
     @api.model
-    def pos_approve_purchase_receipt(self, store_id, receipt_key, revision, session_token=False):
+    def pos_approve_purchase_receipt(self, store_id, receipt_key, revision, session_token=False, deliver=False):
         session, permissions = self._branch_stock_employee(store_id, session_token, 'allow_purchase_receipt_screen')
         if not permissions['allow_purchase_receipt_approve']:
             raise AccessError(_('Your POS role does not allow purchase receipt approval.'))
         store = session.store_id
         self._check_online_stock_ready(store)
-        response = self._receipt_request(store, 'approve_purchase_receipt', {
+        method = 'deliver_purchase_receipt' if deliver else 'approve_purchase_receipt'
+        response = self._receipt_request(store, method, {
             'receipt_key': receipt_key, 'revision': revision, 'actor': self.env.user.login,
             'employee': session.employee_id.display_name,
         })

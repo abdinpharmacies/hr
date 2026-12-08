@@ -90,8 +90,14 @@ class Store(models.Model):
         head = self.env['ab_sales_header']._local_stock_outbox_head(store)
         if head and head.sync_state == 'attention':
             head._offline_write({'sync_state': 'queued', 'sync_next_retry_at': False})
-        self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
+        store._schedule_sales_stock_delivery()
         return True
+
+    def _uses_sales_stock_worker(self):
+        return False
+
+    def _schedule_sales_stock_delivery(self):
+        self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
 
 
 class LocalStockInventory(models.Model):
@@ -137,5 +143,5 @@ class LocalStockInventory(models.Model):
                     self, fields.Datetime.to_datetime(event['occurred_at']))),
             )))
         secured._write_local_stock_authority({'sales_stock_event_sequence': seq})
-        self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
+        store._schedule_sales_stock_delivery()
         return numbered

@@ -115,49 +115,65 @@ class InventoryHeader(models.Model):
 
     @api.model
     def _send_sales_purchase_receipts(self, destination):
-        cache = self.env['ab_sales_inventory']
         for receipt in self.sudo().search([('sales_purchase_state', '=', 'queued')], order='id', limit=20):
-            receipt.lock_for_update()
-            receipt.invalidate_recordset()
-            if receipt.sales_purchase_state != 'queued':
-                continue
-            stock = receipt.sales_purchase_payload
-            if stock['destination'] != destination:
-                receipt.sales_purchase_state = 'attention'
-                continue
-            lines = stock.get('lines')
-            receipt.store_id._sales_ledger_lock()
-            try:
-                by_ref = self._sales_purchase_batch_sources(lines)
-            except ValidationError:
-                receipt.sales_purchase_state = 'attention'
-                continue
-            try:
-                result = cache._sales_stock_rpc(
-                    'approve_purchase_receipt', store=receipt.store_id.code, receipt_key=stock['key'],
-                    revision=stock['revision'], token=receipt.sales_operation_id,
-                    **({'employee': stock['employee']} if stock.get('employee') else {}),
-                )
-            except requests.RequestException as exc:
-                if isinstance(exc, requests.exceptions.SSLError) or (exc.response is not None
-                        and exc.response.status_code not in (429, 502, 503, 504)):
-                    receipt.sales_purchase_state = 'attention'
-                continue
-            except UserError:
-                receipt.sales_purchase_state = 'attention'
-                continue
-            if (result.get('state') != 'received' or result.get('key') != stock['key']
-                    or result.get('store') != receipt.store_id.code or result.get('lines') != lines):
-                receipt.sales_purchase_state = 'attention'
-                continue
-            self.env['ab_inventory'].sudo().create([
-                dict(header_id=receipt.id, header_ref=receipt.header_ref, store_id=receipt.store_id.id, status='saved',
-                     source_id=by_ref[row['batch']].id, qty=row['pieces'])
-                for row in lines
-            ])
-            receipt.sales_purchase_state = 'received'
+            receipt._deliver_sales_purchase_receipt(destination)
             if self.env.context.get('cron_id') and not self.env['ir.cron']._commit_progress(1):
                 return
+
+    def _schedule_sales_purchase_delivery(self):
+        self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
+
+    def _deliver_sales_purchase_receipt(self, destination):
+        self.ensure_one()
+        cache = self.env['ab_sales_inventory']
+        self.invalidate_recordset(['sales_purchase_state'])
+        if self.sales_purchase_state != 'queued':
+            return
+        self.store_id._sales_ledger_lock()
+        self.lock_for_update()
+        self.invalidate_recordset()
+        if self.sales_purchase_state != 'queued':
+            return
+        stock = self.sales_purchase_payload
+        if stock['destination'] != destination:
+            self.sales_purchase_state = 'attention'
+            return
+        lines = stock.get('lines')
+        try:
+            by_ref = self._sales_purchase_batch_sources(lines)
+        except ValidationError:
+            self.sales_purchase_state = 'attention'
+            return
+        try:
+            result = cache._sales_stock_rpc(
+                'approve_purchase_receipt', store=self.store_id.code, receipt_key=stock['key'],
+                revision=stock['revision'], token=self.sales_operation_id,
+                **({'employee': stock['employee']} if stock.get('employee') else {}),
+            )
+        except requests.RequestException as exc:
+            if isinstance(exc, requests.exceptions.SSLError) or (exc.response is not None
+                    and exc.response.status_code not in (408, 429) and exc.response.status_code < 500):
+                self.sales_purchase_state = 'attention'
+            return
+        except UserError:
+            self.sales_purchase_state = 'attention'
+            return
+        if (result.get('state') in ('changed', 'unavailable') and result.get('key') == stock['key']
+                and result.get('store') == self.store_id.code):
+            self.write({'sales_purchase_state': 'attention',
+                        'sales_purchase_payload': dict(stock, central_state=result['state'])})
+            return
+        if (result.get('state') != 'received' or result.get('key') != stock['key']
+                or result.get('store') != self.store_id.code or result.get('lines') != lines):
+            self.sales_purchase_state = 'attention'
+            return
+        self.env['ab_inventory'].sudo().create([
+            dict(header_id=self.id, header_ref=self.header_ref, store_id=self.store_id.id, status='saved',
+                 source_id=by_ref[row['batch']].id, qty=row['pieces'])
+            for row in lines
+        ])
+        self.sales_purchase_state = 'received'
+
 
 class StockProcess(models.AbstractModel):
     _inherit = 'ab_inventory_process'
@@ -538,6 +554,8 @@ class StockSale(models.Model):
                           'central_unreachable': central_offline,
                           'destination': inventory._offline_destination()},
         })
+        if not short and not store.sudo().sales_stock_epoch:
+            store._schedule_sales_stock_delivery()
         return True
 
     def action_reconcile_sales_stock(self):
@@ -584,7 +602,7 @@ class StockSale(models.Model):
             'sync_state': 'queued', 'sync_next_retry_at': False,
             'sync_json': dict(data, events=entries, central_unreachable=False),
         })
-        self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
+        self.store_id._schedule_sales_stock_delivery()
         return True
 
     def _can_settle_sales_stock(self):
@@ -615,7 +633,7 @@ class StockSale(models.Model):
                                            fields.Datetime.add(fields.Datetime.now(), minutes=1)),
                                        'sync_json': dict(data, events=entries)})
         if not waiting:
-            self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
+            self.store_id._schedule_sales_stock_delivery()
 
     def action_cancel_sales_stock(self):
         self.ensure_one()
@@ -653,7 +671,7 @@ class StockSale(models.Model):
         self.sudo()._write_submission_state({'status': 'cancelled', 'sync_state': False if waiting else 'queued',
                                              'sync_json': dict(data, events=entries)})
         if not waiting:
-            self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
+            self.store_id._schedule_sales_stock_delivery()
         return True
 
     def action_open_sales_return(self):
@@ -690,7 +708,7 @@ class StockSalePOS(models.TransientModel):
     _inherit = 'ab_sales_pos_api'
 
     def _receipt_request(self, store, action, values):
-        if action not in ('pending_purchase_receipt', 'approve_purchase_receipt', 'reject_purchase_receipt'):
+        if action not in ('pending_purchase_receipt', 'approve_purchase_receipt', 'reject_purchase_receipt', 'deliver_purchase_receipt'):
             raise ValidationError(_('Invalid purchase receipt response.'))
         cache = self.env['ab_sales_inventory']
         if action == 'pending_purchase_receipt':
@@ -710,11 +728,19 @@ class StockSalePOS(models.TransientModel):
         headers = self.env['ab_inventory_header'].sudo()
         store._sales_ledger_lock()
         prior = headers.search([('sales_operation_id', '=', token), ('store_id', '=', store.id)], limit=1)
+        if action == 'deliver_purchase_receipt':
+            if not prior or prior.sales_purchase_payload['revision'] != revision:
+                return dict(store=store.code, key=key, state='changed')
+            prior._deliver_sales_purchase_receipt(destination)
+            state = prior.sales_purchase_state
+            return dict(store=store.code, key=key, state='changed' if state == 'attention' else state)
+        superseded = (prior and prior.sales_purchase_state == 'attention'
+                      and prior.sales_purchase_payload.get('central_state') in ('changed', 'unavailable'))
         if action == 'reject_purchase_receipt':
             reason = values.get('reason')
             if not isinstance(reason, str) or not reason.strip():
                 raise ValidationError(_('Enter a reason for rejection.'))
-            if prior:
+            if prior and not superseded:
                 raise UserError(_('This receipt already has a branch approval.'))
             try:
                 result = cache._sales_stock_rpc(
@@ -726,7 +752,7 @@ class StockSalePOS(models.TransientModel):
                     or result.get('state') not in ('rejected', 'changed', 'unavailable')):
                 raise ValidationError(_('Invalid purchase receipt response.'))
             return result
-        if prior:
+        if prior and not superseded:
             if prior.sales_purchase_state == 'received':
                 return dict(store=store.code, key=key, state='already_received')
             if prior.sales_purchase_payload['revision'] != revision or prior.sales_purchase_state == 'attention':
@@ -747,13 +773,18 @@ class StockSalePOS(models.TransientModel):
                 raise UserError(_('Central could not confirm the request. Refresh the pending receipts and try again.')) from exc
             self.env['ab_product_source']._import_receipt_batches(store, key, lines, snapshot)
             headers._sales_purchase_batch_sources(lines)
-            headers.create({
-                'sales_operation_id': token, 'header_ref': 'branch-stock/' + token, 'store_id': store.id,
+            queue_values = {
                 'sales_purchase_state': 'queued',
                 'sales_purchase_payload': dict(key=key, revision=revision, destination=destination, lines=lines,
                                                employee=values.get('employee') or self.env.user.display_name),
-            })
-        self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
+            }
+            if prior:
+                prior.write(queue_values)
+            else:
+                prior = headers.create(dict(queue_values, sales_operation_id=token, header_ref='branch-stock/' + token,
+                                            store_id=store.id))
+        # Delivery runs after the outbox entry is saved.
+        prior._schedule_sales_purchase_delivery()
         return dict(store=store.code, key=key, state='queued')
 
     @api.model
@@ -946,7 +977,7 @@ class StockReturn(models.Model):
             'status': 'pending', 'sync_state': 'queued', 'sync_next_retry_at': False,
             'sync_json': {'sales_stock': True, 'destination': data['destination'], 'events': entries},
         })
-        self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
+        self.store_id._schedule_sales_stock_delivery()
 
     def _can_settle_return_stock(self):
         self.ensure_one()
@@ -968,7 +999,7 @@ class StockReturn(models.Model):
             refund = self.env['ab_sales_inventory']._number_local_stock_events(self.store_id, refund, settlement=True)
         entries.extend(refund)
         self._write_return_state({'status': 'saved', 'sync_state': 'queued', 'sync_json': dict(data, events=entries)})
-        self.env.ref('ab_sales.cron_offline_sales').sudo()._trigger()
+        self.store_id._schedule_sales_stock_delivery()
 
 
 class StockSaleUI(models.TransientModel):
