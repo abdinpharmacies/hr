@@ -1,0 +1,79 @@
+#
+msgid ""
+msgstr ""
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5;\n"
+
+#. module: ab_sales_queue
+#: model:ir.model.fields,field_description:ab_sales_queue.field_ab_sales_cashier_header__sales_queue_close_sent
+msgid "Close Delivered"
+msgstr "أُرسل الإقفال"
+
+#. module: ab_sales_queue
+#: model:ir.model.fields,field_description:ab_sales_queue.field_ab_sales_cashier_header__sales_queue_entry_sent
+msgid "Journal Delivered"
+msgstr "أُرسل قيد اليومية"
+
+#. module: ab_sales_queue
+#: model:ir.model.fields,field_description:ab_sales_queue.field_ab_sales_cashier_header__sales_queue_destination
+msgid "Journal Delivery Destination"
+msgstr "وجهة إرسال قيود اليومية"
+
+#. module: ab_sales_queue
+#: model:ir.model.fields,field_description:ab_sales_queue.field_ab_sales_cashier_header__sales_queue_payload
+msgid "Journal Delivery Payload"
+msgstr "بيانات إرسال قيود اليومية"
+
+#. module: ab_sales_queue
+#: code:addons/ab_sales_queue/models/cashier_delivery.py:0
+msgid "Cashier delivery is pinned to another Central destination."
+msgstr "إرسال بيانات أمين الصندوق مرتبط بوجهة مركزية أخرى."
+
+#. module: ab_sales_queue
+#: code:addons/ab_sales_queue/models/cashier_delivery.py:0
+msgid "Central cashier TLS verification failed."
+msgstr "تعذر التحقق من اتصال TLS لأمين الصندوق بالمركز."
+
+#. module: ab_sales_queue
+#: code:addons/ab_sales_queue/models/cashier_delivery.py:0
+msgid "Central cashier connection is unavailable."
+msgstr "اتصال أمين الصندوق بالمركز غير متاح."
+
+#. module: ab_sales_queue
+#: code:addons/ab_sales_queue/models/cashier_delivery.py:0
+msgid "Central could not accept the cashier entry yet."
+msgstr "لم يتمكن المركز من قبول قيد أمين الصندوق بعد."
+
+#. module: ab_sales_queue
+#: code:addons/ab_sales_queue/models/stock_delivery.py:0
+msgid "Central has not confirmed the purchase receipt."
+msgstr "لم يؤكد المركز استلام المشتريات بعد."
+
+#. module: ab_sales_queue
+#: code:addons/ab_sales_queue/models/cashier_delivery.py:0
+#, python-format
+msgid "Central refused the cashier entry (HTTP %s)."
+msgstr "رفض المركز قيد أمين الصندوق (HTTP %s)."
+
+#. module: ab_sales_queue
+#: code:addons/ab_sales_queue/models/cashier_delivery.py:0
+msgid "Central returned an invalid cashier acknowledgement."
+msgstr "أعاد المركز تأكيدًا غير صالح لقيد أمين الصندوق."
+
+#. module: ab_sales_queue
+#: code:addons/ab_sales_queue/models/cashier_delivery.py:0
+msgid "Central returned an unrelated cashier acknowledgement."
+msgstr "أعاد المركز تأكيدًا لا يخص هذا القيد."
+
+#. module: ab_sales_queue
+#: code:addons/ab_sales_queue/models/stock_delivery.py:0
+msgid "The Central connection is not configured."
+msgstr "لم يُضبط الاتصال بالمركز."
+
+#. module: ab_sales_queue
+#: code:addons/ab_sales_queue/models/cashier_delivery.py:0
+msgid "The bill or refund has not reached Central yet."
+msgstr "لم تصل الفاتورة أو عملية رد المبلغ إلى المركز بعد."
