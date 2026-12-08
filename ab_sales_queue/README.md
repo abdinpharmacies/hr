@@ -27,3 +27,17 @@ Backfill keeps the original entry, line, document, and close references.
 Review failed jobs for missing accounts, employees, or history before retrying.
 Do not generate replacement bills or journal entries to fill a gap. Verify
 per-store, per-account totals and the last contiguous journal serial on Central.
+
+## Branch record identity and metadata
+
+Upgrade Central Sales and Cashier before deploying this version on Branch.
+Sale stock events continue to carry the Branch header ID in `document` and
+each line ID in `line`. Cashier journal snapshots send a `res_id` for the header
+and each line. In both cases the queue sends one document with nested lines;
+Central sets the Central `header_id` on receipt. The authenticated connection
+provides the Branch database serial.
+
+New payloads can carry `json_metadata` separately for their header and lines.
+Explicit exports avoid sending unrelated local fields or credentials. The
+queue keeps existing snapshots byte-for-byte on retry and does not replay
+already-received sales to add metadata retroactively.

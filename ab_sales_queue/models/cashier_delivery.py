@@ -70,6 +70,7 @@ class CashierEntry(models.Model):
         token = next((e['payload']['token'] for e in envelopes if e['payload']['kind'] == event), False)
         return {
             'schema': 'journal-entry-1', 'reference': self.reference, 'entry_type': self.entry_type,
+            'res_id': self.id, 'json_metadata': self._sales_queue_header_metadata(),
             'entry_serial': self.entry_serial, 'shift_serial': self.shift_serial,
             'employee': self.employee_id.accid or False, 'operator': self.posted_by.login or False,
             'payment_date': fields.Datetime.to_string(self.payment_date),
@@ -78,12 +79,21 @@ class CashierEntry(models.Model):
             'cutoff': self.cutoff_entry_serial, 'notes': self.notes or False,
             'lines': [
                 dict(reference=str(uuid5(UUID(self.reference), f'line/{index}')),
-                     account=line.account_id.reference, sequence=line.sequence, kind=line.line_type,
-                     amount=str(amount(line.amount)), pair=line.pair_reference or False, notes=line.notes or False)
+                     res_id=line.id, account=line.account_id.reference, sequence=line.sequence, kind=line.line_type,
+                     amount=str(amount(line.amount)), pair=line.pair_reference or False, notes=line.notes or False,
+                     json_metadata=line._sales_queue_line_metadata())
                 for index, line in enumerate(self.line_ids.sorted(lambda line: (line.sequence, line.id)), start=1)
                 if line.line_type != 'handover_total'
             ],
         }
+
+    def _sales_queue_header_metadata(self):
+        self.ensure_one()
+        if self.return_id:
+            return {'return_res_id': self.return_id.id}
+        if self.sale_id:
+            return {'sale_res_id': self.sale_id.id}
+        return {}
 
     def _cashier_close_payload(self):
         self.ensure_one()
@@ -140,6 +150,14 @@ class CashierEntry(models.Model):
                 self._record_delivery('needs_review' if state == 'needs_review' else 'received')
         except LockError as exc:
             raise RetryableJobError(str(exc), seconds=10) from exc
+
+
+class CashierLine(models.Model):
+    _inherit = 'ab_sales_cashier_line'
+
+    def _sales_queue_line_metadata(self):
+        self.ensure_one()
+        return {'account_reference': self.account_id.reference}
 
 
 class Store(models.Model):

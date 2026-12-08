@@ -84,6 +84,27 @@ class Store(models.Model):
 class SalesHeader(models.Model):
     _inherit = 'ab_sales_header'
 
+    def _write_submission_state(self, vals):
+        snapshot = vals.get('sync_json') or {}
+        events = snapshot.get('events') or []
+        if vals.get('status') == 'pending' and snapshot.get('sales_stock') and len(events) == 1:
+            self.ensure_one()
+            event = events[0]['payload']
+            if event['kind'] == 'sale' and self.status in ('prepending', 'rejected'):
+                # Freeze extensions alongside the initial event, never on retry.
+                lines = {line.id: line for line in self.line_ids}
+                rows = []
+                for row in event['lines']:
+                    line = lines[row['line']]
+                    rows.append(dict(row, json_metadata=line._sales_queue_line_metadata()))
+                event = dict(event, lines=rows, json_metadata=self._sales_queue_header_metadata())
+                vals = dict(vals, sync_json=dict(snapshot, events=[dict(events[0], payload=event)]))
+        return super()._write_submission_state(vals)
+
+    def _sales_queue_header_metadata(self):
+        self.ensure_one()
+        return {'is_delivery': self.is_delivery}
+
     @api.model
     def _schedule_sales_recovery(self):
         inventory = self.env['ab_sales_inventory']
@@ -96,3 +117,12 @@ class SalesHeader(models.Model):
         Inventory.search(fields.Domain('store_id', 'in', stores.ids)
                          & fields.Domain('sales_purchase_state', '=', 'queued'))._schedule_sales_purchase_delivery()
         stores._queue_cashier_recovery()
+
+
+
+class SalesLine(models.Model):
+    _inherit = 'ab_sales_line'
+
+    def _sales_queue_line_metadata(self):
+        self.ensure_one()
+        return {'net_amount': self.net_amount}
