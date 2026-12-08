@@ -17,13 +17,13 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_branch__active
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_channel__active
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_conversation__active
-#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_customer__active
+#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_contacts__active
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_identity__active
 msgid "Active"
 msgstr "نشط"
 
 #. module: ab_crm_core
-#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_customer__address
+#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_contacts__address
 msgid "Address"
 msgstr "العنوان"
 
@@ -77,7 +77,7 @@ msgstr "المحتوى"
 #. module: ab_crm_core
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_channel__branch_id
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_conversation__branch_id
-#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_customer__branch_id
+#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_contacts__branch_id
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_identity__branch_id
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_message__branch_id
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_scoped__branch_id
@@ -127,7 +127,6 @@ msgid "CRM Conversation"
 msgstr "محادثة العميل"
 
 #. module: ab_crm_core
-#: model:ir.model,name:ab_crm_core.model_ab_crm_customer
 msgid "CRM Customer"
 msgstr "ملف العميل"
 
@@ -159,7 +158,6 @@ msgstr "يجب أن يكون رمز القناة فريدًا."
 
 #. module: ab_crm_core
 #: model:ir.actions.act_window,name:ab_crm_core.action_ab_crm_channel
-#: model:ir.ui.menu,name:ab_crm_core.menu_ab_crm_channel
 msgid "Channels"
 msgstr "القنوات"
 
@@ -183,7 +181,7 @@ msgstr "رمز"
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_branch__company_id
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_channel__company_id
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_conversation__company_id
-#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_customer__company_id
+#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_contacts__company_id
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_identity__company_id
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_message__company_id
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_scoped__company_id
@@ -204,7 +202,7 @@ msgstr "المحادثات"
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_branch__create_uid
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_channel__create_uid
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_conversation__create_uid
-#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_customer__create_uid
+#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_contacts__create_uid
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_identity__create_uid
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_message__create_uid
 msgid "Created by"
@@ -214,15 +212,13 @@ msgstr "أنشئ بواسطة"
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_branch__create_date
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_channel__create_date
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_conversation__create_date
-#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_customer__create_date
+#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_contacts__create_date
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_identity__create_date
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_message__create_date
 msgid "Created on"
 msgstr "أنشئ في"
 
 #. module: ab_crm_core
-#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_conversation__customer_id
-#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_identity__customer_id
 msgid "Customer"
 msgstr "العميل"
 
@@ -238,8 +234,6 @@ msgid "Customer Operations"
 msgstr "عمليات خدمة العملاء"
 
 #. module: ab_crm_core
-#: model:ir.actions.act_window,name:ab_crm_core.action_ab_crm_customer
-#: model:ir.ui.menu,name:ab_crm_core.menu_ab_crm_customer
 msgid "Customers"
 msgstr "العملاء"
 
@@ -257,7 +251,7 @@ msgstr "الاتجاه"
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_branch__display_name
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_channel__display_name
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_conversation__display_name
-#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_customer__display_name
+#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_contacts__display_name
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_identity__display_name
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_message__display_name
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_scoped__display_name
@@ -289,7 +283,7 @@ msgstr "البحث عن عملاء بنفس الهاتف"
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_branch__id
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_channel__id
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_conversation__id
-#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_customer__id
+#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_contacts__id
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_identity__id
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_message__id
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_scoped__id
@@ -297,7 +291,6 @@ msgid "ID"
 msgstr "المُعرف"
 
 #. module: ab_crm_core
-#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_customer__identity_ids
 msgid "Identity"
 msgstr "الهوية"
 
@@ -332,7 +325,7 @@ msgstr "لا يمكن لحسابات خدمات التكامل اعتماد قر
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_branch__write_uid
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_channel__write_uid
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_conversation__write_uid
-#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_customer__write_uid
+#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_contacts__write_uid
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_identity__write_uid
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_message__write_uid
 msgid "Last Updated by"
@@ -342,7 +335,7 @@ msgstr "آخر تحديث بواسطة"
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_branch__write_date
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_channel__write_date
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_conversation__write_date
-#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_customer__write_date
+#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_contacts__write_date
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_identity__write_date
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_message__write_date
 msgid "Last Updated on"
@@ -379,7 +372,7 @@ msgstr "الرسائل والملاحظات"
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_branch__name
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_channel__name
 #: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_conversation__name
-#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_customer__name
+#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_contacts__name
 msgid "Name"
 msgstr "الاسم"
 
@@ -400,7 +393,7 @@ msgid "Outgoing"
 msgstr "صادر"
 
 #. module: ab_crm_core
-#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_customer__phone
+#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_contacts__phone
 #: model:ir.model.fields.selection,name:ab_crm_core.selection__ab_crm_channel__provider__phone
 msgid "Phone"
 msgstr "رقم الهاتف"
@@ -544,3 +537,48 @@ msgstr "دولة جهات الاتصال المستقلة"
 #: model_terms:ir.ui.view,arch_db:ab_crm_core.crm_phone_settings
 msgid "CRM"
 msgstr "إدارة علاقات العملاء"
+
+#. module: ab_crm_core
+#: model:ir.ui.menu,name:ab_crm_core.menu_configuration
+msgid "Configurations"
+msgstr "الإعدادات"
+
+#. module: ab_crm_core
+#: model:ir.ui.menu,name:ab_crm_core.menu_ab_crm_channel
+msgid "Channel list"
+msgstr "قائمة القنوات"
+
+#. module: ab_crm_core
+#: model:ir.actions.act_window,name:ab_crm_core.action_ab_crm_customer
+#: model:ir.ui.menu,name:ab_crm_core.menu_ab_crm_customer
+msgid "Contacts"
+msgstr "جهات الاتصال"
+
+#. module: ab_crm_core
+#: model:ir.model,name:ab_crm_core.model_ab_crm_contacts
+msgid "CRM Contact"
+msgstr "جهة اتصال CRM"
+
+#. module: ab_crm_core
+#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_contacts__identity_ids
+#: model_terms:ir.ui.view,arch_db:ab_crm_core.view_ab_crm_customer_form
+msgid "Channel Identities"
+msgstr "هويات القنوات"
+
+#. module: ab_crm_core
+#. odoo-python
+#: code:addons/ab_crm_core/models/core.py:0
+msgid "Contact Candidates"
+msgstr "جهات الاتصال المرشحة"
+
+#. module: ab_crm_core
+#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_conversation__customer_id
+#: model:ir.model.fields,field_description:ab_crm_core.field_ab_crm_identity__customer_id
+msgid "Contact"
+msgstr "جهة الاتصال"
+
+#. module: ab_crm_core
+#. odoo-python
+#: code:addons/ab_crm_core/models/core.py:0
+msgid "Run the CRM contact migration before upgrading this database."
+msgstr "شغّل ترحيل جهات اتصال CRM قبل ترقية قاعدة البيانات هذه."

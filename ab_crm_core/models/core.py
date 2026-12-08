@@ -83,21 +83,27 @@ class Channel(models.Model):
     _code_unique = models.Constraint('UNIQUE(code)', 'Channel code must be unique.')
 
 
-class Customer(models.Model):
-    _name = 'ab_crm_customer'
+class Contact(models.Model):
+    _name = 'ab_crm_contacts'
     _inherit = 'ab_crm_scoped'
-    _description = 'CRM Customer'
+    _description = 'CRM Contact'
 
     name = fields.Char(required=True)
     active = fields.Boolean(default=True)
     phone = fields.Char(index=True)
     address = fields.Text()
-    identity_ids = fields.One2many('ab_crm_identity', 'customer_id')
+    identity_ids = fields.One2many('ab_crm_identity', 'customer_id', string='Channel Identities')
+
+    def _auto_init(self):
+        self.env.cr.execute("SELECT to_regclass('ab_crm_customer')")
+        if self.env.cr.fetchone()[0]:
+            raise UserError(_('Run the CRM contact migration before upgrading this database.'))
+        return super()._auto_init()
 
     def action_phone_candidates(self):
         self.ensure_one()
         self._authorize('read')
-        return {'type': 'ir.actions.act_window', 'name': _('Customer Candidates'), 'res_model': self._name,
+        return {'type': 'ir.actions.act_window', 'name': _('Contact Candidates'), 'res_model': self._name,
                 'view_mode': 'list,form', 'domain': [('phone', '=', self.phone), ('id', '!=', self.id)]}
 
 
@@ -107,7 +113,7 @@ class Identity(models.Model):
     _description = 'CRM Identity Link'
     _rec_name = 'external_key'
 
-    customer_id = fields.Many2one('ab_crm_customer', required=True, ondelete='restrict')
+    customer_id = fields.Many2one('ab_crm_contacts', string='Contact', required=True, ondelete='restrict')
     channel_id = fields.Many2one('ab_crm_channel', required=True, ondelete='restrict')
     external_key = fields.Char(required=True, index=True)
     active = fields.Boolean(default=True)
@@ -129,7 +135,7 @@ class Conversation(models.Model):
     name = fields.Char(required=True)
     active = fields.Boolean(default=True)
     channel_id = fields.Many2one('ab_crm_channel', required=True, ondelete='restrict')
-    customer_id = fields.Many2one('ab_crm_customer', ondelete='restrict')
+    customer_id = fields.Many2one('ab_crm_contacts', string='Contact', ondelete='restrict')
     external_key = fields.Char(index=True)
     assigned_id = fields.Many2one('res.users', string='Assigned Staff', readonly=True, copy=False)
     state = fields.Selection([('new', 'New'), ('progress', 'In Progress'), ('waiting', 'Waiting'), ('closed', 'Closed')], default='new', required=True)

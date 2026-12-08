@@ -1,9 +1,10 @@
 <odoo>
 <menuitem id="menu_root" name="CRM / OMS" groups="group_user" web_icon="ab_crm_core,static/description/icon.png"/>
 <menuitem id="menu_ab_crm_branch" name="Branches" parent="ab_crm_core.menu_root" action="action_ab_crm_branch"/>
-<menuitem id="menu_ab_crm_channel" name="Channels" parent="ab_crm_core.menu_root" action="action_ab_crm_channel"/>
-<menuitem id="menu_ab_crm_customer" name="Customers" parent="ab_crm_core.menu_root" action="action_ab_crm_customer"/>
-<menuitem id="menu_ab_crm_identity" name="Identity Links" parent="ab_crm_core.menu_root" action="action_ab_crm_identity"/>
+<menuitem id="menu_configuration" name="Configurations" parent="menu_root" sequence="90" groups="group_user"/>
+<menuitem id="menu_ab_crm_channel" name="Channel list" parent="menu_configuration" action="action_ab_crm_channel" sequence="10"/>
+<menuitem id="menu_ab_crm_customer" name="Contacts" parent="ab_crm_core.menu_root" action="action_ab_crm_customer"/>
+<menuitem id="menu_ab_crm_identity" active="0" name="Identity Links" parent="ab_crm_core.menu_root" action="action_ab_crm_identity"/>
 <menuitem id="menu_ab_crm_conversation" name="Inbox" parent="ab_crm_core.menu_root"/>
 <record id="menu_ab_crm_conversation" model="ir.ui.menu"><field name="action" eval="False"/></record>
 <menuitem id="menu_inbox_conversations" name="Conversations" parent="menu_ab_crm_conversation" action="action_ab_crm_conversation" sequence="10"/>
