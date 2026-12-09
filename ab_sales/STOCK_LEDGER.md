@@ -54,6 +54,13 @@ transaction, with no additional stock movement. Transfer receiving
 still depends on a separate transfer workflow. Historical return eligibility
 and inventory backfill are not enabled by this addon upgrade.
 
+### POS employee selection
+
+The salesperson and delivery selectors list working HR employees. Salespeople
+also need a cost center with an external reference. POS keeps the salesperson
+already selected on a draft, or defaults to the employee who signed in by PIN.
+Draft access still requires the employee's verified POS session.
+
 ### POS prices and stock deduction
 
 Priced products list each sellable batch price. The catalog price appears

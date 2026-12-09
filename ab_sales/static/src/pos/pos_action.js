@@ -237,7 +237,6 @@ class AbSalesPosSubmitDialog extends Component {
     };
 
     setup() {
-        this.orm = useService("orm");
         this.dialog = useService("dialog");
         const header = this.props.bill?.header || {};
         const preferredBillName = (this.props.preferredBillName || "").trim();
@@ -295,33 +294,11 @@ class AbSalesPosSubmitDialog extends Component {
         this.onDescriptionInput = this.onDescriptionInput.bind(this);
         this.onDeliveryToggleChange = this.onDeliveryToggleChange.bind(this);
         this.onEmployeeDeliveryUpdate = this.onEmployeeDeliveryUpdate.bind(this);
-        this.employeeDomain = this.employeeDomain.bind(this);
         this.onEmployeeUpdate = this.onEmployeeUpdate.bind(this);
         this.submit = this.submit.bind(this);
         this._onKeydown = this._onKeydown.bind(this);
 
         useExternalListener(window, "keydown", this._onKeydown, {capture: true});
-        onWillStart(async () => {
-            if (this.state.eplus_employee?.id) {
-                return;
-            }
-            try {
-                const employee = await this.orm.call(
-                    "ab_sales_pos_api",
-                    "pos_default_employee",
-                    [],
-                    {}
-                );
-                if (employee?.id) {
-                    this.state.eplus_employee = {
-                        id: employee.id,
-                        display_name: employee.name || employee.display_name || "",
-                    };
-                }
-            } catch {
-                this.state.eplus_employee = false;
-            }
-        });
 
         onMounted(() => {
             const target = this.descriptionRef.el;
@@ -416,23 +393,6 @@ class AbSalesPosSubmitDialog extends Component {
             this.state.employee_delivery = this.state.last_delivery_employee;
         }
         this.state.message = "";
-    }
-
-    employeeDomain() {
-        const uid = parseInt(session.user_id || 0, 10) || 0;
-        if (uid) {
-            return [
-                "|",
-                ["user_id", "=", uid],
-                "&",
-                ["user_id", "!=", false],
-                ["costcenter_id.eplus_serial", "!=", false],
-            ];
-        }
-        return [
-            ["user_id", "!=", false],
-            ["costcenter_id.eplus_serial", "!=", false],
-        ];
     }
 
     onEmployeeUpdate(value) {

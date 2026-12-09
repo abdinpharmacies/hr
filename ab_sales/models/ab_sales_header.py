@@ -93,14 +93,10 @@ class AbdinSalesHeader(models.Model):
     employee_id = fields.Many2one(
         "ab_hr_employee",
         string="Actual Salesperson",
-        domain=lambda self: [
-            "|",
-            ("user_id", "=", self.env.user.id),
-            "&",
-            ("user_id", "!=", False),
+        domain=[
+            ("is_working", "=", True),
             ("costcenter_id.eplus_serial", "!=", False),
         ],
-        default=lambda self: self._default_employee_id(),
     )
 
     notice_header_ids = fields.Many2many(
@@ -469,17 +465,6 @@ class AbdinSalesHeader(models.Model):
     def _to_4dec(self, val):
         value = float(Decimal(val or 0).quantize(Decimal('0.0001'), rounding=ROUND_HALF_EVEN))
         return value
-
-    @api.model
-    def _default_employee_id(self):
-        Employee = self.env["ab_hr_employee"].sudo()
-        employee = Employee.search(
-            [
-                ("user_id", "=", self.env.user.id),
-            ],
-            limit=1,
-        )
-        return employee.id or False
 
     @api.model
     def _get_employee_delivery_id(self, employee=False):

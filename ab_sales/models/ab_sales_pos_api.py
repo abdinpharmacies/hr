@@ -16,23 +16,8 @@ class AbSalesPosApi(models.TransientModel):
 
     @api.model
     def pos_default_employee(self):
-        """
-        Return the employee linked to the current user for POS defaults.
-
-        The response contains only the employee id and display name, or
-        `False` when the current user has no matching employee record.
-        """
-        self._require_models("ab_hr_employee")
-        employee = self.env["ab_hr_employee"].sudo().search(
-            [("user_id", "=", self.env.user.id)],
-            limit=1,
-        )
-        if not employee:
-            return False
-        return {
-            "id": employee.id,
-            "name": employee.display_name or employee.name or "",
-        }
+        """Older POS assets can call this without a PIN session; do not guess the employee."""
+        return False
 
     @api.model
     def _require_models(self, *model_names):
@@ -52,8 +37,7 @@ class AbSalesPosApi(models.TransientModel):
         return key or "ab_sales_pos_cache_v1_%s" % self.env.uid
 
     @api.model
-    def _pos_draft_employee(self, employee_id=None, pos_hr_session_token=None):
-        employee = self.env["ab_hr_employee"]
+    def _pos_draft_employee(self, pos_hr_session_token=None):
         token = str(pos_hr_session_token or "").strip()
         if token and "ab_employee_access_sales_pos_session" in self.env.registry:
             session = self.env["ab_employee_access_sales_pos_api"]._get_session(
@@ -63,22 +47,7 @@ class AbSalesPosApi(models.TransientModel):
             )
             if session and session.service_user_id.id == self.env.uid:
                 return session.employee_id
-            return employee
-
-        try:
-            parsed_employee_id = int(employee_id or 0)
-        except Exception:
-            parsed_employee_id = 0
-        if not parsed_employee_id:
-            return employee
-
-        if "ab_employee_access_sales_pos_session" in self.env.registry:
-            return employee
-
-        employee = self.env["ab_hr_employee"].sudo().browse(parsed_employee_id).exists()[:1]
-        if not self.env.user.has_group("base.group_system"):
-            employee = employee.filtered(lambda item: item.user_id.id == self.env.uid)
-        return employee
+        return self.env["ab_hr_employee"]
 
     @api.model
     def _pos_draft_cache_with_product_pricing_flags(self, bills):

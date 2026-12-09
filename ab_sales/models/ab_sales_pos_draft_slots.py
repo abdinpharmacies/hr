@@ -128,7 +128,7 @@ class AbSalesPosDraftSlots(models.TransientModel):
     def _draft_scope(self, employee_id=None, pos_hr_session_token=None):
         if hasattr(self, "_raise_sales_prevented"):
             self._raise_sales_prevented()
-        employee = self._pos_draft_employee(employee_id, pos_hr_session_token)
+        employee = self._pos_draft_employee(pos_hr_session_token)
         if employee_id or pos_hr_session_token:
             if not employee:
                 raise AccessError(_("A valid employee session is required for draft bills."))
