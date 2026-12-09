@@ -1,0 +1,19 @@
+<odoo>
+    <record id="ab_sales_employee_role_permissions_form" model="ir.ui.view">
+        <field name="name">ab_employee_access_sales_role.form.branch.permissions</field>
+        <field name="model">ab_employee_access_sales_role</field>
+        <field name="inherit_id" ref="ab_employee_access.view_ab_employee_access_sales_role_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='allow_return_screen']" position="after">
+                <field name="allow_return" invisible="not allow_return_screen"/>
+                <field name="allow_reconcile_shortage_stock"/>
+                <field name="allow_transfer_screen"/>
+                <field name="allow_transfer_request" invisible="not allow_transfer_screen"/>
+                <field name="allow_transfer_dispatch" invisible="not allow_transfer_screen"/>
+                <field name="allow_transfer_receive" invisible="not allow_transfer_screen"/>
+                <field name="allow_purchase_receipt_screen"/>
+                <field name="allow_purchase_receipt_approve" invisible="not allow_purchase_receipt_screen"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

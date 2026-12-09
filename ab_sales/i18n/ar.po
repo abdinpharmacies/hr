@@ -1424,6 +1424,8 @@ msgid "A saved draft already exists for this POS token."
 msgstr "توجد مسودة محفوظة بالفعل بنفس رمز الفاتورة."
 
 #. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_doctor__active
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_doctor_view_search
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__active
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__active
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__active
@@ -1767,6 +1769,7 @@ msgid "Archive synchronized sales records instead of deleting them."
 msgstr "أرشف سجلات المبيعات المتزامنة بدلاً من حذفها."
 
 #. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_doctor_view_search
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_search
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
@@ -2080,6 +2083,7 @@ msgid "Missing Stock"
 msgstr "مخزون غير متوفر"
 
 #. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_doctor__name
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
 msgid "Name"
 msgstr "الاسم"
@@ -2142,6 +2146,7 @@ msgid "Period Days"
 msgstr "أيام الفترة"
 
 #. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_doctor__phone
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
 msgid "Phone"
 msgstr "الهاتف"
@@ -3159,3 +3164,115 @@ msgstr "بيانات المبيعات الإضافية المستلمة"
 #, python-format
 msgid "Records updated: %s"
 msgstr "السجلات المحدّثة: %s"
+
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_doctor__code
+msgid "Code"
+msgstr "الكود"
+
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_doctor__specialty
+msgid "Specialty"
+msgstr "التخصص"
+
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_doctor
+msgid "Doctor"
+msgstr "الطبيب"
+
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.ab_doctor_action
+#: model:ir.ui.menu,name:ab_sales.ab_doctor_menu
+msgid "Doctors"
+msgstr "الأطباء"
+
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.ab_employee_access_menu
+msgid "Employee Access"
+msgstr "صلاحيات الموظفين"
+
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.ab_employee_access_role_menu
+msgid "POS Roles"
+msgstr "أدوار نقاط البيع"
+
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/doctor.py:0
+msgid "Doctor code is required."
+msgstr "كود الطبيب مطلوب."
+
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/doctor.py:0
+msgid "Doctor code must contain only English letters and digits."
+msgstr "يجب أن يحتوي كود الطبيب على حروف إنجليزية وأرقام فقط."
+
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/doctor.py:0
+msgid "Doctor specialty is required."
+msgstr "تخصص الطبيب مطلوب."
+
+
+#. module: ab_sales
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_doctor_code_unique
+msgid "Doctor code must be unique."
+msgstr "يجب ألا يتكرر كود الطبيب."
+
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_employee_access_sales_role__allow_return
+msgid "Submit Sales Returns"
+msgstr "إرسال مرتجعات المبيعات"
+
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_employee_access_sales_role__allow_purchase_receipt_approve
+msgid "Approve Purchase Receipts"
+msgstr "تأكيد استلام المشتريات"
+
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_employee_access_sales_role__allow_transfer_dispatch
+msgid "Dispatch Transfers"
+msgstr "إرسال التحويلات"
+
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_employee_access_sales_role__allow_transfer_receive
+msgid "Receive Transfers"
+msgstr "استلام التحويلات"
+
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_employee_access_sales_role__allow_transfer_request
+msgid "Request Transfers"
+msgstr "طلب تحويلات"
+
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_employee_access_sales_role__allow_purchase_receipt_screen
+msgid "View Purchase Receipts"
+msgstr "عرض استلامات المشتريات"
+
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_employee_access_sales_role__allow_transfer_screen
+msgid "View Transfers"
+msgstr "عرض التحويلات"
+
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_employee_access_sales_role__allow_reconcile_shortage_stock
+msgid "Reconcile Shortage Stock"
+msgstr "تسوية عجز المخزون"

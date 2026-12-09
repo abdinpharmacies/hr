@@ -18,4 +18,12 @@
               action="ab_store.ab_replica_db_action" sequence="410"/>
     <menuitem id="ab_promo_program_menu" name="Promotion Programs" parent="config_sub_menu"
               action="ab_promo_program.ab_promo_program_action" sequence="420"/>
+    <menuitem id="ab_doctor_menu" name="Doctors" parent="config_sub_menu"
+              action="ab_doctor_action" sequence="430" groups="group_sales_receiver_reader"/>
+    <menuitem id="ab_employee_access_menu" name="Employee Access" parent="config_sub_menu"
+              action="ab_employee_access.action_ab_employee_access_sales_employee"
+              sequence="440" groups="base.group_system"/>
+    <menuitem id="ab_employee_access_role_menu" name="POS Roles" parent="config_sub_menu"
+              action="ab_employee_access.action_ab_employee_access_sales_role"
+              sequence="450" groups="base.group_system"/>
 </odoo>

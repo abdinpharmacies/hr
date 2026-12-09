@@ -2,8 +2,16 @@
 
 `ab_sales` on `dev-migrate19` receives branch invoices and returns. Install it
 on Central when needed. The Sales → Configuration menu opens Customers, Product
-Cards, Products, Stores, Replica Databases, and Promotion Programs using their
-existing views and access rights.
+Cards, Products, Stores, Replica Databases, Promotion Programs, and Doctors.
+Settings administrators can also open Employee Access and POS Roles using
+their existing views and access rights. POS Roles also stores the Branch
+return, transfer, purchase receipt, and shortage reconciliation permissions.
+
+Doctors is a read-only master list at rollout. Do not add Central doctors
+until the existing Branch records have been reconciled and migrated with
+their IDs. Branch doctor replication matches on the numeric ID; starting
+to create records on an empty Central table could overwrite Branch records.
+Prescription products remain on Branch.
 Installing Central Sync alone provides inventory access, not sales receipt.
 
 1. Configure the replica, allowed sales stores, and API user in Central Sync.

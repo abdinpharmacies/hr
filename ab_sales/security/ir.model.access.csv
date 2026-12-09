@@ -7,3 +7,4 @@ access_sales_stock_api_source,Sales stock API source,ab_product_source.model_ab_
 access_sales_stock_api_movement,Sales stock API movement,ab_inventory.model_ab_inventory,group_sales_stock_api_reader,1,0,0,0
 access_sales_stock_api_header,Sales stock API header,ab_inventory.model_ab_inventory_header,group_sales_stock_api_poster,0,0,0,0
 access_sales_sync_request_admin,Sales sync request administrator,model_ab_sales_sync_request,base.group_system,1,0,0,0
+access_ab_doctor_reader,ab_doctor reader,model_ab_doctor,group_sales_receiver_reader,1,0,0,0
