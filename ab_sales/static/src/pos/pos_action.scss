@@ -78,6 +78,72 @@
   font-weight: 600;
 }
 
+// Keep the stock tools centered in the till window, independently of the window controls.
+.o_ab_sales_pos_window_header.ab_pos_window_header {
+  container: ab-pos-header / inline-size;
+  position: relative;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 40px;
+  padding-block: 5px;
+  row-gap: 5px;
+
+  > .ab_pos_window_controls { margin-inline-start: auto; }
+}
+
+.ab_pos_stock_actions {
+  position: absolute;
+  inset-inline: 0;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+
+  &:not(:has(button)) { display: none; }
+
+  .ab_pos_stock_button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 27px;
+    padding: 3px 9px;
+    border: 1px solid #53647a;
+    border-radius: 6px;
+    color: #f8fafc;
+    background: #243347;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+
+    .fa { color: #a5dace; }
+    &:hover, &:focus-visible { background: #354961; color: #fff; }
+    &:focus-visible { outline: 2px solid #99e4d6; outline-offset: 1px; }
+  }
+
+  .ab_pos_stock_count {
+    padding: 0 5px;
+    border-radius: 4px;
+    background: #43576b;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@container ab-pos-header (max-width: 52rem) {
+  .ab_pos_stock_actions {
+    position: static;
+    order: 1;
+    flex: 0 0 100%;
+    flex-wrap: wrap;
+  }
+  .is-minimized .ab_pos_stock_actions { display: none; }
+}
+
 .o_ab_sales_pos_window_controls {
   display: flex;
   align-items: center;

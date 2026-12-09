@@ -1167,6 +1167,7 @@ msgstr "لا توجد مسودات محفوظة."
 #: code:addons/ab_sales/static/src/dashboard/sales_dashboard.xml:0
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
 #: code:addons/ab_sales/static/src/pos/zz_pos_replication_manual.xml:0
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
 msgid "Refresh"
 msgstr "تحديث"
 
@@ -2377,6 +2378,7 @@ msgstr "حالة العجز السابقة"
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_inventory_view_search
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_store_totals_snapshot__product_id
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
 msgid "Product"
 msgstr "الصنف"
 
@@ -2440,6 +2442,7 @@ msgstr "سجّل الدخول إلى نقطة البيع لهذا الفرع."
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/shortage_dialog.js:0
 #: code:addons/ab_sales/static/src/pos/shortage_dialog.xml:0
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
 msgid "Sold Without Stock"
 msgstr "بيع بدون رصيد"
 
@@ -2512,6 +2515,7 @@ msgstr "هذا الفرع غير متاح للمبيعات الأصلية."
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
 msgid "Unit"
 msgstr "الوحدة"
 
@@ -3399,3 +3403,89 @@ msgstr "لم يتم إرسال الفاتورة."
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
 msgid "This bill has an unresolved submission. Use Check Bill to open it."
 msgstr "لم تُحسم نتيجة إرسال هذه الفاتورة. استخدم «التحقق من الفاتورة» لفتحها."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.js:0
+msgid "Bill #%s"
+msgstr "فاتورة رقم %s"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "Bill number or product"
+msgstr "رقم الفاتورة أو الصنف"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "Loading bills…"
+msgstr "جارٍ تحميل الفواتير…"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "Newer Bills"
+msgstr "فواتير أحدث"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "No matching bills."
+msgstr "لا توجد فواتير مطابقة."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "No older bills are awaiting stock."
+msgstr "لا توجد فواتير أقدم في انتظار المخزون."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid ""
+"Reconcile a bill when the missing stock arrives. Its payment status stays "
+"the same."
+msgstr "سوِّ الفاتورة عند وصول الكمية الناقصة. تظل حالة الدفع كما هي."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "Reconcile bill"
+msgstr "تسوية الفاتورة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "Search"
+msgstr "بحث"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "Sold"
+msgstr "الكمية المبيعة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "Still needed"
+msgstr "الكمية المتبقية"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Stock actions"
+msgstr "إجراءات المخزون"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.js:0
+msgid "Stock reconciled for bill #%s."
+msgstr "تمت تسوية مخزون الفاتورة رقم %s."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "Unverified"
+msgstr "غير مؤكدة"

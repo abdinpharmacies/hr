@@ -1,26 +1,44 @@
 /** @odoo-module **/
 
-import { Component, onMounted, onWillDestroy, onWillStart, useState } from "@odoo/owl";
+import { Component, onMounted, onWillDestroy, useState } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
+import { deserializeDateTime, formatDateTime } from "@web/core/l10n/dates";
+import { formatFloat } from "@web/core/utils/numbers";
 import { Dialog } from "@web/core/dialog/dialog";
 import { useService } from "@web/core/utils/hooks";
 
 class ShortageReconciliationDialog extends Component {
     static template = "ab_sales.ShortageReconciliationDialog";
     static components = { Dialog };
-    static props = { close: Function, call: Function, onReconciled: Function };
+    static props = { close: Function, call: Function, onReconciled: Function, storeName: String };
 
     setup() {
-        this.state = useState({ bills: [], next: false, busy: false, error: "" });
+        this.state = useState({
+            bills: [], cursors: [0], next: false, query: "", filter: "",
+            loading: true, reconciling: null, failedBill: null, error: "",
+        });
         this.notification = useService("notification");
-        onWillStart(() => this.load());
+        onMounted(() => this.load());
     }
 
-    async load(before = 0) {
-        this.state.busy = true;
+    get busy() {
+        return this.state.loading || this.state.reconciling !== null;
+    }
+
+    billLabel(bill) { return _t("Bill #%s", bill.id); }
+    billDate(bill) { return formatDateTime(deserializeDateTime(bill.date)); }
+    quantity(value) { return formatFloat(value, { digits: [0, 6], trailingZeros: false }); }
+
+    async load(cursors = this.state.cursors, filter = this.state.filter) {
+        this.state.loading = true;
         this.state.error = "";
+        this.state.failedBill = null;
+        this.state.cursors = cursors;
+        this.state.filter = filter;
         try {
-            const result = await this.props.call("pos_shortage_bills", { before });
+            const result = await this.props.call("pos_shortage_bills", {
+                before: cursors.at(-1), query: filter,
+            });
             this.state.bills = result.bills;
             this.state.next = result.next_before;
         } catch (error) {
@@ -28,30 +46,38 @@ class ShortageReconciliationDialog extends Component {
             this.state.next = false;
             this.state.error = error.data?.message || _t("Could not load bills awaiting stock.");
         } finally {
-            this.state.busy = false;
+            this.state.loading = false;
         }
     }
 
+    search() {
+        if (!this.busy) return this.load([0], this.state.query.trim());
+    }
+
     async reconcile(bill) {
-        if (this.state.busy) return;
-        this.state.busy = true;
+        if (this.busy) return;
+        this.state.reconciling = bill.id;
         this.state.error = "";
+        this.state.failedBill = null;
         try {
             await this.props.call("pos_reconcile_shortage", { bill_id: bill.id });
-            this.notification.add(_t("Stock reserved on Branch. Synchronization is queued."), { type: "success" });
-            this.props.onReconciled();
-            await this.load();
         } catch (error) {
+            this.state.failedBill = bill.id;
             this.state.error = error.data?.message || _t("Could not reconcile this bill.");
+            return;
         } finally {
-            this.state.busy = false;
+            this.state.reconciling = null;
         }
+        this.notification.add(_t("Stock reconciled for bill #%s.", bill.id), { type: "success" });
+        this.props.onReconciled();
+        const { bills, cursors } = this.state;
+        await this.load(bills.length === 1 && cursors.length > 1 ? cursors.slice(0, -1) : cursors);
     }
 }
 
 export class ShortageReconciliationTag extends Component {
     static template = "ab_sales.ShortageReconciliationTag";
-    static props = { storeId: Number, sessionToken: String, onReconciled: Function };
+    static props = { storeId: Number, storeName: String, sessionToken: String, onReconciled: Function };
 
     setup() {
         this.state = useState({ allowed: false });
@@ -89,6 +115,7 @@ export class ShortageReconciliationTag extends Component {
     open() {
         if (!this.state.allowed || this.closeDialog) return;
         this.closeDialog = this.dialog.add(ShortageReconciliationDialog, {
+            storeName: this.props.storeName,
             call: (method, args) => this.call(method, args),
             onReconciled: () => {
                 if (!this.destroyed) this.props.onReconciled();

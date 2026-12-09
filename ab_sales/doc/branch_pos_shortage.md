@@ -7,9 +7,11 @@ Drawer handover, refunds, receiving and inventory access are separate.
 
 An administrator enables **Reconcile Shortage Stock** on the intended role
 under **Employee Access → Roles**. It is off on all roles by default. An
-employee whose role has it enabled can open **Bills Awaiting Stock** in the
-PIN-authenticated POS for a Branch-owned store. The old bill-form action does
-not authorize reconciliation.
+employee whose role has it enabled can open **Sold Without Stock** in the
+PIN-authenticated POS for a Branch-owned store, even with no draft open.
+Search by bill number, product name or code to see the quantity still needed
+in the sale unit. Use **Reconcile bill** once all missing stock is available.
+The old bill-form action does not authorize reconciliation.
 
 Reconciliation considers only available, unexpired quantities backed by
 saved entries in that store's Branch ledger, with verified batch mappings

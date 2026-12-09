@@ -1,33 +1,81 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="ab_sales.ShortageReconciliationTag">
-        <button t-if="state.allowed" type="button" class="btn btn-light btn-sm" t-on-click="open">
-            Bills Awaiting Stock
+        <button t-if="state.allowed" type="button" class="btn ab_pos_stock_button" aria-haspopup="dialog"
+                t-on-pointerdown.stop="() => {}" t-on-click.stop="open">
+            <i class="fa fa-history" aria-hidden="true"/><span>Sold Without Stock</span>
         </button>
     </t>
     <t t-name="ab_sales.ShortageReconciliationDialog">
-        <Dialog title.translate="Bills Awaiting Stock" size="'md'">
-            <div t-if="state.error" class="alert alert-warning" role="alert" t-esc="state.error"/>
-            <p t-if="!state.error &amp;&amp; !state.bills.length" class="text-muted mb-0">No bills are awaiting stock.</p>
-            <table t-if="state.bills.length" class="table table-sm align-middle">
-                <thead><tr><th>Bill</th><th>Status</th><th/></tr></thead>
-                <tbody>
-                    <tr t-foreach="state.bills" t-as="bill" t-key="bill.id">
-                        <td t-esc="bill.id"/>
-                        <td><t t-if="bill.status === 'saved'">Paid</t><t t-else="">Pending Payment</t></td>
-                        <td class="text-end">
-                            <button type="button" class="btn btn-sm btn-primary"
-                                    t-att-disabled="state.busy" t-on-click="() => this.reconcile(bill)">
-                                Reconcile Shortage Stock
-                            </button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+        <Dialog title.translate="Sold Without Stock" size="'lg'">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <strong class="d-inline-flex align-items-center gap-2">
+                    <i class="fa fa-map-marker text-muted" aria-hidden="true"/><t t-esc="props.storeName"/>
+                </strong>
+                <form class="d-flex gap-1" t-on-submit.prevent="search">
+                    <input type="search" class="form-control form-control-sm" t-model="state.query"
+                           maxlength="100" placeholder="Bill number or product" aria-label="Bill number or product"/>
+                    <button type="submit" class="btn btn-sm btn-secondary" t-att-disabled="busy">Search</button>
+                </form>
+            </div>
+            <p class="text-muted mb-3">Reconcile a bill when the missing stock arrives. Its payment status stays the same.</p>
+            <div t-if="state.loading" class="py-4 text-center text-muted" role="status">
+                <i class="fa fa-spinner fa-spin me-2" aria-hidden="true"/>Loading bills…
+            </div>
+            <div t-elif="state.error &amp;&amp; !state.failedBill" class="alert alert-warning" role="alert" t-esc="state.error"/>
+            <div t-elif="!state.bills.length" class="border rounded p-4 text-center" role="status">
+                <t t-if="state.filter">No matching bills.</t>
+                <t t-elif="state.cursors.length > 1">No older bills are awaiting stock.</t>
+                <t t-else="">
+                    <i class="fa fa-check-circle text-success me-2" aria-hidden="true"/>No bills are awaiting stock.
+                </t>
+            </div>
+            <div t-else="" class="d-flex flex-column gap-3">
+                <section t-foreach="state.bills" t-as="bill" t-key="bill.id" class="border rounded overflow-hidden">
+                    <div class="d-flex flex-wrap align-items-center gap-2 bg-light px-3 py-2">
+                        <strong t-esc="billLabel(bill)"/>
+                        <small t-if="bill.date" class="text-muted" t-esc="billDate(bill)"/>
+                        <span t-if="bill.status === 'saved'" class="badge text-bg-success">Paid</span>
+                        <span t-else="" class="badge text-bg-secondary">Pending Payment</span>
+                        <button type="button" class="btn btn-sm btn-primary ms-auto" t-att-disabled="busy"
+                                t-on-click="() => this.reconcile(bill)">
+                            <i t-if="state.reconciling === bill.id" class="fa fa-spinner fa-spin me-1" aria-hidden="true"/>
+                            <span>Reconcile bill</span>
+                        </button>
+                    </div>
+                    <div t-if="state.failedBill === bill.id" class="alert alert-warning m-2" role="alert" t-esc="state.error"/>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead><tr>
+                                <th scope="col" class="ps-3">Product</th><th scope="col" class="text-end">Sold</th>
+                                <th scope="col" class="text-end">Still needed</th><th scope="col" class="pe-3">Unit</th>
+                            </tr></thead>
+                            <tbody><tr t-foreach="bill.items" t-as="item" t-key="item.id">
+                                <td class="ps-3">
+                                    <strong t-esc="item.product"/> <small class="text-muted" t-esc="item.code"/>
+                                    <small t-if="item.reason" class="d-block text-muted" t-esc="item.reason"/>
+                                </td>
+                                <td class="text-end" t-esc="quantity(item.sold)"/>
+                                <td class="text-end fw-bold">
+                                    <t t-if="item.needed !== null" t-esc="quantity(item.needed)"/>
+                                    <t t-else="">Unverified</t>
+                                </td>
+                                <td class="pe-3" t-esc="item.unit"/>
+                            </tr></tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
             <t t-set-slot="footer">
-                <button t-if="state.next" type="button" class="btn btn-secondary"
-                        t-att-disabled="state.busy" t-on-click="() => this.load(state.next)">Older Bills</button>
-                <button type="button" class="btn btn-secondary" t-on-click="props.close">Close</button>
+                <div class="d-flex align-items-center gap-2 w-100">
+                    <button type="button" class="btn btn-secondary" t-att-disabled="busy"
+                            t-on-click="() => this.load()">Refresh</button>
+                    <button t-if="state.cursors.length > 1" type="button" class="btn btn-secondary" t-att-disabled="busy"
+                            t-on-click="() => this.load(state.cursors.slice(0, -1))">Newer Bills</button>
+                    <button t-if="state.next" type="button" class="btn btn-secondary" t-att-disabled="busy"
+                            t-on-click="() => this.load([...state.cursors, state.next])">Older Bills</button>
+                    <button type="button" class="btn btn-secondary ms-auto" t-on-click="props.close">Close</button>
+                </div>
             </t>
         </Dialog>
     </t>

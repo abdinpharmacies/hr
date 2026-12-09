@@ -183,7 +183,7 @@
             <field name="arch" type="xml">
                 <list string="ab_sales_header_tree" create="0">
                     <field name="id" class="text-muted"/>
-                    <field name="eplus_serial"/>
+                    <field name="eplus_serial" optional="hide"/>
                     <field name="store_id"/>
                     <field name="customer_id"/>
                     <field name="number_of_products"/>
