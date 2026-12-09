@@ -2,6 +2,18 @@
 
 Development guide for Odoo 19 custom addons in this repository. Addon paths are relative to the repository root.
 
+## Worktree confirmation and restricted changes
+
+- Before executing any task or plan, verify and report the absolute worktree/directory path and current Git branch. Wait for the user to confirm the location before starting work. Read-only checks needed to identify the location are permitted.
+- Before making any of the following changes, explain the specific proposed changes, ask for approval, and wait until the user explicitly says `carrot` to authorize them:
+  1. Changing database table structures, including adding tables or fields and changing field types.
+  2. Adding or removing module dependencies.
+  3. Adding hooks of any type.
+  4. Creating, modifying, or removing security groups, access rights, or record rules.
+- A task request, plan approval, or general instruction to implement does not replace the required `carrot` authorization.
+- Authorization applies only to the changes presented for approval. Additional restricted changes require a new request and `carrot` response.
+- These approval requirements also apply when another repository rule calls for a restricted change. Existing stricter restrictions remain in force.
+
 ## Development environment
 
 | Odoo instance | Developer SSH command | HTTPS base URL | Development API key for this destination |
