@@ -385,7 +385,7 @@
             <field name="arch" type="xml">
                 <xpath expr="//header/button[@name='btn_submit_inventory']" position="after">
                     <button name="action_open_pending_inventory" type="object"
-                            string="Pending Inventory" class="btn-secondary"
+                            string="Pending Inventory" class="btn-info"
                             invisible="status not in ['pending', 'saved']"/>
                 </xpath>
             </field>
