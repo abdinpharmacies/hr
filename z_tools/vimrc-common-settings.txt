@@ -1,0 +1,60 @@
+" === General Settings ===
+
+" Show line numbers
+set number
+
+" Enable mouse support in all modes
+set mouse=a
+
+" Use the system clipboard for copy and paste operations
+set clipboard=unnamedplus
+
+" === Indentation Settings ===
+
+" Set the number of spaces a tab character represents
+set tabstop=4
+
+" Set the number of spaces used for auto-indentation
+set shiftwidth=4
+
+" Convert tab characters to spaces
+set expandtab
+
+" Automatically copy the indentation from the previous line
+set autoindent
+
+" Automatically add extra indentation in structured files (e.g., code)
+set smartindent
+
+" === Search Settings ===
+
+" Make searches case-insensitive
+set ignorecase
+
+" Override case-insensitivity if the search pattern contains uppercase letters
+set smartcase
+
+" Highlight all matches of the search pattern
+set hlsearch
+
+" Show matches as you type the search pattern
+set incsearch
+
+" === Appearance ===
+
+" Enable syntax highlighting
+syntax on
+
+" Set the color scheme (replace 'desert' with your preferred theme)
+colorscheme desert
+
+" Keep 8 lines visible above and below the cursor
+set scrolloff=8
+
+" Keep 8 columns visible to the left and right of the cursor
+set sidescrolloff=8
+
+" === Undo and Backup ===
+
+" Enable persistent undo (allows undo even after closing Vim)
+set undofile
