@@ -47,7 +47,7 @@ class AbSalesPosDraftSlots(models.TransientModel):
         return header.status in ("pending", "saved")
 
     @api.model
-    def _draft_authoritative_states(self, bills):
+    def _draft_authoritative_states(self, bills, verify_missing=False):
         """Resolve locks without trusting a client-provided pending/saved status."""
         tokens = {(bill.get("header") or {}).get("pos_client_token") for bill in bills}
         tokens.discard(None)
@@ -55,6 +55,13 @@ class AbSalesPosDraftSlots(models.TransientModel):
         headers = self.env["ab_sales_header"].with_context(active_test=False)
         found = headers.sudo().search(fields.Domain("pos_client_token", "in", list(tokens)))
         by_token = {header.pos_client_token: header.id for header in found}
+        needs_check = {
+            bill["header"].get("pos_client_token") for bill in bills
+            if verify_missing or bill.get("submission_attempted") or bill.get("odoo_header_id")
+            or bill.get("submission_checking")
+        }
+        needs_check = (needs_check & tokens) - by_token.keys()
+        confirmed = self._pos_confirm_missing_tokens(needs_check)
         allowed = headers._get_allowed_store_ids()
         store_ids = {bill["header"].get("store_id") for bill in bills} | set(found.mapped("store_id").ids)
         stores = self.env["ab_store"].search(fields.Domain("id", "in", list(store_ids - {None, False})))
@@ -91,15 +98,15 @@ class AbSalesPosDraftSlots(models.TransientModel):
                 bill["slot_locked"] = not payload["can_edit"] or payload["submission_in_progress"]
                 bill["slot_protected"] = True
             else:
-                # A lost response can precede the transaction becoming visible.
-                unresolved = bool(bill.get("submission_attempted") and not bill.get("submission_validation_failed"))
-                bill["slot_locked"] = unresolved or bool(bill.get("odoo_header_id"))
-                bill["slot_protected"] = bill["slot_locked"]
-                bill["submission_checking"] = bill["slot_locked"]
-                if not bill["slot_locked"]:
-                    bill["submission_status"] = "draft"
-                    bill["submission_can_edit"] = True
-                    bill["submission_in_progress"] = False
+                unresolved = token in needs_check and token not in confirmed
+                bill["slot_locked"] = bill["slot_protected"] = unresolved
+                bill["submission_checking"] = unresolved
+                if not unresolved:
+                    bill.update({"submission_status": "draft", "submission_can_edit": True,
+                                 "submission_in_progress": False, "submission_attempted": False,
+                                 "odoo_header_id": False, "eplus_serial": False})
+                    bill.pop("submission_payload", None)
+                    bill.pop("submission_validation_failed", None)
             prepared.append(bill)
         return prepared, completed
 
@@ -375,7 +382,7 @@ class AbSalesPosDraftSlots(models.TransientModel):
             if not record:
                 # Never manufacture a tombstone for an unowned token.
                 continue
-            if not record.try_lock_for_update():
+            if not self._pos_try_token_lock(token) or not record.try_lock_for_update():
                 outcomes.append({"token": token, "status": "busy"})
                 continue
             record.invalidate_recordset()
@@ -386,7 +393,7 @@ class AbSalesPosDraftSlots(models.TransientModel):
                 outcomes.append({"token": token, "status": "conflict", "revision": record.revision,
                                  "bill": deepcopy(record.bill_json)})
                 continue
-            prepared, completed = self._draft_authoritative_states([deepcopy(record.bill_json)])
+            prepared, completed = self._draft_authoritative_states([deepcopy(record.bill_json)], verify_missing=True)
             protected = prepared and prepared[0].get("slot_protected")
             if protected:
                 outcomes.append({"token": token, "status": "protected"})

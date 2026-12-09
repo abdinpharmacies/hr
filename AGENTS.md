@@ -35,6 +35,13 @@ Configure direct master-data replication separately using `ab_odoo_replication.c
 
 See [Branch synchronization](ab_branch_sync/README.md) and [Branch model gateway](ab_branch_gateway/README.md) for module-specific setup and recovery.
 
+### Branch POS sale lifecycle
+
+- **Draft:** Keep unsent bills in the POS workspace and its draft backup (`ab_sales_pos_draft_cache`), not in `ab_sales_header`. Draft edits and deletion do not affect inventory or the cashier. A rejected submission leaves the draft intact and creates no committed invoice.
+- **Pending:** Commit the invoice, verified Branch stock deductions and the sync record together only after submission passes Branch validation. An approved stock shortage is eligible: deduct available verified quantities and mark the rest **Awaiting Stock Reconciliation**. Keep `PrePending` for existing records; never commit it for new POS submissions.
+- **Saved:** Transition from Pending only when authorized cashier payment commits. Approved stock shortages do not block settlement. Payment does not deduct stock again; a later reconciliation deducts only the missing quantity and does not change the payment state. Central delivery is tracked separately from the sales lifecycle.
+- **Check Bill:** Look up the original token in Branch PostgreSQL, never resubmit from this button. Open the existing invoice form under normal permissions, or restore editable/deletable draft status once Branch confirms no invoice exists. Keep the recovery lock while a submission is still in flight or Branch cannot verify the result; Central connectivity alone is not a reason to lock. Recheck the token when deleting a draft backup to protect concurrent submissions and existing invoices.
+
 ## Addon development
 
 Scope:

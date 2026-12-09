@@ -3502,6 +3502,7 @@ msgstr "هذه الفاتورة لا تحتوي على رقم تسلسلي لـ 
 #. module: ab_sales
 #. odoo-python
 #: code:addons/ab_sales/models/ab_sales_header.py:0
+#: code:addons/ab_sales/models/ab_sales_pos_api.py:0
 msgid ""
 "This bill is being submitted by another process. Please retry in a moment."
 msgstr ""
@@ -4616,6 +4617,7 @@ msgstr "ليس لديك صلاحية الوصول إلى فرع مسودة ال�
 #. module: ab_sales
 #. odoo-python
 #: code:addons/ab_sales/models/ab_sales_pos_draft_slots.py:0
+#: code:addons/ab_sales/models/ab_sales_pos_api.py:0
 msgid "The draft bill branch does not match its invoice."
 msgstr "فرع مسودة الفاتورة لا يطابق فرع الفاتورة المسجلة."
 
@@ -4924,6 +4926,7 @@ msgstr "لم تعد هذه الخانة فارغة. اختر خانة أخرى."
 #. module: ab_sales
 #. odoo-python
 #: code:addons/ab_sales/models/ab_sales_pos_draft_slots.py:0
+#: code:addons/ab_sales/models/ab_sales_pos_api.py:0
 msgid "This draft is no longer available. Refresh the draft list."
 msgstr "لم تعد هذه المسودة متاحة. حدّث قائمة المسودات."
 
@@ -5402,6 +5405,7 @@ msgstr "أُزيلت هذه المسودة من نافذة أخرى. تم الا
 #. module: ab_sales
 #. odoo-python
 #: code:addons/ab_sales/models/ab_sales_pos_draft_slots.py:0
+#: code:addons/ab_sales/models/ab_sales_pos_api.py:0
 msgid "You cannot access this draft bill."
 msgstr "لا يمكنك الوصول إلى مسودة الفاتورة هذه."
 
@@ -6644,3 +6648,27 @@ msgstr "فواتير أقدم"
 #: code:addons/ab_sales/static/src/pos/pos_action.js:0
 msgid "Bill submitted to cashier."
 msgstr "تم إرسال الفاتورة إلى الكاشير."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Check Bill"
+msgstr "التحقق من الفاتورة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "No invoice was found. You can edit or delete this draft."
+msgstr "لم يتم العثور على فاتورة. يمكنك تعديل هذه المسودة أو حذفها."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_pos_api.py:0
+msgid "The bill was not submitted."
+msgstr "لم يتم إرسال الفاتورة."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "This bill has an unresolved submission. Use Check Bill to open it."
+msgstr "لم تُحسم نتيجة إرسال هذه الفاتورة. استخدم «التحقق من الفاتورة» لفتحها."

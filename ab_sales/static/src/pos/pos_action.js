@@ -952,6 +952,7 @@ class AbSalesPosAction extends Component {
             draftCreating: false,
             draftManaging: false,
             draftDeleting: false,
+            checkingBill: false,
             draftDiscardEligibility: {},
             selectedId: null,
             stores: [],
@@ -1070,7 +1071,7 @@ class AbSalesPosAction extends Component {
         this.loadLineDetails = this.loadLineDetails.bind(this);
         this.removeLine = this.removeLine.bind(this);
         this.submitCurrentBill = this.submitCurrentBill.bind(this);
-        this.retryCurrentBill = this.retryCurrentBill.bind(this);
+        this.checkCurrentBill = this.checkCurrentBill.bind(this);
         this.openBillWizard = this.openBillWizard.bind(this);
         this.openStoresBalance = this.openStoresBalance.bind(this);
         this.scheduleLinePosBalanceRefresh = this.scheduleLinePosBalanceRefresh.bind(this);
@@ -1455,7 +1456,7 @@ class AbSalesPosAction extends Component {
 
     _slotBillLocked(bill) {
         return !!bill && (bill.submission_checking || bill.submission_in_progress ||
-            bill.submission_can_edit === false || bill.submission_status === "unknown");
+            !!bill.odoo_header_id || bill.submission_can_edit === false || bill.submission_status === "unknown");
     }
 
     _assignLocalDraftSlots() {
@@ -4601,9 +4602,9 @@ class AbSalesPosAction extends Component {
     }
 
     billEditable(bill = this.currentBill) {
-        return !!bill && !this.state.submitting && !this.state.draftManaging && !this.state.draftDeleting && !this.state.draftCreating && !bill.submission_checking &&
-            !bill.submission_in_progress && bill.submission_can_edit !== false &&
-            ["draft", "prepending", "rejected"].includes(bill.submission_status || "draft");
+        return !!bill && !this.state.submitting && !this.state.checkingBill && !this.state.draftManaging &&
+            !this.state.draftDeleting && !this.state.draftCreating && !this._slotBillLocked(bill) &&
+            (bill.submission_status || "draft") === "draft";
     }
 
     _plainDraftRemovable(bill) {
@@ -4625,7 +4626,7 @@ class AbSalesPosAction extends Component {
     }
 
     billRemovable(bill = this.currentBill) {
-        return !this.state.submitting && !this.state.draftManaging && !this.state.draftDeleting &&
+        return !this.state.submitting && !this.state.checkingBill && !this.state.draftManaging && !this.state.draftDeleting &&
             (this._plainDraftRemovable(bill) || (this._draftDiscardCandidate(bill) &&
                 this.state.draftDiscardEligibility[bill.header.pos_client_token] ===
                     this._draftDiscardFingerprint(bill)));
@@ -4679,13 +4680,29 @@ class AbSalesPosAction extends Component {
         if (bill?.submission_in_progress) return _t("Submitting...");
         if (status === "draft") return _t("Draft");
         if (status === "unknown") return _t("Unknown");
-        if (status === "rejected") return _t("Rejected");
+        if (status === "rejected" || status === "restricted") return _t("Rejected");
         if (status === "pending") return _t("Pending");
         if (status === "saved") return _t("Saved");
         return _t("PrePending");
     }
 
     _applySubmissionState(bill, result) {
+        if (result.status === "checking") {
+            bill.submission_checking = true;
+            bill.submission_in_progress = true;
+            bill.submission_attempted = true;
+            return;
+        }
+        if (result.status === "draft") {
+            Object.assign(bill, {
+                odoo_header_id: false, submission_status: "draft", submission_in_progress: false,
+                submission_can_edit: true, submission_checking: false, submission_attempted: false,
+                submission_draft_discardable: false, eplus_serial: false,
+            });
+            delete bill.submission_payload;
+            delete bill.submission_validation_failed;
+            return;
+        }
         bill.odoo_header_id = result.id || result.recovery_header_id || bill.odoo_header_id || false;
         bill.submission_status = result.status || bill.submission_status || "draft";
         bill.submission_in_progress = !!result.submission_in_progress;
@@ -4698,8 +4715,10 @@ class AbSalesPosAction extends Component {
     }
 
     async refreshSubmissionStates() {
-        const bills = [...this.state.bills];
-        if (!bills.length || this._submissionRefreshInFlight || this.state.submitting || this.state.draftManaging || this.state.draftDeleting) return;
+        const bills = this.state.bills.filter((bill) => bill.submission_attempted || bill.odoo_header_id ||
+            bill.submission_checking || bill.submission_in_progress);
+        if (!bills.length || this._submissionRefreshInFlight || this.state.submitting || this.state.checkingBill ||
+            this.state.draftManaging || this.state.draftDeleting) return;
         // Checking is local UI state. Persisting its reset echoes storage
         // events between tabs even when the actual draft has not changed.
         const cacheSnapshot = () => JSON.stringify({
@@ -4719,17 +4738,9 @@ class AbSalesPosAction extends Component {
                 if (result) {
                     this._applySubmissionState(bill, result);
                 } else {
-                    // Absence during a lost RPC can race an uncommitted create.
-                    // Keep checking until a saved record or a definite local
-                    // validation failure establishes the outcome.
-                    const unresolved = bill.submission_attempted && !bill.submission_validation_failed;
-                    bill.submission_checking = !!unresolved || !!bill.odoo_header_id;
-                    if (!bill.submission_checking) {
-                        bill.submission_status = "draft";
-                        bill.submission_in_progress = false;
-                        bill.submission_can_edit = true;
-                        bill.submission_attempted = false;
-                    }
+                    // Silence is not an authoritative answer (for example,
+                    // during a rolling upgrade to the new status endpoint).
+                    bill.submission_checking = true;
                 }
             }
             if (this.state.bills.some((bill) => ["pending", "saved"].includes(bill.submission_status))) {
@@ -4744,10 +4755,9 @@ class AbSalesPosAction extends Component {
             if (cacheSnapshot() !== previousCache) {
                 this.persistCache();
             }
-        } catch {
-            // Preserve the lock until the server can authoritatively answer.
+        } catch (error) {
             if (revision === (this._submissionRevision || 0)) {
-                for (const bill of bills) bill.submission_checking = true;
+                for (const bill of bills) this._applyBillCheckError(bill, error);
             }
         } finally {
             this._submissionRefreshInFlight = false;
@@ -4757,26 +4767,62 @@ class AbSalesPosAction extends Component {
         }
     }
 
-    async retryCurrentBill() {
-        const bill = this.currentBill;
-        if (!bill || this.state.submitting || this.state.draftManaging || this.state.draftDeleting) return;
-        if (bill.submission_checking || bill.submission_in_progress) {
-            await this.refreshSubmissionStates();
-            if (bill.submission_checking || bill.submission_in_progress || !this.state.bills.includes(bill)) return;
-        }
-        if (["draft", "prepending", "rejected"].includes(bill.submission_status || "draft")) {
-            this._openSubmitDialog(bill);
+    _isBillBusinessError(error) {
+        const name = (error?.data || error?.response?.data)?.name || "";
+        return ["UserError", "ValidationError", "AccessError", "AccessDenied"].includes(name.split(".").pop());
+    }
+
+    _applyBillCheckError(bill, error) {
+        if (this._isBillBusinessError(error)) {
+            this._applySubmissionState(bill, {status: "restricted", message: this._getRpcErrorMessage(error)});
         } else {
-            await this._sendBillSubmission(bill);
+            bill.submission_checking = true;
+            bill.submission_in_progress = false;
+        }
+    }
+
+    async checkCurrentBill() {
+        const bill = this.currentBill;
+        if (!bill || this.state.submitting || this.state.checkingBill || this.state.draftManaging || this.state.draftDeleting) return;
+        const scope = this._draftRequestScope();
+        this._submissionRevision = (this._submissionRevision || 0) + 1;
+        this.state.checkingBill = true;
+        try {
+            let result;
+            try {
+                result = await this.orm.call("ab_sales_pos_api", "pos_check_bill", [], {
+                    token: bill.header.pos_client_token,
+                    store_id: bill.header.store_id,
+                    pos_hr_session_token: this._posDraftSessionToken() || false,
+                });
+            } catch (error) {
+                if (scope === this._draftRequestScope()) {
+                    this._applyBillCheckError(bill, error);
+                    this.notification.add(this._getRpcErrorMessage(error), {type: "warning"});
+                }
+                return;
+            }
+            if (scope !== this._draftRequestScope()) return;
+            if (this.state.bills.includes(bill)) {
+                this._applySubmissionState(bill, result);
+                this._assignLocalDraftSlots();
+            }
+            if (result.action) {
+                this.action.doAction(result.action, {onClose: () => this.refreshSubmissionStates()});
+            } else if (result.status === "draft") {
+                this.notification.add(_t("No invoice was found. You can edit or delete this draft."), {type: "info"});
+            } else if (result.message) {
+                this.notification.add(result.message, {type: "warning"});
+            }
+        } finally {
+            this.state.checkingBill = false;
+            if (scope === this._draftRequestScope()) this.persistCache();
         }
     }
 
     async submitCurrentBill() {
         const bill = this.currentBill;
-        if (!bill || this.state.submitting || this.state.draftManaging || this.state.draftDeleting || document.body.classList.contains("modal-open")) return;
-        if (bill.submission_status === "unknown" || bill.submission_checking || bill.submission_in_progress) {
-            return this.retryCurrentBill();
-        }
+        if (!this.billEditable(bill) || document.body.classList.contains("modal-open")) return;
         this._openSubmitDialog(bill);
     }
 
@@ -4797,53 +4843,32 @@ class AbSalesPosAction extends Component {
         };
     }
 
-    _submitBillRequest(bill, payload, wasUnknown) {
-        return bill.odoo_header_id
-            ? this.orm.call("ab_sales_pos_api", "pos_retry", [], {
-                header_id: bill.odoo_header_id, token: bill.header.pos_client_token,
-                payload: wasUnknown ? null : payload,
-                pos_hr_session_token: this._posDraftSessionToken() || false,
-            })
-            : this.orm.call("ab_sales_pos_api", "pos_submit", [], payload);
-    }
-
     async _sendBillSubmission(bill) {
-        if (!bill || this.state.submitting || this.state.draftManaging || this.state.draftDeleting) return;
-        if (!bill.lines.length && !bill.submission_attempted && !bill.odoo_header_id) {
+        if (!this.billEditable(bill)) return;
+        if (!bill.lines.length) {
             this.notification.add(_t("No lines to send."), {type: "warning"});
             return;
         }
         this._submissionRevision = (this._submissionRevision || 0) + 1;
-        const wasUnknown = bill.submission_status === "unknown";
-        const payload = wasUnknown && bill.submission_payload ? bill.submission_payload : {
+        const payload = {
             header: this._buildSubmitHeader(bill),
             lines: bill.lines.map((line) => this._buildSubmitLine(line)),
             applied_program_id: bill.promo?.applied_id || false,
         };
         payload.submission_ui_version = "1";
-        bill.submission_payload = JSON.parse(JSON.stringify(payload));
         bill.submission_in_progress = true;
         bill.submission_can_edit = false;
         bill.submission_attempted = true;
         bill.submission_draft_discardable = false;
         bill.submission_checking = false;
-        bill.submission_validation_failed = false;
         this.state.draftDiscardEligibility = {};
         this._draftDiscardRequest = (this._draftDiscardRequest || 0) + 1;
         this.state.submitting = true;
         this._promoRequestId += 1;
         this.persistCache();
+        let refreshBalances = false;
         try {
-            const result = await this._submitBillRequest(bill, payload, wasUnknown);
-            if (result?.type === "ir.actions.act_window") {
-                bill.odoo_header_id = result.pos_header_id;
-                bill.submission_status = "prepending";
-                bill.submission_in_progress = false;
-                bill.submission_can_edit = true;
-                if (!result.views) result.views = [[result.view_id || false, "form"]];
-                this.action.doAction(result, {onClose: () => this.refreshSubmissionStates()});
-                return;
-            }
+            const result = await this.orm.call("ab_sales_pos_api", "pos_submit", [], payload);
             this._applySubmissionState(bill, result || {});
             if (["pending", "saved"].includes(bill.submission_status)) {
                 if (result?.stock_sync_state === "waiting_stock") {
@@ -4874,9 +4899,7 @@ class AbSalesPosAction extends Component {
                     bill.submission_status === "unknown" ? "warning" : "danger");
             }
         } catch (err) {
-            const data = err?.data || err?.response?.data || {};
-            const name = data.name || "";
-            bill.submission_validation_failed = name.includes("UserError") || name.includes("ValidationError");
+            refreshBalances = this._isBillBusinessError(err);
             bill.submission_checking = true;
             bill.submission_message = this._getRpcErrorMessage(err);
             this._notifySubmissionError(bill.submission_message, _t("Submit failed"));
@@ -4884,7 +4907,7 @@ class AbSalesPosAction extends Component {
             this.state.submitting = false;
             this.persistCache();
             if (bill.submission_checking) await this.refreshSubmissionStates();
-            if (bill.submission_validation_failed && this.currentBill === bill && this.billEditable(bill)) {
+            if (refreshBalances && this.currentBill === bill && this.billEditable(bill)) {
                 await this._refreshPosBalancesForLines(bill, ++this._linePosBalanceRequestId);
             }
         }

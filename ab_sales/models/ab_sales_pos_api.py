@@ -3,7 +3,11 @@
 import math
 
 from odoo import api, fields, models, _
-from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.exceptions import AccessError, ConcurrencyError, UserError, ValidationError
+from odoo.tools import SQL
+
+
+_POS_TOKEN_LOCK_NAMESPACE = 19419020
 
 
 class AbSalesPosApi(models.TransientModel):
@@ -382,55 +386,56 @@ class AbSalesPosApi(models.TransientModel):
 
     @api.model
     def _pos_submit_response(self, header, apply_submit=True):
-        if not header:
-            return {}
         header.check_access("read")
         header._check_store_allowed()
         self.env["ab_sales_inventory"]._require_employee_stock(header.store_id, 'submit')
-        if header.status in ('pending', 'saved'):
-            return self._pos_submit_locked_response(header, False)
-        with header._submission_attempt():
-            return self._pos_submit_locked_response(header._submission_attempt_records(), apply_submit)
-
-    @api.model
-    def _pos_submit_locked_response(self, header, apply_submit):
-        if apply_submit:
-            if header.status not in ('pending', 'saved'):
-                header._write_submission_state({"submission_phase": "preparing"})
-            self.env.cr.commit()
-            try:
-                with self.env.cr.savepoint():
-                    action = header.action_submit()
-            except (UserError, ValidationError) as ex:
-                # Validation may happen in an inherited action before any push.
-                # Never downgrade Unknown: it might already exist remotely.
-                header._lock_for_push()
-                if header.status in ("prepending", "rejected") and header.submission_phase != 'pushing':
-                    header._write_submission_state({
-                        "status": "prepending", "submission_phase": "idle",
-                        "push_state": "error", "push_message": str(ex),
-                    })
-                    self.env.cr.commit()
-                else:
-                    raise
-                action = False
-            if isinstance(action, dict) and action.get("type"):
-                if header.submission_phase == 'preparing':
-                    header._write_submission_state({"submission_phase": "idle"})
-                action["pos_header_id"] = header.id
-                return action
-            if action and header.status == "pending":
-                header._deliver_sales_stock_now()
-        if header.status not in ("pending", "saved") and not self.env.context.get("_ab_sales_submission_ui_v1"):
-            # An older POS treats every non-action response as success and drops
-            # the bill. Force its existing error path to retain the original token.
+        if apply_submit and header.status not in ('pending', 'saved'):
+            with header._submission_attempt():
+                header = header._submission_attempt_records()
+                header.action_submit()
+                if header.status != 'pending':
+                    raise ValidationError(_("The bill was not submitted."))
+        elif header.status not in ('pending', 'saved') and not self.env.context.get("_ab_sales_submission_ui_v1"):
+            # Older POS assets cannot interpret a non-final submission result.
             raise UserError(_("External submission needs attention. Reload POS and use Retry on the original invoice."))
+        # The stock workflow queues delivery. Do not commit here: the invoice,
+        # inventory, outbox and any inherited POS work must commit together.
         response = self._pos_submission_payload(header)
-        if header.status == "unknown" or not apply_submit:
-            # Existing HR extension writes post-submit metadata when `id` is
-            # returned. Uncertain invoices must stay immutable, including there.
+        if not apply_submit:
             response["recovery_header_id"] = response.pop("id")
         return response
+
+    @api.model
+    def _pos_try_token_lock(self, token):
+        # Submit and draft removal serialize on the same token even before an
+        # invoice exists. This transaction lock is released on commit or rollback.
+        self.env.cr.execute(SQL(
+            "SELECT pg_try_advisory_xact_lock(hashtextextended(%s, %s))",
+            token, _POS_TOKEN_LOCK_NAMESPACE,
+        ))
+        return self.env.cr.fetchone()[0]
+
+    @api.model
+    def _pos_committed_tokens(self, tokens, check_drafts=False):
+        """Read a fresh Branch snapshot while the caller owns the token locks."""
+        if not tokens:
+            return {}, set()
+        # Odoo's request cursor may already have a repeatable-read snapshot
+        # from before another request acquired and released the token lock.
+        domain = fields.Domain("pos_client_token", "in", list(tokens))
+        with self.env.registry.cursor() as cr:
+            env = self.env(cr=cr)
+            headers = env["ab_sales_header"].sudo().with_context(active_test=False).search(domain)
+            retired = (env["ab_sales_pos_draft_cache"].sudo().search(
+                domain & fields.Domain("state", "=", "retired"),
+            ).mapped("pos_client_token") if check_drafts else ())
+            return {header.pos_client_token: header.id for header in headers}, set(retired)
+
+    @api.model
+    def _pos_confirm_missing_tokens(self, tokens):
+        locked = {token for token in sorted(tokens) if self._pos_try_token_lock(token)}
+        committed, _retired = self._pos_committed_tokens(locked)
+        return locked - committed.keys()
 
     @api.model
     def _pos_submission_payload(self, header):
@@ -448,20 +453,47 @@ class AbSalesPosApi(models.TransientModel):
 
     @api.model
     def pos_submission_status(self, tokens=None):
-        tokens = list({str(token).strip() for token in (tokens or []) if str(token).strip()})
+        tokens = {token.strip() for token in (tokens or [])
+                  if isinstance(token, str) and 0 < len(token.strip()) <= 128}
         if len(tokens) > 200:
             raise UserError(_("Too many invoice tokens."))
-        headers = self.env["ab_sales_header"].with_context(active_test=False).search(
-            fields.Domain("pos_client_token", "in", tokens)
-        )
-        allowed = self.env["ab_sales_header"]._get_allowed_store_ids()
-        headers = headers.filtered(lambda header: not allowed or header.store_id.id in allowed)
-        for header in headers:
-            header._recover_interrupted_submission()
-        return {
-            header.pos_client_token: self._pos_submission_payload(header)
-            for header in headers
-        }
+        Header = self.env["ab_sales_header"].with_context(active_test=False)
+        Header.check_access("read")
+        # The elevated search is only for existence; record rules still govern
+        # all returned invoice data and form access.
+        headers = {header.pos_client_token: header.id for header in Header.sudo().search(
+            fields.Domain("pos_client_token", "in", list(tokens)),
+        )}
+        allowed = Header._get_allowed_store_ids()
+        result = {}
+        for token, header_id in headers.items():
+            header = Header.browse(header_id)
+            if not header.has_access("read") or (allowed and header.store_id.id not in allowed):
+                result[token] = {"status": "restricted", "message": _("You cannot access this draft bill.")}
+            else:
+                result[token] = self._pos_submission_payload(header)
+        missing = tokens - headers.keys()
+        confirmed = self._pos_confirm_missing_tokens(missing)
+        for token in missing:
+            result[token] = {"status": "draft", "can_edit": True} if token in confirmed else {
+                "status": "checking", "submission_in_progress": True,
+            }
+        return result
+
+    @api.model
+    def pos_check_bill(self, token=None, store_id=None, pos_hr_session_token=None):
+        """Find the original bill without submitting or synchronizing it."""
+        if not isinstance(token, str) or not token.strip() or len(token.strip()) > 128 or not store_id:
+            raise UserError(_("Invalid payload."))
+        token = token.strip()
+        self._branch_stock_employee(store_id, pos_hr_session_token, 'allow_pos_screen')
+        state = self.pos_submission_status([token])[token]
+        if state.get("id"):
+            header = self.env["ab_sales_header"].browse(state["id"])
+            if header.store_id.id != int(store_id):
+                raise AccessError(_("The draft bill branch does not match its invoice."))
+            state["action"] = header.action_open_form_dialog()
+        return state
 
     @api.model
     def pos_check_draft_discard(self, drafts=None):
@@ -492,13 +524,17 @@ class AbSalesPosApi(models.TransientModel):
         }
         stores = self.env["ab_store"].search(fields.Domain("id", "in", list(set(requests.values()))))
         readable_stores = set(stores.ids)
+        confirmed = self._pos_confirm_missing_tokens({
+            token for token, store_id in requests.items()
+            if store_id in readable_stores and (not allowed or store_id in allowed) and token not in existing
+        })
         for token, store_id in requests.items():
             if store_id not in readable_stores or (allowed and store_id not in allowed):
                 continue
             try:
                 headers.check_access("read")
                 if token not in existing:
-                    result[token] = True
+                    result[token] = token in confirmed
                     continue
                 header = headers.browse(existing[token])
                 header.check_access("read")
@@ -749,14 +785,25 @@ class AbSalesPosApi(models.TransientModel):
         if not header_vals.get("employee_id"):
             header_vals.pop("employee_id", None)
         line_vals = payload.get("lines") or []
-        token = (header_vals.get("pos_client_token") or "").strip()
-        if token:
-            existing = self.env["ab_sales_header"].with_context(active_test=False).search(fields.Domain("pos_client_token", "=", token), limit=1)
-            if existing:
-                return self._pos_submit_response(existing, apply_submit=existing.status in ("prepending", "unknown"))
-            header_vals["pos_client_token"] = token
-        else:
+        token = header_vals.get("pos_client_token")
+        if not isinstance(token, str) or not token.strip() or len(token.strip()) > 128:
             raise UserError(_("POS invoice token is required."))
+        token = header_vals["pos_client_token"] = token.strip()
+        if not self._pos_try_token_lock(token):
+            raise UserError(_("This bill is being submitted by another process. Please retry in a moment."))
+        committed, retired = self._pos_committed_tokens([token], check_drafts=True)
+        Header = self.env["ab_sales_header"].with_context(active_test=False)
+        if token in committed:
+            existing = Header.browse(committed[token]).exists()
+            if not existing:
+                # Odoo retries the request with a new transaction snapshot.
+                raise ConcurrencyError("POS invoice committed during submission lookup")
+            existing.check_access("read")
+            if existing.store_id.id != int(header_vals["store_id"]):
+                raise AccessError(_("The draft bill branch does not match its invoice."))
+            return self._pos_submit_response(existing, apply_submit=False)
+        if token in retired:
+            raise UserError(_("This draft is no longer available. Refresh the draft list."))
         if not any(isinstance(line, dict) and line.get("product_id") for line in line_vals):
             raise UserError(_("No lines to send."))
         allowed_store_ids = self.env["ab_sales_header"]._get_allowed_store_ids()
@@ -765,17 +812,9 @@ class AbSalesPosApi(models.TransientModel):
             if store and store.id not in allowed_store_ids:
                 raise UserError(_("Store %s is not allowed for sales.") % (store.display_name,))
         self.env["ab_sales_header"].new(header_vals)._validate_new_customer()
-        try:
-            with self.env.cr.savepoint():
-                header = self.env["ab_sales_header"].create(header_vals)
-        except (UserError, ValidationError):
-            raise
-        except Exception:
-            if token:
-                existing = self.env["ab_sales_header"].with_context(active_test=False).search(fields.Domain("pos_client_token", "=", token), limit=1)
-                if existing:
-                    return self._pos_submit_response(existing, apply_submit=existing.status in ("prepending", "unknown"))
-            raise
+        # The initial model state is only visible inside this transaction. A
+        # failure rolls back the invoice and its lines rather than saving it.
+        header = self.env["ab_sales_header"].create(header_vals)
 
         product_ids = []
         for line in line_vals:
