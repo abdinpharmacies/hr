@@ -7,22 +7,21 @@
         </div>
     </t>
     <t t-name="ab_transfer.TransferWindowLauncher">
-        <button type="button" class="btn btn-light btn-sm" t-on-pointerdown.stop="() => {}"
-                t-on-click.stop="() => open.value = true">Transfer POS</button>
+        <button type="button" class="btn ab_pos_stock_button" t-on-pointerdown.stop="() => {}"
+                t-on-click.stop="() => open.value = true">
+            <i class="fa fa-exchange" aria-hidden="true"/><span>Transfer POS</span>
+        </button>
         <t t-if="open.value" t-portal="'body'">
             <TransferWindow storeId="props.storeId" sessionToken="props.sessionToken"
                             close="() => open.value = false" onPosted="props.onPosted"/>
         </t>
     </t>
     <t t-name="ab_transfer.PosTransferWindow" t-inherit="ab_sales.PosAction" t-inherit-mode="extension">
-        <xpath expr="//div[hasclass('ab_pos_window_header')]/div[hasclass('ab_pos_window_controls')]" position="before">
-            <t t-set="transferSession" t-value="state.abSalesHr?.session"/>
-            <t t-if="transferSession?.state === 'active' &amp;&amp; transferSession.permissions.allow_pos_screen
-                     &amp;&amp; transferSession.permissions.allow_transfer_screen
-                     &amp;&amp; (!currentBill?.header?.store_id || currentBill.header.store_id === transferSession.store.id)">
+        <xpath expr="//div[hasclass('ab_pos_stock_actions')]" position="inside">
+            <t t-if="stockSession.permissions.allow_transfer_screen">
                 <t t-component="env.services.ab_transfer_pos_launcher"
-                   t-key="'transfer-pos:' + transferSession.token + ':' + transferSession.store.id"
-                   storeId="transferSession.store.id" sessionToken="transferSession.token"
+                   t-key="'transfer-pos:' + stockSession.token + ':' + stockSession.store.id"
+                   storeId="stockSession.store.id" sessionToken="stockSession.token"
                    onPosted.bind="refreshAfterOnlineConfirmation"/>
             </t>
         </xpath>

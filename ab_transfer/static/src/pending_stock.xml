@@ -11,19 +11,15 @@
         </Dialog>
     </t>
     <t t-name="ab_transfer.PendingStockBadge">
-        <button class="ab_sales_online_status ab_sales_online_purchase_receipts badge rounded-pill border border-primary bg-white text-primary"
-                type="button"
+        <button class="btn ab_pos_stock_button" type="button"
                 t-on-pointerdown.stop="() => {}" t-on-click.stop="open">
-            <i class="fa fa-inbox me-1" aria-hidden="true"/>Pending Stock <span t-if="s.count !== null" t-esc="s.count"/>
+            <i class="fa fa-inbox" aria-hidden="true"/><span>Pending Stock</span>
+            <span t-if="s.count !== null" class="ab_pos_stock_count" t-esc="s.count"/>
         </button>
     </t>
     <t t-name="ab_transfer.PosPendingStock" t-inherit="ab_sales.PosAction" t-inherit-mode="extension">
-        <xpath expr="//PurchaseReceiptTag" position="replace"/>
-        <xpath expr="//div[hasclass('ab_pos_window_header')]/div[hasclass('ab_pos_window_controls')]" position="before">
-            <t t-set="stockSession" t-value="state.abSalesHr?.session"/>
-            <t t-if="stockSession?.state === 'active' &amp;&amp; stockSession.permissions.allow_pos_screen
-                     &amp;&amp; (stockSession.permissions.allow_purchase_receipt_screen || stockSession.permissions.allow_transfer_screen)
-                     &amp;&amp; (!currentBill?.header?.store_id || currentBill.header.store_id === stockSession.store.id)">
+        <xpath expr="//PurchaseReceiptTag" position="replace">
+            <t t-if="stockSession.permissions.allow_purchase_receipt_screen || stockSession.permissions.allow_transfer_screen">
                 <t t-component="env.services.ab_transfer_pending_badge"
                    t-key="'pending-stock:' + stockSession.token + ':' + stockSession.store.id"
                    storeId="stockSession.store.id" sessionToken="stockSession.token"
