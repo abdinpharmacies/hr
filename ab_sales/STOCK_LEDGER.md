@@ -64,6 +64,10 @@ the greater of the catalog price and the highest stocked price, deducting
 from that same highest stocked group. A line never spills into a lower
 price group; an insufficient quantity uses the shortage workflow.
 
+Promotions convert the price per selected sales unit to the promotion's unit
+when they differ. The POS preview does not reserve stock or replace the
+shortage checks at submission.
+
 ### Bills with a stock shortage
 
 POS can submit stock shortages with a reason. With no sellable batches it

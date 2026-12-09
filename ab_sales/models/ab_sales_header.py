@@ -500,6 +500,11 @@ class AbdinSalesHeader(models.Model):
             employee_delivery_id = employee.costcenter_id.eplus_serial
         return employee_delivery_id
 
+    def _price_ref_from_line(self, line, ratio):
+        """Convert a price per selected unit to a price per product default unit."""
+        price = float(line.sell_price or 0.0)
+        return price / ratio if ratio and ratio > 0.0 else price
+
     def _compute_header_numbers(self, cur=None):
         """Compute invoice totals in the sold units."""
         total_bill = 0.0
