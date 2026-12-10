@@ -57,7 +57,7 @@ class ReplicaUserAccess(models.Model):
         protected = self.env.ref('ab_store.group_replica_access_delivery').all_user_ids
         eligible = self.env['res.users'].search(
             fields.Domain('id', 'in', [vals.get('user_id') for vals in vals_list])
-            & fields.Domain('id', '>', 6) & fields.Domain('share', '=', False)
+            & fields.Domain('share', '=', False)
             & fields.Domain('active', '=', True)
         ) - protected
         eligible_ids = set(eligible.ids)
@@ -88,9 +88,9 @@ class ReplicaUserAccess(models.Model):
 
     @api.model
     def _encrypt_password(self, password):
-        if not isinstance(password, str) or not 14 <= len(password) <= 256 or password.strip() != password:
+        if not isinstance(password, str) or not 8 <= len(password) <= 256 or password.strip() != password:
             raise ValidationError(
-                _('Enter a Branch-only password of 14 to 256 characters with no surrounding whitespace.'))
+                _('Enter a Branch-only password of 8 to 256 characters with no surrounding whitespace.'))
         return _FERNET_PREFIX + self._cipher().encrypt(password.encode()).decode()
 
     @api.model
