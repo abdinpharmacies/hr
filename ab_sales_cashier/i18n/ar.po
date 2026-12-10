@@ -1137,8 +1137,7 @@ msgid "Enable Online Handover"
 msgstr "تفعيل التسليم عبر المركز"
 
 #. module: ab_sales_cashier
-#. odoo-javascript
-#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+#. odoo-python
 #: code:addons/ab_sales_cashier/models/journal_workflow.py:0
 msgid "Enter a counted amount for each wallet."
 msgstr "أدخل المبلغ الذي تم جرده لكل محفظة."
@@ -2043,6 +2042,8 @@ msgstr "راجع مبالغ الجرد والتحويل لكل حساب."
 
 #. module: ab_sales_cashier
 #. odoo-javascript
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
 msgid "Choose a treasury account and enter a positive transfer amount."
 msgstr "اختر حساب الخزينة وأدخل مبلغ تحويل أكبر من الصفر."
@@ -2073,6 +2074,8 @@ msgstr "ملاحظات (اختياري)"
 
 #. module: ab_sales_cashier
 #. odoo-javascript
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
 msgid "Transfers exceed the declared amount."
 msgstr "إجمالي التحويلات يتجاوز المبلغ المعلن."
@@ -2147,8 +2150,6 @@ msgid "Delivery State"
 msgstr "حالة الإرسال"
 
 #. module: ab_sales_cashier
-#. odoo-javascript
-#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
 msgid "Missing counts or differences will be saved for review."
 msgstr "سيتم حفظ الجرد الناقص أو الفروقات للمراجعة."
 

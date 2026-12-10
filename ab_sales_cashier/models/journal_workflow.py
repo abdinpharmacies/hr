@@ -190,7 +190,8 @@ class JournalHandover(models.TransientModel):
         for account, value in balances.items():
             if value and account.account_type in ('cash', 'wallet'):
                 wallets |= account
-        return wallets, active.filtered(lambda a: a.account_type == 'treasury')
+        return (wallets, active.filtered(lambda a: a.account_type == 'treasury'),
+                active.filtered(lambda a: a.account_type == 'short_over'))
 
     @api.model
     def cashier_prepare_handover(self, store_id, session_token):
@@ -199,7 +200,7 @@ class JournalHandover(models.TransientModel):
         drawer = self.env['ab_sales_cashier_header']._journal_drawer(store)
         if drawer.employee and drawer.employee != emp:
             raise AccessError(_('The drawer must be handed over by its current cashier.'))
-        wallets, relays = self._count_accounts(store, self._balances(store))
+        wallets, relays, _short_over = self._count_accounts(store, self._balances(store))
         # Never include the expected amounts in the form payload.
         return dict(
             reference=drawer.reference, cutoff=str(drawer.cutoff), state='prepared', notes='',
@@ -238,85 +239,72 @@ class JournalHandover(models.TransientModel):
                 raise ValueError
         except (ValueError, TypeError, RecursionError):
             raise ValidationError(_('Invalid wallet allocation.')) from None
-        entry = journal._drawer_entry(drawer, 'handover', emp.id, reference=reference)
-        return self._seal_close(drawer, entry, data)
+        balances = self._balances(store)
+        counts, lines = self._handover_values(store, drawer.cutoff, balances, data)
+        entry = journal._drawer_entry(drawer, 'handover', emp.id, reference=reference, line_ids=lines)
+        return self._seal_close(drawer, entry, data, counts)
 
-    def _seal_close(self, drawer, h, data):
-        balances = self._balances(drawer.store)
-        wallets, relays = self._count_accounts(drawer.store, balances)
-        raw = data['declarations']
-        declarations = raw if isinstance(raw, dict) else {}
-        issues = set()
-        if data.get('submitted_cutoff') != str(drawer.cutoff):
-            issues.add('changed_cutoff')
-        if not isinstance(raw, dict) or set(declarations) - set(wallets.mapped('reference')):
-            issues.add('unexpected_wallet')
-
-        by_ref = {r.reference: r for r in relays}
-        moves, counts = [], []
+    def _handover_values(self, store, cutoff, balances, data):
+        if data['submitted_cutoff'] != str(cutoff):
+            raise ValidationError(_('Refresh the drawer before confirming.'))
+        wallets, relays, short_over = self._count_accounts(store, balances)
+        if len(short_over) != 1:
+            raise ValidationError(_('Configure exactly one Short/Over account for this store.'))
+        declarations = data['declarations']
+        if not isinstance(declarations, dict) or set(declarations) - set(wallets.mapped('reference')):
+            raise ValidationError(_('Invalid wallet allocation.'))
+        if not wallets or len(declarations) != len(wallets):
+            raise ValidationError(_('Enter a counted amount for each wallet.'))
+        treasury_by_ref = {account.reference: account for account in relays}
+        counts, lines = [], []
         for wallet in wallets:
-            row = declarations.get(wallet.reference)
-            row = row if isinstance(row, dict) else {}
+            row = declarations[wallet.reference]
+            if not isinstance(row, dict) or row.get('amount') in ('', None):
+                raise ValidationError(_('Enter a counted amount for each wallet.'))
             expected = balances.get(wallet, Decimal(0))
-            declared = None
-            if row.get('amount') in ('', None):
-                issues.add('missing_count')
-            else:
-                try:
-                    declared = amount(row['amount'])
-                except ValidationError:
-                    issues.add('invalid_count')
-                else:
-                    if wallet.is_cash and declared < 0:
-                        issues.add('invalid_count')
-                    if declared != expected:
-                        issues.add('count_difference')
+            counted = amount(row['amount'])
+            if wallet.is_cash and counted < 0:
+                raise ValidationError(_('Invalid wallet allocation.'))
+            variance = counted - expected
+            if variance:
+                lines.extend(self._handover_pair(wallet, short_over, variance, 'variance'))
             transferred = Decimal(0)
             transfers = row.get('transfers', [])
             if not isinstance(transfers, list):
-                transfers = []
-                issues.add('invalid_transfer')
-            for t in transfers:
-                if not isinstance(t, dict) or not isinstance(t.get('wallet'), str) or t['wallet'] not in by_ref:
-                    issues.add('invalid_transfer')
-                    continue
-                try:
-                    value = amount(t.get('amount'))
-                except ValidationError:
-                    issues.add('invalid_transfer')
-                    continue
+                raise ValidationError(_('Invalid wallet allocation.'))
+            for transfer in transfers:
+                if (not isinstance(transfer, dict) or not isinstance(transfer.get('wallet'), str)
+                        or transfer['wallet'] not in treasury_by_ref):
+                    raise ValidationError(_('Choose a treasury account and enter a positive transfer amount.'))
+                value = amount(transfer.get('amount'))
                 if value <= 0:
-                    issues.add('invalid_transfer')
-                    continue
+                    raise ValidationError(_('Choose a treasury account and enter a positive transfer amount.'))
                 transferred += value
-                moves.append((wallet, by_ref[t['wallet']], value, self._raw_input(t.get('purpose'))))
-            if transferred and (declared is None or transferred > declared):
-                issues.add('invalid_transfer')
+                lines.extend(self._handover_pair(wallet, treasury_by_ref[transfer['wallet']], -value, 'transfer',
+                                                notes=self._raw_input(transfer.get('purpose'))))
+            if transferred and transferred > counted:
+                raise ValidationError(_('Transfers exceed the declared amount.'))
             counts.append(dict(
-                wallet=wallet.reference, name=wallet.name, expected=str(expected),
-                declared=str(declared) if declared is not None else None,
-                difference=str(expected - declared) if declared is not None else None,
-                carry=str(expected), transferred=str(transferred),
+                wallet=wallet.reference, name=wallet.name, expected=str(expected), declared=str(counted),
+                difference=str(-variance), carry=str(counted - transferred), transferred=str(transferred),
             ))
-        lines = []
-        if not issues:
-            for source, dest, value, note in moves:
-                pair_ref = str(uuid4())
-                for account, signed in ((source, -value), (dest, value)):
-                    lines.append(fields.Command.create(dict(
-                        account_id=account.id, amount=signed, line_type='transfer',
-                        pair_reference=pair_ref, notes=note,
-                    )))
-            for count in counts:
-                count['carry'] = str(Decimal(count['expected']) - Decimal(count['transferred']))
+        return counts, lines
 
+    @staticmethod
+    def _handover_pair(wallet, counterpart, delta, kind, notes=''):
+        pair_ref = str(uuid4())
+        return [fields.Command.create(dict(account_id=account.id, amount=value, line_type=kind,
+                                           pair_reference=pair_ref, notes=notes))
+                for account, value in ((wallet, delta), (counterpart, -delta))]
+
+    def _seal_close(self, drawer, h, data, counts):
         cutoff = drawer.cutoff
         entries = self.env['ab_sales_cashier_header'].sudo().search([
             ('store_id', '=', h.store_id.id), ('state', '=', 'posted'), ('shift_serial', '=', drawer.shift),
             ('entry_serial', '<=', cutoff), ('handover_id', '=', False), ('entry_type', '!=', 'handover'),
         ])
         h.write(dict(
-            notes=self._raw_input(data['notes']), line_ids=lines, shift_serial=drawer.shift,
+            notes=self._raw_input(data['notes']), shift_serial=drawer.shift,
             previous_handover_ref=drawer.previous.reference or 'initial', cutoff_entry_serial=cutoff,
             delivery_state='pending',
         ))
@@ -326,7 +314,7 @@ class JournalHandover(models.TransientModel):
         previous = drawer.previous
         local_uuid = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
         h.close_report = dict(
-            data, schema='journal-2', counts=counts, issues=sorted(issues),
+            data, schema='journal-2', counts=counts, issues=[],
             reference=h.reference, previous=h.previous_handover_ref, employee=h.employee_id.accid,
             previous_uuid=local_uuid if previous.state == 'posted' and previous.origin_uuid == local_uuid else False,
             shift_serial=h.shift_serial, entry_serial=cutoff + 1, cutoff=cutoff,

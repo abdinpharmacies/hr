@@ -52,7 +52,7 @@
             <fieldset t-else="" t-ref="handoverForm" t-att-disabled="state.busy" class="ab_ho_form" t-on-input="() => this.state.error = ''">
                 <div class="ab_ho_banner">
                     <div><strong>Count each account before transfers</strong>
-                         <small>Missing counts or differences will be saved for review.</small></div>
+                         <small>Enter the actual balance. Enter 0 if the account is empty.</small></div>
                     <span class="ab_ho_progress" role="status"><bdi><t t-esc="countedRows"/> / <t t-esc="state.rows.length"/></bdi> <span>counted</span></span>
                 </div>
                 <section t-foreach="state.rows" t-as="r" t-key="r.wallet" class="ab_ho_card">

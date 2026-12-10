@@ -3,7 +3,7 @@
 export class HandoverDraftCache {
     constructor(storage, {database, user, employee, store}) {
         this.storage = storage;
-        this.key = `ab_sales_cashier_handover_v1:${JSON.stringify([database, user, employee, store])}`;
+        this.key = `ab_sales_cashier_handover_v2:${JSON.stringify([database, user, employee, store])}`;
     }
 
     read() {
