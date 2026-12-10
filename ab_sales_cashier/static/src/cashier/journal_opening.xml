@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_sales_cashier.JournalOpening">
+        <div class="o_action overflow-auto p-4">
+            <div class="container">
+                <h2>Drawer Records and Openings</h2>
+                <fieldset t-att-disabled="state.busy">
+                    <label class="form-label d-block">Store</label>
+                    <div class="col-md-6 mb-3">
+                        <ABMany2one relation="'ab_store'" string="storeLabel" placeholder="storeLabel"
+                                    value="state.store" update="selectStore" canCreate="false"
+                                    canCreateEdit="false" canQuickCreate="false" canOpen="false" canWrite="false"/>
+                    </div>
+                    <div t-foreach="state.accounts" t-as="row" t-key="row.id" class="row mb-2 align-items-center">
+                        <label class="col-md-4" t-att-for="'ab_cashier_opening_' + row.id" t-esc="row.name"/>
+                        <div class="col-md-4">
+                            <input class="form-control" type="text" inputmode="decimal" dir="ltr" placeholder="0.00"
+                                   t-att-id="'ab_cashier_opening_' + row.id" t-model="row.amount"/>
+                        </div>
+                    </div>
+                    <label class="form-label mt-3" for="ab_cashier_opening_notes">Notes</label>
+                    <textarea class="form-control mb-3" id="ab_cashier_opening_notes" t-model="state.notes"/>
+                    <button type="button" class="btn btn-primary" t-on-click="post"
+                            t-att-disabled="!Object.keys(counts).length">Post Verified Opening</button>
+                </fieldset>
+                <p t-if="state.error" class="alert alert-danger mt-3" role="alert" t-esc="state.error"/>
+            </div>
+        </div>
+    </t>
+</templates>

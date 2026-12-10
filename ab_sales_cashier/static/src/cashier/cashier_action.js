@@ -1,6 +1,7 @@
 ﻿/** @odoo-module **/
 
 import { AllocationDialog, HandoverDialog } from "./drawer_dialog";
+import { HandoverDraftCache } from "./handover_draft_cache";
 import {registry} from "@web/core/registry";
 import {Component, onMounted, onWillStart, onWillUnmount, useExternalListener, useState} from "@odoo/owl";
 import {Dialog} from "@web/core/dialog/dialog";
@@ -636,13 +637,52 @@ class AbSalesCashierAction extends Component {
             return;
         }
         const context = {store_id:selectedStoreId, session_token:this.state.sessionToken || false};
+        const scope = {database:session.db, user:session.user_id, employee:this.state.employeeId, store:selectedStoreId};
+        const receipt = reference => this.orm.call("ab_sales_cashier_api", "cashier_confirm_handover", [], {
+            ...context, reference,
+        });
         try {
-            const prepared = await this.orm.call("ab_sales_cashier_api", "cashier_prepare_handover", [], context);
+            let cache;
+            try {
+                cache = new HandoverDraftCache(window.localStorage, scope);
+            } catch {
+                // A restricted browser can still submit directly to the journal.
+            }
+            const cached = cache?.read();
+            let prepared = await this.orm.call("ab_sales_cashier_api", "cashier_prepare_handover", [], context);
+            if (cached?.submitting && cached.reference !== prepared.reference) {
+                // The drawer has moved on; read the original outcome, never submit it again.
+                try {
+                    prepared = await receipt(cached.reference);
+                } catch (err) {
+                    if (cached.reference === prepared.previous || err?.data?.name !== "odoo.exceptions.ValidationError") {
+                        throw err;
+                    }
+                }
+                cache.remove(cached);
+            } else if (prepared.state === "closed" && cached?.reference === prepared.reference) {
+                cache.remove(cached);
+            } else if (cache) {
+                prepared = cache.restore(prepared, cached);
+            }
             this.dialog.add(HandoverDialog, {prepared,
-                previous: () => this.orm.call("ab_sales_cashier_api", "cashier_confirm_handover", [],
-                    {...context, reference: prepared.previous}),
-                confirm: (declarations, notes, draft) => this.orm.call("ab_sales_cashier_api", "cashier_stage_handover", [],
-                    {...context, reference:prepared.reference, cutoff:prepared.cutoff, declarations, notes, draft}),
+                previous: () => receipt(prepared.previous),
+                confirm: async (declarations, notes, draft) => {
+                    let pending;
+                    try {
+                        pending = cache?.save(prepared, declarations, notes, !draft);
+                    } catch (err) {
+                        if (draft) throw err;
+                    }
+                    if (draft) {
+                        if (!pending) throw new Error();
+                        return true;
+                    }
+                    const result = await this.orm.call("ab_sales_cashier_api", "cashier_stage_handover", [],
+                        {...context, reference:prepared.reference, cutoff:prepared.cutoff, declarations, notes});
+                    cache?.remove(pending);
+                    return result;
+                },
                 deliver: () => this.orm.call("ab_sales_cashier_api", "cashier_retry_handovers", [], context),
             });
         } catch (err) {

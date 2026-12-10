@@ -204,7 +204,6 @@ class Line(models.Model):
             ('refund', 'Refund'),
             ('variance', 'Variance'),
             ('transfer', 'Transfer'),
-            ('handover_total', 'Handover Total'),
         ],
         required=True,
     )

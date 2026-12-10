@@ -6,9 +6,6 @@ class WalletReplication(models.AbstractModel):
     _inherit = 'ab_odoo_replication'
 
     def _download_from_json2(self, model_name, limit, commit, extra_fields, replicate_all, extra_domain):
-        # Installed noupdate cron records may still name the former master.
-        if model_name == 'ab_wallet':
-            model_name = 'ab_sales_cashier_account'
         if model_name != 'ab_sales_cashier_account':
             return super()._download_from_json2(model_name, limit, commit, extra_fields, replicate_all, extra_domain)
 

@@ -1,5 +1,5 @@
 from odoo import api, fields, models, _
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import ValidationError
 
 
 class NativeCashier(models.TransientModel):
@@ -85,26 +85,3 @@ class NativeCashier(models.TransientModel):
         if pending_only:
             domain &= self._settleable_returns_domain()
         return self.env['ab_sales_return_header'].search(domain, limit=1)
-
-
-class NativeCashClose(models.Model):
-    _name = 'ab_sales_native_cash_close'
-    _description = 'Native Cashier Count'
-    _order = 'id desc'
-
-    store_id = fields.Many2one('ab_store', required=True, readonly=True, ondelete='restrict')
-    company_id = fields.Many2one(related='store_id.company_id', store=True)
-    cashier_id = fields.Many2one('res.users', required=True, readonly=True)
-    expected_amount = fields.Float(readonly=True, digits=(18, 4))
-    counted_amount = fields.Float(readonly=True, digits=(18, 4))
-    difference = fields.Float(readonly=True, digits=(18, 4))
-
-    @api.model_create_multi
-    def create(self, vals_list):
-        raise AccessError(_('Cash counts are recorded through the cashier closing screen.'))
-
-    def write(self, vals):
-        raise AccessError(_('Recorded cash counts cannot be changed.'))
-
-    def unlink(self):
-        raise AccessError(_('Recorded cash counts cannot be deleted.'))
