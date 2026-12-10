@@ -89,7 +89,7 @@ class AbDeliveryRequest(models.Model):
         request = self.sudo().search([("sale_header_id", "=", header.id)], limit=1)
         if request:
             return request
-        if not (header.is_delivery and header.delivery_notify and header.eplus_serial
+        if not (header.is_delivery and header.delivery_notify and (header.eplus_serial or header.posted_at)
                 and header.push_state == "success"):
             return self.browse()
         header._validate_delivery_notification()
