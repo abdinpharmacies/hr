@@ -38,15 +38,11 @@ def _snapshot(body):
     return payload, sha256(payload.encode()).hexdigest()
 
 
-class Store(models.Model):
-    _inherit = 'ab_store'
-
-    cashier_mirror_revision = fields.Integer(string='Cashier Mirror Revision', groups='base.group_system', copy=False)
-
-    def _lock_cashier_mirror(self):
-        self.ensure_one()
-        self.lock_for_update(allow_referencing=True)
-        self.cashier_mirror_revision += 1
+def _lock_cashier_journal(store):
+    # Use the same row and revision as the sales/stock receiver. Under repeatable
+    # read, a competing writer must retry instead of reconciling a stale snapshot.
+    store.lock_for_update()
+    store.sales_stock_revision += 1
 
 
 class CashierAccount(models.Model):
@@ -54,7 +50,7 @@ class CashierAccount(models.Model):
 
     def _posted_balances(self, store, cutoff=None, replica=None):
         domain = fields.Domain('store_id', '=', store.id) & fields.Domain('header_id.state', '=', 'posted')
-        domain &= fields.Domain('line_type', '!=', 'handover_total') & fields.Domain('account_id', 'in', self.ids)
+        domain &= fields.Domain('account_id', 'in', self.ids)
         if cutoff is not None:
             domain &= fields.Domain('header_id.entry_serial', '<=', cutoff)
         if replica:
@@ -75,6 +71,7 @@ class CashierEntry(models.Model):
     res_id = fields.Integer(string='Branch Record ID', readonly=True, copy=False)
     db_serial = fields.Integer(string='Branch Database Serial', readonly=True, copy=False)
     _branch_record_unique = models.UniqueIndex('(db_serial, res_id) WHERE res_id > 0')
+    _store_shift_unique = models.UniqueIndex("(store_id, shift_serial) WHERE entry_type = 'handover'")
     _mirror_serial_unique = models.UniqueIndex(
         '(mirror_replica_id, store_id, entry_serial) WHERE mirror_replica_id IS NOT NULL',
     )
@@ -83,29 +80,30 @@ class CashierEntry(models.Model):
     def _receive_journal_entry(self, binding, store, body):
         if not self.env.su or not binding.replica_id.receive_branch_sales:
             raise AccessError('forbidden')
-        record_sync = body.get('schema') == 'journal-entry-2'
-        if body.get('schema') not in ('journal-entry-1', 'journal-entry-2'):
-            raise ValueError
-        if record_sync and (_integer(body.get('db_serial')) != binding.replica_id.db_serial
-                            or body.get('entry_type') not in ('payment', 'refund') or 'res_id' not in body):
+        kind = body['entry_type']
+        schema = body.get('schema')
+        record_sync = kind in ('payment', 'refund')
+        if record_sync:
+            if (schema != 'journal-entry-2' or _integer(body.get('db_serial')) != binding.replica_id.db_serial
+                    or 'res_id' not in body):
+                raise ValueError
+        elif schema != 'journal-entry-1' or kind not in ('opening', 'handover'):
             raise ValueError
         ref = _reference(body['reference'])
         serial, shift = _integer(body['entry_serial']), _integer(body['shift_serial'])
         received = dict(state='received', reference=ref, shift_serial=shift)
         _payload, digest = _snapshot(body)
         store = store.sudo()
-        store._lock_cashier_mirror()
+        _lock_cashier_journal(store)
         current = self.search(fields.Domain('reference', '=', ref), limit=1)
-        if current.mirror_replica_id:
-            if current.mirror_replica_id != binding.replica_id or current.store_id != store or current.mirror_fingerprint != digest:
+        if current:
+            if (current.state != 'posted' or current.mirror_replica_id != binding.replica_id or current.store_id != store
+                    or current.origin_uuid != binding.origin or current.mirror_fingerprint != digest):
                 raise AccessError('conflicting journal entry')
             return received
         if self.search_count(self._mirrored_entries(binding.replica_id, store)
                              & fields.Domain('entry_serial', '=', serial), limit=1):
             raise AccessError('conflicting journal sequence')
-        kind = body['entry_type']
-        if kind not in ('opening', 'payment', 'refund', 'handover'):
-            raise ValueError
         date = fields.Datetime.to_datetime(body['payment_date'])
         posted = fields.Datetime.to_datetime(body['posted_at'])
         if not date or not posted:
@@ -123,23 +121,20 @@ class CashierEntry(models.Model):
             if serial != cutoff + 1 or (previous != 'initial' and not _reference(previous)):
                 raise ValueError
             if self.search_count(fields.Domain('entry_type', '=', 'handover') & fields.Domain('store_id', '=', store.id)
-                                 & fields.Domain('shift_serial', '=', shift) & fields.Domain('id', '!=', current.id), limit=1):
+                                 & fields.Domain('shift_serial', '=', shift), limit=1):
                 raise AccessError('conflicting handover')
         elif cutoff or previous:
             raise ValueError
         source_id = _integer(body['res_id']) if 'res_id' in body else 0
         lines = self._mirrored_line_values(store, kind, body['lines'], require_source_id=bool(source_id))
         sale = refund = False
-        if kind in ('payment', 'refund'):
-            if record_sync:
-                document_kind = 'return' if kind == 'refund' else 'sale'
-                doc = self.env['ab_sales_sync_request']._record_sync_document(
-                    binding.replica_id, store, document_kind, _integer(body['settlement']),
-                )
-                if doc and (doc.receipt_id.snapshot.get('schema') != 'branch-record-1' or doc.status != 'pending'):
-                    raise ValueError
-            else:
-                doc = self._mirrored_document(binding, store, kind, _reference(body['settlement']))
+        if record_sync:
+            document_kind = 'return' if kind == 'refund' else 'sale'
+            doc = self.env['ab_sales_sync_request']._record_sync_document(
+                binding.replica_id, store, document_kind, _integer(body['settlement']),
+            )
+            if doc and (doc.receipt_id.snapshot.get('schema') != 'branch-record-1' or doc.status != 'pending'):
+                raise ValueError
             if not doc:
                 return dict(received, state='waiting_document')
             if sum(amount(row['amount']) for row in lines) != amount(doc.amount) * (-1 if kind == 'refund' else 1):
@@ -150,47 +145,23 @@ class CashierEntry(models.Model):
         mirror = dict(mirror_replica_id=binding.replica_id.id, mirror_fingerprint=digest,
                       mirror_operator=body['operator'] or False, res_id=source_id,
                       db_serial=binding.replica_id.db_serial, json_metadata=sales_metadata(body, _JOURNAL_FIELDS))
-        if current:
-            if (kind != 'handover' or current.origin_uuid != binding.origin or current.store_id != store
-                    or current.entry_serial != serial or current.shift_serial != shift or current.payment_date != date
-                    or current.employee_id != employee or current.cutoff_entry_serial != cutoff
-                    or current.previous_handover_ref != previous):
-                raise AccessError('conflicting legacy handover')
-            current._attach_mirrored_summary_detail(mirror, lines)
-        else:
-            current = self.create(dict(
-                mirror, reference=ref, origin_uuid=binding.origin, store_id=store.id, entry_serial=serial,
-                shift_serial=shift, entry_type=kind, employee_id=employee.id, posted_by=binding.user_id.id,
-                payment_date=date, sale_id=sale, return_id=refund, previous_handover_ref=previous,
-                cutoff_entry_serial=cutoff, notes=body['notes'] or False,
-                line_ids=[fields.Command.create(row) for row in lines],
-            ))
-            current.write(dict(state='posted', posted_at=posted))
+        current = self.create(dict(
+            mirror, reference=ref, origin_uuid=binding.origin, store_id=store.id, entry_serial=serial,
+            shift_serial=shift, entry_type=kind, employee_id=employee.id, posted_by=binding.user_id.id,
+            payment_date=date, sale_id=sale, return_id=refund, previous_handover_ref=previous,
+            cutoff_entry_serial=cutoff, notes=body['notes'] or False,
+            line_ids=[fields.Command.create(row) for row in lines],
+        ))
+        current.write(dict(state='posted', posted_at=posted))
         if record_sync:
             doc.with_context(_sales_receiver=_RECEIVING).write({'status': 'saved'})
-        self.env['ab_cashier_close_report']._finish_journal_closes(binding.replica_id, store, current)
+        self._finish_journal_closes(binding.replica_id, store, current.entry_serial)
         return received
 
     @api.model
     def _mirrored_entries(self, replica, store):
         return (fields.Domain('mirror_replica_id', '=', replica.id) & fields.Domain('store_id', '=', store.id)
                 & fields.Domain('state', '=', 'posted'))
-
-    @api.model
-    def _mirrored_document(self, binding, store, kind, token):
-        Request = self.env['ab_sales_sync_request']
-        scope = fields.Domain('replica_id', '=', binding.replica_id.id)
-        event = Request.search(scope & fields.Domain('request_id', '=', token), limit=1)
-        if not event or not event.result:
-            return False
-        if event.snapshot.get('kind') != kind or event.snapshot.get('store') != store.code:
-            raise AccessError('settlement outside journal scope')
-        parent = Request.search(scope & fields.Domain('request_id', '=', _reference(event.snapshot['parent'])), limit=1)
-        model = 'ab_sales_return_header' if kind == 'refund' else 'ab_sales_header'
-        doc = self.env[model].search(fields.Domain('receipt_id', '=', parent.id) & fields.Domain('store_id', '=', store.id), limit=1)
-        if not doc or doc.status != 'saved':
-            raise ValueError
-        return doc
 
     @api.model
     def _mirrored_line_values(self, store, kind, rows, require_source_id=False):
@@ -235,94 +206,80 @@ class CashierEntry(models.Model):
                 raise ValueError
         return lines
 
-
-class CashierLine(models.Model):
-    _inherit = 'ab_sales_cashier_line'
-
-    source_reference = fields.Char(string='Journal Line Reference', readonly=True, copy=False, groups='base.group_system')
-    res_id = fields.Integer(string='Branch Record ID', readonly=True, copy=False)
-    db_serial = fields.Integer(string='Branch Database Serial', related='header_id.db_serial', store=True, readonly=True)
-    _branch_record_unique = models.UniqueIndex('(db_serial, res_id) WHERE res_id > 0')
-    _mirror_line_unique = models.Constraint('UNIQUE(header_id, source_reference)', 'Duplicate journal line reference.')
-
-
-class CashierCloseReport(models.Model):
-    _inherit = 'ab_cashier_close_report'
-
-    journal_serial = fields.Integer(string='Close Journal Entry', readonly=True, index=True)
-    journal_reconciliation = fields.Text(string='Reconciliation', readonly=True)
-
     @api.model
     def _receive_journal_close(self, binding, store, body):
         if not self.env.su or not binding.replica_id.receive_branch_sales:
             raise AccessError('forbidden')
+        if body.get('schema') != 'journal-close-1':
+            raise ValueError
         reference = _reference(body['reference'])
         serial, cutoff, shift = _integer(body['entry_serial']), _integer(body['cutoff'], 0), _integer(body['shift_serial'])
         if serial != cutoff + 1 or (body['cutoff_reference'] and (not cutoff or not _reference(body['cutoff_reference']))):
             raise ValueError
+        if not isinstance(body['declarations'], dict) or not isinstance(body['branch_issues'], list):
+            raise ValueError
         payload, digest = _snapshot(body)
         store = store.sudo()
-        store._lock_cashier_mirror()
-        scope = (fields.Domain('reference', '=', reference) & fields.Domain('replica_id', '=', binding.replica_id.id)
-                 & fields.Domain('store_id', '=', store.id) & fields.Domain('journal_serial', '>', 0))
-        report = self.search(scope & fields.Domain('fingerprint', '=', digest), limit=1)
-        if not report:
-            conflict = bool(self.search_count(scope, limit=1))
-            report = self.create(dict(
-                reference=reference, replica_id=binding.replica_id.id, store_id=store.id, payload=payload,
-                fingerprint=digest, journal_serial=serial, state='needs_review' if conflict else 'waiting_journal',
-                review_reason='conflict' if conflict else False,
-            ))
-        if report.state == 'waiting_journal':
-            report._try_journal_reconciliation()
-        return dict(state=report.state, reference=reference, shift_serial=shift)
+        _lock_cashier_journal(store)
+        close = self.search(fields.Domain('reference', '=', reference), limit=1)
+        response = dict(state='waiting_journal', reference=reference, shift_serial=shift)
+        if not close:
+            # Branch queues the journal entry first. Wait without creating a second copy of it.
+            scope = self._mirrored_entries(binding.replica_id, store)
+            if self.search_count(scope & fields.Domain('entry_serial', '=', serial), limit=1):
+                raise AccessError('conflicting journal close')
+            return response
+        if (close.mirror_replica_id != binding.replica_id or close.store_id != store
+                or close.origin_uuid != binding.origin):
+            raise AccessError('conflicting journal close')
+        if (close.entry_type != 'handover' or close.state != 'posted' or close.entry_serial != serial
+                or close.shift_serial != shift or close.cutoff_entry_serial != cutoff
+                or close.previous_handover_ref != body['previous'] or close.employee_id.accid != body['employee']
+                or close.payment_date != fields.Datetime.to_datetime(body['payment_date'])):
+            raise ValueError
+        report = close.close_report or {}
+        if report:
+            if report['fingerprint'] != digest:
+                raise AccessError('conflicting journal close')
+        else:
+            close._write_close_report('waiting_journal', dict(fingerprint=digest, payload=json.loads(payload)))
+        if close.close_state == 'waiting_journal':
+            close._try_journal_reconciliation()
+        return dict(response, state=close.close_state)
 
     @api.model
-    def _finish_journal_closes(self, replica, store, entry):
-        pending = fields.Domain('state', '=', 'waiting_journal')
-        if entry.entry_type == 'handover':
-            # Counts can be reconciled before the close's own transfer lines arrive.
-            # Check those lines and link memberships when that entry does arrive.
-            pending |= fields.Domain('journal_serial', '=', entry.entry_serial) & fields.Domain('review_reason', '!=', 'conflict')
-        self.search(fields.Domain('replica_id', '=', replica.id) & fields.Domain('store_id', '=', store.id)
-                    & pending)._try_journal_reconciliation()
+    def _finish_journal_closes(self, replica, store, entry_serial):
+        scope = self._mirrored_entries(replica, store) & fields.Domain('close_state', '=', 'waiting_journal')
+        self.search(scope & fields.Domain('cutoff_entry_serial', '>=', entry_serial))._try_journal_reconciliation()
 
     def _try_journal_reconciliation(self):
-        Header = self.env['ab_sales_cashier_header']
-        for report in self:
-            body = json.loads(report.payload)
-            cutoff = body['cutoff']
-            domain = Header._mirrored_entries(report.replica_id, report.store_id)
+        for close in self:
+            report = close.close_report
+            body = report['payload']
+            cutoff = close.cutoff_entry_serial
+            scope = self._mirrored_entries(close.mirror_replica_id, close.store_id)
+            before = scope & fields.Domain('entry_serial', '>', 0) & fields.Domain('entry_serial', '<=', cutoff)
             # A highest-seen number is not a watermark: every serial must be present.
-            seen = Header.search_count(domain & fields.Domain('entry_serial', '<=', cutoff)) if cutoff else 0
-            if seen != cutoff:
+            if self.search_count(before) != cutoff:
                 continue
-            last = Header.search(domain & fields.Domain('entry_serial', '=', cutoff), limit=1) if cutoff else Header.browse()
-            close = Header.search(domain & fields.Domain('entry_serial', '=', report.journal_serial), limit=1)
-            invalid_close = close and (
-                close.reference != report.reference or close.entry_type != 'handover'
-                or close.shift_serial != body['shift_serial'] or close.cutoff_entry_serial != cutoff
-                or close.previous_handover_ref != body['previous'] or close.employee_id.accid != body['employee']
-            )
-            if invalid_close or (last.reference or False) != body['cutoff_reference']:
-                report.write(dict(state='needs_review', review_reason='journal'))
+            last = self.search(before & fields.Domain('entry_serial', '=', cutoff), limit=1)
+            if (last.reference or False) != body['cutoff_reference']:
+                close._write_close_report('needs_review', dict(report, review_reason='journal'))
                 continue
             try:
-                reconciliation, issues = report._compare_journal_counts(body, close)
+                reconciliation, issues = close._compare_journal_counts(body)
             except (TypeError, KeyError, ValueError, AttributeError, ValidationError):
-                report.write(dict(state='needs_review', review_reason='journal'))
+                close._write_close_report('needs_review', dict(report, review_reason='journal'))
                 continue
-            report.write(dict(
-                state='needs_review' if issues else 'received', review_reason='declared' if issues else False,
-                journal_reconciliation=json.dumps(reconciliation, indent=2, ensure_ascii=False),
+            close._write_close_report('needs_review' if issues else 'received', dict(
+                report, reconciliation=reconciliation, review_reason='declared' if issues else False,
             ))
-            if close:
-                members = Header.search(domain & fields.Domain('shift_serial', '=', close.shift_serial)
-                                        & fields.Domain('entry_serial', '<=', cutoff) & fields.Domain('handover_id', '=', False)
-                                        & fields.Domain('entry_type', '!=', 'handover'))
-                members._acknowledge(close)
+            members = self.search(before & fields.Domain('shift_serial', '=', close.shift_serial)
+                                  & fields.Domain('handover_id', '=', False)
+                                  & fields.Domain('entry_type', '!=', 'handover'))
+            members._acknowledge(close)
 
-    def _compare_journal_counts(self, body, close):
+    def _compare_journal_counts(self, body):
         self.ensure_one()
         declarations = body['declarations']
         if not isinstance(declarations, dict):
@@ -333,12 +290,12 @@ class CashierCloseReport(models.Model):
         relays = {account.reference for account in accounts if account.account_type == 'treasury'}
         if set(declarations) - set(wallets):
             raise ValueError
-        balances = accounts._posted_balances(self.store_id, body['cutoff'], self.replica_id)
+        balances = accounts._posted_balances(self.store_id, self.cutoff_entry_serial, self.mirror_replica_id)
         required = {ref for ref, account in wallets.items() if balances[account] or ref in declarations}
         results, issues = {}, bool(body['branch_issues'])
         expected_transfers = defaultdict(Decimal)
         posted_transfers = defaultdict(Decimal)
-        pairs = close.line_ids.filtered(lambda line: line.line_type == 'transfer').grouped('pair_reference')
+        pairs = self.line_ids.filtered(lambda line: line.line_type == 'transfer').grouped('pair_reference')
         for pair in pairs.values():
             outgoing = pair.filtered(lambda line: line.amount < 0)
             incoming = pair - outgoing
@@ -365,4 +322,14 @@ class CashierCloseReport(models.Model):
                                 short=str(max(-difference, 0)) if difference is not None else None,
                                 over=str(max(difference, 0)) if difference is not None else None,
                                 declared_transfers=str(sum(values, Decimal(0))))
-        return results, issues or bool(close and expected_transfers != posted_transfers)
+        return results, issues or expected_transfers != posted_transfers
+
+
+class CashierLine(models.Model):
+    _inherit = 'ab_sales_cashier_line'
+
+    source_reference = fields.Char(string='Journal Line Reference', readonly=True, copy=False, groups='base.group_system')
+    res_id = fields.Integer(string='Branch Record ID', readonly=True, copy=False)
+    db_serial = fields.Integer(string='Branch Database Serial', related='header_id.db_serial', store=True, readonly=True)
+    _branch_record_unique = models.UniqueIndex('(db_serial, res_id) WHERE res_id > 0')
+    _mirror_line_unique = models.Constraint('UNIQUE(header_id, source_reference)', 'Duplicate journal line reference.')

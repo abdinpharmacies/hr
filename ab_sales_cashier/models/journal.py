@@ -9,9 +9,6 @@ from odoo.exceptions import ValidationError
 from odoo.addons.ab_sales.models.sales_metadata import is_sales_metadata_remap
 
 
-_MIRROR_SUMMARY = object()
-
-
 def amount(value):
     try:
         value = Decimal(str(value))
@@ -96,26 +93,6 @@ class Account(models.Model):
         store.ensure_one()
         return fields.Domain('store_ids', '=', False) | fields.Domain('store_ids', 'in', store.ids)
 
-    @api.model
-    def _operation_wallets(self, store, refund=False):
-        Account = self.sudo().with_context(active_test=True)
-        accounts = Account.search(
-            self._store_domain(store)
-            & fields.Domain('account_type', 'in', ('wallet', 'cash'))
-            & fields.Domain('allow_refund' if refund else 'allow_collection', '=', True)
-        )
-        if not accounts:
-            if not Account.search_count([], limit=1):
-                raise ValidationError(
-                    _(
-                        'No active wallets are available on this branch. Configure wallets on Central and run wallet replication.'
-                    )
-                )
-            if refund:
-                raise ValidationError(_('No wallet is available for this store for refunds.'))
-            raise ValidationError(_('No wallet is available for this store for collections.'))
-        return accounts
-
 
 class Header(models.Model):
     _name = 'ab_sales_cashier_header'
@@ -150,10 +127,17 @@ class Header(models.Model):
     handover_id = fields.Many2one('ab_sales_cashier_header', readonly=True, index=True, ondelete='restrict')
     notes = fields.Char()
     line_ids = fields.One2many('ab_sales_cashier_line', 'header_id')
+    close_state = fields.Selection([
+        ('waiting_journal', 'Waiting for Journal'),
+        ('received', 'Received'),
+        ('needs_review', 'Needs Review'),
+    ], string='Close Status', readonly=True, copy=False, index=True)
+    close_report = fields.Json(string='Close Report', readonly=True, copy=False)
     _sales_metadata_protected = frozenset({
         'reference', 'origin_uuid', 'store_id', 'employee_id', 'posted_by', 'entry_serial', 'shift_serial',
         'entry_type', 'state', 'payment_date', 'posted_at', 'sale_id', 'return_id', 'previous_handover_ref',
         'cutoff_entry_serial', 'handover_id', 'notes', 'mirror_replica_id', 'mirror_fingerprint', 'mirror_operator',
+        'close_report', 'close_state',
     })
     _ref_unique = models.Constraint('UNIQUE(reference)', 'Duplicate cashier entry.')
     _serial_unique = models.UniqueIndex('(origin_uuid, store_id, entry_serial) WHERE entry_serial > 0')
@@ -166,19 +150,19 @@ class Header(models.Model):
             raise ValidationError(_('Posted journal entries cannot be changed.'))
         return super().write(vals)
 
-    def _attach_mirrored_summary_detail(self, values, lines):
+    def _write_close_report(self, state, report):
         self.ensure_one()
-        if (not self.env.su or self.entry_type != 'handover' or self.state != 'posted' or self.mirror_replica_id
-                or any(line.line_type != 'handover_total' for line in self.line_ids)):
+        if not self.env.su or self.entry_type != 'handover' or self.state != 'posted' or not self.mirror_replica_id:
             raise ValidationError(_('Posted journal entries cannot be changed.'))
-        # Preserve every historical summary line. Only the verified receiver can
-        # append detail to a matched summary, in the same transaction as the receipt.
-        allowed = self.with_context(_cashier_mirror_summary=_MIRROR_SUMMARY)
-        allowed.env['ab_sales_cashier_line'].create([dict(row, header_id=self.id) for row in lines])
-        return super().write(values)
+        previous = self.close_report
+        if previous and (self.close_state != 'waiting_journal'
+                         or report['fingerprint'] != previous['fingerprint']
+                         or report['payload'] != previous['payload']):
+            raise ValidationError(_('Posted journal entries cannot be changed.'))
+        return super().write({'close_state': state, 'close_report': report})
 
     def _acknowledge(self, handover):
-        # The sole post-publication metadata change; only after Central confirms.
+        # Membership is set after matching a complete close against its journal.
         if any(
             h.handover_id
             or h.store_id != handover.store_id
@@ -212,7 +196,6 @@ class Line(models.Model):
             ('refund', 'Refund'),
             ('variance', 'Variance'),
             ('transfer', 'Transfer'),
-            ('handover_total', 'Handover Total'),
         ],
         required=True,
     )
@@ -233,8 +216,7 @@ class Line(models.Model):
     def create(self, vals_list):
         for vals in vals_list:
             amount(vals.get('amount', 0))
-        matched_summary = self.env.su and self.env.context.get('_cashier_mirror_summary') is _MIRROR_SUMMARY
-        if not matched_summary and self.env['ab_sales_cashier_header'].browse(
+        if self.env['ab_sales_cashier_header'].browse(
             {v['header_id'] for v in vals_list}
         ).filtered(lambda h: h.state == 'posted'):
             raise ValidationError(_('Posted journal entries cannot be changed.'))

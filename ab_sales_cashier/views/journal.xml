@@ -48,47 +48,50 @@
     <record id="ab_sales_cashier_line_action" model="ir.actions.act_window">
         <field name="name">Cashier Journal Lines</field>
         <field name="res_model">ab_sales_cashier_line</field>
-        <field name="domain">[('header_id.state', '=', 'posted'), ('line_type', '!=', 'handover_total')]</field>
+        <field name="domain">[('header_id.state', '=', 'posted')]</field>
         <field name="context">{'group_by': ['store_id', 'account_id']}</field>
         <field name="view_mode">list,form</field>
     </record>
     <menuitem id="ab_sales_cashier_line_menu" name="Cashier Journal Lines" action="ab_sales_cashier_line_action" parent="treasury_root" groups="ab_sales_cashier.group_treasury_finance,base.group_system"/>
     <record id="cashier_close_report_list" model="ir.ui.view">
-        <field name="name">ab_cashier_close_report.list</field>
-        <field name="model">ab_cashier_close_report</field>
+        <field name="name">ab_sales_cashier_header.close_report.list</field>
+        <field name="model">ab_sales_cashier_header</field>
         <field name="arch" type="xml">
-            <list create="0" edit="0" delete="0" decoration-warning="state == 'needs_review'">
-                <field name="create_date"/>
+            <list create="0" edit="0" delete="0" decoration-warning="close_state == 'needs_review'">
+                <field name="payment_date"/>
                 <field name="store_id"/>
                 <field name="reference"/>
-                <field name="state"/>
-                <field name="review_reason"/>
+                <field name="shift_serial"/>
+                <field name="close_state"/>
             </list>
         </field>
     </record>
     <record id="cashier_close_report_form" model="ir.ui.view">
-        <field name="name">ab_cashier_close_report.form</field>
-        <field name="model">ab_cashier_close_report</field>
+        <field name="name">ab_sales_cashier_header.close_report.form</field>
+        <field name="model">ab_sales_cashier_header</field>
         <field name="arch" type="xml">
             <form create="0" edit="0" delete="0">
                 <sheet>
                     <group>
                         <field name="store_id"/>
                         <field name="reference"/>
-                        <field name="state"/>
-                        <field name="review_reason" invisible="not review_reason"/>
-                        <field name="create_date"/>
+                        <field name="shift_serial"/>
+                        <field name="close_state"/>
+                        <field name="payment_date"/>
                     </group>
-                    <field name="journal_reconciliation" invisible="not journal_reconciliation"/>
-                    <field name="payload"/>
+                    <field name="close_report"/>
                 </sheet>
             </form>
         </field>
     </record>
     <record id="cashier_close_report_action" model="ir.actions.act_window">
         <field name="name">Cashier Close Reports</field>
-        <field name="res_model">ab_cashier_close_report</field>
+        <field name="res_model">ab_sales_cashier_header</field>
+        <field name="domain">[('entry_type', '=', 'handover'), ('close_state', '!=', False)]</field>
         <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[Command.clear(),
+            Command.create({'view_mode': 'list', 'view_id': ref('cashier_close_report_list')}),
+            Command.create({'view_mode': 'form', 'view_id': ref('cashier_close_report_form')})]"/>
     </record>
     <menuitem id="cashier_close_report_menu" name="Cashier Close Reports" action="cashier_close_report_action" parent="treasury_root" groups="ab_sales_cashier.group_treasury_finance,base.group_system"/>
     <record id="ab_sales_cashier_header_remap_metadata" model="ir.actions.server">

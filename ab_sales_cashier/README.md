@@ -1,30 +1,14 @@
 # Central cashier journal
 
-Enroll Branch with the existing sales API and handover transport group. This
-module accepts versioned journal detail and close declarations without Queue
-Job on Central. It still accepts the previous close summary protocol during
-rollout.
+Central stores cashier data in **Cashier Accounts**, **Cashier Journal Entries**, and **Cashier Journal Lines**. Branch sends the actual signed journal lines; Central does not create a second monetary entry when it receives a close confirmation.
 
-**Cashier Journal Lines** totals only posted detail, grouped by store and
-account. Legacy handover summary lines remain attached to their original entry
-for audit. They do not contribute to that balance.
-
-**Cashier Close Reports** shows a close as soon as it arrives. Waiting for
-Journal means the source details through the cutoff have
-not all arrived. The reconciliation shows the expected amount, declaration and
-Short/Over per account. Positive difference is over; negative is short. Transfers
-posted by the close affect later balances, not the pre-transfer expectation.
-A known journal gap is never treated as a zero balance.
+- `/ab_sales_cashier/v1/handover/journal` accepts `journal-entry-1` for openings and handovers and `journal-entry-2` for sale payments and return refunds. Payment and refund entries must match the enrolled Branch's pending document and its amount.
+- `/ab_sales_cashier/v1/handover/confirm` accepts `journal-close-1`. If the matching handover entry is not yet present, Central returns **Waiting for Journal** without creating a record. Otherwise it saves the declaration, fingerprint, and reconciliation on that handover header. Identical retries reuse the result; a changed payload with the same reference is rejected.
+- **Cashier Close Reports** lists handover headers. A close remains **Waiting for Journal** until all preceding serials are present. **Needs Review** shows discrepancies without treating a request as a posted transfer. Reconciliation uses the balances before the handover's transfer lines. Positive differences are over, negative differences are short.
+- **Cashier Journal Lines** totals posted movements by store and account. Finance can see only journals in the user's allowed companies. The transport API continues to authorize the enrolled replica and its store before processing journal records.
 
 ## Branch record identity and extra fields
 
-Journals and their detail lines carry the actual Branch `res_id`. Central
-supplies `db_serial` from the authenticated replica and links detail lines to
-the Central header. Existing journal and line UUIDs remain the retry
-references. Older payloads without source IDs still work; Central does not
-guess their Branch IDs.
+Journals and their lines retain their Branch `res_id` when provided. Central sets `db_serial` from the authenticated replica. The journal and line UUIDs remain the retry references. Administrators can use **Remap Sales Metadata** to apply eligible reporting metadata; monetary amounts, identities, and close reconciliation cannot be remapped.
 
-Central retains unmapped header and line keys in `json_metadata`. In
-**Cashier Journal Entries** or **Cashier Journal Lines**, administrators can use
-**Remap Sales Metadata** to apply eligible same-name reporting fields.
-Posted amounts, accounts, identity and x2many fields are not remapped.
+See [Central cashier cutover](HANDOVER.md) for rollout and verification.
