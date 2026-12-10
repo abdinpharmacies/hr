@@ -5,7 +5,7 @@
 Current changes before commit:
 
 - Check for optional Central Branch-password issuances after ordinary user replication; unavailable features and absent records leave local passwords alone.
-- Use the existing API key for all-branches submissions and apply each reset once per Branch. Verify the local password without rewriting a match; a later user change is retained.
+- Use the existing API key and recheck submitted passwords on newer Central user timestamps only when reset is enabled. Support existing administrator and low-ID accounts without changing built-in user replication. Preserve receipts and retry interrupted checks.
 
 Files changed:
 
