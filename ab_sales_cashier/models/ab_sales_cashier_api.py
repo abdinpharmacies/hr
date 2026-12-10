@@ -502,8 +502,9 @@ class AbSalesCashierApi(models.TransientModel):
             store_id=store_id,
             require_connection=False,
         )
+        self._wallet_session(store, session_token, document_type="return")
         sale_payload = self._pending_sales_source_odoo(store=store, limit=limit)
-        return_payload = self._pending_returns_source_odoo(store=store, limit=limit) if self._has_cashier_access() else []
+        return_payload = self._pending_returns_source_odoo(store=store, limit=limit)
         payload = sale_payload + return_payload
         payload.sort(key=self._payload_sort_datetime, reverse=True)
         payload = payload[:limit]
@@ -528,7 +529,7 @@ class AbSalesCashierApi(models.TransientModel):
         )
         document_type = self._normalize_document_type(document_type)
         if document_type == "return":
-            self._require_cashier_access()
+            self._wallet_session(store, session_token, document_type="return")
             return_header = self._get_cashier_return_header(store=store, return_id=invoice_id, pending_only=False)
             if not return_header:
                 raise UserError(_("Return document not found."))
@@ -556,7 +557,7 @@ class AbSalesCashierApi(models.TransientModel):
             require_connection=False,
         )
         if document_type == "return":
-            self._require_cashier_access()
+            self._wallet_session(store, session_token, document_type="return")
             return_header = self._get_cashier_return_header(store=store, return_id=invoice_id)
             if not return_header:
                 raise UserError(_("Return document not found."))

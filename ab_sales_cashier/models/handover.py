@@ -7,10 +7,10 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 class HandoverAPI(models.TransientModel):
     _inherit = 'ab_sales_cashier_api'
 
-    def _wallet_session(self, store, token, *, sale_payment=False):
+    def _wallet_session(self, store, token, *, document_type=None):
         if not token or 'ab_employee_access_sales_pos_api' not in self.env:
             raise AccessError(_('Sign in to the cashier for this store.'))
-        if sale_payment:
+        if document_type in ('sale', 'return'):
             self._require_cashier_entry_access()
         else:
             self._require_cashier_access()
@@ -71,7 +71,7 @@ class HandoverAPI(models.TransientModel):
         self._require_cashier_entry_access()
         document_type = self._normalize_document_type(document_type) if document_type != 'handover' else document_type
         store = self._coerce_store(store_id=store_id, required=True)
-        self._wallet_session(store, session_token, sale_payment=document_type == 'sale')
+        self._wallet_session(store, session_token, document_type=document_type)
         if document_type == 'handover':
             return {}
         result = {}
@@ -104,8 +104,6 @@ class HandoverAPI(models.TransientModel):
     ):
         self._require_cashier_entry_access()
         document_type = self._normalize_document_type(document_type)
-        if document_type == 'return':
-            self._require_cashier_access()
         invoice_id = self._safe_int(invoice_id)
         if invoice_id <= 0:
             raise UserError(_('Invalid invoice id.'))
