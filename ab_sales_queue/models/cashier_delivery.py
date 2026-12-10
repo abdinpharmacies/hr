@@ -9,29 +9,17 @@ from odoo.addons.ab_sales_cashier.models.journal import amount
 from odoo.addons.queue_job.exception import RetryableJobError
 
 
-class CashierCursor(models.Model):
-    _inherit = 'ab_cashier_handover_cursor'
-
-    def _post(self, entry, user_id):
-        # This pins the local configuration, not a network request.
-        destination = self.store_id.sudo().sales_stock_destination or self._delivery_destination()
-        entry.sudo().write({'sales_queue_destination': destination})
-        result = super()._post(entry, user_id)
-        if entry.entry_type in ('opening', 'handover'):
-            entry._queue_cashier_delivery()
-        return result
-
-
 class CashierEntry(models.Model):
     _inherit = 'ab_sales_cashier_header'
 
     sales_queue_destination = fields.Char(string='Journal Delivery Destination', readonly=True, copy=False,
                                           groups='base.group_system')
-    def _settle(self, sale, return_header=False):
-        entry_id, created = super()._settle(sale, return_header)
-        if created:
-            self.browse(entry_id)._queue_cashier_delivery()
-        return entry_id, created
+
+    def _post_drawer_entry(self, drawer, user_id):
+        destination = self.store_id.sudo().sales_stock_destination or self.env['ab_sales_inventory']._offline_destination()
+        self.sudo().write({'sales_queue_destination': destination})
+        super()._post_drawer_entry(drawer, user_id)
+        self._queue_cashier_delivery()
 
     def _transport_metadata_fields(self):
         return super()._transport_metadata_fields() | {'sales_queue_destination'}
@@ -64,7 +52,6 @@ class CashierEntry(models.Model):
                      amount=str(amount(line.amount)), pair=line.pair_reference or False, notes=line.notes or False,
                      json_metadata=line._sales_queue_line_metadata())
                 for index, line in enumerate(self.line_ids.sorted(lambda line: (line.sequence, line.id)), start=1)
-                if line.line_type != 'handover_total'
             ],
         }
         if current:
@@ -93,11 +80,15 @@ class CashierEntry(models.Model):
             'declarations': close['declarations'], 'branch_issues': close.get('issues', []),
         }
 
-    def _send_queued_cashier(self, kind):
-        # Retire pre-cutover jobs rather than reviving their old payloads.
-        return
-
     def _run_cashier_delivery(self):
+        self = self.exists()
+        if not self:
+            return
+        if job_uuid := self.env.context.get('job_uuid'):
+            job = self.env['queue.job'].sudo().search(fields.Domain('uuid', '=', job_uuid), limit=1)
+            if job and job.identity_key != f'cashier-record/{self.reference}':
+                # A reset may reuse a record ID, but never an already queued reference.
+                return
         try:
             state = self._deliver_cashier_record()
         except LockError as exc:
@@ -118,8 +109,7 @@ class CashierEntry(models.Model):
             replica = inventory._offline_replica()
             if not inventory._offline_enabled() or not replica.active or store not in replica.allowed_sales_store_ids:
                 raise ValidationError(_('Cashier delivery is pinned to another Central destination.'))
-            cursor = self.env['ab_cashier_handover_cursor']._for_store(store)
-            destination = cursor._delivery_destination() if cursor else inventory._offline_destination()
+            destination = inventory._offline_destination()
             known = {value for value in (self.sales_queue_destination, store.sudo().sales_stock_destination) if value}
             if not known or known - {destination}:
                 raise ValidationError(_('Cashier delivery is pinned to another Central destination.'))
