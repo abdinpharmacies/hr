@@ -2322,3 +2322,23 @@ msgstr "أُغلقت الوردية في الفرع"
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
 msgid "This close needs review."
 msgstr "يتطلب هذا الإغلاق مراجعة."
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__sync_state
+msgid "Sync State"
+msgstr "حالة المزامنة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__sync_state__queued
+msgid "Queued"
+msgstr "في قائمة الانتظار"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__sync_state__received
+msgid "Synced"
+msgstr "تمت المزامنة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__sync_state__attention
+msgid "Needs attention"
+msgstr "يحتاج إلى مراجعة"

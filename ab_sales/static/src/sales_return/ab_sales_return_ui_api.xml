@@ -101,9 +101,10 @@
                                                 <td t-if="editable">
                                                     <select class="form-select form-select-sm"
                                                             aria-label="Returned Batch"
-                                                            t-att-value="line.return_batch_id || (line.return_batches.length === 1 ? line.return_batches[0].id : '')"
+                                                            t-att-value="line.return_batch_id || (!line.unfulfilled &amp;&amp; line.return_batches.length === 1 ? line.return_batches[0].id : '')"
                                                             t-on-change="(ev) => this.onReturnBatchChange(line.id, ev)">
-                                                        <option value="">Select a batch</option>
+                                                        <option t-if="line.unfulfilled" value="">Not handed over</option>
+                                                        <option t-else="" value="">Select a batch</option>
                                                         <option t-foreach="line.return_batches" t-as="batch" t-key="batch.id"
                                                                 t-att-value="batch.id">
                                                             <t t-esc="batch.reference"/>

@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="ab_sales.ShortageReconciliationTag">
-        <button t-if="state.allowed" type="button" class="btn ab_pos_stock_button" aria-haspopup="dialog"
+        <button t-if="visible" type="button" class="btn ab_pos_stock_button" aria-haspopup="dialog"
                 t-on-pointerdown.stop="() => {}" t-on-click.stop="open">
             <i class="fa fa-history" aria-hidden="true"/><span>Sold Without Stock</span>
+            <span t-if="state.count !== null" class="ab_pos_stock_count" t-esc="state.count"/>
+            <span t-else="" class="ab_pos_stock_count" t-att-title="unavailableCount"
+                  t-att-aria-label="unavailableCount">—</span>
         </button>
     </t>
     <t t-name="ab_sales.ShortageReconciliationDialog">
@@ -18,7 +21,10 @@
                     <button type="submit" class="btn btn-sm btn-secondary" t-att-disabled="busy">Search</button>
                 </form>
             </div>
-            <p class="text-muted mb-3">Reconcile a bill when the missing stock arrives. Its payment status stays the same.</p>
+            <t t-if="!state.loading &amp;&amp; (!state.error || state.failedBill)">
+                <p t-if="state.canReconcile" class="text-muted mb-3">Reconcile a bill when the missing stock arrives. Its payment status stays the same.</p>
+                <p t-else="" class="text-muted mb-3">Stock reconciliation is not enabled for this store. You can view bills awaiting stock.</p>
+            </t>
             <div t-if="state.loading" class="py-4 text-center text-muted" role="status">
                 <i class="fa fa-spinner fa-spin me-2" aria-hidden="true"/>Loading bills…
             </div>
@@ -37,7 +43,7 @@
                         <small t-if="bill.date" class="text-muted" t-esc="billDate(bill)"/>
                         <span t-if="bill.status === 'saved'" class="badge text-bg-success">Paid</span>
                         <span t-else="" class="badge text-bg-secondary">Pending Payment</span>
-                        <button type="button" class="btn btn-sm btn-primary ms-auto" t-att-disabled="busy"
+                        <button t-if="state.canReconcile &amp;&amp; bill.can_reconcile" type="button" class="btn btn-sm btn-primary ms-auto" t-att-disabled="busy"
                                 t-on-click="() => this.reconcile(bill)">
                             <i t-if="state.reconciling === bill.id" class="fa fa-spinner fa-spin me-1" aria-hidden="true"/>
                             <span>Reconcile bill</span>

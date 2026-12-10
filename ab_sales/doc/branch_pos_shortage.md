@@ -8,10 +8,14 @@ Drawer handover, refunds, receiving and inventory access are separate.
 An administrator enables **Reconcile Shortage Stock** on the intended role
 under **Employee Access → Roles**. It is off on all roles by default. An
 employee whose role has it enabled can open **Sold Without Stock** in the
-PIN-authenticated POS for a Branch-owned store, even with no draft open.
-Search by bill number, product name or code to see the quantity still needed
-in the sale unit. Use **Reconcile bill** once all missing stock is available.
-The old bill-form action does not authorize reconciliation.
+PIN-authenticated POS for their active store, even without an open draft.
+The panel shows a count of all bills awaiting stock, including those that
+cannot be reconciled yet. It stays available at zero; a missing count is not
+shown as zero. Search by bill number, product name or code to see the quantity
+still needed in the sale unit. Use **Reconcile bill** once the missing stock has been saved
+on Branch. The old bill-form action does not authorize posting. No Central
+connection or per-store activation is required to reconcile against verified
+Branch saved stock.
 
 Reconciliation considers only available, unexpired quantities backed by
 saved entries in that store's Branch ledger, with verified batch mappings
@@ -20,7 +24,9 @@ still needs. Insufficient stock leaves the bill and stock unchanged. Central
 is not queried to authorize the employee or allocate stock. The existing
 queue dispatches the result after Branch commits it.
 
-Central-managed stores cannot use this action even if Branch has saved
-movements for them. A supported stock-ownership cutover is a separate
-administrative process; it must not be used to bypass unresolved bills or
-to make a verification pass.
+Branch queues the full bill when submitted even without a stock deduction.
+The shortage is independent of the bill's delivery state. Reconciliation
+appends the missing saved quantity and queues only those new movements,
+without resending the invoice or changing payment. A legacy bill
+without verified posting data is not admitted to the new reconciliation or
+sync queue automatically.

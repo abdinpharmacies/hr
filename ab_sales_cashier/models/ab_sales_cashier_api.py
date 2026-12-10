@@ -313,7 +313,7 @@ class AbSalesCashierApi(models.TransientModel):
         customer_name, customer_phone = self._sale_customer_from_odoo_header(header)
         total_price = self._safe_float(getattr(header, "total_price", 0.0), 0.0)
         total_net_amount = self._safe_float(getattr(header, "total_net_amount", 0.0) or total_price, 0.0)
-        totals = header.sudo().sync_json['totals']
+        totals = header._posted_sale_totals()
         total_price = totals['total_bill']
         total_amount = total_net_amount = totals['total_bill_net']
         promo_discount_amount = self._safe_float(getattr(header, "promo_discount_amount", 0.0), 0.0)
@@ -366,7 +366,7 @@ class AbSalesCashierApi(models.TransientModel):
                     or source_header.customer_phone
                     or ""
             )
-        total_amount = return_header.sudo().sync_json['events'][0]['payload']['amount']
+        total_amount = return_header._posted_sync_amount()
         invoice_number = return_header.origin_header_id
         return {
             "id": int(return_header.id),

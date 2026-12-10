@@ -11,16 +11,27 @@ Cashier modules can load without `queue_job`; Central does not install this addo
 3. After `queue_job` is ready, add it to the existing `server_wide_modules`
    setting, keep Odoo HTTP workers enabled, and install `ab_sales_queue`.
    Use the Queue Job runner's existing channel configuration (default `root`).
-4. From the active Branch replica, use **Sync Sales Reports** to rebuild jobs
-   from committed bills, returns, purchase approvals, and cashier journals.
-   Run this once at cutover and again if queue records are lost. It does not
-   submit or post a new business transaction. Do not run the legacy periodic
-   sales delivery cron as a second normal worker.
+4. On an upgraded Branch, activate the existing **Deliver branch sales reports**
+   scheduled action and set it to **1 hour**. Its initial XML record is marked
+   `noupdate`, so an upgrade will not change an existing schedule. Queue jobs
+   take priority; the hourly pass delivers due committed events directly even
+   if the job runner is unavailable.
+5. Use **Sync Pending Records** on the current Branch Replica form as a
+   system administrator. It invokes the same delivery methods directly, even
+   if the queue runner is down. Correct permanent failures before retrying.
+   Retained pre-cutover records are not automatically replayed.
 
-Stock workers keep each store's original replay order and tokens. A cashier
-payment/refund waits for its stock-side settlement receipt on Central. Close
-reports travel independently; Central can acknowledge them before their full
-journals arrive. On Central, inspect **Cashier Close Reports** to distinguish
+Sales, returns, saved sales/return movements, and posted cashier journals
+use the same `sync_state` vocabulary. Workers read committed records rather
+than saved payload copies. Inventory uses the original Branch movement ID as
+`res_id` with the authenticated `db_serial`. Purchase and transfer approvals
+remain on their current delivery paths.
+
+A cashier payment/refund waits for its Central sale or return, not for a
+stock-side settlement event. For a handover, the worker sends its journal and
+close report using their original identities and marks the header received
+only after both are acknowledged. Close review remains a business outcome.
+On Central, inspect **Cashier Close Reports** to distinguish
 transport acknowledgement from reconciliation or review.
 
 Backfill keeps the original entry, line, document, and close references.

@@ -61,6 +61,7 @@ class Cursor(models.Model):
                 posted_at=fields.Datetime.now(),
             )
         )
+        entry.sudo()._write_transport_metadata({'sync_state': 'queued'})
 
 
 class JournalSettlement(models.Model):
@@ -115,7 +116,7 @@ class JournalSettlement(models.Model):
             if value <= 0 or row['wallet_id'] in values:
                 raise ValidationError(_('Invalid wallet allocation.'))
             values[row['wallet_id']] = value
-        due = amount(document.sudo().sync_json['events'][0]['payload']['amount'])
+        due = amount(document._posted_sync_amount())
         if sum(values.values()) != due:
             raise ValidationError(_('Wallet amounts must equal the bill total.'))
         h = cursor._entry(
@@ -137,15 +138,6 @@ class JournalSettlement(models.Model):
         else:
             document._sales_stock_settled()
         return h.id, True
-
-
-class Sale(models.Model):
-    _inherit = 'ab_sales_header'
-
-    def action_cancel_sales_stock(self):
-        if self.env['ab_sales_cashier_header'].sudo().search_count([('sale_id', 'in', self.ids)], limit=1):
-            raise ValidationError(_('A collected invoice cannot be cancelled. Use the return workflow.'))
-        return super().action_cancel_sales_stock()
 
 
 class Wizard(models.Model):

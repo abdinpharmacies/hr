@@ -19,7 +19,7 @@
     </t>
     <t t-name="ab_transfer.PosPendingStock" t-inherit="ab_sales.PosAction" t-inherit-mode="extension">
         <xpath expr="//PurchaseReceiptTag" position="replace">
-            <t t-if="stockSession.permissions.allow_purchase_receipt_screen || stockSession.permissions.allow_transfer_screen">
+            <t t-if="matchingStockDraft &amp;&amp; (stockSession.permissions.allow_purchase_receipt_screen || stockSession.permissions.allow_transfer_screen)">
                 <t t-component="env.services.ab_transfer_pending_badge"
                    t-key="'pending-stock:' + stockSession.token + ':' + stockSession.store.id"
                    storeId="stockSession.store.id" sessionToken="stockSession.token"

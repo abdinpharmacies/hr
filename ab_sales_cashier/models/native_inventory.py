@@ -31,16 +31,10 @@ class NativeCashier(models.TransientModel):
             & self._settleable_sales_domain(), order='id desc', limit=int(limit))
 
     def _settleable_sales_domain(self):
-        sync_domain = fields.Domain('sync_state', 'in', ['received', 'waiting_stock']) | fields.Domain(
-            'sales_offline_waiting', '=', True) | self._local_stock_pending_domain()
-        return fields.Domain('status', '=', 'pending') & sync_domain
-
-    def _local_stock_pending_domain(self):
-        return fields.Domain('sync_state', '=', 'queued') & fields.Domain('sales_outbox_sequence', '>', 0)
+        return fields.Domain('status', '=', 'pending') & fields.Domain('posted_at', '!=', False)
 
     def _settleable_returns_domain(self):
-        return fields.Domain('status', '=', 'pending') & (
-            fields.Domain('sync_state', '=', 'received') | self._local_stock_pending_domain())
+        return fields.Domain('status', '=', 'pending') & fields.Domain('posted_at', '!=', False)
 
     @api.model
     def _pending_sales_source_odoo(self, store, limit):

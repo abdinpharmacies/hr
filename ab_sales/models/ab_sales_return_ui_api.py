@@ -63,7 +63,7 @@ class AbSalesReturnUiApi(models.TransientModel):
         return options
 
     @api.model
-    def _serialize_line(self, line, batches=()):
+    def _serialize_line(self, line, batches=(), outstanding=None):
         return {
             "id": line.id,
             "product_name": line.product_id.display_name or "",
@@ -80,6 +80,7 @@ class AbSalesReturnUiApi(models.TransientModel):
             "sold_without_balance": bool(line.itm_nexist),
             "return_batch_id": line.sales_return_source_id.id or False,
             "return_batches": list(batches),
+            "unfulfilled": bool(outstanding),
         }
 
     @api.model
@@ -87,6 +88,7 @@ class AbSalesReturnUiApi(models.TransientModel):
         header.ensure_one()
         editable = header.status == "prepending"
         batches = header._sales_return_batch_options() if editable else {}
+        outstanding = (header._origin_sale().sudo().without_stock_json or {}) if editable else {}
         return {
             "id": header.id,
             "store_id": header.store_id.id if header.store_id else False,
@@ -108,7 +110,8 @@ class AbSalesReturnUiApi(models.TransientModel):
             "can_clear": editable,
             "can_total_return": editable,
             "can_set_pending": header.status == "prepending",
-            "lines": [self._serialize_line(line, batches.get(line.sale_line_id, ())) for line in header.line_ids],
+            "lines": [self._serialize_line(line, batches.get(line.sale_line_id, ()), outstanding.get(str(line.sale_line_id)))
+                      for line in header.line_ids],
         }
 
     @api.model

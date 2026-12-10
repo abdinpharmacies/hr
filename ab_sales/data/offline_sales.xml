@@ -5,6 +5,6 @@
         <field name="state">code</field>
         <field name="code">model._cron_offline_sales()</field>
         <field name="interval_number">1</field>
-        <field name="interval_type">minutes</field>
+        <field name="interval_type">hours</field>
     </record>
 </odoo>

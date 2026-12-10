@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
+from odoo.addons.ab_sales.models.offline_sales import SYNC_STATES
 
 
 def amount(value):
@@ -136,6 +137,7 @@ class Header(models.Model):
     handover_id = fields.Many2one('ab_sales_cashier_header', readonly=True, index=True, ondelete='restrict')
     notes = fields.Char()
     line_ids = fields.One2many('ab_sales_cashier_line', 'header_id')
+    sync_state = fields.Selection(SYNC_STATES, readonly=True, copy=False, index=True)
     close_report = fields.Json(readonly=True, copy=False)
     delivery_state = fields.Selection(
         [('pending', 'Pending Delivery'), ('received', 'Received'), ('needs_review', 'Needs Review')],
@@ -147,8 +149,12 @@ class Header(models.Model):
     _refund_unique = models.UniqueIndex("(return_id) WHERE entry_type = 'refund'")
     _shift_unique = models.UniqueIndex("(origin_uuid, store_id, shift_serial) WHERE entry_type = 'handover'")
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        return super().create([dict(vals, sync_state=False) for vals in vals_list])
+
     def write(self, vals):
-        if self.filtered(lambda h: h.state == 'posted'):
+        if 'sync_state' in vals or self.filtered(lambda h: h.state == 'posted'):
             raise ValidationError(_('Posted journal entries cannot be changed.'))
         return super().write(vals)
 
@@ -172,7 +178,7 @@ class Header(models.Model):
             return self._write_transport_metadata({'delivery_state': state})
 
     def _transport_metadata_fields(self):
-        return {'delivery_state'}
+        return {'delivery_state', 'sync_state'}
 
     def _write_transport_metadata(self, vals):
         if not self.env.su or set(vals) - self._transport_metadata_fields() or any(h.state != 'posted' for h in self):

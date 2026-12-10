@@ -904,6 +904,7 @@ class AbSalesPosAction extends Component {
 
         this.state = useState({
             bills: [],
+            shortageRevision: 0,
             draftLimit: 10,
             draftSlotBranches: {},
             draftCacheReady: false,
@@ -2599,8 +2600,9 @@ class AbSalesPosAction extends Component {
     }
 
     _notifySubmissionError(message, title, type = "danger") {
-        this.notification.add(message || _t("Submit failed"), {
-            title: title || _t("Submit failed"),
+        const fallback = _t("Submit failed");
+        this.notification.add(typeof message === "string" && message.trim() ? message : fallback, {
+            title: title || fallback,
             type,
             sticky: true,
         });
@@ -4529,17 +4531,11 @@ class AbSalesPosAction extends Component {
     }
 
     _getRpcErrorMessage(err) {
-        if (!err) {
-            return "Submit failed.";
-        }
-        const data = err.data || err?.response?.data || {};
-        const rpcArgs = data?.["arguments"];
-        return (
-            (Array.isArray(rpcArgs) && rpcArgs[0]) ||
-            data?.message ||
-            err.message ||
-            "Submit failed."
-        );
+        const data = err?.data || err?.response?.data;
+        const firstArg = Array.isArray(data?.arguments) ? data.arguments[0] : null;
+        return [firstArg, data?.message, err?.message].find(
+            (value) => typeof value === "string" && value.trim()
+        ) || _t("Submit failed");
     }
 
     productLabel(product) {
@@ -4831,7 +4827,8 @@ class AbSalesPosAction extends Component {
             const result = await this.orm.call("ab_sales_pos_api", "pos_submit", [], payload);
             this._applySubmissionState(bill, result || {});
             if (["pending", "saved"].includes(bill.submission_status)) {
-                if (result?.stock_sync_state === "waiting_stock") {
+                if (result?.stock_outstanding) {
+                    this.state.shortageRevision++;
                     this.notification.add(_t("Bill submitted with a stock shortage. Cashier can collect payment."),
                         {type: "warning"});
                 } else if (result?.stock_sync_state === "attention") {

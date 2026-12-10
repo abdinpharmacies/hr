@@ -4455,6 +4455,7 @@ msgstr "مخزون المبيعات غير مهيأ لهذا الفرع."
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__sync_state__attention
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_outbox_mixin__sync_state__attention
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_header__sync_state__attention
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_inventory__sync_state__attention
 msgid "Needs attention"
 msgstr "يتطلب المراجعة"
 
@@ -6752,3 +6753,103 @@ msgstr "تمت تسوية مخزون الفاتورة رقم %s."
 #: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
 msgid "Unverified"
 msgstr "غير مؤكدة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "Stock reconciliation is not enabled for this store. You can view bills awaiting stock."
+msgstr "تسوية المخزون غير مفعّلة لهذا الفرع. يمكنك عرض الفواتير بانتظار المخزون."
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__without_stock_json
+msgid "Outstanding Stock"
+msgstr "المخزون المطلوب للتسوية"
+
+#. module: ab_sales
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__sync_state__received
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_outbox_mixin__sync_state__received
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_header__sync_state__received
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_inventory__sync_state__received
+msgid "Synced"
+msgstr "تمت المزامنة"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/record_sync.py:0
+msgid "Configure the Branch inventory sync cutoff before delivering movements."
+msgstr "اضبط حد بدء مزامنة مخزون الفرع قبل إرسال الحركات."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
+msgid "Not handed over"
+msgstr "لم يُسلَّم للعميل"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Submitted bills cannot be cancelled. Use the return workflow after payment."
+msgstr "لا يمكن إلغاء الفواتير المُرسلة. استخدم إجراء المرتجع بعد الدفع."
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__posted_at
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__posted_at
+msgid "Posted At"
+msgstr "وقت التسجيل"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__posted_gross_amount
+msgid "Posted Gross Amount"
+msgstr "الإجمالي المسجل"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__posted_net_amount
+msgid "Posted Net Amount"
+msgstr "الصافي المسجل"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__posted_refund_amount
+msgid "Posted Refund Amount"
+msgstr "مبلغ المرتجع المسجل"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__posted_unit
+msgid "Posted Unit"
+msgstr "الوحدة المسجلة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__posted_unit_factor
+msgid "Posted Unit Factor"
+msgstr "معامل الوحدة المسجل"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__posted_product_code
+msgid "Posted Product Code"
+msgstr "كود الصنف المسجل"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_inventory__sync_state
+msgid "Sync State"
+msgstr "حالة المزامنة"
+
+#. module: ab_sales
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_inventory__sync_state__queued
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__sync_state__queued
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_header__sync_state__queued
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_outbox_mixin__sync_state__queued
+msgid "Queued"
+msgstr "في قائمة الانتظار"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/offline_inventory.py:0
+#: model:ir.actions.server,name:ab_sales.action_sync_pending_records
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_replica_db_view_form_inherit_sales_excluded_invoices
+msgid "Sync Pending Records"
+msgstr "مزامنة السجلات المعلّقة"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/offline_inventory.py:0
+msgid "Synced now: %(sent)s. Still queued: %(queued)s. Needs attention: %(attention)s."
+msgstr "تمت مزامنته الآن: %(sent)s. في الانتظار: %(queued)s. يحتاج إلى مراجعة: %(attention)s."

@@ -12,13 +12,13 @@
                         <field name="submission_phase" invisible="True"/>
                         <field name="status" widget="statusbar" statusbar_visible="prepending,pending,saved"/>
                         <field name="sync_state" widget="badge" invisible="not sync_state"
-                               decoration-warning="sync_state == 'waiting_stock'"/>
+                               decoration-warning="sync_state == 'attention'"/>
                         <field name="sales_stock_sale" invisible="1"/>
                         <button name="action_open_sales_return"
                                 type="object"
                                 string="Return"
                                 class="btn-danger"
-                                invisible="status != 'saved' or not sales_stock_sale or sync_state == 'waiting_stock'"/>
+                                invisible="status != 'saved' or not sales_stock_sale"/>
                         <button name="action_open_add_products" type="object" string="Add Products"
                                 class="btn-secondary" data-hotkey="f2"
                                 invisible="status in ('saved', 'pending', 'unknown') or submission_phase != 'idle'"/>
@@ -191,7 +191,7 @@
                     <field name="total_net_amount"/>
                     <field name="status" widget="badge" decoration-info="status=='pending'"
                            decoration-warning="status in ('prepending', 'unknown')" decoration-danger="status=='rejected'" decoration-success="status=='saved'"/>
-                    <field name="sync_state" widget="badge" decoration-warning="sync_state == 'waiting_stock'" optional="show"/>
+                    <field name="sync_state" widget="badge" decoration-warning="sync_state == 'attention'" optional="show"/>
                     <field name="description"/>
                     <field name="create_uid" optional="hide"/>
                     <field name="create_date" optional="hide"/>
@@ -215,7 +215,7 @@
                     <field name="customer_phone"/>
                     <field name="status"/>
                     <filter name="waiting_stock" string="Awaiting Stock Reconciliation"
-                            domain="[('sync_state', '=', 'waiting_stock')]"/>
+                            domain="[('without_stock_json', '!=', False)]"/>
                 </search>
             </field>
         </record>

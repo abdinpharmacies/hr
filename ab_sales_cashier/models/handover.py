@@ -78,12 +78,12 @@ class HandoverAPI(models.TransientModel):
         if document_id:
             if document_type == 'return':
                 record = self._journal_refund_header(store, document_id)
-                total = record.sudo().sync_json['events'][0]['payload']['amount']
+                total = record._posted_sync_amount()
             else:
                 record = self._get_cashier_sale_header_from_odoo(store, document_id)
                 if not record:
                     raise ValidationError(_('Invoice not found.'))
-                total = record.sudo().sync_json['totals']['total_bill_net']
+                total = record._posted_sync_amount()
             result['due'] = (store.company_id.currency_id or self.env.company.currency_id).round(total)
         wallets = self.env['ab_sales_cashier_account']._operation_wallets(store, refund=document_type == 'return')
         balances = self._balances(store)
@@ -116,7 +116,8 @@ class HandoverAPI(models.TransientModel):
             raise ValidationError(_('Invoice not found.'))
         journal = self.env['ab_sales_cashier_header'].with_context(
             cashier_allocations=allocations, native_cashier_session_token=session_token)
-        _entry, created = journal._settle(sale, refund)
+        entry_id, created = journal._settle(sale, refund)
+        entry = journal.sudo().browse(entry_id)
         document = refund or sale
         return {
             'status': 'saved' if created else 'already_saved',
@@ -124,6 +125,7 @@ class HandoverAPI(models.TransientModel):
             'request_id': request_id or '',
             'store_id': store.id,
             'document_type': document_type,
-            'collected_amount': document.sudo().sync_json['events'][0]['payload']['amount'],
-            'stock_sync_state': document.sync_state,
+            'collected_amount': document._posted_sync_amount(),
+            'stock_sync_state': entry.sync_state,
+            'stock_outstanding': bool(not refund and sale.without_stock_json),
         }

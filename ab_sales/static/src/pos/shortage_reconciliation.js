@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import { Component, onMounted, onWillDestroy, useState } from "@odoo/owl";
+import { Component, onMounted, onWillDestroy, useEffect, useState } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { deserializeDateTime, formatDateTime } from "@web/core/l10n/dates";
 import { formatFloat } from "@web/core/utils/numbers";
@@ -15,7 +15,7 @@ class ShortageReconciliationDialog extends Component {
     setup() {
         this.state = useState({
             bills: [], cursors: [0], next: false, query: "", filter: "",
-            loading: true, reconciling: null, failedBill: null, error: "",
+            loading: true, reconciling: null, failedBill: null, error: "", canReconcile: false,
         });
         this.notification = useService("notification");
         onMounted(() => this.load());
@@ -41,9 +41,11 @@ class ShortageReconciliationDialog extends Component {
             });
             this.state.bills = result.bills;
             this.state.next = result.next_before;
+            this.state.canReconcile = result.can_reconcile === true;
         } catch (error) {
             this.state.bills = [];
             this.state.next = false;
+            this.state.canReconcile = false;
             this.state.error = error.data?.message || _t("Could not load bills awaiting stock.");
         } finally {
             this.state.loading = false;
@@ -55,7 +57,7 @@ class ShortageReconciliationDialog extends Component {
     }
 
     async reconcile(bill) {
-        if (this.busy) return;
+        if (this.busy || !this.state.canReconcile || !bill.can_reconcile) return;
         this.state.reconciling = bill.id;
         this.state.error = "";
         this.state.failedBill = null;
@@ -77,15 +79,19 @@ class ShortageReconciliationDialog extends Component {
 
 export class ShortageReconciliationTag extends Component {
     static template = "ab_sales.ShortageReconciliationTag";
-    static props = { storeId: Number, storeName: String, sessionToken: String, onReconciled: Function };
+    static props = {
+        storeId: Number, storeName: String, sessionToken: String, onReconciled: Function,
+        permitted: Boolean, revision: Number,
+    };
 
     setup() {
-        this.state = useState({ allowed: false });
+        this.state = useState({ allowed: null, count: null });
+        this.request = 0;
         this.orm = useService("orm");
         this.dialog = useService("dialog");
+        useEffect(() => { this.refreshCount(); }, () => [this.props.revision, this.props.permitted]);
         onMounted(() => {
-            this.refreshAccess();
-            this.timer = setInterval(() => this.refreshAccess(), 60000);
+            this.timer = setInterval(() => this.refreshCount(), 60000);
         });
         onWillDestroy(() => {
             this.destroyed = true;
@@ -100,25 +106,41 @@ export class ShortageReconciliationTag extends Component {
         });
     }
 
-    async refreshAccess() {
-        let allowed = false;
+    get visible() { return this.state.allowed ?? this.props.permitted; }
+    get unavailableCount() { return _t("Could not load bills awaiting stock."); }
+
+    async refreshCount() {
+        const request = ++this.request;
+        let count = null;
+        let allowed = this.state.allowed;
         try {
-            allowed = await this.call("pos_shortage_reconciliation_access");
+            const result = await this.call("pos_shortage_reconciliation_count");
+            if (Number.isSafeInteger(result) && result >= 0) {
+                count = result;
+                allowed = true;
+            } else if (result === null) {
+                allowed = false;
+            }
         } catch {
-            // Hide the action if access cannot be verified.
+            // A Branch connection error is not an empty list or a denial.
         }
-        if (this.destroyed) return;
+        if (this.destroyed || request !== this.request) return;
+        this.state.count = count;
         this.state.allowed = allowed;
-        if (!allowed) this.closeDialog?.();
+        if (allowed === false) this.closeDialog?.();
     }
 
     open() {
-        if (!this.state.allowed || this.closeDialog) return;
+        if (!this.visible || this.closeDialog) return;
+        this.refreshCount();
         this.closeDialog = this.dialog.add(ShortageReconciliationDialog, {
             storeName: this.props.storeName,
             call: (method, args) => this.call(method, args),
             onReconciled: () => {
-                if (!this.destroyed) this.props.onReconciled();
+                if (!this.destroyed) {
+                    this.refreshCount();
+                    this.props.onReconciled();
+                }
             },
         }, { onClose: () => { this.closeDialog = null; } });
     }

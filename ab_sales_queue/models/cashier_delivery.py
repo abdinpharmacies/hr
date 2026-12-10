@@ -3,7 +3,8 @@ from uuid import UUID, uuid5
 import requests
 
 from odoo import SUPERUSER_ID, _, fields, models
-from odoo.exceptions import LockError, ValidationError
+from odoo.exceptions import LockError, UserError, ValidationError
+from odoo.addons.ab_sales.models.record_sync import _record_retryable
 from odoo.addons.ab_sales_cashier.models.journal import amount
 from odoo.addons.queue_job.exception import RetryableJobError
 
@@ -26,14 +27,6 @@ class CashierEntry(models.Model):
 
     sales_queue_destination = fields.Char(string='Journal Delivery Destination', readonly=True, copy=False,
                                           groups='base.group_system')
-    sales_queue_entry_sent = fields.Boolean(string='Journal Delivered', readonly=True, copy=False,
-                                             groups='base.group_system')
-    sales_queue_close_sent = fields.Boolean(string='Close Delivered', readonly=True, copy=False,
-                                             groups='base.group_system')
-
-    sales_queue_payload = fields.Json(string='Journal Delivery Payload', readonly=True, copy=False,
-                                      groups='base.group_system')
-
     def _settle(self, sale, return_header=False):
         entry_id, created = super()._settle(sale, return_header)
         if created:
@@ -41,35 +34,23 @@ class CashierEntry(models.Model):
         return entry_id, created
 
     def _transport_metadata_fields(self):
-        return super()._transport_metadata_fields() | {
-            'sales_queue_destination', 'sales_queue_entry_sent', 'sales_queue_close_sent', 'sales_queue_payload',
-        }
+        return super()._transport_metadata_fields() | {'sales_queue_destination'}
 
     def _queue_cashier_delivery(self):
         for entry in self.with_user(SUPERUSER_ID).with_context({}):
-            if entry.state != 'posted' or not entry.entry_serial:
+            if entry.state != 'posted' or not entry.entry_serial or entry.sync_state != 'queued':
                 continue
-            close_needed = entry.entry_type == 'handover' and entry.close_report and not entry.sales_queue_close_sent
-            if not entry.sales_queue_payload and (close_needed or not entry.sales_queue_entry_sent):
-                snapshots = {'journal': entry._cashier_entry_payload()}
-                if entry.entry_type == 'handover' and entry.close_report:
-                    snapshots['close'] = entry._cashier_close_payload()
-                entry._write_transport_metadata({'sales_queue_payload': snapshots})
-            if close_needed:
-                entry.with_delay(priority=5, max_retries=0, identity_key=f'cashier-close/{entry.reference}') \
-                    ._send_queued_cashier('close')
-            if not entry.sales_queue_entry_sent:
-                entry.with_delay(max_retries=0, identity_key=f'cashier-entry/{entry.reference}') \
-                    ._send_queued_cashier('journal')
+            entry.with_delay(max_retries=0, identity_key=f'cashier-record/{entry.reference}')._run_cashier_delivery()
 
     def _cashier_entry_payload(self):
         self.ensure_one()
         document = self.return_id or self.sale_id
-        event = 'refund' if self.entry_type == 'refund' else 'payment'
-        envelopes = (document.sudo().sync_json or {}).get('events', []) if document else []
-        token = next((e['payload']['token'] for e in envelopes if e['payload']['kind'] == event), False)
-        return {
-            'schema': 'journal-entry-1', 'reference': self.reference, 'entry_type': self.entry_type,
+        current = self.entry_type in ('payment', 'refund')
+        if current and (not document or not document.posted_at):
+            raise ValidationError(_('The bill or refund has not reached Central yet.'))
+        token = document.id if current else False
+        payload = {
+            'schema': 'journal-entry-2' if current else 'journal-entry-1', 'reference': self.reference, 'entry_type': self.entry_type,
             'res_id': self.id, 'json_metadata': self._sales_queue_header_metadata(),
             'entry_serial': self.entry_serial, 'shift_serial': self.shift_serial,
             'employee': self.employee_id.accid or False, 'operator': self.posted_by.login or False,
@@ -86,6 +67,9 @@ class CashierEntry(models.Model):
                 if line.line_type != 'handover_total'
             ],
         }
+        if current:
+            payload['db_serial'] = self.env['ab_sales_inventory']._offline_replica().db_serial
+        return payload
 
     def _sales_queue_header_metadata(self):
         self.ensure_one()
@@ -110,46 +94,64 @@ class CashierEntry(models.Model):
         }
 
     def _send_queued_cashier(self, kind):
-        self.ensure_one()
-        is_close = kind == 'close'
-        flag = 'sales_queue_close_sent' if is_close else 'sales_queue_entry_sent'
-        if self.state != 'posted' or self[flag]:
-            return
-        store = self.store_id
-        inventory = self.env['ab_sales_inventory']
-        cursor = self.env['ab_cashier_handover_cursor']._for_store(store)
-        destination = cursor._delivery_destination() if cursor else inventory._offline_destination()
-        document = self.return_id or self.sale_id
-        saved_destination = (document.sudo().sync_json or {}).get('destination') if document else False
-        known = {value for value in (self.sales_queue_destination, saved_destination, store.sales_stock_destination) if value}
-        if known - {destination}:
-            raise ValidationError(_('Cashier delivery is pinned to another Central destination.'))
-        payload = self.sales_queue_payload[kind]
+        # Retire pre-cutover jobs rather than reviving their old payloads.
+        return
+
+    def _run_cashier_delivery(self):
         try:
-            result = self.env['ab_sales_cashier_api']._send_central_wallet_request(store, 'confirm' if is_close else 'journal', payload)
-        except requests.HTTPError as exc:
-            if exc.response.status_code in (408, 409, 425, 429) or exc.response.status_code >= 500:
-                raise RetryableJobError(_('Central could not accept the cashier entry yet.'), seconds=60) from None
-            raise ValidationError(_('Central refused the cashier entry (HTTP %s).', exc.response.status_code)) from None
-        except requests.exceptions.SSLError:
-            raise ValidationError(_('Central cashier TLS verification failed.')) from None
-        except (requests.Timeout, requests.ConnectionError):
-            raise RetryableJobError(_('Central cashier connection is unavailable.'), seconds=60) from None
-        state = result.get('state')
-        if result.get('reference') != self.reference or result.get('shift_serial') != self.shift_serial:
-            raise ValidationError(_('Central returned an unrelated cashier acknowledgement.'))
-        if not is_close and state == 'waiting_document':
-            raise RetryableJobError(_('The bill or refund has not reached Central yet.'), seconds=60)
-        if state not in (('received', 'needs_review', 'waiting_journal') if is_close else ('received',)):
-            raise ValidationError(_('Central returned an invalid cashier acknowledgement.'))
-        try:
-            self.lock_for_update(allow_referencing=True)
-            self.invalidate_recordset()
-            self._write_transport_metadata({flag: True, 'sales_queue_destination': destination})
-            if is_close:
-                self._record_delivery('needs_review' if state == 'needs_review' else 'received')
+            state = self._deliver_cashier_record()
         except LockError as exc:
             raise RetryableJobError(str(exc), seconds=10) from exc
+        if state == 'retry':
+            raise RetryableJobError(_('Central could not accept the cashier entry yet.'), seconds=60)
+
+    def _deliver_cashier_record(self, *, manual=False):
+        self.ensure_one()
+        self.lock_for_update(allow_referencing=True)
+        self.invalidate_recordset()
+        eligible = ('queued', 'attention') if manual else ('queued',)
+        if self.state != 'posted' or self.sync_state not in eligible:
+            return 'done'
+        store = self.store_id
+        try:
+            inventory = self.env['ab_sales_inventory']
+            replica = inventory._offline_replica()
+            if not inventory._offline_enabled() or not replica.active or store not in replica.allowed_sales_store_ids:
+                raise ValidationError(_('Cashier delivery is pinned to another Central destination.'))
+            cursor = self.env['ab_cashier_handover_cursor']._for_store(store)
+            destination = cursor._delivery_destination() if cursor else inventory._offline_destination()
+            known = {value for value in (self.sales_queue_destination, store.sudo().sales_stock_destination) if value}
+            if not known or known - {destination}:
+                raise ValidationError(_('Cashier delivery is pinned to another Central destination.'))
+            api = self.env['ab_sales_cashier_api']
+            journal = api._send_central_wallet_request(store, 'journal', self._cashier_entry_payload())
+            self._check_cashier_sync_result(journal, ('received', 'waiting_document'))
+            if journal['state'] == 'waiting_document':
+                self._write_transport_metadata({'sync_state': 'queued'})
+                return 'retry'
+            if self.entry_type == 'handover' and self.close_report:
+                result = api._send_central_wallet_request(store, 'confirm', self._cashier_close_payload())
+                self._check_cashier_sync_result(result, ('received', 'needs_review', 'waiting_journal'))
+                # The close may already be durably stored but still awaiting
+                # earlier journal entries. Re-check with its original reference.
+                if result['state'] == 'waiting_journal':
+                    self._write_transport_metadata({'sync_state': 'queued'})
+                    return 'retry'
+                self._record_delivery(result['state'])
+        except (requests.RequestException, UserError) as exc:
+            if _record_retryable(exc):
+                self._write_transport_metadata({'sync_state': 'queued'})
+                return 'retry'
+            self._write_transport_metadata({'sync_state': 'attention'})
+            return 'attention'
+        self._write_transport_metadata({'sync_state': 'received'})
+        return 'done'
+
+    def _check_cashier_sync_result(self, result, states):
+        if result.get('reference') != self.reference or result.get('shift_serial') != self.shift_serial:
+            raise ValidationError(_('Central returned an unrelated cashier acknowledgement.'))
+        if result.get('state') not in states:
+            raise ValidationError(_('Central returned an invalid cashier acknowledgement.'))
 
 
 class CashierLine(models.Model):
@@ -176,7 +178,7 @@ class Store(models.Model):
             return
         entries = self.env['ab_sales_cashier_header'].search(
             fields.Domain('id', '>', after) & fields.Domain('store_id', '=', self.id)
-            & fields.Domain('state', '=', 'posted') & fields.Domain('entry_serial', '>', 0), order='id', limit=100,
+            & fields.Domain('state', '=', 'posted') & fields.Domain('sync_state', '=', 'queued'), order='id', limit=100,
         )
         entries._queue_cashier_delivery()
         if len(entries) == 100:

@@ -25,11 +25,10 @@
         <field name="name">Sales stock cancellation</field>
         <field name="model">ab_sales_header</field>
         <field name="inherit_id" ref="ab_sales_header_view_form"/>
+        <field name="active" eval="False"/>
         <field name="arch" type="xml">
             <xpath expr="//form/header/field[@name='sync_state']" position="after">
-                <button name="action_cancel_sales_stock" type="object" string="Cancel Stock Sale"
-                        groups="base.group_system"
-                        invisible="not sales_stock_sale or status != 'pending' or sync_state not in ('received', 'waiting_stock')"/>
+                <field name="without_stock_json" invisible="True"/>
             </xpath>
         </field>
     </record>

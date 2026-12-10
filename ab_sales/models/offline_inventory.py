@@ -65,10 +65,30 @@ class ReplicaScope(models.Model):
     _inherit = 'ab_replica_db'
 
     def action_sync_sales_reports(self):
+        return self.action_sync_pending_records()
+
+    def action_sync_pending_records(self):
         self.ensure_one()
-        if self != self.env['ab_sales_inventory']._offline_replica():
+        if not self.env.is_system():
+            raise AccessError(_('Only system administrators can manage connections.'))
+        self.check_access('read')
+        if not self.active or self != self.env['ab_sales_inventory']._offline_replica():
             raise AccessError(_('This store is unavailable for native sales.'))
-        return self.env['ab_sales_header'].action_sync_offline_sales()
+        sales = self.env['ab_sales_header']
+        before = sales._record_sync_counts(self.allowed_sales_store_ids)
+        sales.action_sync_offline_sales()
+        counts = sales._record_sync_counts(self.allowed_sales_store_ids)
+        return {
+            'type': 'ir.actions.client', 'tag': 'display_notification',
+            'params': {
+                'title': _('Sync Pending Records'),
+                'message': self.env._('Synced now: %(sent)s. Still queued: %(queued)s. Needs attention: %(attention)s.',
+                                      sent=counts['received'] - before['received'], queued=counts['queued'],
+                                      attention=counts['attention']),
+                'type': 'warning' if counts['attention'] else 'info',
+                'sticky': bool(counts['attention']),
+            },
+        }
 
     def write(self, values):
         affected = bool({'allowed_sales_store_ids', 'active', 'db_serial'} & values.keys())

@@ -6,13 +6,14 @@
                  t-att-style="windowStyle()">
             <div class="o_ab_sales_pos_window_header ab_pos_window_header" t-on-pointerdown="onWindowDragStart">
                 <t t-set="stockSession" t-value="state.abSalesHr?.session"/>
+                <t t-set="matchingStockDraft" t-value="!currentBill?.header?.store_id || currentBill.header.store_id === stockSession?.store?.id"/>
                 <div class="ab_pos_stock_actions" role="group" aria-label="Stock actions"
-                     t-if="stockSession?.state === 'active' &amp;&amp; stockSession.permissions.allow_pos_screen
-                           &amp;&amp; (!currentBill?.header?.store_id || currentBill.header.store_id === stockSession.store.id)">
+                     t-if="stockSession?.state === 'active' &amp;&amp; stockSession.permissions.allow_pos_screen">
                     <ShortageReconciliationTag t-key="'shortage:' + stockSession.store.id + ':' + stockSession.token"
                         storeId="stockSession.store.id" storeName="stockSession.store.name"
-                        sessionToken="stockSession.token" onReconciled.bind="refreshAfterOnlineConfirmation"/>
-                    <PurchaseReceiptTag t-if="showSalesOnlineTags &amp;&amp; currentBill?.header?.store_id"
+                        sessionToken="stockSession.token" permitted="!!stockSession.permissions.allow_reconcile_shortage_stock"
+                        revision="state.shortageRevision" onReconciled.bind="refreshAfterOnlineConfirmation"/>
+                    <PurchaseReceiptTag t-if="matchingStockDraft &amp;&amp; showSalesOnlineTags &amp;&amp; currentBill?.header?.store_id"
                         t-key="'receipt:' + stockSession.store.id + ':' + stockSession.token"
                         storeId="stockSession.store.id" sessionToken="stockSession.token"
                         onReceived.bind="refreshAfterOnlineConfirmation"/>

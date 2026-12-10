@@ -955,7 +955,7 @@ class AbSalesCashierAction extends Component {
                 this.state.newArrivalsCount = this.newInvoiceIds.size;
                 this.clearSelection();
                 this.state.listVersion += 1;
-                if (result.stock_sync_state === "waiting_stock") {
+                if (result.stock_outstanding) {
                     this.notification.add(_t("Payment recorded. This bill still needs stock reconciliation."),
                         {type: "warning"});
                 } else if (result.stock_sync_state === "attention") {

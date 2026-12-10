@@ -80,19 +80,16 @@ shortage checks at submission.
 POS can submit stock shortages with a reason. With no sellable batches it
 uses the product's catalog price. It reserves any verified pieces from the
 selected stock price group and makes no movement for the missing pieces. Cashier can
-collect into an active wallet before reconciliation. Branch keeps the bill
-and payment; they are not sent to Central until all stock can be verified.
+collect into an active wallet before reconciliation. The sale and payment can
+reach Central before all stock is available; saved movements are delivered
+separately. A submitted bill cannot be cancelled. Use the authorized return
+workflow after cashier settlement.
 
-After recording the real stock and batch mapping, open **Sales → Bills**,
-filter by **Awaiting Stock Reconciliation**, and select **Reconcile Stock**.
-An administrator, or a user with **Confirm Stock Shortages** and **Sales
-Stock Operator** access for the store, can do this while Central is online.
-The button allocates the missing stock at the original billed price and
-queues the original bill and, if paid, its payment in order. If the newly
-available stock is priced differently, the bill stays unresolved rather than
-changing the customer's recorded price. Administrators can cancel an unpaid
-shortage bill and release its reservations. Returns on a paid shortage bill
-require stock reconciliation first.
+With verified saved stock, use **POS → Sold Without Stock → Reconcile bill**
+after signing in with an employee PIN and the reconciliation permission. Branch
+appends a new negative saved movement only for the missing pieces. Later
+reconciliation does not change what was paid. Bills with erased reservations
+must be reviewed; do not reconstruct them by replaying the frozen bill.
 
 Upgrade `ab_sales`, `ab_sales_cashier`, and, where installed,
 `ab_sales_models_replication` and `ab_branch_api` together to retire old jobs
@@ -124,26 +121,39 @@ one-time disk enrollment on an empty replica binding. If a disk is replaced,
 reconcile pending documents before requesting an administrator-approved
 rebind. Do not reuse another branch's configuration to bypass that process.
 
-## Branch-owned stock pilot
+## Sales, inventory, and cashier delivery
 
-An activated store sells and receives sales returns against its Branch
-ledger alone: saved movements minus local reservations. A sale, return,
-payment, or refund commits with its delivery event. The existing Sales cron
-replays events in store sequence. A timeout or a rejected event does not let
-later events pass it. Purchase receipts and transfers still require Central;
-the transfer dispatch reconciliation guard remains in effect.
+A submitted invoice or return and all its lines are sent as a document.
+Central does not create stock from those lines. Jobs build the payload from
+committed business records, including the original posted amounts, times,
+and line conversions. No delivery JSON or duplicate synced flag is needed.
 
-Before cutover, pause stock activity for the store, reconcile actual stock
-and every batch on both instances, and clear queued receipts, transfers, and
-Sales operations. On Central, an administrator grants the store to its intended
-replica using `ab_sales_sync_request._grant_local_stock_owner(store, replica)`
-in an Odoo shell. On that Branch, run `store.action_activate_local_sales_stock()`.
-Activation refuses different per-batch balances. It does not import, overwrite,
-or create stock. Do not resume issuing stock on the old owner or activate a
-restored Branch database as a replacement without reconciling the outbox.
+Branch records verified saved movements separately. Each movement is sent
+with the configured `db_serial`, its original Branch `ab_inventory.id` as
+`res_id`, and its signed small-unit quantity. The local `res_id` still points
+to its business line. Central acknowledges the same origin only once. Sales
+and returns use the new path; existing purchases and transfers are not sent
+through the new inventory worker.
 
-Use `store.action_retry_local_stock_sync()` only after diagnosing and fixing an
-event that needs attention. It retries the same event identity, not a new sale.
+Sales, returns, eligible saved inventory rows, and posted cashier records
+use `queued`, `received`, or `attention` for delivery. A draft or pre-cutover
+row without verified posting data is not a queue entry. POS lists shortages
+from `without_stock_json` independently. Returning an unfulfilled quantity
+reduces the shortage but does not create a stock receipt.
+
+Deploy Central Sales and Cashier support first. Before updating Branch,
+archive and verify the legacy delivery columns (sales and return `sync_json`,
+cashier journal/close delivery flags and outbound payload). Preserve
+cashier journal and close records themselves. Do not backfill old records
+by assigning a queued state or use old receipts to reconstruct movements
+that were removed. Odoo module upgrades need not physically drop obsolete
+columns; leave those database columns intact until the archive is verified
+and any physical cleanup is performed as an explicit maintenance step.
+
+Keep **Deliver branch sales reports** active at one hour. A system
+administrator can use **Sync Pending Records** on the current Branch Replica
+form. It sends due records and retries records needing attention without
+reposting Branch stock or payment. See [Sales Queue](../ab_sales_queue/README.md).
 
 **Store Balances** always shows the current Branch store from local
 `ab_inventory`. Other authorized stores read the Central mirror; if Central

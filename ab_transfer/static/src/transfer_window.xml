@@ -18,7 +18,7 @@
     </t>
     <t t-name="ab_transfer.PosTransferWindow" t-inherit="ab_sales.PosAction" t-inherit-mode="extension">
         <xpath expr="//div[hasclass('ab_pos_stock_actions')]" position="inside">
-            <t t-if="stockSession.permissions.allow_transfer_screen">
+            <t t-if="matchingStockDraft &amp;&amp; stockSession.permissions.allow_transfer_screen">
                 <t t-component="env.services.ab_transfer_pos_launcher"
                    t-key="'transfer-pos:' + stockSession.token + ':' + stockSession.store.id"
                    storeId="stockSession.store.id" sessionToken="stockSession.token"
