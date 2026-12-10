@@ -10,7 +10,8 @@ class HandoverAPI(models.TransientModel):
     def _wallet_session(self, store, token, *, document_type=None):
         if not token or 'ab_employee_access_sales_pos_api' not in self.env:
             raise AccessError(_('Sign in to the cashier for this store.'))
-        if document_type in ('sale', 'return'):
+        # In PIN mode, the store-bound session below authorizes the employee's cashier role.
+        if document_type in ('sale', 'return') or self._cashier_requires_pin_login():
             self._require_cashier_entry_access()
         else:
             self._require_cashier_access()

@@ -81,7 +81,8 @@
                     <div>
                         <button class="btn btn-outline-light btn-sm"
                                 type="button"
-                                t-if="state.allowCashierHandover" t-on-click="openCloseCashierDialog">
+                                t-if="state.allowCashierHandover &amp;&amp; (!state.requirePinLogin || state.isAuthenticated)"
+                                t-on-click="openCloseCashierDialog">
                             Close Cashier
                         </button>
                     </div>

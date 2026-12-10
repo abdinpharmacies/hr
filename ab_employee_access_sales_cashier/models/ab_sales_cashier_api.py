@@ -103,8 +103,9 @@ class SalesCashierApi(models.TransientModel):
             employee_id = employee_id or profile.employee_id.id
             employee_access_id = profile.id
             employee_code = profile.employee_id.barcode or profile.employee_id.accid or ""
+        # Callers supply a profile only after validating a cashier PIN session.
         payload.update({
-            "allow_cashier_handover": self._has_cashier_access(),
+            "allow_cashier_handover": bool(session and profile),
             "require_pin_login": True,
             "session_token": session.session_token if session else False,
             "session_id": session.id if session else False,

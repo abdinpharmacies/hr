@@ -1,5 +1,15 @@
 Current changes before commit:
 
+- Expose Close Cashier to internal users with a validated employee Cashier PIN session, without requiring a separate Odoo Cashier group.
+- Keep handover hidden before PIN authentication.
+
+Files changed:
+
+- ab_employee_access_sales_cashier/changelog.d
+- ab_employee_access_sales_cashier/models/ab_sales_cashier_api.py
+
+1dc50e0e | Alhassan Hossny | 2026-10-28 | ab_employee_access_sales_cashier/feat: add optional PIN-authenticated cashier access
+
 - Move employee PIN and session enforcement for cashier operations into an optional bridge module.
 - Keep employee POS and return access available when the cashier module is not installed.
 - Add complete Arabic catalogs for both supported language codes and translate frontend messages.
@@ -22,9 +32,7 @@ Validation:
 - Fresh isolated installation of the cashier bridge passed with the native sales stack.
 - Both Arabic catalogs pass `msgfmt --check-format` with no untranslated entries.
 
-1dc50e0e | Alhassan Hossny | 2026-10-28 | ab_employee_access_sales_cashier/feat: add optional PIN-authenticated cashier access
-
-Current changes before commit:
+905d03c9 | emadco88 | 2026-12-08 | ab_employee_access_sales_cashier/ UPD open the PIN Cashier window to internal users
 
 - Expose the Cashier window to internal Branch users when the PIN bridge is installed.
 - Enforce the active cashier session’s Odoo user and expose handover controls only to previously authorized users.
