@@ -438,3 +438,31 @@ msgstr "إجمالي الكمية"
 #: model:ir.model,name:ab_inventory.model_res_users
 msgid "User"
 msgstr "المستخدم"
+
+#. module: ab_inventory
+#. odoo-python
+#: code:addons/ab_inventory/models/ab_inventory.py:0
+msgid "A Branch stock movement was received with different data."
+msgstr "تم استلام حركة مخزون من الفرع ببيانات مختلفة."
+
+#. module: ab_inventory
+#: model:ir.model.constraint,message:ab_inventory.constraint_ab_inventory_branch_movement_unique
+msgid "A movement with this Branch database serial and movement ID already exists."
+msgstr "توجد بالفعل حركة تحمل الرقم التسلسلي لقاعدة بيانات الفرع ومعرّف الحركة نفسيهما."
+
+#. module: ab_inventory
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__db_serial
+msgid "Branch Database Serial"
+msgstr "الرقم التسلسلي لقاعدة بيانات الفرع"
+
+#. module: ab_inventory
+#. odoo-python
+#: code:addons/ab_inventory/models/ab_inventory.py:0
+msgid "Invalid Branch stock movement reference."
+msgstr "مرجع حركة مخزون الفرع غير صالح."
+
+#. module: ab_inventory
+#. odoo-python
+#: code:addons/ab_inventory/models/ab_inventory.py:0
+msgid "Mirrored Branch stock movements cannot be edited or deleted."
+msgstr "لا يمكن تعديل حركات مخزون الفرع المُزامَنة أو حذفها."

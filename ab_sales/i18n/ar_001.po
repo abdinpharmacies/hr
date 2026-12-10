@@ -5944,12 +5944,16 @@ msgstr "عدد مرات إعادة الإيصال إلى المخزون الرئ
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__db_serial
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__db_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__db_serial
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__db_serial
 msgid "Branch Database Serial"
 msgstr "الرقم التسلسلي لقاعدة بيانات الفرع"
 
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__res_id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__res_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__res_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__res_id
 msgid "Branch Record ID"
 msgstr "معرّف سجل الفرع"
 
@@ -5970,6 +5974,8 @@ msgstr "إعادة تعيين بيانات المبيعات الإضافية"
 #. module: ab_sales
 #: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_header_branch_record_unique
 #: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_line_branch_record_unique
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_return_header_branch_record_unique
+#: model:ir.model.constraint,message:ab_sales.constraint_ab_sales_return_line_branch_record_unique
 msgid "Duplicate branch record."
 msgstr "سجل الفرع مكرر."
 

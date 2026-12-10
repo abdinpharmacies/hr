@@ -6,3 +6,4 @@ from . import receiver
 from . import purchase
 from . import receipt_batches
 from . import local_stock
+from . import record_sync

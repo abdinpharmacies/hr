@@ -2,6 +2,9 @@ from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError, UserError
 
 
+_BRANCH_MOVEMENT_SYNC = object()
+
+
 class AbdinInventory(models.Model):
     _name = 'ab_inventory'
     _description = 'ab_inventory'
@@ -24,6 +27,12 @@ class AbdinInventory(models.Model):
                                  required=True, index=True)
 
     res_id = fields.Integer(index=True, required=True, default=0, readonly=True)
+    db_serial = fields.Integer(string='Branch Database Serial', readonly=True, copy=False)
+
+    _branch_movement_unique = models.UniqueIndex(
+        '(db_serial, res_id) WHERE db_serial > 0',
+        'A movement with this Branch database serial and movement ID already exists.',
+    )
 
     header_ref = fields.Char(index=True, required=True, readonly=True)
 
@@ -80,8 +89,47 @@ class AbdinInventory(models.Model):
     def _get_price_large_unit(self, rec):
         return rec.source_id.convert_price('large') if rec.source_id else 0.0
 
+    @api.model
+    def _mirror_branch_movements(self, db_serial, vals_list):
+        """Store saved movements from an already authenticated and scoped caller."""
+        if not self.env.su or type(db_serial) is not int or not 0 < db_serial < 2**31:
+            raise ValidationError(_('Invalid Branch stock movement reference.'))
+        by_id = {}
+        required = {'res_id', 'model_ref', 'qty', 'store_id', 'source_id'}
+        for vals in vals_list:
+            if (not required <= vals.keys() or vals.keys() - required - {'header_id', 'header_ref'}
+                    or any(type(vals[key]) is not int or not 0 < vals[key] < 2**31
+                           for key in ('res_id', 'store_id', 'source_id'))
+                    or type(vals['qty']) is not int or not -2**31 <= vals['qty'] < 2**31 or vals['qty'] == 0
+                    or vals['res_id'] in by_id):
+                raise ValidationError(_('Invalid Branch stock movement reference.'))
+            by_id[vals['res_id']] = vals
+        if not by_id:
+            return self.browse()
+        existing = self.search(fields.Domain('db_serial', '=', db_serial)
+                               & fields.Domain('res_id', 'in', list(by_id)))
+        for move in existing:
+            vals = by_id[move.res_id]
+            if (move.store_id.id, move.source_id.id, move.model_ref, move.qty) != (
+                    vals['store_id'], vals['source_id'], vals['model_ref'], vals['qty']):
+                raise ValidationError(_('A Branch stock movement was received with different data.'))
+        received_ids = set(existing.mapped('res_id'))
+        pending = [dict(vals, db_serial=db_serial, status='saved',
+                        header_ref=vals.get('header_ref') or f'branch-movement/{db_serial}/{move_id}')
+                   for move_id, vals in by_id.items() if move_id not in received_ids]
+        created = self.with_context(_branch_movement_sync=_BRANCH_MOVEMENT_SYNC).create(pending)
+        local_ids = {move.res_id: move.id for move in existing | created}
+        return self.browse([local_ids[move_id] for move_id in by_id])
+
     @api.model_create_multi
     def create(self, vals_list):
+        default_serial = (self.default_get(['db_serial']).get('db_serial')
+                          if any('db_serial' not in vals for vals in vals_list) else False)
+        for vals in vals_list:
+            serial = vals.get('db_serial', default_serial)
+            if serial and (not self.env.su or self.env.context.get('_branch_movement_sync') is not _BRANCH_MOVEMENT_SYNC
+                           or not vals.get('res_id') or vals.get('status') != 'saved'):
+                raise ValidationError(_('Invalid Branch stock movement reference.'))
         records = self.browse()
         for values in vals_list:
             records |= self._create_one_ab_inventory_abdininventory(values)
@@ -94,27 +142,15 @@ class AbdinInventory(models.Model):
 
         return super(AbdinInventory, self).create(vals)
 
-    # def write(self, vals):
-    #     store_id = vals.get('store_id')
-    #     model_ref = vals.get('model_ref')
-    #     res_id = vals.get('res_id')
-    #     saved_record = self.search(
-    #         [('store_id', '=', store_id), ('model_ref', '=', model_ref), ('res_id', '=', res_id),
-    #          ('status', '=', 'saved')])
-    #     if saved_record:
-    #         raise ValidationError(
-    #             _("A record with this store and references has been saved. You cannot edit the saved inventory record."))
-    #     return super().write(vals)
+    def write(self, vals):
+        if 'db_serial' in vals or any(self.mapped('db_serial')):
+            raise ValidationError(_('Mirrored Branch stock movements cannot be edited or deleted.'))
+        return super().write(vals)
 
-    # def unlink(self):
-    #     store_id = vals.get('store_id')
-    #     model_ref = vals.get('model_ref')
-    #     saved_record = self.search(
-    #         [('store_id', '=', store_id), ('model_ref', '=', model_ref), ('status', '=', 'saved')])
-    #     if saved_record:
-    #         raise ValidationError(
-    #             _("A record with this store and entry reference has been saved. You cannot delete the saved inventory record."))
-    #     return super(AbdinInventory, self).unlink()
+    def unlink(self):
+        if any(self.mapped('db_serial')):
+            raise ValidationError(_('Mirrored Branch stock movements cannot be edited or deleted.'))
+        return super().unlink()
 
     def btn_saved_store(self):
         try:

@@ -7,13 +7,14 @@ from uuid import UUID
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 
+from odoo.addons.ab_sales.models.received_documents import _RECEIVING
 from odoo.addons.ab_sales.models.sales_metadata import sales_metadata
 
 from .journal import amount
 
 
 _JOURNAL_FIELDS = {
-    'schema', 'origin', 'store', 'reference', 'res_id', 'entry_type', 'entry_serial', 'shift_serial',
+    'schema', 'origin', 'store', 'reference', 'res_id', 'db_serial', 'entry_type', 'entry_serial', 'shift_serial',
     'employee', 'operator', 'payment_date', 'posted_at', 'settlement', 'previous', 'cutoff', 'notes', 'lines',
 }
 _JOURNAL_LINE_FIELDS = {'reference', 'res_id', 'account', 'sequence', 'kind', 'amount', 'pair', 'notes'}
@@ -82,7 +83,11 @@ class CashierEntry(models.Model):
     def _receive_journal_entry(self, binding, store, body):
         if not self.env.su or not binding.replica_id.receive_branch_sales:
             raise AccessError('forbidden')
-        if body.get('schema') != 'journal-entry-1':
+        record_sync = body.get('schema') == 'journal-entry-2'
+        if body.get('schema') not in ('journal-entry-1', 'journal-entry-2'):
+            raise ValueError
+        if record_sync and (_integer(body.get('db_serial')) != binding.replica_id.db_serial
+                            or body.get('entry_type') not in ('payment', 'refund') or 'res_id' not in body):
             raise ValueError
         ref = _reference(body['reference'])
         serial, shift = _integer(body['entry_serial']), _integer(body['shift_serial'])
@@ -126,7 +131,15 @@ class CashierEntry(models.Model):
         lines = self._mirrored_line_values(store, kind, body['lines'], require_source_id=bool(source_id))
         sale = refund = False
         if kind in ('payment', 'refund'):
-            doc = self._mirrored_document(binding, store, kind, _reference(body['settlement']))
+            if record_sync:
+                document_kind = 'return' if kind == 'refund' else 'sale'
+                doc = self.env['ab_sales_sync_request']._record_sync_document(
+                    binding.replica_id, store, document_kind, _integer(body['settlement']),
+                )
+                if doc and (doc.receipt_id.snapshot.get('schema') != 'branch-record-1' or doc.status != 'pending'):
+                    raise ValueError
+            else:
+                doc = self._mirrored_document(binding, store, kind, _reference(body['settlement']))
             if not doc:
                 return dict(received, state='waiting_document')
             if sum(amount(row['amount']) for row in lines) != amount(doc.amount) * (-1 if kind == 'refund' else 1):
@@ -153,6 +166,8 @@ class CashierEntry(models.Model):
                 line_ids=[fields.Command.create(row) for row in lines],
             ))
             current.write(dict(state='posted', posted_at=posted))
+        if record_sync:
+            doc.with_context(_sales_receiver=_RECEIVING).write({'status': 'saved'})
         self.env['ab_cashier_close_report']._finish_journal_closes(binding.replica_id, store, current)
         return received
 

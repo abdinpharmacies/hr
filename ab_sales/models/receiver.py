@@ -495,6 +495,8 @@ class SalesReceiver(models.Model):
             if prior.payload_hash != digest or not prior.result:
                 raise _invalid()
             return prior.result
+        if kind == 'cancel':
+            raise _invalid()
         self._validate_local_stock_event(store, replica, event)
         if journal.search_count(domain & fields.Domain('source_reference', '=', key), limit=1):
             raise _invalid()
@@ -506,8 +508,8 @@ class SalesReceiver(models.Model):
                 raise _invalid()
             model = 'ab_sales_return_header' if kind == 'refund' else 'ab_sales_header'
             original = self.env[model].sudo().search([('receipt_id', '=', parent.id), ('store_id', '=', store.id)])
-            if not original or (kind != 'return'
-                                and original['source_document' if kind == 'refund' else 'res_id'] != event['document']):
+            if (not original or parent.snapshot.get('schema') == 'branch-record-1'
+                    or (kind != 'return' and original['source_document' if kind == 'refund' else 'res_id'] != event['document'])):
                 raise _invalid()
         elif event['parent']:
             raise _invalid()

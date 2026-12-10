@@ -121,3 +121,20 @@ Files changed:
 - ab_inventory/models/ab_inventory_process.py
 - ab_inventory/security/ir.model.access.csv
 - ab_inventory/views/ab_inventory_header.xml
+
+
+069d398a | hager yasser | 2026-12-08 | ab_inventory/FEAT: show pending inventory IDs and dates with newest first
+
+Current changes before commit:
+
+- Reserve a unique origin key for each mirrored Branch movement, using the Branch database serial and its inventory movement ID.
+- Reject changes to mirrored movements and reject a retry if the same origin key contains a different quantity, store, batch, or source type.
+- Keep reporting references separate from movement identity. Existing Central movements and pending workflows are unchanged.
+
+Files changed:
+
+- ab_inventory/__manifest__.py
+- ab_inventory/changelog.d
+- ab_inventory/i18n/ar.po
+- ab_inventory/i18n/ar_001.po
+- ab_inventory/models/ab_inventory.py

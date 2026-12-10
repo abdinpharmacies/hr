@@ -28,25 +28,22 @@ Retries return the stored result. Cashier events update received-document
 status without posting stock or replacing an actual cashier/accounting
 journal. The separate transfer addon still needs its own integration.
 
-In Central-owned stores, a sale can use the catalog price against the
-highest-priced sellable batch when the catalog price is strictly higher.
-Central validates this against the store's saved stock and catalog, keeps
-the billed price on the invoice, and posts the selected batch movement.
-Deploy the updated Central receiver before enabling catalog-price sales on Branch.
+## Independent document, inventory and cashier delivery
 
-## Branch-owned stock pilot
+The `sync_branch_document` endpoint accepts a committed sales or return
+header and all its lines, even with zero inventory movements. It does not
+create stock. A return waits until the original invoice is settled by an
+authorized cashier journal. The new path does not accept cancellations.
 
-For a cutover, reconcile the Branch and Central balances batch by batch and
-pause stock activity while changing authority. An administrator uses
-`ab_sales_sync_request._grant_local_stock_owner(store, replica)` in an Odoo
-shell to designate the one permitted replica. Remove this store from other
-active Sales replicas before granting ownership. The Branch activation matches
-its saved balance fingerprint to Central before activating an epoch.
-Do not grant the same store to a replacement replica or edit its sequence to
-force a retry.
+The `sync_branch_inventory` endpoint mirrors saved sales and return movements
+from their authenticated replica after the parent Central documents exist.
+Their identity is `(db_serial, res_id)`, where `res_id` is the original Branch
+inventory row ID. The Central inventory header retains the business-line
+link. `header_ref` is reporting metadata only. Identical retries acknowledge
+the existing row; inconsistent movements are rejected without rewriting it.
 
-Once active, Central mirrors Sales movements in strict Branch event order.
-It checks the store, replica, epoch, released batch, and physical conversion;
-the Branch is responsible for availability and the price at checkout.
-Central still controls purchase release and transfer confirmation. Central
-reports can lag until the Branch queue catches up.
+New cashier journals link by Branch document identity and are the only
+source of payment status for new synced documents. Existing purchase and
+transfer workflows remain on their existing protocols. Review old requests
+and cutover scope before deploying the Branch sender; do not replay history
+against a cleared inventory ledger.
