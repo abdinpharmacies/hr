@@ -1,3 +1,6 @@
+from uuid import uuid4
+
+from odoo.exceptions import UserError
 from odoo.tests.common import TransactionCase
 
 
@@ -9,12 +12,24 @@ class TestTotalReturnInvoice(TransactionCase):
             "code": "TST",
         })
 
-    def test_full_return_uses_invoice_net_total(self):
-        header = self.env["ab_sales_return_header"].sudo().create({
-            "store_id": self.store.id,
-            "total_sales_net": 123.45,
+    def _create_return(self):
+        return self.env['ab_sales_return_header'].sudo()._return_records().create({
+            'store_id': self.store.id,
+            'status': 'pending',
+            'return_client_token': str(uuid4()),
+            'total_sales_net': 123.45,
         })
-        self.env["ab_sales_return_line"].sudo().create([
+
+    def test_server_draft_cannot_be_created(self):
+        with self.assertRaises(UserError):
+            self.env['ab_sales_return_header'].sudo().create({
+                'store_id': self.store.id,
+                'status': 'prepending',
+            })
+
+    def test_full_return_uses_invoice_net_total(self):
+        header = self._create_return()
+        header.line_ids.create([
             {
                 "header_id": header.id,
                 "qty_str": "2",
@@ -36,11 +51,8 @@ class TestTotalReturnInvoice(TransactionCase):
         self.assertAlmostEqual(header.total_return_value, 123.45, places=2)
 
     def test_partial_return_keeps_line_sum(self):
-        header = self.env["ab_sales_return_header"].sudo().create({
-            "store_id": self.store.id,
-            "total_sales_net": 123.45,
-        })
-        self.env["ab_sales_return_line"].sudo().create([
+        header = self._create_return()
+        header.line_ids.create([
             {
                 "header_id": header.id,
                 "qty_str": "1",

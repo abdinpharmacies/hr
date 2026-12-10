@@ -290,3 +290,17 @@ saved in Branch batch 2820280. The original operator gate was then replaced
 for this workflow. Employee 164 successfully posted the same draft; Central
 receipt 93 confirms it. Submission without a valid PIN session was denied.
 Cashier refund permissions were not changed.
+
+dc85677f | emadco88 | 2026-12-08 | ab_employee_access_sales/ FIX authorize returns through employee PIN permissions
+
+Current changes before commit:
+
+- Use PIN authorization for return previews, submission, and recovery without creating server-side drafts.
+- Keep the existing store and employee permission checks on return operations.
+
+Files changed:
+
+- ab_employee_access_sales/__manifest__.py
+- ab_employee_access_sales/changelog.d
+- ab_employee_access_sales/models/ab_sales_return_ui_api_inherit.py
+- ab_employee_access_sales/static/src/sales_return/ab_employee_access_sales_return_patch.js

@@ -44,11 +44,7 @@ if (ReturnAction) {
         setup() {
             super.setup(...arguments);
 
-            this._abReturnSaleId = this.props.action.params?.sale_header_id;
             this._abReturnStoreId = this.props.action.params?.store_id;
-            if (this._abReturnSaleId) {
-                this.returnHeaderId = null;
-            }
             this._abReturnDeviceUid = makeDeviceUid();
             this._abReturnDeviceName = makeDeviceName();
             this._abReturnLogoutStarted = false;
@@ -81,34 +77,6 @@ if (ReturnAction) {
             this.returnLoginPanelPinInput = this.returnLoginPanelPinInput.bind(this);
             this.returnLoginPanelPinKeydown = this.returnLoginPanelPinKeydown.bind(this);
             this.submitReturnLoginPanel = this.submitReturnLoginPanel.bind(this);
-
-            if (!this._abReturnOrmWrapped) {
-                const rawCall = this.orm.call.bind(this.orm);
-                this.orm.call = async (model, method, args = [], kwargs = {}) => {
-                    if (model !== "ab_sales_return_ui_api" || method === "abandon_return") {
-                        return rawCall(model, method, args, kwargs);
-                    }
-                    const token = this._abReturnSessionToken();
-                    try {
-                        return await rawCall(model, method, args, {session_token: token, ...kwargs});
-                    } catch (error) {
-                        // A locked or expired session must return the employee to PIN login.
-                        if (token && !this._abReturnDestroyCleanupStarted) {
-                            const check = await rawCall("ab_employee_access_sales_pos_api", "pos_bootstrap", [], {
-                                session_token: token, store_id: this._abReturnStoreId || false,
-                            }).catch(() => null);
-                            if (check && check.session?.state !== "active" && this._abReturnSessionToken() === token) {
-                                this._abReturnClearCachedSession();
-                                this._abReturnClearSessionState();
-                                this.state.record = null;
-                                this.state.checking = false;
-                            }
-                        }
-                        throw error;
-                    }
-                };
-                this._abReturnOrmWrapped = true;
-            }
 
             onWillStart(async () => {
                 await this._abReturnBootstrap();
@@ -211,40 +179,34 @@ if (ReturnAction) {
             }
         },
 
-        async load({reportError = true} = {}) {
-            const sessionToken = this._abReturnSessionToken();
-            if (!sessionToken) {
-                this.state.loading = false;
-                this.state.record = null;
-                return false;
-            }
-            this.state.loading = true;
-            this._abReturnLastLoadError = "";
+        async _callReturn(method, params) {
+            const token = this._abReturnSessionToken();
             try {
-                if (!this.returnHeaderId && this._abReturnSaleId) {
-                    // Focus and PIN submission can request the same draft concurrently.
-                    this._abReturnOpening ??= this.orm.call("ab_sales_return_ui_api", "open_employee_bill_return", [], {
-                        sale_header_id: this._abReturnSaleId,
-                    }).finally(() => { this._abReturnOpening = null; });
-                    this.returnHeaderId = await this._abReturnOpening;
-                    if (this._abReturnDestroyCleanupStarted) return false;
-                }
-                const record = await this.orm.call("ab_sales_return_ui_api", "get_state", [], {
-                    return_header_id: this.returnHeaderId,
-                });
-                if (this._abReturnDestroyCleanupStarted) return false;
-                this._applyRecord(record);
-                return true;
+                return await super._callReturn(method, { ...params, session_token: token });
             } catch (error) {
-                this.state.record = null;
-                this._abReturnLastLoadError = this._messageFromError(error, "Failed to load sales return.");
-                if (reportError) {
-                    this.notification.add(this._abReturnLastLoadError, {type: "danger"});
+                if (token && !this._abReturnDestroyCleanupStarted) {
+                    const check = await this.orm.call("ab_employee_access_sales_pos_api", "pos_bootstrap", [], {
+                        session_token: token, store_id: this._abReturnStoreId || false,
+                    }).catch(() => null);
+                    if (check && check.session?.state !== "active" && this._abReturnSessionToken() === token) {
+                        this._abReturnClearCachedSession();
+                        this._abReturnClearSessionState();
+                        this.state.record = null;
+                    }
                 }
-                return false;
-            } finally {
-                this.state.loading = false;
+                throw error;
             }
+        },
+
+        async load(options = {}) {
+            if (!this._abReturnSessionToken()) {
+                this.state.loading = false;
+                this.state.record = null;
+                return false;
+            }
+            const loaded = await super.load(options);
+            this._abReturnLastLoadError = this.loadError;
+            return loaded;
         },
 
         returnLoginPanelSubtitle() {
@@ -369,7 +331,6 @@ if (ReturnAction) {
 
         async close() {
             this._abReturnDestroyCleanup();
-            // The base action owns cleanup for its editable temporary return.
             return await super.close(...arguments);
         },
     });

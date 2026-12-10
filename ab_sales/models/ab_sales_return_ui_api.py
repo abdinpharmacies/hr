@@ -1,7 +1,15 @@
+from collections import defaultdict
+from decimal import Decimal
+from math import isfinite
+from uuid import UUID
+
 from odoo import _, api, fields, models
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, ConcurrencyError, UserError, ValidationError
+from odoo.tools import SQL
 from odoo.tools.float_utils import float_round
-from odoo.tools.safe_eval import safe_eval
+
+
+_RETURN_TOKEN_LOCK_NAMESPACE = 19419021
 
 
 class AbSalesReturnUiApi(models.TransientModel):
@@ -28,7 +36,7 @@ class AbSalesReturnUiApi(models.TransientModel):
 
     @api.model
     def _status_label(self, status):
-        selection = dict(self.env["ab_sales_return_header"]._fields["status"].selection)
+        selection = dict(self.env["ab_sales_return_header"]._fields["status"]._description_selection(self.env))
         return selection.get(status, status or "")
 
     @api.model
@@ -42,28 +50,7 @@ class AbSalesReturnUiApi(models.TransientModel):
         return "text-bg-info"
 
     @api.model
-    def _line_uom_options(self, line):
-        options = []
-        seen = set()
-        candidates = line.uom_id
-        category = line.product_uom_category_id
-        if category:
-            candidates |= self.env["ab_product_uom"].search([("category_id", "=", category.id)])
-        for uom in candidates.sorted(lambda rec: (rec.factor or 0.0, rec.display_name or "")):
-            if uom.id in seen:
-                continue
-            seen.add(uom.id)
-            options.append(
-                {
-                    "id": uom.id,
-                    "name": uom.display_name or uom.name or "",
-                    "factor": float(uom.factor or 0.0),
-                }
-            )
-        return options
-
-    @api.model
-    def _serialize_line(self, line, batches=(), outstanding=None):
+    def _serialize_line(self, line):
         return {
             "id": line.id,
             "product_name": line.product_id.display_name or "",
@@ -76,19 +63,12 @@ class AbSalesReturnUiApi(models.TransientModel):
             "line_value": float(line.line_value or 0.0),
             "uom_id": line.uom_id.id if line.uom_id else False,
             "uom_name": line.uom_id.display_name or "",
-            "uom_options": self._line_uom_options(line),
             "sold_without_balance": bool(line.itm_nexist),
-            "return_batch_id": line.sales_return_source_id.id or False,
-            "return_batches": list(batches),
-            "unfulfilled": bool(outstanding),
         }
 
     @api.model
     def _serialize_header(self, header):
         header.ensure_one()
-        editable = header.status == "prepending"
-        batches = header._sales_return_batch_options() if editable else {}
-        outstanding = (header._origin_sale().sudo().without_stock_json or {}) if editable else {}
         return {
             "id": header.id,
             "store_id": header.store_id.id if header.store_id else False,
@@ -99,19 +79,12 @@ class AbSalesReturnUiApi(models.TransientModel):
             "status_class": self._status_class(header.status),
             "notes": header.notes or "",
             "total_return_qty": float(header.total_return_qty or 0.0),
-            "total_return_value": float(header.total_return_value or 0.0),
+            "total_return_value": header.posted_refund_amount if header.posted_at else header.total_return_value,
             "total_sales_net": float(header.total_sales_net or 0.0),
             "sales_return_id": int(header.sales_return_id or 0),
             "f_transaction_id": int(header.f_transaction_id or 0),
             "push_message": header.push_message or "",
-            "submission_attempted": bool(header.return_client_token),
-            "can_edit": editable,
-            "can_reload": editable,
-            "can_clear": editable,
-            "can_total_return": editable,
-            "can_set_pending": header.status == "prepending",
-            "lines": [self._serialize_line(line, batches.get(line.sale_line_id, ()), outstanding.get(str(line.sale_line_id)))
-                      for line in header.line_ids],
+            "lines": [self._serialize_line(line) for line in header.line_ids],
         }
 
     @api.model
@@ -146,111 +119,203 @@ class AbSalesReturnUiApi(models.TransientModel):
         return self._serialize_header(header)
 
     @api.model
-    def save_notes(self, return_header_id, notes="", **kwargs):
-        header = self._get_return_header(return_header_id)
-        header.write({"notes": (notes or "").strip()})
-        return self.get_state(header.id)
+    def _authorize_browser_return(self, sale, session_token, *, submit=False):
+        # The employee addon supplies the PIN session and role checks.
+        raise AccessError(self.env._('Employee login is required.'))
 
     @api.model
-    def _evaluate_qty(self, qty_str):
-        text = (qty_str or "").strip()
-        if not text:
-            return 0.0
-        try:
-            return float_round(float(safe_eval(text)), precision_digits=4)
-        except Exception:
-            return 0.0
+    def _browser_return_sale(self, sale_header_id):
+        if type(sale_header_id) is not int or not 0 < sale_header_id < 2**31:
+            raise UserError(self.env._('Sales bill was not found.'))
+        sale = self._get_sale_header(sale_header_id)
+        sale.check_access('read')
+        self.env['ab_sales_inventory']._sales_stock_scope(sale.store_id)
+        return sale
 
     @api.model
-    def _uom_change_vals(self, line, target_uom, qty_str=None):
-        source_factor = float(line.source_uom_factor or 0.0) or 1.0
-        old_factor = float(line.uom_id.factor or 0.0) if line.uom_id else 0.0
-        if old_factor <= 0:
-            old_factor = source_factor
-        new_factor = float(target_uom.factor or 0.0) if target_uom else 0.0
-        if new_factor <= 0:
-            new_factor = source_factor
+    def _return_posted_quantities(self, previous):
+        quantities = defaultdict(Decimal)
+        for header in previous:
+            for line in header._posted_return_lines():
+                quantities[line['original_line']] += Decimal(str(line['qty'])) * Decimal(str(line['factor']))
+        return quantities
 
-        current_qty = self._evaluate_qty(qty_str) if qty_str is not None else float(line.qty or 0.0)
-        qty_in_small = current_qty * old_factor
-        next_qty = qty_in_small / (new_factor or 1.0)
+    @api.model
+    def _remaining_source_qty(self, sold, factor, prior):
+        remaining = Decimal(str(sold.qty)) * Decimal(str(factor)) - prior
+        return float(max(Decimal(0), remaining) / Decimal(str(factor)))
 
-        sold_source = float(line.qty_sold_source or 0.0)
-        rem_source = float(line.max_returnable_source or 0.0)
-        sell_source = float(line.sell_price or 0.0) * (source_factor or 1.0) / (old_factor or 1.0)
-        cost_source = float(line.cost or 0.0) * (source_factor or 1.0) / (old_factor or 1.0)
-
+    @api.model
+    @api.readonly
+    def draft_preview(self, sale_header_id, session_token=False):
+        sale = self._browser_return_sale(sale_header_id)
+        employee, can_submit = self._authorize_browser_return(sale, session_token)
+        sale._check_sales_return_source(check_window=False)
+        Return = self.env['ab_sales_return_header']
+        issued, previous = Return._sales_return_batch_evidence(sale)
+        batches = Return._sales_return_batches_by_line(issued, sale)
+        returned = self._return_posted_quantities(previous)
+        outstanding = sale.sudo().without_stock_json or {}
+        sale_lines = sale.line_ids.sudo()
+        by_category = defaultdict(list)
+        units = self.env['ab_product_uom'].search([
+            ('category_id', 'in', sale_lines.product_id.uom_category_id.ids), ('factor', '>', 0),
+        ], order='factor, id')
+        for unit in units:
+            by_category[unit.category_id.id].append({'id': unit.id, 'name': unit.display_name, 'factor': unit.factor})
+        lines = []
+        for line in sale_lines:
+            facts = line.stock_evidence_json
+            if not facts or not facts.get('factor') or 'price' not in facts or not by_category[line.product_id.uom_category_id.id]:
+                raise ValidationError(self.env._('The original sale has no verified stock history.'))
+            factor = facts['factor']
+            options = by_category[line.product_id.uom_category_id.id]
+            default_unit = next((unit for unit in options if unit['id'] == line.uom_id.id), options[0])
+            lines.append({
+                'id': line.id, 'product_name': line.product_id.display_name, 'item_id': line.product_id.code or 0,
+                'source_factor': factor, 'source_price': facts['price'], 'source_qty_sold': line.qty,
+                'source_max_qty': self._remaining_source_qty(line, factor, returned[line.id]),
+                'uom_id': default_unit['id'], 'uom_options': options,
+                'return_batches': [dict(id=source.id, reference=source.res_id,
+                                       expiry=fields.Date.to_string(source.exp_date))
+                                   for source in batches.get(line.id, ())],
+                'unfulfilled': bool(outstanding.get(str(line.id))),
+                'sold_without_balance': bool(outstanding.get(str(line.id))),
+            })
         return {
-            "uom_id": target_uom.id if target_uom else False,
-            "qty_str": line._fmt_qty(next_qty),
-            "qty_sold": sold_source * source_factor / (new_factor or 1.0),
-            "max_returnable_qty": rem_source * source_factor / (new_factor or 1.0),
-            "sell_price": sell_source * (new_factor or 1.0) / (source_factor or 1.0),
-            "cost": cost_source * (new_factor or 1.0) / (source_factor or 1.0),
+            'origin_header_id': sale.id, 'store_id': sale.store_id.id, 'store_name': sale.store_id.display_name,
+            'draft_scope': f'{self.env.cr.dbname}:{self.env.uid}:{employee.id}:{sale.store_id.id}:{sale.id}',
+            'status': 'draft', 'status_label': self.env._('Draft'), 'status_class': 'text-bg-info',
+            'can_set_pending': can_submit, 'lines': lines,
+            'total_sales_net': sale.posted_net_amount, 'total_sales_gross': sale.posted_gross_amount,
+            'remaining_refund': max(0, sale.posted_net_amount - sum(previous.mapped('posted_refund_amount'))),
         }
 
     @api.model
-    def update_line(self, return_header_id, line_id, qty_str=None, uom_id=False, return_batch_id=None, **kwargs):
-        header = self._get_return_header(return_header_id)
-        line = header.line_ids.filtered(lambda rec: rec.id == int(line_id or 0))[:1]
-        if not line:
-            raise UserError(_("Sales return line was not found."))
-
-        write_vals = {}
-        if qty_str is not None:
-            write_vals["qty_str"] = qty_str or "0"
-
-        if uom_id:
-            target_uom = self.env["ab_product_uom"].browse(int(uom_id)).exists()
-            if not target_uom:
-                raise UserError(_("Selected unit of measure was not found."))
-            write_vals.update(self._uom_change_vals(line, target_uom, qty_str=qty_str))
-
-        if return_batch_id is not None:
-            batches = header._sales_return_batch_options().get(line.sale_line_id, ())
-            if return_batch_id is not False and (
-                type(return_batch_id) is not int or not any(batch['id'] == return_batch_id for batch in batches)
-            ):
-                raise UserError(_("Select the verified, unexpired batch returned for this sale line."))
-            write_vals["sales_return_source_id"] = return_batch_id
-
-        if write_vals:
-            line.write(write_vals)
-
-        return self.get_state(header.id)
+    def _return_token(self, token):
+        if not isinstance(token, str) or len(token) != 36:
+            raise UserError(self.env._('Invalid return draft.'))
+        try:
+            if str(UUID(token)) == token:
+                return token
+        except ValueError:
+            pass
+        raise UserError(self.env._('Invalid return draft.'))
 
     @api.model
-    def reload_lines(self, return_header_id, **kwargs):
-        header = self._get_return_header(return_header_id)
-        header.action_load_lines()
-        return self.get_state(header.id)
+    def _try_return_token_lock(self, token):
+        self.env.cr.execute(SQL('SELECT pg_try_advisory_xact_lock(hashtextextended(%s, %s))',
+                                token, _RETURN_TOKEN_LOCK_NAMESPACE))
+        return self.env.cr.fetchone()[0]
 
     @api.model
-    def clear_lines(self, return_header_id, **kwargs):
-        header = self._get_return_header(return_header_id)
-        header.action_clear_lines()
-        return self.get_state(header.id)
+    def _return_for_token(self, sale, token):
+        domain = fields.Domain('return_client_token', '=', token)
+        Return = self.env['ab_sales_return_header'].sudo()
+        prior = Return.search(domain, limit=1)
+        if not prior:
+            # A prior request can commit after this request's snapshot began.
+            with self.env.registry.cursor(readonly=True) as cr:
+                prior_id = Return.with_env(self.env(cr=cr)).sudo().search(domain, limit=1).id
+            if prior_id:
+                raise ConcurrencyError('Return committed during token lookup')
+            return self.env['ab_sales_return_header']
+        if prior.origin_header_id != sale.id or prior.store_id != sale.store_id or prior.create_uid.id != self.env.uid:
+            raise AccessError(self.env._('Return invoice does not match the store.'))
+        if not prior.posted_at or prior.status not in ('pending', 'saved'):
+            raise UserError(self.env._('Invalid return draft.'))
+        return self._get_return_header(prior.id)
 
     @api.model
-    def total_return_invoice(self, return_header_id, **kwargs):
-        header = self._get_return_header(return_header_id)
-        header.action_total_return_invoice()
-        return self.get_state(header.id)
+    def check_return(self, sale_header_id, token, session_token=False):
+        sale = self._browser_return_sale(sale_header_id)
+        self._authorize_browser_return(sale, session_token)
+        token = self._return_token(token)
+        if not self._try_return_token_lock(token):
+            return {'state': 'in_progress'}
+        prior = self._return_for_token(sale, token)
+        return {'state': 'found', 'return': self._serialize_header(prior)} if prior else {'state': 'missing'}
 
     @api.model
-    def set_pending(self, return_header_id, **kwargs):
-        header = self._get_return_header(return_header_id)
-        header.action_set_pending()
-        return self.get_state(header.id)
+    def _browser_return_lines(self, sale, lines, previous):
+        if not isinstance(lines, list) or not 0 < len(lines) <= 250:
+            raise ValidationError(self.env._('Select positive quantities on a draft stock return.'))
+        originals = {line.id: line for line in sale.line_ids.sudo()}
+        units = {unit.id: unit for unit in self.env['ab_product_uom'].search([
+            ('category_id', 'in', sale.line_ids.product_id.uom_category_id.ids), ('factor', '>', 0),
+        ])}
+        prior = self._return_posted_quantities(previous)
+        seen = set()
+        commands = []
+        for row in lines:
+            if (not isinstance(row, dict) or set(row) != {'line_id', 'uom_id', 'qty', 'batch_id'}
+                    or type(row['line_id']) is not int or type(row['uom_id']) is not int
+                    or (row['batch_id'] is not False and (type(row['batch_id']) is not int
+                                                         or not 0 < row['batch_id'] < 2**31))):
+                raise ValidationError(self.env._('Invalid return draft.'))
+            sold, unit, qty = originals.get(row['line_id']), units.get(row['uom_id']), row['qty']
+            if not sold or not unit or unit.category_id != sold.product_id.uom_category_id or sold.id in seen:
+                raise ValidationError(self.env._('Invalid return draft.'))
+            if type(qty) not in (float, int) or not 0 < qty <= 10**12 or not isfinite(qty):
+                raise ValidationError(self.env._('Select positive quantities on a draft stock return.'))
+            qty = float_round(qty, precision_digits=4)
+            if qty <= 0:
+                raise ValidationError(self.env._('Select positive quantities on a draft stock return.'))
+            facts = sold.stock_evidence_json
+            if not facts or not facts.get('factor') or 'price' not in facts:
+                raise ValidationError(self.env._('The original sale has no verified stock history.'))
+            factor = facts['factor']
+            ratio = factor / unit.factor
+            remaining = self._remaining_source_qty(sold, factor, prior[sold.id])
+            seen.add(sold.id)
+            commands.append(fields.Command.create({
+                'sale_line_id': sold.id, 'product_id': sold.product_id.id, 'uom_id': unit.id,
+                'source_uom_factor': factor, 'qty_str': f'{qty:.4f}', 'qty_sold': sold.qty * ratio,
+                'qty_sold_source': sold.qty, 'max_returnable_qty': remaining * ratio,
+                'max_returnable_source': remaining, 'sell_price': facts['price'] / ratio,
+                'sales_return_source_id': row['batch_id'],
+            }))
+        return commands
+
+    @api.model
+    def submit_return(self, sale_header_id, token, lines, notes='', session_token=False):
+        sale = self._browser_return_sale(sale_header_id)
+        self._authorize_browser_return(sale, session_token, submit=True)
+        token = self._return_token(token)
+        if not self._try_return_token_lock(token):
+            return {'state': 'in_progress'}
+        prior = self._return_for_token(sale, token)
+        if prior:
+            return {'state': 'found', 'return': self._serialize_header(prior)}
+        if not isinstance(notes, str) or len(notes) > 4000:
+            raise ValidationError(self.env._('Invalid return draft.'))
+        sale.sudo()._lock_for_push()
+        sale.invalidate_recordset()
+        sale._check_sales_return_source()
+        store = sale.store_id
+        store._sales_ledger_lock()
+        store._pin_record_sync_destination()
+        auth = self.env['ab_sales_inventory']._employee_stock_context(store, 'return')
+        Return = self.env['ab_sales_return_header'].with_context(**auth)._return_records()
+        issued, previous = Return._sales_return_batch_evidence(sale)
+        values = self._browser_return_lines(sale, lines, previous)
+        with self.env.cr.savepoint():
+            header = Return.create({
+                'origin_header_id': sale.id, 'store_id': store.id, 'status': 'pending',
+                'return_client_token': token, 'notes': notes.strip(), 'line_ids': values,
+                'total_sales_net': sale.posted_net_amount,
+            })
+            # Stock, the return, and queued delivery commit together.
+            header._post_sales_stock_return(sale, issued, previous)
+        return {'state': 'found', 'return': self._serialize_header(header)}
+
+    # Old assets must not create, edit, post, or delete a server draft.
+    @api.model
+    def save_notes(self, return_header_id, *args, **kwargs):
+        self.env['ab_sales_return_header']._check_return_edit()
+
+    update_line = reload_lines = clear_lines = total_return_invoice = set_pending = save_notes
 
     @api.model
     def abandon_return(self, return_header_id, **kwargs):
-        header = self.env["ab_sales_return_header"].browse(int(return_header_id or 0)).exists()
-        if not header:
-            return {"deleted": False}
-        header._check_return_store()
-        header._lock_return()
-        if header.return_client_token or header.status != "prepending":
-            return {"deleted": False, "status": header.status}
-        header.unlink()
-        return {"deleted": True}
+        return {'deleted': False}

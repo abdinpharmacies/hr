@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from odoo.tests.common import TransactionCase
 
 
@@ -47,11 +49,13 @@ class TestItemTypeFilters(TransactionCase):
         return header
 
     def _create_return(self, products, status="pending", **header_vals):
-        vals = {"store_id": self.store.id, "status": status}
+        vals = {"store_id": self.store.id, "status": "pending", "return_client_token": str(uuid4())}
         vals.update(header_vals)
-        header = self.setup_env["ab_sales_return_header"].create(vals)
+        header = self.setup_env["ab_sales_return_header"]._return_records().create(vals)
+        if status != "pending":
+            header._write_return_state({"status": status})
         for product in products:
-            self.setup_env["ab_sales_return_line"].create({
+            header.line_ids.create({
                 "header_id": header.id,
                 "product_id": product.id,
                 "qty_str": "1",

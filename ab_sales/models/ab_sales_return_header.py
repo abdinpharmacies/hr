@@ -55,7 +55,7 @@ class AbdinSalesReturnHeader(models.Model):
                    ('rejected', 'Rejected'),
                    ('pending', 'Pending'),
                    ('saved', 'Saved')],
-        default='prepending')
+        default='pending')
 
     return_client_token = fields.Char(readonly=True, index=True, copy=False)
     push_message = fields.Text(readonly=True, copy=False)
@@ -90,48 +90,25 @@ class AbdinSalesReturnHeader(models.Model):
         self.invalidate_recordset()
 
     def _check_return_edit(self):
-        self._check_return_store()
-        self._lock_return()
-        if any(rec.status != 'prepending' for rec in self):
-            raise UserError(_('This return is locked. Use Retry to resolve an uncertain submission.'))
+        if not self._return_internal():
+            raise UserError(_('Return records cannot be edited. Open the original invoice to start a browser draft.'))
 
     @api.model_create_multi
     def create(self, vals_list):
+        self._check_return_edit()
         vals_list = [dict(vals) for vals in vals_list]
         for vals in vals_list:
-            origin = vals.get('origin_header_id', self.env.context.get('default_origin_header_id'))
-            vals['origin_eplus_serial'] = False
-            if origin:
-                sale = self.env['ab_sales_header'].browse(origin).exists()
-                sale.check_access('read')
-                vals['origin_eplus_serial'] = sale.eplus_serial or False
-        if not self._return_internal():
-            for vals in vals_list:
-                if (vals.get('return_client_token') or vals.get('sales_return_id')
-                        or vals.get('f_transaction_id') or vals.get('replication_posted')
-                        or vals.get('status', 'prepending') != 'prepending'):
-                    raise UserError(_('Return submission identity and state cannot be changed manually.'))
+            if vals.get('status') != 'pending' or not vals.get('return_client_token'):
+                raise UserError(_('Return submission identity and state cannot be changed manually.'))
+            sale = self.env['ab_sales_header'].browse(vals.get('origin_header_id')).exists()
+            sale.check_access('read')
+            vals['origin_eplus_serial'] = sale.eplus_serial or False
         return super().create(vals_list)
 
     def write(self, vals):
-        if 'origin_eplus_serial' in vals:
+        self._check_return_edit()
+        if {'origin_eplus_serial', 'origin_header_id', 'store_id', 'return_client_token'} & vals.keys():
             raise UserError(_('Return submission identity and state cannot be changed manually.'))
-        if 'origin_header_id' in vals:
-            sale = self.env['ab_sales_header'].browse(vals['origin_header_id']).exists()
-            sale.check_access('read')
-            vals = dict(vals, origin_eplus_serial=sale.eplus_serial or False)
-        if not self._return_internal():
-            self._check_return_edit()
-            protected = {'return_client_token', 'sales_return_id', 'f_transaction_id',
-                         'status', 'push_message', 'replication_posted'}
-            if protected.intersection(vals):
-                raise UserError(_('Return submission identity and state cannot be changed manually.'))
-            for rec in self:
-                if (rec.return_client_token or rec.status != 'prepending' or rec.line_ids) and (
-                    ('store_id' in vals and vals['store_id'] != rec.store_id.id)
-                    or ('origin_header_id' in vals and vals['origin_header_id'] != rec.origin_header_id)
-                ):
-                    raise UserError(_('Return submission identity and state cannot be changed manually.'))
         return super().write(vals)
 
     @api.constrains('origin_header_id', 'store_id')
@@ -148,15 +125,11 @@ class AbdinSalesReturnHeader(models.Model):
         ) if self.origin_header_id else self.env['ab_sales_header']
 
     def copy(self, default=None):
-        if any(rec.return_client_token or rec.status != 'prepending' for rec in self):
-            raise UserError(_('Attempted returns cannot be copied.'))
-        return super().copy(default=default)
+        raise UserError(_('Attempted returns cannot be copied.'))
 
-    def unlink(self):
-        self._lock_return()
-        if any(rec.return_client_token or rec.status != 'prepending' for rec in self):
-            raise UserError(_('Attempted returns cannot be deleted.'))
-        return super().unlink()
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_readonly_returns(self):
+        raise UserError(_('Attempted returns cannot be deleted.'))
 
     line_ids = fields.One2many(
         'ab_sales_return_line',
@@ -188,7 +161,8 @@ class AbdinSalesReturnHeader(models.Model):
 
     notes = fields.Text(string="Notes")
 
-    @api.depends('line_ids.qty', 'line_ids.sell_price', 'line_ids.max_returnable_qty', 'total_sales_net')
+    @api.depends('line_ids.qty', 'line_ids.sell_price', 'line_ids.max_returnable_qty', 'total_sales_net',
+                 'posted_at', 'posted_refund_amount')
     def _compute_totals(self):
         for rec in self:
             qty = 0.0
@@ -197,7 +171,9 @@ class AbdinSalesReturnHeader(models.Model):
                 qty += line.qty or 0.0
                 val += (line.qty or 0.0) * (line.sell_price or 0.0)
             rec.total_return_qty = qty
-            if rec._is_total_return_invoice():
+            if rec.posted_at:
+                rec.total_return_value = rec.posted_refund_amount
+            elif rec._is_total_return_invoice():
                 rec.total_return_value = float(rec.total_sales_net or 0.0)
             else:
                 rec.total_return_value = val
@@ -216,25 +192,18 @@ class AbdinSalesReturnHeader(models.Model):
             for line in self.line_ids
         )
 
-    def _validate_invoice_return_window(self, sth_id, sec_insert_date=None):
-        """Validate current invoice age against current replica return policy using Odoo create_date."""
-        self.ensure_one()
+    @api.model
+    def _validate_invoice_return_window(self, sth_id, sec_insert_date):
+        """Validate the original sale's age without creating a return."""
         replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
         if replica_db and replica_db._is_invoice_excluded_from_return_window(sth_id):
             return
 
         allowed_days = max(1, int((replica_db.return_allowed_days if replica_db else 14) or 14))
-        source_header = self._origin_sale()
-
+        if not sec_insert_date:
+            raise UserError(_("Source invoice was not found in Odoo; cannot validate return period."))
         now_date = fields.Datetime.context_timestamp(self, fields.Datetime.now()).date()
-        if sec_insert_date:
-            invoice_date = fields.Datetime.context_timestamp(self, sec_insert_date).date()
-        else:
-            if not source_header or not source_header.create_date:
-                raise UserError(_("Source invoice was not found in Odoo; cannot validate return period."))
-
-            invoice_date = fields.Datetime.context_timestamp(self, source_header.create_date).date()
-
+        invoice_date = fields.Datetime.context_timestamp(self, sec_insert_date).date()
         invoice_age_days = max((now_date - invoice_date).days, 0)
         if invoice_age_days > allowed_days:
             raise UserError(
@@ -276,16 +245,6 @@ class AbdinSalesReturnHeader(models.Model):
 
     def action_clear_lines(self):
         self._check_return_edit()
-        self.line_ids.unlink()
 
     def action_total_return_invoice(self):
-        self.ensure_one()
         self._check_return_edit()
-        if not self.line_ids:
-            self.action_load_lines()
-        for line in self.line_ids:
-            line.write({
-                'qty_str': line._fmt_qty(line.max_returnable_qty or 0.0),
-            })
-        self._compute_totals()
-        return True

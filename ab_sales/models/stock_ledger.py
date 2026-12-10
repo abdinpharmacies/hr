@@ -630,21 +630,20 @@ class StockSale(models.Model):
     def action_cancel_sales_stock(self):
         raise ValidationError(_('Submitted bills cannot be cancelled. Use the return workflow after payment.'))
 
-    def action_open_sales_return(self):
+    def _check_sales_return_source(self, *, check_window=True):
         self.ensure_one()
-        if not self.sales_stock_sale:
-            raise ValidationError(_('The original sale has no verified stock history.'))
         self.check_access('read')
+        self.env['ab_sales_inventory']._sales_stock_scope(self.store_id)
+        if not self.sales_stock_sale or not self.posted_at:
+            raise ValidationError(_('The original sale has no verified stock history.'))
         if self.status != 'saved':
             raise ValidationError(_('Settle the stock sale before opening its return.'))
-        returns = self.env['ab_sales_return_header']
-        draft = returns.search([('origin_header_id', '=', self.id), ('store_id', '=', self.store_id.id),
-                                ('status', '=', 'prepending')], limit=1)
-        if not draft:
-            draft = returns.create({'origin_header_id': self.id, 'store_id': self.store_id.id})
-            draft.action_load_lines()
-        return {'type': 'ir.actions.act_window', 'res_model': returns._name, 'res_id': draft.id,
-                'view_mode': 'form', 'target': 'new'}
+        if check_window:
+            self.env['ab_sales_return_header']._validate_invoice_return_window(self.id, self.create_date)
+
+    def action_open_sales_return(self):
+        self._check_sales_return_source(check_window=False)
+        return self.env['ab_sales_return_ui_api']._action_payload(sale=self)
 
 
 class StockSaleLine(models.Model):
@@ -849,54 +848,21 @@ class StockReturn(models.Model):
         if not self._return_internal() and any(protected & vals.keys() for vals in vals_list):
             raise AccessError(_('Sales stock sync state cannot be changed manually.'))
 
-    def _sales_return_original(self):
-        original = self._origin_sale()
-        if not original or not original.sales_stock_sale or original.status != 'saved' or original.store_id != self.store_id:
-            raise ValidationError(_('The original sale has no verified stock history.'))
-        original.check_access('read')
-        self._validate_invoice_return_window(original.id, original.create_date)
-        return original
-
     def action_load_lines(self):
-        self.ensure_one()
-        self._lock_return()
-        if self.status != 'prepending':
-            raise ValidationError(_('Only draft returns can load stock lines.'))
-        original = self._sales_return_original()
-        self.line_ids.unlink()
-        self.env['ab_sales_return_line'].create([
-            dict(header_id=self.id, sale_line_id=line.id, product_id=line.product_id.id,
-                 uom_id=line.uom_id.id, source_uom_factor=line.stock_evidence_json['factor'], qty_str='0',
-                 qty_sold=line.qty, qty_sold_source=line.qty, max_returnable_qty=line.qty,
-                 max_returnable_source=line.qty, sell_price=line.stock_evidence_json['price'])
-            for line in original.line_ids.sudo()
-        ])
-        self._write_return_state({'total_sales_net': original._posted_sale_totals()['total_bill_net']})
-        return {'type': 'ir.actions.act_window', 'res_model': self._name, 'res_id': self.id,
-                'view_mode': 'form', 'target': 'new'}
+        self._check_return_edit()
 
     def action_set_pending(self):
-        for record in self:
-            record._post_sales_stock_return()
-        return True
+        self._check_return_edit()
 
-    def _post_sales_stock_return(self):
+    def _post_sales_stock_return(self, original, issued, previous):
         self.ensure_one()
-        inventory = self.env['ab_sales_inventory']
+        self._check_return_edit()
         store = self.store_id
-        inventory._require_employee_stock(store, 'return')
-        self._lock_return()
-        if self.status == 'pending' and self.sales_stock_return:
-            return
-        selected = self.line_ids.filtered(lambda line: line.qty > 0)
-        if self.status != 'prepending' or not selected or any(line.qty < 0 for line in self.line_ids):
+        self.env['ab_sales_inventory']._require_employee_stock(store, 'return')
+        selected = self.line_ids
+        if (self.status != 'pending' or self.posted_at or not self.return_client_token or not selected
+                or any(line.qty <= 0 for line in selected)):
             raise ValidationError(_('Select positive quantities on a draft stock return.'))
-        original = self._sales_return_original()
-        original.sudo()._lock_for_push()
-        original.invalidate_recordset(['without_stock_json'])
-        store._sales_ledger_lock()
-        store._pin_record_sync_destination()
-        issued, previous = self._sales_return_batch_evidence(original)
         eligible_sources = self._sales_return_batches_by_line(issued, original)
         postings, assignments = [], defaultdict(list)
         gross = 0
@@ -950,7 +916,7 @@ class StockReturn(models.Model):
             frozen.write({'posted_unit': line.uom_id.with_context(lang='en_US').name,
                           'posted_unit_factor': factor, 'posted_product_code': line.product_id.code})
         for source_id, line_ids in assignments.items():
-            self.env['ab_sales_return_line'].browse(line_ids).write({'sales_return_source_id': source_id})
+            self.line_ids.browse(line_ids).write({'sales_return_source_id': source_id})
         totals = original._posted_sale_totals()
         refund = round(gross * totals['total_bill_net'] / totals['total_bill'], 4) if totals['total_bill'] else 0
         prior_refunds = sum(record._posted_sync_amount() for record in previous)
@@ -960,23 +926,24 @@ class StockReturn(models.Model):
         if outstanding != (original.sudo().without_stock_json or {}):
             original.sudo()._write_submission_state({'without_stock_json': outstanding or False})
         self.sudo()._write_return_state({
-            'status': 'pending', 'sync_state': 'queued', 'sync_next_retry_at': False,
+            'sync_state': 'queued', 'sync_next_retry_at': False,
             'posted_at': fields.Datetime.now(), 'posted_refund_amount': refund,
         })
         self._schedule_record_delivery()
         store._schedule_record_inventory_delivery()
 
+    @api.model
     def _sales_return_batch_evidence(self, original):
-        self.ensure_one()
-        store = self.store_id
+        store = original.store_id
         moves = self.env['ab_inventory'].sudo()
         issued = {(line, source.id): -qty for line, source, qty in moves._read_group([
             ('store_id', '=', store.id), ('status', '=', 'saved'), ('model_ref', '=', 'ab_sales_line'),
             ('res_id', 'in', original.line_ids.ids),
         ], ['res_id', 'source_id'], ['qty:sum'])}
         previous = self.sudo().search([
-            ('origin_header_id', '=', original.id), ('store_id', '=', store.id), ('id', '!=', self.id),
-        ]).filtered(lambda record: record.sales_stock_return)
+            ('origin_header_id', '=', original.id), ('store_id', '=', store.id),
+            ('posted_at', '!=', False), ('status', 'in', ['pending', 'saved']),
+        ])
         return_line_by_id = {line.id: line.sale_line_id for line in previous.line_ids}
         for line, source, qty in moves._read_group([
             ('store_id', '=', store.id), ('status', '=', 'saved'), ('model_ref', '=', 'ab_sales_return_line'),
@@ -1001,22 +968,6 @@ class StockReturn(models.Model):
                     and (not source.exp_date or source.exp_date >= today)):
                 available[line_id].append(source_id)
         return {line_id: sources.browse(ids) for line_id, ids in available.items()}
-
-    def _sales_return_batch_options(self):
-        self.ensure_one()
-        if self.status != 'prepending':
-            return {}
-        self.env['ab_sales_inventory']._sales_stock_scope(self.store_id)
-        original = self._origin_sale()
-        if not original:
-            return {}
-        original.check_access('read')
-        issued, _previous = self._sales_return_batch_evidence(original)
-        return {
-            line_id: [{'id': source.id, 'reference': source.res_id,
-                       'expiry': fields.Date.to_string(source.exp_date)} for source in batches]
-            for line_id, batches in self._sales_return_batches_by_line(issued, original).items()
-        }
 
     def _can_settle_return_stock(self):
         self.ensure_one()

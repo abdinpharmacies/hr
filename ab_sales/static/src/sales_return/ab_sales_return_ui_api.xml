@@ -22,6 +22,23 @@
                         <span class="badge fs-6" t-att-class="state.record.status_class">
                             <t t-esc="state.record.status_label"/>
                         </span>
+                        <button t-if="isDraft &amp;&amp; state.record.can_set_pending &amp;&amp; !state.draft?.checking"
+                                class="btn btn-success"
+                                type="button"
+                                t-on-click="setPending"
+                                t-att-disabled="!canSubmit">
+                            Submit
+                        </button>
+                        <button t-if="isDraft &amp;&amp; state.draft?.checking"
+                                class="btn btn-warning"
+                                type="button"
+                                t-on-click="checkReturn"
+                                t-att-disabled="state.busy || state.loading">
+                            Check Return
+                        </button>
+                        <button t-if="editable" class="btn btn-outline-danger" type="button" t-on-click="discardDraft">
+                            Discard Draft
+                        </button>
                         <button class="btn btn-outline-secondary" type="button" t-on-click="close">
                             Close
                         </button>
@@ -29,30 +46,32 @@
                 </div>
 
                 <div t-if="state.record.push_message" class="alert alert-warning" role="status" t-esc="state.record.push_message"/>
-                <div t-if="state.checking" class="alert alert-info" role="status">Checking submission...</div>
+                <div t-if="state.draft?.checking" class="alert alert-warning" role="status">
+                    Branch has not confirmed this return. Use Check Return before editing or discarding the draft.
+                </div>
 
                 <div class="row g-3">
                     <div class="col-12 col-xl-8">
                         <div class="card shadow-sm h-100">
                             <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
                                 <strong>Return Lines</strong>
-                                <div class="d-flex flex-wrap gap-2">
+                                <div t-if="isDraft" class="d-flex flex-wrap gap-2">
                                     <button class="btn btn-outline-primary btn-sm"
                                             type="button"
                                             t-on-click="reloadLines"
-                                            t-att-disabled="state.busy || state.checking || !state.record.can_reload">
+                                            t-att-disabled="!editable">
                                         Load Lines
                                     </button>
                                     <button class="btn btn-outline-success btn-sm"
                                             type="button"
                                             t-on-click="totalReturnInvoice"
-                                            t-att-disabled="state.busy || state.checking || !state.record.can_total_return">
+                                            t-att-disabled="!editable">
                                         Total Return Invoice
                                     </button>
                                     <button class="btn btn-outline-danger btn-sm"
                                             type="button"
                                             t-on-click="clearLines"
-                                            t-att-disabled="state.busy || state.checking || !state.record.can_clear">
+                                            t-att-disabled="!editable">
                                         Clear Lines
                                     </button>
                                 </div>
@@ -67,7 +86,7 @@
                                             <tr>
                                                 <th class="ps-3">Product</th>
                                                 <th>UoM</th>
-                                                <th t-if="editable">Returned Batch</th>
+                                                <th t-if="isDraft">Returned Batch</th>
                                                 <th class="text-end">Sold</th>
                                                 <th class="text-end">Max Return</th>
                                                 <th class="text-end">Qty</th>
@@ -89,6 +108,7 @@
                                                 <td style="min-width: 11rem;">
                                                     <select class="form-select form-select-sm"
                                                             t-att-value="line.uom_id || ''"
+                                                            t-if="isDraft"
                                                             t-att-disabled="!editable"
                                                             t-on-change="(ev) => this.onUomChange(line.id, ev)">
                                                         <option t-if="!line.uom_options.length" value="">No UoM</option>
@@ -97,11 +117,13 @@
                                                             <t t-esc="uom.name"/>
                                                         </option>
                                                     </select>
+                                                    <span t-else="" t-esc="line.uom_name"/>
                                                 </td>
-                                                <td t-if="editable">
+                                                <td t-if="isDraft">
                                                     <select class="form-select form-select-sm"
                                                             aria-label="Returned Batch"
-                                                            t-att-value="line.return_batch_id || (!line.unfulfilled &amp;&amp; line.return_batches.length === 1 ? line.return_batches[0].id : '')"
+                                                            t-att-value="line.return_batch_id || ''"
+                                                            t-att-disabled="!editable"
                                                             t-on-change="(ev) => this.onReturnBatchChange(line.id, ev)">
                                                         <option t-if="line.unfulfilled" value="">Not handed over</option>
                                                         <option t-else="" value="">Select a batch</option>
@@ -119,9 +141,8 @@
                                                            type="text"
                                                            t-att-value="line.qty_str"
                                                            t-att-disabled="!editable"
-                                                           t-on-input="(ev) => this.onQtyInput(line.id, ev)"
-                                                           t-on-blur="() => this.onQtyBlur(line.id)"
-                                                           t-on-keydown="(ev) => this.onQtyKeydown(line.id, ev)"/>
+                                                           t-att-class="isDraft &amp;&amp; line.invalid_qty ? 'is-invalid' : ''"
+                                                           t-on-input="(ev) => this.onQtyInput(line.id, ev)"/>
                                                 </td>
                                                 <td class="text-end" t-esc="formatNumber(line.sell_price, 2)"/>
                                                 <td class="text-end pe-3" t-esc="formatNumber(line.line_value, 2)"/>
@@ -141,11 +162,11 @@
                             <div class="card-body">
                                 <div class="d-flex justify-content-between mb-2">
                                     <span class="text-muted">Total Qty</span>
-                                    <strong t-esc="formatNumber(state.record.total_return_qty, 4)"/>
+                                    <strong t-esc="formatNumber(totalQty, 4)"/>
                                 </div>
                                 <div class="d-flex justify-content-between mb-2">
                                     <span class="text-muted">Return Value</span>
-                                    <strong t-esc="formatNumber(state.record.total_return_value, 2)"/>
+                                    <strong t-esc="formatNumber(returnValue, 2)"/>
                                 </div>
                                 <div class="d-flex justify-content-between mb-0">
                                     <span class="text-muted">Sales Net</span>
@@ -163,18 +184,15 @@
                         <div class="card shadow-sm mb-3">
                             <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
                                 <strong>Notes</strong>
-                                <button class="btn btn-outline-primary btn-sm"
-                                        type="button"
-                                        t-on-click="saveNotes"
-                                        t-att-disabled="state.savingNotes || !editable">
-                                    Save Notes
-                                </button>
                             </div>
                             <div class="card-body">
                                 <textarea class="form-control"
                                           rows="6"
                                           placeholder="Add notes"
-                                          t-model="state.notesDraft" t-att-disabled="!editable"/>
+                                          maxlength="4000"
+                                          t-att-value="isDraft ? state.draft.notes : state.record.notes"
+                                          t-on-input="onNotesInput"
+                                          t-att-disabled="!editable"/>
                             </div>
                         </div>
 
