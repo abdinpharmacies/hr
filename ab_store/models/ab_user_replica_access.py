@@ -54,10 +54,7 @@ class ReplicaUserAccess(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         self.check_access('create')
-        protected = (
-                self.env.ref('base.group_system').all_user_ids
-                | self.env.ref('ab_store.group_replica_access_delivery').all_user_ids
-        )
+        protected = self.env.ref('ab_store.group_replica_access_delivery').all_user_ids
         eligible = self.env['res.users'].search(
             fields.Domain('id', 'in', [vals.get('user_id') for vals in vals_list])
             & fields.Domain('id', '>', 6) & fields.Domain('share', '=', False)
