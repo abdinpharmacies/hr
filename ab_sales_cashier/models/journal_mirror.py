@@ -97,11 +97,12 @@ class CashierEntry(models.Model):
         _lock_cashier_journal(store)
         current = self.search(fields.Domain('reference', '=', ref), limit=1)
         if current:
-            if (current.state != 'posted' or current.mirror_replica_id != binding.replica_id or current.store_id != store
+            if ((current.state != 'posted' and not (current.close_report or {}).get('staged_lines'))
+                    or current.mirror_replica_id != binding.replica_id or current.store_id != store
                     or current.origin_uuid != binding.origin or current.mirror_fingerprint != digest):
                 raise AccessError('conflicting journal entry')
             return received
-        if self.search_count(self._mirrored_entries(binding.replica_id, store)
+        if self.search_count(self._mirrored_entries(binding.replica_id, store, posted=False)
                              & fields.Domain('entry_serial', '=', serial), limit=1):
             raise AccessError('conflicting journal sequence')
         date = fields.Datetime.to_datetime(body['payment_date'])
@@ -127,6 +128,7 @@ class CashierEntry(models.Model):
             raise ValueError
         source_id = _integer(body['res_id']) if 'res_id' in body else 0
         lines = self._mirrored_line_values(store, kind, body['lines'], require_source_id=bool(source_id))
+        staged = kind == 'handover' and bool(lines)
         sale = refund = False
         if record_sync:
             document_kind = 'return' if kind == 'refund' else 'sale'
@@ -149,19 +151,21 @@ class CashierEntry(models.Model):
             mirror, reference=ref, origin_uuid=binding.origin, store_id=store.id, entry_serial=serial,
             shift_serial=shift, entry_type=kind, employee_id=employee.id, posted_by=binding.user_id.id,
             payment_date=date, sale_id=sale, return_id=refund, previous_handover_ref=previous,
-            cutoff_entry_serial=cutoff, notes=body['notes'] or False,
-            line_ids=[fields.Command.create(row) for row in lines],
+            cutoff_entry_serial=cutoff, notes=body['notes'] or False, posted_at=posted,
+            close_report={'staged_lines': [dict(row, amount=str(row['amount'])) for row in lines]} if staged else False,
+            line_ids=[] if staged else [fields.Command.create(row) for row in lines],
         ))
-        current.write(dict(state='posted', posted_at=posted))
+        if not staged:
+            current.write({'state': 'posted'})
         if record_sync:
             doc.with_context(_sales_receiver=_RECEIVING).write({'status': 'saved'})
         self._finish_journal_closes(binding.replica_id, store, current.entry_serial)
         return received
 
     @api.model
-    def _mirrored_entries(self, replica, store):
-        return (fields.Domain('mirror_replica_id', '=', replica.id) & fields.Domain('store_id', '=', store.id)
-                & fields.Domain('state', '=', 'posted'))
+    def _mirrored_entries(self, replica, store, *, posted=True):
+        scope = fields.Domain('mirror_replica_id', '=', replica.id) & fields.Domain('store_id', '=', store.id)
+        return scope & fields.Domain('state', '=', 'posted') if posted else scope
 
     @api.model
     def _mirrored_line_values(self, store, kind, rows, require_source_id=False):
@@ -173,7 +177,7 @@ class CashierEntry(models.Model):
         if len(refs) != len(accounts):
             raise AccessError('account outside store')
         by_ref = {account.reference: account for account in accounts}
-        lines, pairs, seen, source_ids = [], defaultdict(list), set(), set()
+        lines, seen, source_ids = [], set(), set()
         for row in rows:
             ref, value = _reference(row['reference']), amount(row['amount'])
             account, line_type = by_ref[row['account']], row['kind']
@@ -185,8 +189,8 @@ class CashierEntry(models.Model):
             if (kind == 'payment' and value <= 0) or (kind == 'refund' and value >= 0):
                 raise ValueError
             pair = row['pair']
-            if line_type == 'transfer':
-                pairs[_reference(pair)].append((account, value))
+            if line_type in ('transfer', 'variance'):
+                _reference(pair)
             elif pair:
                 raise ValueError
             if require_source_id != ('res_id' in row):
@@ -198,13 +202,41 @@ class CashierEntry(models.Model):
             lines.append(dict(source_reference=ref, account_id=account.id, sequence=_integer(row['sequence'], minimum=0),
                               line_type=line_type, amount=value, pair_reference=pair or False, notes=row['notes'] or False,
                               res_id=source_id, json_metadata=sales_metadata(row, _JOURNAL_LINE_FIELDS)))
+        if kind == 'handover':
+            self._handover_pairs(lines)
+        return lines
+
+    @api.model
+    def _handover_pairs(self, lines):
+        accounts = self.env['ab_sales_cashier_account'].browse({line['account_id'] for line in lines})
+        by_id = {account.id: account for account in accounts}
+        pairs, transfers, variances = defaultdict(list), defaultdict(Decimal), {}
+        for line in lines:
+            pairs[_reference(line['pair_reference'])].append(
+                (line['line_type'], by_id[line['account_id']], amount(line['amount']))
+            )
         for pair in pairs.values():
             if len(pair) != 2:
                 raise ValueError
-            (source, debit), (target, credit) = sorted(pair, key=lambda side: side[1])
-            if debit >= 0 or debit != -credit or source.account_type not in ('cash', 'wallet') or target.account_type != 'treasury':
+            (kind, outgoing, debit), (other_kind, incoming, credit) = sorted(pair, key=lambda side: side[2])
+            if kind != other_kind or debit >= 0 or debit != -credit:
                 raise ValueError
-        return lines
+            if kind == 'transfer':
+                if outgoing.account_type not in ('cash', 'wallet') or incoming.account_type != 'treasury':
+                    raise ValueError
+                transfers[outgoing.reference, incoming.reference] += credit
+            elif kind == 'variance':
+                if outgoing.account_type == 'short_over':
+                    wallet, other, delta = incoming, outgoing, credit
+                else:
+                    wallet, other, delta = outgoing, incoming, debit
+                if (wallet.account_type not in ('cash', 'wallet') or other.account_type != 'short_over'
+                        or wallet.reference in variances):
+                    raise ValueError
+                variances[wallet.reference] = (other.reference, delta)
+            else:
+                raise ValueError
+        return transfers, variances
 
     @api.model
     def _receive_journal_close(self, binding, store, body):
@@ -225,32 +257,34 @@ class CashierEntry(models.Model):
         response = dict(state='waiting_journal', reference=reference, shift_serial=shift)
         if not close:
             # Branch queues the journal entry first. Wait without creating a second copy of it.
-            scope = self._mirrored_entries(binding.replica_id, store)
+            scope = self._mirrored_entries(binding.replica_id, store, posted=False)
             if self.search_count(scope & fields.Domain('entry_serial', '=', serial), limit=1):
                 raise AccessError('conflicting journal close')
             return response
         if (close.mirror_replica_id != binding.replica_id or close.store_id != store
                 or close.origin_uuid != binding.origin):
             raise AccessError('conflicting journal close')
-        if (close.entry_type != 'handover' or close.state != 'posted' or close.entry_serial != serial
+        report = close.close_report or {}
+        if (close.entry_type != 'handover' or (close.state != 'posted' and not report.get('staged_lines'))
+                or close.entry_serial != serial
                 or close.shift_serial != shift or close.cutoff_entry_serial != cutoff
                 or close.previous_handover_ref != body['previous'] or close.employee_id.accid != body['employee']
                 or close.payment_date != fields.Datetime.to_datetime(body['payment_date'])):
             raise ValueError
-        report = close.close_report or {}
-        if report:
+        if report.get('fingerprint'):
             if report['fingerprint'] != digest:
                 raise AccessError('conflicting journal close')
         else:
-            close._write_close_report('waiting_journal', dict(fingerprint=digest, payload=json.loads(payload)))
+            close._write_close_report('waiting_journal', dict(report, fingerprint=digest, payload=json.loads(payload)))
         if close.close_state == 'waiting_journal':
-            close._try_journal_reconciliation()
+            self._finish_journal_closes(binding.replica_id, store, 0)
         return dict(response, state=close.close_state)
 
     @api.model
     def _finish_journal_closes(self, replica, store, entry_serial):
-        scope = self._mirrored_entries(replica, store) & fields.Domain('close_state', '=', 'waiting_journal')
-        self.search(scope & fields.Domain('cutoff_entry_serial', '>=', entry_serial))._try_journal_reconciliation()
+        scope = self._mirrored_entries(replica, store, posted=False) & fields.Domain('close_state', '=', 'waiting_journal')
+        self.search(scope & fields.Domain('cutoff_entry_serial', '>=', entry_serial),
+                    order='entry_serial, id')._try_journal_reconciliation()
 
     def _try_journal_reconciliation(self):
         for close in self:
@@ -266,40 +300,48 @@ class CashierEntry(models.Model):
             if (last.reference or False) != body['cutoff_reference']:
                 close._write_close_report('needs_review', dict(report, review_reason='journal'))
                 continue
+            staged = report.get('staged_lines')
+            lines = staged or [dict(account_id=line.account_id.id, line_type=line.line_type,
+                                    pair_reference=line.pair_reference, amount=line.amount) for line in close.line_ids]
             try:
-                reconciliation, issues = close._compare_journal_counts(body)
+                reconciliation, issues = close._compare_journal_counts(body, lines)
             except (TypeError, KeyError, ValueError, AttributeError, ValidationError):
                 close._write_close_report('needs_review', dict(report, review_reason='journal'))
                 continue
-            close._write_close_report('needs_review' if issues else 'received', dict(
-                report, reconciliation=reconciliation, review_reason='declared' if issues else False,
-            ))
+            report = dict(report, reconciliation=reconciliation, review_reason='declared' if issues else False)
+            if not issues and staged:
+                close.write({'line_ids': [fields.Command.create(dict(row, amount=amount(row['amount']))) for row in staged]})
+                close.write({'state': 'posted'})
+                report.pop('staged_lines')
+            close._write_close_report('needs_review' if issues else 'received', report)
+            if close.state != 'posted':
+                continue
             members = self.search(before & fields.Domain('shift_serial', '=', close.shift_serial)
                                   & fields.Domain('handover_id', '=', False)
                                   & fields.Domain('entry_type', '!=', 'handover'))
             members._acknowledge(close)
 
-    def _compare_journal_counts(self, body):
+    def _compare_journal_counts(self, body, lines):
         self.ensure_one()
+        Account = self.env['ab_sales_cashier_account'].with_context(active_test=False)
+        accounts = Account.search(Account._store_domain(self.store_id))
+        balances = accounts._posted_balances(self.store_id, self.cutoff_entry_serial, self.mirror_replica_id)
+        return self._reconcile_handover(accounts, balances, body, lines)
+
+    @api.model
+    def _reconcile_handover(self, accounts, balances, body, lines):
         declarations = body['declarations']
         if not isinstance(declarations, dict):
             raise ValueError
-        Account = self.env['ab_sales_cashier_account'].with_context(active_test=False)
-        accounts = Account.search(Account._store_domain(self.store_id))
         wallets = {account.reference: account for account in accounts if account.account_type in ('cash', 'wallet')}
-        relays = {account.reference for account in accounts if account.account_type == 'treasury'}
+        relays = {account.reference: account for account in accounts if account.account_type == 'treasury'}
         if set(declarations) - set(wallets):
             raise ValueError
-        balances = accounts._posted_balances(self.store_id, self.cutoff_entry_serial, self.mirror_replica_id)
         required = {ref for ref, account in wallets.items() if balances[account] or ref in declarations}
         results, issues = {}, bool(body['branch_issues'])
-        expected_transfers = defaultdict(Decimal)
-        posted_transfers = defaultdict(Decimal)
-        pairs = self.line_ids.filtered(lambda line: line.line_type == 'transfer').grouped('pair_reference')
-        for pair in pairs.values():
-            outgoing = pair.filtered(lambda line: line.amount < 0)
-            incoming = pair - outgoing
-            posted_transfers[outgoing.account_id.reference, incoming.account_id.reference] += amount(incoming.amount)
+        expected_transfers, expected_variances = defaultdict(Decimal), {}
+        posted_transfers, posted_variances = self._handover_pairs(lines)
+        short_over = accounts.filtered(lambda account: account.active and account.account_type == 'short_over')
         for ref in sorted(required):
             account = wallets[ref]
             row = declarations.get(ref, {})
@@ -315,14 +357,17 @@ class CashierEntry(models.Model):
             if not invalid_transfers:
                 for transfer, value in zip(transfers, values):
                     expected_transfers[ref, transfer['wallet']] += value
-            issues = issues or difference != 0 or invalid_transfers or (account.is_cash and declared is not None and declared < 0)
+            if difference and len(short_over) == 1:
+                expected_variances[ref] = (short_over.reference, difference)
+            issues = (issues or declared is None or bool(difference and len(short_over) != 1) or invalid_transfers
+                      or (account.is_cash and declared is not None and declared < 0))
             results[ref] = dict(account=account.name, expected=str(expected),
                                 declared=str(declared) if declared is not None else None,
                                 difference=str(difference) if difference is not None else None,
                                 short=str(max(-difference, 0)) if difference is not None else None,
                                 over=str(max(difference, 0)) if difference is not None else None,
                                 declared_transfers=str(sum(values, Decimal(0))))
-        return results, issues or expected_transfers != posted_transfers
+        return results, issues or expected_transfers != posted_transfers or expected_variances != posted_variances
 
 
 class CashierLine(models.Model):

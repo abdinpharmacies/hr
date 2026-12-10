@@ -152,12 +152,13 @@ class Header(models.Model):
 
     def _write_close_report(self, state, report):
         self.ensure_one()
-        if not self.env.su or self.entry_type != 'handover' or self.state != 'posted' or not self.mirror_replica_id:
+        previous = self.close_report or {}
+        if (not self.env.su or self.entry_type != 'handover' or not self.mirror_replica_id
+                or (self.state != 'posted' and not previous.get('staged_lines'))):
             raise ValidationError(_('Posted journal entries cannot be changed.'))
-        previous = self.close_report
-        if previous and (self.close_state != 'waiting_journal'
-                         or report['fingerprint'] != previous['fingerprint']
-                         or report['payload'] != previous['payload']):
+        if previous.get('fingerprint') and (self.close_state != 'waiting_journal'
+                                            or report['fingerprint'] != previous['fingerprint']
+                                            or report['payload'] != previous['payload']):
             raise ValidationError(_('Posted journal entries cannot be changed.'))
         return super().write({'close_state': state, 'close_report': report})
 
