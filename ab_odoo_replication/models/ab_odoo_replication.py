@@ -9,6 +9,7 @@ from odoo import _, models, fields, api
 from odoo.exceptions import UserError
 from odoo.tools import SQL
 from .replication_connection import ReplicationJSON2Connection
+from .replica_user_access import provision_replica_users
 import logging
 from typing import List, Dict
 from psycopg2.errors import ForeignKeyViolation
@@ -224,11 +225,16 @@ class OdooReplication(models.AbstractModel):
     def replicate_model(self, model_name: str, limit=10000, commit=True, extra_fields=None,
                         replicate_all=False, extra_domain=None):
         # Each concurrent job and recursive relation import gets its own source connection.
+        top_level = _download_state.get() is None
         token = _download_state.set(self._DownloadState())
         try:
-            return self.with_context(_replication_commit=commit)._download_from_json2(
+            result = self.with_context(_replication_commit=commit)._download_from_json2(
                 model_name, limit, commit, extra_fields, replicate_all, extra_domain,
             )
+            # Scoped imports and dry runs leave credentials alone.
+            if top_level and model_name == 'res.users' and commit and not extra_domain and self.ReplShare.conn:
+                provision_replica_users(self.env, self.ReplShare.conn)
+            return result
         finally:
             _download_state.reset(token)
 
