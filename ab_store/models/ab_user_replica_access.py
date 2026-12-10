@@ -6,7 +6,6 @@ from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import config
 
-
 _FERNET_PREFIX = 'fernet:'
 
 
@@ -46,17 +45,18 @@ class ReplicaUserAccess(models.Model):
     def _check_one_active_issuance(self):
         user_ids = self.filtered('active').user_id.ids
         if user_ids and any(count > 1 for _, count in self.with_context(active_test=False)._read_group(
-            fields.Domain('user_id', 'in', user_ids) & fields.Domain('active', '=', True),
-            ['user_id'], ['__count'],
+                fields.Domain('user_id', 'in', user_ids) & fields.Domain('active', '=', True),
+                ['user_id'], ['__count'],
         )):
-            raise ValidationError(_('Archive the existing active issuance before issuing a new Branch password for this user.'))
+            raise ValidationError(
+                _('Archive the existing active issuance before issuing a new Branch password for this user.'))
 
     @api.model_create_multi
     def create(self, vals_list):
         self.check_access('create')
         protected = (
-            self.env.ref('base.group_system').all_user_ids
-            | self.env.ref('ab_store.group_replica_access_delivery').all_user_ids
+                self.env.ref('base.group_system').all_user_ids
+                | self.env.ref('ab_store.group_replica_access_delivery').all_user_ids
         )
         eligible = self.env['res.users'].search(
             fields.Domain('id', 'in', [vals.get('user_id') for vals in vals_list])
@@ -67,7 +67,8 @@ class ReplicaUserAccess(models.Model):
         prepared = []
         for vals in vals_list:
             if vals.get('user_id') not in eligible_ids:
-                raise ValidationError(_('Select an active internal user who is not an administrator or delivery account.'))
+                raise ValidationError(
+                    _('Select an active internal user who is not an administrator or delivery account.'))
             commands = vals.get('replica_ids') or []
             if any(command[0] not in (fields.Command.SET, fields.Command.LINK) for command in commands):
                 raise ValidationError(_('Select existing replica databases.'))
@@ -91,7 +92,8 @@ class ReplicaUserAccess(models.Model):
     @api.model
     def _encrypt_password(self, password):
         if not isinstance(password, str) or not 14 <= len(password) <= 256 or password.strip() != password:
-            raise ValidationError(_('Enter a Branch-only password of 14 to 256 characters with no surrounding whitespace.'))
+            raise ValidationError(
+                _('Enter a Branch-only password of 14 to 256 characters with no surrounding whitespace.'))
         return _FERNET_PREFIX + self._cipher().encrypt(password.encode()).decode()
 
     @api.model
@@ -140,7 +142,7 @@ class ReplicaUserAccess(models.Model):
             queue_reset = self.reset_password
         return super().write({
             'password_ciphertext': ciphertext,
-            'reset_password': False,
+            'reset_password': True,
             'reset_pending': queue_reset,
             'submission_version': self.submission_version + int(queue_reset),
         })
@@ -153,10 +155,10 @@ class ReplicaUserAccess(models.Model):
         if any(type(value) is not int or value < 0 for value in (before_id, issuance_id, submission_version)):
             raise ValidationError(_('Invalid issuance reference.'))
         domain = (
-            fields.Domain('active', '=', True) & fields.Domain('reset_pending', '=', True)
-            & fields.Domain('submission_version', '>', 0)
-            & fields.Domain('user_id.active', '=', True) & fields.Domain('user_id.share', '=', False)
-            & fields.Domain('replica_ids', '=', False)
+                fields.Domain('active', '=', True) & fields.Domain('reset_pending', '=', True)
+                & fields.Domain('submission_version', '>', 0)
+                & fields.Domain('user_id.active', '=', True) & fields.Domain('user_id.share', '=', False)
+                & fields.Domain('replica_ids', '=', False)
         )
         scoped = self.sudo()
         if issuance_id:
