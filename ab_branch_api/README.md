@@ -424,3 +424,54 @@ The endpoint signatures, identity validation, operation journal, payload hash, a
 retry/reconciliation rules are unchanged. Apply this companion change to branch
 providers before enabling callcenter delivery notifications. No live posting or
 notification sending was performed during verification.
+
+
+## Native Callcenter sales contract (19.0.5.8.0)
+
+Version 2 requests use the configured Branch database serial and the unique
+store `code`. `get_connection_status` and `get_capabilities` advertise version 2,
+the supported methods, and `native_write_enabled` for a code-scoped request.
+The store's **Allow Callcenter Native Sales** switch starts off. The Branch
+connection must be verified after the Branch workers load this version. An
+active replica must allow the requested store and the bearer user must have
+normal model, company, and stock permissions.
+
+`get_stock_snapshot_v2` accepts up to 200 product codes and returns stock and
+batch sources from the Branch sales stock ledger. `get_sale_options_v2` resolves
+the requested contract, doctor, and promotion by exact code or name and supplies
+matching Branch IDs. Customer lookup and
+idempotent creation use branch customer IDs or unique codes. A Callcenter sale
+uses `submit_stock_sale` with a stable token, revision, mapped customer and
+employee, branch choice IDs, product codes, quantities, unit factors, and prices.
+Branch creates a Callcenter-origin Odoo sale and calls its native submission
+workflow. The result reports the Branch sale ID, stock sync state, and posted
+cashier entry ID. `pending` means Branch stock posted; `saved` requires a posted
+cashier payment. Old version 1 write endpoints remain disabled.
+
+For a settled Callcenter-origin sale, `prepare_stock_return` takes its Branch
+sale ID and returns original line IDs, verified batch source IDs, remaining
+quantities, units, and prices. `submit_stock_return` sends selected line and
+batch source IDs, quantities, units, employee, token, and revision. Branch runs
+the native stock return workflow. A posted cashier refund later makes its
+status `saved`. `get_document_statuses_v2` observes owned tokens without
+resubmitting them. An uncertain outcome must be reconciled by token before any
+retry; a confirmed rejection may take one corrected revision.
+
+Roll out the targeted Branch upgrade first, verify its stock ownership and
+cashier schema, then upgrade Callcenter and retest the connection. Enable the
+write switch for one pilot store only after stock and cashier prerequisites and
+end-to-end payment and refund checks pass.
+
+### Native sales readiness and cashier status
+
+Use the store code to call the version 2 endpoints. Test the service account’s
+store, company, and inventory scope and confirm the connection reports both
+`stock_ready` and `can_post` before enabling pilot writes. Enroll and initialize
+Branch stock and configure the Central destination before enabling the switch.
+Native sale and return records enter their Branch cashier queues as Pending.
+The payment or refund journal entry changes the document to Saved. Document and
+stock delivery can remain queued while Central is unavailable.
+
+Call Center reads the completed native sales day through `get_sales_day_v2`.
+Pages are ordered by native sale-line ID. Quantities use the product category’s
+reference unit. Use the date and the returned cursor for subsequent pages.

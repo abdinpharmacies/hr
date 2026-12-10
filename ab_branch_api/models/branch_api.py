@@ -97,6 +97,24 @@ class BranchApi(models.AbstractModel):
         return store
 
     @api.model
+    def _resolve_store_code(self, replica, store_code):
+        if not isinstance(store_code, str) or not store_code.strip():
+            raise UserError(_('A store code is required for this branch request.'))
+        stores = self.env['ab_store'].sudo().search(
+            fields.Domain('code', '=', store_code.strip())
+            & fields.Domain('active', '=', True)
+            & fields.Domain('allow_sale', '=', True), limit=2,
+        )
+        if len(stores) != 1:
+            raise UserError(_('A unique active sales store is required for this code.'))
+        store = stores[0]
+        if store not in replica.allowed_sales_store_ids or store.company_id not in self.env.companies:
+            raise AccessError(_('The selected store is not in the replica Allowed Sales Stores.'))
+        store = self.env['ab_store'].browse(store.id)
+        store.check_access('read')
+        return store
+
+    @api.model
     def _business_permissions(self, kind, post=False, raise_exception=True):
         names = ['ab_sales_header', 'ab_sales_line', 'ab_product', 'ab_product_uom']
         if kind == 'return':
@@ -116,18 +134,37 @@ class BranchApi(models.AbstractModel):
 
     @api.model
     @api_request
-    def get_capabilities(self, db_serial, *, store_eplus_serial=STORE_UNSET):
+    def get_capabilities(self, db_serial, *, store_eplus_serial=STORE_UNSET, store_code=None):
         store = request_store(self, required=False)
         self._business_permissions('sale')
-        return {'version': 1, 'sales_submission_guard': 0, 'submission_source_identity': 0,
+        native = store_code is not None
+        methods = _ODOO_READ_METHODS
+        if native:
+            from .routing import _NATIVE_V2_METHODS
+            methods = methods | _NATIVE_V2_METHODS
+        stock_ready = can_post = False
+        if native:
+            self._native_store()
+            try:
+                stock_ready = self._native_stock_ready(store)
+                self.env['ab_sales_inventory']._sales_stock_operator(store)
+                can_post = (stock_ready and store.sudo().callcenter_native_write_enabled
+                            and self._business_permissions('sale', post=True, raise_exception=False))
+            except (AccessError, UserError):
+                pass
+        return {'version': 2 if native else 1, 'sales_submission_guard': 2 if native else 0,
+                'native_write_enabled': bool(native and store.sudo().callcenter_native_write_enabled),
+                'submission_source_identity': 0,
                 'delivery_notifications': int('ab_delivery_request' in self.env.registry),
                 **self._identity(store, db_serial),
-                 'store_name': store.display_name or '', 'branch_store_id': store.id, 'can_post': False,
-                 'methods': sorted(_ODOO_READ_METHODS)}
+                 'store_name': store.display_name or '', 'branch_store_id': store.id,
+                 'stock_ready': stock_ready, 'can_post': bool(can_post),
+                 'methods': sorted(methods)}
 
     @api.model
     def _identity(self, store, db_serial):
-        return {'db_serial': db_serial, 'store_eplus_serial': int(store.eplus_serial) if store else False}
+        return {'db_serial': db_serial, 'store_code': store.code if store else False,
+                'store_eplus_serial': int(store.eplus_serial) if store else False}
 
     @api.model
     def _resolve(self, model, ref):

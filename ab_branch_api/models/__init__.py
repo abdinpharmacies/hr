@@ -9,8 +9,6 @@ from . import reconciliation
 
 from . import guarded_sales
 
-from . import sale_validation
-
 from . import customer_sync
 
 from . import sale_metadata
@@ -18,3 +16,4 @@ from . import sale_metadata
 from . import source_identity
 
 from . import central_inventory
+from . import native_v2

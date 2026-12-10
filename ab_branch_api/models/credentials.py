@@ -39,8 +39,11 @@ class BranchCredentials(models.AbstractModel):
 
     @api.model
     @api_request
-    def get_connection_status(self, db_serial, *, store_eplus_serial=STORE_UNSET):
-        result = self.get_capabilities(db_serial, store_eplus_serial=store_eplus_serial)
+    def get_connection_status(self, db_serial, *, store_eplus_serial=STORE_UNSET, store_code=None):
+        if store_code is not None:
+            result = self.get_capabilities(db_serial, store_code=store_code)
+        else:
+            result = self.get_capabilities(db_serial, store_eplus_serial=store_eplus_serial)
         result.update(self._credential_metadata(self._authenticate_bearer()))
         result.update({'user_id': self.env.uid, 'login': self.env.user.login})
         return result

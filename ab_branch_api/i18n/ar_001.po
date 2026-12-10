@@ -1362,3 +1362,246 @@ msgid ""
 "The selected customer has no external reference. Synchronize customers "
 "before submitting."
 msgstr "لا يوجد مرجع خارجي للعميل المحدد. زامن بيانات العملاء قبل الإرسال."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "A branch sale ID is required."
+msgstr "معرّف فاتورة الفرع مطلوب."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "A product code is missing or ambiguous on this branch."
+msgstr "رمز المنتج غير موجود أو غير محدد بشكل فريد في هذا الفرع."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "A stable branch reference is required."
+msgstr "مرجع فرع ثابت مطلوب."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "A stable customer reference is required."
+msgstr "مرجع عميل ثابت مطلوب."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "A stable employee reference is required."
+msgstr "مرجع موظف ثابت مطلوب."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/branch_api.py:0
+#: code:addons/ab_branch_api/models/routing.py:0
+msgid "A store code is required for this branch request."
+msgstr "رمز الفرع مطلوب لهذا الطلب."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/branch_api.py:0
+msgid "A unique active sales store is required for this code."
+msgstr "يجب أن يحدد الرمز فرع مبيعات نشطًا واحدًا."
+
+#. module: ab_branch_api
+#: model:ir.model.fields,field_description:ab_branch_api.field_ab_store__callcenter_native_write_enabled
+msgid "Allow Callcenter Native Sales"
+msgstr "السماح بمبيعات مركز الاتصال المحلية"
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "An older request token cannot be submitted using the native contract."
+msgstr "لا يمكن إرسال رمز طلب قديم باستخدام العقد المحلي."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Branch promotions are unavailable."
+msgstr "عروض الفرع غير متاحة."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Invalid branch sale option."
+msgstr "خيار مبيعات الفرع غير صالح."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Invalid customer request."
+msgstr "طلب العميل غير صالح."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Invalid native return line."
+msgstr "سطر المرتجع المحلي غير صالح."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Invalid native return payload."
+msgstr "بيانات المرتجع المحلي غير صالحة."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Invalid native sale line."
+msgstr "سطر البيع المحلي غير صالح."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Invalid native sale payload."
+msgstr "بيانات البيع المحلي غير صالحة."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Invalid native sale price."
+msgstr "سعر البيع المحلي غير صالح."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Invalid native sale quantity."
+msgstr "كمية البيع المحلية غير صالحة."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Native callcenter sales are disabled for this store."
+msgstr "مبيعات مركز الاتصال المحلية معطلة لهذا الفرع."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Only a rejected draft return can accept the next corrected revision."
+msgstr "المرتجع المرفوض في المسودة فقط يقبل النسخة المصححة التالية."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Provide at most 200 product codes."
+msgstr "أدخل ٢٠٠ رمز منتج كحد أقصى."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Provide at most 200 valid request tokens."
+msgstr "أدخل ٢٠٠ رمز طلب صالح كحد أقصى."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Provide sale lines for the branch request."
+msgstr "أدخل سطور البيع لطلب الفرع."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Reconcile this return on the branch before retrying."
+msgstr "طابق هذا المرتجع في الفرع قبل إعادة المحاولة."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Reconcile this sale on the branch before retrying."
+msgstr "طابق هذا البيع في الفرع قبل إعادة المحاولة."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/routing.py:0
+msgid "Select one store identity for the branch request."
+msgstr "اختر هوية فرع واحدة للطلب."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "The branch promotion is not eligible for this sale."
+msgstr "عرض الفرع غير مؤهل لهذا البيع."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "The cashier entry is ambiguous."
+msgstr "قيد أمين الصندوق غير محدد بشكل فريد."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "The customer is missing or ambiguous on this branch."
+msgstr "العميل غير موجود أو غير محدد بشكل فريد في هذا الفرع."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "The customer request token was already used with different data."
+msgstr "استُخدم رمز طلب العميل مسبقًا مع بيانات مختلفة."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "The settled branch sale does not belong to this store."
+msgstr "فاتورة الفرع المسددة لا تنتمي إلى هذا المتجر."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "The stored return does not match the authorized branch operation."
+msgstr "المرتجع المحفوظ لا يطابق عملية الفرع المصرح بها."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Too many branch sale options. Narrow the store configuration."
+msgstr "خيارات مبيعات الفرع كثيرة جدًا. ضيّق إعدادات المتجر."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Unsupported native sale field."
+msgstr "حقل البيع المحلي غير مدعوم."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Unsupported native sale line field."
+msgstr "حقل سطر البيع المحلي غير مدعوم."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Verified branch stock is insufficient for this sale."
+msgstr "مخزون الفرع المتحقق منه غير كافٍ لهذا البيع."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Select a completed sales day and a valid page cursor."
+msgstr "اختر يوم مبيعات مكتملًا ومؤشر صفحة صالحًا."
+
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "The original sale has no verified stock history."
+msgstr "لا توجد للفاتورة الأصلية حركات مخزون مؤكدة."
+
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "This branch does not support delivery notifications."
+msgstr "هذا الفرع لا يدعم إشعارات التوصيل."
+
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Native branch stock and cashier must be ready before posting."
+msgstr "يجب أن يكون مخزون الفرع ونظام الصندوق جاهزين قبل الترحيل."

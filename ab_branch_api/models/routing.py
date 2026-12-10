@@ -11,6 +11,11 @@ _STORE_OPTIONAL = {'get_capabilities', 'get_connection_status', 'search_products
 _ODOO_READ_METHODS = _STORE_OPTIONAL | {
     'get_operation_status', 'search_bills', 'get_bill_details', 'render_bill_print',
 }
+_NATIVE_V2_METHODS = {
+    'get_stock_snapshot_v2', 'get_sale_options_v2', 'get_document_statuses_v2',
+    'lookup_customer_v2', 'ensure_customer_v2', 'prepare_stock_return',
+    'submit_stock_sale', 'submit_stock_return', 'get_sales_day_v2',
+}
 
 @dataclass
 class ApiRequest:
@@ -38,19 +43,31 @@ def request_store(model, required=True):
 
 def api_request(method):
     @wraps(method)
-    def wrapped(self, db_serial, *args, store_eplus_serial=STORE_UNSET, **kwargs):
+    def wrapped(self, db_serial, *args, store_eplus_serial=STORE_UNSET, store_code=None, **kwargs):
         replica = self._authenticate_replica(db_serial)
-        if method.__name__ not in _ODOO_READ_METHODS:
+        native = method.__name__ in _NATIVE_V2_METHODS
+        if method.__name__ not in _ODOO_READ_METHODS and not native:
             raise UserError(_('This operation is not available on branches using Odoo sales stock.'))
-        store = self._resolve_store(replica, store_eplus_serial, required=method.__name__ not in _STORE_OPTIONAL)
+        if store_code is not None:
+            if store_eplus_serial is not STORE_UNSET:
+                raise UserError(_('Select one store identity for the branch request.'))
+            store = self._resolve_store_code(replica, store_code)
+        elif native:
+            raise UserError(_('A store code is required for this branch request.'))
+        else:
+            store = self._resolve_store(replica, store_eplus_serial, required=method.__name__ not in _STORE_OPTIONAL)
         previous = current_request(self)
         if previous:
             if previous.store_id != store.id:
                 raise AccessError(_('The SQL store does not match the authorized API store.'))
+            if store_code is not None:
+                return method(self, db_serial, *args, store_code=store_code, **kwargs)
             return method(self, db_serial, *args, store_eplus_serial=store_eplus_serial, **kwargs)
         scope = ApiRequest(self.env.cr.dbname, self.env.uid, store.id)
         token = _request.set(scope)
         try:
+            if store_code is not None:
+                return method(self, db_serial, *args, store_code=store_code, **kwargs)
             return method(self, db_serial, *args, store_eplus_serial=store_eplus_serial, **kwargs)
         finally:
             try:

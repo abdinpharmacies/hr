@@ -28,8 +28,11 @@ class CallcenterServices(models.AbstractModel):
     _inherit = 'ab_branch_api'
 
     @api.model
-    def get_capabilities(self, db_serial, *, store_eplus_serial=STORE_UNSET):
-        result = super().get_capabilities(db_serial, store_eplus_serial=store_eplus_serial)
+    def get_capabilities(self, db_serial, *, store_eplus_serial=STORE_UNSET, store_code=None):
+        if store_code is not None:
+            result = super().get_capabilities(db_serial, store_code=store_code)
+        else:
+            result = super().get_capabilities(db_serial, store_eplus_serial=store_eplus_serial)
         result['bill_scope'] = 'callcenter_only'
         return result
 
