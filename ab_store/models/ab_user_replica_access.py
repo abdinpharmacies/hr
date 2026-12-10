@@ -20,8 +20,9 @@ class ReplicaUserAccess(models.Model):
     active = fields.Boolean(default=True)
     expires_at = fields.Datetime(string='Expires At', readonly=True)
     reset_password = fields.Boolean(default=True)
-    reset_pending = fields.Boolean(readonly=True, copy=False)
+    reset_pending = fields.Boolean(string='Password Submitted', readonly=True, copy=False)
     submission_version = fields.Integer(readonly=True, copy=False)
+    password = fields.Char(groups='base.group_system', copy=False, trim=False)
     password_ciphertext = fields.Char(readonly=True, groups='base.group_system', copy=False)
 
     @api.model
@@ -65,20 +66,20 @@ class ReplicaUserAccess(models.Model):
         for vals in vals_list:
             if vals.get('user_id') not in eligible_ids:
                 raise ValidationError(
-                    _('Select an active internal user who is not an administrator or delivery account.'))
+                    _('Select an active internal user who is not a delivery account.'))
             commands = vals.get('replica_ids') or []
             if any(command[0] not in (fields.Command.SET, fields.Command.LINK) for command in commands):
                 raise ValidationError(_('Select existing replica databases.'))
             prepared.append({
                 'user_id': vals['user_id'], 'replica_ids': commands, 'active': vals.get('active', True),
-                'reset_password': vals.get('reset_password', True),
+                'reset_password': vals.get('reset_password', True), 'password': vals.get('password', False),
             })
         self._serialize_user_issuances(row['user_id'] for row in prepared)
         return super().create(prepared)
 
     def write(self, vals):
         self.check_access('write')
-        if set(vals) - {'active', 'reset_password'}:
+        if set(vals) - {'active', 'reset_password', 'password'}:
             raise UserError(_('Archive this issuance and create a new one to change its replicas.'))
         if 'active' in vals:
             self._serialize_user_issuances(self.user_id.ids)
@@ -107,57 +108,55 @@ class ReplicaUserAccess(models.Model):
         if not self.active or self.replica_ids:
             raise UserError(_('Submit an active issuance with no replica databases selected.'))
 
-    def action_open_submit(self):
-        self._check_submittable()
-        return {
-            'type': 'ir.actions.act_window',
-            'name': _('Submit Branch Password'),
-            'res_model': 'ab_user_replica_access_submit',
-            'view_mode': 'form',
-            'views': [(self.env.ref('ab_store.view_replica_user_access_submit_form').id, 'form')],
-            'target': 'new',
-            'context': {'default_issuance_id': self.id},
-        }
-
-    def action_submit_inline(self, password, reset_password):
+    def action_submit_inline(self):
         if not self.env.is_system():
             raise AccessError(_('Only Settings administrators can submit a Branch password.'))
         self._check_submittable()
-        if not isinstance(password, str) or type(reset_password) is not bool:
-            raise ValidationError(_('Invalid password submission.'))
-        ciphertext = self._encrypt_password(password) if password else False
-        return self._submit(ciphertext, queue_reset=reset_password)
-
-    def _submit(self, ciphertext, *, queue_reset=None):
         self.lock_for_update()
-        self._check_submittable()
-        if not ciphertext:
-            if not self.password_ciphertext:
-                raise ValidationError(_('Enter an initial Branch password before submitting.'))
+        if self.password and self.password != self.password_ciphertext:
+            ciphertext = self._encrypt_password(self.password)
+        elif self.password_ciphertext:
             ciphertext = self._encrypt_password(self._decrypt_password(self.password_ciphertext))
-        if queue_reset is None:
-            queue_reset = self.reset_password
-        return super().write({
+        else:
+            raise ValidationError(_('Enter an initial Branch password before submitting.'))
+        super().write({
+            'password': ciphertext,
             'password_ciphertext': ciphertext,
-            'reset_password': True,
-            'reset_pending': queue_reset,
-            'submission_version': self.submission_version + int(queue_reset),
+            'reset_pending': True,
+            'submission_version': self.submission_version + 1,
         })
+        self.user_id.write({'write_date': fields.Datetime.now()})
+        return True
+
+    def _user_write_date(self):
+        self.ensure_one()
+        return (self.user_id.write_date or self.user_id.create_date).isoformat(timespec='microseconds')
 
     @api.model
-    def branch_issuances(self, before_id=0, issuance_id=0, submission_version=0):
+    def branch_issuances(
+        self, before_id=0, issuance_id=0, submission_version=0, with_user_write_date=False, user_write_date=None,
+    ):
         """Deliver only credentials explicitly intended for every Branch."""
         if not (self.env.is_system() or self.env.user.has_group('ab_store.group_replica_access_delivery')):
             raise AccessError(_('An authorized Branch delivery account is required.'))
-        if any(type(value) is not int or value < 0 for value in (before_id, issuance_id, submission_version)):
+        if (
+            any(type(value) is not int or value < 0 for value in (before_id, issuance_id, submission_version))
+            or type(with_user_write_date) is not bool
+            or (with_user_write_date and issuance_id and not isinstance(user_write_date, str))
+        ):
             raise ValidationError(_('Invalid issuance reference.'))
         domain = (
                 fields.Domain('active', '=', True) & fields.Domain('reset_pending', '=', True)
-                & fields.Domain('submission_version', '>', 0)
+                & fields.Domain('reset_password', '=', True) & fields.Domain('submission_version', '>', 0)
                 & fields.Domain('user_id.active', '=', True) & fields.Domain('user_id.share', '=', False)
                 & fields.Domain('replica_ids', '=', False)
         )
         scoped = self.sudo()
+        delivery_accounts = self.env.ref('ab_store.group_replica_access_delivery').sudo().all_user_ids
+        domain &= fields.Domain('user_id', 'not in', delivery_accounts.ids)
+        if not with_user_write_date:
+            # Older Branch clients reject a page containing built-in user IDs.
+            domain &= fields.Domain('user_id', '>', 6)
         if issuance_id:
             issuance = scoped.search(
                 domain & fields.Domain('id', '=', issuance_id)
@@ -166,16 +165,25 @@ class ReplicaUserAccess(models.Model):
             if not issuance:
                 return False
             user = issuance.user_id
-            if user.has_group('base.group_system') or user.has_group('ab_store.group_replica_access_delivery'):
+            if with_user_write_date:
+                if issuance._user_write_date() != user_write_date:
+                    return False
+            elif user.has_group('base.group_system'):
                 return False
-            return {
+            delivery = {
                 'id': issuance.id, 'submission_version': issuance.submission_version,
                 'user_id': user.id, 'login': user.login,
                 'password': self._decrypt_password(issuance.password_ciphertext),
             }
+            if with_user_write_date:
+                delivery['user_write_date'] = user_write_date
+            return delivery
         if before_id:
             domain &= fields.Domain('id', '<', before_id)
-        return [
-            {'id': issuance.id, 'user_id': issuance.user_id.id, 'submission_version': issuance.submission_version}
-            for issuance in scoped.search(domain, limit=100)
-        ]
+        issuances = []
+        for issuance in scoped.search(domain, limit=100):
+            entry = {'id': issuance.id, 'user_id': issuance.user_id.id, 'submission_version': issuance.submission_version}
+            if with_user_write_date:
+                entry['user_write_date'] = issuance._user_write_date()
+            issuances.append(entry)
+        return issuances

@@ -411,3 +411,19 @@ msgstr "يمكن لمسؤولي الإعدادات فقط إرسال كلمة م
 #: code:addons/ab_store/static/src/xml/replica_password_field.xml:0
 msgid "This browser cannot mask a new password inline."
 msgstr "لا يمكن لهذا المتصفح إخفاء كلمة المرور الجديدة داخل النموذج."
+
+#. module: ab_store
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__password
+msgid "Password"
+msgstr "كلمة المرور"
+
+#. module: ab_store
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__reset_pending
+msgid "Password Submitted"
+msgstr "تم إرسال كلمة المرور"
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid "Select an active internal user who is not a delivery account."
+msgstr "اختر مستخدمًا داخليًا نشطًا ليس حساب تسليم."

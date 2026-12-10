@@ -25,26 +25,10 @@
                         <field name="active"/>
                         <field name="reset_password"/>
                         <field name="reset_pending" invisible="not id"/>
-                        <field name="password_ciphertext" readonly="1" invisible="not id"
-                               widget="ab_store_inline_replica_password"/>
+                        <field name="password_ciphertext" invisible="1"/>
+                        <field name="password" widget="ab_store_inline_replica_password"/>
                     </group>
                 </sheet>
-            </form>
-        </field>
-    </record>
-    <record id="view_replica_user_access_submit_form" model="ir.ui.view">
-        <field name="name">ab_user_replica_access_submit.form</field>
-        <field name="model">ab_user_replica_access_submit</field>
-        <field name="arch" type="xml">
-            <form string="Submit Branch Password">
-                <group>
-                    <field name="issuance_id" readonly="1"/>
-                    <field name="password" password="True" placeholder="Leave blank to reuse the stored password"/>
-                </group>
-                <footer>
-                    <button name="action_submit" string="Submit" type="object" class="btn-primary"/>
-                    <button string="Cancel" special="cancel" class="btn-secondary"/>
-                </footer>
             </form>
         </field>
     </record>
