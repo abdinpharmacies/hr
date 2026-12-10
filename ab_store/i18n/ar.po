@@ -22,11 +22,15 @@ msgstr "الفروع"
 
 #. module: ab_store
 #: model:ir.model.fields,field_description:ab_store.field_ab_replica_db__create_uid
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__create_uid
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access_submit__create_uid
 msgid "Created by"
 msgstr "أنشئ بواسطة"
 
 #. module: ab_store
 #: model:ir.model.fields,field_description:ab_store.field_ab_replica_db__create_date
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__create_date
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access_submit__create_date
 msgid "Created on"
 msgstr "تاريخ الإنشاء"
 
@@ -38,21 +42,29 @@ msgstr "يجب أن يكون مخزن البيع الافتراضي من الم�
 
 #. module: ab_store
 #: model:ir.model.fields,field_description:ab_store.field_ab_replica_db__display_name
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__display_name
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access_submit__display_name
 msgid "Display Name"
 msgstr "اسم العرض"
 
 #. module: ab_store
 #: model:ir.model.fields,field_description:ab_store.field_ab_replica_db__id
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__id
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access_submit__id
 msgid "ID"
 msgstr "المعرف"
 
 #. module: ab_store
 #: model:ir.model.fields,field_description:ab_store.field_ab_replica_db__write_uid
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__write_uid
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access_submit__write_uid
 msgid "Last Updated by"
 msgstr "آخر تحديث بواسطة"
 
 #. module: ab_store
 #: model:ir.model.fields,field_description:ab_store.field_ab_replica_db__write_date
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__write_date
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access_submit__write_date
 msgid "Last Updated on"
 msgstr "تاريخ آخر تحديث"
 
@@ -90,6 +102,7 @@ msgstr "يجب ألا تقل مدة السماح بالمرتجع عن يوم و
 #. module: ab_store
 #: model:ir.model.fields,field_description:ab_store.field_ab_replica_db__active
 #: model_terms:ir.ui.view,arch_db:ab_store.ab_replica_db_view_search
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__active
 msgid "Active"
 msgstr "نشط"
 
@@ -123,6 +136,7 @@ msgstr "قاعدة بيانات الفرع"
 #: model:ir.actions.act_window,name:ab_store.ab_replica_db_action
 #: model_terms:ir.ui.view,arch_db:ab_store.ab_replica_db_view_list
 #: model_terms:ir.ui.view,arch_db:ab_store.ab_replica_db_view_search
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__replica_ids
 msgid "Replica Databases"
 msgstr "قواعد بيانات الفروع"
 
@@ -145,3 +159,207 @@ msgstr "المرجع الخارجي"
 #: model:ir.model.constraint,message:ab_store.constraint_ab_store_ab_store_eplus_serial_unique
 msgid "The external reference must be unique."
 msgstr "يجب أن يكون المرجع الخارجي فريدًا."
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid "An authorized Branch delivery account is required."
+msgstr "يلزم استخدام حساب تسليم معتمد للفرع."
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid ""
+"Archive the existing active issuance before issuing a new Branch password "
+"for this user."
+msgstr "أرشف الإصدار النشط الحالي قبل إصدار كلمة مرور جديدة للفرع لهذا المستخدم."
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid ""
+"Archive this issuance and create a new one to change its password or "
+"replicas."
+msgstr "أرشف هذا الإصدار وأنشئ إصدارًا جديدًا لتغيير كلمة المرور أو النسخ المتماثلة."
+
+#. module: ab_store
+#: model:res.groups,name:ab_store.group_replica_access_delivery
+msgid "Branch Delivery Reader"
+msgstr "قارئ بيانات وصول الفروع"
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid "Branch identity could not be verified."
+msgstr "تعذّر التحقق من هوية الفرع."
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid "Configure a valid encryption key on Central."
+msgstr "اضبط مفتاح تشفير صالحًا على الخادم المركزي."
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid "Create a new issuance to set a Branch password."
+msgstr "أنشئ إصدارًا جديدًا لتعيين كلمة مرور للفرع."
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid ""
+"Enter a Branch-only password of 14 to 256 characters with no surrounding "
+"whitespace."
+msgstr "أدخل كلمة مرور خاصة بالفروع تتكون من 14 إلى 256 حرفًا دون مسافات في البداية أو النهاية."
+
+#. module: ab_store
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__expires_at
+msgid "Expires At"
+msgstr "ينتهي في"
+
+#. module: ab_store
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__password
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access_submit__password
+msgid "Initial Branch Password"
+msgstr "كلمة المرور الأولية للفرع"
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid "Invalid issuance reference."
+msgstr "مرجع الإصدار غير صالح."
+
+#. module: ab_store
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__password_ciphertext
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access_submit__password_ciphertext
+msgid "Password Ciphertext"
+msgstr "كلمة المرور المشفّرة"
+
+#. module: ab_store
+#: model:ir.module.category,name:ab_store.module_category_replica_access
+#: model:res.groups.privilege,name:ab_store.privilege_replica_access
+msgid "Replica Access"
+msgstr "الوصول إلى النسخ المتماثلة"
+
+#. module: ab_store
+#: model:ir.actions.act_window,name:ab_store.action_replica_user_access
+#: model:ir.model,name:ab_store.model_ab_user_replica_access
+#: model:ir.ui.menu,name:ab_store.menu_replica_user_access
+msgid "Replica User Access"
+msgstr "وصول المستخدمين إلى النسخ المتماثلة"
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid ""
+"Select an active internal user who is not an administrator or delivery "
+"account."
+msgstr "اختر مستخدمًا داخليًا نشطًا ليس مسؤولًا أو حساب تسليم."
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid "Select existing replica databases."
+msgstr "اختر قواعد بيانات نسخ متماثلة موجودة."
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid "The Branch password could not be decrypted."
+msgstr "تعذّر فك تشفير كلمة مرور الفرع."
+
+#. module: ab_store
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__user_id
+msgid "User"
+msgstr "المستخدم"
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid "Archive this issuance and create a new one to change its replicas."
+msgstr "أرشف هذا الإصدار وأنشئ إصدارًا جديدًا لتغيير النسخ المتماثلة."
+
+#. module: ab_store
+#: model_terms:ir.ui.view,arch_db:ab_store.view_replica_user_access_submit_form
+msgid "Cancel"
+msgstr "إلغاء"
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid "Enter an initial Branch password before submitting."
+msgstr "أدخل كلمة المرور الأولية للفرع قبل الإرسال."
+
+#. module: ab_store
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access_submit__issuance_id
+msgid "Issuance"
+msgstr "الإصدار"
+
+#. module: ab_store
+#. odoo-javascript
+#: model_terms:ir.ui.view,arch_db:ab_store.view_replica_user_access_submit_form
+#: code:addons/ab_store/static/src/js/replica_password_field.js:0
+msgid "Leave blank to reuse the stored password"
+msgstr "اتركه فارغًا لاستخدام كلمة المرور المخزنة"
+
+#. module: ab_store
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__reset_password
+msgid "Reset Password"
+msgstr "إعادة تعيين كلمة المرور"
+
+#. module: ab_store
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__reset_pending
+msgid "Reset Pending"
+msgstr "إعادة التعيين قيد الانتظار"
+
+#. module: ab_store
+#: model:ir.model.fields,field_description:ab_store.field_ab_user_replica_access__submission_version
+msgid "Submission Version"
+msgstr "إصدار الطلب"
+
+#. module: ab_store
+#. odoo-javascript
+#: model_terms:ir.ui.view,arch_db:ab_store.view_replica_user_access_form
+#: model_terms:ir.ui.view,arch_db:ab_store.view_replica_user_access_submit_form
+#: code:addons/ab_store/static/src/xml/replica_password_field.xml:0
+msgid "Submit"
+msgstr "إرسال"
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+#: model:ir.model,name:ab_store.model_ab_user_replica_access_submit
+#: model_terms:ir.ui.view,arch_db:ab_store.view_replica_user_access_submit_form
+msgid "Submit Branch Password"
+msgstr "إرسال كلمة مرور الفرع"
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid "Submit an active issuance with no replica databases selected."
+msgstr "أرسل إصدارًا نشطًا دون تحديد أي قواعد بيانات نسخ متماثلة."
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid "Invalid password submission."
+msgstr "طلب إرسال كلمة المرور غير صالح."
+
+#. module: ab_store
+#. odoo-javascript
+#: code:addons/ab_store/static/src/js/replica_password_field.js:0
+msgid "New Branch password"
+msgstr "كلمة مرور جديدة للفرع"
+
+#. module: ab_store
+#. odoo-python
+#: code:addons/ab_store/models/ab_user_replica_access.py:0
+msgid "Only Settings administrators can submit a Branch password."
+msgstr "يمكن لمسؤولي الإعدادات فقط إرسال كلمة مرور الفرع."
+
+#. module: ab_store
+#. odoo-javascript
+#: code:addons/ab_store/static/src/xml/replica_password_field.xml:0
+msgid "This browser cannot mask a new password inline."
+msgstr "لا يمكن لهذا المتصفح إخفاء كلمة المرور الجديدة داخل النموذج."

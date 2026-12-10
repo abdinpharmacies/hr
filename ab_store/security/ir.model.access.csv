@@ -8,3 +8,5 @@ access_ab_store_ip_tech,access_ab_store_ip_tech,model_ab_store_ip,see_stores_ips
 
 access_ab_replica_db_user,access_ab_replica_db_user,model_ab_replica_db,base.group_user,1,0,0,0
 access_ab_replica_db_system,access_ab_replica_db_system,model_ab_replica_db,base.group_system,1,1,1,0
+access_replica_issuance_system,Replica access administrator,model_ab_user_replica_access,base.group_system,1,1,1,0
+access_replica_issuance_submit_system,Replica access submit wizard,model_ab_user_replica_access_submit,base.group_system,1,1,1,1
