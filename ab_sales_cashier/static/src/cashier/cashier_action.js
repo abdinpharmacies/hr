@@ -962,8 +962,8 @@ class AbSalesCashierAction extends Component {
                     this.notification.add(_t("Payment or refund recorded on Branch. Central confirmation needs attention."),
                         {type: "warning", sticky: true});
                 } else if (result.stock_sync_state === "queued") {
-                    this.notification.add(_t("Payment or refund recorded on Branch. Waiting for Central confirmation."),
-                        {type: "warning"});
+                    this.notification.add(_t("Saved successfully at the branch. It will sync with Central."),
+                        {type: "success"});
                 } else {
                     this.notification.add(_t("Invoice saved successfully."), {type: "success"});
                 }
