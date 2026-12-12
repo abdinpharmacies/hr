@@ -15,7 +15,7 @@
         <field name="arch" type="xml">
             <form create="0" edit="0" delete="0" duplicate="0">
                 <header>
-                    <button name="action_dispatch" type="object" string="Dispatch" class="oe_highlight"
+                    <button name="action_dispatch" type="object" string="Submit Transfer" class="oe_highlight"
                             groups="ab_transfer.group_transfer_operator" invisible="status != 'draft'"/>
                     <button name="action_refresh" type="object" string="Refresh Status"
                             groups="ab_transfer.group_transfer_operator"

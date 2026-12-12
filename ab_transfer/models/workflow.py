@@ -322,25 +322,6 @@ class BranchTransfer(models.Model):
         ]}
 
     @api.model
-    def _transfer_require_reconciled_sender(self, store):
-        # Called while holding the Branch ledger lock, before reserving stock.
-        # A previously reserved dispatch can always retry its original key.
-        at_store = fields.Domain('store_id', '=', store.id)
-        pending = at_store & fields.Domain('sync_state', 'in', ['queued', 'attention'])
-        outstanding = at_store & fields.Domain('without_stock_json', '!=', False)
-        moves = self.env['ab_inventory'].sudo()
-        headers = self.env['ab_inventory_header'].sudo()
-        if (
-            self.env['ab_sales_header'].sudo().search_count(outstanding, limit=1)
-            or moves.search_count(pending & fields.Domain('status', '=', 'saved'), limit=1)
-            or headers.search_count(at_store & (
-                fields.Domain('sales_purchase_state', 'in', ['queued', 'attention'])
-                | fields.Domain('transfer_queued', '=', True)
-            ), limit=1)
-        ):
-            raise UserError(_('Synchronize or reconcile the sending store’s pending stock operations before dispatching.'))
-
-    @api.model
     def create_transfer_draft(self, store_id, to, lines, description='', transport='delivery',
                               session_token=False, delivery_name=''):
         store, rights = self._transfer_scope(store_id, session_token)
@@ -523,7 +504,6 @@ class BranchTransfer(models.Model):
             if action == 'dispatch':
                 if doc.status != 'draft' or header:
                     raise UserError(_('Only a draft transfer can be dispatched.'))
-                self._transfer_require_reconciled_sender(store)
                 allowed = self._transfer_rpc('transfer_destinations', store)['rows']
                 if doc.to_store_id.code not in {row['code'] for row in allowed}:
                     raise AccessError(_('This transfer destination is not authorized.'))

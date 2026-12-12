@@ -1299,7 +1299,9 @@ msgstr "الدفعة المصدر"
 
 #. module: ab_transfer
 #. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
 #: code:addons/ab_transfer/static/src/transfer_window.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_form
 msgid "Submit Transfer"
 msgstr "إرسال التحويل"
 

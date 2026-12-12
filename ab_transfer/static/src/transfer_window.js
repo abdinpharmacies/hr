@@ -173,7 +173,7 @@ class TransferWindow extends Component {
 
     actionLabel(action) {
         return {
-            dispatch: _t("Dispatch"), cancel: _t("Cancel Transfer"),
+            dispatch: _t("Submit Transfer"), cancel: _t("Cancel Transfer"),
             return: _t("Confirm Physical Return"), receive: _t("Confirm Receipt"),
         }[action];
     }
@@ -323,7 +323,7 @@ class TransferWindow extends Component {
         return formatFloat(amount, {digits: [16, 2]});
     }
 
-    saveDraft(dispatch = false) {
+    saveDraft(submit = false) {
         return this.run(async () => {
             const d = this.s.draft;
             const lines = d.lines.map(({batch, pieces}) => ({batch, pieces: Number(pieces)}));
@@ -336,8 +336,7 @@ class TransferWindow extends Component {
             this.s.draft = null;
             this.s.tab = "outgoing";
             this.s.selected = saved.key;
-            this.notification.add(_t("Transfer draft saved."), {type: "success"});
-            if (dispatch) {
+            if (submit) {
                 try {
                     await this.post(saved, "dispatch");
                 } catch (error) {
@@ -350,6 +349,7 @@ class TransferWindow extends Component {
                 }
                 return;
             }
+            this.notification.add(_t("Transfer draft saved."), {type: "success"});
             await this.refresh();
         });
     }

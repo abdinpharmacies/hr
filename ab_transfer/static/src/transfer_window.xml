@@ -303,17 +303,18 @@
         </div>
         <t t-set="request" t-value="outgoingAction(row)"/>
         <t t-if="request">
-            <div t-if="s.confirmation === request" class="alert alert-info">
+            <button t-if="row.retry" type="button" class="btn btn-primary" t-att-disabled="s.busy"
+                    t-on-click="() => this.act(row, request)">Retry Original Request</button>
+            <button t-elif="request === 'dispatch'" type="button" class="btn btn-primary" t-att-disabled="s.busy"
+                    t-on-click="() => this.act(row, request)" t-esc="actionLabel(request)"/>
+            <div t-elif="s.confirmation === request" class="alert alert-info">
                 <p t-if="request === 'return'">Only confirm when all pieces are back on hand at the sending store.</p>
-                <p t-elif="request === 'cancel'">Cancel this transfer before it is received?</p>
-                <p t-else="">Dispatch the listed pieces to the destination store?</p>
+                <p t-else="">Cancel this transfer before it is received?</p>
                 <button type="button" class="btn btn-primary me-2" t-att-disabled="s.busy"
                         t-on-click="() => this.act(row, request)">Confirm</button>
                 <button type="button" class="btn btn-secondary" t-att-disabled="s.busy"
                         t-on-click="() => s.confirmation = ''">Back</button>
             </div>
-            <button t-elif="row.retry" type="button" class="btn btn-primary" t-att-disabled="s.busy"
-                    t-on-click="() => this.act(row, request)">Retry Original Request</button>
             <button t-else="" type="button" class="btn btn-primary" t-att-disabled="s.busy"
                     t-on-click="() => s.confirmation = request" t-esc="actionLabel(request)"/>
         </t>
