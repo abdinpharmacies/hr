@@ -1,4 +1,30 @@
+b8710af0 | emadco88 | 2026-12-10 | Keep Branch sales return drafts in the browser
+
+- Submit authenticated return drafts directly from the browser and recover uncertain submissions by their original token.
+
+Files changed:
+
+- ab_employee_access_sales/__manifest__.py
+- ab_employee_access_sales/changelog.d
+- ab_employee_access_sales/models/ab_sales_return_ui_api_inherit.py
+- ab_employee_access_sales/static/src/sales_return/ab_employee_access_sales_return_patch.js
+
 Current changes before commit:
+
+- Start fresh POS sessions at the configured replica default. If it is unset, use the first eligible store from the replica list.
+- Require an explicit eligible choice if the configured default is unavailable to the employee. Keep valid existing sessions at their current store and reject out-of-replica sign-in and store switching.
+
+Files changed:
+
+- ab_employee_access_sales/__manifest__.py
+- ab_employee_access_sales/changelog.d
+- ab_employee_access_sales/i18n/ar.po
+- ab_employee_access_sales/i18n/ar_001.po
+- ab_employee_access_sales/models/ab_employee_access_sales_pos_api.py
+- ab_employee_access_sales/static/src/pos/ab_employee_access_sales_pos_patch.js
+- ab_employee_access_sales/static/src/pos/ab_employee_access_sales_pos_templates.xml
+
+Previous changes before commit:
 
 - Include the original View, Request, Dispatch and Receive Transfers settings in the POS role form when upgrading from the interim release.
 

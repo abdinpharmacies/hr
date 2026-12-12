@@ -190,3 +190,15 @@ msgstr "تسوية عجز المخزون"
 #: model:ir.model.fields.selection,name:ab_employee_access_sales.selection__ab_employee_access_sales_operation_log__operation_type__shortage_reconcile
 msgid "Shortage Reconciled"
 msgstr "تمت تسوية عجز المخزون"
+
+#. module: ab_employee_access_sales
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales/static/src/pos/ab_employee_access_sales_pos_templates.xml:0
+msgid "Select a POS store"
+msgstr "اختر فرع نقطة البيع"
+
+#. module: ab_employee_access_sales
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales/static/src/pos/ab_employee_access_sales_pos_templates.xml:0
+msgid "Back"
+msgstr "رجوع"

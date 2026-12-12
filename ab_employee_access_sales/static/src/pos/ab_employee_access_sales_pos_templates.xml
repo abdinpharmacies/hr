@@ -36,7 +36,17 @@
 
             <div class="ab_pos_hr_overlay"
                  t-if="state.abSalesHr &amp;&amp; (state.abSalesHr.loading || !state.abSalesHr.session || state.abSalesHr.session.state === 'locked')">
-                <AbEmployeeAccessLoginPanel
+                <section t-if="state.abSalesHr.loginStores.length" class="card p-3 gap-2">
+                    <h2 class="h5">Select a POS store</h2>
+                    <div t-if="state.abSalesHr.error" class="alert alert-danger" role="alert"
+                         t-esc="state.abSalesHr.error"/>
+                    <button t-foreach="state.abSalesHr.loginStores" t-as="store" t-key="store.id"
+                            type="button" class="btn btn-outline-primary" t-att-disabled="state.abSalesHr.loginPending"
+                            t-on-click="() => this.abSalesHrLogin(store.id)" t-esc="store.display_name"/>
+                    <button type="button" class="btn btn-secondary" t-att-disabled="state.abSalesHr.loginPending"
+                            t-on-click="abSalesHrCancelStoreSelection">Back</button>
+                </section>
+                <AbEmployeeAccessLoginPanel t-else=""
                         title="'Employee Login'"
                         subtitle="abSalesHrLoginPanelSubtitle()"
                         showClose="true"
@@ -48,7 +58,7 @@
                         employeeDomain="abSalesHrEmployeeDomain()"
                         pin="abSalesHrLoginPanelPinValue()"
                         error="state.abSalesHr.error"
-                        loading="false"
+                        loading="state.abSalesHr.loginPending"
                         showEmployee="abSalesHrLoginPanelShowEmployee()"
                         showCancel="false"
                         required="true"

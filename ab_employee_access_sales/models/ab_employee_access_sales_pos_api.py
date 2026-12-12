@@ -1,6 +1,6 @@
 import json
 
-from odoo import api, models, _
+from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 from odoo.http import request
 
@@ -23,20 +23,30 @@ class AbSalesHrPosApi(models.TransientModel):
 
     @api.model
     def _allowed_service_store_domain(self):
-        domain = [("allow_sale", "=", True)]
-        if self.env.user.has_group("base.group_system"):
-            return domain
-        domain.extend(["|", ("pos_service_user_id", "=", False), ("pos_service_user_id", "=", self.env.user.id)])
+        replica = self.env["ab_replica_db"].get_current_from_config()
+        allowed_ids = replica.allowed_sales_store_ids.ids if replica and replica.active else []
+        domain = (
+            fields.Domain("id", "in", allowed_ids)
+            & fields.Domain("active", "=", True)
+            & fields.Domain("allow_sale", "=", True)
+        )
+        if "company_id" in self.env["ab_store"]._fields:
+            domain &= fields.Domain("company_id", "in", [False, *self.env.companies.ids])
+        if not self.env.user.has_group("base.group_system"):
+            domain &= (
+                fields.Domain("pos_service_user_id", "=", False)
+                | fields.Domain("pos_service_user_id", "=", self.env.uid)
+            )
         return domain
 
     @api.model
     def _get_store(self, store_id, required=True):
         try:
             parsed_store_id = int(store_id or 0)
-        except Exception:
+        except (TypeError, ValueError, OverflowError):
             parsed_store_id = 0
         store = self.env["ab_store"].sudo().search(
-            self._allowed_service_store_domain() + [("id", "=", parsed_store_id)],
+            self._allowed_service_store_domain() & fields.Domain("id", "=", parsed_store_id),
             limit=1,
         )
         if required and not store:
@@ -44,14 +54,15 @@ class AbSalesHrPosApi(models.TransientModel):
         return store
 
     @api.model
-    def _available_stores_for_profile(self, profile):
-        profile = profile.sudo().exists()[:1]
-        stores = self.env["ab_store"].sudo().search(self._allowed_service_store_domain(), order="name")
-        if not profile:
-            return stores
-        if profile.pos_allowed_store_ids:
-            stores = stores.filtered(lambda store: store.id in profile.pos_allowed_store_ids.ids)
-        return stores
+    def _available_stores_for_profile(self, profile=None):
+        stores = self.env["ab_store"].sudo().search(self._allowed_service_store_domain())
+        allowed = profile.sudo().exists()[:1].pos_allowed_store_ids if profile else False
+        return stores & allowed if allowed else stores
+
+    @api.model
+    def _preferred_pos_store(self, stores, default_store):
+        # An ineligible configured default requires an explicit choice.
+        return stores & default_store if default_store else stores[:1]
 
     @api.model
     def _check_service_user(self, store):
@@ -165,14 +176,17 @@ class AbSalesHrPosApi(models.TransientModel):
 
     @api.model
     def pos_bootstrap(self, session_token=False, store_id=False, device_uid="", device_name=""):
-        stores = self.env["ab_store"].sudo().search(self._allowed_service_store_domain(), order="name")
+        replica = self.env["ab_replica_db"].get_current_from_config()
+        stores = self._available_stores_for_profile()
+        default_store = self._preferred_pos_store(stores, replica.default_sales_store_id)
         session_payload = False
         if session_token:
             session = self._get_session(session_token, states=["active", "locked"], required=False)
-            if session:
-                session_payload = session.payload()
-        current_store = self._get_store(store_id, required=False) if store_id else self.env["ab_store"]
-        default_store = current_store[:1] or stores[:1]
+            if session and session.service_user_id == self.env.user and session.store_id in stores:
+                profile = session._get_pos_profile()
+                if profile and profile._is_store_allowed_for_pos(session.store_id):
+                    session_payload = session.payload()
+                    default_store = session.store_id
         return {
             "allowed_store_ids": stores.ids,
             "default_store_id": default_store.id if default_store else False,
@@ -224,19 +238,23 @@ class AbSalesHrPosApi(models.TransientModel):
         if not profile.check_pos_pin(pin):
             raise UserError(_("Employee PIN is invalid."))
 
+        permissions = profile._effective_pos_permissions()
+        if not permissions.get("allow_pos_screen"):
+            raise UserError(_("Employee role does not allow POS screen access."))
+
         if store_id:
             store = self._get_store(store_id, required=True)
             self._check_service_user(store)
             if not profile._is_store_allowed_for_pos(store):
                 raise UserError(_("Employee is not allowed to work in store %s.") % (store.display_name,))
         else:
-            store = self._available_stores_for_profile(profile)[:1]
-            if not store:
+            stores = self._available_stores_for_profile(profile)
+            if not stores:
                 raise UserError(_("No POS store is available for this employee."))
-
-        permissions = profile._effective_pos_permissions()
-        if not permissions.get("allow_pos_screen"):
-            raise UserError(_("Employee role does not allow POS screen access."))
+            replica = self.env["ab_replica_db"].get_current_from_config()
+            store = self._preferred_pos_store(stores, replica.default_sales_store_id)
+            if not store:
+                return {"store_options": stores.read(["display_name"])}
 
         normalized_device_uid = self._normalize_device_uid(device_uid)
         normalized_device_name = self._normalize_device_name(device_name, store=store)
@@ -332,6 +350,8 @@ class AbSalesHrPosApi(models.TransientModel):
     @api.model
     def change_store(self, session_token, store_id):
         session = self._get_session(session_token, states=["active", "locked"])
+        if session.service_user_id != self.env.user:
+            raise UserError(_("Employee POS session is missing or expired."))
         store = self._get_store(store_id, required=True)
         self._check_service_user(store)
         profile = session._get_pos_profile()

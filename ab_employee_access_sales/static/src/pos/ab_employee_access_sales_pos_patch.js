@@ -53,6 +53,8 @@ if (PosAction) {
                 requireLogin: true,
                 selectedStoreId: 0,
                 allowedStoreIds: [],
+                loginStores: [],
+                loginPending: false,
                 employeeAccessId: 0,
                 employeeId: 0,
                 employee: false,
@@ -175,9 +177,6 @@ if (PosAction) {
 
         _abSalesHrStoreOptions() {
             const allowedIds = this.state.abSalesHr?.allowedStoreIds || [];
-            if (!allowedIds.length) {
-                return this.state.stores || [];
-            }
             return (this.state.stores || []).filter((store) => allowedIds.includes(store.id));
         },
 
@@ -198,11 +197,7 @@ if (PosAction) {
 
         abSalesHrStoreDomain() {
             const allowedIds = this.state.abSalesHr?.allowedStoreIds || [];
-            const domain = [["allow_sale", "=", true]];
-            if (allowedIds.length) {
-                domain.push(["id", "in", allowedIds]);
-            }
-            return domain;
+            return [["allow_sale", "=", true], ["id", "in", allowedIds]];
         },
 
         abSalesHrEmployeeValue() {
@@ -285,15 +280,11 @@ if (PosAction) {
             try {
                 const result = await this.orm.call("ab_employee_access_sales_pos_api", "pos_bootstrap", [], {
                     session_token: cached?.token || "",
-                    store_id: this.currentBill?.header?.store_id || cached?.store_id || false,
                     device_uid: this._abSalesHrDeviceUid,
                     device_name: this._abSalesHrDeviceName,
                 });
                 this.state.abSalesHr.allowedStoreIds = Array.isArray(result?.allowed_store_ids) ? result.allowed_store_ids : [];
-                this.state.abSalesHr.selectedStoreId = parseInt(
-                    this.currentBill?.header?.store_id || result?.default_store_id || 0,
-                    10
-                ) || 0;
+                this.state.abSalesHr.selectedStoreId = parseInt(result?.default_store_id || 0, 10) || 0;
                 if (result?.session?.token) {
                     await this._abSalesHrApplySession(result.session);
                 } else {
@@ -461,7 +452,19 @@ if (PosAction) {
             this.abSalesHrLockedLogin();
         },
 
-        async abSalesHrLogin() {
+        abSalesHrCancelStoreSelection() {
+            if (this.state.abSalesHr.loginPending) {
+                return;
+            }
+            this.state.abSalesHr.loginStores = [];
+            this.state.abSalesHr.pin = "";
+            this.state.abSalesHr.error = "";
+        },
+
+        async abSalesHrLogin(storeId = false) {
+            if (this.state.abSalesHr.loginPending) {
+                return;
+            }
             try {
                 const employeeAccessId = parseInt(
                     this.state.abSalesHr.employee?.id || this.state.abSalesHr.employeeAccessId || 0,
@@ -471,13 +474,20 @@ if (PosAction) {
                     this.state.abSalesHr.error = "Employee and PIN are required.";
                     return;
                 }
+                this.state.abSalesHr.loginPending = true;
                 const payload = await this.orm.call("ab_employee_access_sales_pos_api", "employee_login", [], {
                     employee_access_id: employeeAccessId || false,
                     pin: this.state.abSalesHr.pin,
-                    store_id: false,
+                    store_id: storeId,
                     device_uid: this._abSalesHrDeviceUid,
                     device_name: this._abSalesHrDeviceName,
                 });
+                if (Array.isArray(payload?.store_options)) {
+                    this.state.abSalesHr.loginStores = payload.store_options;
+                    this.state.abSalesHr.error = "";
+                    return;
+                }
+                this.state.abSalesHr.loginStores = [];
                 this.state.abSalesHr.pin = "";
                 this.state.abSalesHr.unlockPin = "";
                 this.state.abSalesHr.error = "";
@@ -487,6 +497,8 @@ if (PosAction) {
                 const data = err?.data || err?.response?.data || {};
                 const rpcArgs = data?.["arguments"];
                 this.state.abSalesHr.error = (Array.isArray(rpcArgs) && rpcArgs[0]) || data?.message || err?.message || "Login failed.";
+            } finally {
+                this.state.abSalesHr.loginPending = false;
             }
         },
 
