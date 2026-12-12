@@ -541,6 +541,30 @@ class EtaArchiveTests(unittest.TestCase):
             self.sync._cron_sync('invoice')
             self.assertLess(ensure.call_args.args[1], self.today)
 
+    def test_yesterday_receipts_finish_and_generate_excel_without_today(self):
+        run = self.run_day('receipt', age=1)
+        first = self.receipt_page([self.item(run, 'yesterday')], 1)
+        with patch.object(type(run), '_request', return_value=first):
+            self.assertTrue(run._attempt())
+        self.assertFalse(self.exports._day_complete(self.config, run.report_date, 'receipt', 'sent'))
+        self.finish_empty_hours(run)
+        row = self.env['ab_tax_eta_archive_receipt'].search([
+            ('config_id', '=', self.config.id), ('uuid', '=', 'yesterday')])
+        row.detail_json = '{"taxes":{},"total":10}'
+        self.exports._ensure_files(self.config, run.report_date)
+        report = self.exports._latest_day_files(self.config, run.report_date)['sent_receipt']
+        self.assertEqual(report.generation_state, 'ready')
+        self.assertEqual(report.checked_through, run.report_date)
+        self.assertTrue(report._valid_file_content(1))
+
+    def test_only_one_completed_receipt_day_reopened_per_slice(self):
+        runs = self.run_day('receipt', age=3) | self.run_day('receipt', age=4)
+        runs.write({'state': 'done', 'last_run_at': fields.Datetime.now() - timedelta(days=2)})
+        with patch.object(type(runs), '_ensure_run_days', return_value=True), \
+             patch.object(type(runs), '_request', return_value=self.receipt_page([], 0)):
+            self.sync._cron_sync('receipt')
+        self.assertEqual(len(runs.filtered('search_round')), 1)
+
     def test_safety_cutoff_partial_then_resume(self):
         run = self.run_day(age=1)
         start, end = day_bounds(run.report_date)

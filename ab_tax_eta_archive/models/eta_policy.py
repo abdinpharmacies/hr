@@ -8,6 +8,11 @@ TICK = timedelta(milliseconds=1)
 CAIRO = pytz.timezone('Africa/Cairo')
 
 
+def latest_submission_day(today):
+    # Yesterday can advance up to retrieval_cutoff. Only a full day can finish.
+    return today - timedelta(days=1)
+
+
 def day_bounds(day):
     # Localize each midnight separately: a Cairo DST day is not always 24 hours.
     return tuple(CAIRO.localize(datetime.combine(value, time.min)).astimezone(timezone.utc)

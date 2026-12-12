@@ -1,5 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
+    <t t-name="ab_tax_eta_archive.HourlySubmissions">
+        <table class="table table-sm">
+            <thead><tr><th>From</th><th>Through</th><th>Saved submissions</th><th>Status</th></tr></thead>
+            <tbody>
+                <tr t-foreach="props.record.data[props.name] || []" t-as="hour" t-key="hour.start">
+                    <td t-esc="hour.start"/><td t-esc="hour.end"/>
+                    <td t-esc="hour.checked || hour.count ? hour.count : '—'"/>
+                    <td><span t-if="hour.checked">Done</span><span t-else="">Pending</span></td>
+                </tr>
+            </tbody>
+        </table>
+    </t>
     <t t-name="ab_tax_eta_archive.WindowDateTime">
         <span class="text-nowrap" dir="ltr" t-esc="formattedValue"/>
     </t>

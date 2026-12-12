@@ -298,6 +298,8 @@
                         <field name="completed_at"/>
                         <field name="next_attempt_at"/>
                     </group>
+                    <separator string="Hourly submissions (Cairo)"/>
+                    <field name="hourly_submissions" widget="ab_eta_hourly_submissions" readonly="1"/>
                     <field name="segment_ids" readonly="1" invisible="kind != 'receipt'">
                         <list string="Receipt Segments" create="0" delete="0" edit="0">
                             <field name="start_at" widget="ab_eta_window_datetime"/>

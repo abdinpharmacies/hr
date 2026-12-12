@@ -170,12 +170,12 @@ class EtaSync(models.Model):
             run.issue_day_uuid_pending = run.issue_day_rows - run.issue_day_uuid_ready
 
     def _ensure_run_days(self, config, today, kind=None):
-        existing = self.search([
+        existing = self.search_fetch([
             ('config_id', '=', config.id),
             ('kind', 'in', [kind] if kind else ['invoice', 'receipt']),
             ('report_date', '>=', config.start_date),
             ('report_date', '<=', today),
-        ])
+        ], ['report_date', 'kind', 'direction'])
         known = {(run.report_date, run.kind, run.direction) for run in existing}
         missing = []
         day = config.start_date

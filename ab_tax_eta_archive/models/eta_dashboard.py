@@ -4,6 +4,7 @@ import pytz
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 from .eta_sync import ETA_HISTORICAL_RECEIPT_PACKAGES_ENABLED, ETA_RECEIPT_SEARCH_DAYS
+from .eta_policy import latest_submission_day
 
 
 class EtaDashboard(models.Model):
@@ -95,7 +96,7 @@ class EtaDashboard(models.Model):
             retrievals[state] = count
 
         connections = self.env['ab_tax_eta_archive_config'].search([], order='name')
-        scheduled_until = min(end, today - timedelta(days=1))
+        scheduled_until = min(end, latest_submission_day(today))
         not_started = 0
         for config in connections.filtered(lambda item: item.active and (not config_id or item.id == selected_id)):
             scheduled_from = max(start, config.start_date)

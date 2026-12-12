@@ -22,3 +22,13 @@ registry.category("fields").add("ab_eta_window_datetime", {
     supportedTypes: ["datetime"],
 });
 registry.category("formatters").add("ab_eta_window_datetime", formatWindowDateTime);
+
+class EtaHourlySubmissions extends Component {
+    static template = "ab_tax_eta_archive.HourlySubmissions";
+    static props = { ...standardFieldProps };
+}
+
+registry.category("fields").add("ab_eta_hourly_submissions", {
+    component: EtaHourlySubmissions,
+    supportedTypes: ["json"],
+});

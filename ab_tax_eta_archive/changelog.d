@@ -1,5 +1,14 @@
 Current changes before commit:
 
+- Show Cairo hourly submission counts and progress on retrievals.
+- Let yesterday's retrieval resume up to the safety cutoff so Excel can use the completed day without waiting for today.
+- Start at most one completed-day refresh per scheduler batch and avoid recounting the full day after every page.
+
+Files changed: __manifest__.py, models/eta_dashboard.py, models/eta_policy.py, models/eta_retrieval.py, models/eta_sync.py, static/src/js/eta_window_datetime.js, static/src/xml/eta_dashboard.xml, views/eta_views.xml, changelog.d.
+
+2c4b0e9c - yahyazakaria22 - 2026-12-07
+Fix receipt retry contention and resume overdue search gaps
+
 - Retry an earlier deferred receipt window when its cooldown expires, even when later hours are still queued.
 - Recover a narrow segment with changing hourly totals by searching its enclosing minutes and validating the original timestamp bounds.
 - Allow archive rows to reference a connection while workers update its token cache or scheduling fields. Retry wakes the receipt scheduler when a full-day rescan is already queued.
