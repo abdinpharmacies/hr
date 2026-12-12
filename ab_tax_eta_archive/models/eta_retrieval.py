@@ -105,8 +105,7 @@ class EtaRetrieval(models.Model):
             deadline = min(time.monotonic() + 25,
                            self.env.context.get('cron_end_time', float('inf')) - 2)
             configs = self.env['ab_tax_eta_archive_config'].search(fields.Domain('active', '=', True))
-            # One page per turn, globally least-recently attempted. A large day,
-            # preparing package, or first connection cannot monopolize the slice.
+            # Rotate by last attempt, with a short burst for receipt pagination.
             now = fields.Datetime.now()
             scopes = [fields.Domain('config_id', '=', config.id) &
                       fields.Domain('report_date', '>=', config.start_date) for config in configs]
@@ -151,14 +150,24 @@ class EtaRetrieval(models.Model):
                 pending = deque(runs)
                 if refresh:
                     pending.insert(min(1, len(pending)), refresh)
+                consecutive = 0
                 while pending:
                     if time.monotonic() + 2 >= deadline:
                         return
                     run = pending.popleft()
                     advanced = run.with_context(eta_request_session=session,
                                                 eta_retrieval_deadline=deadline)._attempt()
-                    if advanced and (run.checkpoint or {}).get('windows'):
-                        pending.append(run)
+                    queue = (run.checkpoint or {}).get('windows') if advanced else None
+                    # Read adjacent pages close together to reduce changes in
+                    # ETA totals. Yield after three calls or a window change.
+                    if (kind == 'receipt' and queue and queue[0].get('page', 1) > 1
+                            and consecutive < 2):
+                        consecutive += 1
+                        pending.appendleft(run)
+                    else:
+                        consecutive = 0
+                        if queue:
+                            pending.append(run)
                     if self.env.context.get('cron_id'):
                         if not self.env['ir.cron']._commit_progress(1, remaining=1):
                             return
@@ -377,10 +386,26 @@ class EtaRetrieval(models.Model):
             'at': fields.Datetime.to_string(fields.Datetime.now()),
         })
         windows[:1] = _child_search_windows(left, right, parent)
+        # A busy hour can split repeatedly before the next hour gets a
+        # single request. Give later hours a turn after a sub-hour mismatch.
+        # Keep every child and the true end even if the gap finishes last.
+        hour_end = left.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+        hour_start = api_stamp(hour_end - timedelta(hours=1))
+        boundary = api_stamp(hour_end)
+        if (right < hour_end and right + TICK - left < timedelta(hours=1)
+                and any(w['start'] >= boundary and not w.get('retry_after') for w in windows)):
+            checkpoint.setdefault('last_window_end', max(w['end'] for w in windows))
+            due = fields.Datetime.to_string(fields.Datetime.now() + timedelta(minutes=5))
+            for window in windows:
+                if hour_start <= window['start'] < boundary:
+                    window['retry_after'] = max(due, window.get('retry_after', ''))
+            windows.sort(key=lambda w: w.get('retry_after', ''))
+            checkpoint['yield_once'] = True
         # This replaces only the inconsistent window, not prior coverage or
         # other queued windows. Upserts retain UUID idempotency during replay.
         self.write({'checkpoint': checkpoint, 'last_error': message,
-                    'next_receipt_window_at': left.replace(tzinfo=None)})
+                    'next_receipt_window_at': datetime.fromisoformat(
+                        windows[0]['start'].replace('Z', '+00:00')).replace(tzinfo=None)})
         _logger.warning('ETA receipt window repartitioned config=%s day=%s direction=%s '
                         'window=%s/%s page=%s previous_total=%s observed_total=%s saved=%s',
                         self.config_id.id, self.report_date, self.direction,
@@ -427,7 +452,8 @@ class EtaRetrieval(models.Model):
             return (self.item_count, set()) if covered >= full_end else None
         # A deferred segment may sit behind the rest of the day. Restore it
         # to chronological order as soon as its cooldown expires.
-        if self.kind == 'receipt' and any(w.get('retry_after') for w in windows):
+        if (self.kind == 'receipt' and not checkpoint.pop('yield_once', False)
+                and any(w.get('retry_after') for w in windows)):
             now = fields.Datetime.to_string(fields.Datetime.now())
             windows.sort(key=lambda w: (
                 w.get('retry_after', '') > now,

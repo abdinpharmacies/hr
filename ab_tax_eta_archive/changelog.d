@@ -1,5 +1,13 @@
 Current changes before commit:
 
+- Give later receipt hours a turn when a shorter interval returns inconsistent pages. Keep the day partial until every gap is checked.
+- Fetch up to three consecutive receipt pages before rotating to other waiting days.
+
+Files changed: __manifest__.py, models/eta_retrieval.py, changelog.d.
+
+4a2e6d13 - yahyazakaria22 - 2026-12-12
+Restore yesterday's ETA retrieval, bound refreshes and show hourly progress
+
 - Show Cairo hourly submission counts and progress on retrievals.
 - Let yesterday's retrieval resume up to the safety cutoff so Excel can use the completed day without waiting for today.
 - Start at most one completed-day refresh per scheduler batch and avoid recounting the full day after every page.

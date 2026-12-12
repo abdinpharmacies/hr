@@ -521,6 +521,33 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertEqual(run.checkpoint['windows'][0]['start'], b['start'])
         self.assertEqual(len(run.segment_ids), 1)
 
+    def test_subhour_count_drift_yields_to_later_hours_without_closing_gap(self):
+        run = self.run_day('receipt')
+        start, end = day_bounds(run.report_date)
+        gap = start + timedelta(hours=1, minutes=5, seconds=37)
+        following = start + timedelta(hours=2)
+        run.checkpoint = {'hourly': True, 'planned_until': api_stamp(end),
+                          'covered_until': api_stamp(gap), 'windows': [
+            {'start': api_stamp(gap), 'end': api_stamp(gap + timedelta(minutes=1) - TICK),
+             'page': 2, 'count': 100, 'total': 150},
+            {'start': api_stamp(gap + timedelta(minutes=1)), 'end': api_stamp(following - TICK)},
+            {'start': api_stamp(following), 'end': api_stamp(end - TICK)}]}
+        with patch.object(type(run), '_request', return_value=self.receipt_page([], 151)):
+            self.assertTrue(run._attempt())
+        self.assertEqual(run.next_receipt_window_at, following.replace(tzinfo=None))
+        due = fields.Datetime.now() + timedelta(minutes=6)
+        late = self.item(run, 'later', api_stamp(following))
+        with patch.object(fields.Datetime, 'now', return_value=due), \
+             patch.object(type(run), '_request', return_value=self.receipt_page([late], 1)) as request:
+            self.assertTrue(run._attempt())
+            self.assertEqual(request.call_args.kwargs['params']['DateTimeReceivedFrom'], api_stamp(following))
+        self.assertEqual(run.state, 'partial')
+        self.assertEqual(run.checkpoint['covered_until'], api_stamp(gap))
+        self.assertEqual(len(run.checkpoint['windows']), 3)
+        with patch.object(fields.Datetime, 'now', return_value=due):
+            self.finish_empty_hours(run)
+        self.assertEqual((run.state, run.item_count), ('done', 1))
+
     def test_receipt_cron_finishes_two_search_pages_in_one_slice(self):
         run = self.run_day('receipt')
         pages = [self.receipt_page([self.item(run, n) for n in range(100)], 101, 2),
