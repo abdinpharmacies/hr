@@ -5830,6 +5830,7 @@ msgid "Sales stock request already exists."
 msgstr "طلب مخزون المبيعات موجود بالفعل."
 
 #. module: ab_sales
+#: code:addons/ab_sales/models/customer_registration.py:0
 #: code:addons/ab_sales/models/receiver.py:0
 msgid "Branch sales stock access is unavailable."
 msgstr "الوصول إلى مخزون مبيعات الفرع غير متاح."
@@ -6102,3 +6103,9 @@ msgstr "عرض التحويلات"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_employee_access_sales_role__allow_reconcile_shortage_stock
 msgid "Reconcile Shortage Stock"
 msgstr "تسوية عجز المخزون"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/customer_registration.py:0
+msgid "Invalid customer registration details."
+msgstr "بيانات تسجيل العميل غير صالحة."
