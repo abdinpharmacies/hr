@@ -142,23 +142,19 @@ class BranchApi(models.AbstractModel):
         if native:
             from .routing import _NATIVE_V2_METHODS
             methods = methods | _NATIVE_V2_METHODS
-        stock_ready = can_post = False
+        stock_ready = False
         if native:
             self._native_store()
             try:
                 stock_ready = self._native_stock_ready(store)
-                self.env['ab_sales_inventory']._sales_stock_operator(store)
-                can_post = (stock_ready and store.sudo().callcenter_native_write_enabled
-                            and self._business_permissions('sale', post=True, raise_exception=False))
             except (AccessError, UserError):
                 pass
         return {'version': 2 if native else 1, 'sales_submission_guard': 2 if native else 0,
-                'native_write_enabled': bool(native and store.sudo().callcenter_native_write_enabled),
                 'submission_source_identity': 0,
                 'delivery_notifications': int('ab_delivery_request' in self.env.registry),
                 **self._identity(store, db_serial),
                  'store_name': store.display_name or '', 'branch_store_id': store.id,
-                 'stock_ready': stock_ready, 'can_post': bool(can_post),
+                 'stock_ready': stock_ready,
                  'methods': sorted(methods)}
 
     @api.model

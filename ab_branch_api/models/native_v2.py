@@ -14,23 +14,6 @@ from .routing import api_request, current_request, request_store
 _logger = logging.getLogger(__name__)
 
 
-class BranchStoreNativeApi(models.Model):
-    _inherit = 'ab_store'
-
-    callcenter_native_write_enabled = fields.Boolean(
-        string='Allow Callcenter Native Sales',
-        default=False,
-        copy=False,
-        groups='base.group_system',
-    )
-
-    def _get_allowed_replication_override_write_fields(self, policy):
-        allowed = super()._get_allowed_replication_override_write_fields(policy)
-        if self.env.is_system():
-            return allowed | {'callcenter_native_write_enabled'}
-        return allowed
-
-
 class BranchNativeApi(models.AbstractModel):
     _inherit = 'ab_branch_api'
 
@@ -39,8 +22,6 @@ class BranchNativeApi(models.AbstractModel):
         self._business_permissions(kind, post=write)
         self.env['ab_sales_inventory']._sales_stock_scope(store)
         if write:
-            if not store.sudo().callcenter_native_write_enabled:
-                raise AccessError(_('Native callcenter sales are disabled for this store.'))
             self.env['ab_sales_inventory']._sales_stock_operator(store)
             if not self._native_stock_ready(store):
                 raise UserError(_('Native branch stock and cashier must be ready before posting.'))

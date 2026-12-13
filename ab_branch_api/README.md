@@ -103,8 +103,8 @@ Odoo IDs may differ across installations; the selected external reference must a
 
 Capabilities and connection checks need no SQL. With neither explicit selection
 nor default, they return `store_eplus_serial: false`, `branch_store_id: false`
-and `store_name: ""`. `can_post` reports business-model permissions; it does not
-certify an available SQL connection or authorization for an unspecified store.
+and `store_name: ""`. Capabilities do not certify an available SQL connection
+or authorization for an unspecified store.
 
 Capabilities/status, stock envelopes, sale/return results and operation status
 include DB and resolved store identity. Stock rows include both identifiers;
@@ -429,10 +429,9 @@ notification sending was performed during verification.
 ## Native Callcenter sales contract (19.0.5.8.0)
 
 Version 2 requests use the configured Branch database serial and the unique
-store `code`. `get_connection_status` and `get_capabilities` advertise version 2,
-the supported methods, and `native_write_enabled` for a code-scoped request.
-The store's **Allow Callcenter Native Sales** switch starts off. The Branch
-connection must be verified after the Branch workers load this version. An
+store `code`. `get_connection_status` and `get_capabilities` advertise version 2
+and the supported methods for a code-scoped request. The Branch connection
+must be verified after the Branch workers load this version. An
 active replica must allow the requested store and the bearer user must have
 normal model, company, and stock permissions.
 
@@ -458,16 +457,15 @@ resubmitting them. An uncertain outcome must be reconciled by token before any
 retry; a confirmed rejection may take one corrected revision.
 
 Roll out the targeted Branch upgrade first, verify its stock ownership and
-cashier schema, then upgrade Callcenter and retest the connection. Enable the
-write switch for one pilot store only after stock and cashier prerequisites and
-end-to-end payment and refund checks pass.
+cashier schema, then upgrade Callcenter and retest the connection. Check stock
+and cashier prerequisites and end-to-end payment and refund behavior before rollout.
 
 ### Native sales readiness and cashier status
 
 Use the store code to call the version 2 endpoints. Test the service account’s
-store, company, and inventory scope and confirm the connection reports both
-`stock_ready` and `can_post` before enabling pilot writes. Enroll and initialize
-Branch stock and configure the Central destination before enabling the switch.
+store, company, and inventory scope and confirm the connection reports
+`stock_ready` before pilot writes. Enroll and initialize Branch stock and
+configure the Central destination before rollout.
 Native sale and return records enter their Branch cashier queues as Pending.
 The payment or refund journal entry changes the document to Saved. Document and
 stock delivery can remain queued while Central is unavailable.
