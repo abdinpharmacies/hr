@@ -17,7 +17,7 @@ class DeliveryClient(models.AbstractModel):
         header = result.get('header', {})
         if header.get('delivery_notify'):
             store = self.env['ab_store'].browse(int(payload['header'].get('store_id') or 0))
-            capability = self._call(store, 'get_capabilities')
+            capability = self._config(store)._native_capabilities()
             if capability.get('delivery_notifications') != 1:
                 raise UserError(_('This branch does not support delivery notifications.'))
         else:
@@ -45,5 +45,5 @@ class DeliveryCapabilities(models.TransientModel):
     @api.model
     def pos_delivery_capability(self, store_id):
         store = self.env['ab_store'].browse(int(store_id)).exists()
-        result = self.env['ab_sales_branch_client']._call(store, 'get_capabilities')
+        result = self.env['ab_sales_branch_client']._config(store)._native_capabilities()
         return result.get('delivery_notifications') == 1
