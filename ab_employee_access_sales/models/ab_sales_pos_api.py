@@ -14,7 +14,7 @@ class AbSalesPosApi(models.TransientModel):
         if not profile:
             raise UserError(_("Employee POS profile is missing."))
         target_store_id = store_id or session.store_id.id
-        session_api._require_connectable_store(target_store_id, profile=profile)
+        session_api._require_scoped_store(target_store_id, profile=profile)
         return session
 
     @api.model
@@ -110,7 +110,7 @@ class AbSalesPosApi(models.TransientModel):
         profile = session._get_pos_profile()
         if not profile:
             raise UserError(_("Employee POS profile is missing."))
-        session_api._require_connectable_store(store_id, profile=profile)
+        session_api._require_scoped_store(store_id, profile=profile)
 
         return session
 
