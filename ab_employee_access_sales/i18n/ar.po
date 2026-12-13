@@ -841,6 +841,18 @@ msgstr "لا توجد مخازن تطابق صلاحيات قاعدة النسخ
 #. module: ab_employee_access_sales
 #. odoo-python
 #: code:addons/ab_employee_access_sales/models/ab_employee_access_sales_pos_api.py:0
+msgid "No connected stores match the employee permissions."
+msgstr "لا توجد فروع متصلة تطابق صلاحيات الموظف."
+
+#. module: ab_employee_access_sales
+#. odoo-python
+#: code:addons/ab_employee_access_sales/models/ab_employee_access_sales_pos_api.py:0
+msgid "No active sales stores have an active Branch Connection."
+msgstr "لا توجد فروع بيع نشطة لديها اتصال فرع نشط."
+
+#. module: ab_employee_access_sales
+#. odoo-python
+#: code:addons/ab_employee_access_sales/models/ab_employee_access_sales_pos_api.py:0
 msgid "Selected store is not available for POS."
 msgstr "المخزن المحدد غير متاح لنقطة البيع."
 

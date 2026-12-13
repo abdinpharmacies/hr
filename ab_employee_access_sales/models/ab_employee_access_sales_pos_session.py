@@ -144,7 +144,8 @@ class AbSalesHrPosSession(models.Model):
             "visible_store_ids": scope["visible_store_ids"],
             "available_store_ids": scope["available_store_ids"],
             "allowed_store_ids": scope["available_store_ids"],
-            "default_store_id": scope["default_store"].id if scope["default_store"] else False,
+            "default_store_id": self.store_id.id if self.store_id.id in scope["available_store_ids"] else (
+                scope["default_store"].id if scope["default_store"] else False),
             "empty_reason": scope["empty_reason"],
             "empty_message": scope["empty_message"],
         }

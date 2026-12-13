@@ -32,7 +32,7 @@ class AbSalesReturnUiApi(models.TransientModel):
         if not store:
             raise UserError(_("Sales return store is missing."))
 
-        session_api._require_connectable_store(store.id, profile=profile)
+        session_api._require_scoped_store(store.id, profile=profile)
         return session
 
     @api.model
@@ -55,13 +55,15 @@ class AbSalesReturnUiApi(models.TransientModel):
         )
 
     @api.model
-    def update_line(self, return_header_id, line_id, qty_str=None, uom_id=False, session_token=False):
+    def update_line(self, return_header_id, line_id, qty_str=None, uom_id=False, session_token=False,
+                    branch_batch_source_id=None):
         self._validate_return_employee_session(return_header_id, session_token, states=["active"])
         return super(AbSalesReturnUiApi, self.with_context(ab_return_session_token=str(session_token or "").strip())).update_line(
             return_header_id,
             line_id,
             qty_str=qty_str,
             uom_id=uom_id,
+            branch_batch_source_id=branch_batch_source_id,
         )
 
     @api.model
