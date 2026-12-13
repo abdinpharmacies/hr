@@ -2046,9 +2046,15 @@ class AbSalesPosAction extends Component {
             defaultAddress: bill.header.new_customer_address || "",
             storeId: Number(bill.header.store_id),
             sessionToken: this._posDraftSessionToken(),
-            onSelect: (customer) => canApply() && this.selectCustomer(customer),
+            onSelect: (customer) => canApply() && this.applyCustomerLookup(customer),
             onUseDetails: (details) => canApply() && this._applyCustomerDetails(bill, details),
         });
+    }
+
+    applyCustomerLookup(customer) {
+        if (customer?.id) {
+            this.selectCustomer(customer);
+        }
     }
 
     onCustomerInput(ev) {
@@ -2598,7 +2604,7 @@ class AbSalesPosAction extends Component {
                 this._applySubmitDialog(bill, payload);
             },
             customerSessionToken: this._posDraftSessionToken(),
-            onCustomerApply: (customer) => canApply() && this.selectCustomer(customer),
+            onCustomerApply: (customer) => canApply() && this.applyCustomerLookup(customer),
             onCustomerDetails: (details) => canApply() && this._applyCustomerDetails(bill, details),
         });
     }
