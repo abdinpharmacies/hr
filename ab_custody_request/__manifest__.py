@@ -20,7 +20,8 @@
         'views/ab_custody_request_header.xml',
         'views/ab_custody_request_account.xml',
         'views/ab_custody_request_config.xml',
-        'views/ab_custody_employee_data.xml'
+        'views/ab_custody_employee_data.xml',
+        'views/ab_hr_employee_inherit.xml',
 
     ],
     # 'assets': {

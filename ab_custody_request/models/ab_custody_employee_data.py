@@ -31,3 +31,14 @@ class AbCustodyEmployeeData(models.Model):
         names = dict(self.name_get())
         for record in self:
             record.display_name = names.get(record.id, False)
+
+
+class AbHrEmployee(models.Model):
+    _name = 'ab_hr_employee'
+    _inherit = 'ab_hr_employee'
+
+    custody_account_ids = fields.One2many(
+        comodel_name='ab_custody_employee_data',
+        inverse_name='employee_id',
+        string='Custody Accounts Data',
+        required=False)

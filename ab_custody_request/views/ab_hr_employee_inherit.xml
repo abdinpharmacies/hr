@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+
+        <record id="ab_hr_employee_form_custody_accounts_view_inherit" model="ir.ui.view">
+            <field name="name">ab_hr_employee_form_custody_accounts_view_inherit</field>
+            <field name="model">ab_hr_employee</field>
+            <field name="inherit_id" ref="ab_hr.ab_hr_employee_view_form"/>
+            <field name="mode">extension</field>
+            <field name="arch" type="xml">
+                <xpath expr="//page[@name='job_occupied']" position="after">
+                    <page string="Custody Accounts" name="custody_accounts">
+                        <field name="custody_account_ids" nolabel="1">
+                            <list editable="bottom">
+                                <field name="bank"/>
+                                <field name="account_number"/>
+                            </list>
+                        </field>
+                    </page>
+                </xpath>
+
+                <!-- <xpath expr="//field[@name='']" position="after"> -->
+                <!-- <field name=""/> -->
+                <!-- </xpath> -->
+
+                <!-- <xpath expr="//field[last()]" position="after"> -->
+                <!-- <field name=""/> -->
+                <!-- </xpath> -->
+
+                <!-- 1 or 2 or x will be field index -->
+                <!-- <xpath expr="//field[1]" position="before"> -->
+                <!-- <field name=""/> -->
+                <!-- </xpath> -->
+
+
+            </field>
+        </record>
+
+
+    </data>
+</odoo>
