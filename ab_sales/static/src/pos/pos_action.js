@@ -233,6 +233,8 @@ class AbSalesPosSubmitDialog extends Component {
         onSubmit: Function,
         onDraft: {type: Function, optional: true},
         onCustomerApply: {type: Function, optional: true},
+        onCustomerDetails: Function,
+        customerSessionToken: String,
         close: Function,
     };
 
@@ -351,6 +353,8 @@ class AbSalesPosSubmitDialog extends Component {
             defaultPhone: this.state.new_customer_phone,
             defaultName: this.state.new_customer_name,
             defaultAddress: this.state.new_customer_address,
+            storeId: Number(this.props.bill.header.store_id),
+            sessionToken: this.props.customerSessionToken,
             onSelect: (customer) => {
                 if (!customer) {
                     return;
@@ -366,7 +370,16 @@ class AbSalesPosSubmitDialog extends Component {
                 this.state.new_customer_name = "";
                 this.state.new_customer_phone = "";
                 this.state.new_customer_address = "";
-                this.state.message = "Customer selected.";
+                this.state.message = _t("Customer selected.");
+            },
+            onUseDetails: (details) => {
+                this.props.onCustomerDetails(details);
+                Object.assign(this.state, {
+                    hasCustomer: false,
+                    new_customer_name: details.name,
+                    new_customer_phone: details.phone,
+                    new_customer_address: details.address,
+                });
             },
         });
     }
@@ -514,13 +527,15 @@ class AbSalesPosSubmitDialog extends Component {
 
 class AbSalesPosCustomerLookupDialog extends Component {
     static template = "ab_sales.PosCustomerLookupDialog";
-    static components = {Dialog, ABMany2one};
+    static components = {Dialog};
     static props = {
-        domain: {type: Array, optional: true},
+        storeId: Number,
+        sessionToken: String,
         defaultPhone: {type: String, optional: true},
         defaultName: {type: String, optional: true},
         defaultAddress: {type: String, optional: true},
         onSelect: {type: Function, optional: true},
+        onUseDetails: Function,
         close: Function,
     };
 
@@ -531,7 +546,6 @@ class AbSalesPosCustomerLookupDialog extends Component {
             phone: (this.props.defaultPhone || "").trim(),
             name: (this.props.defaultName || "").trim(),
             address: (this.props.defaultAddress || "").trim(),
-            branch: false,
             customer: null,
             message: "",
             loading: false,
@@ -540,14 +554,14 @@ class AbSalesPosCustomerLookupDialog extends Component {
 
         this.phoneRef = useRef("customerPhone");
 
-        this.branchDomain = this.branchDomain.bind(this);
-        this.onBranchUpdate = this.onBranchUpdate.bind(this);
         this.onPhoneInput = this.onPhoneInput.bind(this);
         this.onPhoneKeydown = this.onPhoneKeydown.bind(this);
         this.onNameInput = this.onNameInput.bind(this);
         this.onAddressInput = this.onAddressInput.bind(this);
         this.search = this.search.bind(this);
         this.create = this.create.bind(this);
+        this.checkReplication = this.checkReplication.bind(this);
+        this.useDetails = this.useDetails.bind(this);
         this.useCustomer = this.useCustomer.bind(this);
         this.close = this.close.bind(this);
 
@@ -562,29 +576,17 @@ class AbSalesPosCustomerLookupDialog extends Component {
                 this.search();
             }
         });
+        onWillUnmount(() => {
+            this._closed = true;
+            clearTimeout(this._replicationTimer);
+        });
     }
 
-    branchDomain() {
-        return this.props.domain || [["allow_sale", "=", true]];
-    }
-
-    onBranchUpdate(value) {
-        if (value && value.id) {
-            this.state.branch = value;
-        } else {
-            this.state.branch = false;
-        }
-        if (this.state.errors.branch) {
-            this.state.errors = {...this.state.errors, branch: false};
-        }
-    }
-
-    _branchId() {
-        const branchId = parseInt(this.state.branch?.id, 10);
-        if (!Number.isFinite(branchId)) {
-            return null;
-        }
-        return branchId;
+    _scope() {
+        return {
+            store_id: this.props.storeId,
+            pos_hr_session_token: this.props.sessionToken,
+        };
     }
 
     onPhoneInput(ev) {
@@ -601,7 +603,7 @@ class AbSalesPosCustomerLookupDialog extends Component {
     }
 
     _getRpcErrorMessage(err, fallback) {
-        const fallbackMessage = fallback || "Request failed.";
+        const fallbackMessage = fallback || _t("Request failed.");
         if (!err) {
             return fallbackMessage;
         }
@@ -630,17 +632,16 @@ class AbSalesPosCustomerLookupDialog extends Component {
         const phone = (this.state.phone || "").trim();
         if (!phone) {
             this.state.errors = {phone: true};
-            this.state.message = "Enter a phone number.";
+            this.state.message = _t("Enter a phone number.");
             return;
         }
-        const branchId = this._branchId();
         this.state.loading = true;
         this.state.errors = {};
         this.state.message = "";
         try {
             const result = await this.orm.call("ab_sales_pos_api", "pos_customer_lookup", [], {
                 phone,
-                store_id: branchId,
+                ...this._scope(),
             });
             if (result?.status === "found" && result.customer) {
                 this.state.customer = result.customer;
@@ -650,12 +651,12 @@ class AbSalesPosCustomerLookupDialog extends Component {
             } else if (result?.status === "not_found") {
                 this.state.mode = "create";
                 this.state.customer = null;
-                this.state.message = "Customer not found. Enter details to create.";
+                this.state.message = _t("Customer not found. Enter details to create.");
             } else {
-                this.state.message = result?.message || "No customer found.";
+                this.state.message = result?.message || _t("No customer found.");
             }
         } catch (err) {
-            this.state.message = this._getRpcErrorMessage(err, "Lookup failed.");
+            this.state.message = this._getRpcErrorMessage(err, _t("Lookup failed."));
         } finally {
             this.state.loading = false;
         }
@@ -669,10 +670,6 @@ class AbSalesPosCustomerLookupDialog extends Component {
         const name = (this.state.name || "").trim();
         const address = (this.state.address || "").trim();
         const errors = {};
-        const branchId = this._branchId();
-        if (!branchId) {
-            errors.branch = true;
-        }
         if (!name) {
             errors.name = true;
         }
@@ -684,37 +681,78 @@ class AbSalesPosCustomerLookupDialog extends Component {
         }
         if (Object.keys(errors).length) {
             this.state.errors = errors;
-            this.state.message = errors.branch && Object.keys(errors).length === 1
-                ? "Select a branch."
-                : "Please fill the required fields.";
+            this.state.message = _t("Please fill the required fields.");
             return;
         }
         this.state.loading = true;
         this.state.errors = {};
         this.state.message = "";
         try {
-            await this.orm.call("ab_sales_pos_api", "pos_validate_new_customer", [], {
-                phone,
-                name,
-                address,
-            });
             const result = await this.orm.call("ab_sales_pos_api", "pos_customer_create", [], {
                 phone,
                 name,
                 address,
-                store_id: branchId,
+                ...this._scope(),
             });
             if (result?.customer) {
                 this.state.customer = result.customer;
                 this.state.mode = "found";
                 this.state.message = "";
+            } else if (result?.details && ["replication_pending", "central_unavailable"].includes(result.status)) {
+                this._details = result.details;
+                this._centralRef = result.central_ref;
+                this.state.mode = result.status;
+                this.state.message = result.status === "replication_pending"
+                    ? _t("Customer registered on Central. Waiting for Branch replication.")
+                    : _t("Central could not confirm registration. You can use the details on this invoice.");
+                if (this._centralRef) {
+                    this._scheduleReplicationCheck(4);
+                }
             } else {
-                this.state.message = result?.message || "Customer creation failed.";
+                this.state.message = result?.message || _t("Customer creation failed.");
             }
         } catch (err) {
-            this.state.message = this._getRpcErrorMessage(err, "Customer creation failed.");
+            this.state.message = this._getRpcErrorMessage(err, _t("Customer creation failed."));
         } finally {
             this.state.loading = false;
+        }
+    }
+
+    _scheduleReplicationCheck(remaining) {
+        if (!this._closed && remaining && this.state.mode === "replication_pending") {
+            this._replicationTimer = setTimeout(async () => {
+                await this.checkReplication();
+                this._scheduleReplicationCheck(remaining - 1);
+            }, 2000);
+        }
+    }
+
+    async checkReplication() {
+        if (this._closed || this.state.loading || !this._centralRef) {
+            return;
+        }
+        this.state.loading = true;
+        try {
+            const result = await this.orm.call("ab_sales_pos_api", "pos_customer_lookup", [], {
+                central_ref: this._centralRef,
+                ...this._scope(),
+            });
+            if (result?.customer) {
+                this.state.customer = result.customer;
+                this.state.mode = "found";
+                this.state.message = "";
+            }
+        } catch (error) {
+            this.state.message = this._getRpcErrorMessage(error, _t("Lookup failed."));
+        } finally {
+            this.state.loading = false;
+        }
+    }
+
+    useDetails() {
+        if (this._details && !this.state.loading) {
+            this.props.onUseDetails(this._details);
+            this.close();
         }
     }
 
@@ -1997,27 +2035,19 @@ class AbSalesPosAction extends Component {
         const typedValue = this.state.lastCustomerInputFallback || this.state.lastCustomerInput || "";
         const typedPhone = this._extractPhoneCandidate(typedValue);
         const fallbackPhone = this._extractPhoneCandidate(
-            bill.header.customer_mobile || bill.header.customer_phone || ""
+            bill.header.new_customer_phone || bill.header.customer_mobile || bill.header.customer_phone || ""
         );
         const defaultPhone = typedPhone || fallbackPhone || "";
+        const scope = this._draftRequestScope();
+        const canApply = () => scope === this._draftRequestScope() && this.currentBill === bill && this.billEditable(bill);
         this.dialog.add(AbSalesPosCustomerLookupDialog, {
             defaultPhone,
-            domain: this.storeDomain(),
-            onSelect: (customer) => this.applyCustomerLookup(customer),
-        });
-    }
-
-    async applyCustomerLookup(customer) {
-        if (!this.billEditable(this.currentBill)) {
-            return;
-        }
-        if (!customer || !customer.id) {
-            return;
-        }
-        this.selectCustomer(customer);
-        await this.onCustomerM2OUpdate({
-            id: customer.id,
-            display_name: customer.name || customer.code || "",
+            defaultName: bill.header.new_customer_name || "",
+            defaultAddress: bill.header.new_customer_address || "",
+            storeId: Number(bill.header.store_id),
+            sessionToken: this._posDraftSessionToken(),
+            onSelect: (customer) => canApply() && this.selectCustomer(customer),
+            onUseDetails: (details) => canApply() && this._applyCustomerDetails(bill, details),
         });
     }
 
@@ -2553,6 +2583,8 @@ class AbSalesPosAction extends Component {
             return;
         }
         const defaultEmployee = this._submitDialogDefaultEmployee(bill);
+        const scope = this._draftRequestScope();
+        const canApply = () => scope === this._draftRequestScope() && this.currentBill === bill && this.billEditable(bill);
         this.dialog.add(AbSalesPosSubmitDialog, {
             bill,
             preferredBillName: this.state.customerInsights?.customer?.name || "",
@@ -2565,7 +2597,9 @@ class AbSalesPosAction extends Component {
             onDraft: (payload) => {
                 this._applySubmitDialog(bill, payload);
             },
-            onCustomerApply: (customer) => this.applyCustomerLookup(customer),
+            customerSessionToken: this._posDraftSessionToken(),
+            onCustomerApply: (customer) => canApply() && this.selectCustomer(customer),
+            onCustomerDetails: (details) => canApply() && this._applyCustomerDetails(bill, details),
         });
     }
 
@@ -2892,6 +2926,9 @@ class AbSalesPosAction extends Component {
                 bill.header.customer_phone || bill.header.customer_mobile || "";
             bill.header.bill_customer_address = bill.header.invoice_address || "";
             bill.header.customer_mode = "current";
+            bill.header.new_customer_name = "";
+            bill.header.new_customer_phone = "";
+            bill.header.new_customer_address = "";
         } catch (err) {
             this.notification.add(err?.message || "Failed to load customer.", {type: "danger"});
         }
@@ -3007,8 +3044,38 @@ class AbSalesPosAction extends Component {
         bill.header.bill_customer_phone = bill.header.customer_phone || bill.header.customer_mobile || "";
         bill.header.bill_customer_address = bill.header.invoice_address || "";
         bill.header.customer_mode = "current";
+        bill.header.new_customer_name = "";
+        bill.header.new_customer_phone = "";
+        bill.header.new_customer_address = "";
         this.state.customerResults = [];
         this.state.customerQuery = cust.name || "";
+        bill.updated_at = new Date().toISOString();
+        this.persistCache();
+        this.refreshCustomerInsights(bill);
+        this.searchProducts((this.state.productQuery || "").trim());
+    }
+
+    _applyCustomerDetails(bill, details) {
+        Object.assign(bill.header, {
+            customer_id: null,
+            customer_name: "",
+            customer_address: "",
+            customer_mobile: "",
+            customer_phone: "",
+            customer_code: "",
+            customer_mode: "new",
+            new_customer_name: details.name,
+            new_customer_phone: details.phone,
+            new_customer_address: details.address,
+            bill_customer_name: details.name,
+            bill_customer_phone: details.phone,
+            bill_customer_address: details.address,
+            invoice_address: details.address,
+        });
+        this.state.lastCustomerInput = "";
+        this.state.lastCustomerInputFallback = "";
+        this.state.customerQuery = "";
+        this.state.customerResults = [];
         bill.updated_at = new Date().toISOString();
         this.persistCache();
         this.refreshCustomerInsights(bill);

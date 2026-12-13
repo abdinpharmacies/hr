@@ -17,7 +17,6 @@ from . import ab_sales_ui_api_bill_wizard_inherit
 from . import ab_sales_ui_api_settings_inherit
 from . import ab_sales_ui_api_replication_inherit
 from . import ab_sales_pos_api
-from . import ab_sales_pos_customer
 from . import ab_sales_pos_balance_refresh
 from . import ab_sales_return_ui_api
 from . import ab_sales_return_header
@@ -27,6 +26,7 @@ from . import ab_sales_pos_draft_slots
 
 from . import offline_inventory
 from . import offline_sales
+from . import ab_sales_pos_customer
 from . import purchase_receipt
 from . import store_totals
 from . import stock_ledger

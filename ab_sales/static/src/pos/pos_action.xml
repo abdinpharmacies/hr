@@ -201,7 +201,7 @@
                                                     canOpen="false"
                                                     canWrite="true"
                                                     string="'Customer'"
-                                            /></t><span t-else=""><t t-esc="currentBill.header.customer_name or '-'"/></span>
+                                            /></t><span t-else=""><t t-esc="currentBill.header.customer_name or currentBill.header.bill_customer_name or '-'"/></span>
                                             <button class="btn btn-outline-primary btn-sm o_ab_sales_pos_customer_add ab_pos_customer_btn_add"
                                                     type="button"
                                                     t-on-pointerdown="captureCustomerInput"
@@ -216,6 +216,10 @@
                                             </button>
                                         </div>
                                             <div class="o_ab_sales_pos_customer_line ab_pos_customer_info_line">
+                                            <t t-if="billEditable(currentBill) and !currentBill.header.customer_id and currentBill.header.new_customer_name">
+                                                <span t-esc="currentBill.header.new_customer_name"/>
+                                                <span class="sep ab_pos_customer_info_separator">|</span>
+                                            </t>
                                             <span class="ab_pos_customer_info_phone"
                                                   t-esc="currentBill.header.bill_customer_phone or currentBill.header.customer_phone or currentBill.header.customer_mobile or '-'"/>
                                                 <span class="sep ab_pos_customer_info_separator">|</span>
@@ -581,26 +585,7 @@
     <t t-name="ab_sales.PosCustomerLookupDialog">
         <Dialog title="'Customer Lookup'" size="'md'">
             <div class="o_ab_sales_pos_customer_dialog">
-                <div>
-                    <label class="form-label">Branch</label>
-                    <ABMany2one
-                            relation="'ab_store'"
-                            value="state.branch"
-                            update="onBranchUpdate"
-                            domain="branchDomain"
-                            placeholder="'Select branch...'"
-                            canCreate="false"
-                            canCreateEdit="false"
-                            canQuickCreate="false"
-                            canOpen="false"
-                            canWrite="true"
-                            string="'Branch'"
-                    />
-                    <t t-if="state.errors.branch">
-                        <div class="text-danger small">Branch is required.</div>
-                    </t>
-                </div>
-                <div>
+                <div t-if="state.mode == 'search' or state.mode == 'create'">
                     <label class="form-label">Phone</label>
                     <div class="input-group">
                         <input t-ref="customerPhone"
@@ -674,8 +659,21 @@
                         <button class="btn btn-primary"
                                 type="button"
                                 t-on-click="create"
-                                t-att-disabled="state.loading or !state.branch">
+                                t-att-disabled="state.loading">
                             Create
+                        </button>
+                    </div>
+                </t>
+                <t t-elif="state.mode == 'replication_pending' or state.mode == 'central_unavailable'">
+                    <div class="d-flex justify-content-end gap-2">
+                        <button class="btn btn-secondary" type="button" t-on-click="close">Close</button>
+                        <button t-if="state.mode == 'replication_pending'" class="btn btn-secondary"
+                                type="button" t-on-click="checkReplication" t-att-disabled="state.loading">
+                            Check for customer
+                        </button>
+                        <button class="btn btn-primary" type="button" t-on-click="useDetails"
+                                t-att-disabled="state.loading">
+                            Use invoice details
                         </button>
                     </div>
                 </t>

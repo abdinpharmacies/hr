@@ -3676,3 +3676,113 @@ msgstr "يجب تسجيل دخول الموظف."
 #: code:addons/ab_sales/models/ab_sales_return_ui_api.py:0
 msgid "Sales bill was not found."
 msgstr "لم يتم العثور على فاتورة المبيعات."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid ""
+"Central could not confirm registration. You can use the details on this "
+"invoice."
+msgstr ""
+"تعذّر على النظام المركزي تأكيد التسجيل. يمكنك استخدام البيانات في هذه "
+"الفاتورة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_pos_customer.py:0
+msgid ""
+"Central has archived or multiple customers with this phone number. Ask an "
+"administrator to review them."
+msgstr ""
+"يوجد عميل مؤرشف أو أكثر من عميل بهذا الرقم في النظام المركزي. اطلب من المسؤول"
+" مراجعة السجلات."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_pos_customer.py:0
+msgid "Central rejected the customer registration request."
+msgstr "رفض النظام المركزي طلب تسجيل العميل."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_pos_customer.py:0
+msgid "Central returned an invalid customer registration response."
+msgstr "أعاد النظام المركزي ردًا غير صالح على طلب تسجيل العميل."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Check for customer"
+msgstr "تحقّق من توفر العميل"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Customer creation failed."
+msgstr "تعذّر إنشاء العميل."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_pos_customer.py:0
+msgid "Customer name, phone and address are required."
+msgstr "اسم العميل ورقم هاتفه وعنوانه مطلوبة."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Customer not found. Enter details to create."
+msgstr "لم يتم العثور على العميل. أدخل البيانات لإنشائه."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Customer registered on Central. Waiting for Branch replication."
+msgstr "تم تسجيل العميل في النظام المركزي. جارٍ انتظار وصوله إلى الفرع."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Customer selected."
+msgstr "تم اختيار العميل."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Enter a phone number."
+msgstr "أدخل رقم هاتف."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_pos_customer.py:0
+msgid "Invalid Central customer reference."
+msgstr "معرّف العميل في النظام المركزي غير صالح."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Lookup failed."
+msgstr "تعذّر البحث."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "No customer found."
+msgstr "لم يتم العثور على عميل."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Please fill the required fields."
+msgstr "يرجى ملء الحقول المطلوبة."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Request failed."
+msgstr "تعذّر تنفيذ الطلب."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Use invoice details"
+msgstr "استخدم البيانات في الفاتورة"
