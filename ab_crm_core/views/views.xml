@@ -39,7 +39,8 @@
     <field name="name">res.config.settings.crm.phone</field>
     <field name="model">res.config.settings</field>
     <field name="inherit_id" ref="base.res_config_settings_view_form"/>
-    <field name="arch" type="xml"><xpath expr="//form" position="inside">
+    <field name="arch" type="xml">
+    <xpath expr="//form" position="inside">
         <app name="ab_crm_core" string="CRM" groups="base.group_system">
             <block title="Phone Normalization"><setting string="Standalone Contact Country">
                 <field name="crm_default_phone_country_id"/>
