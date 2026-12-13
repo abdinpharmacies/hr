@@ -5,12 +5,17 @@ import logging
 from urllib.parse import urlparse
 
 import requests
+from urllib3.exceptions import NewConnectionError
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 
 _logger = logging.getLogger(__name__)
+
+
+class BranchBeforeDispatch(UserError):
+    pass
 
 
 class AbSalesBranchRpcConfig(models.Model):
@@ -38,9 +43,9 @@ class AbSalesBranchRpcConfig(models.Model):
     administrator_id = fields.Many2one('res.users', string='Responsible Administrator',
         required=True, default=lambda self: self.env.user)
     remote_user_id = fields.Integer(readonly=True, copy=False)
-    can_post = fields.Boolean(readonly=True, copy=False)
     alert_activity_id = fields.Many2one('mail.activity', readonly=True, copy=False)
 
+    native_sales_cutover_date = fields.Date(string='First Complete Native Sales Day')
     connection_timeout = fields.Integer(default=15)
     last_test_state = fields.Selection(
         selection=[
@@ -97,7 +102,7 @@ class AbSalesBranchRpcConfig(models.Model):
             self._check_unique_store_targets([vals['store_id']] * len(self), self.ids)
         if set(vals) & {'rpc_url', 'rpc_db', 'store_id', 'db_serial', 'api_key', 'active'}:
             vals = dict(vals, enrollment_state='required', remote_user_id=0, rpc_user=False,
-                        remote_store_id=0, remote_store_name=False, can_post=False, expires_at=False,
+                        remote_store_id=0, remote_store_name=False, expires_at=False,
                         last_test_state='untested', last_test_message=False, last_tested_at=False)
         result = super().write(vals)
         if any(key in vals for key in ("store_id", "rpc_url", "rpc_db")):
@@ -133,7 +138,7 @@ class AbSalesBranchRpcConfig(models.Model):
             if record.db_serial <= 0:
                 raise ValidationError(_('DB serial must be a positive integer.'))
             if (not record.store_id.active or not record.store_id.allow_sale
-                    or record.store_id.eplus_serial <= 0):
+                    or not record.store_id.code):
                 raise ValidationError(_('This store is not allowed.'))
 
     @api.constrains("rpc_url")
@@ -168,6 +173,12 @@ class AbSalesBranchRpcConfig(models.Model):
                 '%s/json/2/%s/%s' % (self.rpc_url, model, method), json=values,
                 headers={'Authorization': 'bearer ' + secret, 'X-Odoo-Database': self.rpc_db},
                 timeout=int(self.connection_timeout), allow_redirects=False, verify=True)
+        except requests.ConnectTimeout:
+            raise BranchBeforeDispatch(_('The branch connection failed. Check its network address and availability.')) from None
+        except requests.ConnectionError as error:
+            if any(isinstance(getattr(arg, 'reason', None), NewConnectionError) for arg in error.args):
+                raise BranchBeforeDispatch(_('The branch connection failed. Check its network address and availability.')) from None
+            raise UserError(_('The branch connection failed. Check its network address and availability.')) from None
         except requests.RequestException:
             raise UserError(_('The branch connection failed. Check its network address and availability.')) from None
         try:
@@ -192,126 +203,91 @@ class AbSalesBranchRpcConfig(models.Model):
             raise UserError(_('The branch returned an invalid JSON response.'))
         return body
 
-    def _execute_kw(self, model_name, method, args=None, kwargs=None):
-        # Internal compatibility adapter only; all outbound requests use JSON-2.
-        signatures = {
-            'get_capabilities': ('db_serial',),
-            'get_product_balances': ('db_serial', 'product_serials'),
-            'lookup_customer': ('db_serial', 'phone'),
-            'create_customer': ('db_serial', 'token', 'phone', 'name', 'address'),
-            'get_inventory_snapshot': ('db_serial', 'token', 'offset'),
-            'get_sales_day': ('db_serial', 'sale_date', 'token', 'offset'),
-            'get_invoice_statuses': ('db_serial', 'invoices'),
-            'get_sale_statuses': ('db_serial', 'tokens'),
-            'search_bills': ('db_serial', 'filters', 'token', 'offset'),
-            'get_bill_details': ('db_serial', 'reference'),
-            'update_bill_notes': ('db_serial', 'reference', 'notes'),
-            'render_bill_print': ('db_serial', 'reference', 'print_format'),
-            'get_stock_lines': ('db_serial', 'product_serials'),
-            'search_products': ('db_serial', 'query', 'limit', 'offset'),
-            'submit_sale': ('db_serial', 'token', 'payload'),
-            'get_return_invoice': ('db_serial', 'invoice', 'token', 'selections'),
-            'submit_return': ('db_serial', 'invoice', 'token', 'lines', 'notes', 'employee_ref'),
-            'get_operation_status': ('db_serial', 'token'),
-            'reconcile_operation': ('db_serial', 'token'),
-        }
+    def _native_capabilities(self):
+        self.ensure_one()
+        result = self._json_call('ab_branch_api', 'get_capabilities',
+                                 {'db_serial': self.db_serial, 'store_code': self.store_id.code})
+        self._validate_identity(result)
+        if (result.get('version') != 2 or result.get('sales_submission_guard') != 2
+                or result.get('contract_version') not in (None, 2)):
+            raise UserError(_('Upgrade the branch API to native sales version 2.'))
+        return result
+
+    def _native_destination(self):
+        self.ensure_one()
+        return {'_branch_db_serial': self.db_serial, '_branch_rpc_url': self.rpc_url,
+                '_branch_rpc_db': self.rpc_db, '_branch_store_code': self.store_id.code,
+                '_branch_user_id': self.remote_user_id}
+
+    def _check_native_destination(self, frozen):
+        if any(frozen.get(name) != value for name, value in self._native_destination().items()):
+            raise UserError(_('The branch database changed. Reconcile the original request before retrying.'))
+
+    def _require_native_write(self):
+        capability = self._native_capabilities()
+        if not capability.get('stock_ready'):
+            raise UserError(_('Native branch stock and cashier must be ready before posting.'))
+        return capability
+
+    def _native_document_status(self, token):
+        rows = self._native_call('get_document_statuses_v2', tokens=[token]).get('data')
+        if (not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict)
+                or rows[0].get('token') != token or rows[0].get('contract_version') != 2):
+            raise UserError(_('The branch returned invalid invoice status.'))
+        self._validate_identity(rows[0])
+        return rows[0]
+
+    def _native_call(self, method, **values):
+        self.ensure_one()
+        self._check_branch_connection()
+        if not self.active or not self.api_key or self.enrollment_state != 'ready':
+            raise UserError(_('Verify and activate the branch connection before using it.'))
+        if method not in {
+            'get_capabilities', 'get_connection_status', 'get_stock_snapshot_v2',
+            'get_sale_options_v2', 'get_document_statuses_v2', 'lookup_customer_v2',
+            'ensure_customer_v2', 'prepare_stock_return', 'submit_stock_sale',
+            'submit_stock_return', 'get_sales_day_v2',
+        }:
+            raise UserError(_('Unsupported branch API operation.'))
+        if method == 'ensure_customer_v2':
+            self._require_native_write()
+        result = self._json_call('ab_branch_api', method,
+                                 dict(values, db_serial=self.db_serial, store_code=self.store_id.code))
+        self._validate_identity(result)
+        if method not in {'get_capabilities', 'get_connection_status'} and result.get('contract_version') != 2:
+            raise UserError(_('The branch returned an unsupported native sales version.'))
+        return result
+
+    def _legacy_sale_status(self, token):
         self.ensure_one()
         if not self.active or not self.api_key or self.enrollment_state != 'ready':
             raise UserError(_('Verify and activate the branch connection before using it.'))
-        if model_name != 'ab_branch_api' or method not in signatures or len(args or []) > len(signatures[method]):
-            raise UserError(_('Unsupported branch API operation.'))
-        self._check_branch_connection()
-        values = dict(zip(signatures[method], args or []), **(kwargs or {}))
-        if type(values.get('db_serial')) is not int or values['db_serial'] != self.db_serial:
-            raise UserError(_('Branch identity or credential metadata is not configured correctly.'))
-        selected_serial = int(self.store_id.eplus_serial)
-        if ('store_eplus_serial' in values and
-                (type(values['store_eplus_serial']) is not int or values['store_eplus_serial'] != selected_serial)):
-            raise UserError(_('Branch identity or credential metadata is not configured correctly.'))
-        values['store_eplus_serial'] = selected_serial
-        if method in ('search_bills', 'get_bill_details', 'update_bill_notes',
-                      'render_bill_print', 'get_return_invoice', 'submit_return'):
-            self._require_callcenter_bill_scope()
-        writes = ('submit_sale', 'submit_return', 'create_customer')
-        status_values = {'db_serial': self.db_serial, 'store_eplus_serial': selected_serial,
-                         'token': values.get('token')}
-        if method == 'submit_sale':
-            result = self._json_call(model_name, method, values)
-            self._validate_identity(result)
-            return result
-        if method == 'create_customer':
-            status = self._json_call('ab_branch_api', 'get_operation_status', status_values)
-            self._validate_identity(status)
-            if status.get('state') in ('processing', 'uncertain'):
-                raise UserError(_('Operation outcome needs reconciliation. Check the branch before retrying.'))
-        try:
-            result = self._json_call(model_name, method, values)
-        except UserError as original_error:
-            if method in ('submit_sale', 'submit_return'):
-                try:
-                    status = self._json_call('ab_branch_api', 'reconcile_operation', status_values)
-                    self._validate_identity(status)
-                except (UserError, AccessError) as recovery_error:
-                    raise UserError(_('Submission error: %(submission)s\nRecovery error: %(recovery)s\nYour bill is retained with its original request token.') % {
-                        'submission': str(original_error), 'recovery': str(recovery_error)}) from original_error
-                if status.get('state') == 'done':
-                    # Replay only the API result. The provider checks the original
-                    # payload hash before returning it; no blind external repost.
-                    result = self._json_call(model_name, method, values)
-                    self._validate_identity(result)
-                    return result
-                if status.get('state') in ('processing', 'uncertain'):
-                    raise UserError(_('The branch is still processing this submission. Your bill is retained; retry the same bill shortly.')) from original_error
-                # A proven rollback is retryable, but preserve the original error
-                # (e.g. missing employee mapping) instead of repeatedly posting it.
-                raise
-            if method in writes:
-                try:
-                    status = self._json_call('ab_branch_api', 'get_operation_status', status_values)
-                    self._validate_identity(status)
-                except (UserError, AccessError):
-                    raise UserError(_('The operation outcome is unknown. Keep the request token and check the branch before retrying.')) from None
-                # Do not hide a payload mismatch by returning an older completed result.
-                # A retry uses the same token and lets the provider verify its payload hash.
-                if status.get('state') in ('processing', 'uncertain', 'done'):
-                    raise UserError(_('The operation may have completed. Retry with the same request token to reconcile.')) from None
-            raise
-        if method != 'search_products':
-            self._validate_identity(result)
-            if method in ('get_operation_status', 'reconcile_operation') and result.get('result'):
-                self._validate_identity(result['result'])
+        result = self._json_call('ab_branch_api', 'get_operation_status', {
+            'db_serial': self.db_serial, 'store_eplus_serial': int(self.store_id.eplus_serial), 'token': token,
+        })
+        self._validate_identity(result)
         return result
-
-    def _require_callcenter_bill_scope(self):
-        self.ensure_one()
-        capabilities = self._json_call('ab_branch_api', 'get_capabilities',
-            {'db_serial': self.db_serial, 'store_eplus_serial': int(self.store_id.eplus_serial)})
-        self._validate_identity(capabilities)
-        if capabilities.get('bill_scope') != 'callcenter_only':
-            raise UserError(_('Upgrade the branch API to support call-center-only bills, then retest the connection.'))
 
     def _validate_identity(self, result):
         self.ensure_one()
         if (not isinstance(result, dict)
                 or type(result.get('db_serial')) is not int or result['db_serial'] != self.db_serial
-                or type(result.get('store_eplus_serial')) is not int
-                or result['store_eplus_serial'] != self.store_id.eplus_serial):
+                or result.get('store_code') != self.store_id.code):
             raise UserError(_('Branch identity or credential metadata is not configured correctly.'))
 
     def _status(self, key=None):
         self._check_branch_connection()
         result = self._json_call('ab_branch_api', 'get_connection_status',
-                                 {'db_serial': self.db_serial, 'store_eplus_serial': int(self.store_id.eplus_serial)}, key=key)
+                                 {'db_serial': self.db_serial, 'store_code': self.store_id.code}, key=key)
         self._validate_identity(result)
-        if (not isinstance(result, dict) or result.get('version') != 1
+        if (not isinstance(result, dict) or result.get('version') != 2
                 or type(result.get('db_serial')) is not int or result['db_serial'] != self.db_serial
                 or 'expires_at' not in result
                 or not result.get('user_id')):
             raise UserError(_('Branch identity or credential metadata is not configured correctly.'))
-        required = {'get_product_balances', 'lookup_customer', 'create_customer', 'search_bills',
-                    'get_bill_details', 'update_bill_notes', 'render_bill_print',
-                    'get_inventory_snapshot', 'get_sales_day', 'get_invoice_statuses', 'get_sale_statuses',
-                    'reconcile_operation'}
+        required = {'get_stock_snapshot_v2', 'get_sale_options_v2', 'get_document_statuses_v2',
+                    'lookup_customer_v2', 'ensure_customer_v2', 'prepare_stock_return',
+                    'submit_stock_sale', 'submit_stock_return', 'get_sales_day_v2'}
         if result.get('bill_scope') != 'callcenter_only':
             raise UserError(_('Upgrade the branch API to support call-center-only bills, then retest the connection.'))
         if not required.issubset(set(result.get('methods') or [])):
@@ -332,11 +308,10 @@ class AbSalesBranchRpcConfig(models.Model):
                 'last_tested_at': fields.Datetime.now(), 'last_success_at': fields.Datetime.now(),
                 'remote_store_id': result['branch_store_id'], 'remote_store_name': result['store_name'],
                 'remote_user_id': result['user_id'], 'rpc_user': result['login'],
-                'expires_at': result['expires_at'], 'can_post': result['can_post'], 'enrollment_state': 'ready'})
+                'expires_at': result['expires_at'], 'enrollment_state': 'ready'})
         except (UserError, AccessError) as error:
             self.write({'last_test_state': 'error', 'last_test_message': str(error),
-                        'last_tested_at': fields.Datetime.now(), 'enrollment_state': 'required',
-                        'can_post': False})
+                        'last_tested_at': fields.Datetime.now(), 'enrollment_state': 'required'})
         self._update_alert()
 
     def _update_alert(self):

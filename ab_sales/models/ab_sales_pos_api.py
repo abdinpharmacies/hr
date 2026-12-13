@@ -24,7 +24,7 @@ class AbSalesPosApi(models.TransientModel):
         profile = session._get_pos_profile()
         if not profile:
             raise AccessError(_("Employee POS profile is missing."))
-        session_api._require_connectable_store(session.store_id.id, profile=profile)
+        session_api._require_scoped_store(session.store_id.id, profile=profile)
         permissions = profile._effective_pos_permissions()
         if not permissions.get("allow_pos_screen") or not permissions.get("allow_sale", True):
             raise AccessError(_("Employee role does not allow sales."))
@@ -478,25 +478,18 @@ class AbSalesPosApi(models.TransientModel):
             "only_default_sales_uom",
         ]
         products = self.env["ab_product"].browse(product_ids).read(fields_list)
-        serials = [int(p.get("eplus_serial") or 0) for p in products if p.get("eplus_serial")]
-        try:
-            store_id = int(store_id) if store_id else None
-        except Exception:
-            store_id = None
-
-        total_by_serial = {}
-        pos_by_serial = {}
-        if serials and "ab_sales_ui_api" in self.env.registry:
-            total_by_serial, pos_by_serial = self.env["ab_sales_ui_api"]._inventory_total_and_pos_balances_by_serial(
-                serials, store_id
-            )
-
-        aggregate = self.env['ab_sales_all_store_balance']._read(serials)
+        records = self.env['ab_product'].browse(product_ids)
+        snapshot = self.env['ab_sales_all_store_balance']._read_products(records)
+        store = self.env['ab_store'].browse(int(store_id or 0)).exists()
+        selected = {}
+        if store:
+            self.env['ab_sales_ui_api']._inventory_balance_store_ids(store.id)
+            selected = self.env['ab_sales_inventory']._product_sync_metadata(store, records)
         for product in products:
-            product['total_balance_unavailable'] = int(product.get('eplus_serial') or 0) not in aggregate['available_serials']
-            serial = int(product.get("eplus_serial") or 0)
-            product["balance"] = float(total_by_serial.get(serial, 0.0) or 0.0)
-            product["pos_balance"] = float(pos_by_serial.get(serial, 0.0) or 0.0)
+            product_id = product['id']
+            product['balance'] = snapshot['totals'].get(product_id, 0.0)
+            product['total_balance_unavailable'] = product_id not in snapshot['available_product_ids']
+            product['pos_balance'] = selected.get(product_id, {}).get('balance')
         return products
 
     @api.model
@@ -925,10 +918,9 @@ class AbSalesPosApi(models.TransientModel):
         if not header_vals.get("store_id"):
             raise UserError(_("Store is required."))
         allowed_store_ids = self.env["ab_sales_header"]._get_allowed_store_ids()
-        if allowed_store_ids:
-            store = self.env["ab_store"].browse(int(header_vals["store_id"])).exists()
-            if store and store.id not in allowed_store_ids:
-                raise UserError(_("Store %s is not allowed for sales.") % (store.display_name,))
+        store = self.env["ab_store"].browse(int(header_vals["store_id"])).exists()
+        if not store or store.id not in allowed_store_ids:
+            raise UserError(_("Store %s is not allowed for sales.") % (store.display_name if store else header_vals["store_id"],))
         self.env["ab_sales_header"].new(header_vals)._validate_new_customer()
         try:
             with self.env.cr.savepoint():

@@ -13,7 +13,7 @@
                     <div>
                         <h3 class="mb-1">Sales Return</h3>
                         <div class="text-muted small">
-                            Invoice #<t t-esc="state.record.origin_header_id"/>
+                            Invoice #<t t-esc="state.record.origin_document_number"/>
                             <span class="mx-2">|</span>
                             Store: <t t-esc="state.record.store_name"/>
                         </div>
@@ -28,10 +28,10 @@
                     </div>
                 </div>
 
-                <div t-if="state.record.branch_rejection" class="alert alert-warning mb-0" role="status">
-                    <t t-esc="state.record.branch_rejection"/>
-                    <span>You can edit the return before submitting it again.</span>
+                <div t-if="state.record.branch_push_message" class="alert alert-warning" role="alert">
+                    <t t-esc="state.record.branch_push_message"/>
                 </div>
+
                 <div class="row g-3">
                     <div class="col-12 col-xl-8">
                         <div class="card shadow-sm h-100">
@@ -68,6 +68,7 @@
                                             <tr>
                                                 <th class="ps-3">Product</th>
                                                 <th>UoM</th>
+                                                <th>Verified Batch</th>
                                                 <th class="text-end">Sold</th>
                                                 <th class="text-end">Max Return</th>
                                                 <th class="text-end">Qty</th>
@@ -89,12 +90,27 @@
                                                 <td style="min-width: 11rem;">
                                                     <select class="form-select form-select-sm"
                                                             t-att-value="line.uom_id || ''"
-                                                            t-att-disabled="state.busy || state.record.status === 'saved'"
+                                                            t-att-disabled="state.busy || !['prepending', 'rejected'].includes(state.record.status)"
                                                             t-on-change="(ev) => this.onUomChange(line.id, ev)">
                                                         <option t-if="!line.uom_options.length" value="">No UoM</option>
                                                         <option t-foreach="line.uom_options" t-as="uom" t-key="uom.id"
                                                                 t-att-value="uom.id">
                                                             <t t-esc="uom.name"/>
+                                                        </option>
+                                                    </select>
+                                                </td>
+                                                <td style="min-width: 11rem;">
+                                                    <select class="form-select form-select-sm"
+                                                            t-att-value="line.branch_batch_source_id || (line.branch_batch_options.some((batch) => batch.branch_batch_source_id === 0) ? '0' : '')"
+                                                            t-att-disabled="state.busy || !['prepending', 'rejected'].includes(state.record.status)"
+                                                            t-on-change="(ev) => this.onBatchChange(line.id, ev)">
+                                                        <option value="">Select batch</option>
+                                                        <option t-foreach="line.branch_batch_options" t-as="batch"
+                                                                t-key="batch.branch_batch_source_id"
+                                                                t-att-value="batch.branch_batch_source_id">
+                                                            <t t-if="batch.branch_batch_source_id" t-esc="batch.branch_batch_source_id"/><t t-else="">No Stock Receipt</t> ·
+                                                            <t t-esc="formatNumber(batch.remaining_qty, 4)"/>
+                                                            <t t-if="batch.expires_on"> · <t t-esc="batch.expires_on"/></t>
                                                         </option>
                                                     </select>
                                                 </td>
@@ -104,7 +120,7 @@
                                                     <input class="form-control form-control-sm text-end"
                                                            type="text"
                                                            t-att-value="line.qty_str"
-                                                           t-att-disabled="state.busy || state.record.status === 'saved'"
+                                                           t-att-disabled="state.busy || !['prepending', 'rejected'].includes(state.record.status)"
                                                            t-on-input="(ev) => this.onQtyInput(line.id, ev)"
                                                            t-on-blur="() => this.onQtyBlur(line.id)"
                                                            t-on-keydown="(ev) => this.onQtyKeydown(line.id, ev)"/>
@@ -152,7 +168,7 @@
                                 <button class="btn btn-outline-primary btn-sm"
                                         type="button"
                                         t-on-click="saveNotes"
-                                        t-att-disabled="state.savingNotes">
+                                        t-att-disabled="state.savingNotes || !['prepending', 'rejected'].includes(state.record.status)">
                                     Save Notes
                                 </button>
                             </div>
@@ -160,7 +176,8 @@
                                 <textarea class="form-control"
                                           rows="6"
                                           placeholder="Add notes"
-                                          t-model="state.notesDraft"/>
+                                          t-model="state.notesDraft"
+                                          t-att-disabled="!['prepending', 'rejected'].includes(state.record.status)"/>
                             </div>
                         </div>
 

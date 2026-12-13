@@ -37,11 +37,10 @@ class AbdinSalesReturnHeader(models.Model):
 
     @api.model
     def _get_allowed_store_domain(self):
-        domain = [("allow_sale", "=", True)]
         store_ids = self.env['ab_sales_header']._get_allowed_store_ids()
-        if store_ids:
-            domain.append(("id", "in", store_ids))
-        return domain
+        return list(fields.Domain('id', 'in', store_ids)
+                    & fields.Domain('active', '=', True)
+                    & fields.Domain('allow_sale', '=', True))
 
     @api.model
     def _default_sales_store_id(self):

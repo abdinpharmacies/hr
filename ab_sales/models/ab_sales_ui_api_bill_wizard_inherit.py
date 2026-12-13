@@ -110,7 +110,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             if not eplus_serial.isdigit():
                 domain &= fields.Domain("id", "=", 0)
             else:
-                domain &= fields.Domain("eplus_serial", "=", int(eplus_serial))
+                domain &= (fields.Domain("eplus_serial", "=", int(eplus_serial))
+                           | fields.Domain("branch_header_id", "=", int(eplus_serial)))
 
         start_date = False
         end_date = False
@@ -190,7 +191,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     def _bill_wizard_return_source_header(self, return_header):
         if not return_header or not return_header.origin_header_id:
             return self.env["ab_sales_header"]
-        domain = [("eplus_serial", "=", int(return_header.origin_header_id))]
+        domain = [("id" if return_header.branch_contract_version == 2 else "eplus_serial",
+                   "=", int(return_header.origin_header_id))]
         if return_header.store_id:
             domain.append(("store_id", "=", return_header.store_id.id))
         return self.env["ab_sales_header"].sudo().search(domain, order="id desc", limit=1)
@@ -274,6 +276,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             "id",
             "eplus_serial",
             "origin_header_id",
+            "branch_header_id",
+            "branch_return_id",
             "create_date",
             "store_id",
             "company_id",
@@ -310,10 +314,12 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
 
     @api.model
     def _bill_wizard_sale_return_headers(self, header):
-        if not getattr(header, "eplus_serial", False):
+        native = bool(getattr(header, "branch_header_id", False) and not header.eplus_serial)
+        if not (native or getattr(header, "eplus_serial", False)):
             return self.env["ab_sales_return_header"]
         domain = [
-            ("origin_header_id", "=", int(header.eplus_serial)),
+            ("origin_header_id", "=", header.id if native else int(header.eplus_serial)),
+            ("branch_contract_version", "=" if native else "!=", 2),
             ("status", "in", ["pending", "saved"]),
         ]
         if getattr(header, "store_id", False) and header.store_id.eplus_serial:
@@ -494,8 +500,8 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
     @api.model
     def _bill_wizard_header_serial_text(self, header, record_type="sale"):
         if record_type == "return":
-            return str(header.origin_header_id or header.id or "")
-        return str(header.eplus_serial or header.id or "")
+            return str(getattr(header, "branch_return_id", False) or header.origin_header_id or header.id or "")
+        return str(header.eplus_serial or getattr(header, "branch_header_id", False) or header.id or "")
 
     @api.model
     def _bill_wizard_extract_line_values(self, line):
@@ -1244,21 +1250,21 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         )
         if record_type == "return":
             payload_id = -int(header.id)
-            eplus_serial = int(header.origin_header_id or 0)
+            eplus_serial = int(header.branch_return_id or header.origin_header_id or 0)
             number_of_products = int(len(header.line_ids))
             total_price = float(header.total_return_value or 0.0)
             total_net_amount = float(header.total_return_value or 0.0)
             notes = (header.notes or "").strip()
-            can_return = header.status == "prepending" and bool(header.origin_header_id)
+            can_return = False
             doc_type = "return"
         else:
             payload_id = int(header.id)
-            eplus_serial = int(header.eplus_serial or 0)
+            eplus_serial = int(header.eplus_serial or header.branch_header_id or 0)
             number_of_products = int(header.number_of_products or 0)
             total_price = float(header.total_price or 0.0)
             total_net_amount = float(header.total_net_amount or 0.0)
             notes = (header.description or "").strip()
-            can_return = bool(header.eplus_serial and header.status in ("pending", "saved"))
+            can_return = bool(header.branch_header_id and not header.eplus_serial and header.status == "saved")
             doc_type = "sale"
         employee = getattr(header, "employee_id", False)
         return {
@@ -1340,7 +1346,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             if not eplus_serial.isdigit():
                 domain &= fields.Domain("id", "=", 0)
             else:
-                domain &= fields.Domain("origin_header_id", "=", int(eplus_serial))
+                domain &= (fields.Domain("branch_return_id", "=", int(eplus_serial))
+                           | (fields.Domain("branch_contract_version", "!=", 2)
+                              & fields.Domain("origin_header_id", "=", int(eplus_serial))))
 
         start_date = False
         end_date = False
@@ -1547,8 +1555,10 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
             action = self.env["ab_sales_return_ui_api"]._action_payload(return_header_id=header.id)
             action["params"]["resume_existing_return"] = True
             return action
-        if not header.eplus_serial or header.status not in ("pending", "saved"):
-            raise UserError(_("This bill has no ePlus serial."))
+        if record_type != "sale":
+            raise UserError("Return action is available for sales bills only.")
+        if not header.branch_header_id or header.eplus_serial or header.status != "saved":
+            raise UserError(_("Select a settled branch sale first."))
         return self.env["ab_sales_return_ui_api"]._action_payload(sale_header_id=header.id)
 
     @api.model

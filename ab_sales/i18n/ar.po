@@ -664,6 +664,12 @@ msgid "Connection verified."
 msgstr "تم التحقق من الاتصال."
 
 #. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_rpc_config.py:0
+msgid "Connection verified, but posting is not allowed for this account."
+msgstr "تم التحقق من الاتصال، ولكن لا يُسمح لهذا الحساب بإرسال العمليات."
+
+#. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_printer__create_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_product_balance_wizard__create_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_product_metadata__create_uid
@@ -7621,6 +7627,348 @@ msgstr "يلزم رقم تسلسلي موجب لقاعدة بيانات الكو
 
 #. module: ab_sales
 #. odoo-python
+#: code:addons/ab_sales/models/local_bills.py:0
+msgid "%s: historical requests require manual branch reconciliation."
+msgstr "%s: الطلبات القديمة تتطلب مطابقة يدوية في الفرع."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/branch_services.py:0
+msgid "A product code is missing or ambiguous on this branch."
+msgstr "رمز المنتج غير موجود أو غير محدد بشكل فريد في هذا الفرع."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "A sale request token is required."
+msgstr "رمز طلب البيع مطلوب."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "A stable customer code is required."
+msgstr "رمز عميل ثابت مطلوب."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "A stable employee reference is required."
+msgstr "مرجع موظف ثابت مطلوب."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "A store code is required."
+msgstr "رمز الفرع مطلوب."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "A valid product code is required."
+msgstr "رمز منتج صالح مطلوب."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "A valid sales employee is required."
+msgstr "موظف مبيعات صالح مطلوب."
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__branch_batch_source_id
+msgid "Branch Batch Source ID"
+msgstr "معرّف مصدر دفعة الفرع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__branch_cashier_entry_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__branch_cashier_entry_id
+msgid "Branch Cashier Entry ID"
+msgstr "معرّف قيد أمين صندوق الفرع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__branch_request_revision
+msgid "Branch Request Revision"
+msgstr "نسخة طلب الفرع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__branch_submission_payload
+msgid "Branch Return Request"
+msgstr "طلب مرتجع الفرع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__branch_sale_line_id
+msgid "Branch Sale Line ID"
+msgstr "معرّف سطر بيع الفرع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__branch_stock_sync_state
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__branch_stock_sync_state
+msgid "Branch Stock Sync State"
+msgstr "حالة مزامنة مخزون الفرع"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "Branch return identity cannot be changed manually."
+msgstr "لا يمكن تغيير هوية مرتجع الفرع يدويًا."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_all_store_balance.py:0
+msgid "Branch stock is unavailable."
+msgstr "مخزون الفرع غير متاح."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Customer already exists on the branch."
+msgstr "العميل موجود بالفعل في الفرع."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Customer created on the branch."
+msgstr "أُنشئ العميل في الفرع."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_rpc_config.py:0
+msgid "Historical Branch requests require manual reconciliation."
+msgstr "طلبات الفرع القديمة تتطلب مطابقة يدوية."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_rpc_config.py:0
+msgid "Native callcenter sales are disabled for this branch."
+msgstr "مبيعات مركز الاتصال المحلية معطلة لهذا الفرع."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_balance_rows.xml:0
+msgid ""
+"Opening loads branch stock snapshots. Unavailable branches are shown "
+"separately. Refresh a branch to save its latest balance."
+msgstr ""
+"عند الفتح تُحمّل لقطات مخزون الفروع. تظهر الفروع غير المتاحة منفصلة. حدّث "
+"الفرع لحفظ أحدث رصيد."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "Return product does not match the original sale line."
+msgstr "منتج المرتجع لا يطابق سطر البيع الأصلي."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Sales Employee"
+msgstr "موظف المبيعات"
+
+#. module: ab_sales
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_sales/models/branch_services.py:0
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Select a branch to search customers."
+msgstr "اختر فرعًا للبحث عن العملاء."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "Select a positive return quantity."
+msgstr "اختر كمية مرتجع موجبة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_return_ui_api.py:0
+#: code:addons/ab_sales/models/local_bills.py:0
+msgid "Select a settled branch sale first."
+msgstr "اختر فاتورة فرع مسددة أولًا."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "Select a settled branch sale from this store."
+msgstr "اختر فاتورة فرع مسددة من هذا المتجر."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "Select a verified branch batch for each return line."
+msgstr "اختر دفعة فرع متحققًا منها لكل سطر مرتجع."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_return_ui_api.py:0
+msgid "Select a verified branch batch."
+msgstr "اختر دفعة فرع متحققًا منها."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "Select an active return employee."
+msgstr "اختر موظف مرتجعات نشطًا."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
+msgid "Select batch"
+msgstr "اختر الدفعة"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.product_store_balance_html
+msgid "Showing live branch stock balances."
+msgstr "تُعرض أرصدة مخزون الفروع المباشرة."
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.product_store_balance_html
+msgid "Showing saved branch stock balances. Live branch stock is unavailable."
+msgstr "تُعرض أرصدة مخزون الفروع المحفوظة. المخزون المباشر غير متاح."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_rpc_config.py:0
+msgid "The branch returned an unsupported native sales version."
+msgstr "أرجع الفرع إصدار مبيعات محلية غير مدعوم."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+#: code:addons/ab_sales/models/branch_services.py:0
+msgid "The branch returned incomplete stock data."
+msgstr "أرجع الفرع بيانات مخزون غير مكتملة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "The branch returned invalid return batches."
+msgstr "أرجع الفرع دفعات مرتجع غير صالحة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "The branch returned invalid return status."
+msgstr "أرجع الفرع حالة مرتجع غير صالحة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "The branch returned lines from another sale or store."
+msgstr "أرجع الفرع سطورًا من فاتورة أو متجر آخر."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+#: code:addons/ab_sales/models/bill_corrections.py:0
+msgid "The selected sale option is missing or ambiguous on the branch."
+msgstr "خيار البيع المحدد غير موجود أو غير محدد بشكل فريد في الفرع."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+#: code:addons/ab_sales/models/bill_corrections.py:0
+msgid "The selected sale option is unavailable."
+msgstr "خيار البيع المحدد غير متاح."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_product_balance_wizard.py:0
+msgid "This branch has no store code."
+msgstr "لا يوجد رمز متجر لهذا الفرع."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/bill_corrections.py:0
+#: code:addons/ab_sales/models/local_bills.py:0
+msgid "This historical request requires manual reconciliation on the branch."
+msgstr "هذا الطلب القديم يتطلب مطابقة يدوية في الفرع."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "This historical return requires manual branch reconciliation."
+msgstr "هذا المرتجع القديم يتطلب مطابقة يدوية في الفرع."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "This return is already submitted. Refresh its branch status."
+msgstr "أُرسل هذا المرتجع بالفعل. حدّث حالته في الفرع."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "This return request is frozen. Reconcile it on the branch."
+msgstr "طلب المرتجع هذا مجمّد. طابقه في الفرع."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_rpc_config.py:0
+msgid "Upgrade the branch API to native sales version 2."
+msgstr "حدّث واجهة الفرع إلى إصدار المبيعات المحلية ٢."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
+msgid "Verified Batch"
+msgstr "دفعة متحقق منها"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__branch_batch_options
+msgid "Verified Branch Batches"
+msgstr "دفعات الفرع المتحقق منها"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__branch_push_message
+msgid "Branch Response"
+msgstr "رد الفرع"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/bill_wizard/bill_wizard_action.xml:0
+msgid "Bill Number (Exact)"
+msgstr "رقم الفاتورة (مطابقة تامة)"
+
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__branch_contract_version
+msgid "Branch Contract Version"
+msgstr "إصدار واجهة الفرع"
+
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_branch_rpc_config__native_sales_cutover_date
+msgid "First Complete Native Sales Day"
+msgstr "أول يوم كامل لمبيعات الفرع"
+
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_per_day__native_product_code
+msgid "Native Product Code"
+msgstr "كود المنتج في الفرع"
+
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
+msgid "No Stock Receipt"
+msgstr "بدون استلام مخزون"
+
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.js:0
+msgid "Return sent to the branch cashier for refund."
+msgstr "تم إرسال المرتجع إلى صندوق الفرع لرد المبلغ."
+
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_rpc_config.py:0
+msgid "Native branch stock and cashier must be ready before posting."
+msgstr "يجب أن يكون مخزون الفرع ونظام الصندوق جاهزين قبل الترحيل."
+
+#. module: ab_sales
+#. odoo-python
 #: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
 #, python-format
 msgid "The branch rejected the return for invoice %s."
@@ -7637,3 +7985,4 @@ msgstr "يمكن استئناف مسودة مرتجع مرتبطة بفاتور�
 #: code:addons/ab_sales/static/src/sales_return/ab_sales_return_ui_api.xml:0
 msgid "You can edit the return before submitting it again."
 msgstr "يمكنك تعديل المرتجع قبل إرساله مرة أخرى."
+

@@ -1,5 +1,43 @@
 # Callcenter and Branch Connection Guide
 
+## Native Branch sales
+
+Upgrade Branch `ab_branch_api` before upgrading Call Center `ab_sales`. Test each
+Branch Connection using the Branch HTTPS URL, exact database name, replica
+serial, store code, and service key. The connection test verifies the
+Branch identity and API contract. Check local Branch stock and the cashier
+journal before rollout. The Branch must already
+have its Central settings and credentials. Confirm the deployed Central supports
+Branch document, inventory, and cashier delivery before enabling the pilot.
+
+Call Center operators sign in with their employee PIN and select a store within
+their assigned scope. Branch connection and posting readiness are checked when
+they submit a sale or return. A Branch integration user with store, company, and stock permissions posts the sale. Branch records
+the originating operator and attributes the sale to a unique active Branch HR
+match when one exists. Branch cashiers use their existing payment and refund
+screens. A Branch-posted bill is **Pending** until the cashier posts the payment
+or refund. **Saved** includes the corresponding cashier journal entry ID.
+Central network failures leave delivery queued on Branch.
+
+Call Center preserves the first submitted endpoint, database, store, integration
+user, token, revision, and payload. It checks status before replaying a frozen
+request. A confirmed rejection permits a corrected revision. Reconcile any
+unresolved version 1 submissions against their original destinations before
+enabling the pilot. Keep the original token and destination for unresolved
+requests. Use Branch document IDs for new bills and E-Plus numbers for previously
+posted bills.
+
+Set **First Complete Native Sales Day** on each connection to the first entire
+Cairo-local day owned by the native Branch feed. Retain earlier history and use
+the existing date-range sync wizard for any needed backfill. Check pilot stock
+and cashier delivery queues and Call Center unresolved submissions. If a pilot
+fails validation, disable new Call Center writes for that Branch store and keep
+cashier access open for its posted bills.
+
+## Previous releases
+
+The guidance below records the behavior of earlier releases.
+
 API version remains **1**. All API methods require positive JSON integer `db_serial` and accept optional
 keyword `store_eplus_serial`. Callcenter always sends the selected store serial. `store_serial` is rejected. URLs remain `/json/2/ab_branch_api/<method>`.
 The branch implementation lives in `custom-addons/ab_branch_api`; the callcenter
@@ -126,8 +164,7 @@ this change.
    and the raw native API Key. The database name is the remote PostgreSQL name;
    DB Serial must match the branch server config and its active replica record.
    Save and click **Test Connection**. Expect **Ready**, a successful last test,
-   the correct **Verified Branch** and integration user, and **Posting Allowed**
-   for a user with full sale/return permissions. On failure, read **Last Test
+   the correct **Verified Branch** and integration user. On failure, read **Last Test
    Message**. No E-Plus business operation is executed by this connection test.
 2. **Branch selection:** configure a second connection if available. Neither
    connection needs a matching replica/default-store record in callcenter.
@@ -191,16 +228,15 @@ The branch first creates the sale as PrePending, then automatically runs its
 normal sale submission logic. A normal successful response is Pending with a
 positive E-Plus serial, making the invoice visible to the branch cashier.
 Capabilities return `version`, `db_serial`, `store_eplus_serial`, `branch_store_id`, `store_name`,
-`can_post`, and `methods`. Connection status adds `credential_id`, `expires_at`,
+and `methods`. Connection status adds `credential_id`, `expires_at`,
 `user_id`, and `login`. No raw credential or hash is returned; no-expiry keys
 return `expires_at: false`.
 
 Read operations require sales/product read permissions. Sale submission requires
 sale header/line read, create, and write permissions. Return preview and posting
 require return header/line read, create, and write permissions as previews can
-create or update drafts, plus sales/product read permissions. `can_post` reports
-whether both sale and return permissions are present; individual operations
-still enforce their own permissions and record rules. Costs are returned to
+create or update drafts, plus sales/product read permissions. Individual operations
+enforce their own permissions and record rules. Costs are returned to
 eligible callers without a separate API cost flag.
 
 Stock envelopes and rows, sale/return results and operation status include both
@@ -262,8 +298,8 @@ before allowing a retry with the same request.
 Capabilities and Test Connection are independent of SQL availability. Without a
 selected/default store, the API can return false store IDs and an empty store name.
 Callcenter connection testing always supplies a store and requires a matching
-resolved identity before marking the connection Ready. `can_post` reports model
-permissions, not SQL health or permission to post to an unspecified store.
+resolved identity before marking the connection Ready. Each write checks model
+permissions and stock readiness for the selected store.
 
 Before rollout, administrators must manually uninstall `ab_sales_routing` where
 installed and verify ordinary branch routing. No automatic uninstall is included.
@@ -345,9 +381,12 @@ the branch backend independent of E-Plus.
    **Test Connection**. Require Ready and Success and inspect identity, expiry and
    posting capability before using the branch.
 
-Active Branch Connections define available remote stores. Existing configured
-local Allowed Sales Stores, when present, further restrict them; normal store
-record rules still apply. A local replica/default store is not mandatory.
+Active Branch Connections on active, sales-enabled stores define available remote
+stores. Employee POS store assignments further restrict the selector. The first
+eligible store by name and ID is the default; an already selected eligible POS
+store remains selected. Connection verification is checked when a remote operation
+runs. Local Replica DB store limits and its default do not control callcenter
+operations or historical bill visibility. Branch-side Replica DB checks still apply.
 
 Stock, price cache, product details, customer lookup/creation, sales and returns
 use the authenticated branch API. The all-store balance dialog now uses the

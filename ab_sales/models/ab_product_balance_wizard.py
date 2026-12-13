@@ -14,11 +14,11 @@ class AbProductBalanceWizard(models.TransientModel):
 
     @api.model
     def _branch_api_unavailable_reason(self, store, config):
-        if not store.eplus_serial or store.eplus_serial <= 0:
-            return _('This branch has no E-Plus ID.')
+        if not store.code:
+            return _('This branch has no store code.')
         if not config:
             return _('Branch API is not configured.')
-        if (not store.active or not store.allow_sale or store.eplus_serial <= 0
+        if (not store.active or not store.allow_sale or not store.code
                 or config.db_serial <= 0 or config.enrollment_state != 'ready'
                 or not config.api_key):
             return _('Branch API connection is not ready.')
@@ -37,21 +37,20 @@ class AbProductBalanceWizard(models.TransientModel):
             snapshot = reader._read_live(product) if product else {}
             if product:
                 for store in stores:
-                    pair = (store.id, product.eplus_serial)
-                    if snapshot['balances'].get(pair, 0.0) <= 0:
-                        continue
+                    pair = (store.id, product.id)
                     reason = self._branch_api_unavailable_reason(store, config_by_store.get(store.id))
                     live_reason = snapshot['unavailable_reasons'].get(store.id)
+                    available = pair in snapshot['balances']
                     rows.append({
                         'store_id': store.id,
                         'store_name': store.display_name,
                         'store_code': store.code or '',
-                        'balance': snapshot['balances'].get(pair),
-                        'cached_fallback': snapshot['cached_fallback'] and pair in snapshot['balances'],
-                        'source': snapshot['metadata'].get((store.id, product.eplus_serial), {}).get('source', 'unavailable'),
-                        'refreshed_at': snapshot['metadata'].get((store.id, product.eplus_serial), {}).get('refreshed_at', False),
-                        'can_refresh': not reason and product.eplus_serial > 0,
-                        'unavailable_reason': live_reason or reason or (False if product.eplus_serial > 0 else
+                        'balance': snapshot['balances'][pair] if available else False,
+                        'cached_fallback': snapshot['metadata'].get(pair, {}).get('source') == 'cache',
+                        'source': snapshot['metadata'].get((store.id, product.id), {}).get('source', 'unavailable'),
+                        'refreshed_at': snapshot['metadata'].get((store.id, product.id), {}).get('refreshed_at', False),
+                        'can_refresh': not reason and bool(product.code),
+                        'unavailable_reason': live_reason or reason or (False if product.code else
                                                         _('Some products are unavailable at the branch.')),
                     })
             wizard.balance_data = {'product_id': product.id or False, 'rows': rows,
@@ -70,7 +69,7 @@ class AbProductBalanceWizard(models.TransientModel):
             raise UserError(_('A valid product and branch are required.'))
         product = self.env['ab_product'].browse(product_id).exists()
         product.check_access('read')
-        if not product or product.eplus_serial <= 0:
+        if not product or not product.code:
             raise UserError(_('Some products are unavailable at the branch.'))
         # Validate transfer eligibility anew; never trust client-supplied row metadata.
         store = self.env['ab_sales_all_store_balance']._stores().filtered(lambda s: s.id == store_id)
@@ -81,20 +80,12 @@ class AbProductBalanceWizard(models.TransientModel):
         reason = self._branch_api_unavailable_reason(store, config)
         if reason:
             raise UserError(reason)
-        response = config._execute_kw('ab_branch_api', 'get_product_balances',
-                                      [config.db_serial, [product.eplus_serial]])
-        config._validate_identity(response)
-        rows = response.get('data')
-        if (not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict)
-                or type(rows[0].get('product_eplus_serial')) is not int
-                or rows[0]['product_eplus_serial'] != product.eplus_serial
-                or type(rows[0].get('store_eplus_serial')) is not int
-                or isinstance(rows[0].get('balance'), bool)
-                or isinstance(rows[0].get('default_price'), bool)):
+        rows = self.env['ab_sales_branch_client']._product_balance_snapshot(store, product)
+        if not isinstance(rows, list) or len(rows) != 1:
             raise UserError(_('The branch returned invalid stock data.'))
         try:
             self.env['ab_sales_branch_client']._validate_balance_rows(store, rows)
-            fetched = response.get('fetched_at')
+            fetched = rows[0].get('last_sync_at')
             if not isinstance(fetched, str) or not fetched:
                 raise ValueError('Missing branch timestamp')
             fetched = fields.Datetime.to_datetime(fetched)

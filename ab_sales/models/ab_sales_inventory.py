@@ -132,5 +132,5 @@ class InventoryEplus(models.Model):
 
     @api.model
     def _get_default_sales_store(self):
-        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
-        return replica_db.default_sales_store_id if replica_db and replica_db.default_sales_store_id else self.env["ab_store"]
+        store_id = self.env['ab_sales_header']._get_default_store_id()
+        return self.env['ab_store'].browse(store_id) if store_id else self.env['ab_store']

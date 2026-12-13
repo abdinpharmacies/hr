@@ -2,7 +2,7 @@
 <templates xml:space="preserve">
     <t t-name="ab_sales.StoreBalanceRows">
         <div class="o_ab_sales_store_balance_rows">
-            <p class="text-muted small mb-2">Opening loads live balances from main B-Connect. If unavailable, saved balances are shown. Refresh a branch through its API to save its latest balance.</p>
+            <p class="text-muted small mb-2">Opening loads branch stock snapshots. Unavailable branches are shown separately. Refresh a branch to save its latest balance.</p>
             <div t-if="state.initialError" class="text-warning small mb-2" role="alert"
                  t-esc="state.initialError"/>
             <div class="d-flex align-items-center gap-2 mb-2">

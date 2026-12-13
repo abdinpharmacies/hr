@@ -35,6 +35,8 @@ class AbSalesReturnUiApi(models.TransientModel):
             return "text-bg-success"
         if status == "pending":
             return "text-bg-warning"
+        if status == "rejected":
+            return "text-bg-danger"
         return "text-bg-info"
 
     @api.model
@@ -63,7 +65,10 @@ class AbSalesReturnUiApi(models.TransientModel):
         return {
             "id": line.id,
             "product_name": line.product_id.display_name or "",
-            "item_id": int(line.itm_eplus_id or 0),
+            "item_id": line.product_id.code or "",
+            "branch_sale_line_id": int(line.branch_sale_line_id or 0),
+            "branch_batch_source_id": int(line.branch_batch_source_id or 0),
+            "branch_batch_options": line.branch_batch_options or [],
             "qty_str": line.qty_str or "0",
             "qty": float(line.qty or 0.0),
             "qty_sold": float(line.qty_sold or 0.0),
@@ -79,8 +84,13 @@ class AbSalesReturnUiApi(models.TransientModel):
     @api.model
     def _serialize_header(self, header):
         header.ensure_one()
+        origin_number = header.origin_header_id
+        if header.branch_contract_version == 2:
+            sale = self.env['ab_sales_header'].browse(header.origin_header_id).exists()
+            origin_number = sale.branch_header_id if sale and sale.has_access('read') else False
         return {
             "id": header.id,
+            "origin_document_number": origin_number,
             "store_id": header.store_id.id if header.store_id else False,
             "store_name": header.store_id.display_name or "",
             "origin_header_id": int(header.origin_header_id or 0),
@@ -92,12 +102,16 @@ class AbSalesReturnUiApi(models.TransientModel):
             "total_return_value": float(header.total_return_value or 0.0),
             "total_sales_net": float(header.total_sales_net or 0.0),
             "sales_return_id": int(header.sales_return_id or 0),
+            "branch_return_id": int(header.branch_return_id or 0),
+            "branch_cashier_entry_id": int(header.branch_cashier_entry_id or 0),
+            "branch_stock_sync_state": header.branch_stock_sync_state or False,
+            "branch_push_message": header.branch_push_message or "",
             "f_transaction_id": int(header.f_transaction_id or 0),
-            "can_reload": header.status != "saved",
-            "can_clear": header.status != "saved",
-            "can_total_return": header.status != "saved",
-            "can_set_pending": header.status == "prepending",
-            "can_push": header.status != "saved",
+            "can_reload": header.status == "prepending" and not header.sudo().branch_submission_payload,
+            "can_clear": header.status == "prepending" and not header.sudo().branch_submission_payload,
+            "can_total_return": header.status == "prepending" and not header.sudo().branch_submission_payload,
+            "can_set_pending": False,
+            "can_push": header.status in ("prepending", "unknown", "rejected", "pending"),
             "lines": [self._serialize_line(line) for line in header.line_ids],
         }
 
@@ -127,8 +141,8 @@ class AbSalesReturnUiApi(models.TransientModel):
         sale_header = self._get_sale_header(sale_header_id)
         if not sale_header.store_id:
             raise UserError(_("Please select a Store first."))
-        if not sale_header.eplus_serial:
-            raise UserError(_("This bill has no ePlus serial."))
+        if not sale_header.branch_header_id or sale_header.eplus_serial or sale_header.status != 'saved':
+            raise UserError(_("Select a settled branch sale first."))
         try:
             action = sale_header.action_open_sales_return()
         except AccessError:
@@ -188,7 +202,8 @@ class AbSalesReturnUiApi(models.TransientModel):
         }
 
     @api.model
-    def update_line(self, return_header_id, line_id, qty_str=None, uom_id=False, **kwargs):
+    def update_line(self, return_header_id, line_id, qty_str=None, uom_id=False,
+                    branch_batch_source_id=None, **kwargs):
         header = self._get_return_header(return_header_id)
         line = header.line_ids.filtered(lambda rec: rec.id == int(line_id or 0))[:1]
         if not line:
@@ -203,6 +218,12 @@ class AbSalesReturnUiApi(models.TransientModel):
             if not target_uom:
                 raise UserError(_("Selected unit of measure was not found."))
             write_vals.update(self._uom_change_vals(line, target_uom, qty_str=qty_str))
+
+        if branch_batch_source_id is not None and branch_batch_source_id is not False:
+            batch_id = int(branch_batch_source_id)
+            if batch_id not in {item['branch_batch_source_id'] for item in line.branch_batch_options or []}:
+                raise UserError(_("Select a verified branch batch."))
+            write_vals['branch_batch_source_id'] = batch_id
 
         if write_vals:
             line.write(write_vals)

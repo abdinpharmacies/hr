@@ -26,6 +26,7 @@ class AbSalesPerDay(models.Model):
         required=True,
         index=True,
     )
+    native_product_code = fields.Char(string='Native Product Code', readonly=True, index=True)
     product_id = fields.Many2one(
         "ab_product",
         string="Product",
@@ -48,7 +49,7 @@ class AbSalesPerDay(models.Model):
     )
 
     _uniq_store_product_day = models.Constraint(
-        "UNIQUE(store_id, product_eplus_serial, sale_date)",
+        "UNIQUE NULLS NOT DISTINCT (store_id, product_eplus_serial, sale_date, native_product_code)",
         "Sales per day already exists for this store, product, and date.",
     )
 
