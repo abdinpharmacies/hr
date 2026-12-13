@@ -10,7 +10,7 @@ class Customer(models.Model):
     _inherit = ['mail.thread', 'mail.activity.mixin']
     _order = 'eplus_serial desc,id desc'
 
-    code = fields.Char(size=16, required=True, index=True, readonly=True)
+    code = fields.Char(size=16, required=True, index=True)
     costcenter_id = fields.Many2one('ab_costcenter', index=True)
     name = fields.Char(required=True, index=True, tracking=True)
     mobile_phone = fields.Char('Mobile', index=True, tracking=True)
