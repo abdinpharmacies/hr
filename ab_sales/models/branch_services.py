@@ -15,57 +15,51 @@ class BranchServices(models.AbstractModel):
     _inherit = 'ab_sales_branch_client'
 
     def _stores(self):
-        configs = self.env['ab_sales_branch_rpc_config'].sudo().search([('active', '=', True)])
-        ids = configs.store_id.ids
-        allowed = self.env['ab_sales_header']._get_allowed_store_ids()
-        if allowed:
-            ids = list(set(ids) & set(allowed))
-        return self.env['ab_store'].search(fields.Domain('id', 'in', ids)
-            & fields.Domain('active', '=', True) & fields.Domain('allow_sale', '=', True))
-
-    def _pages(self, store, method, *args):
-        token, offset, rows = False, 0, []
-        while True:
-            response = self._call(store, method, *args, token, offset)
-            if token and token != response.get('token'):
-                raise UserError(_('The branch returned an invalid snapshot.'))
-            token = response['token']
-            rows.extend(response['data'])
-            next_offset = response.get('next_offset')
-            if next_offset is False:
-                if len(rows) != response.get('total_count'):
-                    raise UserError(_('The branch returned an incomplete snapshot.'))
-                return rows, response['fetched_at']
-            if type(next_offset) is not int or next_offset <= offset or next_offset != len(rows):
-                raise UserError(_('The branch returned an invalid snapshot.'))
-            offset = next_offset
+        ids = self.env['ab_sales_header']._get_allowed_store_ids()
+        return self.env['ab_store'].search(fields.Domain('id', 'in', ids), order='name, id')
 
     def _balance_snapshot(self, store, serials):
-        """Validated live values, without changing the persistent inventory cache."""
-        serials = sorted({int(s) for s in serials if s})
+        serials = sorted({int(value) for value in serials if value})
+        products = self.env['ab_product'].with_context(active_test=False).search(
+            fields.Domain('eplus_serial', 'in', serials))
+        if len(products) != len(serials) or set(products.mapped('eplus_serial')) != set(serials):
+            raise UserError(_('Some products are unavailable at the branch.'))
+        return self._product_balance_snapshot(store, products)
+
+    def _product_balance_snapshot(self, store, products):
+        products.check_access('read')
+        by_code = {product.code: product for product in products if product.code}
+        if len(by_code) != len(products):
+            raise UserError(_('A product code is missing or ambiguous on this branch.'))
+        config = self._config(store)
         result = []
-        for offset in range(0, len(serials), 200):
-            batch = serials[offset:offset + 200]
-            response = self._call(store, 'get_product_balances', batch)
-            try:
-                rows = response['data']
-                if not isinstance(rows, list) or any(
-                        not isinstance(row, dict)
-                        or type(row.get('store_eplus_serial')) is not int
-                        or any(type(row.get(key)) not in (int, float) for key in ('balance', 'default_price'))
-                        for row in rows):
-                    raise ValueError('Invalid rows')
-                self._validate_balance_rows(store, rows)
-                if {r['product_eplus_serial'] for r in rows} != set(batch):
-                    raise ValueError('Incomplete balance snapshot')
-                if not isinstance(response['fetched_at'], str):
-                    raise ValueError('Invalid timestamp')
-                fetched = fields.Datetime.to_datetime(response['fetched_at'])
-                if not fetched:
-                    raise ValueError('Missing timestamp')
-            except (KeyError, TypeError, ValueError, OverflowError):
-                raise UserError(_('The branch returned invalid stock data.')) from None
-            result.extend(dict(row, last_sync_at=fields.Datetime.to_string(fetched)) for row in rows)
+        for offset in range(0, len(by_code), 200):
+            codes = list(by_code)[offset:offset + 200]
+            response = config._native_call('get_stock_snapshot_v2', product_codes=codes)
+            rows = response.get('data')
+            if not isinstance(rows, list) or len(rows) != len(codes):
+                raise UserError(_('The branch returned invalid stock data.'))
+            seen = set()
+            for row in rows:
+                code = row.get('product_code')
+                if code not in codes or code in seen or type(row.get('balance')) not in (int, float):
+                    raise UserError(_('The branch returned invalid stock data.'))
+                seen.add(code)
+                prices = [item.get('price') for item in row.get('batches', [])]
+                if any(type(price) not in (int, float) or not math.isfinite(price) for price in prices):
+                    raise UserError(_('The branch returned invalid stock data.'))
+                factor = row.get('unit_factor')
+                if type(factor) not in (int, float) or not math.isfinite(factor) or factor <= 0:
+                    raise UserError(_('The branch returned invalid stock data.'))
+                product = by_code[code]
+                ratio = factor / (product.uom_id.factor or factor)
+                result.append({'product_eplus_serial': product.eplus_serial, 'product_id': product.id,
+                               'product_code': code, 'store_code': store.code,
+                               'balance': float(row['balance']) * ratio,
+                               'default_price': max(prices) / ratio if prices else product.default_price,
+                               'last_sync_at': response.get('fetched_at')})
+            if seen != set(codes):
+                raise UserError(_('The branch returned incomplete stock data.'))
         return result
 
     def _balances(self, store, serials):
@@ -74,13 +68,14 @@ class BranchServices(models.AbstractModel):
     def _validate_balance_rows(self, store, rows):
         serials = set()
         for row in rows:
-            serial = row.get('product_eplus_serial')
-            if (type(serial) is not int or serial <= 0 or serial in serials
-                    or row.get('store_eplus_serial') != store.eplus_serial
-                    or any(not math.isfinite(float(row.get(k))) or float(row[k]) < 0
-                           for k in ('balance', 'default_price'))):
+            product_id = row.get('product_id')
+            if (type(product_id) is not int or product_id <= 0 or product_id in serials
+                    or row.get('store_code') != store.code
+                    or any(type(row.get(key)) not in (int, float)
+                           or not math.isfinite(row[key]) or row[key] < 0
+                           for key in ('balance', 'default_price'))):
                 raise UserError(_('The branch returned invalid stock data.'))
-            serials.add(serial)
+            serials.add(product_id)
 
 
 class ApiInventory(models.Model):
@@ -94,6 +89,15 @@ class ApiInventory(models.Model):
         rows = rows.sorted(lambda r: (r.balance_refreshed_at or r.branch_refreshed_at or datetime.min, r.id))
         return {row.product_eplus_serial: {'balance': row.balance,
                 'last_sync_at': fields.Datetime.to_string(row.balance_refreshed_at or row.branch_refreshed_at) if (row.balance_refreshed_at or row.branch_refreshed_at) else False}
+                for row in rows}
+
+    def _product_sync_metadata(self, store, products):
+        store.check_access('read')
+        rows = self.search(fields.Domain('store_id', '=', store.id)
+                           & fields.Domain('product_id', 'in', products.ids))
+        rows = rows.sorted(lambda row: (row.balance_refreshed_at or row.branch_refreshed_at or datetime.min, row.id))
+        return {row.product_id.id: {'balance': row.balance,
+                'last_sync_at': fields.Datetime.to_string(row.balance_refreshed_at or row.branch_refreshed_at)}
                 for row in rows}
 
     balance_refreshed_at = fields.Datetime(string='Balance Refreshed At', readonly=True)
@@ -127,41 +131,35 @@ class ApiInventory(models.Model):
         cutoff = now - timedelta(hours=1)
         Inventory = self.sudo()
         domain = fields.Domain('store_id', '=', store.id)
-        serials = {r['product_eplus_serial'] for r in rows}
+        by_product = {row['product_id']: row for row in rows}
         if not complete:
-            domain &= fields.Domain('product_eplus_serial', 'in', list(serials))
+            domain &= fields.Domain('product_id', 'in', list(by_product))
         existing = Inventory.search(domain)
         existing.invalidate_recordset(['balance_refreshed_at', 'branch_refreshed_at', 'balance', 'default_price'])
-        by_serial = {}
-        for record in existing:
-            by_serial.setdefault(record.product_eplus_serial, Inventory.browse())
-            by_serial[record.product_eplus_serial] |= record
-        products = Inventory._product_lookup_by_eplus_serial(serials)
-        updates = {r['product_eplus_serial']: r for r in rows}
+        records_by_product = existing.grouped('product_id')
         if complete:
-            updates.update({serial: {'balance': 0.0} for serial in by_serial if serial not in updates})
+            for product in records_by_product:
+                if product:
+                    by_product.setdefault(product.id, {'balance': 0.0})
         creates = []
-        for serial, row in updates.items():
-            records = by_serial.get(serial, Inventory.browse())
+        for product_id, row in by_product.items():
+            product = self.env['ab_product'].browse(product_id)
+            records = records_by_product.get(product, Inventory)
             timestamps = [r.balance_refreshed_at or r.branch_refreshed_at for r in records]
             latest = max((t for t in timestamps if t), default=False)
             if latest and (latest > started or (scheduled and latest > cutoff)):
                 continue
-            values = {'balance': row['balance'], 'balance_refreshed_at': now, 'balance_source': source}
-            if serial in products:
-                values.update(Inventory._product_sync_vals(serial, products))
+            values = {'balance': row['balance'], 'balance_refreshed_at': now, 'balance_source': source,
+                      'product_id': product.id, 'product_code': product.code,
+                      'product_eplus_serial': product.eplus_serial}
             if source == 'branch_api':
-                values['branch_refreshed_at'] = fetched
+                values['branch_refreshed_at'] = fetched or now
                 if 'default_price' in row:
                     values['default_price'] = row['default_price']
-                    for record in records:
-                        if record.default_price != row['default_price']:
-                            _logger.info('Branch price cache store=%s product=%s old_price=%s new_price=%s changed_by=%s change_date=%s',
-                                         store.id, serial, record.default_price, row['default_price'], self.env.uid, now)
             if records:
                 records.write(values)
-            elif serial in products:
-                creates.append(dict(values, store_id=store.id, product_eplus_serial=serial))
+            else:
+                creates.append(dict(values, store_id=store.id))
         if creates:
             Inventory.create(creates)
 
@@ -169,12 +167,14 @@ class ApiInventory(models.Model):
         client = self.env['ab_sales_branch_client']
         if not stores:
             raise UserError(_('No authorized branches are configured.'))
+        products = self.env['ab_product'].search(
+            fields.Domain('active', '=', True) & fields.Domain('code', '!=', False))
         snapshots = []
         for store in stores:
             started = datetime.utcnow()
-            rows, fetched = client._pages(store, 'get_inventory_snapshot')
+            rows = client._product_balance_snapshot(store, products)
             client._validate_balance_rows(store, rows)
-            snapshots.append((store, rows, fetched, started))
+            snapshots.append((store, rows, fields.Datetime.to_string(fields.Datetime.now()), started))
         for store, rows, fetched, started in snapshots:
             self._apply_api_balances(store, rows, fetched, complete=True, started=started, scheduled=scheduled)
         return True
@@ -200,38 +200,55 @@ class ApiInventory(models.Model):
 class ApiSalesDay(models.Model):
     _inherit = 'ab_sales_per_day'
 
+    def _native_day_configs(self, sale_date):
+        stores = self.env['ab_sales_branch_client']._stores()
+        return self.env['ab_sales_branch_rpc_config'].sudo().search(
+            fields.Domain('active', '=', True) & fields.Domain('store_id', 'in', stores.ids)
+            & fields.Domain('native_sales_cutover_date', '!=', False)
+            & fields.Domain('native_sales_cutover_date', '<=', sale_date))
+
     def _fetch_remote_sales_day(self, sale_date):
-        client = self.env['ab_sales_branch_client']
-        stores = client._stores()
-        if not stores:
-            raise UserError(_('No authorized branches are configured.'))
         result = []
-        for store in stores:
-            rows, _fetched = client._pages(store, 'get_sales_day', str(sale_date))
-            seen = set()
-            for row in rows:
-                serial = row.get('product_eplus_serial')
-                if (row.get('store_eplus_serial') != store.eplus_serial or row.get('sale_date') != str(sale_date)
-                        or type(serial) is not int or serial <= 0 or serial in seen
-                        or not math.isfinite(float(row.get('sales_qty')))):
+        for config in self._native_day_configs(sale_date):
+            totals = {}
+            after = 0
+            while True:
+                response = config._native_call('get_sales_day_v2', sale_date=str(sale_date), after=after)
+                rows = response.get('data')
+                if response.get('sale_date') != str(sale_date) or not isinstance(rows, list):
                     raise UserError(_('The branch returned invalid sales data.'))
-                seen.add(serial)
-                result.append(dict(row, store_id=store.id))
-        products = self._products_by_eplus_serial([r['product_eplus_serial'] for r in result])
-        return [dict(row, product_id=products.get(row['product_eplus_serial'])) for row in result]
+                for row in rows:
+                    if (not isinstance(row, dict) or type(row.get('branch_line_id')) is not int
+                            or row['branch_line_id'] <= after or not isinstance(row.get('product_code'), str)
+                            or not row['product_code'] or type(row.get('quantity')) not in (int, float)
+                            or not math.isfinite(row['quantity']) or row['quantity'] <= 0):
+                        raise UserError(_('The branch returned invalid sales data.'))
+                    after = row['branch_line_id']
+                    code = row['product_code']
+                    totals[code] = totals.get(code, 0.0) + row['quantity']
+                next_after = response.get('next_after')
+                if next_after is False:
+                    break
+                if type(next_after) is not int or next_after != after or not rows:
+                    raise UserError(_('The branch returned invalid sales data.'))
+            products = self.env['ab_product'].with_context(active_test=False).search(
+                fields.Domain('code', 'in', list(totals))).grouped('code')
+            for code, quantity in totals.items():
+                product = products.get(code, self.env['ab_product'])
+                if len(product) != 1 or product.uom_id.factor <= 0:
+                    raise UserError(_('A product code is missing or ambiguous on this branch.'))
+                result.append({'store_id': config.store_id.id, 'native_product_code': code,
+                               'product_eplus_serial': product.eplus_serial, 'product_id': product.id,
+                               'sales_qty': quantity / product.uom_id.factor})
+        return result
 
     def _replace_sales_day(self, sale_date, rows):
-        client = self.env['ab_sales_branch_client']
-        stores = client._stores()
-        if not stores:
-            raise UserError(_('No authorized branches are configured.'))
-        # All branch snapshots were validated before entering this transaction.
-        self.search([('sale_date', '=', sale_date), ('store_id', 'in', stores.ids)]).unlink()
-        values = [{k: row[k] for k in ('store_id', 'product_eplus_serial', 'product_id', 'sales_qty')}
-                  for row in rows]
-        if values:
-            self.create([dict(v, sale_date=sale_date, sync_at=fields.Datetime.now()) for v in values])
-        return len(values)
+        stores = self._native_day_configs(sale_date).store_id
+        self.search(fields.Domain('sale_date', '=', sale_date)
+                    & fields.Domain('store_id', 'in', stores.ids)).unlink()
+        if rows:
+            self.create([dict(row, sale_date=sale_date, sync_at=fields.Datetime.now()) for row in rows])
+        return len(rows)
 
 
 class ApiSalesHeader(models.Model):
@@ -247,8 +264,18 @@ class ApiSalesHeader(models.Model):
 
     @api.model
     def cron_update_status_from_store(self):
-        client = self.env['ab_sales_branch_client']
         self.refresh_bill_statuses()
+        Return = self.env['ab_sales_return_header']
+        headers = Return.search(fields.Domain('branch_contract_version', '=', 2)
+                                & (fields.Domain('status', '=', 'pending')
+                                   | (fields.Domain('status', '=', 'saved')
+                                      & fields.Domain('branch_stock_sync_state', 'in', ('queued', 'attention')))))
+        for header in headers:
+            try:
+                with self.env.cr.savepoint():
+                    header._refresh_native_return()
+            except (AccessError, UserError):
+                _logger.info('Return status refresh unavailable for store %s.', header.store_id.id)
         return True
 
 
@@ -260,12 +287,12 @@ class ApiPosServices(models.TransientModel):
         """All-store display totals come exclusively from the persistent inventory cache."""
         products = self.env['ab_product'].browse([int(p) for p in product_ids or []]).exists()
         products.check_access('read')
-        snapshot = self.env['ab_sales_all_store_balance']._read(products.mapped('eplus_serial'))
+        snapshot = self.env['ab_sales_all_store_balance']._read_products(products)
         if include_sync_metadata:
-            return {p.id: {'total_balance': snapshot['totals'].get(p.eplus_serial, 0.0),
-                           'total_refresh_success': p.eplus_serial in snapshot['available_serials'],
+            return {p.id: {'total_balance': snapshot['totals'].get(p.id, 0.0),
+                           'total_refresh_success': p.id in snapshot['available_product_ids'],
                            'total_refreshed_at': snapshot['fetched_at']} for p in products}
-        return {p.id: snapshot['totals'].get(p.eplus_serial, 0.0) for p in products}
+        return {p.id: snapshot['totals'].get(p.id, 0.0) for p in products}
 
     @api.model
     def pos_refresh_search_balances(self, store_id=None, product_ids=None):
@@ -277,14 +304,14 @@ class ApiPosServices(models.TransientModel):
         self.env['ab_sales_ui_api']._inventory_balance_store_ids(store.id)
         client = self.env['ab_sales_branch_client']
         success = False
-        metadata = self.env['ab_sales_inventory']._branch_sync_metadata(store, products.mapped('eplus_serial'))
+        metadata = self.env['ab_sales_inventory']._product_sync_metadata(store, products)
         try:
-            rows = client._balance_snapshot(store, products.mapped('eplus_serial'))
-            metadata = {row['product_eplus_serial']: {'balance': row['balance'], 'last_sync_at': row['last_sync_at']} for row in rows}
+            rows = client._product_balance_snapshot(store, products)
+            metadata = {row['product_id']: {'balance': row['balance'], 'last_sync_at': row['last_sync_at']} for row in rows}
             success = True
         except (UserError, AccessError):
             _logger.info('Selected branch balance refresh unavailable for store=%s', store.id)
-        return {p.id: dict(metadata.get(p.eplus_serial, {}), refresh_success=success,
+        return {p.id: dict(metadata.get(p.id, {}), refresh_success=success,
                            **totals[p.id]) for p in products}
 
     @api.model
@@ -298,8 +325,8 @@ class ApiPosServices(models.TransientModel):
         except (UserError, AccessError):
             products = self.env['ab_product'].browse(list(totals))
             store = self.env['ab_store'].browse(int(store_id or 0)).exists()
-            metadata = self.env['ab_sales_inventory']._branch_sync_metadata(store, products.mapped('eplus_serial'))
-            return {p.id: dict(metadata.get(p.eplus_serial, {}), refresh_success=False,
+            metadata = self.env['ab_sales_inventory']._product_sync_metadata(store, products)
+            return {p.id: dict(metadata.get(p.id, {}), refresh_success=False,
                                **totals[p.id]) for p in products}
 
     @api.model
@@ -309,28 +336,25 @@ class ApiPosServices(models.TransientModel):
         products = self.env['ab_product'].browse([int(p) for p in product_ids or []]).exists()
         products.check_access('read')
         self.env['ab_sales_ui_api']._inventory_balance_store_ids(store.id)
-        rows = client._balances(store, products.mapped('eplus_serial'))
-        by_serial = {r['product_eplus_serial']: r['balance'] for r in rows}
-        result = {p.id: by_serial[p.eplus_serial] for p in products if p.eplus_serial in by_serial}
+        rows = client._product_balance_snapshot(store, products)
+        result = {row['product_id']: row['balance'] for row in rows}
         if include_sync_metadata:
             # Use the existing validated branch API, including successful empty
             # snapshots. These display reads never change the cashier's line.
-            serials = products.mapped('eplus_serial')
-            stock_rows = client._stock(store, serials)
-            stock_by_serial = {}
+            stock_rows = client._stock(store, products)
+            stock_by_code = {}
             for row in stock_rows:
-                stock_by_serial.setdefault(row['product_eplus_serial'], []).append(row)
-            metadata = {row['product_eplus_serial']: {'balance': row['balance'], 'last_sync_at': row['last_sync_at']} for row in rows}
+                stock_by_code.setdefault(row['product_code'], []).append(row)
+            metadata = {row['product_id']: {'balance': row['balance'], 'last_sync_at': row['last_sync_at']} for row in rows}
             totals = self.pos_cached_balance_totals(products.ids, store.id, include_sync_metadata=True)
             result = {}
             for product in products:
-                serial = product.eplus_serial
-                if serial not in metadata:
+                if product.id not in metadata:
                     continue
-                details = dict(metadata[serial], refresh_success=True, **totals[product.id])
+                details = dict(metadata[product.id], refresh_success=True, **totals[product.id])
                 result[product.id] = details
                 payload = {'data': [dict(row, store_id=store.id, product_id=product.id)
-                                    for row in stock_by_serial.get(serial, [])]}
+                                    for row in stock_by_code.get(product.code, [])]}
                 details.update(inventory_json=payload,
                                available_prices=self._available_prices_from_inventory(product, payload),
                                is_priced=bool(product.is_priced))
@@ -338,101 +362,60 @@ class ApiPosServices(models.TransientModel):
         result['_refreshed_at'] = fields.Datetime.to_string(fields.Datetime.now())
         return result
 
-    def _api_customer(self, store, result, phone=None):
-        client = self.env['ab_sales_branch_client']
-        config = client._config(store)
+    def _api_customer(self, store, result):
+        config = self.env['ab_sales_branch_client']._config(store)
         config._validate_identity(result)
         customer = result.get('customer')
         if not customer:
-            return result
-        if not int(customer.get('eplus_serial') or 0):
+            return {'status': 'not_found', 'customer': False}
+        code = customer.get('code')
+        branch_id = customer.get('branch_customer_id')
+        if not isinstance(code, str) or not code or type(branch_id) is not int or branch_id <= 0:
             raise UserError(_('The branch returned an invalid customer.'))
-        values = {k: customer[k] for k in ('name', 'code', 'mobile_phone', 'work_phone', 'address', 'eplus_serial') if k in customer}
-        self.env['ab_customer'].check_access('read')
-        Customer = self.env['ab_customer'].sudo().with_context(active_test=False)
-        record = Customer.search([('eplus_serial', '=', values['eplus_serial'])], limit=2)
-        if len(record) > 1:
+        Customer = self.env['ab_customer']
+        Customer.check_access('read')
+        matches = Customer.with_context(active_test=False).search(fields.Domain('code', '=', code), limit=2)
+        if len(matches) > 1 or (matches and not matches.active):
             raise UserError(_('The customer reference is ambiguous.'))
-        if record:
-            self.env['ab_customer'].browse(record.id).check_access('read')
-            if not record.active:
-                if (not phone or not (record.code or '').strip().lower().startswith('spare')
-                        or record.default_store_id != store):
-                    raise UserError(_('The customer is archived in callcenter. Review the customer before using it.'))
-                fresh = client._call(store, 'lookup_customer', phone)
-                config._validate_identity(fresh)
-                verified = fresh.get('customer') if fresh.get('status') == 'found' else None
-                serial = values['eplus_serial']
-                if (not isinstance(verified, dict)
-                        or verified.get('eplus_serial') != serial
-                        or str(verified.get('code') or '').strip() != str(serial)
-                        or verified.get('mobile_phone') != phone
-                        or not (verified.get('name') or '').strip()):
-                    raise UserError(_('The customer is archived in callcenter. Review the customer before using it.'))
-                values = {k: verified[k] for k in ('name', 'code', 'mobile_phone', 'work_phone', 'address', 'eplus_serial')
-                          if k in verified}
-                record.write(dict(values, active=True))
-            else:
-                record.write(values)
+        if matches:
+            record = matches
+            if record.mobile_phone and customer.get('phone') and record.mobile_phone != customer['phone']:
+                raise UserError(_('The customer reference is ambiguous.'))
         else:
-            record = Customer.create(dict(values, default_store_id=store.id))
-        record = self.env['ab_customer'].browse(record.id)
-        record.check_access('read')
-        return dict(result, customer=self._customer_payload(record))
+            Customer.check_access('create')
+            record = Customer.create({'code': code, 'name': customer['name'],
+                                      'mobile_phone': customer.get('phone') or False,
+                                      'address': customer.get('address') or False,
+                                      'default_store_id': store.id})
+        return {'status': 'found', 'customer': self._customer_payload(record),
+                'branch_customer_id': branch_id}
 
     @api.model
     def pos_customer_lookup(self, phone=None, store_id=None):
         if not store_id:
-            return {'status': 'need_store', 'message': _('Select a branch to search BConnect.')}
-        client = self.env['ab_sales_branch_client']
+            return {'status': 'need_store', 'message': _('Select a branch to search customers.')}
         store = self.env['ab_store'].browse(int(store_id or 0)).exists()
-        client._config(store)
+        config = self.env['ab_sales_branch_client']._config(store)
         phone = self._normalize_phone(phone)
         if not phone:
             raise UserError(_('Enter a phone number.'))
-        Customer = self.env['ab_customer']
-        Customer.check_access('read')
-        phone_domain = (fields.Domain('mobile_phone', '=', phone)
-                        | fields.Domain('work_phone', '=', phone)
-                        | fields.Domain('delivery_phone', '=', phone))
-        customer = Customer.search(fields.Domain('active', '=', True) & phone_domain, limit=1)
-        if customer:
-            return {'status': 'found', 'customer': self._customer_payload(customer)}
-        return self._api_customer(store, client._call(store, 'lookup_customer', phone), phone=phone)
+        result = config._native_call('lookup_customer_v2', phone=phone)
+        return self._api_customer(store, result)
 
     @api.model
     def pos_customer_create(self, phone=None, name=None, address=None, store_id=None):
-        client = self.env['ab_sales_branch_client']
         store = self.env['ab_store'].browse(int(store_id or 0)).exists()
-        config = client._config(store)
+        config = self.env['ab_sales_branch_client']._config(store)
         validated = self._validate_new_customer_payload(phone=phone, name=name, address=address)
-        # Deterministic token survives browser closure/retries without persisting personal data in logs.
-        digest = hashlib.sha256(json.dumps([self.env.cr.dbname, self.env.uid, store.id, validated],
+        found = config._native_call('lookup_customer_v2', phone=validated['phone'])
+        if found.get('customer'):
+            return self._api_customer(store, found)
+        digest = hashlib.sha256(json.dumps([self.env.cr.dbname, self.env.uid, store.code, validated],
                                           sort_keys=True).encode()).hexdigest()
         token = 'customer-' + digest
-        Log = self.env['ab_sales_callcenter_rpc_log'].sudo()
-        log = Log.search([('payload_token', '=', token), ('submitted_by_id', '=', self.env.uid)], limit=1)
-        if log:
-            status = client._call(store, 'get_operation_status', token)
-            if status['state'] == 'done':
-                return self._api_customer(store, status['result'], phone=validated['phone'])
-            if status['state'] not in ('not_found', 'draft'):
-                raise UserError(_('Operation outcome needs reconciliation. Check the branch before retrying.'))
-        else:
-            log = Log.create({'rpc_config_id': config.id, 'store_id': store.id, 'payload_token': token,
-                              'submitted_by_id': self.env.uid, 'submitted_at': fields.Datetime.now()})
-        self.env.cr.commit()
-        try:
-            result = client._call(store, 'create_customer', token, validated['phone'], validated['name'], validated['address'])
-            result = self._api_customer(store, result, phone=validated['phone'])
-            log.write({'state': 'success'})
-            self.env.cr.commit()
-            return result
-        except Exception:
-            self.env.cr.rollback()
-            log.write({'state': 'error', 'error_message': _('Check the branch operation status before retrying.')})
-            self.env.cr.commit()
-            raise
+        result = config._native_call('ensure_customer_v2', token=token, customer=validated)
+        customer = config._native_call('lookup_customer_v2', code=result['code'])
+        return self._api_customer(store, customer)
 
 
 class ApiProductBalances(models.Model):
@@ -441,12 +424,13 @@ class ApiProductBalances(models.Model):
     def _get_all_stores_balance_html(self, product_serials=None):
         snapshot = self.env['ab_sales_all_store_balance']._read(product_serials)
         rows = []
-        unmapped_ids = set(snapshot.get('unmapped_store_ids', []))
+        products = self.env['ab_product'].search(fields.Domain('eplus_serial', 'in', list(snapshot['totals'])))
+        codes = {product.eplus_serial: product.code for product in products}
         for store in self.env['ab_sales_all_store_balance']._stores():
             for serial in sorted(snapshot['totals']):
                 balance = snapshot['balances'].get((store.id, serial))
-                rows.append((store.display_name, str(serial), str(balance) if balance is not None else '—',
-                             _('This branch has no E-Plus ID.') if store.id in unmapped_ids else
+                rows.append((store.display_name, codes.get(serial) or '',
+                             str(balance) if balance is not None else '—',
                              _('Cached balance') if balance is not None else _('Unavailable')))
         return self.env['ir.qweb']._render('ab_sales.callcenter_product_store_balance_html', {'rows': rows})
 
@@ -459,14 +443,15 @@ class ApiProductSearch(models.TransientModel):
         rows = super().search_products(*args, **kwargs)
         store_id = self._resolve_store_id(header_id=kwargs.get('header_id'), store_id=kwargs.get('store_id'))
         if store_id:
-            serials = self.env['ab_product'].browse([r['id'] for r in rows]).mapped('eplus_serial')
-            cache = self.env['ab_sales_inventory'].search([('store_id', '=', store_id), ('product_eplus_serial', 'in', serials)])
-            by_serial = {r.product_eplus_serial: r for r in cache}
-            products = {p.id: p.eplus_serial for p in self.env['ab_product'].browse([r['id'] for r in rows])}
+            products = self.env['ab_product'].browse([row['id'] for row in rows])
+            store = self.env['ab_store'].browse(store_id)
+            totals = self.env['ab_sales_all_store_balance']._read_products(products)
+            cache = self.env['ab_sales_inventory']._product_sync_metadata(store, products)
             for row in rows:
-                cached = by_serial.get(products[row['id']])
+                cached = cache.get(row['id'], {})
                 row['pos_balance_stale'] = True
-                row['pos_balance_refreshed_at'] = fields.Datetime.to_string(cached.branch_refreshed_at) if cached and cached.branch_refreshed_at else False
-                if not cached:
-                    row['pos_balance'] = None
+                row['pos_balance_refreshed_at'] = cached.get('last_sync_at')
+                row['pos_balance'] = cached.get('balance')
+                row['balance'] = totals['totals'][row['id']]
+                row['total_balance_unavailable'] = row['id'] not in totals['available_product_ids']
         return rows

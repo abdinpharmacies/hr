@@ -53,7 +53,6 @@
                             <group invisible="enrollment_state != 'ready'">
                                 <field name="remote_store_name" string="Verified Branch"/>
                                 <field name="rpc_user"/>
-                                <field name="can_post" string="Posting Allowed"/>
                                 <field name="expires_at" invisible="not expires_at"/>
                             </group>
                         </group>
@@ -63,6 +62,7 @@
                                 <field name="active"/>
                                 <field name="administrator_id"/>
                                 <field name="connection_timeout"/>
+                                <field name="native_sales_cutover_date"/>
                             </group>
                         </details>
                     </sheet>

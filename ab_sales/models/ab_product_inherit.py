@@ -175,21 +175,21 @@ class Product(models.Model):
             return False
 
     def action_get_pos_products_exist(self, pos_id):
-        self.env.cr.execute("""
-                            select product_eplus_serial
-                            from ab_sales_inventory
-                            where balance > 0
-                              and store_id = %s
-                            """, (pos_id,))
-        eplus_serials = [row[0] for row in self.env.cr.fetchall()]
-
-        return [('eplus_serial', 'in', eplus_serials)]
+        store = self.env['ab_store'].browse(pos_id).exists()
+        if not store:
+            return [('id', 'in', [])]
+        self.env['ab_sales_ui_api']._inventory_balance_store_ids(store.id)
+        rows = self.env['ab_sales_inventory'].search(
+            fields.Domain('store_id', '=', store.id) & fields.Domain('balance', '>', 0))
+        legacy = rows.filtered(lambda row: not row.product_id and row.product_eplus_serial)
+        return list(fields.Domain('id', 'in', rows.product_id.ids)
+                    | fields.Domain('eplus_serial', 'in', legacy.mapped('product_eplus_serial')))
 
     def _compute_balance(self):
-        snapshot = self.env['ab_sales_all_store_balance']._read(self.mapped('eplus_serial'))
+        snapshot = self.env['ab_sales_all_store_balance']._read_products(self)
         for rec in self:
-            rec.balance = snapshot['totals'].get(rec.eplus_serial, 0.0)
-            rec.balance_unavailable = rec.eplus_serial not in snapshot['available_serials']
+            rec.balance = snapshot['totals'].get(rec.id, 0.0)
+            rec.balance_unavailable = rec.id not in snapshot['available_product_ids']
 
     def _compute_has_balance(self):
         for rec in self:
@@ -202,50 +202,22 @@ class Product(models.Model):
                 rec.has_pos_balance = False
             return
 
-        product_serials = []
-        for serial in self.mapped('eplus_serial'):
-            try:
-                serial_int = int(serial or 0)
-            except Exception:
-                serial_int = 0
-            if serial_int:
-                product_serials.append(serial_int)
-
-        if not product_serials:
-            for rec in self:
-                rec.has_pos_balance = False
-            return
-
-        inv_rows = self.env['ab_sales_inventory'].sudo().search_read(
-            [
-                ('store_id', '=', store_id),
-                ('product_eplus_serial', 'in', product_serials),
-                ('balance', '>', 0),
-            ],
-            ['product_eplus_serial']
-        )
-        serials_with_balance = {int(r['product_eplus_serial']) for r in inv_rows if r.get('product_eplus_serial')}
-
-        for rec in self:
-            try:
-                rec_serial = int(rec.eplus_serial or 0)
-            except Exception:
-                rec_serial = 0
-            rec.has_pos_balance = bool(rec_serial and rec_serial in serials_with_balance)
+        store = self.env['ab_store'].browse(store_id).exists()
+        if store:
+            self.env['ab_sales_ui_api']._inventory_balance_store_ids(store.id)
+        metadata = self.env['ab_sales_inventory']._product_sync_metadata(store, self) if store else {}
+        for record in self:
+            record.has_pos_balance = metadata.get(record.id, {}).get('balance', 0) > 0
 
     def _search_has_balance(self, operator, val):
         if operator not in ['=', '!='] or not isinstance(val, bool):
             raise UserError(_('Operation not supported'))
 
-        products = self.search(fields.Domain('eplus_serial', '>', 0))
-        snapshot = self.env['ab_sales_all_store_balance']._read(products.mapped('eplus_serial'))
-        eplus_serials = [serial for serial, balance in snapshot['totals'].items() if balance > 0]
-
-        if operator != '=':  # that means it is '!='
-            val = not val
-        if val:
-            return ['|', ('is_service', '=', True), ('eplus_serial', 'in', eplus_serials)]
-        return [('eplus_serial', 'not in', eplus_serials)]
+        products = self.search(fields.Domain('code', '!=', False))
+        snapshot = self.env['ab_sales_all_store_balance']._read_products(products)
+        product_ids = [product_id for product_id, balance in snapshot['totals'].items() if balance > 0]
+        positive = fields.Domain('id', 'in', product_ids)
+        return list(fields.Domain('is_service', '=', True) | positive) if val == (operator == '=') else list(~positive)
 
     def _search_has_pos_balance(self, operator, val):
         if operator not in ['=', '!='] or not isinstance(val, bool):
@@ -256,19 +228,8 @@ class Product(models.Model):
             # No POS/store in context: do not unexpectedly hide products.
             return self._search_has_balance(operator, val)
 
-        self.env.cr.execute("""
-                            select product_eplus_serial
-                            from ab_sales_inventory
-                            where balance > 0
-                              and store_id = %s
-                            """, (store_id,))
-        eplus_serials = [row[0] for row in self.env.cr.fetchall()]
-
-        if operator != '=':  # that means it is '!='
-            val = not val
-        if val:
-            return ['|', ('is_service', '=', True), ('eplus_serial', 'in', eplus_serials)]
-        return [('eplus_serial', 'not in', eplus_serials)]
+        positive = fields.Domain(self.action_get_pos_products_exist(store_id))
+        return list(fields.Domain('is_service', '=', True) | positive) if val == (operator == '=') else list(~positive)
 
     def btn_get_stores_balance(self):
         html = self._get_all_stores_balance_html([self.eplus_serial])

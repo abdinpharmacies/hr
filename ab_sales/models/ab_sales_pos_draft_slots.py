@@ -21,7 +21,7 @@ class AbSalesPosDraftSlots(models.TransientModel):
             if not profile:
                 raise AccessError(_("A valid employee session is required for draft bills."))
             scope = session_api._resolve_pos_store_scope(profile=profile)
-            default_store = scope["default_store"]
+            default_store = session.store_id if session.store_id.id in scope["available_store_ids"] else scope["default_store"]
             return {
                 "stores": scope["stores"],
                 "visible_store_ids": scope["visible_store_ids"],
@@ -32,7 +32,7 @@ class AbSalesPosDraftSlots(models.TransientModel):
                 "draft_limit": self._pos_draft_limit(),
             }
         domain = Header._get_allowed_store_domain()
-        stores = self.env["ab_store"].search(domain, order="id")
+        stores = self.env["ab_store"].search(domain, order="name, id")
         default_id = Header._get_default_store_id()
         if default_id not in stores.ids:
             default_id = stores[:1].id or False

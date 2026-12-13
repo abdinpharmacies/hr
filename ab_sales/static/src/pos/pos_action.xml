@@ -587,7 +587,7 @@
                                 domain="storeDomain" placeholder.translate="Select store..." canCreate="false"
                                 canCreateEdit="false" canQuickCreate="false" canOpen="false"
                                 canWrite="true" string.translate="Store"/>
-                    <div t-if="props.emptyMessage &amp;&amp; !hasReadyStore"
+                    <div t-if="props.emptyMessage &amp;&amp; !hasAvailableStore"
                          class="alert alert-warning mt-3 mb-0" t-esc="props.emptyMessage"/>
                     <button class="btn btn-primary mt-3" type="button" t-on-click="confirm"
                             t-att-disabled="!state.store || state.busy">Create</button>
@@ -953,14 +953,14 @@
                             relation="'ab_hr_employee'"
                             value="state.eplus_employee"
                             update="onEmployeeUpdate"
-                            domain="()=> [['internal_working_employee', '=', true ], ['costcenter_id.eplus_serial','!=',false]]"
+                            domain="()=> [['internal_working_employee', '=', true ], ['costcenter_id.code','!=',false]]"
                             placeholder.translate="Select employee..."
                             canCreate="false"
                             canCreateEdit="false"
                             canQuickCreate="false"
                             canOpen="false"
                             canWrite="true"
-                            string.translate="ePlus Employee"
+                            string.translate="Sales Employee"
                     />
                 </div>
 

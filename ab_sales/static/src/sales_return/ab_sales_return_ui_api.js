@@ -161,7 +161,7 @@ class AbSalesReturnUiApiAction extends Component {
                 ...params,
             });
             if (this._destroyed) return null;
-            if (!record || record.id !== this.returnHeaderId || !["prepending", "pending", "saved"].includes(record.status)) {
+            if (!record || record.id !== this.returnHeaderId || !["prepending", "unknown", "rejected", "pending", "saved"].includes(record.status)) {
                 throw new Error(_t("The return response could not be verified. Reload it before retrying."));
             }
             this._applyRecord(record);
@@ -228,7 +228,12 @@ class AbSalesReturnUiApiAction extends Component {
         this._returnSubmissionStarted = true;
         const record = await this._runAction("push_to_eplus", _t("Failed to commit return."));
         if (!record || this._destroyed) return;
-        if (record.status !== "saved" || !Number.isInteger(record.sales_return_id) || record.sales_return_id <= 0) {
+        if (record.status === "pending" && record.branch_return_id > 0) {
+            this.notification.add(_t("Return sent to the branch cashier for refund."), { type: "success" });
+            return;
+        }
+        if (record.status !== "saved" || !Number.isInteger(record.branch_return_id) || record.branch_return_id <= 0 ||
+            !Number.isInteger(record.branch_cashier_entry_id) || record.branch_cashier_entry_id <= 0) {
             this.notification.add(_t("The return has not been confirmed as saved. Check its status before retrying."), { type: "warning" });
             return;
         }
@@ -271,6 +276,7 @@ class AbSalesReturnUiApiAction extends Component {
                 line_id: lineId,
                 qty_str: line.qty_str || "0",
                 uom_id: extra.uom_id !== undefined ? extra.uom_id : false,
+                branch_batch_source_id: extra.branch_batch_source_id ?? false,
             });
             this._applyRecord(record);
         } catch (error) {
@@ -281,6 +287,10 @@ class AbSalesReturnUiApiAction extends Component {
         } finally {
             this.state.busy = false;
         }
+    }
+
+    async onBatchChange(lineId, ev) {
+        await this._saveLine(lineId, {branch_batch_source_id: ev.target.value === "" ? false : Number(ev.target.value)});
     }
 
     async onQtyBlur(lineId) {

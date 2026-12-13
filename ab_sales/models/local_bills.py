@@ -7,6 +7,8 @@ from uuid import uuid4
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
 
+from .ab_sales_branch_rpc_config import BranchBeforeDispatch
+
 _logger = logging.getLogger(__name__)
 _CC_WORKFLOW = object()
 
@@ -16,10 +18,8 @@ class BillAccess(models.Model):
 
     def _ab_sales_bill_domain(self, prefix=''):
         self.ensure_one()
-        replica = self.env['ab_replica_db'].sudo().get_current_from_config()
-        allowed = replica.allowed_sales_store_ids.ids if replica else []
         # Historical bills remain visible when a branch stops accepting new sales.
-        domain = fields.Domain(prefix + 'store_id', 'in', allowed) if allowed else fields.Domain.TRUE
+        domain = fields.Domain.TRUE
         if self.has_group('base.group_system') or self.has_group('ab_sales.group_ab_sales_manager'):
             return list(domain)
         departments = self.sudo().ab_department_ids
@@ -43,6 +43,8 @@ class LocalSales(models.Model):
     branch_submission_payload = fields.Json(string='Branch Submission Payload', readonly=True, copy=False,
                                            groups='base.group_system')
     branch_header_id = fields.Integer(string='Branch Bill ID', readonly=True, copy=False)
+    branch_cashier_entry_id = fields.Integer(string='Branch Cashier Entry ID', readonly=True, copy=False)
+    branch_stock_sync_state = fields.Char(string='Branch Stock Sync State', readonly=True, copy=False)
     branch_request_revision = fields.Integer(string='Request Revision', default=1, readonly=True, copy=False)
     branch_replacement_token = fields.Char(string='Replacement Draft Token', readonly=True, copy=False,
                                            groups='base.group_system')
@@ -50,6 +52,36 @@ class LocalSales(models.Model):
                                                groups='base.group_system')
     local_bill_storage = fields.Boolean(compute='_compute_local_bill_storage')
     branch_submission_started = fields.Boolean(string='Branch Submission Started', readonly=True, copy=False)
+
+    def _compute_notice_header_ids(self):
+        super()._compute_notice_header_ids()
+        ReturnHeader = self.env['ab_sales_return_header']
+        for record in self:
+            if record.branch_header_id and ReturnHeader.has_access('read'):
+                record.notice_header_ids |= ReturnHeader.search(
+                    fields.Domain('origin_header_id', '=', record.id)
+                    & fields.Domain('store_id', '=', record.store_id.id))
+
+    def action_open_sales_return(self):
+        self.ensure_one()
+        self.check_access('read')
+        if self.status != 'saved' or self.eplus_serial or not self.branch_header_id:
+            raise UserError(_('Select a settled branch sale first.'))
+        ReturnHeader = self.env['ab_sales_return_header']
+        return_header = ReturnHeader.search(
+            fields.Domain('origin_header_id', '=', self.id)
+            & fields.Domain('store_id', '=', self.store_id.id)
+            & fields.Domain('branch_contract_version', '=', 2)
+            & fields.Domain('status', 'in', ('prepending', 'unknown', 'pending', 'rejected')), limit=1,
+        )
+        if not return_header:
+            return_header = ReturnHeader._create_callcenter_order(
+                {'store_id': self.store_id.id, 'origin_header_id': self.id})
+            return_header._write_return_state({'branch_contract_version': 2})
+        if return_header.status == 'prepending' and not return_header.sudo().branch_submission_payload:
+            return return_header.with_context(curr_target='new').action_load_lines()
+        return {'type': 'ir.actions.act_window', 'res_model': return_header._name, 'res_id': return_header.id,
+                'view_mode': 'form', 'target': 'new'}
 
     def _compute_local_bill_storage(self):
         for record in self:
@@ -101,7 +133,8 @@ class LocalSales(models.Model):
         if not self._branch_internal():
             for vals in vals_list:
                 if (vals.get('status', 'prepending') != 'prepending' or any(vals.get(name) for name in
-                        ('eplus_serial', 'branch_header_id', 'branch_submission_started', 'branch_submission_payload',
+                        ('eplus_serial', 'branch_header_id', 'branch_cashier_entry_id', 'branch_stock_sync_state',
+                         'branch_submission_started', 'branch_submission_payload',
                          'branch_correction', 'branch_submission_history', 'branch_replacement_token', 'branch_rejection_editable'))
                         or vals.get('branch_request_revision', 1) != 1):
                     raise UserError(_('Callcenter bills must start in PrePending status.'))
@@ -111,7 +144,8 @@ class LocalSales(models.Model):
         if not self._branch_internal():
             self._lock_branch_bill()
             protected = {'status', 'eplus_serial', 'branch_submission_payload', 'branch_submission_started',
-                         'branch_header_id', 'branch_request_revision', 'push_state', 'push_message',
+                         'branch_header_id', 'branch_cashier_entry_id', 'branch_stock_sync_state',
+                         'branch_request_revision', 'push_state', 'push_message',
                          'branch_correction', 'branch_submission_history', 'branch_replacement_token', 'branch_rejection_editable'}
             for record in self:
                 if any(record[name] != value for name, value in vals.items() if name in protected):
@@ -148,22 +182,51 @@ class LocalSales(models.Model):
     def _branch_result(self):
         self.ensure_one()
         accepted = self.status in ('pending', 'saved')
-        return {'submission_guard_version': 1, 'callcenter_submission': True,
+        version = (self.sudo().branch_submission_payload or {}).get('_branch_contract_version',
+                                                                         1 if self.branch_submission_started else 2)
+        return {'submission_guard_version': version, 'callcenter_submission': True,
                 # The existing employee-access wrapper logs success for this flag.
                 # Unresolved outcomes use the guard contract and the RPC error log.
                 'remote_callcenter': accepted, 'local_header_id': self.id,
                 'branch_header_id': self.branch_header_id, 'remote_header_id': self.branch_header_id,
                 'token': self.pos_client_token, 'request_revision': self.branch_request_revision,
                 'status': self.status, 'eplus_serial': self.eplus_serial,
+                'cashier_entry_id': self.branch_cashier_entry_id,
+                'stock_sync_state': self.branch_stock_sync_state,
                 'message': self.push_message or '', 'submission_attempted': self.branch_submission_started, 'can_edit': not self.branch_submission_started and self.status == 'prepending',
-                'can_retry': self.status in ('unknown', 'rejected') and not self.sudo().branch_replacement_token,
+                'can_retry': version == 2 and self.status in ('unknown', 'rejected') and not self.sudo().branch_replacement_token,
                 'replacement_token': self.sudo().branch_replacement_token or False,
-                'can_restore_draft': self.status == 'rejected' and not self.eplus_serial
+                'can_restore_draft': version == 2 and self.status == 'rejected' and not self.eplus_serial
                     and self.sudo().branch_rejection_editable, 'duplicate_token': False}
 
     def _apply_branch_response(self, response, config):
         self.ensure_one()
         config._validate_identity(response)
+        if (self.sudo().branch_submission_payload or {}).get('_branch_contract_version') == 2:
+            if (response.get('contract_version') != 2 or response.get('token') != self.pos_client_token
+                    or type(response.get('request_revision')) is not int
+                    or response['request_revision'] != self.branch_request_revision
+                    or response.get('status') not in ('unknown', 'rejected', 'pending', 'saved')
+                    or type(response.get('branch_sale_id')) is not int or response['branch_sale_id'] < 0
+                    or type(response.get('cashier_entry_id')) is not int or response['cashier_entry_id'] < 0):
+                raise UserError(_('The branch returned invalid invoice status.'))
+            status = response['status']
+            remote_id = response['branch_sale_id']
+            cashier_id = response['cashier_entry_id']
+            if ((status in ('pending', 'saved') and remote_id <= 0)
+                    or (status == 'saved' and cashier_id <= 0)
+                    or (self.branch_header_id and remote_id != self.branch_header_id)
+                    or (self.status in ('pending', 'saved') and status in ('unknown', 'rejected'))
+                    or (self.status == 'saved' and status != 'saved')):
+                raise UserError(_('The branch returned invalid invoice status.'))
+            self.sudo()._write_branch_state({
+                'branch_header_id': remote_id, 'branch_cashier_entry_id': cashier_id,
+                'branch_stock_sync_state': response.get('stock_sync_state') or False,
+                'branch_rejection_editable': status == 'rejected' and response.get('can_edit') is True,
+                'status': status, 'push_state': 'success' if status in ('pending', 'saved') else 'error',
+                'push_message': str(response.get('message') or ''),
+            })
+            return
         if (response.get('submission_guard_version') != 1 or response.get('token') != self.pos_client_token
                 or type(response.get('request_revision')) is not int
                 or response['request_revision'] != self.branch_request_revision
@@ -193,14 +256,18 @@ class LocalSales(models.Model):
         if not self.sudo().branch_submission_payload:
             raise UserError(_('This bill has no stored branch submission request.'))
         payload = deepcopy(self.sudo().branch_submission_payload)
-        self.env['ab_sales_pos_api']._pos_submit_to_branch_rpc(dict(payload, submission_guard_version=1))
+        if payload.get('_branch_contract_version') != 2:
+            raise UserError(_('This historical request requires manual reconciliation on the branch.'))
+        self.env['ab_sales_pos_api']._pos_submit_to_branch_rpc(dict(payload, submission_guard_version=2))
         return {'type': 'ir.actions.client', 'tag': 'reload'}
 
     @api.model
     def refresh_bill_statuses(self, domain=None):
         domain = fields.Domain(domain or []).optimize(self).map_conditions(
             lambda c: fields.Domain.TRUE if c.field_expr == 'status' else c)
-        records = self.search(domain & fields.Domain('status', 'in', ('prepending', 'unknown', 'rejected', 'pending'))
+        records = self.search(domain & (fields.Domain('status', 'in', ('prepending', 'unknown', 'rejected', 'pending'))
+                               | (fields.Domain('status', '=', 'saved')
+                                  & fields.Domain('branch_stock_sync_state', 'in', ('queued', 'attention'))))
                               & fields.Domain('branch_submission_started', '=', True))
         return {'unavailable_branches': records._refresh_local_bill_statuses()}
 
@@ -211,14 +278,32 @@ class LocalSales(models.Model):
         for store in self.store_id:
             bills = self.filtered(lambda h: h.store_id == store and h.branch_submission_started
                                   and not h.sudo().branch_replacement_token
-                                  and h.status in ('prepending', 'unknown', 'rejected', 'pending'))
+                                  and (h.status in ('prepending', 'unknown', 'rejected', 'pending')
+                                       or (h.status == 'saved' and h.branch_stock_sync_state in ('queued', 'attention'))))
             if not bills:
                 continue
             try:
                 with self.env.cr.savepoint():
                     config = client._config(store)
-                    target = {'_branch_db_serial': config.db_serial, '_branch_rpc_url': config.rpc_url,
-                              '_branch_rpc_db': config.rpc_db, '_branch_store_serial': int(config.store_id.eplus_serial)}
+                    target = config._native_destination()
+                    legacy = bills.sudo().filtered(lambda bill:
+                        (bill.branch_submission_payload or {}).get('_branch_contract_version') != 2)
+                    legacy_target = {**{name: value for name, value in target.items()
+                                         if name in ('_branch_db_serial', '_branch_rpc_url', '_branch_rpc_db')},
+                                     '_branch_store_serial': int(store.eplus_serial)}
+                    for bill in legacy:
+                        if all((bill.branch_submission_payload or {}).get(name) == value
+                               for name, value in legacy_target.items()):
+                            try:
+                                with self.env.cr.savepoint():
+                                    result = config._legacy_sale_status(bill.pos_client_token)
+                                    if result.get('submission_guard_version') == 1:
+                                        bill._lock_branch_bill()
+                                        bill._apply_branch_response(result, config)
+                            except (AccessError, UserError):
+                                errors.append(_('%s: historical requests require manual branch reconciliation.')
+                                              % store.display_name)
+                    bills -= bills.browse(legacy.ids)
                     mismatched = bills.sudo().filtered(lambda bill: any(
                         (bill.branch_submission_payload or {}).get(name) != value
                         for name, value in target.items()))
@@ -233,7 +318,7 @@ class LocalSales(models.Model):
                     tokens = sorted(by_token)
                     for offset in range(0, len(tokens), 200):
                         batch = tokens[offset:offset + 200]
-                        response = client._call(store, 'get_sale_statuses', batch)
+                        response = config._native_call('get_document_statuses_v2', tokens=batch)
                         config._validate_identity(response)
                         if not isinstance(response.get('data'), list):
                             raise UserError(_('The branch returned invalid invoice status.'))
@@ -248,8 +333,7 @@ class LocalSales(models.Model):
                             bill.sudo()._lock_branch_bill()
                             if row.get('request_revision') != bill.branch_request_revision:
                                 continue  # Older observations cannot unlock a corrected attempt.
-                            bill._apply_branch_response(dict(row, db_serial=response['db_serial'],
-                                store_eplus_serial=response['store_eplus_serial']), config)
+                            bill._apply_branch_response(row, config)
             except Exception:
                 _logger.warning('Bill status refresh failed for store %s; local bills retained.', store.id)
                 errors.append(_('%s: status refresh unavailable; showing local bills.') % store.display_name)
@@ -329,7 +413,7 @@ class LocalSubmission(models.TransientModel):
 
     @api.model
     def _pos_submit_to_branch_rpc(self, payload):
-        if payload.get('submission_guard_version') != 1:
+        if payload.get('submission_guard_version') != 2:
             raise UserError(_('Reload the POS to use protected branch submission.'))
         payload = {k: deepcopy(v) for k, v in payload.items() if not k.startswith('_branch_')}
         token = str((payload.get('header') or {}).get('pos_client_token') or uuid4()).strip()
@@ -354,10 +438,18 @@ class LocalSubmission(models.TransientModel):
             stored = header.sudo().branch_submission_payload or {}
             client = self.env['ab_sales_branch_client']
             config = client._config(header.store_id)
-            target = {'_branch_db_serial': config.db_serial, '_branch_rpc_url': config.rpc_url,
-                      '_branch_rpc_db': config.rpc_db, '_branch_store_serial': int(config.store_id.eplus_serial)}
-            if stored and any(stored.get(name) != value for name, value in target.items()):
-                raise UserError(_('The branch database changed. Reconcile the original request before retrying.'))
+            target = config._native_destination()
+            if stored and stored.get('_branch_contract_version') != 2:
+                raise UserError(_('This historical request requires manual reconciliation on the branch.'))
+            if stored:
+                config._check_native_destination(stored)
+                observed = config._native_document_status(token)
+                if observed.get('request_revision') == header.branch_request_revision:
+                    header._apply_branch_response(observed, config)
+                    if header.status in ('pending', 'saved') or (header.status == 'rejected' and not payload.get('correction')):
+                        return header._branch_result()
+            config._require_native_write()
+            first_attempt = not stored
             if stored and payload.get('correction'):
                 stored = self._prepare_bill_correction(header, payload)
             elif header._correction_marker():
@@ -368,32 +460,34 @@ class LocalSubmission(models.TransientModel):
                 payload = deepcopy(stored)
                 wire = payload['_branch_wire_payload']
             else:
-                capabilities = client._call(header.store_id, 'get_capabilities')
-                config._validate_identity(capabilities)
-                if capabilities.get('sales_submission_guard') != 1:
-                    raise UserError(_('Upgrade the branch API before submitting this bill.'))
                 # Audit metadata is server-derived only for a newly frozen attempt.
                 values.update(self._pos_submission_header_vals(payload))
                 wire = client._sale_payload(payload)
-                wire = client._sale_source_identity(wire, capabilities)
                 if duplicate:
                     with self.env.cr.savepoint():
                         self._replace_branch_bill(header, payload)
-                payload = dict(payload, _branch_wire_payload=wire, **target)
+                payload = dict(payload, _branch_wire_payload=wire, _branch_contract_version=2, **target)
                 header.sudo()._write_branch_state({'branch_submission_payload': payload,
                     'branch_submission_started': True})
             log = self.env['ab_sales_callcenter_rpc_log'].sudo().create({'rpc_config_id': config.id,
                 'store_id': header.store_id.id, 'payload_token': token, 'request_revision': header.branch_request_revision,
-                'push_to_eplus_requested': True, 'state': 'started', 'submitted_by_id': self.env.uid,
+                'push_to_eplus_requested': False, 'state': 'started', 'submitted_by_id': self.env.uid,
                 'submitted_at': fields.Datetime.now()})
             header.sudo()._write_branch_state({'status': 'unknown', 'push_state': 'none', 'push_message': '',
                                                 'branch_rejection_editable': False})
             self.env.cr.commit()
             header._lock_branch_bill()
             try:
-                response = config._execute_kw('ab_branch_api', 'submit_sale', [config.db_serial, token, wire],
-                                              {'request_revision': header.branch_request_revision})
+                response = config._native_call('submit_stock_sale', token=token, payload=wire,
+                                               request_revision=header.branch_request_revision)
                 header._apply_branch_response(response, config)
+            except BranchBeforeDispatch as error:
+                if first_attempt:
+                    header.sudo()._write_branch_state({'status': 'prepending', 'push_state': 'error',
+                        'push_message': str(error), 'branch_submission_started': False,
+                        'branch_submission_payload': False})
+                else:
+                    header.sudo()._write_branch_state({'push_state': 'error', 'push_message': str(error)})
             except Exception as error:
                 self.env.cr.rollback()
                 header.invalidate_recordset()
@@ -401,7 +495,7 @@ class LocalSubmission(models.TransientModel):
             result = header._branch_result()
             log.write({'state': 'success' if result['status'] in ('pending', 'saved') else 'error',
                 'remote_header_id': result['branch_header_id'], 'remote_status': result['status'],
-                'remote_eplus_serial': result['eplus_serial'], 'response_message': result['message'],
+                'remote_eplus_serial': 0, 'response_message': result['message'],
                 'error_message': result['message'] if result['status'] in ('unknown', 'rejected') else ''})
             self.env.cr.commit()
             return result

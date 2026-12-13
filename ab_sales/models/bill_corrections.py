@@ -49,16 +49,10 @@ class BillCorrectionApi(models.TransientModel):
         client = self.env['ab_sales_branch_client']
         config = client._config(header.store_id)
         stored = header.sudo().branch_submission_payload or {}
-        target = {'_branch_db_serial': config.db_serial, '_branch_rpc_url': config.rpc_url,
-                  '_branch_rpc_db': config.rpc_db, '_branch_store_serial': int(config.store_id.eplus_serial)}
-        if not stored or any(stored.get(key) != value for key, value in target.items()):
-            raise UserError(_('The branch database changed. Reconcile the original request before retrying.'))
-        response = client._call(header.store_id, 'get_sale_statuses', [header.pos_client_token])
-        config._validate_identity(response)
-        rows = response.get('data')
-        if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
-            raise UserError(_('The branch could not confirm that this bill can be corrected. Check its status.'))
-        row = dict(rows[0], db_serial=response['db_serial'], store_eplus_serial=response['store_eplus_serial'])
+        if stored.get('_branch_contract_version') != 2:
+            raise UserError(_('This historical request requires manual reconciliation on the branch.'))
+        config._check_native_destination(stored)
+        row = config._native_document_status(header.pos_client_token)
         header._apply_branch_response(row, config)
         if row.get('status') != 'rejected' or row.get('can_edit') is not True:
             raise UserError(_('Only a confirmed rejected bill can be corrected. Check its status.'))
@@ -177,17 +171,21 @@ class BillCorrectionApi(models.TransientModel):
             remote['qty_str'] = original['qty_str']
         promotion = bill.get('promo', {}).get('applied_id') or False
         if promotion != (stored.get('applied_program_id') or False):
-            wire.pop('promotion', None)
+            wire['choices'].pop('promotion_id', None)
             if promotion:
-                wire['promotion'] = self.env['ab_sales_branch_client']._reference(
-                    self.env['ab_promo_program'].browse(int(promotion)).exists())
+                program = self.env['ab_promo_program'].browse(int(promotion)).exists()
+                program.check_access('read')
+                if not program:
+                    raise UserError(_('The selected sale option is unavailable.'))
+                code = program.code if 'code' in program._fields else False
+                requested = {'ab_promo_program': {'field': 'code' if code else 'name',
+                                                  'value': code or program.name}}
+                matches = config._native_call('get_sale_options_v2', requested=requested)['options']['ab_promo_program']
+                if len(matches) != 1:
+                    raise UserError(_('The selected sale option is missing or ambiguous on the branch.'))
+                wire['choices']['promotion_id'] = matches[0]['branch_id']
         payload['applied_program_id'] = promotion
         wire = self.env['ab_sales_branch_client']._sale_correction_payload(wire)
-        if wire.get('promotion') and 'source_db_serial' not in wire:
-            client = self.env['ab_sales_branch_client']
-            capabilities = client._call(header.store_id, 'get_capabilities')
-            config._validate_identity(capabilities)
-            wire = client._sale_source_identity(wire, capabilities)
         payload['_branch_wire_payload'] = wire
         if wire == stored['_branch_wire_payload']:
             raise UserError(_('Change a quantity or promotion before submitting the correction.'))

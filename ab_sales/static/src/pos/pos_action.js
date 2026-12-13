@@ -113,7 +113,7 @@ class AbSalesPosStoreDialog extends Component {
         const defaultCode = (this.props.defaultStoreCode || "").trim();
         if (defaultCode) {
             const store = (this.props.stores || []).find((row) => row.code === defaultCode);
-            if (store && this.storeReady(store)) {
+            if (store && this.storeAvailable(store)) {
                 this.state.store = {
                     id: store.id,
                     display_name: store.name || store.code || "",
@@ -127,8 +127,8 @@ class AbSalesPosStoreDialog extends Component {
         return _t("Draft Slot");
     }
 
-    get hasReadyStore() {
-        return (this.props.stores || []).some((store) => this.storeReady(store));
+    get hasAvailableStore() {
+        return (this.props.stores || []).some((store) => this.storeAvailable(store));
     }
 
     storeDomain() {
@@ -138,20 +138,20 @@ class AbSalesPosStoreDialog extends Component {
     onStoreUpdate(value) {
         if (value && value.id) {
             const store = (this.props.stores || []).find((row) => row.id === value.id);
-            this.state.store = this.storeReady(store) ? value : false;
+            this.state.store = this.storeAvailable(store) ? value : false;
         } else {
             this.state.store = false;
         }
     }
 
-    storeReady(store) {
-        return !!store && store.connection_ready !== false;
+    storeAvailable(store) {
+        return !!store;
     }
 
     async confirm() {
         if (this.state.busy || !this.state.store?.id) return;
         const store = (this.props.stores || []).find((row) => row.id === this.state.store.id);
-        if (!this.storeReady(store)) return;
+        if (!this.storeAvailable(store)) return;
         this.state.busy = true;
         try {
             if (await this.props.onSelect(this.state.store.id)) this.props.close();
@@ -434,12 +434,12 @@ class AbSalesPosSubmitDialog extends Component {
                 ["user_id", "=", uid],
                 "&",
                 ["user_id", "!=", false],
-                ["costcenter_id.eplus_serial", "!=", false],
+                ["costcenter_id.code", "!=", false],
             ];
         }
         return [
             ["user_id", "!=", false],
-            ["costcenter_id.eplus_serial", "!=", false],
+            ["costcenter_id.code", "!=", false],
         ];
     }
 
@@ -712,7 +712,7 @@ class AbSalesPosCustomerLookupDialog extends Component {
             } else if (result?.status === "need_store") {
                 this.state.mode = "search";
                 this.state.customer = null;
-                this.state.message = result?.message || _t("Select a branch to search BConnect.");
+                this.state.message = result?.message || _t("Select a branch to search customers.");
                 this.state.errors = {branch: true};
                 this.state.pendingBconnect = true;
             } else if (result?.status === "not_found") {
@@ -778,8 +778,8 @@ class AbSalesPosCustomerLookupDialog extends Component {
                 this.state.customer = result.customer;
                 this.state.mode = "found";
                 this.state.message = result?.status === "created"
-                    ? _t("Customer created in BConnect.")
-                    : _t("Customer already exists in BConnect.");
+                    ? _t("Customer created on the branch.")
+                    : _t("Customer already exists on the branch.");
             } else {
                 this.state.message = result?.message || _t("Customer creation failed.");
             }
@@ -1513,7 +1513,8 @@ class AbSalesPosAction extends Component {
         if (bill?.correction && bill.submission?.status === "rejected" &&
             bill.correction.base_revision === bill.submission.revision &&
             !bill.submission?.unresolved && !bill.submission?.in_progress) return false;
-        return !!bill && (bill.submission?.attempted || bill.submission?.local_header_id ||
+        return !!bill && (bill.submission?.attempted ||
+            (bill.submission?.local_header_id && bill.submission?.attempted !== false) ||
             bill.submission?.unresolved || bill.submission?.in_progress ||
             ["unknown", "rejected", "pending", "saved"].includes(bill.submission?.status));
     }
@@ -2107,14 +2108,12 @@ class AbSalesPosAction extends Component {
             if (scope !== this._draftRequestScope()) return;
             this.state.draftLimit = options.draft_limit || this.state.draftLimit;
             const stores = options.stores || [];
-            const availableStoreIds = options.available_store_ids || stores
-                .filter((store) => store.connection_ready !== false)
-                .map((store) => store.id);
+            const availableStoreIds = options.available_store_ids || stores.map((store) => store.id);
             this.state.draftStoreIds = availableStoreIds;
             this.state.stores = stores;
             this.state.storeById = Object.fromEntries(stores.map((store) => [store.id, store]));
             if (!stores.length) {
-                this.notification.add(_t("No stores available."), {type: "warning"});
+                this.notification.add(options.empty_message || _t("No stores available."), {type: "warning"});
                 return;
             }
             this.dialog.add(AbSalesPosStoreDialog, {
@@ -4860,10 +4859,10 @@ class AbSalesPosAction extends Component {
                 applied_program_id: bill.promo?.applied_id || false,
                 on_existing_token: "warn",
                 pos_hr_session_token: this._posDraftSessionToken() || false,
-                submission_guard_version: 1,
+                submission_guard_version: 2,
                 ...(correcting ? {correction: {...correcting, draft_revision: bill.draft_revision}} : {}),
             });
-            if (result?.submission_guard_version === 1) {
+            if (result?.submission_guard_version === 2) {
                 if (!this.applyBranchSubmission(bill, result)) {
                     throw new Error(_t("The branch submission response could not be confirmed. Use Retry."));
                 }
@@ -5039,26 +5038,28 @@ class AbSalesPosAction extends Component {
     }
 
     applyBranchSubmission(bill, result) {
-        if (result?.token !== bill.header?.pos_client_token || result?.submission_guard_version !== 1 ||
+        if (result?.token !== bill.header?.pos_client_token || ![1, 2].includes(result?.submission_guard_version) ||
             !["prepending", "unknown", "rejected", "pending", "saved"].includes(result.status) ||
             !Number.isInteger(result.request_revision) || result.request_revision < 1 ||
             !Number.isInteger(result.local_header_id) || result.local_header_id <= 0 ||
             !Number.isInteger(result.branch_header_id) || result.branch_header_id < 0 ||
             !Number.isInteger(result.eplus_serial) || result.eplus_serial < 0 ||
-            (["pending", "saved"].includes(result.status) && (!result.branch_header_id || !result.eplus_serial)) ||
+            (["pending", "saved"].includes(result.status) && !result.branch_header_id) ||
+            (result.status === "saved" && result.submission_guard_version === 2 && !result.cashier_entry_id) ||
             (bill.submission?.revision && result.request_revision < bill.submission.revision) ||
             (["pending", "saved"].includes(bill.submission?.status) && !["pending", "saved"].includes(result.status)) ||
             (bill.submission?.status === "saved" && result.status !== "saved")) return false;
         bill.submission = {...bill.submission, attempted: result.submission_attempted ?? !!result.local_header_id,
             status: result.status, message: result.message || "", checking: false,
             local_header_id: result.local_header_id, revision: result.request_revision,
-            branch_header_id: result.branch_header_id, unresolved: false,
+            branch_header_id: result.branch_header_id, cashier_entry_id: result.cashier_entry_id || 0,
+            stock_sync_state: result.stock_sync_state || false, unresolved: false,
             in_progress: !!result.submission_in_progress};
         if (!result.correction || result.correction.id !== bill.correction?.id) {
             if (bill.correction) this._correctionRefreshTokens = new Set([...(this._correctionRefreshTokens || []), bill.id]);
             delete bill.correction;
         }
-        bill.eplus_serial = result.eplus_serial;
+        bill.eplus_serial = result.eplus_serial || false;
         this._syncBranchDisplay(bill);
         return true;
     }

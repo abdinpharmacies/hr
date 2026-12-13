@@ -105,25 +105,22 @@ class AbdinSalesHeader(models.Model):
 
     @api.model
     def _get_allowed_store_ids(self):
-        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
-        if not replica_db:
-            return []
-        stores = replica_db.allowed_sales_store_ids.filtered("allow_sale")
+        configs = self.env['ab_sales_branch_rpc_config'].sudo().search(
+            fields.Domain('active', '=', True))
+        stores = self.env['ab_store'].sudo().search(
+            fields.Domain('id', 'in', configs.store_id.ids)
+            & fields.Domain('active', '=', True)
+            & fields.Domain('allow_sale', '=', True), order='name, id')
         return stores.ids
 
     @api.model
     def _get_default_store_id(self):
-        replica_db = self.env["ab_replica_db"].sudo().get_current_from_config()
-        if not replica_db:
-            return False
-        store = replica_db.default_sales_store_id
-        return store.id if store and store.allow_sale else False
+        return next(iter(self._get_allowed_store_ids()), False)
 
     @api.model
     def _get_allowed_store_domain(self):
-        ids = self.env['ab_sales_branch_rpc_config'].sudo().search([('active', '=', True)]).store_id.ids
         domain = fields.Domain('allow_sale', '=', True) & fields.Domain('active', '=', True)
-        domain &= fields.Domain('id', 'in', ids)
+        domain &= fields.Domain('id', 'in', self._get_allowed_store_ids())
         domain &= fields.Domain(self.env.user._ab_sales_bill_domain()).map_conditions(
             lambda c: fields.Domain('id', c.operator, c.value) if c.field_expr == 'store_id' else c)
         return domain
@@ -136,8 +133,6 @@ class AbdinSalesHeader(models.Model):
     @api.constrains("store_id")
     def _check_store_allowed(self):
         store_ids = self._get_allowed_store_ids()
-        if not store_ids:
-            return
         for rec in self:
             if rec.store_id and rec.store_id.id not in store_ids:
                 raise UserError(_("Store %s is not allowed for sales.") % (rec.store_id.display_name,))
